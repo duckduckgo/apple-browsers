@@ -295,6 +295,7 @@ public protocol DDGSyncingDebuggingSupport {
     /// Fetches devices through the production mapping path and includes the source used for each displayed device.
     func fetchDevicesForDebug() async throws -> [RegisteredDeviceDebugInfo]
     func fetchAuditLogForDebug() async throws -> AuditLogDebugSummary
+    func fetchAuditLogEntriesForDebug() async throws -> AuditLogDebugEntries
     func isDeviceInfoMigrationCompleteForDebug() throws -> Bool
     func resetDeviceInfoMigrationForDebug()
 }
@@ -313,6 +314,10 @@ public extension DDGSyncingDebuggingSupport {
     }
 
     func fetchAuditLogForDebug() async throws -> AuditLogDebugSummary {
+        throw SyncError.accountNotFound
+    }
+
+    func fetchAuditLogEntriesForDebug() async throws -> AuditLogDebugEntries {
         throw SyncError.accountNotFound
     }
 
@@ -345,6 +350,20 @@ public struct AuditLogDebugSummary: Sendable {
         self.entryCount = entryCount
         self.hasAfterCursor = hasAfterCursor
         self.hasBeforeCursor = hasBeforeCursor
+    }
+}
+
+public struct AuditLogDebugEntries: Sendable {
+    public let entryCount: Int
+    public let hasAfterCursor: Bool
+    public let hasBeforeCursor: Bool
+    public let formattedEntries: String
+
+    public init(entryCount: Int, hasAfterCursor: Bool, hasBeforeCursor: Bool, formattedEntries: String) {
+        self.entryCount = entryCount
+        self.hasAfterCursor = hasAfterCursor
+        self.hasBeforeCursor = hasBeforeCursor
+        self.formattedEntries = formattedEntries
     }
 }
 

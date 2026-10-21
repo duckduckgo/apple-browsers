@@ -308,6 +308,7 @@ extension SimplifiedSyncSettingsView {
         getDesktopBrowserSection(source: .activated)
         bookmarksSection
         recoverySection
+        deviceActivitySection
         deleteSection
     }
 
@@ -590,6 +591,26 @@ extension SimplifiedSyncSettingsView {
             }
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
+    }
+
+    @ViewBuilder
+    var deviceActivitySection: some View {
+        if model.isDeviceActivityAvailable {
+            Section {
+                NavigationLink(destination: DeviceActivityView()) {
+                    HStack {
+                        Image(uiImage: DesignSystemImages.Glyphs.Size24.history)
+                            .foregroundColor(Color(designSystemColor: .icons))
+                        Text(UserText.deviceActivityTitle)
+                            .daxBodyRegular()
+                            .foregroundColor(Color(designSystemColor: .textPrimary))
+                        Spacer()
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .listRowBackground(Color(designSystemColor: .surfaceTertiary))
+        }
     }
 }
 

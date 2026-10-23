@@ -245,6 +245,11 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
     case atRiskSearchCount
 
+    /// Hold Content Scope Scripts and Autofill back in blank subframes until the frame reads a protected API, gets content
+    /// or gets a form field. Off by default.
+    /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219638608202439
+    case blankFrameScriptDeferral
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866469585479
     case daxEasterEggLogos
 
@@ -985,6 +990,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.iPhoneDuoLaunchReporting))
         case .atRiskSearchCount:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.atRiskSearchCount))
+        case .blankFrameScriptDeferral:
+            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameScriptDeferral))
         case .daxEasterEggLogos:
             Config(defaultValue: .enabled, source: .remoteReleasable(DaxEasterEggLogosSubfeature.featureEnabled))
         case .daxEasterEggPermanentLogo:

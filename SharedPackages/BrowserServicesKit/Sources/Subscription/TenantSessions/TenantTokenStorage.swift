@@ -63,6 +63,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
     private let shared: any AuthTokenStoring
     private let state: TenantSessionState
     private let eventMapping: EventMapping<TenantSessionEvent>?
+    private let signaling: (any TenantSessionSignaling)?
 
     private var cachedSource: Source?
     private var sharedCleanupPending = true
@@ -74,18 +75,21 @@ public final class TenantTokenStorage: TokenStorageReconciling {
     ///   - shared: The main app's token container item.
     ///   - state: The tenant session state in the subscription app-group `UserDefaults`.
     ///   - eventMapping: Receives the events this storage reports.
+    ///   - signaling: Used to post `.tenantNeedsSession` when the tenant starts waiting for a token container. Defaults to none.
     public init(tenant: SubscriptionTenant,
                 owned: any AuthTokenStoring,
                 inbox: any AuthTokenStoring,
                 shared: any AuthTokenStoring,
                 state: TenantSessionState,
-                eventMapping: EventMapping<TenantSessionEvent>?) {
+                eventMapping: EventMapping<TenantSessionEvent>?,
+                signaling: (any TenantSessionSignaling)? = nil) {
         self.tenant = tenant
         self.owned = owned
         self.inbox = inbox
         self.shared = shared
         self.state = state
         self.eventMapping = eventMapping
+        self.signaling = signaling
     }
 
     /// Updates which stored session is served.
@@ -260,5 +264,8 @@ public final class TenantTokenStorage: TokenStorageReconciling {
         }
         state.setNeedsSession(value, for: tenant)
         eventMapping?.fire(value ? .needsSessionSet : .needsSessionCleared)
+        if value {
+            signaling?.post(.tenantNeedsSession)
+        }
     }
 }

@@ -31,6 +31,7 @@ final class TenantTokenStorageTests: XCTestCase {
     private var inbox: RecordingTokenStorage!
     private var shared: RecordingTokenStorage!
     private var events: [TenantSessionEvent]!
+    private var signaling: RecordingTenantSessionSignaling!
     private var storage: TenantTokenStorage!
 
     override func setUp() {
@@ -41,10 +42,11 @@ final class TenantTokenStorageTests: XCTestCase {
         inbox = RecordingTokenStorage()
         shared = RecordingTokenStorage()
         events = []
+        signaling = RecordingTenantSessionSignaling()
         let eventMapping = EventMapping<TenantSessionEvent> { [weak self] event, _, _, _ in
             self?.events.append(event)
         }
-        storage = TenantTokenStorage(tenant: .vpn, owned: owned, inbox: inbox, shared: shared, state: state, eventMapping: eventMapping)
+        storage = TenantTokenStorage(tenant: .vpn, owned: owned, inbox: inbox, shared: shared, state: state, eventMapping: eventMapping, signaling: signaling)
     }
 
     override func tearDown() {
@@ -55,6 +57,7 @@ final class TenantTokenStorageTests: XCTestCase {
         state = nil
         userDefaults = nil
         events = nil
+        signaling = nil
         super.tearDown()
     }
 
@@ -219,6 +222,7 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertEqual(owned.saves, [nil])
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet, .droppedForAnotherAccount])
+        XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
         XCTAssertTrue(shared.saves.isEmpty)
     }
 
@@ -235,6 +239,7 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertEqual(owned.saves, [nil])
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet, .droppedForSignOut])
+        XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
     }
 
     func testOwnedMode_saveNil_deletesOwnedOnly_neverShared() throws {
@@ -253,6 +258,7 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertNotNil(shared.stored)
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet])
+        XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
         XCTAssertNil(try storage.getTokenContainer(), "Serves no session, not the shared fallback")
     }
 
@@ -276,6 +282,27 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertTrue(owned.saves.isEmpty)
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet])
+        XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
+    }
+
+    func testOwnedMode_repeatedReconcile_withoutTransition_postsSignalOnce() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        try storage.reconcile()
+        try storage.reconcile()
+
+        XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
+    }
+
+    func testOwnedMode_adoptingInbox_postsNoSignal() throws {
+        state.mode = .owned
+        inbox.stored = makeContainer(refreshToken: "inbox")
+
+        try storage.reconcile()
+
+        XCTAssertTrue(signaling.posted.isEmpty)
     }
 
     func testOwnedMode_afterFirstAdoption_missingOwned_servesNil() throws {

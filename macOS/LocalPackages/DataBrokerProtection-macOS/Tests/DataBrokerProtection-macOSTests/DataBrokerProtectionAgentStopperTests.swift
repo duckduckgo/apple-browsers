@@ -586,6 +586,41 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         XCTAssertEqual(runState, .pausedForTenantSession)
     }
 
+    func testPauseExpired_newStopperOnSameStore_stillStops() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        await makeStopper(isTenantSessionPending: true).validateRunPrerequisitesAndStopAgentIfNecessary()
+        now += TimeInterval.hours(73)
+        await makeStopper(isTenantSessionPending: true).validateRunPrerequisitesAndStopAgentIfNecessary()
+        mockStopAction.reset()
+
+        let runState = await makeStopper(isTenantSessionPending: true).validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .stopped)
+    }
+
+    func testPauseExpired_thenSessionAdopted_resumes() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = true
+        mockDataManager.profileToReturn = fakeProfile
+        var isTenantSessionPending = true
+        let stopper = makeStopper(isTenantSessionPending: { isTenantSessionPending })
+        await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+        now += TimeInterval.hours(73)
+        let expiredRunState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+        XCTAssertEqual(expiredRunState, .stopped)
+        mockStopAction.reset()
+
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        isTenantSessionPending = false
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertEqual(runState, .running)
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertNil(pauseStore.object(forKey: DefaultDataBrokerProtectionAgentStopper.tenantSessionPauseStartKey))
+    }
+
     func testEntitlementMonitor_pausedLongerThan72Hours_thenStopAgentIsCalled() {
         mockAuthenticationManager.isUserAuthenticatedValue = false
         mockAuthenticationManager.hasValidEntitlementValue = false

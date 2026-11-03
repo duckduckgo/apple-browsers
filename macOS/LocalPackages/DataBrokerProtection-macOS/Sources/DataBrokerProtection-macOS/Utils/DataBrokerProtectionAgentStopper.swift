@@ -191,7 +191,6 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
             return .paused
         }
         guard currentDate.timeIntervalSince(pauseStart) < Self.maximumTenantSessionPause else {
-            pauseStore.removeObject(forKey: Self.tenantSessionPauseStartKey)
             return .expired
         }
         return .paused

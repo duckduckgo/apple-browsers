@@ -62,13 +62,19 @@ final class DuckDuckGoVPNApplication: NSApplication {
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
         let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
-        subscriptionManager = DefaultSubscriptionManager(keychainType: keychainType,
-                                                         environment: subscriptionEnvironment,
-                                                         userDefaults: subscriptionUserDefaults,
-                                                         pixelHandlingSource: .vpnApp,
-                                                         source: .vpn)
+        let tenantSessionEvents = PassthroughSubject<TenantSessionEvent, Never>()
+        let defaultSubscriptionManager = DefaultSubscriptionManager(keychainType: keychainType,
+                                                                    environment: subscriptionEnvironment,
+                                                                    userDefaults: subscriptionUserDefaults,
+                                                                    pixelHandlingSource: .vpnApp,
+                                                                    source: .vpn,
+                                                                    tenantSessionEventHandler: { tenantSessionEvents.send($0) })
+        subscriptionManager = defaultSubscriptionManager
 
         _delegate = DuckDuckGoVPNAppDelegate(subscriptionManager: subscriptionManager,
+                                             tenantSessionMinter: defaultSubscriptionManager,
+                                             tenantSessionState: TenantSessionState(userDefaults: subscriptionUserDefaults),
+                                             tenantSessionEvents: tenantSessionEvents.eraseToAnyPublisher(),
                                              subscriptionEnvironment: subscriptionEnvironment)
 
         super.init()
@@ -115,6 +121,12 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
 
     private let appLauncher = AppLauncher()
     private let subscriptionManager: any SubscriptionManager
+    private let tenantSessionMinter: any TenantSessionMinting
+    private let tenantSessionState: TenantSessionState
+    private let tenantSessionEvents: AnyPublisher<TenantSessionEvent, Never>
+    private let tunnelSessionRecord = TenantTunnelSessionRecord(userDefaults: .standard)
+    private var tenantSessionAuthorityMonitor: TenantSessionAuthorityMonitor?
+    @MainActor private var isRestartingForAdoptedSession = false
 
     private let configurationStore = ConfigurationStore()
     private let configurationManager: ConfigurationManager
@@ -141,8 +153,14 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
     )
 
     public init(subscriptionManager: any SubscriptionManager,
+                tenantSessionMinter: any TenantSessionMinting,
+                tenantSessionState: TenantSessionState,
+                tenantSessionEvents: AnyPublisher<TenantSessionEvent, Never>,
                 subscriptionEnvironment: SubscriptionEnvironment) {
         self.subscriptionManager = subscriptionManager
+        self.tenantSessionMinter = tenantSessionMinter
+        self.tenantSessionState = tenantSessionState
+        self.tenantSessionEvents = tenantSessionEvents
         self.tunnelSettings = VPNSettings(defaults: .netP)
         self.tunnelSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
         self.configurationManager = ConfigurationManager(privacyConfigManager: privacyConfigurationManager, fetcher: ConfigurationFetcher(store: configurationStore, configurationURLProvider: VPNAgentConfigurationURLProvider(), eventMapping: ConfigurationManager.configurationDebugEvents), store: configurationStore)
@@ -251,6 +269,8 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         defaults: userDefaults,
         wideEvent: wideEvent,
         subscriptionManager: subscriptionManager,
+        tenantSessionMinter: tenantSessionMinter,
+        tunnelSessionRecord: tunnelSessionRecord,
         vpnAppState: vpnAppState)
 
     /// An IPC server that provides access to the tunnel controller.
@@ -522,6 +542,7 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
             launchInformation.update()
 
             setUpSubscriptionMonitoring()
+            setUpTenantSessionReactions()
 
             if launchedOnStartup {
                 Task {
@@ -617,5 +638,54 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    // MARK: - Tenant Session
+
+    @MainActor
+    private func setUpTenantSessionReactions() {
+        let subscriptionManager = self.subscriptionManager
+        tenantSessionAuthorityMonitor = TenantSessionAuthorityMonitor(
+            state: tenantSessionState,
+            signaling: DarwinTenantSessionSignaling(),
+            getTokenContainer: { try await subscriptionManager.getTokenContainer(policy: $0) },
+            onSessionMissing: { [weak self] in await self?.handleMissingTenantSession() })
+
+        tenantSessionEvents
+            .filter { $0 == .adoptedFromInbox }
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    await self?.restartTunnelIfAdoptedSessionChangedAccount()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// Stops the tunnel when it's connected, and makes its next start delete the tunnel's token session.
+    @MainActor
+    private func handleMissingTenantSession() async {
+        Logger.networkProtection.log("Tenant session missing after a sign-out, the next tunnel start deletes the tunnel token container")
+        tunnelSessionRecord.requestReset()
+        if await tunnelController.isConnected {
+            Logger.networkProtection.log("Tenant session missing after a sign-out, stopping the tunnel")
+            await tunnelController.stop()
+        }
+    }
+
+    /// Restarts the connected tunnel when the adopted token session belongs to another account than the session last sent to the tunnel.
+    @MainActor
+    private func restartTunnelIfAdoptedSessionChangedAccount() async {
+        guard !isRestartingForAdoptedSession else { return }
+        isRestartingForAdoptedSession = true
+        defer { isRestartingForAdoptedSession = false }
+
+        guard let adoptedSession = try? await subscriptionManager.getTokenContainer(policy: .local) else { return }
+        let isConnected = await tunnelController.isConnected
+        guard tunnelSessionRecord.shouldRestartTunnel(adoptedExternalID: adoptedSession.decodedAccessToken.externalID,
+                                                      isTunnelConnected: isConnected) else {
+            return
+        }
+        Logger.networkProtection.log("Adopted a tenant session for another account, restarting the tunnel")
+        await tunnelController.restart()
     }
 }

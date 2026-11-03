@@ -70,6 +70,8 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
     // MARK: - Subscriptions
 
     private let subscriptionManager: any SubscriptionManager
+    private let tenantSessionMinter: any TenantSessionMinting
+    private let tunnelSessionRecord: TenantTunnelSessionRecord
 
     // MARK: - Extensions Support
 
@@ -174,6 +176,8 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
     ///
     /// - Parameters:
     ///         - notificationCenter: (meant for testing) the notification center that this object will use.
+    ///         - tenantSessionMinter: Mints the token session sent to the tunnel on each start.
+    ///         - tunnelSessionRecord: Records the account of the session sent to the tunnel, and whether the next start must delete the tunnel's session.
     ///
     init(availableExtensions: VPNExtensionResolver.AvailableExtensions,
          networkExtensionController: NetworkExtensionController,
@@ -183,6 +187,8 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
          wideEvent: WideEventManaging,
          notificationCenter: NotificationCenter = .default,
          subscriptionManager: any SubscriptionManager,
+         tenantSessionMinter: any TenantSessionMinting,
+         tunnelSessionRecord: TenantTunnelSessionRecord,
          vpnAppState: VPNAppState) {
 
         self.availableExtensions = availableExtensions
@@ -193,6 +199,8 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
         self.defaults = defaults
         self.wideEvent = wideEvent
         self.subscriptionManager = subscriptionManager
+        self.tenantSessionMinter = tenantSessionMinter
+        self.tunnelSessionRecord = tunnelSessionRecord
         self.vpnAppState = vpnAppState
         subscribeToSettingsChanges()
         subscribeToStatusChanges()
@@ -818,6 +826,10 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
     private func start(_ tunnelManager: NETunnelProviderManager) async throws {
         let options = try await prepareStartupOptions()
 
+        if options[NetworkProtectionOptionKey.tokenContainer] == nil {
+            try await startToResetTunnelSession(tunnelManager, options: options)
+        }
+
         if Self.simulationOptions.isEnabled(.controllerFailure) {
             Self.simulationOptions.setEnabled(false, option: .controllerFailure)
             throw StartError.simulateControllerFailureError
@@ -854,12 +866,9 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
         var options = [String: NSObject]()
         options[NetworkProtectionOptionKey.activationAttemptId] = UUID().uuidString as NSString
         self.connectionWideEventData?.oauthDuration = WideEvent.MeasuredInterval.startingNow()
-        let tokenContainer = try await fetchTokenContainer()
-        options[NetworkProtectionOptionKey.tokenContainer] = tokenContainer.data
-
-        // It’s important to force refresh the token here to immediately branch the token used by the main app from the one sent to the system extension.
-        // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
-        try await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+        if let tunnelSession = try await mintTunnelSession() {
+            options[NetworkProtectionOptionKey.tokenContainer] = tunnelSession.data
+        }
         self.connectionWideEventData?.oauthDuration?.complete()
 
         // Encode entire VPN settings as one unit
@@ -1016,21 +1025,63 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
         }
     }
 
-    private func fetchTokenContainer() async throws -> TokenContainer {
+    /// Mints the token session sent to the tunnel. When the auth server rejects the agent's session, the subscription manager handles
+    /// it through a forced refresh, and the mint is retried once.
+    ///
+    /// - Returns: The new token container, or nil when there is no session and the tunnel's session must be deleted.
+    /// - Throws: `StartError.noAuthToken` when there is no session, otherwise `StartError.failedToFetchAuthToken`.
+    ///
+    private func mintTunnelSession() async throws -> TokenContainer? {
         do {
-            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-            Logger.networkProtection.log("🟢 TunnelController found token container")
-            return tokenContainer
+            let tunnelSession: TokenContainer
+            do {
+                tunnelSession = try await mintOneTunnelSession()
+            } catch let error where TenantSessionMintFailure(error) == .deadSession {
+                Logger.networkProtection.log("TunnelController session rejected while minting, refreshing it: \(error.localizedDescription, privacy: .public)")
+                try await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+                tunnelSession = try await mintOneTunnelSession()
+            }
+            tunnelSessionRecord.recordMinted(tunnelSession)
+            Logger.networkProtection.log("🟢 TunnelController minted the tunnel token container")
+            return tunnelSession
         } catch {
-            switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            switch TenantSessionMintFailure(error) {
+            case .noSession:
+                if tunnelSessionRecord.isResetPending {
+                    Logger.networkProtection.log("TunnelController found no token container, deleting the tunnel token container")
+                    return nil
+                }
                 Logger.networkProtection.fault("🔴 TunnelController found no token container")
                 throw StartError.noAuthToken
-            default:
-                Logger.networkProtection.fault("🔴 TunnelController failed to fetch token container: \(error.localizedDescription)")
+            case .deadSession, .other:
+                Logger.networkProtection.fault("🔴 TunnelController failed to mint the tunnel token container: \(error.localizedDescription)")
                 throw StartError.failedToFetchAuthToken(error)
             }
         }
+    }
+
+    private func mintOneTunnelSession() async throws -> TokenContainer {
+        guard let tunnelSession = try await tenantSessionMinter.mintTenantSessions(count: 1).first else {
+            throw OAuthClientError.internalError("Minting returned no token container")
+        }
+        return tunnelSession
+    }
+
+    /// Starts the tunnel without a token container, which makes it delete its token session and stop.
+    ///
+    /// - Throws: `StartError.noAuthToken` in all cases.
+    ///
+    @MainActor
+    private func startToResetTunnelSession(_ tunnelManager: NETunnelProviderManager, options: [String: NSObject]) async throws {
+        do {
+            Logger.networkProtection.log("Starting the tunnel to delete its token container")
+            try tunnelManager.connection.startVPNTunnel(options: options)
+            tunnelSessionRecord.didSendReset()
+            try? await startupMonitor.waitForStartSuccess(tunnelManager)
+        } catch {
+            Logger.networkProtection.error("Failed to start the tunnel to delete its token container: \(error, privacy: .public)")
+        }
+        throw StartError.noAuthToken
     }
 
     private static func adaptAccessTokenForVPN(_ token: String) -> String {

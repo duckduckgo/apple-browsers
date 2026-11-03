@@ -27,3 +27,25 @@ public protocol TenantSessionMinting {
     /// - Throws: The error of `OAuthClient.mintSessions(count:)`.
     func mintTenantSessions(count: Int) async throws -> [TokenContainer]
 }
+
+/// What a failed `TenantSessionMinting.mintTenantSessions(count:)` means for the minting process's own session.
+public enum TenantSessionMintFailure: Equatable {
+    /// There is no session to mint from.
+    case noSession
+    /// The auth server rejected the session: its refresh token is invalid or its account no longer exists. Nothing was stored.
+    case deadSession
+    /// Any other failure, such as a network error, a partial mint or a session change during the mint.
+    case other
+
+    /// - Parameter error: The error thrown by `mintTenantSessions(count:)`.
+    public init(_ error: Error) {
+        switch error {
+        case OAuthClientError.missingTokenContainer, SubscriptionManagerError.noTokenAvailable:
+            self = .noSession
+        case OAuthClientError.invalidTokenRequest, OAuthClientError.unknownAccount:
+            self = .deadSession
+        default:
+            self = .other
+        }
+    }
+}

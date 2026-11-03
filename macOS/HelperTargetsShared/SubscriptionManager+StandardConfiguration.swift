@@ -31,24 +31,51 @@ import os.log
 
 extension DefaultSubscriptionManager {
     // Init the SubscriptionManager using the standard dependencies and configuration, to be used only in the dependencies tree root
+    // `tenantSessionEventHandler` receives the `TenantSessionEvent`s of the VPN and PIR agents' token storage, on an arbitrary queue.
     public convenience init(keychainType: KeychainType,
                             environment: SubscriptionEnvironment,
                             featureFlagger: FeatureFlagger? = nil,
                             userDefaults: UserDefaults,
                             pixelHandlingSource: SubscriptionPixelHandler.Source,
-                            source: KeychainErrorSource) {
+                            source: KeychainErrorSource,
+                            tenantSessionEventHandler: ((TenantSessionEvent) -> Void)? = nil) {
 
         let pixelHandler: SubscriptionPixelHandling = SubscriptionPixelHandler(source: pixelHandlingSource, pixelKit: PixelKit.shared)
         let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType), pixelHandler: pixelHandler)
         let authService = DefaultOAuthService(baseURL: environment.authEnvironment.url,
                                               apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
-        let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
-                                                              userDefaults: userDefaults) { accessType, error in
+        let keychainErrorHandler: (AccountKeychainAccessType, AccountKeychainAccessError) -> Void = { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                              accessError: error,
                                                                              source: source,
                                                                              authVersion: KeychainErrorAuthVersion.v2),
                           frequency: .legacyDailyAndCount)
+        }
+        let sharedTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
+                                                                  userDefaults: userDefaults,
+                                                                  errorEventsHandler: keychainErrorHandler)
+        let tokenStorage: any AuthTokenStoring
+        if let tenant = SubscriptionTenant(source) {
+            let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
+                SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
+                                                 userDefaults: userDefaults,
+                                                 field: field,
+                                                 errorEventsHandler: keychainErrorHandler)
+            }
+            let pixelEventMapping = TenantSessionPixel.eventMapping(process: SubscriptionProcess(source), pixelFiring: PixelKit.shared)
+            let eventMapping = EventMapping<TenantSessionEvent> { event, error, parameters, onComplete in
+                pixelEventMapping.fire(event, error: error, parameters: parameters, onComplete: onComplete)
+                tenantSessionEventHandler?(event)
+            }
+            tokenStorage = TenantTokenStorage(tenant: tenant,
+                                              owned: tenantStorage(tenant.ownedField),
+                                              inbox: tenantStorage(tenant.inboxField),
+                                              shared: sharedTokenStorage,
+                                              state: TenantSessionState(userDefaults: userDefaults),
+                                              eventMapping: eventMapping,
+                                              signaling: DarwinTenantSessionSignaling())
+        } else {
+            tokenStorage = sharedTokenStorage
         }
 
         let featureFlagProvider: WideEventFeatureFlagProviding = featureFlagger.map {
@@ -68,9 +95,12 @@ extension DefaultSubscriptionManager {
         let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled,
                                                                                     process: SubscriptionProcess(source))
+        let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
+                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
+                                            mintEventMapping: tenantMintInstrumentation.eventMapping)
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
         let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,
                                                                                baseURL: environment.serviceEnvironment.url)
@@ -132,6 +162,16 @@ private struct StaticWideEventFeatureFlagProvider: WideEventFeatureFlagProviding
     func isEnabled(_ flag: WideEventFeatureFlag) -> Bool {
         // There are no flags defined currently, but please replace this with a switch statement when a new flag is added.
         return true
+    }
+}
+
+private extension SubscriptionTenant {
+    init?(_ source: KeychainErrorSource) {
+        switch source {
+        case .vpn: self = .vpn
+        case .pir: self = .pir
+        case .browser: return nil
+        }
     }
 }
 

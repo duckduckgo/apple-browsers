@@ -389,10 +389,48 @@ final class TenantSessionProvisionerTests: XCTestCase {
         XCTAssertEqual(log.writes, ["save inbox.vpn", "save inbox.pir", "post authorityChanged"])
     }
 
-    func testAccountDidChange_postsAuthorityChanged() async {
-        await makeProvisioner().accountDidChange()
+    // MARK: - Provisioning triggers
 
+    func testTrigger_mainAppSessionDidChange_toContainer_provisions() async {
+        let trigger = TenantSessionProvisioningTrigger()
+        trigger.provisioner = makeProvisioner()
+
+        let task = trigger.mainAppSessionDidChange(to: makeContainer("main"))
+        await task?.value
+
+        XCTAssertNotNil(task)
+        XCTAssertEqual(state.mode, .owned)
         XCTAssertEqual(signaling.posted, [.authorityChanged])
+    }
+
+    func testTrigger_mainAppSessionDidChange_toNil_doesNotProvision() async {
+        let trigger = TenantSessionProvisioningTrigger()
+        trigger.provisioner = makeProvisioner()
+
+        let task = trigger.mainAppSessionDidChange(to: nil)
+
+        XCTAssertNil(task)
+        XCTAssertEqual(state.mode, .shared)
+    }
+
+    func testTrigger_withoutProvisioner_doesNothing() {
+        let trigger = TenantSessionProvisioningTrigger()
+
+        XCTAssertNil(trigger.mainAppSessionDidChange(to: makeContainer("main")))
+    }
+
+    func testProvisionOnEachValue_provisionsWhenThePublisherEmits() async {
+        let subject = PassthroughSubject<Void, Never>()
+        let provisioned = expectation(description: "provisioned")
+        signaling.onPost = { _ in provisioned.fulfill() }
+        let provisioner = makeProvisioner()
+        let cancellable = provisioner.provisionOnEachValue(of: subject)
+
+        subject.send(())
+
+        await fulfillment(of: [provisioned], timeout: 5)
+        XCTAssertEqual(state.mode, .owned)
+        cancellable.cancel()
     }
 
     // MARK: - Account marker seeding

@@ -38,6 +38,7 @@ import PrivacyDashboard
 import Networking
 import Configuration
 import Network
+import NetworkExtension
 import Combine
 import FeatureFlags_iOS
 import Persistence
@@ -156,6 +157,7 @@ final class AppDependencyProvider: DependencyProvider {
     let networkProtectionTunnelController: NetworkProtectionTunnelController
     let tenantSessionProvisioner: TenantSessionProvisioner?
     private let tenantNeedsSessionObservation: AnyCancellable
+    private let tenantInUseObservation: AnyCancellable
     let networkSignalsProvider: NetworkSignalsProviding
     let memoryPressureProvider: MemoryPressureProviding
 
@@ -322,6 +324,7 @@ final class AppDependencyProvider: DependencyProvider {
 
         let tenantSessionState = TenantSessionState(userDefaults: .networkProtectionGroupDefaults)
         let tenantSessionSignaling = DarwinTenantSessionSignaling()
+        let tenantProvisioningTrigger = TenantSessionProvisioningTrigger()
         let subscriptionSuiteName = subscriptionAppGroup
 
         // Init V2 classes for migration
@@ -354,6 +357,7 @@ final class AppDependencyProvider: DependencyProvider {
                                                     tenantSessionState.publishSignOutCutoff(cutoff)
                                                 }
                                                 tenantSessionState.mainAppSessionDidChange(to: container, signaling: tenantSessionSignaling)
+                                                tenantProvisioningTrigger.mainAppSessionDidChange(to: container)
                                             })
         vpnSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
         dbpSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
@@ -453,6 +457,12 @@ final class AppDependencyProvider: DependencyProvider {
             eventMapping: nil)
         self.tenantSessionProvisioner = tenantSessionProvisioner
         tenantNeedsSessionObservation = tenantSessionProvisioner.provisionOnTenantNeedsSession(observing: tenantSessionSignaling)
+        tenantProvisioningTrigger.provisioner = tenantSessionProvisioner
+        let vpnStarting = NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)
+            .filter { ($0.object as? NEVPNConnection)?.status == .connecting }
+            .map { _ in () }
+        tenantInUseObservation = tenantSessionProvisioner.provisionOnEachValue(
+            of: networkProtectionTunnelController.configurationInstalledPublisher.merge(with: vpnStarting))
 
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),

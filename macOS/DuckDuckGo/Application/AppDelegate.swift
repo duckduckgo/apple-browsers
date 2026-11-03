@@ -409,6 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let subscriptionManager: any SubscriptionManager
     let tenantSessionProvisioner: TenantSessionProvisioner
     private let tenantNeedsSessionObservation: AnyCancellable
+    private let tenantInUseObservation: AnyCancellable
 
     public let subscriptionUIHandler: SubscriptionUIHandling
 
@@ -955,6 +956,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let tenantSessionState = TenantSessionState(userDefaults: subscriptionUserDefaults)
         let tenantSessionSignaling = DarwinTenantSessionSignaling()
+        let tenantProvisioningTrigger = TenantSessionProvisioningTrigger()
 
         let isAuthV2WideEventEnabled = {
 #if DEBUG
@@ -981,6 +983,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                     tenantSessionState.publishSignOutCutoff(cutoff)
                                                 }
                                                 tenantSessionState.mainAppSessionDidChange(to: container, signaling: tenantSessionSignaling)
+                                                tenantProvisioningTrigger.mainAppSessionDidChange(to: container)
                                             })
         Logger.general.log("Configuring Subscription")
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
@@ -1061,6 +1064,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ownedStorage: { tenantStorage($0.ownedField) },
             eventMapping: nil)
         tenantNeedsSessionObservation = tenantSessionProvisioner.provisionOnTenantNeedsSession(observing: tenantSessionSignaling)
+        tenantProvisioningTrigger.provisioner = tenantSessionProvisioner
+        tenantInUseObservation = tenantSessionProvisioner.provisionOnEachValue(
+            of: vpnGatekeeper.onboardStatusPublisher.dropFirst().removeDuplicates().filter { $0 == .completed })
 
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(

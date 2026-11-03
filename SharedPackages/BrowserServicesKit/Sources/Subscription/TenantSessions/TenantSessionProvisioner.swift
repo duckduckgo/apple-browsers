@@ -119,9 +119,15 @@ public actor TenantSessionProvisioner {
         }
     }
 
-    /// Posts `.authorityChanged` so running tenants check their token container against the main app's account and sign-out cut-off.
-    public func accountDidChange() {
-        signaling.post(.authorityChanged)
+    /// Calls `provisionIfNeeded()` in a detached task each time `publisher` emits a value, without waiting for it.
+    /// - Parameter publisher: Emits when tenants may need a token container, for example when a tenant is installed or enabled.
+    /// - Returns: A cancellable that stops the observation when cancelled or deallocated.
+    public nonisolated func provisionOnEachValue<P: Publisher>(of publisher: P) -> AnyCancellable where P.Failure == Never {
+        publisher.sink { [weak self] _ in
+            Task.detached {
+                await self?.provisionIfNeeded()
+            }
+        }
     }
 
     // MARK: - Private
@@ -251,6 +257,35 @@ public actor TenantSessionProvisioner {
         } catch {
             Logger.subscriptionTokensManagement.error("Failed to write the inbox of tenant \(tenant.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
             return false
+        }
+    }
+}
+
+/// Starts tenant provisioning when the main app stores a new token session. It is created before the provisioner, so the main app's
+/// `sessionDidChange` closure can use it.
+public final class TenantSessionProvisioningTrigger: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var storedProvisioner: TenantSessionProvisioner?
+
+    public init() {}
+
+    /// The provisioner to start. Nil until the main app creates it.
+    public var provisioner: TenantSessionProvisioner? {
+        get { lock.withLock { storedProvisioner } }
+        set { lock.withLock { storedProvisioner = newValue } }
+    }
+
+    /// Starts `provisioner`'s `provisionIfNeeded()` in a detached task when `container` is not nil, without waiting for it.
+    /// - Parameter container: The main app's new current token container, or nil when it was removed.
+    /// - Returns: The started task, or nil when there is no container or no provisioner.
+    @discardableResult
+    public func mainAppSessionDidChange(to container: TokenContainer?) -> Task<Void, Never>? {
+        guard container != nil, let provisioner else {
+            return nil
+        }
+        return Task.detached {
+            await provisioner.provisionIfNeeded()
         }
     }
 }

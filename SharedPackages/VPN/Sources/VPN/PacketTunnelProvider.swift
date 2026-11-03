@@ -1533,8 +1533,10 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         try await updateTunnelConfiguration(updateMethod: .useConfiguration(tunnelConfiguration), reassert: true, attemptSource: .failureRecovery)
     }
 
+    /// Turns on the entitlement messaging, shows the entitlement notification and shuts the tunnel down.
+    /// - Parameter error: Why access was revoked, reported as the tunnel's stop reason.
     @MainActor
-    func handleAccessRevoked(dueTo error: Error) async {
+    public func handleAccessRevoked(dueTo error: Error) async {
         defaults.enableEntitlementMessaging()
         notificationsPresenter.showEntitlementNotification()
 
@@ -1908,7 +1910,7 @@ extension PacketTunnelProvider: TunnelStateProviding {
 extension PacketTunnelProvider: TunnelLifecycleManaging {
     // cancelTunnel(with:) — already internal @MainActor
     // resetRegistrationKey() — already internal @MainActor
-    // handleAccessRevoked(dueTo:) — already internal @MainActor
+    // handleAccessRevoked(dueTo:) — already public @MainActor
 
     func updateTunnelConfiguration(updateMethod: TunnelUpdateMethod, reassert: Bool, attemptSource: ConnectionAttemptSource) async throws {
         try await updateTunnelConfiguration(updateMethod: updateMethod, reassert: reassert, regenerateKey: false, attemptSource: attemptSource)

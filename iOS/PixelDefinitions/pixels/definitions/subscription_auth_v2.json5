@@ -181,5 +181,35 @@
             "underlyingErrorDomain",
             "underlyingErrorCode"
         ]
+    },
+    // Tenant sessions
+    "subscription_tenant-session": {
+        "description": "Fired when a process other than the main app, such as the VPN extension, changes which subscription session it keeps: it adopts the session the main app handed it, drops its session after a sign-out or an account change, starts or stops waiting for a session from the main app, or goes back to sharing the main app's session",
+        "owners": ["federicocappelli"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "event",
+                "type": "string",
+                "description": "What changed: adopted_from_inbox when it took the session the main app handed it, dropped_for_sign_out when it deleted its session because it predates the last sign-out, dropped_for_another_account when it deleted its session because the main app is signed in to another account, needs_session_set and needs_session_cleared when it starts and stops waiting for a session from the main app, reverted_to_shared when it deleted its own session to share the main app's again",
+                "enum": [
+                    "adopted_from_inbox",
+                    "dropped_for_sign_out",
+                    "dropped_for_another_account",
+                    "needs_session_set",
+                    "needs_session_cleared",
+                    "reverted_to_shared"
+                ]
+            },
+            {
+                "key": "process",
+                "type": "string",
+                "description": "The process that reported the event",
+                "enum": ["ios_vpn_extension"]
+            }
+        ]
     }
 }

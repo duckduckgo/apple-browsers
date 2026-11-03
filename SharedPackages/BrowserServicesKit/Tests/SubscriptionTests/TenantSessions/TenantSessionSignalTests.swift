@@ -76,6 +76,11 @@ final class RecordingTenantSessionSignaling: TenantSessionSignaling {
         }
     }
 
+    /// Whether any handler still observes `signal`.
+    func hasHandlers(for signal: TenantSessionSignal) -> Bool {
+        !(handlers[signal]?.isEmpty ?? true)
+    }
+
     /// Calls the handlers observing `signal`, as if another process posted it.
     func deliver(_ signal: TenantSessionSignal) {
         handlers[signal]?.forEach { $0() }

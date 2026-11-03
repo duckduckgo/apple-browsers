@@ -191,6 +191,73 @@ final class OAuthClientMintTests: XCTestCase {
         XCTAssertEqual(stub.refreshCount, 0)
     }
 
+    func testMint_guardFails_joiningRefreshGetsStoredContainer() async throws {
+        try storage.saveTokenContainer(current)
+        let otherAccount = OAuthTokensFactory.makeTokenContainer(refreshToken: "otherR", externalID: "other")
+        let stub = SideEffectForkRefresher(minted: minted) { }
+        let client = makeClient(tokenRefresher: stub)
+        var refresh: Task<TokenContainer, Error>?
+        stub.sideEffect = {
+            refresh = Task { try await client.getTokens(policy: .localForceRefresh) }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            try? await client.adopt(tokenContainer: otherAccount)
+        }
+
+        do {
+            _ = try await client.mintSessions(count: 2)
+            XCTFail("Expected error")
+        } catch {
+            XCTAssertEqual(error as? TokenBackupError, .sessionChanged)
+        }
+        let refreshed = try await XCTUnwrap(refresh).value
+
+        XCTAssertEqual(refreshed, otherAccount)
+        XCTAssertEqual(try storage.getTokenContainer(), otherAccount)
+        XCTAssertEqual(stub.refreshCount, 0)
+    }
+
+    func testMint_guardFails_nothingStored_joiningRefreshThrowsMissingTokenContainer() async throws {
+        try storage.saveTokenContainer(current)
+        let stub = SideEffectForkRefresher(minted: minted) { }
+        let client = makeClient(tokenRefresher: stub)
+        let storage = storage!
+        var refresh: Task<TokenContainer, Error>?
+        stub.sideEffect = {
+            refresh = Task { try await client.getTokens(policy: .localForceRefresh) }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            try? storage.saveTokenContainer(nil)
+        }
+
+        do {
+            _ = try await client.mintSessions(count: 2)
+            XCTFail("Expected error")
+        } catch {
+            XCTAssertEqual(error as? TokenBackupError, .sessionChanged)
+        }
+        do {
+            _ = try await XCTUnwrap(refresh).value
+            XCTFail("Expected error")
+        } catch {
+            XCTAssertEqual(error as? OAuthClientError, .missingTokenContainer)
+        }
+        XCTAssertNil(try storage.getTokenContainer())
+    }
+
+    func testMint_forkReturnsWrongCount_storesLastPair_throwsInternalError() async throws {
+        try storage.saveTokenContainer(current)
+        let stub = SideEffectForkRefresher(minted: [minted[0], minted[1]]) { }
+
+        do {
+            _ = try await makeClient(tokenRefresher: stub).mintSessions(count: 3)
+            XCTFail("Expected error")
+        } catch {
+            guard case OAuthClientError.internalError = error else {
+                return XCTFail("Unexpected error \(error)")
+            }
+        }
+        XCTAssertEqual(try storage.getTokenContainer(), minted[1])
+    }
+
     func testMint_incompleteForkAfterSessionChange_storesNothing_throwsSessionChanged() async throws {
         try storage.saveTokenContainer(current)
         let otherAccount = OAuthTokensFactory.makeTokenContainer(refreshToken: "otherR", externalID: "other")

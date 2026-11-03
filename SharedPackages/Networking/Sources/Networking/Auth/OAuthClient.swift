@@ -172,7 +172,8 @@ public protocol OAuthClient {
     /// - Parameter count: How many pairs to return, at least 1.
     /// - Returns: `count` new token pairs, none of them stored.
     /// - Throws: `OAuthClientError.missingTokenContainer` when there is no current token container; `OAuthClientError.internalError` when
-    ///   `count` is below 1; `TokenBackupError.sessionChanged`, storing nothing, when while minting this client signed out, adopted or
+    ///   `count` is below 1, or when the server returned another number of pairs, after storing the last one as the current one;
+    ///   `TokenBackupError.sessionChanged`, storing nothing, when while minting this client signed out, adopted or
     ///   activated a token container, or the stored current token container no longer has the spent refresh token; the error of the first
     ///   refresh call when it fails, storing nothing; `TokenForkError.incomplete` when a later refresh call fails, after storing the last
     ///   pair minted as the current one; otherwise the storage error.
@@ -525,9 +526,13 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
                 return try await performMint(spending: current, count: count, generationBeforeMint: generationBeforeMint, progress: progress)
             }
             refreshOngoingTask = task
-            _ = try await task.value
-            if let forkError = progress.forkError {
-                throw forkError
+            do {
+                _ = try await task.value
+            } catch {
+                throw progress.callerError ?? error
+            }
+            if let callerError = progress.callerError {
+                throw callerError
             }
 
             mintEventMapping?.fire(.minted(count: count, duration: Date().timeIntervalSince(start)))
@@ -540,52 +545,64 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     }
 
     /// Forks `current` into `count + 1` pairs, stores the last one as the current token container and puts the others in `progress`.
-    /// When the fork stops after minting at least one pair, the last pair minted is stored and returned, and the fork error is put in
-    /// `progress`.
+    /// The returned container and errors are those a refresh would give: the error `mintSessions(count:)` throws instead, when it differs,
+    /// is put in `progress`.
     /// - Parameters:
     ///   - current: The current token container the mint spends.
     ///   - count: How many pairs to put in `progress`.
     ///   - generationBeforeMint: The session generation when `current` was read.
-    ///   - progress: Receives the number of pairs the server returned and the pairs to return.
-    /// - Returns: The new current token container.
-    /// - Throws: As `mintSessions(count:)`, except that `TokenForkError.incomplete` is never thrown: when no pair was minted, its
-    ///   underlying error is thrown instead.
+    ///   - progress: Receives the number of pairs the server returned, the pairs to return and the error for the `mintSessions(count:)` caller.
+    /// - Returns: The new current token container. When the session changed during the fork, the stored current token container.
+    /// - Throws: The error of the first refresh call when no pair was minted; `OAuthClientError.missingTokenContainer` when the session
+    ///   changed during the fork and no current token container is stored; otherwise the storage error.
     private func performMint(spending current: TokenContainer,
                              count: Int,
                              generationBeforeMint: Int,
                              progress: MintProgress) async throws -> TokenContainer {
+        let minted: [TokenContainer]
+        let forkError: TokenForkError?
         do {
-            let minted = try await tokenRefresher.fork(current, count: count + 1, refreshID: nil)
-            progress.mintedCount = minted.count
-            guard minted.count == count + 1, let newCurrent = minted.last else {
-                throw OAuthClientError.internalError("Fork returned \(minted.count) token pairs instead of \(count + 1)")
+            minted = try await tokenRefresher.fork(current, count: count + 1, refreshID: nil)
+            forkError = nil
+        } catch {
+            guard case .incomplete(let mintedBeforeFailure, let underlying) = error else {
+                throw error
             }
-            try ensureMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint)
-            try saveRefreshedTokens(newCurrent)
-            progress.sessions = Array(minted.dropLast())
-            renewBackupIfNeeded(spending: current)
-            return newCurrent
-        } catch TokenForkError.incomplete(let minted, let underlying) {
-            progress.mintedCount = minted.count
-            guard let newCurrent = minted.last else {
+            guard !mintedBeforeFailure.isEmpty else {
                 throw underlying
             }
             Logger.OAuthClient.error("Session mint incomplete, keeping the last minted pair as current: \(String(describing: underlying), privacy: .public)")
-            try ensureMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint)
-            try saveRefreshedTokens(newCurrent)
-            progress.forkError = TokenForkError.incomplete(minted: minted, underlying: underlying)
-            return newCurrent
+            minted = mintedBeforeFailure
+            forkError = error
         }
+        progress.mintedCount = minted.count
+        guard let newCurrent = minted.last else {
+            throw OAuthClientError.internalError("Fork returned no token pairs")
+        }
+        guard isMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint) else {
+            Logger.OAuthClient.log("The session changed while minting sessions, discarding the minted tokens")
+            progress.callerError = TokenBackupError.sessionChanged
+            guard let stored = try tokenStorage.getTokenContainer() else {
+                throw OAuthClientError.missingTokenContainer
+            }
+            return stored
+        }
+        try saveRefreshedTokens(newCurrent)
+        if let forkError {
+            progress.callerError = forkError
+        } else if minted.count != count + 1 {
+            progress.callerError = OAuthClientError.internalError("Fork returned \(minted.count) token pairs instead of \(count + 1)")
+        } else {
+            progress.sessions = Array(minted.dropLast())
+            renewBackupIfNeeded(spending: current)
+        }
+        return newCurrent
     }
 
-    /// Throws `TokenBackupError.sessionChanged` when the session generation moved on since `generationBeforeMint`, or the stored current
-    /// token container can't be read or doesn't have `spent`'s refresh token.
-    private func ensureMintSessionUnchanged(spent: TokenContainer, generationBeforeMint: Int) throws {
-        guard sessionGeneration.current == generationBeforeMint,
-              (try? tokenStorage.getTokenContainer())?.refreshToken == spent.refreshToken else {
-            Logger.OAuthClient.log("The session changed while minting sessions, discarding the minted tokens")
-            throw TokenBackupError.sessionChanged
-        }
+    /// Whether the session generation is still `generationBeforeMint` and the stored current token container can be read and has `spent`'s
+    /// refresh token.
+    private func isMintSessionUnchanged(spent: TokenContainer, generationBeforeMint: Int) -> Bool {
+        sessionGeneration.current == generationBeforeMint && (try? tokenStorage.getTokenContainer())?.refreshToken == spent.refreshToken
     }
 
     // MARK: Backup
@@ -832,8 +849,8 @@ private final class MintProgress: @unchecked Sendable {
     var mintedCount = 0
     /// The pairs `mintSessions(count:)` returns.
     var sessions: [TokenContainer] = []
-    /// The error of a fork that stopped after its last pair was stored as the current one.
-    var forkError: TokenForkError?
+    /// The error `mintSessions(count:)` throws instead of the mint task's result or error.
+    var callerError: Error?
 }
 
 /// A counter of the changes that end or replace a session: sign-out, adoption, activation, account creation and storing a token directly.

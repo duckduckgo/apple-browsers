@@ -48,7 +48,8 @@ public class DataBrokerProtectionAgentManagerProvider {
                                     wideEvent: WideEventManaging,
                                     vpnBypassService: VPNBypassFeatureProvider,
                                     resourceMonitor: ResourceMonitoring?,
-                                    applicationNameForUserAgentProvider: @escaping () -> String?) -> DataBrokerProtectionAgentManager? {
+                                    applicationNameForUserAgentProvider: @escaping () -> String?,
+                                    isTenantSessionPending: @escaping () -> Bool = { false }) -> DataBrokerProtectionAgentManager? {
         guard let pixelKit = PixelKit.shared else {
             assertionFailure("PixelKit not set up")
             return nil
@@ -133,7 +134,8 @@ public class DataBrokerProtectionAgentManagerProvider {
                                                                    entitlementMonitor: DataBrokerProtectionEntitlementMonitor(),
                                                                    authenticationManager: authenticationManager,
                                                                    pixelHandler: pixelHandler,
-                                                                   freemiumDBPUserStateManager: freemiumDBPUserStateManager)
+                                                                   freemiumDBPUserStateManager: freemiumDBPUserStateManager,
+                                                                   isTenantSessionPending: isTenantSessionPending)
 
         let executionConfig = BrokerJobExecutionConfig()
         let jobDependencies = BrokerProfileJobDependencies(
@@ -215,6 +217,8 @@ public final class DataBrokerProtectionAgentManager {
 
     private var didStartActivityScheduler = false
     private var currentRunIsFreeScan: Bool?
+    /// Whether jobs are paused until a tenant session arrives.
+    @MainActor public private(set) var isPausedForTenantSession = false
 
     /// Snapshots the current authentication state and caches whether this is a free scan run.
     /// Returns the current `isAuthenticated` value for callers that need it.
@@ -282,7 +286,8 @@ public final class DataBrokerProtectionAgentManager {
             // The browser shouldn't start the agent if these prerequisites aren't met.
             // However, since the agent can auto-start after a reboot without the browser, we need to validate it again.
             // If the agent needs to be stopped, this function will stop it, so the subsequent calls after it will not be made.
-            await agentStopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+            let runState = await agentStopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+            isPausedForTenantSession = runState == .pausedForTenantSession
 
             await activityScheduler.startScheduler()
             didStartActivityScheduler = true
@@ -301,6 +306,36 @@ public final class DataBrokerProtectionAgentManager {
             /// While keeping the agent active with invalid entitlement has no significant risk, setting the monitoring interval at 60 minutes is a good balance to minimize backend checks.
             agentStopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: .minutes(60))
         }
+    }
+
+    /// Validates the run prerequisites again, for example after the main app changed the token session.
+    ///
+    /// Stops the agent when the prerequisites are not met. When paused until a tenant session arrives, cancels running jobs.
+    /// When running again after a pause, starts the scheduled operations.
+    @MainActor
+    public func revalidateRunPrerequisites() async {
+        let runState = await agentStopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+        switch runState {
+        case .pausedForTenantSession:
+            isPausedForTenantSession = true
+            queueManager.stop()
+        case .running:
+            guard isPausedForTenantSession else { return }
+            isPausedForTenantSession = false
+            Logger.dataBrokerProtection.log("Tenant session available, resuming scheduled operations")
+            startFreemiumOrSubscriptionScheduledOperations(showWebView: false, jobDependencies: jobDependencies, errorHandler: nil, completion: nil)
+        case .stopped:
+            break
+        }
+    }
+
+    /// Whether jobs must not start because the user is not authenticated while a tenant session is pending.
+    /// Records the pause, so that `revalidateRunPrerequisites()` resumes the scheduled operations.
+    private func shouldSkipJobsForTenantSession(isAuthenticated: Bool) async -> Bool {
+        guard !isAuthenticated, agentStopper.isTenantSessionPending else { return false }
+        Logger.dataBrokerProtection.log("Jobs skipped: paused until a tenant session arrives")
+        await MainActor.run { isPausedForTenantSession = true }
+        return true
     }
 }
 
@@ -348,6 +383,10 @@ private extension DataBrokerProtectionAgentManager {
                                                         completion: (() -> Void)?) {
         Task {
             let isAuthenticated = await refreshIsAuthenticatedState()
+            if await shouldSkipJobsForTenantSession(isAuthenticated: isAuthenticated) {
+                completion?()
+                return
+            }
             if isAuthenticated {
                 queueManager.startScheduledAllOperationsIfPermitted(showWebView: showWebView,
                                                                     isAuthenticatedUser: true,
@@ -452,6 +491,10 @@ extension DataBrokerProtectionAgentManager: DataBrokerProtectionAgentAppEvents {
         eventsHandler.fire(.profileSaved)
         await fireMonitoringPixels()
         await checkForEmailConfirmationData()
+
+        if await shouldSkipJobsForTenantSession(isAuthenticated: currentRunIsFreeScan != true) {
+            return
+        }
 
         queueManager.startImmediateScanOperationsIfPermitted(showWebView: false,
                                                              isAuthenticatedUser: currentRunIsFreeScan != true,

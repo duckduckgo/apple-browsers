@@ -399,4 +399,126 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
 
         wait(for: [expectation], timeout: 3)
     }
+
+    // MARK: - Tenant session
+
+    func testNotAuthenticated_needsSession_pausesInsteadOfExiting() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .pausedForTenantSession)
+    }
+
+    func testNotAuthenticated_needsSession_andUserIsFreemium_pausesInsteadOfRunningFreemium() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = true
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .pausedForTenantSession)
+    }
+
+    func testNotAuthenticated_notPending_exitsAsToday() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: false)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .stopped)
+    }
+
+    func testNoProfile_pending_stillExits() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = nil
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .stopped)
+    }
+
+    func testEntitlementDisabled_pending_stillExits() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAuthenticationManager.hasValidEntitlementValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .stopped)
+    }
+
+    func testAuthenticated_validEntitlement_pending_runs() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAuthenticationManager.hasValidEntitlementValue = true
+        mockDataManager.profileToReturn = fakeProfile
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .running)
+    }
+
+    func testEntitlementMonitorWithInvalidResult_notAuthenticated_pending_thenStopAgentIsNotCalled() {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+
+        let expectation = XCTestExpectation(description: "Wait for monitor")
+        stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            XCTAssertFalse(mockStopAction.wasStopCalled)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 3)
+    }
+
+    func testEntitlementMonitorWithInvalidResult_notAuthenticated_notPending_thenStopAgentIsCalled() {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: false)
+
+        let expectation = XCTestExpectation(description: "Wait for monitor")
+        stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            XCTAssertTrue(mockStopAction.wasStopCalled)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 3)
+    }
+
+    private func makeStopper(isTenantSessionPending: Bool) -> DefaultDataBrokerProtectionAgentStopper {
+        DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,
+                                                entitlementMonitor: mockEntitlementMonitor,
+                                                authenticationManager: mockAuthenticationManager,
+                                                pixelHandler: mockPixelHandler,
+                                                stopAction: mockStopAction,
+                                                freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                isTenantSessionPending: { isTenantSessionPending })
+    }
 }

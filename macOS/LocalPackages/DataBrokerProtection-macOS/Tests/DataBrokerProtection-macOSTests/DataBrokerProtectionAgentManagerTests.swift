@@ -771,6 +771,127 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
         XCTAssertNil(mockSharedPixelsHandler.lastFiredEvent)
     }
 
+    // MARK: - Tenant session
+
+    func testWhenActivitySchedulerTriggers_andPausedForTenantSession_thenNoScheduledOperationsRun() async throws {
+        // Given
+        sut = makeManager()
+        mockDataManager.profileToReturn = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockFreemiumDBPUserStateManager.didActivate = true
+        mockAgentStopper.isTenantSessionPending = true
+
+        // When
+        await mockActivityScheduler.triggerDelegateCall()
+
+        // Then
+        XCTAssertFalse(mockQueueManager.didCallStartScheduledAllOperationsIfPermitted)
+        XCTAssertFalse(mockQueueManager.didCallStartScheduledScanOperationsIfPermitted)
+    }
+
+    func testWhenActivitySchedulerTriggers_andAuthenticated_andTenantSessionPending_thenScheduledAllOperationsRun() async throws {
+        // Given
+        sut = makeManager()
+        mockDataManager.profileToReturn = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAgentStopper.isTenantSessionPending = true
+
+        let expectation = XCTestExpectation(description: "Scheduled operations started")
+        mockQueueManager.startScheduledAllOperationsIfPermittedCalledCompletion = {
+            expectation.fulfill()
+        }
+
+        // When
+        await mockActivityScheduler.triggerDelegateCall()
+
+        // Then
+        await fulfillment(of: [expectation], timeout: 1.0)
+    }
+
+    func testWhenProfileSaved_andPausedForTenantSession_thenImmediateOperationsDoNotRun() async throws {
+        // Given
+        sut = makeManager()
+        mockDataManager.profileToReturn = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAgentStopper.isTenantSessionPending = true
+
+        // When
+        await sut.profileSaved()
+
+        // Then
+        XCTAssertFalse(mockQueueManager.didCallStartImmediateScanOperationsIfPermitted)
+    }
+
+    func testWhenRevalidating_andPausedForTenantSession_thenQueueIsStopped() async throws {
+        // Given
+        sut = makeManager()
+        mockAgentStopper.runStateToReturn = .pausedForTenantSession
+
+        // When
+        await sut.revalidateRunPrerequisites()
+
+        // Then
+        XCTAssertTrue(mockQueueManager.didCallStop)
+        XCTAssertFalse(mockQueueManager.didCallStartScheduledAllOperationsIfPermitted)
+    }
+
+    func testWhenRevalidating_afterPause_andRunning_thenScheduledOperationsResume() async throws {
+        // Given
+        sut = makeManager()
+        mockDataManager.profileToReturn = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAgentStopper.runStateToReturn = .pausedForTenantSession
+        await sut.revalidateRunPrerequisites()
+
+        let expectation = XCTestExpectation(description: "Scheduled operations resumed")
+        mockQueueManager.startScheduledAllOperationsIfPermittedCalledCompletion = {
+            expectation.fulfill()
+        }
+        mockAgentStopper.runStateToReturn = .running
+
+        // When
+        await sut.revalidateRunPrerequisites()
+
+        // Then
+        await fulfillment(of: [expectation], timeout: 1.0)
+    }
+
+    func testWhenRevalidating_withoutPause_andRunning_thenNoOperationsStart() async throws {
+        // Given
+        sut = makeManager()
+        mockDataManager.profileToReturn = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAgentStopper.runStateToReturn = .running
+
+        // When
+        await sut.revalidateRunPrerequisites()
+
+        // Then
+        XCTAssertFalse(mockQueueManager.didCallStop)
+        XCTAssertFalse(mockQueueManager.didCallStartScheduledAllOperationsIfPermitted)
+    }
+
+    private func makeManager() -> DataBrokerProtectionAgentManager {
+        DataBrokerProtectionAgentManager(
+            eventsHandler: mockEventsHandler,
+            activityScheduler: mockActivityScheduler,
+            ipcServer: mockIPCServer,
+            queueManager: mockQueueManager,
+            dataManager: mockDataManager,
+            emailConfirmationDataService: mockEmailConfirmationDataService,
+            jobDependencies: mockDependencies,
+            sharedPixelsHandler: mockSharedPixelsHandler,
+            pixelHandler: mockPixelHandler,
+            engagementPixelRepository: mockEngagementPixelRepository,
+            eventPixelRepository: mockEventPixelRepository,
+            statsPixelRepository: mockStatsPixelRepository,
+            agentStopper: mockAgentStopper,
+            configurationManager: mockConfigurationManager,
+            brokerUpdater: mockBrokerUpdater,
+            privacyConfigurationManager: mockPrivacyConfigurationManager,
+            authenticationManager: mockAuthenticationManager,
+            freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+    }
 }
 
 struct MockConfigurationFetcher: ConfigurationFetching {

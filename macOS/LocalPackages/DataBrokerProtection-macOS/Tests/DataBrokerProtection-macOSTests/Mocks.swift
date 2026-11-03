@@ -244,9 +244,12 @@ final class MockIPCServer: DataBrokerProtectionIPCServer {
 final class MockAgentStopper: DataBrokerProtectionAgentStopper {
     var validateRunPrerequisitesCompletion: (() -> Void)?
     var monitorEntitlementCompletion: (() -> Void)?
+    var runStateToReturn: DataBrokerProtectionAgentRunState = .running
+    var isTenantSessionPending = false
 
-    func validateRunPrerequisitesAndStopAgentIfNecessary() async {
+    func validateRunPrerequisitesAndStopAgentIfNecessary() async -> DataBrokerProtectionAgentRunState {
         validateRunPrerequisitesCompletion?()
+        return runStateToReturn
     }
 
     func monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: TimeInterval) {

@@ -95,6 +95,10 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
     private var statusBarMenu: StatusBarMenu?
     private let subscriptionManager: any SubscriptionManager
     private var manager: DataBrokerProtectionAgentManager?
+    private let tenantSessionState: TenantSessionState
+    private let tenantSessionEvents = PassthroughSubject<TenantSessionEvent, Never>()
+    private var tenantSessionAuthorityMonitor: TenantSessionAuthorityMonitor?
+    private var authorityChangedObservation: AnyCancellable?
 
     override init() {
 
@@ -103,11 +107,14 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let tenantSessionEvents = self.tenantSessionEvents
         subscriptionManager = DefaultSubscriptionManager(keychainType: .dataProtection(.named(subscriptionAppGroup)),
                                                          environment: subscriptionEnvironment,
                                                          userDefaults: subscriptionUserDefaults,
                                                          pixelHandlingSource: .dbp,
-                                                         source: .pir)
+                                                         source: .pir,
+                                                         tenantSessionEventHandler: { tenantSessionEvents.send($0) })
+        tenantSessionState = TenantSessionState(userDefaults: subscriptionUserDefaults)
     }
 
     @MainActor
@@ -123,6 +130,7 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
 
         let authenticationManager = DataBrokerAuthenticationManagerBuilder.buildAuthenticationManager(subscriptionManager: subscriptionManager)
 
+        let tenantSessionState = self.tenantSessionState
         let dbpFeatureFlagger = DBPFeatureFlagger(configurationManager: configurationManager,
                                                   privacyConfigurationManager: privacyConfigurationManager)
         let buildType = StandardApplicationBuildType()
@@ -139,14 +147,58 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
             wideEvent: wideEvent,
             vpnBypassService: VPNBypassService(),
             resourceMonitor: dbpFeatureFlagger.isPerformanceMetricsOn ? ResourceMonitor() : nil,
-            applicationNameForUserAgentProvider: { WebViewUserAgentProvider.applicationNameForUserAgent }
+            applicationNameForUserAgentProvider: { WebViewUserAgentProvider.applicationNameForUserAgent },
+            isTenantSessionPending: { tenantSessionState.isPendingWhileSignedIn }
         )
         manager?.agentFinishedLaunching()
+        setUpTenantSessionReactions()
 
         setupStatusBarMenu()
 
         // Aligning the environment with the Subscription one
         settings.alignTo(subscriptionEnvironment: subscriptionManager.currentEnvironment)
+    }
+
+    // MARK: - Tenant Session
+
+    @MainActor
+    private func setUpTenantSessionReactions() {
+        let subscriptionManager = self.subscriptionManager
+        let tenantSessionState = self.tenantSessionState
+
+        tenantSessionAuthorityMonitor = TenantSessionAuthorityMonitor(
+            state: tenantSessionState,
+            signaling: DarwinTenantSessionSignaling(),
+            getTokenContainer: { try await subscriptionManager.getTokenContainer(policy: $0) },
+            onSessionMissing: { [weak self] in
+                Logger.dbpBackgroundAgent.log("Tenant session missing after a sign-out, validating the run prerequisites")
+                await self?.manager?.revalidateRunPrerequisites()
+            })
+
+        authorityChangedObservation = DarwinTenantSessionSignaling().observe(.authorityChanged) { [weak self] in
+            Task { @MainActor in
+                await self?.revalidateRunPrerequisitesAfterAuthorityChange()
+            }
+        }
+
+        tenantSessionEvents
+            .filter { $0 == .adoptedFromInbox }
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    Logger.dbpBackgroundAgent.log("Adopted a tenant session, validating the run prerequisites")
+                    await self?.manager?.revalidateRunPrerequisites()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// Validates the run prerequisites again when tenants own their token sessions, or when the agent is paused waiting for one.
+    /// In `.shared` mode without a pause, the agent keeps today's behaviour.
+    @MainActor
+    private func revalidateRunPrerequisitesAfterAuthorityChange() async {
+        guard tenantSessionState.mode == .owned || manager?.isPausedForTenantSession == true else { return }
+        Logger.dbpBackgroundAgent.log("Tenant session authority changed, validating the run prerequisites")
+        await manager?.revalidateRunPrerequisites()
     }
 
     @MainActor
@@ -168,5 +220,12 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
                 }
             }
         }.store(in: &cancellables)
+    }
+}
+
+private extension TenantSessionState {
+    /// Whether the PIR agent waits for a token session while the main app is signed in.
+    var isPendingWhileSignedIn: Bool {
+        mode == .owned && needsSession(.pir) && accountExternalID != nil
     }
 }

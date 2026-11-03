@@ -966,12 +966,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled,
                                                                                     process: .mainApp)
+        let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
                                             backupStorage: backupTokenStorage,
                                             backupUserDefaults: subscriptionUserDefaults,
                                             backupEventMapping: pixelHandler.backupEventMapping(),
+                                            mintEventMapping: tenantMintInstrumentation.eventMapping,
                                             sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
         Logger.general.log("Configuring Subscription")
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())

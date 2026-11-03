@@ -885,6 +885,72 @@
             "channel"
         ]
     },
+    "m_mac_wide_auth_v2_tenant_mint": {
+        "description": "Wide pixel sent after the main app mints tenant sessions",
+        "owners": ["federicocappelli"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "wideEventAppName",
+            "wideEventAppVersion",
+            "wideEventPlatform",
+            "wideEventType",
+            "wideEventSampleRate",
+            "wideEventIsFirstDailyOccurrence",
+            "wideEventFeatureStatus",
+            "wideEventErrorDomain",
+            "wideEventErrorCode",
+            "wideEventUnderlyingErrorDomain",
+            "wideEventUnderlyingErrorCode",
+            "wideEventMetaVersion",
+            {
+                "key": "meta.type",
+                "type": "string",
+                "description": "Wide event type identifier",
+                "enum": ["macos-authv2-tenant-mint"]
+            },
+            {
+                "key": "feature.name",
+                "type": "string",
+                "description": "Feature identifier for this wide event",
+                "enum": ["authv2-tenant-mint"]
+            },
+            {
+                "key": "feature.data.ext.status_reason",
+                "type": "string",
+                "description": "Reason string for the current status, when applicable - currently applied to UNKNOWN status events",
+                "enum": ["partial_data"]
+            },
+            {
+                "key": "feature.data.ext.outcome",
+                "type": "string",
+                "description": "Whether the mint returned every requested session",
+                "enum": ["success", "failure"]
+            },
+            {
+                "key": "feature.data.ext.mint_latency_ms_bucketed",
+                "type": "integer",
+                "description": "Bucketed latency of a successful mint call (ms). Absent when the mint failed",
+                "enum": [1000, 5000, 10000, 30000, 60000, 300000, 600000]
+            },
+            {
+                "key": "feature.data.ext.requested",
+                "type": "integer",
+                "description": "The number of sessions requested from the server"
+            },
+            {
+                "key": "feature.data.ext.minted_before_failure",
+                "type": "integer",
+                "description": "How many sessions the server returned before the mint failed, the new current session included. Only emitted when the mint failed"
+            },
+            {
+                "key": "feature.data.ext.error.error_description",
+                "type": "string",
+                "description": "Description of the error when the mint failed. The mint event does not set it, so it is normally absent"
+            }
+        ]
+    },
     "m_mac_store_privacy-pro_new_tab_page_next_steps_card_clicked": {
         "description": "Fired when user clicks the subscription Next Steps card on the New Tab Page (App Store distribution)",
         "owners": ["jozsef-vesza"],

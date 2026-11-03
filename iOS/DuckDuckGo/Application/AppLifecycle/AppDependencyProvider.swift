@@ -338,12 +338,15 @@ final class AppDependencyProvider: DependencyProvider {
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled,
                                                                                     process: .mainApp)
 
+        let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorageV2,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
                                             backupStorage: backupTokenStorage,
                                             backupUserDefaults: subscriptionUserDefaults,
                                             backupEventMapping: pixelHandler.backupEventMapping(),
+                                            mintEventMapping: tenantMintInstrumentation.eventMapping,
                                             sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
         vpnSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
         dbpSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)

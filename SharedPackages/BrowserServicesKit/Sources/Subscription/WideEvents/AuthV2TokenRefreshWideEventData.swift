@@ -217,7 +217,8 @@ extension AuthV2TokenRefreshWideEventData {
         }
     }
 
-    private static func bucket(_ ms: Int) -> Int {
+    /// Buckets a latency in milliseconds to the upper bound reported by the AuthV2 wide events.
+    static func bucket(_ ms: Int) -> Int {
         switch ms {
         case 0..<1000: return 1000
         case 1000..<5000: return 5000

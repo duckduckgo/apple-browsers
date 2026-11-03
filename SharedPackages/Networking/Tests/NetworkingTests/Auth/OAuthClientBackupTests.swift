@@ -59,14 +59,16 @@ final class OAuthClientBackupTests: XCTestCase {
 
     private func makeClient(primaryStorage: (any AuthTokenStoring)? = nil,
                             backupStorage: (any AuthTokenStoring)?,
-                            tokenRefresher: (any TokenRefreshing)? = nil) -> DefaultOAuthClient {
+                            tokenRefresher: (any TokenRefreshing)? = nil,
+                            sessionDidChange: (@Sendable (TokenContainer?) -> Void)? = nil) -> DefaultOAuthClient {
         DefaultOAuthClient(tokensStorage: primaryStorage ?? self.primaryStorage,
                            authService: mockOAuthService,
                            refreshEventMapping: eventCapture.eventMapping,
                            tokenRefresher: tokenRefresher ?? refresher,
                            backupStorage: backupStorage,
                            backupUserDefaults: userDefaults,
-                           backupEventMapping: backupEventCapture.eventMapping)
+                           backupEventMapping: backupEventCapture.eventMapping,
+                           sessionDidChange: sessionDidChange)
     }
 
     // MARK: - Renewal
@@ -615,6 +617,30 @@ final class OAuthClientBackupTests: XCTestCase {
         XCTAssertEqual(try backupStorage.getTokenContainer(), stored)
     }
 
+    // MARK: - Session change hook
+
+    func testReplaceSessionAndLogout_callSessionDidChange() async throws {
+        let recorder = SessionChangeRecorder()
+        let client = makeClient(backupStorage: backupStorage, sessionDidChange: { recorder.record($0) })
+        let adopted = OAuthTokensFactory.makeTokenContainer(refreshToken: "adoptedR", externalID: "adopted-account")
+        let stored = OAuthTokensFactory.makeTokenContainer(refreshToken: "storedR", externalID: "stored-account")
+
+        try await client.adopt(tokenContainer: adopted)
+        try await client.setCurrentTokenContainer(stored)
+        try await client.setCurrentTokenContainer(nil)
+        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        await refresher.setTestingDecodedTokenContainers([newPrimary, newBackup])
+        _ = try await client.getTokens(policy: .localForceRefresh)
+        await client.waitForBackupRenewal()
+        try primaryStorage.saveTokenContainer(nil)
+        await refresher.setTestingDecodedTokenContainers([newBackup, newPrimary])
+        _ = try await client.restoreFromBackup(expectedExternalID: "test-subject")
+        mockOAuthService.logoutError = nil
+        try await client.logout()
+
+        XCTAssertEqual(recorder.changes, [adopted, stored, nil, nil])
+    }
+
     // MARK: - Account switches
 
     func testAdopt_anotherAccount_deletesTheBackup() async throws {
@@ -973,5 +999,22 @@ private actor GatedRenewalRefresher: TokenRefreshing {
         isOpen = true
         waiting.forEach { $0.resume() }
         waiting = []
+    }
+}
+
+private final class SessionChangeRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [TokenContainer?] = []
+
+    var changes: [TokenContainer?] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recorded
+    }
+
+    func record(_ tokenContainer: TokenContainer?) {
+        lock.lock()
+        defer { lock.unlock() }
+        recorded.append(tokenContainer)
     }
 }

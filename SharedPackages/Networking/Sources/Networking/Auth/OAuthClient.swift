@@ -255,6 +255,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     private let refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?
     private let backupEventMapping: EventMapping<OAuthClientBackupEvent>?
     private let mintEventMapping: EventMapping<OAuthClientMintEvent>?
+    private let sessionDidChange: (@Sendable (TokenContainer?) -> Void)?
     private let tokenRefresher: any TokenRefreshing
     private let backupStore: TokenBackupStore?
 
@@ -269,13 +270,17 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     ///   - backupUserDefaults: Where the cut-off recorded at the last `logout()` is kept. Only used with `backupStorage`.
     ///   - backupEventMapping: Receives the backup renewal events. Only used with `backupStorage`.
     ///   - mintEventMapping: Receives the `mintSessions(count:)` events.
+    ///   - sessionDidChange: Called with the new current token container after this client stores one in a new session, by adopting,
+    ///     activating, creating an account or storing it directly, and with nil after it removes it by storing nil or by `logout()`.
+    ///     Not called for refreshes, backup renewals or backup restores.
     public init(tokensStorage: any AuthTokenStoring,
                 authService: OAuthService,
                 refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?,
                 backupStorage: (any AuthTokenStoring)? = nil,
                 backupUserDefaults: UserDefaults = .standard,
                 backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil,
-                mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil) {
+                mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil,
+                sessionDidChange: (@Sendable (TokenContainer?) -> Void)? = nil) {
         self.init(tokensStorage: tokensStorage,
                   authService: authService,
                   refreshEventMapping: refreshEventMapping,
@@ -285,7 +290,8 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
                   backupStorage: backupStorage,
                   backupUserDefaults: backupUserDefaults,
                   backupEventMapping: backupEventMapping,
-                  mintEventMapping: mintEventMapping)
+                  mintEventMapping: mintEventMapping,
+                  sessionDidChange: sessionDidChange)
     }
 
     /// Creates a client that refreshes and decodes tokens through `tokenRefresher`.
@@ -300,6 +306,9 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     ///   - backupUserDefaults: Where the cut-off recorded at the last `logout()` is kept. Only used with `backupStorage`.
     ///   - backupEventMapping: Receives the backup renewal events. Only used with `backupStorage`.
     ///   - mintEventMapping: Receives the `mintSessions(count:)` events.
+    ///   - sessionDidChange: Called with the new current token container after this client stores one in a new session, by adopting,
+    ///     activating, creating an account or storing it directly, and with nil after it removes it by storing nil or by `logout()`.
+    ///     Not called for refreshes, backup renewals or backup restores.
     init(tokensStorage: any AuthTokenStoring,
          authService: OAuthService,
          refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?,
@@ -307,12 +316,14 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
          backupStorage: (any AuthTokenStoring)? = nil,
          backupUserDefaults: UserDefaults = .standard,
          backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil,
-         mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil) {
+         mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil,
+         sessionDidChange: (@Sendable (TokenContainer?) -> Void)? = nil) {
         self.tokenStorage = tokensStorage
         self.authService = authService
         self.refreshEventMapping = refreshEventMapping
         self.backupEventMapping = backupEventMapping
         self.mintEventMapping = mintEventMapping
+        self.sessionDidChange = sessionDidChange
         self.tokenRefresher = tokenRefresher
         self.backupStore = backupStorage.map { TokenBackupStore(storage: $0, userDefaults: backupUserDefaults) }
     }
@@ -608,7 +619,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     // MARK: Backup
 
     /// Stores `tokenContainer` as the current token container in a new session: the session generation moves on, so a backup restore or
-    /// renewal in progress is discarded, and a backup of another account than `tokenContainer` is deleted.
+    /// renewal in progress is discarded, a backup of another account than `tokenContainer` is deleted, and `sessionDidChange` is called.
     /// - Parameter tokenContainer: The new current token container, or nil to remove it.
     /// - Throws: The storage error when saving fails. The session generation moves on even then.
     private func replaceSession(with tokenContainer: TokenContainer?) throws {
@@ -617,6 +628,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
         if let tokenContainer {
             backupStore?.removeIfForAnotherAccount(than: tokenContainer)
         }
+        sessionDidChange?(tokenContainer)
     }
 
     /// Stores the refreshed token container as the current one.
@@ -803,7 +815,8 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     // MARK: Logout
 
     /// Records the sign-out cut-off and deletes the backup token container, if any, then removes the current one and asks the server
-    /// to invalidate the current access token. The server request is not awaited and its result is ignored.
+    /// to invalidate the current access token. The server request is not awaited and its result is ignored. Once the current token
+    /// container is removed, `sessionDidChange` is called with nil.
     /// - Throws: The storage error when the current token container can't be read or removed. The cut-off is recorded and the backup
     ///   deleted even then.
     public func logout() async throws {
@@ -823,6 +836,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
             throw currentReadError
         }
         try removeLocalAccount()
+        sessionDidChange?(nil)
 
         if let existingToken = current?.accessToken {
             Task { // Not waiting for an answer

@@ -238,7 +238,7 @@ Flow      Storage    Calls    (every 4h)          or Expiry
 
 ### Account Management
 - `activate(withPlatformSignature signature: String) async throws -> TokenContainer` - Activate account with platform signature (e.g., App Store receipt)
-- `adopt(tokenContainer: TokenContainer) throws` - Adopt an externally-provided token container
+- `adopt(tokenContainer: TokenContainer) async throws` - Adopt an externally-provided token container
 
 ### Token Operations
 - `decode(accessToken: String, refreshToken: String, refreshID: String?) async throws -> TokenContainer` - Decode and verify tokens, returns a TokenContainer

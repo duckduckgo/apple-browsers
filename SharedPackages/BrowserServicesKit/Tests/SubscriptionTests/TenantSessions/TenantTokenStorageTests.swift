@@ -64,6 +64,7 @@ final class TenantTokenStorageTests: XCTestCase {
         let container = makeContainer(refreshToken: "shared")
         shared.stored = container
 
+        try storage.reconcile()
         XCTAssertEqual(try storage.getTokenContainer(), container)
 
         let newContainer = makeContainer(refreshToken: "new")
@@ -80,15 +81,23 @@ final class TenantTokenStorageTests: XCTestCase {
         let sharedContainer = makeContainer(refreshToken: "shared")
         shared.stored = sharedContainer
         owned.stored = makeContainer(refreshToken: "owned")
+        inbox.stored = makeContainer(refreshToken: "inbox")
+        state.setNeedsSession(true, for: .vpn)
+        state.setHasAdopted(true, for: .vpn)
 
+        try storage.reconcile()
+
+        XCTAssertEqual(owned.saves, [nil])
+        XCTAssertEqual(inbox.saves, [nil])
+        XCTAssertFalse(state.needsSession(.vpn))
+        XCTAssertFalse(state.hasAdopted(.vpn))
+        XCTAssertEqual(events, [.needsSessionCleared, .revertedToShared])
         XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
 
+        try storage.reconcile()
         XCTAssertEqual(owned.saves, [nil])
-        XCTAssertEqual(events, [.revertedToShared])
-
-        _ = try storage.getTokenContainer()
-        XCTAssertEqual(owned.saves, [nil])
-        XCTAssertEqual(events, [.revertedToShared])
+        XCTAssertEqual(inbox.saves, [nil])
+        XCTAssertEqual(events, [.needsSessionCleared, .revertedToShared])
     }
 
     func testSharedMode_ownedReadError_stillReturnsShared() throws {
@@ -96,6 +105,7 @@ final class TenantTokenStorageTests: XCTestCase {
         shared.stored = sharedContainer
         owned.readError = TestError.keychain
 
+        try storage.reconcile()
         XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
         let newContainer = makeContainer(refreshToken: "new")
         try storage.saveTokenContainer(newContainer)
@@ -111,7 +121,19 @@ final class TenantTokenStorageTests: XCTestCase {
         owned.stored = makeContainer(refreshToken: "owned")
         owned.saveError = TestError.keychain
 
+        try storage.reconcile()
         XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testSharedMode_withoutReconcile_leavesOwnedItem() throws {
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+        owned.stored = makeContainer(refreshToken: "owned")
+
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+
+        XCTAssertTrue(owned.saves.isEmpty)
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -123,14 +145,30 @@ final class TenantTokenStorageTests: XCTestCase {
         let container = makeContainer(refreshToken: "inbox")
         inbox.stored = container
 
-        XCTAssertEqual(try storage.getTokenContainer(), container)
+        try storage.reconcile()
 
         XCTAssertEqual(owned.saves, [container])
         XCTAssertEqual(inbox.saves, [nil])
         XCTAssertNil(inbox.stored)
         XCTAssertFalse(state.needsSession(.vpn))
+        XCTAssertTrue(state.hasAdopted(.vpn))
         XCTAssertEqual(events, [.needsSessionCleared, .adoptedFromInbox])
+        XCTAssertEqual(try storage.getTokenContainer(), container)
         XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testOwnedMode_readWithoutReconcile_doesNotAdoptInbox() throws {
+        state.mode = .owned
+        inbox.stored = makeContainer(refreshToken: "inbox")
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+
+        XCTAssertTrue(inbox.saves.isEmpty)
+        XCTAssertTrue(owned.saves.isEmpty)
+        XCTAssertFalse(state.needsSession(.vpn))
+        XCTAssertTrue(events.isEmpty)
     }
 
     func testOwnedMode_inboxReplacedDuringAdoption_keepsNewInbox() throws {
@@ -140,8 +178,9 @@ final class TenantTokenStorageTests: XCTestCase {
         inbox.queuedReads = [first, second]
         inbox.stored = second
 
-        XCTAssertEqual(try storage.getTokenContainer(), first)
+        try storage.reconcile()
 
+        XCTAssertEqual(try storage.getTokenContainer(), first)
         XCTAssertEqual(owned.saves, [first])
         XCTAssertTrue(inbox.saves.isEmpty)
         XCTAssertEqual(inbox.stored, second)
@@ -155,23 +194,28 @@ final class TenantTokenStorageTests: XCTestCase {
         let sharedContainer = makeContainer(refreshToken: "shared")
         shared.stored = sharedContainer
 
-        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+        try storage.reconcile()
 
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
         XCTAssertEqual(inbox.saves, [nil])
         XCTAssertTrue(owned.saves.isEmpty)
-        XCTAssertFalse(events.contains(.adoptedFromInbox))
+        XCTAssertFalse(state.hasAdopted(.vpn))
+        XCTAssertTrue(state.needsSession(.vpn))
+        XCTAssertEqual(events, [.needsSessionSet])
     }
 
     // MARK: - Owned mode, owned container
 
     func testOwnedMode_ownedForAnotherAccount_isDropped_setsNeedsSession() throws {
         state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
         state.accountExternalID = "acct"
         owned.stored = makeContainer(refreshToken: "owned", externalID: "other")
         shared.stored = makeContainer(refreshToken: "shared", externalID: "acct")
 
-        XCTAssertNil(try storage.getTokenContainer())
+        try storage.reconcile()
 
+        XCTAssertNil(try storage.getTokenContainer())
         XCTAssertEqual(owned.saves, [nil])
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet, .droppedForAnotherAccount])
@@ -180,11 +224,14 @@ final class TenantTokenStorageTests: XCTestCase {
 
     func testOwnedMode_ownedPredatesSignOut_isDropped() throws {
         state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
         userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
         owned.stored = makeContainer(refreshToken: "owned", issuedAt: cutoff)
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        try storage.reconcile()
 
         XCTAssertNil(try storage.getTokenContainer())
-
         XCTAssertEqual(owned.saves, [nil])
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet, .droppedForSignOut])
@@ -192,8 +239,10 @@ final class TenantTokenStorageTests: XCTestCase {
 
     func testOwnedMode_saveNil_deletesOwnedOnly_neverShared() throws {
         state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
         owned.stored = makeContainer(refreshToken: "owned")
         shared.stored = makeContainer(refreshToken: "shared")
+        try storage.reconcile()
 
         let refreshed = makeContainer(refreshToken: "refreshed")
         try storage.saveTokenContainer(refreshed)
@@ -204,6 +253,7 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertNotNil(shared.stored)
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet])
+        XCTAssertNil(try storage.getTokenContainer(), "Serves no session, not the shared fallback")
     }
 
     func testOwnedMode_noOwned_fallsBackToShared_saveNilIgnored() throws {
@@ -211,7 +261,8 @@ final class TenantTokenStorageTests: XCTestCase {
         let sharedContainer = makeContainer(refreshToken: "shared")
         shared.stored = sharedContainer
 
-        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+        try storage.reconcile()
+        try storage.reconcile()
         XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet])
@@ -221,21 +272,65 @@ final class TenantTokenStorageTests: XCTestCase {
         try storage.saveTokenContainer(nil)
 
         XCTAssertEqual(shared.saves, [refreshed])
-        XCTAssertEqual(shared.stored, refreshed)
+        XCTAssertEqual(try storage.getTokenContainer(), refreshed)
         XCTAssertTrue(owned.saves.isEmpty)
         XCTAssertTrue(state.needsSession(.vpn))
         XCTAssertEqual(events, [.needsSessionSet])
     }
 
+    func testOwnedMode_afterFirstAdoption_missingOwned_servesNil() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        try storage.reconcile()
+
+        XCTAssertNil(try storage.getTokenContainer())
+        XCTAssertTrue(state.needsSession(.vpn))
+        XCTAssertEqual(events, [.needsSessionSet])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testOwnedMode_nonNilSave_whileServingNone_writesOwned() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        shared.stored = makeContainer(refreshToken: "shared")
+        try storage.reconcile()
+
+        let adopted = makeContainer(refreshToken: "adopted")
+        try storage.saveTokenContainer(adopted)
+
+        XCTAssertEqual(owned.saves, [adopted])
+        XCTAssertTrue(shared.saves.isEmpty)
+        XCTAssertFalse(state.needsSession(.vpn))
+        XCTAssertTrue(state.hasAdopted(.vpn))
+        XCTAssertEqual(events, [.needsSessionSet, .needsSessionCleared])
+        XCTAssertEqual(try storage.getTokenContainer(), adopted)
+    }
+
+    func testOwnedMode_beforeFirstReconcile_staleOwned_servesNil_withoutDeleting() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
+        owned.stored = makeContainer(refreshToken: "owned", issuedAt: cutoff)
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        XCTAssertNil(try storage.getTokenContainer())
+
+        XCTAssertTrue(owned.saves.isEmpty)
+        XCTAssertFalse(state.needsSession(.vpn))
+        XCTAssertTrue(events.isEmpty)
+    }
+
     func testOwnedMode_neverWritesInbox() throws {
         state.mode = .owned
-        let container = makeContainer(refreshToken: "inbox")
-        inbox.stored = container
+        inbox.stored = makeContainer(refreshToken: "inbox")
 
+        try storage.reconcile()
         _ = try storage.getTokenContainer()
         try storage.saveTokenContainer(makeContainer(refreshToken: "refreshed"))
         try storage.saveTokenContainer(nil)
-        _ = try storage.getTokenContainer()
+        try storage.reconcile()
 
         XCTAssertFalse(inbox.saves.isEmpty)
         XCTAssertTrue(inbox.saves.allSatisfy { $0 == nil })
@@ -246,6 +341,9 @@ final class TenantTokenStorageTests: XCTestCase {
         owned.readError = TestError.keychain
         shared.stored = makeContainer(refreshToken: "shared")
 
+        XCTAssertThrowsError(try storage.reconcile()) { error in
+            XCTAssertEqual(error as? TestError, .keychain)
+        }
         XCTAssertThrowsError(try storage.getTokenContainer()) { error in
             XCTAssertEqual(error as? TestError, .keychain)
         }
@@ -260,10 +358,107 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertTrue(events.isEmpty)
     }
 
+    // MARK: - Save routing
+
+    func testOwnedMode_fallbackRefresh_savedToShared_whenInboxArrivesMidRefresh() throws {
+        state.mode = .owned
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+        try storage.reconcile()
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+
+        let inboxContainer = makeContainer(refreshToken: "inbox")
+        inbox.stored = inboxContainer
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer, "A read does not adopt the inbox")
+
+        let refreshed = makeContainer(refreshToken: "refreshed")
+        try storage.saveTokenContainer(refreshed)
+
+        XCTAssertEqual(shared.saves, [refreshed])
+        XCTAssertTrue(owned.saves.isEmpty)
+
+        try storage.reconcile()
+
+        XCTAssertEqual(owned.saves, [inboxContainer])
+        XCTAssertEqual(shared.stored, refreshed)
+        XCTAssertEqual(try storage.getTokenContainer(), inboxContainer)
+    }
+
+    func testModeFlipToShared_betweenReadAndSave_savesToOwned() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        let ownedContainer = makeContainer(refreshToken: "owned")
+        owned.stored = ownedContainer
+        try storage.reconcile()
+        XCTAssertEqual(try storage.getTokenContainer(), ownedContainer)
+
+        state.mode = .shared
+        let refreshed = makeContainer(refreshToken: "refreshed")
+        try storage.saveTokenContainer(refreshed)
+        try storage.saveTokenContainer(nil)
+
+        XCTAssertEqual(owned.saves, [refreshed, nil])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testModeFlipToOwned_betweenReadAndSave_savesToShared() throws {
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+        try storage.reconcile()
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+
+        state.mode = .owned
+        let refreshed = makeContainer(refreshToken: "refreshed")
+        try storage.saveTokenContainer(refreshed)
+
+        XCTAssertEqual(shared.saves, [refreshed])
+        XCTAssertTrue(owned.saves.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makeContainer(refreshToken: String, externalID: String = "test-subject", issuedAt: Date = Date()) -> TokenContainer {
         OAuthTokensFactory.makeTokenContainer(refreshToken: refreshToken, externalID: externalID, refreshTokenIssuedAt: issuedAt)
+    }
+}
+
+final class TenantTokenStorageOAuthClientTests: XCTestCase {
+
+    func testFallbackRefresh_withInboxFilledMidRefresh_savesToShared_thenAdoptsInbox() async throws {
+        let userDefaults = UserDefaults(suiteName: UUID().uuidString)!
+        let state = TenantSessionState(userDefaults: userDefaults)
+        state.mode = .owned
+        let owned = RecordingTokenStorage()
+        let inbox = RecordingTokenStorage()
+        let shared = RecordingTokenStorage()
+        shared.stored = OAuthTokensFactory.makeTokenContainer(refreshToken: "shared")
+        let storage = TenantTokenStorage(tenant: .vpn, owned: owned, inbox: inbox, shared: shared, state: state, eventMapping: nil)
+        let refreshed = OAuthTokensFactory.makeTokenContainer(refreshToken: "refreshed")
+        let refresher = GatedTokenRefresher(refreshed: refreshed)
+        let client = DefaultOAuthClient(tokensStorage: storage,
+                                        authService: MockOAuthService(),
+                                        refreshEventMapping: nil,
+                                        tokenRefresher: refresher)
+
+        let refresh = Task { try await client.getTokens(policy: .localForceRefresh) }
+        await refresher.waitUntilRefreshStarted()
+
+        let inboxContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "inbox")
+        inbox.stored = inboxContainer
+        let read = Task { try await client.getTokens(policy: .local) }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(owned.saves.isEmpty, "The inbox is not adopted while the refresh is in flight")
+        XCTAssertTrue(inbox.saves.isEmpty)
+
+        refresher.openGate()
+        let refreshResult = try await refresh.value
+        let readResult = try await read.value
+
+        XCTAssertEqual(refreshResult, refreshed)
+        XCTAssertEqual(readResult, inboxContainer)
+        XCTAssertEqual(shared.saves, [refreshed])
+        XCTAssertEqual(owned.saves, [inboxContainer])
+        XCTAssertEqual(inbox.saves, [nil])
     }
 }
 
@@ -301,5 +496,44 @@ private final class RecordingTokenStorage: AuthTokenStoring {
             throw saveError
         }
         stored = tokenContainer
+    }
+}
+
+/// A token refresher whose refresh suspends until `openGate()` is called.
+private final class GatedTokenRefresher: TokenRefreshing, @unchecked Sendable {
+
+    private let refreshed: TokenContainer
+    private let gate: AsyncStream<Void>
+    private let gateContinuation: AsyncStream<Void>.Continuation
+    private let started: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+
+    init(refreshed: TokenContainer) {
+        self.refreshed = refreshed
+        (gate, gateContinuation) = AsyncStream<Void>.makeStream()
+        (started, startedContinuation) = AsyncStream<Void>.makeStream()
+    }
+
+    func waitUntilRefreshStarted() async {
+        var iterator = started.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    func openGate() {
+        gateContinuation.finish()
+    }
+
+    func decode(accessToken: String, refreshToken: String, refreshID: String?) async throws -> TokenContainer {
+        refreshed
+    }
+
+    func refresh(_ tokenContainer: TokenContainer, refreshID: String?) async throws -> TokenContainer {
+        startedContinuation.yield()
+        for await _ in gate {}
+        return refreshed
+    }
+
+    func fork(_ tokenContainer: TokenContainer, count: Int, refreshID: String?) async throws(TokenForkError) -> [TokenContainer] {
+        [refreshed]
     }
 }

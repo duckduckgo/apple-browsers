@@ -33,15 +33,29 @@ public enum TenantSessionEvent: Equatable {
     case needsSessionSet
     /// The tenant stopped waiting for a token container from the main app.
     case needsSessionCleared
-    /// The owned token container was deleted because tenants share the main app's token container again.
+    /// The tenant cleared its own session state because tenants share the main app's token container again.
     case revertedToShared
 }
 
 /// The token storage of a tenant process.
 ///
-/// In `.shared` mode it reads and writes the main app's token container. In `.owned` mode it adopts the container the main app
-/// leaves in the tenant's inbox, keeps it in the tenant's owned item, and falls back to the main app's container until one arrives.
-public final class TenantTokenStorage: AuthTokenStoring {
+/// `reconcile()` decides which stored session is served, and is the only place that adopts the inbox, drops stale containers or
+/// reverts to the shared session. `getTokenContainer()` reads the served session and `saveTokenContainer(_:)` writes it.
+///
+/// In `.shared` mode the main app's token container is served. In `.owned` mode the tenant's owned container is served; before
+/// the tenant's first adoption, a missing owned container falls back to the main app's container, and after it, no session is served.
+public final class TenantTokenStorage: TokenStorageReconciling {
+
+    private enum Source {
+        /// The main app's token container, in `.shared` mode.
+        case shared
+        /// The tenant's owned token container.
+        case owned
+        /// The main app's token container, served in `.owned` mode until the tenant's first adoption.
+        case sharedFallback
+        /// No session.
+        case none
+    }
 
     private let tenant: SubscriptionTenant
     private let owned: any AuthTokenStoring
@@ -49,6 +63,9 @@ public final class TenantTokenStorage: AuthTokenStoring {
     private let shared: any AuthTokenStoring
     private let state: TenantSessionState
     private let eventMapping: EventMapping<TenantSessionEvent>?
+
+    private var cachedSource: Source?
+    private var sharedCleanupPending = true
 
     /// - Parameters:
     ///   - tenant: The tenant this storage belongs to.
@@ -71,89 +88,163 @@ public final class TenantTokenStorage: AuthTokenStoring {
         self.eventMapping = eventMapping
     }
 
-    /// Returns the token container the tenant should use. Read errors from the storages holding the served session are rethrown
-    /// unchanged; in `.shared` mode, errors from the owned item are logged and ignored.
-    public func getTokenContainer() throws -> TokenContainer? {
+    /// Updates which stored session is served.
+    ///
+    /// In `.shared` mode, deletes the owned container and the inbox and clears the tenant's session state, logging and ignoring errors.
+    /// In `.owned` mode, adopts a valid inbox container, deletes stale inbox and owned containers, and records whether the tenant needs
+    /// a session.
+    /// - Throws: The read or write error of the owned item or the inbox, in `.owned` mode.
+    public func reconcile() throws {
         switch state.mode {
         case .shared:
-            deleteOwnedContainerIfPresent()
-            return try shared.getTokenContainer()
+            revertToSharedIfNeeded()
+            cachedSource = .shared
         case .owned:
-            try adoptInboxIfAvailable()
-            if let ownedContainer = try owned.getTokenContainer() {
-                guard let staleReason = state.isStale(ownedContainer) else {
-                    return ownedContainer
-                }
-                try owned.saveTokenContainer(nil)
-                Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) dropped its owned token container: \(String(describing: staleReason), privacy: .public)")
-                updateNeedsSession(true)
-                switch staleReason {
-                case .predatesSignOut: eventMapping?.fire(.droppedForSignOut)
-                case .anotherAccount: eventMapping?.fire(.droppedForAnotherAccount)
-                }
-                return nil
-            }
-            updateNeedsSession(true)
-            return try shared.getTokenContainer()
+            sharedCleanupPending = true
+            cachedSource = try reconcileOwnedMode()
         }
     }
 
-    /// Saves `tokenContainer` where the tenant's current session lives. Saving nil in `.owned` mode never deletes the main app's
-    /// token container.
+    /// Returns the served session's token container. Read errors are rethrown unchanged.
+    public func getTokenContainer() throws -> TokenContainer? {
+        switch try currentSource() {
+        case .shared, .sharedFallback:
+            return try shared.getTokenContainer()
+        case .owned:
+            return try owned.getTokenContainer()
+        case .none:
+            return nil
+        }
+    }
+
+    /// Writes `tokenContainer` to the served session's item.
+    ///
+    /// Saving nil while the owned container is served deletes it and serves no session. Saving nil while the main app's container is
+    /// served as a fallback leaves it in place. Saving a container while no session is served writes the owned item and serves it.
     public func saveTokenContainer(_ tokenContainer: TokenContainer?) throws {
-        switch state.mode {
+        switch try currentSource() {
         case .shared:
             try shared.saveTokenContainer(tokenContainer)
-        case .owned:
-            if try owned.getTokenContainer() != nil {
-                try owned.saveTokenContainer(tokenContainer)
-                if tokenContainer == nil {
-                    updateNeedsSession(true)
-                }
-            } else if let tokenContainer {
+        case .sharedFallback:
+            if let tokenContainer {
                 try shared.saveTokenContainer(tokenContainer)
             } else {
                 Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) ignored a request to delete the main app's token container")
                 updateNeedsSession(true)
             }
+        case .owned:
+            if let tokenContainer {
+                try owned.saveTokenContainer(tokenContainer)
+            } else {
+                updateNeedsSession(true)
+                try owned.saveTokenContainer(nil)
+                cachedSource = Source.none
+            }
+        case .none:
+            if let tokenContainer {
+                try owned.saveTokenContainer(tokenContainer)
+                state.setHasAdopted(true, for: tenant)
+                updateNeedsSession(false)
+                cachedSource = .owned
+            } else {
+                updateNeedsSession(true)
+            }
         }
     }
 
-    private func deleteOwnedContainerIfPresent() {
-        let ownedContainer: TokenContainer?
-        do {
-            ownedContainer = try owned.getTokenContainer()
-        } catch {
-            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) could not read its owned token container: \(error.localizedDescription, privacy: .public)")
-            return
+    // MARK: - Private
+
+    private func currentSource() throws -> Source {
+        if let cachedSource {
+            return cachedSource
         }
-        guard ownedContainer != nil else {
-            return
+        let source: Source
+        switch state.mode {
+        case .shared:
+            source = .shared
+        case .owned:
+            if let ownedContainer = try owned.getTokenContainer(), state.isStale(ownedContainer) == nil {
+                source = .owned
+            } else {
+                source = state.hasAdopted(tenant) ? .none : .sharedFallback
+            }
         }
-        do {
+        cachedSource = source
+        return source
+    }
+
+    private func reconcileOwnedMode() throws -> Source {
+        if let inboxContainer = try inbox.getTokenContainer() {
+            if let staleReason = state.isStale(inboxContainer) {
+                try deleteInbox(ifItHolds: inboxContainer)
+                Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) discarded its inbox token container: \(String(describing: staleReason), privacy: .public)")
+            } else {
+                try owned.saveTokenContainer(inboxContainer)
+                try deleteInbox(ifItHolds: inboxContainer)
+                state.setHasAdopted(true, for: tenant)
+                Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) adopted its inbox token container")
+                updateNeedsSession(false)
+                eventMapping?.fire(.adoptedFromInbox)
+                return .owned
+            }
+        }
+
+        if let ownedContainer = try owned.getTokenContainer() {
+            guard let staleReason = state.isStale(ownedContainer) else {
+                return .owned
+            }
+            updateNeedsSession(true)
             try owned.saveTokenContainer(nil)
-        } catch {
-            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) could not delete its owned token container: \(error.localizedDescription, privacy: .public)")
-            return
+            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) dropped its owned token container: \(String(describing: staleReason), privacy: .public)")
+            switch staleReason {
+            case .predatesSignOut: eventMapping?.fire(.droppedForSignOut)
+            case .anotherAccount: eventMapping?.fire(.droppedForAnotherAccount)
+            }
         }
-        Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) deleted its owned token container, tenants share the main app's again")
-        eventMapping?.fire(.revertedToShared)
+
+        updateNeedsSession(true)
+        return state.hasAdopted(tenant) ? .none : .sharedFallback
     }
 
-    private func adoptInboxIfAvailable() throws {
-        guard let inboxContainer = try inbox.getTokenContainer() else {
+    private enum CleanupOutcome {
+        case nothingToDelete, deleted, failed
+    }
+
+    private func revertToSharedIfNeeded() {
+        guard cachedSource != .shared || sharedCleanupPending else {
             return
         }
-        if let staleReason = state.isStale(inboxContainer) {
-            try deleteInbox(ifItHolds: inboxContainer)
-            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) discarded its inbox token container: \(String(describing: staleReason), privacy: .public)")
-            return
+        let outcomes = [bestEffortDelete(owned, name: "owned"), bestEffortDelete(inbox, name: "inbox")]
+        var reverted = outcomes.contains(.deleted)
+        if state.hasAdopted(tenant) {
+            state.setHasAdopted(false, for: tenant)
+            reverted = true
         }
-        try owned.saveTokenContainer(inboxContainer)
-        try deleteInbox(ifItHolds: inboxContainer)
-        Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) adopted its inbox token container")
-        updateNeedsSession(false)
-        eventMapping?.fire(.adoptedFromInbox)
+        if state.needsSession(tenant) {
+            updateNeedsSession(false)
+            reverted = true
+        }
+        sharedCleanupPending = outcomes.contains(.failed)
+        if reverted {
+            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) reverted to the main app's token container")
+            eventMapping?.fire(.revertedToShared)
+        }
+    }
+
+    private func bestEffortDelete(_ storage: any AuthTokenStoring, name: String) -> CleanupOutcome {
+        do {
+            guard let container = try storage.getTokenContainer() else {
+                return .nothingToDelete
+            }
+            guard try storage.getTokenContainer()?.refreshToken == container.refreshToken else {
+                return .nothingToDelete
+            }
+            try storage.saveTokenContainer(nil)
+            return .deleted
+        } catch {
+            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) could not clean up its \(name, privacy: .public) token container: \(error.localizedDescription, privacy: .public)")
+            return .failed
+        }
     }
 
     private func deleteInbox(ifItHolds container: TokenContainer) throws {

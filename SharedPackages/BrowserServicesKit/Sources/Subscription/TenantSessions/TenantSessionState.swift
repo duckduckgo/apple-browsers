@@ -45,6 +45,10 @@ public final class TenantSessionState {
         static func needsSession(_ tenant: SubscriptionTenant) -> String {
             "com.duckduckgo.subscription.\(tenant.rawValue).needsSession"
         }
+
+        static func hasAdopted(_ tenant: SubscriptionTenant) -> String {
+            "com.duckduckgo.subscription.\(tenant.rawValue).hasAdopted"
+        }
     }
 
     private let userDefaults: UserDefaults
@@ -82,6 +86,19 @@ public final class TenantSessionState {
     ///   - tenant: The tenant the flag belongs to.
     public func setNeedsSession(_ value: Bool, for tenant: SubscriptionTenant) {
         userDefaults.set(value, forKey: Keys.needsSession(tenant))
+    }
+
+    /// Whether `tenant` has adopted a token container from its inbox since tenants last shared the main app's token container.
+    public func hasAdopted(_ tenant: SubscriptionTenant) -> Bool {
+        userDefaults.bool(forKey: Keys.hasAdopted(tenant))
+    }
+
+    /// Records whether `tenant` has adopted a token container from its inbox. Written by the tenant.
+    /// - Parameters:
+    ///   - value: Whether the tenant has adopted a token container.
+    ///   - tenant: The tenant the flag belongs to.
+    public func setHasAdopted(_ value: Bool, for tenant: SubscriptionTenant) {
+        userDefaults.set(value, forKey: Keys.hasAdopted(tenant))
     }
 
     /// Whether `container` must not be used.

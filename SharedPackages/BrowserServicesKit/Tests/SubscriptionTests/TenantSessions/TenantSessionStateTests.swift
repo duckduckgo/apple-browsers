@@ -55,6 +55,16 @@ final class TenantSessionStateTests: XCTestCase {
         XCTAssertTrue(userDefaults.bool(forKey: "com.duckduckgo.subscription.vpn.needsSession"))
     }
 
+    func testHasAdoptedIsPerTenant() {
+        XCTAssertFalse(state.hasAdopted(.vpn))
+        state.setHasAdopted(true, for: .vpn)
+        XCTAssertTrue(state.hasAdopted(.vpn))
+        XCTAssertFalse(state.hasAdopted(.pir))
+        XCTAssertTrue(userDefaults.bool(forKey: "com.duckduckgo.subscription.vpn.hasAdopted"))
+        state.setHasAdopted(false, for: .vpn)
+        XCTAssertFalse(state.hasAdopted(.vpn))
+    }
+
     func testIsStale_issuedAtCutoff_isPredatesSignOut() {
         userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
         let container = OAuthTokensFactory.makeTokenContainer(refreshTokenIssuedAt: cutoff)

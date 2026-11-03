@@ -963,7 +963,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         do {
             Logger.subscriptionTokensManagement.log("Adopting token container")
 
-            try oAuthClient.adopt(tokenContainer: tokenContainer)
+            try await oAuthClient.adopt(tokenContainer: tokenContainer)
 
             if isAuthV2WideEventEnabled(), let wideEvent {
                 wideEvent.updateFlow(globalID: adoptionID) { (event: inout AuthV2TokenAdoptionWideEventData) in

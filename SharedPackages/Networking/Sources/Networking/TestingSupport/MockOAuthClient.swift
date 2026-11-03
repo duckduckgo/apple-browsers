@@ -57,7 +57,7 @@ public class MockOAuthClient: OAuthClient {
         }
     }
 
-    public func adopt(tokenContainer: Networking.TokenContainer) {
+    public func adopt(tokenContainer: Networking.TokenContainer) async {
         internalCurrentTokenContainer = tokenContainer
     }
 

@@ -77,6 +77,16 @@ public protocol AuthTokenStoring {
     func saveTokenContainer(_ tokenContainer: TokenContainer?) throws
 }
 
+/// A token storage that can change which stored session it serves.
+///
+/// `DefaultOAuthClient` calls `reconcile()` before reading the session for a token request or adopting a container, and never while a
+/// refresh or backup restore is in flight.
+public protocol TokenStorageReconciling: AuthTokenStoring {
+    /// Updates which stored session `getTokenContainer()` serves and `saveTokenContainer(_:)` writes.
+    /// - Throws: The storage error when reading the session fails.
+    func reconcile() throws
+}
+
 public enum AuthTokensCachePolicy: CustomStringConvertible, Equatable {
     /// The token container from the local storage
     case local
@@ -119,7 +129,7 @@ public protocol OAuthClient {
     func getTokens(policy: AuthTokensCachePolicy, trigger: TokenRefreshTrigger) async throws -> TokenContainer
 
     /// Use the TokenContainer provided. A backup token container of another account is deleted.
-    func adopt(tokenContainer: TokenContainer) throws
+    func adopt(tokenContainer: TokenContainer) async throws
 
     // Creates a TokenContainer with the provided access token and refresh token, decodes them and returns the container
     func decode(accessToken: String, refreshToken: String, refreshID: String?) async throws -> TokenContainer
@@ -318,6 +328,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     public func getTokens(policy: AuthTokensCachePolicy, trigger: TokenRefreshTrigger) async throws -> TokenContainer {
         switch policy {
         case .local:
+            try await reconcileTokenStorage()
             let localTokenContainer = try tokenStorage.getTokenContainer()
             guard let localTokenContainer else {
                 Logger.OAuthClient.log("Current token not found")
@@ -327,6 +338,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
             return localTokenContainer
 
         case .localValid:
+            try await reconcileTokenStorage()
             let localTokenContainer = try tokenStorage.getTokenContainer()
             guard let localTokenContainer else {
                 Logger.OAuthClient.log("Current token not found")
@@ -346,6 +358,12 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
             }
 
         case .localForceRefresh:
+            if let task = refreshOngoingTask {
+                Logger.OAuthClient.log("Awaiting result from existing token refresh operation")
+                return try await task.value
+            }
+
+            try await reconcileTokenStorage()
             if let task = refreshOngoingTask {
                 Logger.OAuthClient.log("Awaiting result from existing token refresh operation")
                 return try await task.value
@@ -399,6 +417,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
         case .createIfNeeded:
             // A keychain read failure must surface as an error, not as a missing token that triggers account creation.
             // Trigger the read here to ensure that the keychain is accessible before proceeding with the creation.
+            try await reconcileTokenStorage()
             _ = try tokenStorage.getTokenContainer()
 
             do {
@@ -417,9 +436,28 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
         }
     }
 
-    public func adopt(tokenContainer: TokenContainer) throws {
+    public func adopt(tokenContainer: TokenContainer) async throws {
         Logger.OAuthClient.log("Adopting token container")
+        try await reconcileTokenStorage()
         try replaceSession(with: tokenContainer)
+    }
+
+    /// Calls `reconcile()` on a `TokenStorageReconciling` token storage once no refresh or backup restore is in flight.
+    /// - Throws: The storage error `reconcile()` throws.
+    private func reconcileTokenStorage() async throws {
+        guard let reconcilingStorage = tokenStorage as? any TokenStorageReconciling else {
+            return
+        }
+        while true {
+            if let task = refreshOngoingTask {
+                _ = try? await task.value
+            } else if let task = backupRestoreOngoingTask {
+                _ = try? await task.value
+            } else {
+                break
+            }
+        }
+        try reconcilingStorage.reconcile()
     }
 
     // MARK: Backup

@@ -46,6 +46,7 @@ import FoundationExtensions
 import Freemium
 import History
 import HistoryView
+import LoginItems
 import Lottie
 import MetricKit
 import HangMetrics
@@ -406,6 +407,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let wideEvent: WideEventManaging
     let freeTrialConversionService: FreeTrialConversionInstrumentationService
     let subscriptionManager: any SubscriptionManager
+    let tenantSessionProvisioner: TenantSessionProvisioner
+    private let tenantNeedsSessionObservation: AnyCancellable
 
     public let subscriptionUIHandler: SubscriptionUIHandling
 
@@ -657,6 +660,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func backupTokenStorageAtLaunch(featureFlagger: FeatureFlagger,
                                            makeStorage: () -> any AuthTokenStoring) -> (any AuthTokenStoring)? {
         featureFlagger.isFeatureOn(.authBackupToken) ? makeStorage() : nil
+    }
+
+    /// The tenants installed and set up on this device: the VPN when its agent is installed and onboarded, PIR when its background agent
+    /// is enabled and a profile is saved. A tenant whose state can't be read is left out.
+    /// - Parameter vpnGatekeeper: Reports whether the VPN is installed and onboarded.
+    private static func tenantsInUse(vpnGatekeeper: DefaultVPNFeatureGatekeeper) async -> [SubscriptionTenant] {
+        var tenants: [SubscriptionTenant] = []
+        if await vpnGatekeeper.isInstalled, vpnGatekeeper.isOnboarded {
+            tenants.append(.vpn)
+        }
+        if await LoginItem.dbpBackgroundAgent.status().isEnabled,
+           let dataManager = await MainActor.run(body: { DataBrokerProtectionManager.shared.dataManager }),
+           let profileQueriesCount = try? dataManager.profileQueriesCount(),
+           profileQueriesCount > 0 {
+            tenants.append(.pir)
+        }
+        return tenants
     }
 
     @MainActor
@@ -933,6 +953,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        let tenantSessionState = TenantSessionState(userDefaults: subscriptionUserDefaults)
+        let tenantSessionSignaling = DarwinTenantSessionSignaling()
+
         let isAuthV2WideEventEnabled = {
 #if DEBUG
             return true
@@ -948,7 +971,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
                                             backupStorage: backupTokenStorage,
                                             backupUserDefaults: subscriptionUserDefaults,
-                                            backupEventMapping: pixelHandler.backupEventMapping())
+                                            backupEventMapping: pixelHandler.backupEventMapping(),
+                                            sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
         Logger.general.log("Configuring Subscription")
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
         let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,
@@ -1011,6 +1035,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                      restoreFlow: restoreFlow)
         defaultSubscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backupRecovery, appStoreRecovery],
                                                                                        missingTokenStrategies: [backupRecovery])
+
+        let vpnGatekeeper = DefaultVPNFeatureGatekeeper(vpnUninstaller: VPNUninstaller(pinningManager: pinningManager),
+                                                        subscriptionManager: defaultSubscriptionManager)
+        let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
+            SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs, field: field) { _, _ in }
+        }
+        tenantSessionProvisioner = TenantSessionProvisioner(
+            minter: defaultSubscriptionManager,
+            state: tenantSessionState,
+            signaling: tenantSessionSignaling,
+            tenantsInUse: { await Self.tenantsInUse(vpnGatekeeper: vpnGatekeeper) },
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.authTenantSessions) && featureFlagger.isFeatureOn(.authBackupToken) },
+            inboxStorage: { tenantStorage($0.inboxField) },
+            ownedStorage: { tenantStorage($0.ownedField) },
+            eventMapping: nil)
+        tenantNeedsSessionObservation = tenantSessionProvisioner.provisionOnTenantNeedsSession(observing: tenantSessionSignaling)
 
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(
@@ -1620,6 +1660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await subscriptionManager.loadInitialData()
 
             vpnAppEventsHandler.applicationDidFinishLaunching()
+            await tenantSessionProvisioner.provisionIfNeeded()
         }
 
         historyCoordinator.loadHistory {
@@ -1851,8 +1892,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         hangMetricsService.resume()
 
-        Task { [subscriptionManager] in
+        Task { [subscriptionManager, tenantSessionProvisioner] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await tenantSessionProvisioner.provisionIfNeeded()
         }
 
         // Fire quit survey return user pixel if the user completed the survey and returned within 8-14 day window

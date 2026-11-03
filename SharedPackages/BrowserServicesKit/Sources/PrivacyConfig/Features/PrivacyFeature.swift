@@ -769,6 +769,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219771272198496
     /// macOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219810901971905
     case authBackupToken
+
+    /// Gates AuthV2 tenant sessions: when on, together with `authBackupToken`, the main apps give the VPN and PIR processes their own
+    /// token sessions instead of sharing the main app's.
+    case authTenantSessions
 }
 
 public enum DuckPlayerSubfeature: String, PrivacySubfeature {

@@ -147,6 +147,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219771272198496
     case authBackupToken
 
+    /// Gives the VPN extension its own AuthV2 token session. Only takes effect while `authBackupToken` is on.
+    case authTenantSessions
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213569392605475
     case subscriptionPromoForReinstallers
 
@@ -776,6 +779,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.partnershipsHub))
         case .authBackupToken:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authBackupToken))
+        case .authTenantSessions:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authTenantSessions))
         case .subscriptionPromoForReinstallers:
             Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.subscriptionPromoForReinstallers))
         case .subscriptionExpirationReminderNotification:

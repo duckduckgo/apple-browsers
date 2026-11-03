@@ -297,6 +297,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219810901971905
     case authBackupToken
 
+    /// Gives the VPN and PIR agents their own AuthV2 token sessions. Only takes effect while `authBackupToken` is on.
+    case authTenantSessions
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866477844148
     case syncCreditCards
 
@@ -927,6 +930,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.partnershipsHub), category: .subscription)
         case .authBackupToken:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authBackupToken), category: .subscription)
+        case .authTenantSessions:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authTenantSessions), category: .subscription)
         case .syncCreditCards:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncCreditCards))
         case .syncIdentities:

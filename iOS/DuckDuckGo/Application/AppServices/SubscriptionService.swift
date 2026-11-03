@@ -29,6 +29,7 @@ final class SubscriptionService {
 
     let subscriptionFeatureAvailability: DefaultSubscriptionFeatureAvailability
     private let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
+    private let tenantSessionProvisioner = AppDependencyProvider.shared.tenantSessionProvisioner
     private var cancellables: Set<AnyCancellable> = []
 
     init(application: UIApplication = UIApplication.shared,
@@ -39,16 +40,18 @@ final class SubscriptionService {
                     purchasePlatform: .appStore,
                     featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
                 )
-        Task {
+        Task { [subscriptionManager, tenantSessionProvisioner] in
             await subscriptionManager.loadInitialData()
+            await tenantSessionProvisioner?.provisionIfNeeded()
         }
     }
 
     // MARK: - Resume
 
     func resume() {
-        Task { [subscriptionManager] in
+        Task { [subscriptionManager, tenantSessionProvisioner] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await tenantSessionProvisioner?.provisionIfNeeded()
         }
     }
 }

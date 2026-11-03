@@ -38,6 +38,7 @@ import PrivacyDashboard
 import Networking
 import Configuration
 import Network
+import Combine
 import FeatureFlags_iOS
 import Persistence
 
@@ -77,6 +78,7 @@ protocol DependencyProvider {
     var internalFeedbackAttachmentsProvider: InternalFeedbackAttachmentsProvider { get }
     var internalFeedbackTabCountProvider: InternalFeedbackTabCountProvider { get }
     var subscriptionOnboardingSession: SubscriptionOnboardingSessionStateManaging { get }
+    var tenantSessionProvisioner: TenantSessionProvisioner? { get }
 }
 
 /// Captures launch time and version change once per app session.
@@ -115,6 +117,7 @@ struct AppSessionInfo {
 
 extension DependencyProvider {
     var appSessionInfo: AppSessionInfo? { nil }
+    var tenantSessionProvisioner: TenantSessionProvisioner? { nil }
 }
 
 /// Provides dependencies for objects that are not directly instantiated
@@ -151,6 +154,8 @@ final class AppDependencyProvider: DependencyProvider {
 
     let vpnFeatureVisibility: DefaultNetworkProtectionVisibility
     let networkProtectionTunnelController: NetworkProtectionTunnelController
+    let tenantSessionProvisioner: TenantSessionProvisioner?
+    private let tenantNeedsSessionObservation: AnyCancellable
     let networkSignalsProvider: NetworkSignalsProviding
     let memoryPressureProvider: MemoryPressureProviding
 
@@ -315,6 +320,9 @@ final class AppDependencyProvider: DependencyProvider {
             }
         }
 
+        let tenantSessionState = TenantSessionState(userDefaults: subscriptionUserDefaults)
+        let tenantSessionSignaling = DarwinTenantSessionSignaling()
+
         // Init V2 classes for migration
         let authEnvironment: OAuthEnvironment = subscriptionEnvironment.serviceEnvironment == .production ? .production : .staging
         let authService = DefaultOAuthService(baseURL: authEnvironment.url,
@@ -335,7 +343,8 @@ final class AppDependencyProvider: DependencyProvider {
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
                                             backupStorage: backupTokenStorage,
                                             backupUserDefaults: subscriptionUserDefaults,
-                                            backupEventMapping: pixelHandler.backupEventMapping())
+                                            backupEventMapping: pixelHandler.backupEventMapping(),
+                                            sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
         vpnSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
         dbpSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
 
@@ -411,12 +420,28 @@ final class AppDependencyProvider: DependencyProvider {
         self.freeTrialConversionService.startObservingSubscriptionChanges()
 
         vpnFeatureVisibility = DefaultNetworkProtectionVisibility(authenticationStateProvider: authenticationStateProvider)
-        networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: tokenHandler,
-                                                                              featureFlagger: featureFlagger,
-                                                                              settings: vpnSettings,
-                                                                              wideEvent: wideEvent,
-                                                                              freeTrialConversionService: freeTrialConversionService
+        let networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: tokenHandler,
+                                                                                  featureFlagger: featureFlagger,
+                                                                                  settings: vpnSettings,
+                                                                                  wideEvent: wideEvent,
+                                                                                  freeTrialConversionService: freeTrialConversionService
         )
+        self.networkProtectionTunnelController = networkProtectionTunnelController
+
+        let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
+            SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: subscriptionUserDefaults, field: field) { _, _ in }
+        }
+        let tenantSessionProvisioner = TenantSessionProvisioner(
+            minter: subscriptionManager,
+            state: tenantSessionState,
+            signaling: tenantSessionSignaling,
+            tenantsInUse: { await networkProtectionTunnelController.isInstalled ? [.vpn] : [] },
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.authTenantSessions) && featureFlagger.isFeatureOn(.authBackupToken) },
+            inboxStorage: { tenantStorage($0.inboxField) },
+            ownedStorage: { tenantStorage($0.ownedField) },
+            eventMapping: nil)
+        self.tenantSessionProvisioner = tenantSessionProvisioner
+        tenantNeedsSessionObservation = tenantSessionProvisioner.provisionOnTenantNeedsSession(observing: tenantSessionSignaling)
 
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),

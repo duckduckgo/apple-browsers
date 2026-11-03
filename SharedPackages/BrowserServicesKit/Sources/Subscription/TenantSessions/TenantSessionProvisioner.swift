@@ -1,0 +1,209 @@
+//
+//  TenantSessionProvisioner.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Common
+import Foundation
+import Networking
+import os.log
+
+public enum TenantSessionProvisionerEvent {
+    /// Why a tenant that needs a token container was not given one.
+    public enum SkipReason: Equatable {
+        /// Its inbox still holds a token container.
+        case inboxNotEmpty
+        /// Its inbox or owned item could not be read.
+        case readFailed
+    }
+
+    /// New token containers were written to the inboxes of `tenants`.
+    case provisioned(tenants: [SubscriptionTenant])
+    /// Minting `requested` token containers failed, so no inbox was written.
+    case mintFailed(requested: Int, error: Error)
+    /// A tenant that needs a token container was not given one this time.
+    case skipped(SubscriptionTenant, reason: SkipReason)
+}
+
+public enum TenantSessionProvisionerError: Error {
+    /// The minter returned another number of token containers than requested.
+    case unexpectedSessionCount(requested: Int, received: Int)
+}
+
+/// Gives each tenant in use its own token container, minted from the main app's session. Used by the main app only.
+public actor TenantSessionProvisioner {
+
+    private let minter: TenantSessionMinting
+    private let state: TenantSessionState
+    private let signaling: TenantSessionSignaling
+    private let tenantsInUse: @Sendable () async -> [SubscriptionTenant]
+    private let isEnabled: @Sendable () -> Bool
+    private let inboxStorage: (SubscriptionTenant) -> any AuthTokenStoring
+    private let ownedStorage: (SubscriptionTenant) -> any AuthTokenStoring
+    private let eventMapping: EventMapping<TenantSessionProvisionerEvent>?
+
+    private var ongoingProvisioning: Task<Void, Never>?
+
+    /// - Parameters:
+    ///   - minter: Mints the tenants' token containers.
+    ///   - state: The tenant session state in the subscription app-group `UserDefaults`.
+    ///   - signaling: Used to post `.authorityChanged`.
+    ///   - tenantsInUse: Returns the tenants that are installed or enabled on this device.
+    ///   - isEnabled: Whether tenants keep their own token container. When false, tenants share the main app's token container.
+    ///   - inboxStorage: Returns a tenant's inbox. Only this provisioner writes it.
+    ///   - ownedStorage: Returns a tenant's owned item. Only read.
+    ///   - eventMapping: Receives the events this provisioner reports.
+    public init(minter: TenantSessionMinting,
+                state: TenantSessionState,
+                signaling: TenantSessionSignaling,
+                tenantsInUse: @escaping @Sendable () async -> [SubscriptionTenant],
+                isEnabled: @escaping @Sendable () -> Bool,
+                inboxStorage: @escaping (SubscriptionTenant) -> any AuthTokenStoring,
+                ownedStorage: @escaping (SubscriptionTenant) -> any AuthTokenStoring,
+                eventMapping: EventMapping<TenantSessionProvisionerEvent>?) {
+        self.minter = minter
+        self.state = state
+        self.signaling = signaling
+        self.tenantsInUse = tenantsInUse
+        self.isEnabled = isEnabled
+        self.inboxStorage = inboxStorage
+        self.ownedStorage = ownedStorage
+        self.eventMapping = eventMapping
+    }
+
+    /// Updates the tenant session mode and gives a token container to each tenant in use that needs one.
+    ///
+    /// When disabled, sets the mode to `.shared`. When enabled, sets the mode to `.owned`, then mints one token container for each tenant
+    /// in use whose inbox is empty and that either needs a session or has no owned token container, in a single mint, and writes each
+    /// to its tenant's inbox. A tenant whose inbox or owned item can't be read is skipped. When the mint fails, no inbox is written.
+    /// Posts `.authorityChanged` once, after the inbox writes, when the mode changed or an inbox was written.
+    /// A call made while another is running waits for it and returns, without starting another.
+    public func provisionIfNeeded() async {
+        if let ongoingProvisioning {
+            await ongoingProvisioning.value
+            return
+        }
+        let task = Task {
+            defer {
+                ongoingProvisioning = nil
+            }
+            await provision()
+        }
+        ongoingProvisioning = task
+        await task.value
+    }
+
+    /// Posts `.authorityChanged` so running tenants check their token container against the main app's account and sign-out cut-off.
+    public func accountDidChange() {
+        signaling.post(.authorityChanged)
+    }
+
+    // MARK: - Private
+
+    private func provision() async {
+        let mode: TenantSessionMode = isEnabled() ? .owned : .shared
+        let modeChanged = state.mode != mode
+        if modeChanged {
+            state.mode = mode
+            Logger.subscriptionTokensManagement.log("Tenant session mode set to \(mode.rawValue, privacy: .public)")
+        }
+        defer {
+            if modeChanged {
+                signaling.post(.authorityChanged)
+            }
+        }
+        guard mode == .owned else {
+            return
+        }
+
+        let needing = await tenantsNeedingSession()
+        guard !needing.isEmpty else {
+            return
+        }
+
+        let sessions: [TokenContainer]
+        do {
+            sessions = try await minter.mintTenantSessions(count: needing.count)
+            guard sessions.count == needing.count else {
+                throw TenantSessionProvisionerError.unexpectedSessionCount(requested: needing.count, received: sessions.count)
+            }
+        } catch {
+            Logger.subscriptionTokensManagement.error("Failed to mint \(needing.count, privacy: .public) tenant sessions: \(String(describing: error), privacy: .public)")
+            eventMapping?.fire(.mintFailed(requested: needing.count, error: error))
+            return
+        }
+
+        var provisioned: [SubscriptionTenant] = []
+        for (tenant, session) in zip(needing, sessions) where writeInbox(of: tenant, with: session) {
+            provisioned.append(tenant)
+        }
+        guard !provisioned.isEmpty else {
+            return
+        }
+        Logger.subscriptionTokensManagement.log("Provisioned tenant sessions: \(provisioned.map(\.rawValue), privacy: .public)")
+        eventMapping?.fire(.provisioned(tenants: provisioned))
+        if !modeChanged {
+            signaling.post(.authorityChanged)
+        }
+    }
+
+    private func tenantsNeedingSession() async -> [SubscriptionTenant] {
+        var needing: [SubscriptionTenant] = []
+        for tenant in await tenantsInUse() where !needing.contains(tenant) {
+            do {
+                guard try state.needsSession(tenant) || ownedStorage(tenant).getTokenContainer() == nil else {
+                    continue
+                }
+                guard try inboxStorage(tenant).getTokenContainer() == nil else {
+                    Logger.subscriptionTokensManagement.log("Tenant \(tenant.rawValue, privacy: .public) still has a token container in its inbox")
+                    eventMapping?.fire(.skipped(tenant, reason: .inboxNotEmpty))
+                    continue
+                }
+                needing.append(tenant)
+            } catch {
+                Logger.subscriptionTokensManagement.error("Failed to read the token containers of tenant \(tenant.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+                eventMapping?.fire(.skipped(tenant, reason: .readFailed))
+            }
+        }
+        return needing
+    }
+
+    /// Writes `session` to `tenant`'s inbox if the inbox is still empty.
+    /// - Returns: Whether `session` was written.
+    private func writeInbox(of tenant: SubscriptionTenant, with session: TokenContainer) -> Bool {
+        let inbox = inboxStorage(tenant)
+        let isEmpty: Bool
+        do {
+            isEmpty = try inbox.getTokenContainer() == nil
+        } catch {
+            Logger.subscriptionTokensManagement.error("Failed to read the inbox of tenant \(tenant.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            eventMapping?.fire(.skipped(tenant, reason: .readFailed))
+            return false
+        }
+        guard isEmpty else {
+            Logger.subscriptionTokensManagement.log("Tenant \(tenant.rawValue, privacy: .public) inbox was filled while minting, discarding its new session")
+            eventMapping?.fire(.skipped(tenant, reason: .inboxNotEmpty))
+            return false
+        }
+        do {
+            try inbox.saveTokenContainer(session)
+            return true
+        } catch {
+            Logger.subscriptionTokensManagement.error("Failed to write the inbox of tenant \(tenant.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+}

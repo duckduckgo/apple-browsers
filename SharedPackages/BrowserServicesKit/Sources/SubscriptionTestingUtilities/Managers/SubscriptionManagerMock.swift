@@ -259,4 +259,15 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     }
 
     public var currentStorefrontRegion: SubscriptionRegion = .usa
+
+    /// The result of `mintTenantSessions(count:)`.
+    public var mintTenantSessionsResult: Result<[Networking.TokenContainer], Error> = .success([])
+    public private(set) var mintTenantSessionsCallCount = 0
+}
+
+extension SubscriptionManagerMock: TenantSessionMinting {
+    public func mintTenantSessions(count: Int) async throws -> [Networking.TokenContainer] {
+        mintTenantSessionsCallCount += 1
+        return try mintTenantSessionsResult.get()
+    }
 }

@@ -96,6 +96,31 @@ class SubscriptionManagerTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Tenant Session Minting Tests
+
+    func testMintTenantSessions_returnsTheOAuthClientSessions() async throws {
+        let sessions = [OAuthTokensFactory.makeTokenContainer(refreshToken: "first"), OAuthTokensFactory.makeTokenContainer(refreshToken: "second")]
+        mockOAuthClient.mintSessionsResult = .success(sessions)
+
+        let result = try await subscriptionManager.mintTenantSessions(count: 2)
+
+        XCTAssertEqual(result, sessions)
+        XCTAssertEqual(mockOAuthClient.mintSessionsCallCount, 1)
+    }
+
+    func testMintTenantSessions_rethrowsTheOAuthClientError() async {
+        mockOAuthClient.mintSessionsResult = .failure(TokenBackupError.sessionChanged)
+
+        do {
+            _ = try await subscriptionManager.mintTenantSessions(count: 1)
+            XCTFail("Expected an error")
+        } catch {
+            guard case .sessionChanged? = error as? TokenBackupError else {
+                return XCTFail("Expected sessionChanged, got \(error)")
+            }
+        }
+    }
+
     // MARK: - Token Retrieval Tests
 
     func testWhenLocalTokenStateHasTokenThenReturnsPresentWithoutRefreshing() {

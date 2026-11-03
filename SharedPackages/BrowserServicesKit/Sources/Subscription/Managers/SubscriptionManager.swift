@@ -1100,6 +1100,12 @@ extension DefaultSubscriptionManager: SubscriptionTokenProvider {
     }
 }
 
+extension DefaultSubscriptionManager: TenantSessionMinting {
+    public func mintTenantSessions(count: Int) async throws -> [TokenContainer] {
+        try await oAuthClient.mintSessions(count: count)
+    }
+}
+
 fileprivate extension UserDefaults {
 
     var cachedHasAppStoreProductsAvailable: Bool? {

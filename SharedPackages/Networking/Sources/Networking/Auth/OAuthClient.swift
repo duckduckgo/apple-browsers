@@ -526,6 +526,9 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
             }
             refreshOngoingTask = task
             _ = try await task.value
+            if let forkError = progress.forkError {
+                throw forkError
+            }
 
             mintEventMapping?.fire(.minted(count: count, duration: Date().timeIntervalSince(start)))
             return progress.sessions
@@ -537,13 +540,16 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     }
 
     /// Forks `current` into `count + 1` pairs, stores the last one as the current token container and puts the others in `progress`.
+    /// When the fork stops after minting at least one pair, the last pair minted is stored and returned, and the fork error is put in
+    /// `progress`.
     /// - Parameters:
     ///   - current: The current token container the mint spends.
     ///   - count: How many pairs to put in `progress`.
     ///   - generationBeforeMint: The session generation when `current` was read.
     ///   - progress: Receives the number of pairs the server returned and the pairs to return.
     /// - Returns: The new current token container.
-    /// - Throws: As `mintSessions(count:)`.
+    /// - Throws: As `mintSessions(count:)`, except that `TokenForkError.incomplete` is never thrown: when no pair was minted, its
+    ///   underlying error is thrown instead.
     private func performMint(spending current: TokenContainer,
                              count: Int,
                              generationBeforeMint: Int,
@@ -567,7 +573,8 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
             Logger.OAuthClient.error("Session mint incomplete, keeping the last minted pair as current: \(String(describing: underlying), privacy: .public)")
             try ensureMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint)
             try saveRefreshedTokens(newCurrent)
-            throw TokenForkError.incomplete(minted: minted, underlying: underlying)
+            progress.forkError = TokenForkError.incomplete(minted: minted, underlying: underlying)
+            return newCurrent
         }
     }
 
@@ -825,6 +832,8 @@ private final class MintProgress: @unchecked Sendable {
     var mintedCount = 0
     /// The pairs `mintSessions(count:)` returns.
     var sessions: [TokenContainer] = []
+    /// The error of a fork that stopped after its last pair was stored as the current one.
+    var forkError: TokenForkError?
 }
 
 /// A counter of the changes that end or replace a session: sign-out, adoption, activation, account creation and storing a token directly.

@@ -144,6 +144,53 @@ final class OAuthClientMintTests: XCTestCase {
         XCTAssertEqual(try storage.getTokenContainer(), minted[1])
     }
 
+    func testMint_incompleteForkWithStoredPair_joiningRefreshSucceedsWithStoredPair() async throws {
+        try storage.saveTokenContainer(current)
+        let stub = SideEffectForkRefresher(minted: [minted[0]], failAfterMinted: URLError(.timedOut)) { }
+        let client = makeClient(tokenRefresher: stub)
+        var refresh: Task<TokenContainer, Error>?
+        stub.sideEffect = {
+            refresh = Task { try await client.getTokens(policy: .localForceRefresh) }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+
+        do {
+            _ = try await client.mintSessions(count: 2)
+            XCTFail("Expected error")
+        } catch {
+            XCTAssertEqual(error as? TokenForkError, .incomplete(minted: [minted[0]], underlying: URLError(.timedOut)))
+        }
+        let refreshed = try await XCTUnwrap(refresh).value
+
+        XCTAssertEqual(refreshed, minted[0])
+        XCTAssertEqual(try storage.getTokenContainer(), minted[0])
+        XCTAssertEqual(stub.refreshCount, 0)
+    }
+
+    func testMint_firstCallRejected_joiningRefreshThrowsInvalidTokenRequest() async throws {
+        try storage.saveTokenContainer(current)
+        let stub = SideEffectForkRefresher(minted: [], failAfterMinted: OAuthClientError.invalidTokenRequest(nil)) { }
+        let client = makeClient(tokenRefresher: stub)
+        var refresh: Task<TokenContainer, Error>?
+        stub.sideEffect = {
+            refresh = Task { try await client.getTokens(policy: .localForceRefresh) }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+
+        _ = try? await client.mintSessions(count: 2)
+
+        do {
+            _ = try await XCTUnwrap(refresh).value
+            XCTFail("Expected error")
+        } catch {
+            guard case OAuthClientError.invalidTokenRequest = error else {
+                return XCTFail("Unexpected error \(error)")
+            }
+        }
+        XCTAssertEqual(try storage.getTokenContainer(), current)
+        XCTAssertEqual(stub.refreshCount, 0)
+    }
+
     func testMint_incompleteForkAfterSessionChange_storesNothing_throwsSessionChanged() async throws {
         try storage.saveTokenContainer(current)
         let otherAccount = OAuthTokensFactory.makeTokenContainer(refreshToken: "otherR", externalID: "other")

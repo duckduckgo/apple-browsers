@@ -566,7 +566,8 @@ final class MacPacketTunnelProvider: PacketTunnelProvider {
             netpIsRunningProvider: {
                 if case .connected = connectionStatusBox.value { return true }
                 return false
-            })
+            },
+            process: .macosTunnelExtension)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStore,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping)

@@ -66,7 +66,8 @@ extension DefaultSubscriptionManager {
 #endif
         }
         let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                                    process: SubscriptionProcess(source))
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
@@ -131,5 +132,15 @@ private struct StaticWideEventFeatureFlagProvider: WideEventFeatureFlagProviding
     func isEnabled(_ flag: WideEventFeatureFlag) -> Bool {
         // There are no flags defined currently, but please replace this with a switch statement when a new flag is added.
         return true
+    }
+}
+
+private extension SubscriptionProcess {
+    init(_ source: KeychainErrorSource) {
+        switch source {
+        case .browser: self = .mainApp
+        case .vpn: self = .macosVPNAgent
+        case .pir: self = .macosPIRAgent
+        }
     }
 }

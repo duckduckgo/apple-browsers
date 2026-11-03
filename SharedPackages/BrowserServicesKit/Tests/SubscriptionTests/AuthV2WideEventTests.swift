@@ -391,6 +391,38 @@ final class AuthV2WideEventTests: XCTestCase {
         XCTAssertEqual(pending.subscriptionStatus, .unavailable)
     }
 
+    func testProcessIsReportedInFeatureData() {
+        let eventData = AuthV2TokenRefreshWideEventData()
+        eventData.process = .macosPIRAgent
+
+        XCTAssertEqual(eventData.pixelParameters()["feature.data.ext.process"], "macos_pir_agent")
+
+        eventData.process = nil
+
+        XCTAssertNil(eventData.pixelParameters()["feature.data.ext.process"])
+    }
+
+    func testProcessSurvivesEncodingRoundTrip() throws {
+        let eventData = AuthV2TokenRefreshWideEventData()
+        eventData.process = .iosVPNExtension
+
+        let decoded = try JSONDecoder().decode(AuthV2TokenRefreshWideEventData.self,
+                                               from: JSONEncoder().encode(eventData))
+
+        XCTAssertEqual(decoded.process, .iosVPNExtension)
+    }
+
+    func testTokenRefreshStarted_capturesProcessWhenProvided() throws {
+        let mock = WideEventMock()
+        let instrumentation = makeRefreshInstrumentation(wideEvent: mock, process: .macosVPNAgent)
+
+        instrumentation.eventMapping.fire(.tokenRefreshStarted(refreshID: "refresh-1", trigger: .client))
+
+        let pending = try XCTUnwrap(mock.getAllFlowData(AuthV2TokenRefreshWideEventData.self).first)
+        XCTAssertEqual(pending.process, .macosVPNAgent)
+        XCTAssertEqual(pending.pixelParameters()["feature.data.ext.process"], "macos_vpn_agent")
+    }
+
     func testTokenRefreshStarted_capturesNetpStatusWhenProvided() throws {
         let mock = WideEventMock()
         let instrumentation = makeRefreshInstrumentation(wideEvent: mock, netpIsRunningProvider: { false })
@@ -462,6 +494,21 @@ final class AuthV2WideEventTests: XCTestCase {
             XCTAssertEqual(completedData.failingStep, .refreshAccessToken)
             XCTAssertNil(completedData.recoveryDuration)
         }
+    }
+
+    func testRefreshEventMapping_reusedRefreshToken_reportsTokenStatusAsUnderlyingError() throws {
+        let mock = WideEventMock()
+        let instrumentation = makeRefreshInstrumentation(wideEvent: mock)
+
+        instrumentation.eventMapping.fire(.tokenRefreshStarted(refreshID: "refresh-1", trigger: .backend))
+        instrumentation.eventMapping.fire(.tokenRefreshFailed(refreshID: "refresh-1", error: OAuthClientError.invalidTokenRequest(.reused)))
+
+        let completedData = try XCTUnwrap(mock.completions.first?.0 as? AuthV2TokenRefreshWideEventData)
+        let parameters = try XCTUnwrap(completedData.errorData).jsonParameters()
+        XCTAssertEqual(parameters["feature.data.ext.error.domain"] as? String, "com.duckduckgo.networking.OAuthClientError")
+        XCTAssertEqual(parameters["feature.data.ext.error.code"] as? Int, 11003)
+        XCTAssertEqual(parameters["feature.data.ext.error.underlying_domain"] as? String, "com.duckduckgo.networking.TokenStatus")
+        XCTAssertEqual(parameters["feature.data.ext.error.underlying_code"] as? Int, 2)
     }
 
     func testRefreshEventMapping_otherError_completesFailure() {
@@ -673,11 +720,13 @@ final class AuthV2WideEventTests: XCTestCase {
                                             isFeatureEnabled: @escaping () -> Bool = { true },
                                             shouldSuppressFailure: @escaping () -> Bool = { false },
                                             subscriptionCachingService: SubscriptionCachingService = SubscriptionCachingServiceMock(),
-                                            netpIsRunningProvider: @escaping () -> Bool? = { nil }) -> AuthV2TokenRefreshInstrumenting {
+                                            netpIsRunningProvider: @escaping () -> Bool? = { nil },
+                                            process: SubscriptionProcess? = nil) -> AuthV2TokenRefreshInstrumenting {
         DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
                                                  isFeatureEnabled: isFeatureEnabled,
                                                  shouldSuppressFailure: shouldSuppressFailure,
                                                  subscriptionCachingService: subscriptionCachingService,
-                                                 netpIsRunningProvider: netpIsRunningProvider)
+                                                 netpIsRunningProvider: netpIsRunningProvider,
+                                                 process: process)
     }
 }

@@ -327,7 +327,8 @@ final class AppDependencyProvider: DependencyProvider {
 #endif
         }
         let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                                    process: .mainApp)
 
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorageV2,
                                             authService: authService,

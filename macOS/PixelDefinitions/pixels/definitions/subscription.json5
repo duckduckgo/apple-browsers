@@ -733,6 +733,12 @@
                 "type": "boolean",
                 "description": "Whether the VPN tunnel was connected when the refresh started. Only emitted from the packet tunnel extension; false while the tunnel is still starting up"
             },
+            {
+                "key": "feature.data.ext.process",
+                "type": "string",
+                "description": "The process that performed the refresh. Omitted when the process is not reported",
+                "enum": ["main_app", "ios_vpn_extension", "macos_vpn_agent", "macos_pir_agent", "macos_tunnel_extension"]
+            },
             "channel"
         ]
     },

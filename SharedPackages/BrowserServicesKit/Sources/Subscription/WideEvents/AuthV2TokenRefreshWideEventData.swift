@@ -34,7 +34,7 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
         featureName: "authv2-token-refresh",
         mobileMetaType: "ios-authv2-token-refresh",
         desktopMetaType: "macos-authv2-token-refresh",
-        version: "1.4.0"
+        version: "1.5.0"
     )
 
     public var globalData: WideEventGlobalData
@@ -70,11 +70,14 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
     /// There is deliberately no "enabled" counterpart: inside the tunnel extension it would always be true.
     public var netpIsRunning: Bool?
 
+    /// The process that performed this refresh. `nil` when the creator did not specify one.
+    public var process: SubscriptionProcess?
+
     private enum CodingKeys: String, CodingKey {
         case globalData, contextData, appData
         case refreshTokenDuration, fetchJWKSDuration, recoveryDuration, recoveryOutcome, recoveryMethod, backupOutcome
         case failingStep, errorData, refreshTrigger, startedAt
-        case signedOut, subscriptionStatus, netpIsRunning
+        case signedOut, subscriptionStatus, netpIsRunning, process
     }
 
     public init(failingStep: FailingStep? = nil,
@@ -111,6 +114,7 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
         signedOut = try container.decodeIfPresent(Bool.self, forKey: .signedOut) ?? false
         subscriptionStatus = try container.decodeIfPresent(SubscriptionAutomaticSignOutPixelData.CachedSubscriptionStatus.self, forKey: .subscriptionStatus) ?? .unavailable
         netpIsRunning = try container.decodeIfPresent(Bool.self, forKey: .netpIsRunning)
+        process = try container.decodeIfPresent(SubscriptionProcess.self, forKey: .process)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -132,6 +136,7 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
         try container.encode(signedOut, forKey: .signedOut)
         try container.encode(subscriptionStatus, forKey: .subscriptionStatus)
         try container.encodeIfPresent(netpIsRunning, forKey: .netpIsRunning)
+        try container.encodeIfPresent(process, forKey: .process)
     }
 }
 
@@ -176,6 +181,7 @@ extension AuthV2TokenRefreshWideEventData {
             (WideEventParameter.AuthV2RefreshFeature.recoveryLatency, recoveryDuration?.intValue(bucket)),
             // nil (rather than false/true) where the current process has no notion of VPN state.
             (WideEventParameter.AuthV2RefreshFeature.netpIsRunning, netpIsRunning),
+            (WideEventParameter.AuthV2RefreshFeature.process, process?.rawValue),
         ])
         // Emit only when the recovery path was reached (this event's params are sparse - absent means no recovery).
         if let recoveryOutcome {
@@ -239,6 +245,7 @@ extension WideEventParameter {
         static let signedOut = "feature.data.ext.signed_out"
         static let subscriptionStatus = "feature.data.ext.subscription_status"
         static let netpIsRunning = "feature.data.ext.netp_is_running"
+        static let process = "feature.data.ext.process"
     }
 
 }

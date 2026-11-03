@@ -558,7 +558,8 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                                                                                     netpIsRunningProvider: {
                                                                                         if case .connected = connectionStatusBox.value { return true }
                                                                                         return false
-                                                                                    })
+                                                                                    },
+                                                                                    process: .iosVPNExtension)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping)

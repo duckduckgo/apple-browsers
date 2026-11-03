@@ -941,7 +941,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 #endif
         }
         let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                                    process: .mainApp)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,

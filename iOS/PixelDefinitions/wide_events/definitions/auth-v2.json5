@@ -4,7 +4,7 @@
         "owners": ["samsymons"],
         "meta": {
             "type": "ios-authv2-token-refresh",
-            "version": "4.0"
+            "version": "5.0"
         },
         "feature": {
             "name": "authv2-token-refresh",
@@ -77,6 +77,11 @@
                     "netp_is_running": {
                         "type": "boolean",
                         "description": "Whether the VPN tunnel was connected when the refresh started. Only emitted from the packet tunnel extension; false while the tunnel is still starting up."
+                    },
+                    "process": {
+                        "type": "string",
+                        "description": "The process that performed the refresh. Omitted when the process is not reported.",
+                        "enum": ["main_app", "ios_vpn_extension", "macos_vpn_agent", "macos_pir_agent", "macos_tunnel_extension"]
                     },
                     "error": "errorParameters"
                 }

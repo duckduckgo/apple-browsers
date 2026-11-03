@@ -45,17 +45,20 @@ public final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshI
     private let shouldSuppressFailure: () -> Bool
     private let subscriptionCachingService: SubscriptionCachingService
     private let netpIsRunningProvider: () -> Bool?
+    private let process: SubscriptionProcess?
 
     public init(wideEvent: WideEventManaging,
                 isFeatureEnabled: @escaping () -> Bool,
                 shouldSuppressFailure: @escaping () -> Bool = { false },
                 subscriptionCachingService: SubscriptionCachingService = DefaultSubscriptionCachingService(),
-                netpIsRunningProvider: @escaping () -> Bool? = { nil }) {
+                netpIsRunningProvider: @escaping () -> Bool? = { nil },
+                process: SubscriptionProcess? = nil) {
         self.wideEvent = wideEvent
         self.isFeatureEnabled = isFeatureEnabled
         self.shouldSuppressFailure = shouldSuppressFailure
         self.subscriptionCachingService = subscriptionCachingService
         self.netpIsRunningProvider = netpIsRunningProvider
+        self.process = process
     }
 
     public var eventMapping: EventMapping<OAuthClientRefreshEvent> {
@@ -115,6 +118,7 @@ public final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshI
             data.refreshTrigger = trigger
             data.subscriptionStatus = SubscriptionAutomaticSignOutPixelData.CachedSubscriptionStatus(status: subscriptionCachingService.cachedSubscriptionStatus)
             data.netpIsRunning = netpIsRunningProvider()
+            data.process = process
             wideEvent.startFlow(data)
 
         case .tokenRefreshRefreshingAccessToken(let refreshID):

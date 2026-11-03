@@ -44,6 +44,8 @@ public enum TenantSessionEvent: Equatable {
 ///
 /// In `.shared` mode the main app's token container is served. In `.owned` mode the tenant's owned container is served; before
 /// the tenant's first adoption, a missing owned container falls back to the main app's container, and after it, no session is served.
+///
+/// `getTokenContainer()` can be called from any thread.
 public final class TenantTokenStorage: TokenStorageReconciling {
 
     private enum Source {
@@ -65,6 +67,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
     private let eventMapping: EventMapping<TenantSessionEvent>?
     private let signaling: (any TenantSessionSignaling)?
 
+    private let lock = NSLock()
     private var cachedSource: Source?
     private var sharedCleanupPending = true
 
@@ -102,10 +105,10 @@ public final class TenantTokenStorage: TokenStorageReconciling {
         switch state.mode {
         case .shared:
             revertToSharedIfNeeded()
-            cachedSource = .shared
+            setCachedSource(.shared)
         case .owned:
-            sharedCleanupPending = true
-            cachedSource = try reconcileOwnedMode()
+            lock.withLock { sharedCleanupPending = true }
+            setCachedSource(try reconcileOwnedMode())
         }
     }
 
@@ -142,14 +145,14 @@ public final class TenantTokenStorage: TokenStorageReconciling {
             } else {
                 updateNeedsSession(true)
                 try owned.saveTokenContainer(nil)
-                cachedSource = Source.none
+                setCachedSource(Source.none)
             }
         case .none:
             if let tokenContainer {
                 try owned.saveTokenContainer(tokenContainer)
                 state.setHasAdopted(true, for: tenant)
                 updateNeedsSession(false)
-                cachedSource = .owned
+                setCachedSource(.owned)
             } else {
                 updateNeedsSession(true)
             }
@@ -158,8 +161,9 @@ public final class TenantTokenStorage: TokenStorageReconciling {
 
     // MARK: - Private
 
+    /// Returns the cached source, or computes it and caches it unless `reconcile()` or a save cached one meanwhile.
     private func currentSource() throws -> Source {
-        if let cachedSource {
+        if let cachedSource = lock.withLock({ cachedSource }) {
             return cachedSource
         }
         let source: Source
@@ -173,8 +177,17 @@ public final class TenantTokenStorage: TokenStorageReconciling {
                 source = state.hasAdopted(tenant) ? .none : .sharedFallback
             }
         }
-        cachedSource = source
-        return source
+        return lock.withLock {
+            if let cachedSource {
+                return cachedSource
+            }
+            cachedSource = source
+            return source
+        }
+    }
+
+    private func setCachedSource(_ source: Source) {
+        lock.withLock { cachedSource = source }
     }
 
     private func reconcileOwnedMode() throws -> Source {
@@ -215,7 +228,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
     }
 
     private func revertToSharedIfNeeded() {
-        guard cachedSource != .shared || sharedCleanupPending else {
+        guard lock.withLock({ cachedSource != .shared || sharedCleanupPending }) else {
             return
         }
         let outcomes = [bestEffortDelete(owned, name: "owned"), bestEffortDelete(inbox, name: "inbox")]
@@ -228,7 +241,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
             updateNeedsSession(false)
             reverted = true
         }
-        sharedCleanupPending = outcomes.contains(.failed)
+        lock.withLock { sharedCleanupPending = outcomes.contains(.failed) }
         if reverted {
             Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) reverted to the main app's token container")
             eventMapping?.fire(.revertedToShared)

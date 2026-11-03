@@ -457,6 +457,69 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertTrue(owned.saves.isEmpty)
     }
 
+    // MARK: - Concurrent reads
+
+    func testOffActorRead_duringReconcileAdoption_doesNotOverrideAdoptedSource() throws {
+        state.mode = .owned
+        shared.stored = makeContainer(refreshToken: "shared")
+        let inboxContainer = makeContainer(refreshToken: "inbox")
+        inbox.stored = inboxContainer
+        let readStarted = DispatchSemaphore(value: 0)
+        let reconcileDone = DispatchSemaphore(value: 0)
+        owned.queuedReads = [nil]
+        owned.onNextRead = {
+            readStarted.signal()
+            reconcileDone.wait()
+        }
+        let readFinished = expectation(description: "off-actor read finished")
+        DispatchQueue.global().async { [storage] in
+            _ = try? storage?.getTokenContainer()
+            readFinished.fulfill()
+        }
+        readStarted.wait()
+
+        try storage.reconcile()
+        reconcileDone.signal()
+        wait(for: [readFinished], timeout: 5)
+
+        XCTAssertEqual(try storage.getTokenContainer(), inboxContainer)
+        let refreshed = makeContainer(refreshToken: "refreshed")
+        try storage.saveTokenContainer(refreshed)
+        XCTAssertEqual(owned.saves, [inboxContainer, refreshed])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testConcurrentReads_duringReconcile_savesAfterReconcileLandInOwned() throws {
+        for iteration in 0..<200 {
+            let userDefaults = UserDefaults(suiteName: UUID().uuidString)!
+            let state = TenantSessionState(userDefaults: userDefaults)
+            state.mode = .owned
+            let owned = LockedTokenStorage()
+            let inbox = LockedTokenStorage()
+            let shared = LockedTokenStorage()
+            shared.stored = makeContainer(refreshToken: "shared")
+            let inboxContainer = makeContainer(refreshToken: "inbox-\(iteration)")
+            inbox.stored = inboxContainer
+            let storage = TenantTokenStorage(tenant: .vpn, owned: owned, inbox: inbox, shared: shared, state: state, eventMapping: nil)
+
+            let group = DispatchGroup()
+            for _ in 0..<4 {
+                DispatchQueue.global().async(group: group) {
+                    for _ in 0..<5 {
+                        _ = try? storage.getTokenContainer()
+                    }
+                }
+            }
+            try storage.reconcile()
+            group.wait()
+
+            let refreshed = makeContainer(refreshToken: "refreshed-\(iteration)")
+            try storage.saveTokenContainer(refreshed)
+            XCTAssertEqual(owned.stored, refreshed, "Iteration \(iteration)")
+            XCTAssertNotEqual(shared.stored, refreshed, "Iteration \(iteration)")
+        }
+    }
+
     // MARK: - Helpers
 
     private func makeContainer(refreshToken: String, externalID: String = "test-subject", issuedAt: Date = Date()) -> TokenContainer {
@@ -521,8 +584,14 @@ private final class RecordingTokenStorage: AuthTokenStoring {
     var saveError: Error?
     /// Every container passed to `saveTokenContainer(_:)`, in order.
     private(set) var saves: [TokenContainer?] = []
+    /// Called once, at the start of the next read.
+    var onNextRead: (() -> Void)?
 
     func getTokenContainer() throws -> TokenContainer? {
+        if let onNextRead {
+            self.onNextRead = nil
+            onNextRead()
+        }
         if let readError {
             throw readError
         }
@@ -537,6 +606,26 @@ private final class RecordingTokenStorage: AuthTokenStoring {
         if let saveError {
             throw saveError
         }
+        stored = tokenContainer
+    }
+}
+
+/// Token storage that can be read and written from several threads.
+private final class LockedTokenStorage: AuthTokenStoring, @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var container: TokenContainer?
+
+    var stored: TokenContainer? {
+        get { lock.withLock { container } }
+        set { lock.withLock { container = newValue } }
+    }
+
+    func getTokenContainer() throws -> TokenContainer? {
+        stored
+    }
+
+    func saveTokenContainer(_ tokenContainer: TokenContainer?) throws {
         stored = tokenContainer
     }
 }

@@ -1,0 +1,88 @@
+//
+//  TenantSessionStateTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import XCTest
+@_spi(Testing) @testable import Networking
+@testable import Subscription
+
+final class TenantSessionStateTests: XCTestCase {
+
+    private var userDefaults: UserDefaults!
+    private var state: TenantSessionState!
+    private let cutoff = Date(timeIntervalSince1970: 1_000_000)
+
+    override func setUp() {
+        super.setUp()
+        userDefaults = UserDefaults(suiteName: UUID().uuidString)
+        state = TenantSessionState(userDefaults: userDefaults)
+    }
+
+    func testModeDefaultsToShared() {
+        XCTAssertEqual(state.mode, .shared)
+    }
+
+    func testModeRoundTrips() {
+        state.mode = .owned
+        XCTAssertEqual(state.mode, .owned)
+        XCTAssertEqual(userDefaults.string(forKey: "com.duckduckgo.subscription.tenantSessionMode"), "owned")
+    }
+
+    func testSignOutCutoffKeyMatchesTokenBackupStore() {
+        userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
+        XCTAssertEqual(state.signOutCutoff, cutoff)
+    }
+
+    func testNeedsSessionIsPerTenant() {
+        XCTAssertFalse(state.needsSession(.vpn))
+        state.setNeedsSession(true, for: .vpn)
+        XCTAssertTrue(state.needsSession(.vpn))
+        XCTAssertFalse(state.needsSession(.pir))
+        XCTAssertTrue(userDefaults.bool(forKey: "com.duckduckgo.subscription.vpn.needsSession"))
+    }
+
+    func testIsStale_issuedAtCutoff_isPredatesSignOut() {
+        userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
+        let container = OAuthTokensFactory.makeTokenContainer(refreshTokenIssuedAt: cutoff)
+        XCTAssertEqual(state.isStale(container), .predatesSignOut)
+    }
+
+    func testIsStale_issuedAfterCutoff_sameAccount_isNil() {
+        userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
+        state.accountExternalID = "acct"
+        let container = OAuthTokensFactory.makeTokenContainer(externalID: "acct", refreshTokenIssuedAt: cutoff.addingTimeInterval(1))
+        XCTAssertNil(state.isStale(container))
+    }
+
+    func testIsStale_otherExternalID_isAnotherAccount() {
+        state.accountExternalID = "acct"
+        let container = OAuthTokensFactory.makeTokenContainer(externalID: "other")
+        XCTAssertEqual(state.isStale(container), .anotherAccount)
+    }
+
+    func testIsStale_noMarker_skipsAccountCheck() {
+        let container = OAuthTokensFactory.makeTokenContainer(externalID: "other")
+        XCTAssertNil(state.isStale(container))
+    }
+
+    func testTenantFields() {
+        XCTAssertEqual(SubscriptionTenant.vpn.ownedField.rawValue, "subscription.v2.tokens.vpn")
+        XCTAssertEqual(SubscriptionTenant.vpn.inboxField.rawValue, "subscription.v2.tokens.vpn.inbox")
+        XCTAssertEqual(SubscriptionTenant.pir.ownedField.rawValue, "subscription.v2.tokens.pir")
+        XCTAssertEqual(SubscriptionTenant.pir.inboxField.rawValue, "subscription.v2.tokens.pir.inbox")
+    }
+}

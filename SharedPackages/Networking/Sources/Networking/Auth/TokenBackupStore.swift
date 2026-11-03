@@ -101,7 +101,7 @@ public enum TokenBackupError: DDGError {
 /// Keeps the backup token container, an independent token pair forked from the current one, and decides when it must be renewed.
 struct TokenBackupStore {
 
-    private static let signOutCutoffKey = "com.duckduckgo.subscription.signOutCutoff"
+    private static let signOutCutoffKey = SubscriptionSharedDefaultsKeys.signOutCutoff
 
     private let storage: any AuthTokenStoring
     private let userDefaults: UserDefaults

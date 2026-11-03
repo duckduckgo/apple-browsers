@@ -1,0 +1,100 @@
+//
+//  TenantSessionState.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Foundation
+import Networking
+
+/// How tenants obtain their token session.
+public enum TenantSessionMode: String {
+    /// Tenants read the main app's token container.
+    case shared
+    /// Tenants keep their own token container.
+    case owned
+}
+
+/// Tenant session state kept in the subscription app-group `UserDefaults`.
+public final class TenantSessionState {
+
+    /// Why a token container must not be used.
+    public enum StaleReason: Equatable {
+        /// Its refresh token was issued at or before the last sign-out cut-off.
+        case predatesSignOut
+        /// It belongs to another account than the one the main app is signed in to.
+        case anotherAccount
+    }
+
+    private enum Keys {
+        static let mode = "com.duckduckgo.subscription.tenantSessionMode"
+        static let accountExternalID = "com.duckduckgo.subscription.accountExternalID"
+
+        static func needsSession(_ tenant: SubscriptionTenant) -> String {
+            "com.duckduckgo.subscription.\(tenant.rawValue).needsSession"
+        }
+    }
+
+    private let userDefaults: UserDefaults
+
+    /// - Parameter userDefaults: The subscription app-group `UserDefaults`.
+    public init(userDefaults: UserDefaults) {
+        self.userDefaults = userDefaults
+    }
+
+    /// How tenants obtain their token session. `.shared` when unset. Written by the main app only.
+    public var mode: TenantSessionMode {
+        get { userDefaults.string(forKey: Keys.mode).flatMap(TenantSessionMode.init(rawValue:)) ?? .shared }
+        set { userDefaults.set(newValue.rawValue, forKey: Keys.mode) }
+    }
+
+    /// The external ID of the account the main app is signed in to, or nil when not recorded. Written by the main app only.
+    public var accountExternalID: String? {
+        get { userDefaults.string(forKey: Keys.accountExternalID) }
+        set { userDefaults.set(newValue, forKey: Keys.accountExternalID) }
+    }
+
+    /// The cut-off recorded at the last sign-out, or nil when none was recorded. Read only.
+    public var signOutCutoff: Date? {
+        userDefaults.object(forKey: SubscriptionSharedDefaultsKeys.signOutCutoff) as? Date
+    }
+
+    /// Whether `tenant` is waiting for a token container from the main app.
+    public func needsSession(_ tenant: SubscriptionTenant) -> Bool {
+        userDefaults.bool(forKey: Keys.needsSession(tenant))
+    }
+
+    /// Records whether `tenant` is waiting for a token container from the main app. Written by the tenant.
+    /// - Parameters:
+    ///   - value: Whether the tenant needs a session.
+    ///   - tenant: The tenant the flag belongs to.
+    public func setNeedsSession(_ value: Bool, for tenant: SubscriptionTenant) {
+        userDefaults.set(value, forKey: Keys.needsSession(tenant))
+    }
+
+    /// Whether `container` must not be used.
+    /// - Parameter container: The token container to check.
+    /// - Returns: `.predatesSignOut` when its refresh token was issued at or before `signOutCutoff`, `.anotherAccount` when
+    ///   `accountExternalID` is set and differs from the container's account, otherwise nil.
+    public func isStale(_ container: TokenContainer) -> StaleReason? {
+        if let signOutCutoff, container.decodedRefreshToken.issuedAtDate <= signOutCutoff {
+            return .predatesSignOut
+        }
+        if let accountExternalID, accountExternalID != container.decodedAccessToken.externalID {
+            return .anotherAccount
+        }
+        return nil
+    }
+}

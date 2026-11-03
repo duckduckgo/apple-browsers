@@ -65,6 +65,14 @@ public final class SubscriptionTokenKeychainStorage: AuthTokenStoring {
         case tokenContainer = "subscription.v2.tokens"
         /// A second, independent token container kept by the main app.
         case backupTokenContainer = "subscription.v2.tokens.backup"
+        /// The token container owned by the VPN tenant (iOS VPN extension, macOS VPN agent).
+        case vpnTokenContainer = "subscription.v2.tokens.vpn"
+        /// The token container the main app hands over to the VPN tenant.
+        case vpnInboxTokenContainer = "subscription.v2.tokens.vpn.inbox"
+        /// The token container owned by the PIR tenant (macOS PIR agent).
+        case pirTokenContainer = "subscription.v2.tokens.pir"
+        /// The token container the main app hands over to the PIR tenant.
+        case pirInboxTokenContainer = "subscription.v2.tokens.pir.inbox"
 
         var keyValue: String {
             "com.duckduckgo" + "." + rawValue

@@ -91,6 +91,30 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertEqual(events, [.revertedToShared])
     }
 
+    func testSharedMode_ownedReadError_stillReturnsShared() throws {
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+        owned.readError = TestError.keychain
+
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+        let newContainer = makeContainer(refreshToken: "new")
+        try storage.saveTokenContainer(newContainer)
+
+        XCTAssertTrue(owned.saves.isEmpty)
+        XCTAssertEqual(shared.saves, [newContainer])
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testSharedMode_ownedDeleteError_stillReturnsShared() throws {
+        let sharedContainer = makeContainer(refreshToken: "shared")
+        shared.stored = sharedContainer
+        owned.stored = makeContainer(refreshToken: "owned")
+        owned.saveError = TestError.keychain
+
+        XCTAssertEqual(try storage.getTokenContainer(), sharedContainer)
+        XCTAssertTrue(events.isEmpty)
+    }
+
     // MARK: - Owned mode, inbox
 
     func testOwnedMode_movesInboxToOwned_clearsNeedsSession() throws {
@@ -256,6 +280,8 @@ private final class RecordingTokenStorage: AuthTokenStoring {
     var queuedReads: [TokenContainer?] = []
     /// When set, every read throws it.
     var readError: Error?
+    /// When set, every save throws it after recording the attempt.
+    var saveError: Error?
     /// Every container passed to `saveTokenContainer(_:)`, in order.
     private(set) var saves: [TokenContainer?] = []
 
@@ -271,6 +297,9 @@ private final class RecordingTokenStorage: AuthTokenStoring {
 
     func saveTokenContainer(_ tokenContainer: TokenContainer?) throws {
         saves.append(tokenContainer)
+        if let saveError {
+            throw saveError
+        }
         stored = tokenContainer
     }
 }

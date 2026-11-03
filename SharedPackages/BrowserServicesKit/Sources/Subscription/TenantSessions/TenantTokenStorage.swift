@@ -71,15 +71,12 @@ public final class TenantTokenStorage: AuthTokenStoring {
         self.eventMapping = eventMapping
     }
 
-    /// Returns the token container the tenant should use. Read errors from any underlying storage are rethrown unchanged.
+    /// Returns the token container the tenant should use. Read errors from the storages holding the served session are rethrown
+    /// unchanged; in `.shared` mode, errors from the owned item are logged and ignored.
     public func getTokenContainer() throws -> TokenContainer? {
         switch state.mode {
         case .shared:
-            if try owned.getTokenContainer() != nil {
-                try owned.saveTokenContainer(nil)
-                Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) deleted its owned token container, tenants share the main app's again")
-                eventMapping?.fire(.revertedToShared)
-            }
+            deleteOwnedContainerIfPresent()
             return try shared.getTokenContainer()
         case .owned:
             try adoptInboxIfAvailable()
@@ -120,6 +117,27 @@ public final class TenantTokenStorage: AuthTokenStoring {
                 updateNeedsSession(true)
             }
         }
+    }
+
+    private func deleteOwnedContainerIfPresent() {
+        let ownedContainer: TokenContainer?
+        do {
+            ownedContainer = try owned.getTokenContainer()
+        } catch {
+            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) could not read its owned token container: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard ownedContainer != nil else {
+            return
+        }
+        do {
+            try owned.saveTokenContainer(nil)
+        } catch {
+            Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) could not delete its owned token container: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) deleted its owned token container, tenants share the main app's again")
+        eventMapping?.fire(.revertedToShared)
     }
 
     private func adoptInboxIfAvailable() throws {

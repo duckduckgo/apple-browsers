@@ -1533,7 +1533,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         try await updateTunnelConfiguration(updateMethod: .useConfiguration(tunnelConfiguration), reassert: true, attemptSource: .failureRecovery)
     }
 
-    /// Turns on the entitlement messaging, shows the entitlement notification and shuts the tunnel down.
+    /// Turns on the entitlement messaging, shows the entitlement notification and shuts the tunnel down with `shutDownQuietly(dueTo:)`.
     /// - Parameter error: Why access was revoked, reported as the tunnel's stop reason.
     @MainActor
     public func handleAccessRevoked(dueTo error: Error) async {
@@ -1543,6 +1543,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         // We add a delay here so the notification has a chance to show up
         try? await Task.sleep(interval: .seconds(5))
 
+        await shutDownQuietly(dueTo: error)
+    }
+
+    /// Shuts the tunnel down and disables on-demand, without entitlement messaging or notifications. When on-demand can't be
+    /// disabled, stops the monitors, removes the token and marks the tunnel as reasserting instead.
+    /// - Parameter error: Why the tunnel shuts down, reported as its stop reason.
+    @MainActor
+    public func shutDownQuietly(dueTo error: Error) async {
         do {
             try await shutdown(dueTo: error)
         } catch {

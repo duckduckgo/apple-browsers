@@ -48,7 +48,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
     private let unNotificationPresenter: NetworkProtectionUNNotificationPresenter
     private let connectionStatusBox: ConnectionStatusBox
     private var tenantSessionAuthorityMonitor: TenantSessionAuthorityMonitor?
-    @MainActor private var isRevokingForMissingTenantSession = false
+    @MainActor private var isShuttingDownForMissingTenantSession = false
 
     // MARK: - PacketTunnelProvider.Event reporting
 
@@ -656,7 +656,8 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
     // MARK: - Tenant Session
 
-    /// Revokes access through `handleAccessRevoked(dueTo:)` when the tunnel is running, once per tunnel start.
+    /// Shuts the tunnel down through `shutDownQuietly(dueTo:)`, without entitlement messaging or notification, when it is running,
+    /// once per tunnel start.
     @MainActor
     private func handleMissingTenantSession() async {
         switch connectionStatus {
@@ -666,10 +667,10 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         case .connected, .connecting, .reasserting, .snoozing:
             break
         }
-        guard !isRevokingForMissingTenantSession else { return }
-        isRevokingForMissingTenantSession = true
-        Logger.networkProtection.log("Tenant session missing, revoking access")
-        await handleAccessRevoked(dueTo: TunnelError.vpnAccessRevoked(SubscriptionManagerError.noTokenAvailable))
+        guard !isShuttingDownForMissingTenantSession else { return }
+        isShuttingDownForMissingTenantSession = true
+        Logger.networkProtection.log("Tenant session missing, shutting down")
+        await shutDownQuietly(dueTo: TunnelError.appRequestedCancellation)
     }
 
     // MARK: - Tunnel Start
@@ -680,7 +681,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         unNotificationPresenter.isAuthorizationRequestSuppressed =
             options?[NetworkProtectionOptionKey.suppressNotificationAuthorizationRequest] as? Bool == true
         unNotificationPresenter.requestAuthorization()
-        isRevokingForMissingTenantSession = false
+        isShuttingDownForMissingTenantSession = false
         try await super.startTunnel(options: options)
     }
 

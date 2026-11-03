@@ -25,21 +25,24 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
 
     private var wideEvent: WideEventMock!
     private var isFeatureEnabled: Bool!
+    private var process: SubscriptionProcess!
 
     override func setUp() {
         super.setUp()
         wideEvent = WideEventMock()
         isFeatureEnabled = true
+        process = .mainApp
     }
 
     override func tearDown() {
         wideEvent = nil
         isFeatureEnabled = nil
+        process = nil
         super.tearDown()
     }
 
     private func makeInstrumentation() -> DefaultAuthV2TenantMintInstrumentation {
-        DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent, isFeatureEnabled: { [unowned self] in isFeatureEnabled })
+        DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent, isFeatureEnabled: { [unowned self] in isFeatureEnabled }, process: process)
     }
 
     // MARK: - Metadata
@@ -49,7 +52,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
 
         XCTAssertEqual(metadata.pixelName, "auth_v2_tenant_mint")
         XCTAssertEqual(metadata.featureName, "authv2-tenant-mint")
-        XCTAssertEqual(metadata.version, "1.1.0")
+        XCTAssertEqual(metadata.version, "1.2.0")
 #if os(iOS)
         XCTAssertEqual(metadata.type, "ios-authv2-tenant-mint")
 #else
@@ -71,6 +74,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
         XCTAssertEqual(parameters["feature.data.ext.mint_latency_ms_bucketed"], "5000")
         XCTAssertEqual(parameters["feature.data.ext.requested"], "3")
         XCTAssertNil(parameters["feature.data.ext.minted_before_failure"])
+        XCTAssertNil(parameters["feature.data.ext.process"])
         XCTAssertNil(parameters["feature.data.ext.error.domain"])
         XCTAssertNil(parameters["feature.data.ext.error.code"])
     }
@@ -112,14 +116,26 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
         XCTAssertEqual(errorParameters["feature.data.ext.error.underlying_code"], "77")
     }
 
+    func testPixelParameters_process() {
+        for process in SubscriptionProcess.allCases {
+            let data = AuthV2TenantMintWideEventData(outcome: .success, requested: 1, process: process)
+
+            XCTAssertEqual(data.pixelParameters()["feature.data.ext.process"], process.rawValue)
+        }
+        XCTAssertEqual(SubscriptionProcess.mainApp.rawValue, "main_app")
+        XCTAssertEqual(SubscriptionProcess.macosVPNAgent.rawValue, "macos_vpn_agent")
+    }
+
     func testEncodingAndDecoding_roundTrips() throws {
         let data = AuthV2TenantMintWideEventData(outcome: .failure,
                                                  requested: 2,
                                                  mintedBeforeFailure: 0,
+                                                 process: .macosVPNAgent,
                                                  errorData: WideEventErrorData(error: NSError(domain: "D", code: 1)))
 
         let decoded = try JSONDecoder().decode(AuthV2TenantMintWideEventData.self, from: JSONEncoder().encode(data))
 
+        XCTAssertEqual(decoded.process, .macosVPNAgent)
         XCTAssertEqual(decoded.outcome, .failure)
         XCTAssertEqual(decoded.requested, 2)
         XCTAssertEqual(decoded.mintedBeforeFailure, 0)
@@ -151,6 +167,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.outcome"], "success")
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.requested"], "3")
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.mint_latency_ms_bucketed"], "5000")
+        XCTAssertEqual(data.pixelParameters()["feature.data.ext.process"], "main_app")
         XCTAssertNil(data.errorData)
     }
 
@@ -158,6 +175,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
         let underlying = NSError(domain: "UnderlyingDomain", code: 77)
         let error = NSError(domain: "MintDomain", code: 42, userInfo: [NSUnderlyingErrorKey: underlying])
 
+        process = .macosVPNAgent
         makeInstrumentation().eventMapping.fire(.failed(mintedBeforeFailure: 1, requested: 3, error: error))
 
         XCTAssertEqual(wideEvent.started.count, 1)
@@ -167,6 +185,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.outcome"], "failure")
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.requested"], "3")
         XCTAssertEqual(data.pixelParameters()["feature.data.ext.minted_before_failure"], "1")
+        XCTAssertEqual(data.pixelParameters()["feature.data.ext.process"], "macos_vpn_agent")
         XCTAssertEqual(data.errorData?.domain, "MintDomain")
         XCTAssertEqual(data.errorData?.code, 42)
         XCTAssertEqual(data.errorData?.underlyingErrors.first?.domain, "UnderlyingDomain")

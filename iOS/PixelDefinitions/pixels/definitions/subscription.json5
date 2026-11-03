@@ -1027,6 +1027,12 @@
                 "description": "How many sessions the server returned before the mint failed, the new current session included. Only emitted when the mint failed"
             },
             {
+                "key": "feature.data.ext.process",
+                "type": "string",
+                "description": "The process that minted. Omitted when the process is not reported",
+                "enum": ["main_app", "ios_vpn_extension", "macos_vpn_agent", "macos_pir_agent", "macos_tunnel_extension"]
+            },
+            {
                 "key": "feature.data.ext.error.error_description",
                 "type": "string",
                 "description": "Description of the error when the mint failed. The mint event does not set it, so it is normally absent"

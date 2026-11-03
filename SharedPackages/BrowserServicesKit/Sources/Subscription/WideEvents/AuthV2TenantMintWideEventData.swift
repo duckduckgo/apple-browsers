@@ -29,7 +29,7 @@ public class AuthV2TenantMintWideEventData: WideEventData {
         featureName: "authv2-tenant-mint",
         mobileMetaType: "ios-authv2-tenant-mint",
         desktopMetaType: "macos-authv2-tenant-mint",
-        version: "1.1.0"
+        version: "1.2.0"
     )
 
     public enum Outcome: String, Codable, CaseIterable {
@@ -52,12 +52,15 @@ public class AuthV2TenantMintWideEventData: WideEventData {
     public var mintDuration: WideEvent.MeasuredInterval?
     /// How many sessions the server returned before a failed mint failed. `nil` for a successful mint.
     public var mintedBeforeFailure: Int?
+    /// The process that minted. `nil` when the creator did not specify one.
+    public var process: SubscriptionProcess?
     public var errorData: WideEventErrorData?
 
     public init(outcome: Outcome,
                 requested: Int,
                 mintDuration: WideEvent.MeasuredInterval? = nil,
                 mintedBeforeFailure: Int? = nil,
+                process: SubscriptionProcess? = nil,
                 errorData: WideEventErrorData? = nil,
                 contextData: WideEventContextData = WideEventContextData(),
                 appData: WideEventAppData = WideEventAppData(),
@@ -66,6 +69,7 @@ public class AuthV2TenantMintWideEventData: WideEventData {
         self.requested = requested
         self.mintDuration = mintDuration
         self.mintedBeforeFailure = mintedBeforeFailure
+        self.process = process
         self.errorData = errorData
         self.contextData = contextData
         self.appData = appData
@@ -78,6 +82,7 @@ public class AuthV2TenantMintWideEventData: WideEventData {
             (WideEventParameter.AuthV2TenantMintFeature.requested, requested),
             (WideEventParameter.AuthV2TenantMintFeature.mintLatency, mintDuration?.intValue(.bucketed(AuthV2TokenRefreshWideEventData.bucket))),
             (WideEventParameter.AuthV2TenantMintFeature.mintedBeforeFailure, mintedBeforeFailure),
+            (WideEventParameter.AuthV2TenantMintFeature.process, process?.rawValue),
         ])
     }
 
@@ -97,6 +102,7 @@ extension WideEventParameter {
         static let requested = "feature.data.ext.requested"
         static let mintLatency = "feature.data.ext.mint_latency_ms_bucketed"
         static let mintedBeforeFailure = "feature.data.ext.minted_before_failure"
+        static let process = "feature.data.ext.process"
     }
 
 }

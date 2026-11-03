@@ -125,7 +125,7 @@
         "owners": ["federicocappelli"],
         "meta": {
             "type": "ios-authv2-tenant-mint",
-            "version": "1.0"
+            "version": "2.0"
         },
         "feature": {
             "name": "authv2-tenant-mint",
@@ -154,6 +154,11 @@
                     "minted_before_failure": {
                         "type": "integer",
                         "description": "How many sessions the server returned before the mint failed, the new current session included. Only emitted when the mint failed."
+                    },
+                    "process": {
+                        "type": "string",
+                        "description": "The process that minted. Omitted when the process is not reported.",
+                        "enum": ["main_app", "ios_vpn_extension", "macos_vpn_agent", "macos_pir_agent", "macos_tunnel_extension"]
                     },
                     "error": "errorParameters"
                 }

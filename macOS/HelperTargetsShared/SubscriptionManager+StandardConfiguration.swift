@@ -99,7 +99,8 @@ extension DefaultSubscriptionManager {
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled,
                                                                                     process: SubscriptionProcess(source))
         let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
-                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                               process: SubscriptionProcess(source))
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,

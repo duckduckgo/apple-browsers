@@ -969,7 +969,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled,
                                                                                     process: .mainApp)
         let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
-                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                               process: .mainApp)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,

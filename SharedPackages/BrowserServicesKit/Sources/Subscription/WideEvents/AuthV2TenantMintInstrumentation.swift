@@ -26,13 +26,16 @@ public final class DefaultAuthV2TenantMintInstrumentation {
 
     private let wideEvent: WideEventManaging
     private let isFeatureEnabled: () -> Bool
+    private let process: SubscriptionProcess
 
     /// - Parameters:
     ///   - wideEvent: The wide event manager the event is sent through.
     ///   - isFeatureEnabled: Whether the event is sent. Evaluated for every mint.
-    public init(wideEvent: WideEventManaging, isFeatureEnabled: @escaping () -> Bool) {
+    ///   - process: The process that mints, reported on every event.
+    public init(wideEvent: WideEventManaging, isFeatureEnabled: @escaping () -> Bool, process: SubscriptionProcess) {
         self.wideEvent = wideEvent
         self.isFeatureEnabled = isFeatureEnabled
+        self.process = process
     }
 
     /// The mapping to pass to `DefaultOAuthClient` as `mintEventMapping`. It keeps this instrumentation alive.
@@ -50,7 +53,8 @@ public final class DefaultAuthV2TenantMintInstrumentation {
             let end = Date()
             let data = AuthV2TenantMintWideEventData(outcome: .success,
                                                      requested: count,
-                                                     mintDuration: WideEvent.MeasuredInterval(start: end.addingTimeInterval(-duration), end: end))
+                                                     mintDuration: WideEvent.MeasuredInterval(start: end.addingTimeInterval(-duration), end: end),
+                                                     process: process)
             wideEvent.startFlow(data)
             wideEvent.completeFlow(data, status: .success(reason: nil), onComplete: { _, _ in })
 
@@ -58,6 +62,7 @@ public final class DefaultAuthV2TenantMintInstrumentation {
             let data = AuthV2TenantMintWideEventData(outcome: .failure,
                                                      requested: requested,
                                                      mintedBeforeFailure: mintedBeforeFailure,
+                                                     process: process,
                                                      errorData: WideEventErrorData(error: error))
             wideEvent.startFlow(data)
             wideEvent.completeFlow(data, status: .failure, onComplete: { _, _ in })

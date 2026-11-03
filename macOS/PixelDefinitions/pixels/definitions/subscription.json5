@@ -886,7 +886,7 @@
         ]
     },
     "m_mac_wide_auth_v2_tenant_mint": {
-        "description": "Wide pixel sent after the main app mints tenant sessions",
+        "description": "Wide pixel sent after the main app mints tenant sessions, or the VPN agent mints the tunnel's session",
         "owners": ["federicocappelli"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
@@ -943,6 +943,12 @@
                 "key": "feature.data.ext.minted_before_failure",
                 "type": "integer",
                 "description": "How many sessions the server returned before the mint failed, the new current session included. Only emitted when the mint failed"
+            },
+            {
+                "key": "feature.data.ext.process",
+                "type": "string",
+                "description": "The process that minted. Omitted when the process is not reported",
+                "enum": ["main_app", "ios_vpn_extension", "macos_vpn_agent", "macos_pir_agent", "macos_tunnel_extension"]
             },
             {
                 "key": "feature.data.ext.error.error_description",

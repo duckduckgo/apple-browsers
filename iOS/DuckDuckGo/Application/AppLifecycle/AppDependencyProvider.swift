@@ -343,7 +343,8 @@ final class AppDependencyProvider: DependencyProvider {
                                                                                     process: .mainApp)
 
         let tenantMintInstrumentation = DefaultAuthV2TenantMintInstrumentation(wideEvent: wideEvent,
-                                                                               isFeatureEnabled: isAuthV2WideEventEnabled)
+                                                                               isFeatureEnabled: isAuthV2WideEventEnabled,
+                                                                               process: .mainApp)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorageV2,
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping,

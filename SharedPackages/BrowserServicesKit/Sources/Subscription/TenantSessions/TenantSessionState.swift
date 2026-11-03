@@ -42,6 +42,7 @@ public final class TenantSessionState: @unchecked Sendable {
     private enum Keys {
         static let mode = "com.duckduckgo.subscription.tenantSessionMode"
         static let accountExternalID = "com.duckduckgo.subscription.accountExternalID"
+        static let signOutEpoch = "com.duckduckgo.subscription.signOutEpoch"
 
         static func needsSession(_ tenant: SubscriptionTenant) -> String {
             "com.duckduckgo.subscription.\(tenant.rawValue).needsSession"
@@ -49,6 +50,10 @@ public final class TenantSessionState: @unchecked Sendable {
 
         static func hasAdopted(_ tenant: SubscriptionTenant) -> String {
             "com.duckduckgo.subscription.\(tenant.rawValue).hasAdopted"
+        }
+
+        static func adoptedEpoch(_ tenant: SubscriptionTenant) -> String {
+            "com.duckduckgo.subscription.\(tenant.rawValue).adoptedEpoch"
         }
     }
 
@@ -83,6 +88,29 @@ public final class TenantSessionState: @unchecked Sendable {
         userDefaults.set(cutoff, forKey: SubscriptionSharedDefaultsKeys.signOutCutoff)
     }
 
+    /// How many times the main app removed its token session. 0 when never recorded.
+    public var signOutEpoch: Int {
+        userDefaults.integer(forKey: Keys.signOutEpoch)
+    }
+
+    /// Adds 1 to `signOutEpoch`. Used by the main app only, when it removes its token session.
+    public func incrementSignOutEpoch() {
+        userDefaults.set(signOutEpoch + 1, forKey: Keys.signOutEpoch)
+    }
+
+    /// The `signOutEpoch` recorded when `tenant` last stored a token container from the main app. 0 when never recorded.
+    public func adoptedEpoch(_ tenant: SubscriptionTenant) -> Int {
+        userDefaults.integer(forKey: Keys.adoptedEpoch(tenant))
+    }
+
+    /// Records the `signOutEpoch` at which `tenant` stored its token container. Written by the tenant.
+    /// - Parameters:
+    ///   - epoch: The `signOutEpoch` when the tenant stored its token container.
+    ///   - tenant: The tenant the epoch belongs to.
+    public func setAdoptedEpoch(_ epoch: Int, for tenant: SubscriptionTenant) {
+        userDefaults.set(epoch, forKey: Keys.adoptedEpoch(tenant))
+    }
+
     /// Whether `tenant` is waiting for a token container from the main app.
     public func needsSession(_ tenant: SubscriptionTenant) -> Bool {
         userDefaults.bool(forKey: Keys.needsSession(tenant))
@@ -109,13 +137,16 @@ public final class TenantSessionState: @unchecked Sendable {
         userDefaults.set(value, forKey: Keys.hasAdopted(tenant))
     }
 
-    /// Records the account of the main app's new current token container as `accountExternalID`, then posts `.authorityChanged`.
-    /// Used by the main app when its token session changes.
+    /// Records the account of the main app's new current token container as `accountExternalID`, increments `signOutEpoch` when
+    /// the container was removed, then posts `.authorityChanged`. Used by the main app when its token session changes.
     /// - Parameters:
     ///   - container: The main app's new current token container, or nil when it was removed.
     ///   - signaling: Used to post `.authorityChanged`.
     public func mainAppSessionDidChange(to container: TokenContainer?, signaling: TenantSessionSignaling) {
         accountExternalID = container?.decodedAccessToken.externalID
+        if container == nil {
+            incrementSignOutEpoch()
+        }
         signaling.post(.authorityChanged)
     }
 

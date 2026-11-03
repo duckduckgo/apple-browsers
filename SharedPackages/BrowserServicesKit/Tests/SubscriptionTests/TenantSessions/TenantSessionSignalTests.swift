@@ -63,9 +63,12 @@ final class RecordingTenantSessionSignaling: TenantSessionSignaling {
     private(set) var posted: [TenantSessionSignal] = []
     private(set) var observed: [TenantSessionSignal] = []
     private var handlers: [TenantSessionSignal: [@Sendable () -> Void]] = [:]
+    /// Called with each posted signal, after it is recorded.
+    var onPost: ((TenantSessionSignal) -> Void)?
 
     func post(_ signal: TenantSessionSignal) {
         posted.append(signal)
+        onPost?(signal)
     }
 
     func observe(_ signal: TenantSessionSignal, handler: @escaping @Sendable () -> Void) -> AnyCancellable {

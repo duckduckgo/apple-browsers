@@ -257,6 +257,87 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertTrue(shared.saves.isEmpty)
     }
 
+    // MARK: - Owned mode, sign-out epoch
+
+    func testOwnedSession_adoptedBeforeSignOutEpoch_isDropped() throws {
+        state.mode = .owned
+        let container = makeContainer(refreshToken: "inbox")
+        inbox.stored = container
+        try storage.reconcile()
+        XCTAssertEqual(state.adoptedEpoch(.vpn), 0)
+
+        state.incrementSignOutEpoch()
+        try storage.reconcile()
+
+        XCTAssertNil(try storage.getTokenContainer())
+        XCTAssertEqual(owned.saves, [container, nil])
+        XCTAssertTrue(state.needsSession(.vpn))
+        XCTAssertEqual(events, [.adoptedFromInbox, .needsSessionSet, .droppedForSignOut])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testOwnedSession_refreshedAfterCutoff_butOlderEpoch_isDropped() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        state.setAdoptedEpoch(0, for: .vpn)
+        state.publishSignOutCutoff(cutoff)
+        state.incrementSignOutEpoch()
+        owned.stored = makeContainer(refreshToken: "owned", issuedAt: cutoff.addingTimeInterval(60))
+        shared.stored = makeContainer(refreshToken: "shared")
+        XCTAssertNil(state.accountExternalID)
+        XCTAssertNil(state.isStale(owned.stored!), "The cut-off alone keeps this session")
+
+        try storage.reconcile()
+
+        XCTAssertNil(try storage.getTokenContainer())
+        XCTAssertEqual(owned.saves, [nil])
+        XCTAssertTrue(state.needsSession(.vpn))
+        XCTAssertEqual(events, [.needsSessionSet, .droppedForSignOut])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
+    func testOwnedSession_adoptedInCurrentEpoch_isKept() throws {
+        state.mode = .owned
+        state.incrementSignOutEpoch()
+        state.incrementSignOutEpoch()
+        let container = makeContainer(refreshToken: "inbox")
+        inbox.stored = container
+
+        try storage.reconcile()
+        try storage.reconcile()
+
+        XCTAssertEqual(state.adoptedEpoch(.vpn), 2)
+        XCTAssertEqual(try storage.getTokenContainer(), container)
+        XCTAssertEqual(owned.saves, [container])
+    }
+
+    func testOwnedMode_nonNilSave_whileServingNone_recordsCurrentEpoch() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        state.incrementSignOutEpoch()
+        try storage.reconcile()
+
+        let adopted = makeContainer(refreshToken: "adopted")
+        try storage.saveTokenContainer(adopted)
+        try storage.reconcile()
+
+        XCTAssertEqual(state.adoptedEpoch(.vpn), 1)
+        XCTAssertEqual(try storage.getTokenContainer(), adopted)
+    }
+
+    func testOwnedMode_beforeFirstReconcile_ownedFromOlderEpoch_servesNil_withoutDeleting() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        state.incrementSignOutEpoch()
+        owned.stored = makeContainer(refreshToken: "owned")
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        XCTAssertNil(try storage.getTokenContainer())
+
+        XCTAssertTrue(owned.saves.isEmpty)
+        XCTAssertTrue(events.isEmpty)
+    }
+
     func testOwnedMode_saveNil_deletesOwnedOnly_neverShared() throws {
         state.mode = .owned
         state.setHasAdopted(true, for: .vpn)

@@ -123,6 +123,43 @@ final class TenantSessionStateTests: XCTestCase {
         XCTAssertEqual(signaling.posted, [.authorityChanged])
     }
 
+    func testSignOutEpoch_defaultsToZero_andIncrements() {
+        XCTAssertEqual(state.signOutEpoch, 0)
+
+        state.incrementSignOutEpoch()
+        state.incrementSignOutEpoch()
+
+        XCTAssertEqual(state.signOutEpoch, 2)
+        XCTAssertEqual(userDefaults.integer(forKey: "com.duckduckgo.subscription.signOutEpoch"), 2)
+    }
+
+    func testAdoptedEpochIsPerTenant() {
+        XCTAssertEqual(state.adoptedEpoch(.vpn), 0)
+
+        state.setAdoptedEpoch(3, for: .vpn)
+
+        XCTAssertEqual(state.adoptedEpoch(.vpn), 3)
+        XCTAssertEqual(state.adoptedEpoch(.pir), 0)
+        XCTAssertEqual(userDefaults.integer(forKey: "com.duckduckgo.subscription.vpn.adoptedEpoch"), 3)
+    }
+
+    func testMainAppSessionDidChange_toNil_incrementsSignOutEpochBeforePosting() {
+        var epochWhenPosted: Int?
+        let signaling = RecordingTenantSessionSignaling()
+        signaling.onPost = { [state] _ in epochWhenPosted = state?.signOutEpoch }
+
+        state.mainAppSessionDidChange(to: nil, signaling: signaling)
+
+        XCTAssertEqual(state.signOutEpoch, 1)
+        XCTAssertEqual(epochWhenPosted, 1)
+    }
+
+    func testMainAppSessionDidChange_toContainer_keepsSignOutEpoch() {
+        state.mainAppSessionDidChange(to: OAuthTokensFactory.makeTokenContainer(externalID: "acct"), signaling: RecordingTenantSessionSignaling())
+
+        XCTAssertEqual(state.signOutEpoch, 0)
+    }
+
     func testTenantFields() {
         XCTAssertEqual(SubscriptionTenant.vpn.ownedField.rawValue, "subscription.v2.tokens.vpn")
         XCTAssertEqual(SubscriptionTenant.vpn.inboxField.rawValue, "subscription.v2.tokens.vpn.inbox")

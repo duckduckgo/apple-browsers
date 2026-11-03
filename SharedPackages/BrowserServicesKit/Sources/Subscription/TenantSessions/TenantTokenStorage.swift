@@ -25,7 +25,7 @@ import os.log
 public enum TenantSessionEvent: Equatable {
     /// The tenant moved the token container the main app left in its inbox to its owned item.
     case adoptedFromInbox
-    /// The owned token container was deleted because it was issued before the last sign-out.
+    /// The owned token container was deleted because it was issued or stored before the last sign-out.
     case droppedForSignOut
     /// The owned token container was deleted because it belongs to another account than the main app's.
     case droppedForAnotherAccount
@@ -150,7 +150,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
         case .none:
             if let tokenContainer {
                 try owned.saveTokenContainer(tokenContainer)
-                state.setHasAdopted(true, for: tenant)
+                recordAdoption()
                 updateNeedsSession(false)
                 setCachedSource(.owned)
             } else {
@@ -171,7 +171,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
         case .shared:
             source = .shared
         case .owned:
-            if let ownedContainer = try owned.getTokenContainer(), state.isStale(ownedContainer) == nil {
+            if let ownedContainer = try owned.getTokenContainer(), staleReason(ofOwned: ownedContainer) == nil {
                 source = .owned
             } else {
                 source = state.hasAdopted(tenant) ? .none : .sharedFallback
@@ -198,7 +198,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
             } else {
                 try owned.saveTokenContainer(inboxContainer)
                 try deleteInbox(ifItHolds: inboxContainer)
-                state.setHasAdopted(true, for: tenant)
+                recordAdoption()
                 Logger.subscriptionTokensManagement.log("Tenant \(self.tenant.rawValue, privacy: .public) adopted its inbox token container")
                 updateNeedsSession(false)
                 eventMapping?.fire(.adoptedFromInbox)
@@ -207,7 +207,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
         }
 
         if let ownedContainer = try owned.getTokenContainer() {
-            guard let staleReason = state.isStale(ownedContainer) else {
+            guard let staleReason = staleReason(ofOwned: ownedContainer) else {
                 return .owned
             }
             updateNeedsSession(true)
@@ -221,6 +221,20 @@ public final class TenantTokenStorage: TokenStorageReconciling {
 
         updateNeedsSession(true)
         return state.hasAdopted(tenant) ? .none : .sharedFallback
+    }
+
+    /// Whether the owned container must not be used: it fails `TenantSessionState.isStale(_:)`, or it was stored before the main
+    /// app's last sign-out.
+    private func staleReason(ofOwned container: TokenContainer) -> TenantSessionState.StaleReason? {
+        if let staleReason = state.isStale(container) {
+            return staleReason
+        }
+        return state.adoptedEpoch(tenant) < state.signOutEpoch ? .predatesSignOut : nil
+    }
+
+    private func recordAdoption() {
+        state.setAdoptedEpoch(state.signOutEpoch, for: tenant)
+        state.setHasAdopted(true, for: tenant)
     }
 
     private enum CleanupOutcome {

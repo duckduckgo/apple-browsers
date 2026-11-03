@@ -852,6 +852,70 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
         XCTAssertNotNil(mockSharedPixelsHandler.lastFiredEvent)
     }
 
+    func testLaunch_expiredRecordWithInboxWaiting_adoptsAndRuns() async throws {
+        // Given
+        let launch = makeLaunchWithExpiredPause()
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = true
+        var isTenantSessionPending = true
+        let agentStopper = makeStopper(stopAction: launch.stopAction, pauseStore: launch.pauseStore) { isTenantSessionPending }
+        sut = makeManager(agentStopper: agentStopper)
+
+        let scheduledOperationsExpectation = XCTestExpectation(description: "Scheduled operations started")
+        mockQueueManager.startScheduledAllOperationsIfPermittedCalledCompletion = {
+            scheduledOperationsExpectation.fulfill()
+        }
+
+        // When
+        sut.agentFinishedLaunching { [mockAuthenticationManager] in
+            mockAuthenticationManager?.isUserAuthenticatedValue = true
+            isTenantSessionPending = false
+        }
+
+        // Then
+        await fulfillment(of: [scheduledOperationsExpectation], timeout: 1.0)
+        XCTAssertFalse(launch.stopAction.wasStopCalled)
+        XCTAssertNil(launch.pauseStore.object(forKey: DefaultDataBrokerProtectionAgentStopper.tenantSessionPauseStartKey))
+    }
+
+    func testLaunch_expiredRecordWithNoSession_stops() async throws {
+        // Given
+        let launch = makeLaunchWithExpiredPause()
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        let agentStopper = makeStopper(stopAction: launch.stopAction, pauseStore: launch.pauseStore) { true }
+        sut = makeManager(agentStopper: agentStopper)
+
+        let stopExpectation = XCTestExpectation(description: "Agent stopped")
+        launch.stopAction.stopAgentCompletion = { stopExpectation.fulfill() }
+
+        // When
+        sut.agentFinishedLaunching { }
+
+        // Then
+        await fulfillment(of: [stopExpectation], timeout: 1.0)
+    }
+
+    private func makeLaunchWithExpiredPause() -> (stopAction: MockDataProtectionStopAction, pauseStore: UserDefaults) {
+        mockDataManager.profileToReturn = mockProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+        let pauseStore = UserDefaults(suiteName: "com.duckduckgo.dbp.agentManagerTests.\(UUID().uuidString)")!
+        pauseStore.set(Date().addingTimeInterval(-.hours(73)), forKey: DefaultDataBrokerProtectionAgentStopper.tenantSessionPauseStartKey)
+        return (MockDataProtectionStopAction(), pauseStore)
+    }
+
+    private func makeStopper(stopAction: MockDataProtectionStopAction,
+                             pauseStore: UserDefaults,
+                             isTenantSessionPending: @escaping () -> Bool) -> DefaultDataBrokerProtectionAgentStopper {
+        DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,
+                                                entitlementMonitor: DataBrokerProtectionEntitlementMonitor(),
+                                                authenticationManager: mockAuthenticationManager,
+                                                pixelHandler: mockPixelHandler,
+                                                stopAction: stopAction,
+                                                freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                isTenantSessionPending: isTenantSessionPending,
+                                                pauseStore: pauseStore)
+    }
+
     func testWhenRevalidating_andPausedForTenantSession_thenQueueIsStopped() async throws {
         // Given
         sut = makeManager()
@@ -901,7 +965,7 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
         XCTAssertFalse(mockQueueManager.didCallStartScheduledAllOperationsIfPermitted)
     }
 
-    private func makeManager() -> DataBrokerProtectionAgentManager {
+    private func makeManager(agentStopper: DataBrokerProtectionAgentStopper? = nil) -> DataBrokerProtectionAgentManager {
         DataBrokerProtectionAgentManager(
             eventsHandler: mockEventsHandler,
             activityScheduler: mockActivityScheduler,
@@ -915,7 +979,7 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
             engagementPixelRepository: mockEngagementPixelRepository,
             eventPixelRepository: mockEventPixelRepository,
             statsPixelRepository: mockStatsPixelRepository,
-            agentStopper: mockAgentStopper,
+            agentStopper: agentStopper ?? mockAgentStopper,
             configurationManager: mockConfigurationManager,
             brokerUpdater: mockBrokerUpdater,
             privacyConfigurationManager: mockPrivacyConfigurationManager,

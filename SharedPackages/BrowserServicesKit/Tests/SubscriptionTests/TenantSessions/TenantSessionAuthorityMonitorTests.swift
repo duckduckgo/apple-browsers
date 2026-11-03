@@ -144,6 +144,36 @@ final class TenantSessionAuthorityMonitorTests: XCTestCase {
         await fulfillment(of: [reported], timeout: 1)
     }
 
+    func testCheckNow_ownedMode_readsTokenAndAppliesR18() async {
+        state.mode = .owned
+        state.accountExternalID = "acct"
+        await reader.setError(SubscriptionManagerError.noTokenAvailable)
+
+        await monitor.checkNow()
+        let missingCountWhileSignedIn = await sessionMissing.count
+
+        state.accountExternalID = nil
+        await monitor.checkNow()
+
+        let policies = await reader.policies
+        let missingCount = await sessionMissing.count
+        XCTAssertEqual(policies, [.local, .local])
+        XCTAssertEqual(missingCountWhileSignedIn, 0)
+        XCTAssertEqual(missingCount, 1)
+    }
+
+    func testCheckNow_sharedMode_doesNothing() async {
+        state.mode = .shared
+        await reader.setError(SubscriptionManagerError.noTokenAvailable)
+
+        await monitor.checkNow()
+
+        let policies = await reader.policies
+        let missingCount = await sessionMissing.count
+        XCTAssertEqual(policies, [])
+        XCTAssertEqual(missingCount, 0)
+    }
+
     func testDeallocatedMonitor_stopsObserving() {
         monitor = nil
 

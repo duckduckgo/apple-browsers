@@ -280,9 +280,13 @@ public final class DataBrokerProtectionAgentManager {
         self.sweepWideEvents()
     }
 
-    public func agentFinishedLaunching() {
+    /// Starts the agent after launch.
+    /// - Parameter beforeValidation: Runs before the run prerequisites are validated, for example to adopt a waiting tenant session.
+    public func agentFinishedLaunching(beforeValidation: @escaping () async -> Void = {}) {
 
         Task { @MainActor in
+            await beforeValidation()
+
             // The browser shouldn't start the agent if these prerequisites aren't met.
             // However, since the agent can auto-start after a reboot without the browser, we need to validate it again.
             // If the agent needs to be stopped, this function will stop it, so the subsequent calls after it will not be made.

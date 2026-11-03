@@ -49,6 +49,12 @@ public final class TenantSessionAuthorityMonitor {
         }
     }
 
+    /// Runs the check a received `.authorityChanged` runs, for example at launch before anything else reads the token container.
+    /// Does nothing in `.shared` mode.
+    public func checkNow() async {
+        await checkSession()
+    }
+
     /// In `.owned` mode, reads the token container with the `.local` policy and calls `onSessionMissing` when there is none and
     /// the main app is signed out (`accountExternalID` is nil). When the main app is signed in, a missing token container is
     /// logged and left for the next `.authorityChanged`. Other read errors are logged and ignored.

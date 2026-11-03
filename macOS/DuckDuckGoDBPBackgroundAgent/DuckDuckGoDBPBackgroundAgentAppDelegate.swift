@@ -150,8 +150,9 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
             applicationNameForUserAgentProvider: { WebViewUserAgentProvider.applicationNameForUserAgent },
             isTenantSessionPending: { tenantSessionState.isPendingWhileSignedIn }
         )
-        manager?.agentFinishedLaunching()
         setUpTenantSessionReactions()
+        let tenantSessionAuthorityMonitor = self.tenantSessionAuthorityMonitor
+        manager?.agentFinishedLaunching(beforeValidation: { await tenantSessionAuthorityMonitor?.checkNow() })
 
         setupStatusBarMenu()
 

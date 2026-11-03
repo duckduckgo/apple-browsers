@@ -96,6 +96,68 @@ class SubscriptionManagerTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Shared Authentication Cache Tests
+
+    func testTenantInOwnedMode_doesNotWriteSharedAuthCache() async {
+        let userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionUnitTests.\(UUID().uuidString)")!
+        seedSharedAuthCache(userDefaults, isAuthenticated: true, entitlements: [.networkProtection, .dataBrokerProtection])
+        let manager = makeManager(userDefaults: userDefaults, writesSharedAuthenticationCache: { false })
+        let signOutExpectation = expectation(forNotification: .accountDidSignOut, object: manager)
+        let entitlementsExpectation = expectation(forNotification: .entitlementsDidChange, object: manager)
+
+        mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
+        _ = try? await manager.getTokenContainer(policy: .local)
+        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        await manager.signOut(notifyUI: true, userInitiated: false)
+        await manager.signOut(notifyUI: false)
+
+        await fulfillment(of: [signOutExpectation, entitlementsExpectation], timeout: 1)
+        XCTAssertTrue(manager.cachedIsUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [.networkProtection, .dataBrokerProtection])
+    }
+
+    func testDefault_writesSharedAuthCache() async {
+        let userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionUnitTests.\(UUID().uuidString)")!
+        seedSharedAuthCache(userDefaults, isAuthenticated: true, entitlements: [.networkProtection, .dataBrokerProtection])
+        let manager = makeManager(userDefaults: userDefaults)
+        let signOutExpectation = expectation(forNotification: .accountDidSignOut, object: manager)
+
+        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        await manager.signOut(notifyUI: true, userInitiated: false)
+
+        await fulfillment(of: [signOutExpectation], timeout: 1)
+        XCTAssertFalse(manager.cachedIsUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+    }
+
+    func testDefault_writesSharedAuthCache_onSilentSignOut() async {
+        let userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionUnitTests.\(UUID().uuidString)")!
+        seedSharedAuthCache(userDefaults, isAuthenticated: true, entitlements: [.networkProtection])
+        let manager = makeManager(userDefaults: userDefaults)
+
+        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        await manager.signOut(notifyUI: false)
+
+        XCTAssertFalse(manager.cachedIsUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+    }
+
+    private func seedSharedAuthCache(_ userDefaults: UserDefaults, isAuthenticated: Bool, entitlements: [SubscriptionEntitlement]) {
+        userDefaults.set(isAuthenticated, forKey: "com.duckduckgo.subscription.isUserAuthenticated")
+        userDefaults.set(try? JSONEncoder().encode(entitlements), forKey: "com.duckduckgo.subscription.userEntitlements")
+    }
+
+    private func makeManager(userDefaults: UserDefaults,
+                             writesSharedAuthenticationCache: @escaping () -> Bool = { true }) -> DefaultSubscriptionManager {
+        DefaultSubscriptionManager(oAuthClient: mockOAuthClient,
+                                   userDefaults: userDefaults,
+                                   subscriptionEndpointService: mockSubscriptionEndpointService,
+                                   subscriptionCachingService: mockSubscriptionCachingService,
+                                   subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .stripe),
+                                   pixelHandler: mockPixelHandler,
+                                   writesSharedAuthenticationCache: writesSharedAuthenticationCache)
+    }
+
     // MARK: - Tenant Session Minting Tests
 
     func testMintTenantSessions_returnsTheOAuthClientSessions() async throws {

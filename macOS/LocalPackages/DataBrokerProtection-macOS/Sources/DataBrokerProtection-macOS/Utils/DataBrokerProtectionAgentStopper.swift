@@ -56,15 +56,32 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
     private let stopAction: DataProtectionStopAction
     private let freemiumDBPUserStateManager: FreemiumDBPUserStateManager
     private let isTenantSessionPendingProvider: () -> Bool
+    private let pauseStore: UserDefaults
+    private let now: () -> Date
 
-    /// - Parameter isTenantSessionPending: Whether the agent is waiting for a token session from the main app, which is still signed in.
+    /// How long the agent stays paused waiting for a tenant session before it stops.
+    static let maximumTenantSessionPause: TimeInterval = .hours(72)
+    static let tenantSessionPauseStartKey = "com.duckduckgo.dbp.agent.tenantSessionPauseStart"
+
+    private enum TenantSessionPause {
+        case notPaused
+        case paused
+        case expired
+    }
+
+    /// - Parameters:
+    ///   - isTenantSessionPending: Whether the agent is waiting for a token session from the main app, which is still signed in.
+    ///   - pauseStore: The agent's own `UserDefaults`, where the start of the current pause is recorded.
+    ///   - now: Returns the current date.
     init(dataManager: DataBrokerProtectionDataManaging,
          entitlementMonitor: DataBrokerProtectionEntitlementMonitoring,
          authenticationManager: DataBrokerProtectionAuthenticationManaging,
          pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>,
          stopAction: DataProtectionStopAction = DefaultDataProtectionStopAction(),
          freemiumDBPUserStateManager: FreemiumDBPUserStateManager,
-         isTenantSessionPending: @escaping () -> Bool = { false }) {
+         isTenantSessionPending: @escaping () -> Bool = { false },
+         pauseStore: UserDefaults = .standard,
+         now: @escaping () -> Date = Date.init) {
         self.dataManager = dataManager
         self.entitlementMonitor = entitlementMonitor
         self.authenticationManager = authenticationManager
@@ -72,6 +89,8 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
         self.stopAction = stopAction
         self.freemiumDBPUserStateManager = freemiumDBPUserStateManager
         self.isTenantSessionPendingProvider = isTenantSessionPending
+        self.pauseStore = pauseStore
+        self.now = now
     }
 
     var isTenantSessionPending: Bool {
@@ -84,7 +103,8 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
     /// 1. The user is an active freemium user
     /// 2. The user has a subscription with valid entitlements
     ///
-    /// When the user is not authenticated but a tenant session is pending, the agent is paused instead.
+    /// When the user is not authenticated but a tenant session is pending, the agent is paused instead, for at most
+    /// `maximumTenantSessionPause`.
     @discardableResult
     public func validateRunPrerequisitesAndStopAgentIfNecessary() async -> DataBrokerProtectionAgentRunState {
 
@@ -99,9 +119,16 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
                 return .stopped
             }
 
-            if !isAuthenticated && isTenantSessionPending {
+            switch tenantSessionPause(isAuthenticated: isAuthenticated) {
+            case .paused:
                 Logger.dataBrokerProtection.log("Not authenticated while signed in to the main app, pausing until a tenant session arrives")
                 return .pausedForTenantSession
+            case .expired:
+                Logger.dataBrokerProtection.log("Prerequisites are invalid: paused for a tenant session for too long")
+                stopAgent()
+                return .stopped
+            case .notPaused:
+                break
             }
 
             if !isAuthenticated && !didActivateFreemium {
@@ -128,11 +155,19 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
         entitlementMonitor.start(checkEntitlementFunction: authenticationManager.hasValidEntitlement,
                                  interval: interval) { result in
             Task {
-                if await satisfiesFreemiumPrerequisites() { return }
-                if await isPausedForTenantSession() {
+                let isAuthenticated = await authenticationManager.isUserAuthenticated
+                switch tenantSessionPause(isAuthenticated: isAuthenticated) {
+                case .paused:
                     Logger.dataBrokerProtection.log("Entitlement check skipped: paused until a tenant session arrives")
                     return
+                case .expired:
+                    Logger.dataBrokerProtection.log("Paused for a tenant session for too long")
+                    stopAgent()
+                    return
+                case .notPaused:
+                    break
                 }
+                if await satisfiesFreemiumPrerequisites() { return }
                 stopAgentBasedOnEntitlementCheckResult(result)
             }
         }
@@ -144,9 +179,22 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
         return !isAuthenticated && didActivateFreemium
     }
 
-    private func isPausedForTenantSession() async -> Bool {
-        guard isTenantSessionPending else { return false }
-        return await !authenticationManager.isUserAuthenticated
+    /// Records when a pause starts and clears the record when the agent is no longer paused.
+    private func tenantSessionPause(isAuthenticated: Bool) -> TenantSessionPause {
+        guard !isAuthenticated && isTenantSessionPending else {
+            pauseStore.removeObject(forKey: Self.tenantSessionPauseStartKey)
+            return .notPaused
+        }
+        let currentDate = now()
+        guard let pauseStart = pauseStore.object(forKey: Self.tenantSessionPauseStartKey) as? Date else {
+            pauseStore.set(currentDate, forKey: Self.tenantSessionPauseStartKey)
+            return .paused
+        }
+        guard currentDate.timeIntervalSince(pauseStart) < Self.maximumTenantSessionPause else {
+            pauseStore.removeObject(forKey: Self.tenantSessionPauseStartKey)
+            return .expired
+        }
+        return .paused
     }
 
     private func stopAgent() {

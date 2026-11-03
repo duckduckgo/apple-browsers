@@ -822,6 +822,36 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
         XCTAssertFalse(mockQueueManager.didCallStartImmediateScanOperationsIfPermitted)
     }
 
+    func testWhenFirePixelsCalled_andPausedForTenantSession_thenPixelsAreNotFired() async throws {
+        // Given
+        sut = makeManager()
+        (mockDependencies.database as? MockDatabase)?.profile = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockFreemiumDBPUserStateManager.didActivate = true
+        mockAgentStopper.isTenantSessionPending = true
+
+        // When
+        await sut.fireMonitoringPixels()
+
+        // Then
+        XCTAssertNil(mockSharedPixelsHandler.lastFiredEvent)
+    }
+
+    func testWhenFirePixelsCalled_andNotAuthenticated_withProfile_andNotPending_thenFreeScanPixelsAreFired() async throws {
+        // Given
+        sut = makeManager()
+        (mockDependencies.database as? MockDatabase)?.profile = mockProfile
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockFreemiumDBPUserStateManager.didActivate = true
+        mockAgentStopper.isTenantSessionPending = false
+
+        // When
+        await sut.fireMonitoringPixels()
+
+        // Then
+        XCTAssertNotNil(mockSharedPixelsHandler.lastFiredEvent)
+    }
+
     func testWhenRevalidating_andPausedForTenantSession_thenQueueIsStopped() async throws {
         // Given
         sut = makeManager()

@@ -33,6 +33,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
     private var mockDataManager: MockDataBrokerProtectionDataManager!
     private var mockStopAction: MockDataProtectionStopAction!
     private var mockFreemiumDBPUserStateManager: MockFreemiumDBPUserStateManager!
+    private var pauseStore: UserDefaults!
+    private var now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private var fakeProfile: DataBrokerProtectionProfile {
         let name = DataBrokerProtectionProfile.Name(firstName: "John", lastName: "Doe")
@@ -50,6 +52,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         mockStopAction = MockDataProtectionStopAction()
         mockFreemiumDBPUserStateManager = MockFreemiumDBPUserStateManager()
         mockFreemiumDBPUserStateManager.didActivate = false
+        pauseStore = UserDefaults(suiteName: "com.duckduckgo.dbp.agentStopperTests.\(UUID().uuidString)")!
     }
 
     override func tearDown() {
@@ -512,13 +515,109 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         wait(for: [expectation], timeout: 3)
     }
 
+    func testEntitlementMonitorWithInvalidResult_authenticated_pending_thenStopAgentIsCalled() {
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        mockAuthenticationManager.hasValidEntitlementValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = makeStopper(isTenantSessionPending: true)
+
+        let expectation = XCTestExpectation(description: "Wait for monitor")
+        stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            XCTAssertTrue(mockStopAction.wasStopCalled)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 3)
+    }
+
+    // MARK: - Tenant session pause limit
+
+    func testPausedLongerThan72Hours_exits() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        let stopper = makeStopper(isTenantSessionPending: true)
+        let firstRunState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+        XCTAssertEqual(firstRunState, .pausedForTenantSession)
+
+        now += TimeInterval.hours(72) + 1
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .stopped)
+    }
+
+    func testPausedLessThan72Hours_staysPaused() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        let stopper = makeStopper(isTenantSessionPending: true)
+        await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        now += TimeInterval.hours(71)
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .pausedForTenantSession)
+    }
+
+    func testPauseCleared_onSessionAdopted() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = true
+        mockDataManager.profileToReturn = fakeProfile
+        var isTenantSessionPending = true
+        let stopper = makeStopper(isTenantSessionPending: { isTenantSessionPending })
+        await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        now += TimeInterval.hours(1)
+        mockAuthenticationManager.isUserAuthenticatedValue = true
+        isTenantSessionPending = false
+        let adoptedRunState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+        XCTAssertEqual(adoptedRunState, .running)
+
+        now += TimeInterval.hours(72)
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        isTenantSessionPending = true
+        let runState = await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertEqual(runState, .pausedForTenantSession)
+    }
+
+    func testEntitlementMonitor_pausedLongerThan72Hours_thenStopAgentIsCalled() {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.hasValidEntitlementValue = false
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = true
+        pauseStore.set(now - TimeInterval.hours(73), forKey: DefaultDataBrokerProtectionAgentStopper.tenantSessionPauseStartKey)
+        let stopper = makeStopper(isTenantSessionPending: true)
+
+        let expectation = XCTestExpectation(description: "Wait for monitor")
+        stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            XCTAssertTrue(mockStopAction.wasStopCalled)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 3)
+    }
+
     private func makeStopper(isTenantSessionPending: Bool) -> DefaultDataBrokerProtectionAgentStopper {
+        makeStopper(isTenantSessionPending: { isTenantSessionPending })
+    }
+
+    private func makeStopper(isTenantSessionPending: @escaping () -> Bool) -> DefaultDataBrokerProtectionAgentStopper {
         DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,
                                                 entitlementMonitor: mockEntitlementMonitor,
                                                 authenticationManager: mockAuthenticationManager,
                                                 pixelHandler: mockPixelHandler,
                                                 stopAction: mockStopAction,
                                                 freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
-                                                isTenantSessionPending: { isTenantSessionPending })
+                                                isTenantSessionPending: isTenantSessionPending,
+                                                pauseStore: pauseStore,
+                                                now: { [unowned self] in now })
     }
 }

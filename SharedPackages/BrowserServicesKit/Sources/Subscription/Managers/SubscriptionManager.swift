@@ -280,7 +280,11 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private let isAuthV2WideEventEnabled: () -> Bool
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
+    private let writesSharedAuthenticationCache: () -> Bool
 
+    /// - Parameter writesSharedAuthenticationCache: Whether the cached authentication state and entitlements are written to
+    ///   `userDefaults`. When it returns false, they are left untouched, and the sign-in, sign-out and entitlement notifications are
+    ///   still posted in this process.
     public init(storePurchaseManager: StorePurchaseManager? = nil,
                 oAuthClient: any OAuthClient,
                 userDefaults: UserDefaults,
@@ -293,8 +297,10 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
                 wideEvent: WideEventManaging? = nil,
                 isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
                 authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
-                tierOptionsProvider: SubscriptionTierOptionsProviding? = nil) {
+                tierOptionsProvider: SubscriptionTierOptionsProviding? = nil,
+                writesSharedAuthenticationCache: @escaping () -> Bool = { true }) {
         self._storePurchaseManager = storePurchaseManager
+        self.writesSharedAuthenticationCache = writesSharedAuthenticationCache
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
         self.subscriptionEndpointService = subscriptionEndpointService
@@ -650,7 +656,9 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     private func updateCachedIsUserAuthenticated(_ newValue: Bool, userInitiated: Bool = false) {
         let currentCachedIsAuthenticated = self.userDefaults.isUserAuthenticated
-        self.userDefaults.isUserAuthenticated = newValue
+        if writesSharedAuthenticationCache() {
+            self.userDefaults.isUserAuthenticated = newValue
+        }
 
         // Send notification when the login changes
         switch (currentCachedIsAuthenticated, newValue) {
@@ -675,7 +683,9 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     private func updateCachedUserEntitlements(_ newEntitlements: [SubscriptionEntitlement], userInitiated: Bool = false) {
         let currentCachedUserEntitlements = self.userDefaults.userEntitlements
-        self.userDefaults.userEntitlements = newEntitlements
+        if writesSharedAuthenticationCache() {
+            self.userDefaults.userEntitlements = newEntitlements
+        }
 
         // Send notification when entitlements change
         if !SubscriptionEntitlement.areEntitlementsEqual(currentCachedUserEntitlements, newEntitlements) {
@@ -1049,7 +1059,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
         if notifyUI {
                 updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
-        } else {
+        } else if writesSharedAuthenticationCache() {
             // skipping cached setter for avoiding notification
             userDefaults.isUserAuthenticated = false
             userDefaults.userEntitlements = []

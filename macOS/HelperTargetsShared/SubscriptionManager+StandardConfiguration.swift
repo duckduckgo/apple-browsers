@@ -55,7 +55,10 @@ extension DefaultSubscriptionManager {
                                                                   userDefaults: userDefaults,
                                                                   errorEventsHandler: keychainErrorHandler)
         let tokenStorage: any AuthTokenStoring
+        var writesSharedAuthenticationCache: () -> Bool = { true }
         if let tenant = SubscriptionTenant(source) {
+            let tenantSessionState = TenantSessionState(userDefaults: userDefaults)
+            writesSharedAuthenticationCache = { tenantSessionState.mode == .shared }
             let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
                 SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
                                                  userDefaults: userDefaults,
@@ -71,7 +74,7 @@ extension DefaultSubscriptionManager {
                                               owned: tenantStorage(tenant.ownedField),
                                               inbox: tenantStorage(tenant.inboxField),
                                               shared: sharedTokenStorage,
-                                              state: TenantSessionState(userDefaults: userDefaults),
+                                              state: tenantSessionState,
                                               eventMapping: eventMapping,
                                               signaling: DarwinTenantSessionSignaling())
         } else {
@@ -154,7 +157,8 @@ extension DefaultSubscriptionManager {
                   subscriptionEnvironment: environment,
                   pixelHandler: pixelHandler,
                   isInternalUserEnabled: isInternalUserEnabled,
-                  authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation)
+                  authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation,
+                  writesSharedAuthenticationCache: writesSharedAuthenticationCache)
     }
 }
 

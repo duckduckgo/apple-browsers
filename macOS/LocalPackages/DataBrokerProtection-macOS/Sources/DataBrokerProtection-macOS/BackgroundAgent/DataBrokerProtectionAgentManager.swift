@@ -345,6 +345,12 @@ extension DataBrokerProtectionAgentManager {
     func fireMonitoringPixels() async {
         let isAuthenticated = await authenticationManager.isUserAuthenticated
 
+        // A subscriber waiting for a tenant session would be counted as a free scan user
+        guard isAuthenticated || !agentStopper.isTenantSessionPending else {
+            Logger.dataBrokerProtection.log("Monitoring pixels skipped: paused until a tenant session arrives")
+            return
+        }
+
         let database = jobDependencies.database
         let engagementPixels = DataBrokerProtectionEngagementPixels(database: database, handler: sharedPixelsHandler, repository: engagementPixelRepository)
         let eventPixels = DataBrokerProtectionEventPixels(database: database, repository: eventPixelRepository, handler: sharedPixelsHandler)

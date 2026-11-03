@@ -43,7 +43,7 @@ public protocol TenantSessionSignaling {
 }
 
 /// `TenantSessionSignaling` on the Darwin notification center.
-public final class DarwinTenantSessionSignaling: TenantSessionSignaling {
+public final class DarwinTenantSessionSignaling: TenantSessionSignaling, Sendable {
 
     public init() {}
 

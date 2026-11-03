@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Common
 import Foundation
 import Networking
@@ -56,6 +57,7 @@ public actor TenantSessionProvisioner {
     private let eventMapping: EventMapping<TenantSessionProvisionerEvent>?
 
     private var ongoingProvisioning: Task<Void, Never>?
+    private var isFollowUpPending = false
 
     /// - Parameters:
     ///   - minter: Mints the tenants' token containers.
@@ -90,20 +92,26 @@ public actor TenantSessionProvisioner {
     /// in use whose inbox is empty and that either needs a session or has no owned token container, in a single mint, and writes each
     /// to its tenant's inbox. A tenant whose inbox or owned item can't be read is skipped. When the mint fails, no inbox is written.
     /// Posts `.authorityChanged` once, after the inbox writes, when the mode changed or an inbox was written.
-    /// A call made while another is running waits for it and returns, without starting another.
+    /// A call made while another is running waits for it and returns, and one more run starts once it ends. Calls made during the same run
+    /// queue a single follow-up run, which they don't wait for.
     public func provisionIfNeeded() async {
         if let ongoingProvisioning {
+            isFollowUpPending = true
             await ongoingProvisioning.value
             return
         }
-        let task = Task {
-            defer {
-                ongoingProvisioning = nil
+        await startProvisioning().value
+    }
+
+    /// Calls `provisionIfNeeded()` each time a tenant posts `.tenantNeedsSession`.
+    /// - Parameter signaling: Used to observe `.tenantNeedsSession`.
+    /// - Returns: A cancellable that stops the observation when cancelled or deallocated.
+    public nonisolated func provisionOnTenantNeedsSession(observing signaling: TenantSessionSignaling) -> AnyCancellable {
+        signaling.observe(.tenantNeedsSession) { [weak self] in
+            Task {
+                await self?.provisionIfNeeded()
             }
-            await provision()
         }
-        ongoingProvisioning = task
-        await task.value
     }
 
     /// Posts `.authorityChanged` so running tenants check their token container against the main app's account and sign-out cut-off.
@@ -112,6 +120,24 @@ public actor TenantSessionProvisioner {
     }
 
     // MARK: - Private
+
+    private func startProvisioning() -> Task<Void, Never> {
+        let task = Task {
+            await provision()
+            finishProvisioning()
+        }
+        ongoingProvisioning = task
+        return task
+    }
+
+    private func finishProvisioning() {
+        ongoingProvisioning = nil
+        guard isFollowUpPending else {
+            return
+        }
+        isFollowUpPending = false
+        _ = startProvisioning()
+    }
 
     private func provision() async {
         let mode: TenantSessionMode = isEnabled() ? .owned : .shared

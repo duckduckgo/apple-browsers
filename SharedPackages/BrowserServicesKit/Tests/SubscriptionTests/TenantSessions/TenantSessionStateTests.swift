@@ -89,6 +89,25 @@ final class TenantSessionStateTests: XCTestCase {
         XCTAssertNil(state.isStale(container))
     }
 
+    func testMainAppSessionDidChange_recordsTheAccountAndPostsAuthorityChanged() {
+        let signaling = RecordingTenantSessionSignaling()
+
+        state.mainAppSessionDidChange(to: OAuthTokensFactory.makeTokenContainer(externalID: "acct"), signaling: signaling)
+
+        XCTAssertEqual(state.accountExternalID, "acct")
+        XCTAssertEqual(signaling.posted, [.authorityChanged])
+    }
+
+    func testMainAppSessionDidChange_toNil_clearsTheAccountAndPostsAuthorityChanged() {
+        let signaling = RecordingTenantSessionSignaling()
+        state.accountExternalID = "acct"
+
+        state.mainAppSessionDidChange(to: nil, signaling: signaling)
+
+        XCTAssertNil(state.accountExternalID)
+        XCTAssertEqual(signaling.posted, [.authorityChanged])
+    }
+
     func testTenantFields() {
         XCTAssertEqual(SubscriptionTenant.vpn.ownedField.rawValue, "subscription.v2.tokens.vpn")
         XCTAssertEqual(SubscriptionTenant.vpn.inboxField.rawValue, "subscription.v2.tokens.vpn.inbox")

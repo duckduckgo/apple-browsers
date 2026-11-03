@@ -121,6 +121,78 @@ class SubscriptionManagerTests: XCTestCase {
         }
     }
 
+    // MARK: - Tenant session state
+
+    func testRestoreSameAccount_doesNotTouchTenantFlags() async throws {
+        let sharedDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionUnitTests.\(UUID().uuidString)")!
+        let state = TenantSessionState(userDefaults: sharedDefaults)
+        state.mode = .owned
+        state.accountExternalID = "acct"
+        state.setHasAdopted(true, for: .vpn)
+        state.setNeedsSession(true, for: .pir)
+        let signaling = RecordingTenantSessionSignaling()
+        let sessionChanges = SessionChangeLog()
+        let primaryStorage = MockTokenStorage()
+        let backupStorage = MockTokenStorage()
+        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR", externalID: "acct"))
+        try backupStorage.saveTokenContainer(OAuthTokensFactory.makeTokenContainer(refreshToken: "backupR", externalID: "acct"))
+        let restored = OAuthTokensFactory.makeTokenContainer(refreshToken: "restoredR", externalID: "acct")
+        let activated = OAuthTokensFactory.makeTokenContainer(refreshToken: "activatedR", externalID: "acct")
+        let authService = MockOAuthService()
+        authService.authorizeResponse = .success("session")
+        authService.loginWithSignatureResponse = .success("code")
+        authService.getAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
+        let refresher = ScriptedTokenRefresher(decoded: activated,
+                                               refreshError: OAuthClientError.invalidTokenRequest(.reused),
+                                               forked: [OAuthTokensFactory.makeTokenContainer(refreshToken: "newBackupR", externalID: "acct"), restored])
+        let authClient = DefaultOAuthClient(tokensStorage: primaryStorage,
+                                            authService: authService,
+                                            refreshEventMapping: nil,
+                                            tokenRefresher: refresher,
+                                            backupStorage: backupStorage,
+                                            backupUserDefaults: sharedDefaults,
+                                            sessionDidChange: { container in
+                                                sessionChanges.record(container)
+                                                state.mainAppSessionDidChange(to: container, signaling: signaling)
+                                            })
+        let manager = DefaultSubscriptionManager(storePurchaseManager: mockStorePurchaseManager,
+                                                 oAuthClient: authClient,
+                                                 userDefaults: sharedDefaults,
+                                                 subscriptionEndpointService: mockSubscriptionEndpointService,
+                                                 subscriptionCachingService: mockSubscriptionCachingService,
+                                                 subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                                 pixelHandler: mockPixelHandler,
+                                                 wideEvent: mockWideEvent,
+                                                 isAuthV2WideEventEnabled: { true },
+                                                 authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation(wideEvent: mockWideEvent,
+                                                                                                                            isFeatureEnabled: { true }))
+        let backupRecovery = BackupTokenRecovery(oAuthClient: authClient, pixelHandler: mockPixelHandler)
+        manager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backupRecovery], missingTokenStrategies: [backupRecovery])
+
+        let afterBackupRestore = try await manager.getTokenContainer(policy: .localForceRefresh)
+
+        XCTAssertEqual(afterBackupRestore, restored)
+        XCTAssertTrue(sessionChanges.containers.isEmpty)
+        XCTAssertEqual(signaling.posted, [])
+        assertTenantStateUnchanged(state)
+
+        mockSubscriptionEndpointService.getSubscriptionResult = .failure(.noData)
+        _ = try await manager.getSubscriptionFrom(lastTransactionJWSRepresentation: "signature")
+
+        XCTAssertEqual(try primaryStorage.getTokenContainer(), activated)
+        XCTAssertEqual(sessionChanges.containers, [activated])
+        assertTenantStateUnchanged(state)
+    }
+
+    private func assertTenantStateUnchanged(_ state: TenantSessionState, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(state.mode, .owned, file: file, line: line)
+        XCTAssertEqual(state.accountExternalID, "acct", file: file, line: line)
+        XCTAssertTrue(state.hasAdopted(.vpn), file: file, line: line)
+        XCTAssertFalse(state.needsSession(.vpn), file: file, line: line)
+        XCTAssertFalse(state.hasAdopted(.pir), file: file, line: line)
+        XCTAssertTrue(state.needsSession(.pir), file: file, line: line)
+    }
+
     // MARK: - Token Retrieval Tests
 
     func testWhenLocalTokenStateHasTokenThenReturnsPresentWithoutRefreshing() {
@@ -1581,6 +1653,45 @@ private struct SubscriptionPixelEvent: PixelKit.Event {
     let name: String
     let parameters: [String: String]?
     let standardParameters: [PixelKitStandardParameter]? = [.pixelSource]
+}
+
+/// Records every container passed to a `sessionDidChange` hook.
+private final class SessionChangeLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [TokenContainer?] = []
+
+    var containers: [TokenContainer?] {
+        lock.withLock { recorded }
+    }
+
+    func record(_ container: TokenContainer?) {
+        lock.withLock { recorded.append(container) }
+    }
+}
+
+/// A token refresher whose refreshes fail with `refreshError`, whose forks return `forked` and whose decodes return `decoded`.
+private actor ScriptedTokenRefresher: TokenRefreshing {
+    private let decoded: TokenContainer
+    private let refreshError: Error
+    private let forked: [TokenContainer]
+
+    init(decoded: TokenContainer, refreshError: Error, forked: [TokenContainer]) {
+        self.decoded = decoded
+        self.refreshError = refreshError
+        self.forked = forked
+    }
+
+    func decode(accessToken: String, refreshToken: String, refreshID: String?) async throws -> TokenContainer {
+        decoded
+    }
+
+    func refresh(_ tokenContainer: TokenContainer, refreshID: String?) async throws -> TokenContainer {
+        throw refreshError
+    }
+
+    func fork(_ tokenContainer: TokenContainer, count: Int, refreshID: String?) async throws(TokenForkError) -> [TokenContainer] {
+        forked
+    }
 }
 
 /// A token recovery strategy that runs a closure.

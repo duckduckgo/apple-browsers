@@ -296,6 +296,84 @@ final class TenantSessionProvisionerTests: XCTestCase {
         XCTAssertEqual(inboxes[.vpn]?.saves, [vpnSession])
     }
 
+    func testProvisionCalledDuringRun_runsOnceMoreAfter() async {
+        state.mode = .owned
+        let vpnSession = makeContainer("vpnSession")
+        let mintGate = MintGate()
+        let followUpGate = MintGate()
+        let runs = RunCounter()
+        let followUpStarted = expectation(description: "The follow-up run started")
+        let followUpFinished = expectation(description: "The follow-up run finished")
+        minter.result = .success([vpnSession])
+        minter.gate = mintGate
+        let inboxes = self.inboxes!
+        let owned = self.owned!
+        let provisioner = TenantSessionProvisioner(minter: minter,
+                                                   state: state,
+                                                   signaling: signaling,
+                                                   tenantsInUse: {
+                                                       if await runs.increment() == 2 {
+                                                           followUpStarted.fulfill()
+                                                           await followUpGate.enter()
+                                                       }
+                                                       return [.vpn]
+                                                   },
+                                                   isEnabled: { true },
+                                                   inboxStorage: { inboxes[$0]! },
+                                                   ownedStorage: { owned[$0]! },
+                                                   eventMapping: EventMapping { event, _, _, _ in
+                                                       if case .skipped(.vpn, reason: .inboxNotEmpty) = event {
+                                                           followUpFinished.fulfill()
+                                                       }
+                                                   })
+
+        let first = Task { await provisioner.provisionIfNeeded() }
+        await mintGate.waitUntilMintStarted()
+        let second = Task { await provisioner.provisionIfNeeded() }
+        let third = Task { await provisioner.provisionIfNeeded() }
+        for _ in 0..<100 {
+            await Task.yield()
+        }
+        await mintGate.open()
+        await first.value
+        await second.value
+        await third.value
+
+        await fulfillment(of: [followUpStarted], timeout: 5)
+        await followUpGate.open()
+        await fulfillment(of: [followUpFinished], timeout: 5)
+        for _ in 0..<100 {
+            await Task.yield()
+        }
+
+        let runCount = await runs.count
+        XCTAssertEqual(runCount, 2)
+        XCTAssertEqual(minter.requestedCounts, [1])
+        XCTAssertEqual(inboxes[.vpn]?.saves, [vpnSession])
+    }
+
+    func testProvisionOnTenantNeedsSession_provisionsEachTimeTheSignalArrives() async throws {
+        tenantsInUse = [.vpn]
+        state.mode = .owned
+        let vpnSession = makeContainer("vpnSession")
+        minter.result = .success([vpnSession])
+        let observing = RecordingTenantSessionSignaling()
+        let provisioner = makeProvisioner()
+
+        let observation = provisioner.provisionOnTenantNeedsSession(observing: observing)
+        XCTAssertEqual(observing.observed, [.tenantNeedsSession])
+        XCTAssertEqual(minter.requestedCounts, [])
+
+        observing.deliver(.tenantNeedsSession)
+        for _ in 0..<200 where minter.requestedCounts.isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertEqual(minter.requestedCounts, [1])
+        XCTAssertEqual(inboxes[.vpn]?.saves, [vpnSession])
+        observation.cancel()
+    }
+
     func testPostsAuthorityChangedAfterWritingInboxes() async {
         tenantsInUse = [.vpn, .pir]
         state.mode = .owned
@@ -418,6 +496,15 @@ private actor MintGate {
         isOpen = true
         openWaiters.forEach { $0.resume() }
         openWaiters = []
+    }
+}
+
+private actor RunCounter {
+    private(set) var count = 0
+
+    func increment() -> Int {
+        count += 1
+        return count
     }
 }
 

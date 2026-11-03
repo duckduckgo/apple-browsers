@@ -61,12 +61,23 @@ final class TenantSessionSignalTests: XCTestCase {
 
 final class RecordingTenantSessionSignaling: TenantSessionSignaling {
     private(set) var posted: [TenantSessionSignal] = []
+    private(set) var observed: [TenantSessionSignal] = []
+    private var handlers: [TenantSessionSignal: [@Sendable () -> Void]] = [:]
 
     func post(_ signal: TenantSessionSignal) {
         posted.append(signal)
     }
 
     func observe(_ signal: TenantSessionSignal, handler: @escaping @Sendable () -> Void) -> AnyCancellable {
-        AnyCancellable {}
+        observed.append(signal)
+        handlers[signal, default: []].append(handler)
+        return AnyCancellable { [weak self] in
+            self?.handlers[signal] = nil
+        }
+    }
+
+    /// Calls the handlers observing `signal`, as if another process posted it.
+    func deliver(_ signal: TenantSessionSignal) {
+        handlers[signal]?.forEach { $0() }
     }
 }

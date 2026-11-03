@@ -28,7 +28,7 @@ public enum TenantSessionMode: String {
 }
 
 /// Tenant session state kept in the subscription app-group `UserDefaults`.
-public final class TenantSessionState {
+public final class TenantSessionState: @unchecked Sendable {
 
     /// Why a token container must not be used.
     public enum StaleReason: Equatable {
@@ -99,6 +99,16 @@ public final class TenantSessionState {
     ///   - tenant: The tenant the flag belongs to.
     public func setHasAdopted(_ value: Bool, for tenant: SubscriptionTenant) {
         userDefaults.set(value, forKey: Keys.hasAdopted(tenant))
+    }
+
+    /// Records the account of the main app's new current token container as `accountExternalID`, then posts `.authorityChanged`.
+    /// Used by the main app when its token session changes.
+    /// - Parameters:
+    ///   - container: The main app's new current token container, or nil when it was removed.
+    ///   - signaling: Used to post `.authorityChanged`.
+    public func mainAppSessionDidChange(to container: TokenContainer?, signaling: TenantSessionSignaling) {
+        accountExternalID = container?.decodedAccessToken.externalID
+        signaling.post(.authorityChanged)
     }
 
     /// Whether `container` must not be used.

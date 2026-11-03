@@ -783,10 +783,17 @@ final class OAuthClientBackupTests: XCTestCase {
     }
 }
 
-private final class SideEffectForkRefresher: TokenRefreshing, @unchecked Sendable {
+/// Forks by returning `minted` after running `sideEffect`, throwing `TokenForkError.incomplete` with `minted` when `failAfterMinted` is set.
+/// A refresh runs `refreshSideEffect`, then returns `refreshed`, or the first minted pair when it is nil.
+final class SideEffectForkRefresher: TokenRefreshing, @unchecked Sendable {
     private let minted: [TokenContainer]
     private let failAfterMinted: Error?
     var sideEffect: () async -> Void
+    var refreshSideEffect: () async -> Void = {}
+    var refreshed: TokenContainer?
+    /// The refresh token and count of every fork call, in order.
+    private(set) var forkCalls: [(refreshToken: String, count: Int)] = []
+    private(set) var refreshCount = 0
 
     init(minted: [TokenContainer], failAfterMinted: Error? = nil, sideEffect: @escaping () async -> Void) {
         self.minted = minted
@@ -799,10 +806,13 @@ private final class SideEffectForkRefresher: TokenRefreshing, @unchecked Sendabl
     }
 
     func refresh(_ tokenContainer: TokenContainer, refreshID: String?) async throws -> TokenContainer {
-        minted[0]
+        refreshCount += 1
+        await refreshSideEffect()
+        return refreshed ?? minted[0]
     }
 
     func fork(_ tokenContainer: TokenContainer, count: Int, refreshID: String?) async throws(TokenForkError) -> [TokenContainer] {
+        forkCalls.append((tokenContainer.refreshToken, count))
         await sideEffect()
         if let failAfterMinted {
             throw .incomplete(minted: minted, underlying: failAfterMinted)

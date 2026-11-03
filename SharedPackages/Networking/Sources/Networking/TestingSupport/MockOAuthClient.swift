@@ -157,6 +157,21 @@ public class MockOAuthClient: OAuthClient {
         }
     }
 
+    /// The result of `mintSessions`. When nil, it throws `OAuthClientError.missingTokenContainer`.
+    public var mintSessionsResult: Result<[Networking.TokenContainer], Error>?
+    public private(set) var mintSessionsCallCount = 0
+    public func mintSessions(count: Int) async throws -> [Networking.TokenContainer] {
+        mintSessionsCallCount += 1
+        switch mintSessionsResult {
+        case .success(let sessions):
+            return sessions
+        case .failure(let error):
+            throw error
+        case nil:
+            throw OAuthClientError.missingTokenContainer
+        }
+    }
+
     public var changeAccountEmailResponse: Result<String, Error>!
     public func changeAccount(email: String?) async throws -> String {
         switch changeAccountEmailResponse! {

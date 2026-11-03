@@ -124,7 +124,7 @@ private enum ReconcileTestError: Error, Equatable {
 }
 
 /// Token storage that conforms to `TokenStorageReconciling` and logs every call.
-private final class ReconcilingTokenStorage: TokenStorageReconciling {
+final class ReconcilingTokenStorage: TokenStorageReconciling {
 
     enum Call: Equatable {
         case reconcile, get, save

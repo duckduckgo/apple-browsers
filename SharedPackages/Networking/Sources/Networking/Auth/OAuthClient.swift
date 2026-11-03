@@ -163,6 +163,20 @@ public protocol OAuthClient {
     ///   A current token container deleted by another process doesn't stop the restore.
     ///   After `OAuthClientError.invalidTokenRequest` or `.unknownAccount` the backup is deleted; after any other refresh error it is kept.
     func restoreFromBackup(expectedExternalID: String?) async throws -> TokenContainer
+
+    // MARK: Session minting
+
+    /// Spends the current refresh token `count + 1` times and stores the last new pair as the current token container. Every new pair has
+    /// a refresh token that was never used. A refresh or backup restore in flight is awaited first; a forced refresh requested while the
+    /// mint runs joins it and returns the new current pair.
+    /// - Parameter count: How many pairs to return, at least 1.
+    /// - Returns: `count` new token pairs, none of them stored.
+    /// - Throws: `OAuthClientError.missingTokenContainer` when there is no current token container; `OAuthClientError.internalError` when
+    ///   `count` is below 1; `TokenBackupError.sessionChanged`, storing nothing, when while minting this client signed out, adopted or
+    ///   activated a token container, or the stored current token container no longer has the spent refresh token; the error of the first
+    ///   refresh call when it fails, storing nothing; `TokenForkError.incomplete` when a later refresh call fails, after storing the last
+    ///   pair minted as the current one; otherwise the storage error.
+    func mintSessions(count: Int) async throws -> [TokenContainer]
 }
 
 public extension OAuthClient {
@@ -207,6 +221,17 @@ public enum OAuthClientBackupEvent {
     case backupRenewalFailed(Error)
 }
 
+/// The session minting events `DefaultOAuthClient` reports.
+public enum OAuthClientMintEvent {
+    /// `mintSessions(count:)` returned `count` new pairs after `duration` seconds.
+    case minted(count: Int, duration: TimeInterval)
+    /// `mintSessions(count:)` failed with `error`.
+    /// - Parameters:
+    ///   - mintedBeforeFailure: How many pairs the server returned before the failure, the new current pair included.
+    ///   - requested: The `count` passed to `mintSessions(count:)`.
+    case failed(mintedBeforeFailure: Int, requested: Int, error: Error)
+}
+
 final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
 
     private struct Constants {
@@ -228,6 +253,7 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     private let sessionGeneration = SessionGeneration()
     private let refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?
     private let backupEventMapping: EventMapping<OAuthClientBackupEvent>?
+    private let mintEventMapping: EventMapping<OAuthClientMintEvent>?
     private let tokenRefresher: any TokenRefreshing
     private let backupStore: TokenBackupStore?
 
@@ -241,12 +267,14 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     ///     or was issued more than 14 days ago; `logout()` deletes it and `removeLocalAccount()` keeps it. When nil, no backup is created.
     ///   - backupUserDefaults: Where the cut-off recorded at the last `logout()` is kept. Only used with `backupStorage`.
     ///   - backupEventMapping: Receives the backup renewal events. Only used with `backupStorage`.
+    ///   - mintEventMapping: Receives the `mintSessions(count:)` events.
     public init(tokensStorage: any AuthTokenStoring,
                 authService: OAuthService,
                 refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?,
                 backupStorage: (any AuthTokenStoring)? = nil,
                 backupUserDefaults: UserDefaults = .standard,
-                backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil) {
+                backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil,
+                mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil) {
         self.init(tokensStorage: tokensStorage,
                   authService: authService,
                   refreshEventMapping: refreshEventMapping,
@@ -255,7 +283,8 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
                                                         refreshEventMapping: refreshEventMapping),
                   backupStorage: backupStorage,
                   backupUserDefaults: backupUserDefaults,
-                  backupEventMapping: backupEventMapping)
+                  backupEventMapping: backupEventMapping,
+                  mintEventMapping: mintEventMapping)
     }
 
     /// Creates a client that refreshes and decodes tokens through `tokenRefresher`.
@@ -269,17 +298,20 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
     ///     or was issued more than 14 days ago; `logout()` deletes it and `removeLocalAccount()` keeps it. When nil, no backup is created.
     ///   - backupUserDefaults: Where the cut-off recorded at the last `logout()` is kept. Only used with `backupStorage`.
     ///   - backupEventMapping: Receives the backup renewal events. Only used with `backupStorage`.
+    ///   - mintEventMapping: Receives the `mintSessions(count:)` events.
     init(tokensStorage: any AuthTokenStoring,
          authService: OAuthService,
          refreshEventMapping: EventMapping<OAuthClientRefreshEvent>?,
          tokenRefresher: any TokenRefreshing,
          backupStorage: (any AuthTokenStoring)? = nil,
          backupUserDefaults: UserDefaults = .standard,
-         backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil) {
+         backupEventMapping: EventMapping<OAuthClientBackupEvent>? = nil,
+         mintEventMapping: EventMapping<OAuthClientMintEvent>? = nil) {
         self.tokenStorage = tokensStorage
         self.authService = authService
         self.refreshEventMapping = refreshEventMapping
         self.backupEventMapping = backupEventMapping
+        self.mintEventMapping = mintEventMapping
         self.tokenRefresher = tokenRefresher
         self.backupStore = backupStorage.map { TokenBackupStore(storage: $0, userDefaults: backupUserDefaults) }
     }
@@ -448,6 +480,12 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
         guard let reconcilingStorage = tokenStorage as? any TokenStorageReconciling else {
             return
         }
+        await waitForRefreshAndRestore()
+        try reconcilingStorage.reconcile()
+    }
+
+    /// Returns once no refresh or backup restore is in flight, ignoring their results.
+    private func waitForRefreshAndRestore() async {
         while true {
             if let task = refreshOngoingTask {
                 _ = try? await task.value
@@ -457,7 +495,90 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
                 break
             }
         }
-        try reconcilingStorage.reconcile()
+    }
+
+    // MARK: Session minting
+
+    public func mintSessions(count: Int) async throws -> [TokenContainer] {
+        let progress = MintProgress()
+        do {
+            guard count > 0 else {
+                throw OAuthClientError.internalError("Cannot mint \(count) sessions")
+            }
+            repeat {
+                await waitForRefreshAndRestore()
+                try await reconcileTokenStorage()
+            } while refreshOngoingTask != nil || backupRestoreOngoingTask != nil
+
+            guard let current = try tokenStorage.getTokenContainer() else {
+                Logger.OAuthClient.log("Current token not found, cannot mint sessions")
+                throw OAuthClientError.missingTokenContainer
+            }
+            let generationBeforeMint = sessionGeneration.current
+            let start = Date()
+            Logger.OAuthClient.log("Minting \(count, privacy: .public) sessions")
+
+            let task = Task {
+                defer {
+                    self.refreshOngoingTask = nil
+                }
+                return try await performMint(spending: current, count: count, generationBeforeMint: generationBeforeMint, progress: progress)
+            }
+            refreshOngoingTask = task
+            _ = try await task.value
+
+            mintEventMapping?.fire(.minted(count: count, duration: Date().timeIntervalSince(start)))
+            return progress.sessions
+        } catch {
+            Logger.OAuthClient.error("Failed to mint sessions: \(String(describing: error), privacy: .public)")
+            mintEventMapping?.fire(.failed(mintedBeforeFailure: progress.mintedCount, requested: count, error: error))
+            throw error
+        }
+    }
+
+    /// Forks `current` into `count + 1` pairs, stores the last one as the current token container and puts the others in `progress`.
+    /// - Parameters:
+    ///   - current: The current token container the mint spends.
+    ///   - count: How many pairs to put in `progress`.
+    ///   - generationBeforeMint: The session generation when `current` was read.
+    ///   - progress: Receives the number of pairs the server returned and the pairs to return.
+    /// - Returns: The new current token container.
+    /// - Throws: As `mintSessions(count:)`.
+    private func performMint(spending current: TokenContainer,
+                             count: Int,
+                             generationBeforeMint: Int,
+                             progress: MintProgress) async throws -> TokenContainer {
+        do {
+            let minted = try await tokenRefresher.fork(current, count: count + 1, refreshID: nil)
+            progress.mintedCount = minted.count
+            guard minted.count == count + 1, let newCurrent = minted.last else {
+                throw OAuthClientError.internalError("Fork returned \(minted.count) token pairs instead of \(count + 1)")
+            }
+            try ensureMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint)
+            try saveRefreshedTokens(newCurrent)
+            progress.sessions = Array(minted.dropLast())
+            renewBackupIfNeeded(spending: current)
+            return newCurrent
+        } catch TokenForkError.incomplete(let minted, let underlying) {
+            progress.mintedCount = minted.count
+            guard let newCurrent = minted.last else {
+                throw underlying
+            }
+            Logger.OAuthClient.error("Session mint incomplete, keeping the last minted pair as current: \(String(describing: underlying), privacy: .public)")
+            try ensureMintSessionUnchanged(spent: current, generationBeforeMint: generationBeforeMint)
+            try saveRefreshedTokens(newCurrent)
+            throw TokenForkError.incomplete(minted: minted, underlying: underlying)
+        }
+    }
+
+    /// Throws `TokenBackupError.sessionChanged` when the session generation moved on since `generationBeforeMint`, or the stored current
+    /// token container can't be read or doesn't have `spent`'s refresh token.
+    private func ensureMintSessionUnchanged(spent: TokenContainer, generationBeforeMint: Int) throws {
+        guard sessionGeneration.current == generationBeforeMint,
+              (try? tokenStorage.getTokenContainer())?.refreshToken == spent.refreshToken else {
+            Logger.OAuthClient.log("The session changed while minting sessions, discarding the minted tokens")
+            throw TokenBackupError.sessionChanged
+        }
     }
 
     // MARK: Backup
@@ -696,6 +817,14 @@ final public actor DefaultOAuthClient: @preconcurrency OAuthClient {
         Logger.OAuthClient.log("Removing the current token")
         try tokenStorage.saveTokenContainer(nil)
     }
+}
+
+/// What a session mint produced so far. Only used on the `DefaultOAuthClient` actor.
+private final class MintProgress: @unchecked Sendable {
+    /// How many pairs the server returned.
+    var mintedCount = 0
+    /// The pairs `mintSessions(count:)` returns.
+    var sessions: [TokenContainer] = []
 }
 
 /// A counter of the changes that end or replace a session: sign-out, adoption, activation, account creation and storing a token directly.

@@ -443,6 +443,7 @@ final class AppDependencyProvider: DependencyProvider {
         }
         let tenantSessionProvisioner = TenantSessionProvisioner(
             minter: subscriptionManager,
+            mainAppStorage: tokenStorageV2,
             state: tenantSessionState,
             signaling: tenantSessionSignaling,
             tenantsInUse: { await networkProtectionTunnelController.isInstalled ? [.vpn] : [] },

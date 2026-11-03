@@ -31,6 +31,7 @@ final class TenantSessionProvisionerTests: XCTestCase {
     private var signaling: LoggingTenantSessionSignaling!
     private var inboxes: [SubscriptionTenant: LoggingTokenStorage]!
     private var owned: [SubscriptionTenant: LoggingTokenStorage]!
+    private var mainApp: LoggingTokenStorage!
     private var events: [TenantSessionProvisionerEvent]!
     private var tenantsInUse: [SubscriptionTenant]!
     private var isEnabled: Bool!
@@ -44,6 +45,7 @@ final class TenantSessionProvisionerTests: XCTestCase {
         signaling = LoggingTenantSessionSignaling(log: log)
         inboxes = Dictionary(uniqueKeysWithValues: SubscriptionTenant.allCases.map { ($0, LoggingTokenStorage(name: "inbox.\($0.rawValue)", log: log)) })
         owned = Dictionary(uniqueKeysWithValues: SubscriptionTenant.allCases.map { ($0, LoggingTokenStorage(name: "owned.\($0.rawValue)", log: log)) })
+        mainApp = LoggingTokenStorage(name: "mainApp", log: log)
         events = []
         tenantsInUse = []
         isEnabled = true
@@ -57,6 +59,7 @@ final class TenantSessionProvisionerTests: XCTestCase {
         signaling = nil
         inboxes = nil
         owned = nil
+        mainApp = nil
         events = nil
         tenantsInUse = nil
         isEnabled = nil
@@ -72,6 +75,7 @@ final class TenantSessionProvisionerTests: XCTestCase {
             self?.events.append(event)
         }
         return TenantSessionProvisioner(minter: minter,
+                                        mainAppStorage: mainApp,
                                         state: state,
                                         signaling: signaling,
                                         tenantsInUse: { tenantsInUse },
@@ -309,6 +313,7 @@ final class TenantSessionProvisionerTests: XCTestCase {
         let inboxes = self.inboxes!
         let owned = self.owned!
         let provisioner = TenantSessionProvisioner(minter: minter,
+                                                   mainAppStorage: mainApp,
                                                    state: state,
                                                    signaling: signaling,
                                                    tenantsInUse: {
@@ -390,6 +395,58 @@ final class TenantSessionProvisionerTests: XCTestCase {
         XCTAssertEqual(signaling.posted, [.authorityChanged])
     }
 
+    // MARK: - Account marker seeding
+
+    func testSeedsAccountMarker_fromMainAppSession_beforePostingTheModeChange() async {
+        mainApp.stored = OAuthTokensFactory.makeTokenContainer(externalID: "acct")
+        var markerWhenPosted: String?
+        signaling.onPost = { [state] _ in markerWhenPosted = state?.accountExternalID }
+
+        await makeProvisioner().provisionIfNeeded()
+
+        XCTAssertEqual(state.accountExternalID, "acct")
+        XCTAssertEqual(state.mode, .owned)
+        XCTAssertEqual(signaling.posted, [.authorityChanged])
+        XCTAssertEqual(markerWhenPosted, "acct")
+        XCTAssertEqual(mainApp.saves.count, 0)
+    }
+
+    func testSeedsAccountMarker_whenDisabled() async {
+        isEnabled = false
+        mainApp.stored = OAuthTokensFactory.makeTokenContainer(externalID: "acct")
+
+        await makeProvisioner().provisionIfNeeded()
+
+        XCTAssertEqual(state.accountExternalID, "acct")
+    }
+
+    func testKeepsExistingAccountMarker() async {
+        state.accountExternalID = "recorded"
+        mainApp.stored = OAuthTokensFactory.makeTokenContainer(externalID: "acct")
+
+        await makeProvisioner().provisionIfNeeded()
+
+        XCTAssertEqual(state.accountExternalID, "recorded")
+    }
+
+    func testSignedOut_leavesAccountMarkerNil() async {
+        await makeProvisioner().provisionIfNeeded()
+
+        XCTAssertNil(state.accountExternalID)
+    }
+
+    func testMainAppReadFails_leavesAccountMarkerNil_andStillProvisions() async {
+        mainApp.readError = TestError.keychain
+        tenantsInUse = [.vpn]
+        let vpnSession = makeContainer("vpnSession")
+        minter.result = .success([vpnSession])
+
+        await makeProvisioner().provisionIfNeeded()
+
+        XCTAssertNil(state.accountExternalID)
+        XCTAssertEqual(inboxes[.vpn]?.stored, vpnSession)
+    }
+
     // MARK: - Helpers
 
     private func makeContainer(_ refreshToken: String) -> TokenContainer {
@@ -458,12 +515,15 @@ private final class LoggingTokenStorage: AuthTokenStoring {
 private final class LoggingTenantSessionSignaling: TenantSessionSignaling {
     let log: ProvisionerCallLog
     private(set) var posted: [TenantSessionSignal] = []
+    /// Called with each posted signal, before it is recorded.
+    var onPost: ((TenantSessionSignal) -> Void)?
 
     init(log: ProvisionerCallLog) {
         self.log = log
     }
 
     func post(_ signal: TenantSessionSignal) {
+        onPost?(signal)
         posted.append(signal)
         log.append("post \(signal == .authorityChanged ? "authorityChanged" : "tenantNeedsSession")")
     }

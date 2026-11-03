@@ -1052,6 +1052,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         tenantSessionProvisioner = TenantSessionProvisioner(
             minter: defaultSubscriptionManager,
+            mainAppStorage: tokenStorage,
             state: tenantSessionState,
             signaling: tenantSessionSignaling,
             tenantsInUse: { await Self.tenantsInUse(vpnGatekeeper: vpnGatekeeper) },

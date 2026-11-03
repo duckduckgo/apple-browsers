@@ -48,6 +48,7 @@ public enum TenantSessionProvisionerError: Error {
 public actor TenantSessionProvisioner {
 
     private let minter: TenantSessionMinting
+    private let mainAppStorage: any AuthTokenStoring
     private let state: TenantSessionState
     private let signaling: TenantSessionSignaling
     private let tenantsInUse: @Sendable () async -> [SubscriptionTenant]
@@ -61,6 +62,7 @@ public actor TenantSessionProvisioner {
 
     /// - Parameters:
     ///   - minter: Mints the tenants' token containers.
+    ///   - mainAppStorage: The main app's token container item. Only read.
     ///   - state: The tenant session state, in the `UserDefaults` shared with the tenants.
     ///   - signaling: Used to post `.authorityChanged`.
     ///   - tenantsInUse: Returns the tenants that are installed or enabled on this device.
@@ -69,6 +71,7 @@ public actor TenantSessionProvisioner {
     ///   - ownedStorage: Returns a tenant's owned item. Only read.
     ///   - eventMapping: Receives the events this provisioner reports.
     public init(minter: TenantSessionMinting,
+                mainAppStorage: any AuthTokenStoring,
                 state: TenantSessionState,
                 signaling: TenantSessionSignaling,
                 tenantsInUse: @escaping @Sendable () async -> [SubscriptionTenant],
@@ -77,6 +80,7 @@ public actor TenantSessionProvisioner {
                 ownedStorage: @escaping (SubscriptionTenant) -> any AuthTokenStoring,
                 eventMapping: EventMapping<TenantSessionProvisionerEvent>?) {
         self.minter = minter
+        self.mainAppStorage = mainAppStorage
         self.state = state
         self.signaling = signaling
         self.tenantsInUse = tenantsInUse
@@ -88,6 +92,7 @@ public actor TenantSessionProvisioner {
 
     /// Updates the tenant session mode and gives a token container to each tenant in use that needs one.
     ///
+    /// First records the account of the main app's token container as `TenantSessionState.accountExternalID` when none is recorded.
     /// When disabled, sets the mode to `.shared`. When enabled, sets the mode to `.owned`, then mints one token container for each tenant
     /// in use whose inbox is empty and that either needs a session or has no owned token container, in a single mint, and writes each
     /// to its tenant's inbox. A tenant whose inbox or owned item can't be read is skipped. When the mint fails, no inbox is written.
@@ -140,6 +145,7 @@ public actor TenantSessionProvisioner {
     }
 
     private func provision() async {
+        seedAccountMarkerIfNeeded()
         let mode: TenantSessionMode = isEnabled() ? .owned : .shared
         let modeChanged = state.mode != mode
         if modeChanged {
@@ -183,6 +189,21 @@ public actor TenantSessionProvisioner {
         eventMapping?.fire(.provisioned(tenants: provisioned))
         if !modeChanged {
             signaling.post(.authorityChanged)
+        }
+    }
+
+    private func seedAccountMarkerIfNeeded() {
+        guard state.accountExternalID == nil else {
+            return
+        }
+        do {
+            guard let externalID = try mainAppStorage.getTokenContainer()?.decodedAccessToken.externalID else {
+                return
+            }
+            state.accountExternalID = externalID
+            Logger.subscriptionTokensManagement.log("Recorded the main app's account for tenant sessions")
+        } catch {
+            Logger.subscriptionTokensManagement.error("Failed to read the main app's token container: \(String(describing: error), privacy: .public)")
         }
     }
 

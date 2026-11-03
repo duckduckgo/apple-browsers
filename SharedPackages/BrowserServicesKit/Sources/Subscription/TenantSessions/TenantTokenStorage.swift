@@ -73,7 +73,7 @@ public final class TenantTokenStorage: TokenStorageReconciling {
     ///   - owned: The tenant's own token container item. Only this tenant writes it.
     ///   - inbox: The item the main app uses to hand the tenant a token container. This storage only deletes it.
     ///   - shared: The main app's token container item.
-    ///   - state: The tenant session state in the subscription app-group `UserDefaults`.
+    ///   - state: The tenant session state, in the `UserDefaults` shared with the tenants.
     ///   - eventMapping: Receives the events this storage reports.
     ///   - signaling: Used to post `.tenantNeedsSession` when the tenant starts waiting for a token container. Defaults to none.
     public init(tenant: SubscriptionTenant,

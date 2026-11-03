@@ -27,7 +27,8 @@ public enum TenantSessionMode: String {
     case owned
 }
 
-/// Tenant session state kept in the subscription app-group `UserDefaults`.
+/// Tenant session state kept in `UserDefaults` shared by the main app and the tenants: the subscription app group on macOS,
+/// the VPN app group on iOS.
 public final class TenantSessionState: @unchecked Sendable {
 
     /// Why a token container must not be used.
@@ -53,7 +54,7 @@ public final class TenantSessionState: @unchecked Sendable {
 
     private let userDefaults: UserDefaults
 
-    /// - Parameter userDefaults: The subscription app-group `UserDefaults`.
+    /// - Parameter userDefaults: The `UserDefaults` shared by the main app and the tenants.
     public init(userDefaults: UserDefaults) {
         self.userDefaults = userDefaults
     }
@@ -75,8 +76,8 @@ public final class TenantSessionState: @unchecked Sendable {
         userDefaults.object(forKey: SubscriptionSharedDefaultsKeys.signOutCutoff) as? Date
     }
 
-    /// Stores `cutoff` as `signOutCutoff` in this state's `UserDefaults`. Used by the main app only, when this state's
-    /// `UserDefaults` are not the ones its token backup records the cut-off in.
+    /// Stores `cutoff` as `signOutCutoff` in this state's `UserDefaults`. Used by the main app only, to copy the cut-off its
+    /// token backup recorded. When both use the same `UserDefaults`, this rewrites the same value.
     /// - Parameter cutoff: The cut-off recorded at the last sign-out, or nil to remove it.
     public func publishSignOutCutoff(_ cutoff: Date?) {
         userDefaults.set(cutoff, forKey: SubscriptionSharedDefaultsKeys.signOutCutoff)

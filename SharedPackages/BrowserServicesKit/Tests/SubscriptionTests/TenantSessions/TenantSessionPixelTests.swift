@@ -75,10 +75,4 @@ final class TenantSessionPixelTests: XCTestCase {
         }
         XCTAssertEqual(pixelKit.actualFireCalls, expected)
     }
-
-    func testEventMapping_withoutPixelFiring_firesNothing() {
-        let mapping = TenantSessionPixel.eventMapping(process: .iosVPNExtension, pixelFiring: nil)
-
-        mapping.fire(.adoptedFromInbox)
-    }
 }

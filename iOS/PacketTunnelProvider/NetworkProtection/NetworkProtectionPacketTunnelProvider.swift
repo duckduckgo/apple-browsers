@@ -656,7 +656,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
     // MARK: - Tenant Session
 
-    /// Revokes access through `handleAccessRevoked(dueTo:)` when the tunnel is running and has no token container left.
+    /// Revokes access through `handleAccessRevoked(dueTo:)` when the tunnel is running, once per tunnel start.
     @MainActor
     private func handleMissingTenantSession() async {
         switch connectionStatus {
@@ -680,6 +680,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         unNotificationPresenter.isAuthorizationRequestSuppressed =
             options?[NetworkProtectionOptionKey.suppressNotificationAuthorizationRequest] as? Bool == true
         unNotificationPresenter.requestAuthorization()
+        isRevokingForMissingTenantSession = false
         try await super.startTunnel(options: options)
     }
 

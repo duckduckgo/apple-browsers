@@ -101,6 +101,28 @@ final class TenantSessionAuthorityMonitorTests: XCTestCase {
         XCTAssertEqual(missingCount, 1)
     }
 
+    func testMissingSession_markerSet_doesNotCallOnSessionMissing() async {
+        state.mode = .owned
+        state.accountExternalID = "acct"
+        await reader.setError(SubscriptionManagerError.noTokenAvailable)
+
+        await monitor.checkSession()
+
+        let missingCount = await sessionMissing.count
+        XCTAssertEqual(missingCount, 0)
+    }
+
+    func testMissingSession_markerNil_callsOnSessionMissing() async {
+        state.mode = .owned
+        state.accountExternalID = nil
+        await reader.setError(SubscriptionManagerError.noTokenAvailable)
+
+        await monitor.checkSession()
+
+        let missingCount = await sessionMissing.count
+        XCTAssertEqual(missingCount, 1)
+    }
+
     func testOwnedMode_otherError_doesNotReportSessionMissing() async {
         state.mode = .owned
         await reader.setError(NSError(domain: "keychain", code: -25308))

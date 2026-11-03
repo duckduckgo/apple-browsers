@@ -21,7 +21,8 @@ import Foundation
 import Networking
 import os.log
 
-/// Re-reads a tenant's token container each time the main app posts `.authorityChanged`, and reports when the tenant has no session left.
+/// Re-reads a tenant's token container each time the main app posts `.authorityChanged`, and reports when the tenant has no session
+/// left because the main app signed out.
 ///
 /// Observes for its whole lifetime. Signals are ignored unless tenants keep their own token container.
 public final class TenantSessionAuthorityMonitor {
@@ -32,10 +33,10 @@ public final class TenantSessionAuthorityMonitor {
     private var observation: AnyCancellable?
 
     /// - Parameters:
-    ///   - state: The tenant session state in the subscription app-group `UserDefaults`.
+    ///   - state: The tenant session state, in the `UserDefaults` shared with the main app.
     ///   - signaling: Delivers `.authorityChanged`.
     ///   - getTokenContainer: Reads the tenant's token container with the given policy, for example `SubscriptionManager.getTokenContainer(policy:)`.
-    ///   - onSessionMissing: Called when the read finds no token container.
+    ///   - onSessionMissing: Called when the read finds no token container and the main app is signed out.
     public init(state: TenantSessionState,
                 signaling: any TenantSessionSignaling,
                 getTokenContainer: @escaping @Sendable (AuthTokensCachePolicy) async throws -> TokenContainer,
@@ -48,15 +49,20 @@ public final class TenantSessionAuthorityMonitor {
         }
     }
 
-    /// In `.owned` mode, reads the token container with the `.local` policy and calls `onSessionMissing` when there is none.
-    /// Other read errors are logged and ignored.
+    /// In `.owned` mode, reads the token container with the `.local` policy and calls `onSessionMissing` when there is none and
+    /// the main app is signed out (`accountExternalID` is nil). When the main app is signed in, a missing token container is
+    /// logged and left for the next `.authorityChanged`. Other read errors are logged and ignored.
     func checkSession() async {
         guard state.mode == .owned else { return }
 
         do {
             _ = try await getTokenContainer(.local)
         } catch SubscriptionManagerError.noTokenAvailable, OAuthClientError.missingTokenContainer {
-            Logger.subscriptionTokensManagement.log("Tenant session missing after an authority change")
+            guard state.accountExternalID == nil else {
+                Logger.subscriptionTokensManagement.log("Tenant session missing after an authority change while the main app is signed in, waiting for a new session")
+                return
+            }
+            Logger.subscriptionTokensManagement.log("Tenant session missing after an authority change while the main app is signed out")
             await onSessionMissing()
         } catch {
             Logger.subscriptionTokensManagement.log("Tenant session check after an authority change failed: \(error.localizedDescription, privacy: .public)")

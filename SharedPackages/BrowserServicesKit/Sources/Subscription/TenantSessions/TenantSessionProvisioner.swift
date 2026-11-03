@@ -61,7 +61,7 @@ public actor TenantSessionProvisioner {
 
     /// - Parameters:
     ///   - minter: Mints the tenants' token containers.
-    ///   - state: The tenant session state in the subscription app-group `UserDefaults`.
+    ///   - state: The tenant session state, in the `UserDefaults` shared with the tenants.
     ///   - signaling: Used to post `.authorityChanged`.
     ///   - tenantsInUse: Returns the tenants that are installed or enabled on this device.
     ///   - isEnabled: Whether tenants keep their own token container. When false, tenants share the main app's token container.

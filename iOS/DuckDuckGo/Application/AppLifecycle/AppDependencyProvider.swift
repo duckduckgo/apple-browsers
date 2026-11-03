@@ -320,8 +320,9 @@ final class AppDependencyProvider: DependencyProvider {
             }
         }
 
-        let tenantSessionState = TenantSessionState(userDefaults: subscriptionUserDefaults)
+        let tenantSessionState = TenantSessionState(userDefaults: .networkProtectionGroupDefaults)
         let tenantSessionSignaling = DarwinTenantSessionSignaling()
+        let subscriptionSuiteName = subscriptionAppGroup
 
         // Init V2 classes for migration
         let authEnvironment: OAuthEnvironment = subscriptionEnvironment.serviceEnvironment == .production ? .production : .staging
@@ -347,7 +348,13 @@ final class AppDependencyProvider: DependencyProvider {
                                             backupUserDefaults: subscriptionUserDefaults,
                                             backupEventMapping: pixelHandler.backupEventMapping(),
                                             mintEventMapping: tenantMintInstrumentation.eventMapping,
-                                            sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
+                                            sessionDidChange: { container in
+                                                if container == nil {
+                                                    let cutoff = UserDefaults(suiteName: subscriptionSuiteName)?.object(forKey: SubscriptionSharedDefaultsKeys.signOutCutoff) as? Date
+                                                    tenantSessionState.publishSignOutCutoff(cutoff)
+                                                }
+                                                tenantSessionState.mainAppSessionDidChange(to: container, signaling: tenantSessionSignaling)
+                                            })
         vpnSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
         dbpSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
 
@@ -432,7 +439,7 @@ final class AppDependencyProvider: DependencyProvider {
         self.networkProtectionTunnelController = networkProtectionTunnelController
 
         let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
-            SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: subscriptionUserDefaults, field: field) { _, _ in }
+            SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .networkProtectionGroupDefaults, field: field) { _, _ in }
         }
         let tenantSessionProvisioner = TenantSessionProvisioner(
             minter: subscriptionManager,

@@ -47,6 +47,8 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
     private let wideEvent: WideEventManaging
     private let unNotificationPresenter: NetworkProtectionUNNotificationPresenter
     private let connectionStatusBox: ConnectionStatusBox
+    private var tenantSessionAuthorityMonitor: TenantSessionAuthorityMonitor?
+    @MainActor private var isRevokingForMissingTenantSession = false
 
     // MARK: - PacketTunnelProvider.Event reporting
 
@@ -531,8 +533,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let keychainType: KeychainType = .dataProtection(.named(subscriptionAppGroup))
         let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType), pixelHandler: pixelHandler)
-        let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
-                                                            userDefaults: UserDefaults.standard) { accessType, error in
+        let keychainErrorHandler: (AccountKeychainAccessType, AccountKeychainAccessError) -> Void = { accessType, error in
             let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: KeychainErrorSource.vpn.rawValue,
@@ -541,6 +542,24 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))
         }
+        let tenantSessionDefaults = UserDefaults.networkProtectionGroupDefaults
+        let tenantStorage = { (field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) in
+            SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
+                                             userDefaults: tenantSessionDefaults,
+                                             field: field,
+                                             errorEventsHandler: keychainErrorHandler)
+        }
+        let tenantSessionState = TenantSessionState(userDefaults: tenantSessionDefaults)
+        let tenantSessionSignaling = DarwinTenantSessionSignaling()
+        let tokenStorage = TenantTokenStorage(tenant: .vpn,
+                                              owned: tenantStorage(SubscriptionTenant.vpn.ownedField),
+                                              inbox: tenantStorage(SubscriptionTenant.vpn.inboxField),
+                                              shared: SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
+                                                                                       userDefaults: UserDefaults.standard,
+                                                                                       errorEventsHandler: keychainErrorHandler),
+                                              state: tenantSessionState,
+                                              eventMapping: TenantSessionPixel.eventMapping(process: .iosVPNExtension, pixelFiring: PixelKit.shared),
+                                              signaling: tenantSessionSignaling)
 
         let isAuthV2WideEventEnabled = {
 #if DEBUG
@@ -620,6 +639,11 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                    loopDetector: loopDetector,
                    sessionHealth: sessionHealth)
         startMonitoringMemoryPressureEvents()
+        tenantSessionAuthorityMonitor = TenantSessionAuthorityMonitor(
+            state: tenantSessionState,
+            signaling: tenantSessionSignaling,
+            getTokenContainer: { try await subscriptionManager.getTokenContainer(policy: $0) },
+            onSessionMissing: { [weak self] in await self?.handleMissingTenantSession() })
 
         observeServerChanges()
         APIRequest.Headers.setUserAgent(DefaultUserAgentManager.duckDuckGoUserAgent)
@@ -628,6 +652,24 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
     deinit {
         memoryPressureSource?.cancel()
         memoryPressureSource = nil
+    }
+
+    // MARK: - Tenant Session
+
+    /// Revokes access through `handleAccessRevoked(dueTo:)` when the tunnel is running and has no token container left.
+    @MainActor
+    private func handleMissingTenantSession() async {
+        switch connectionStatus {
+        case .disconnected, .disconnecting, .notConfigured:
+            Logger.networkProtection.log("Tenant session missing while the tunnel is not running")
+            return
+        case .connected, .connecting, .reasserting, .snoozing:
+            break
+        }
+        guard !isRevokingForMissingTenantSession else { return }
+        isRevokingForMissingTenantSession = true
+        Logger.networkProtection.log("Tenant session missing, revoking access")
+        await handleAccessRevoked(dueTo: TunnelError.vpnAccessRevoked(SubscriptionManagerError.noTokenAvailable))
     }
 
     // MARK: - Tunnel Start

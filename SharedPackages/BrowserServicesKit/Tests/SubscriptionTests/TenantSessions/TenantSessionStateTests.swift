@@ -65,6 +65,21 @@ final class TenantSessionStateTests: XCTestCase {
         XCTAssertFalse(state.hasAdopted(.vpn))
     }
 
+    func testPublishSignOutCutoff_isReadBack() {
+        state.publishSignOutCutoff(cutoff)
+
+        XCTAssertEqual(state.signOutCutoff, cutoff)
+        XCTAssertEqual(userDefaults.object(forKey: "com.duckduckgo.subscription.signOutCutoff") as? Date, cutoff)
+    }
+
+    func testPublishSignOutCutoff_nil_removesIt() {
+        state.publishSignOutCutoff(cutoff)
+
+        state.publishSignOutCutoff(nil)
+
+        XCTAssertNil(state.signOutCutoff)
+    }
+
     func testIsStale_issuedAtCutoff_isPredatesSignOut() {
         userDefaults.set(cutoff, forKey: "com.duckduckgo.subscription.signOutCutoff")
         let container = OAuthTokensFactory.makeTokenContainer(refreshTokenIssuedAt: cutoff)

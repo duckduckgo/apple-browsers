@@ -70,9 +70,16 @@ public final class TenantSessionState: @unchecked Sendable {
         set { userDefaults.set(newValue, forKey: Keys.accountExternalID) }
     }
 
-    /// The cut-off recorded at the last sign-out, or nil when none was recorded. Read only.
+    /// The cut-off recorded at the last sign-out, or nil when none was recorded.
     public var signOutCutoff: Date? {
         userDefaults.object(forKey: SubscriptionSharedDefaultsKeys.signOutCutoff) as? Date
+    }
+
+    /// Stores `cutoff` as `signOutCutoff` in this state's `UserDefaults`. Used by the main app only, when this state's
+    /// `UserDefaults` are not the ones its token backup records the cut-off in.
+    /// - Parameter cutoff: The cut-off recorded at the last sign-out, or nil to remove it.
+    public func publishSignOutCutoff(_ cutoff: Date?) {
+        userDefaults.set(cutoff, forKey: SubscriptionSharedDefaultsKeys.signOutCutoff)
     }
 
     /// Whether `tenant` is waiting for a token container from the main app.

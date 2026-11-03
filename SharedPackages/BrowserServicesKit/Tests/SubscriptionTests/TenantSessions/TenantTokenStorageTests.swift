@@ -242,6 +242,21 @@ final class TenantTokenStorageTests: XCTestCase {
         XCTAssertEqual(signaling.posted, [.tenantNeedsSession])
     }
 
+    func testOwnedMode_ownedIssuedBeforePublishedCutoff_isDropped() throws {
+        state.mode = .owned
+        state.setHasAdopted(true, for: .vpn)
+        state.publishSignOutCutoff(cutoff)
+        owned.stored = makeContainer(refreshToken: "owned", issuedAt: cutoff.addingTimeInterval(-1))
+        shared.stored = makeContainer(refreshToken: "shared")
+
+        try storage.reconcile()
+
+        XCTAssertNil(try storage.getTokenContainer())
+        XCTAssertEqual(owned.saves, [nil])
+        XCTAssertEqual(events, [.needsSessionSet, .droppedForSignOut])
+        XCTAssertTrue(shared.saves.isEmpty)
+    }
+
     func testOwnedMode_saveNil_deletesOwnedOnly_neverShared() throws {
         state.mode = .owned
         state.setHasAdopted(true, for: .vpn)

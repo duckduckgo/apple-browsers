@@ -975,7 +975,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                             backupUserDefaults: subscriptionUserDefaults,
                                             backupEventMapping: pixelHandler.backupEventMapping(),
                                             mintEventMapping: tenantMintInstrumentation.eventMapping,
-                                            sessionDidChange: { tenantSessionState.mainAppSessionDidChange(to: $0, signaling: tenantSessionSignaling) })
+                                            sessionDidChange: { container in
+                                                if container == nil {
+                                                    let cutoff = UserDefaults(suiteName: subscriptionAppGroup)?.object(forKey: SubscriptionSharedDefaultsKeys.signOutCutoff) as? Date
+                                                    tenantSessionState.publishSignOutCutoff(cutoff)
+                                                }
+                                                tenantSessionState.mainAppSessionDidChange(to: container, signaling: tenantSessionSignaling)
+                                            })
         Logger.general.log("Configuring Subscription")
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
         let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,

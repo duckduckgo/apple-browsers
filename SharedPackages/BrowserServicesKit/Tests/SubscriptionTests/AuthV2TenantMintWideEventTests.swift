@@ -78,7 +78,7 @@ final class AuthV2TenantMintWideEventTests: XCTestCase {
     func testPixelParameters_latencyUsesRefreshBuckets() {
         let now = Date()
         let cases: [(milliseconds: Int, bucket: String)] = [
-            (500, "1000"), (1000, "5000"), (5000, "1.1.0"), (10000, "30000"),
+            (500, "1000"), (1000, "5000"), (5000, "10000"), (10000, "30000"),
             (30000, "60000"), (60000, "300000"), (300000, "600000")
         ]
 

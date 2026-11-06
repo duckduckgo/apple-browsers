@@ -59,11 +59,11 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         let authentication = DataBrokerProtectionAuthenticationManager(subscriptionManager: manager)
         let token = await manager.accessToken()
         let header = await authentication.getAuthHeader()
-        let entitled = try await manager.hasValidEntitlement()
+        let entitled = await manager.entitlementStatus()
         let debugEntitled = try await manager.debugEntitlement()
         XCTAssertEqual(token, "provided-token")
         XCTAssertEqual(header, "bearer provided-token")
-        XCTAssertFalse(entitled)
+        XCTAssertEqual(entitled, .disabled)
         XCTAssertFalse(debugEntitled)
         XCTAssertFalse(manager.isEntitlementCheckBypassed)
         XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 0)
@@ -101,13 +101,13 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
             let token = await manager.accessToken()
             let header = await authentication.getAuthHeader()
             let authenticated = await authentication.isUserAuthenticated
-            let entitled = try await manager.hasValidEntitlement()
+            let entitled = await manager.entitlementStatus()
             XCTAssertTrue(manager.isDebugAccessTokenProvided)
             XCTAssertFalse(manager.isDebugAccessTokenValid)
             XCTAssertNil(token)
             XCTAssertNil(header)
             XCTAssertFalse(authenticated)
-            XCTAssertFalse(entitled)
+            XCTAssertEqual(entitled, .disabled)
         }
         XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 0)
         XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 0)
@@ -120,15 +120,15 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         mockSubscriptionManager.resultTokenContainer = saved
         mockSubscriptionManager.resultFeatures = [.dataBrokerProtection]
         let token = await subscriptionManager.accessToken()
-        let entitled = try await subscriptionManager.hasValidEntitlement()
+        let entitled = await subscriptionManager.entitlementStatus()
         let debugEntitled = try await subscriptionManager.debugEntitlement()
         XCTAssertEqual(token, saved.accessToken)
-        XCTAssertTrue(entitled)
+        XCTAssertEqual(entitled, .enabled)
         XCTAssertTrue(debugEntitled)
         XCTAssertFalse(subscriptionManager.isDebugAccessTokenProvided)
         XCTAssertEqual(mockSubscriptionManager.getAccessTokenCallCount, 1)
-        XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 1)
-        XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 1)
+        XCTAssertEqual(mockSubscriptionManager.getTokenContainerCallCount, 2)
+        XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 0)
     }
 
     func testWhenSubscriptionBridgeReturnsTrue_isUserEligibleForFreeTrial_ReturnsTrue() {
@@ -145,6 +145,40 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         mockSubscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .stripe)
         mockSubscriptionManager.isEligibleForFreeTrialResult = true
         XCTAssertTrue(subscriptionManager.isUserEligibleForFreeTrial())
+    }
+
+    func testEntitlementStatus_tokenWithTheEntitlement_isEnabled() async {
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+
+        let status = await subscriptionManager.entitlementStatus()
+
+        XCTAssertEqual(status, .enabled)
+        XCTAssertEqual(mockSubscriptionManager.getTokenContainerPolicies, [.localValid])
+    }
+
+    func testEntitlementStatus_tokenWithoutTheEntitlement_isDisabled() async {
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeTokenContainer()
+
+        let status = await subscriptionManager.entitlementStatus()
+
+        XCTAssertEqual(status, .disabled)
+    }
+
+    func testEntitlementStatus_noTokenCanBeRead_isError() async {
+        mockSubscriptionManager.resultTokenContainer = nil
+
+        let status = await subscriptionManager.entitlementStatus()
+
+        XCTAssertEqual(status, .error)
+    }
+
+    func testEntitlementStatus_integrationTests_isEnabledWithoutReadingTheToken() async {
+        mockRunTypeProvider.runType = .integrationTests
+
+        let status = await subscriptionManager.entitlementStatus()
+
+        XCTAssertEqual(status, .enabled)
+        XCTAssertTrue(mockSubscriptionManager.getTokenContainerPolicies.isEmpty)
     }
 }
 

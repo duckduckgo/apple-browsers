@@ -46,6 +46,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let autoconsentPreferences: AutoconsentPreferencesProviding
     private let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring?
+    private let surrogateTrackerDataProvider: SurrogateTrackerDataProviding?
     private weak var delegate: AutoconsentMessageHandlerDelegate?
     private let isAppleSurrogateRedirectionEnabled: @MainActor () -> Bool
 
@@ -56,12 +57,14 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         privacyConfigurationManager: PrivacyConfigurationManaging,
         autoconsentPreferences: AutoconsentPreferencesProviding,
         cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring? = nil,
+        surrogateTrackerDataProvider: SurrogateTrackerDataProviding? = nil,
         delegate: AutoconsentMessageHandlerDelegate? = nil,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.autoconsentPreferences = autoconsentPreferences
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor
+        self.surrogateTrackerDataProvider = surrogateTrackerDataProvider
         self.delegate = delegate
         self.isAppleSurrogateRedirectionEnabled = isAppleSurrogateRedirectionEnabled
     }
@@ -262,11 +265,38 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         switch requestedResource {
         case "config":
             return privacyConfigIfNewerThan(lastVersion: requestedVersion)
+        case "surrogateTds":
+            return surrogateTrackerDataIfNewerThan(lastVersion: requestedVersion)
         default:
             Logger.webExtensions.error("❌ Unsupported resource type: \(requestedResource)")
             return .failure(WebExtensionMessageHandlerError.unsupportedResourceType(requestedResource))
         }
 
+    }
+
+    private func surrogateTrackerDataIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {
+        guard let trackerData = surrogateTrackerDataProvider?.surrogateTrackerData else {
+            Logger.webExtensions.error("❌ Surrogate tracker data is not available")
+            return .failure(WebExtensionMessageHandlerError.configurationError("Surrogate tracker data is not available"))
+        }
+
+        if trackerData.version == lastVersion {
+            return .success([
+                "updated": false
+            ])
+        }
+
+        guard let data = trackerData.json.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            Logger.webExtensions.error("❌ Failed to parse surrogate tracker data")
+            return .failure(WebExtensionMessageHandlerError.configurationError("Failed to parse surrogate tracker data"))
+        }
+
+        return .success([
+            "updated": true,
+            "data": json,
+            "version": trackerData.version
+        ])
     }
 
     private func privacyConfigIfNewerThan(lastVersion: String) -> WebExtensionMessageResult {

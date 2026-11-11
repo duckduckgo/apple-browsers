@@ -636,6 +636,68 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         }
     }
 
+    // MARK: - getResourceIfNew: surrogateTds
+
+    private func makeHandler(surrogateTrackerData: SurrogateTrackerData?) -> AutoconsentWebExtensionMessageHandler {
+        AutoconsentWebExtensionMessageHandler(
+            privacyConfigurationManager: mockPrivacyConfigurationManager,
+            autoconsentPreferences: mockAutoconsentPreferences,
+            surrogateTrackerDataProvider: MockSurrogateTrackerDataProvider(surrogateTrackerData: surrogateTrackerData)
+        )
+    }
+
+    func testWhenGetSurrogateTdsWithNewVersionThenReturnsUpdatedTrackerData() async {
+        let json = #"{"trackers":{"tracker.com":{"default":"block"}},"entities":{},"domains":{},"cnames":{}}"#
+        let handler = makeHandler(surrogateTrackerData: SurrogateTrackerData(version: "etag-2", json: json))
+
+        let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
+                                                               params: ["name": "surrogateTds", "version": "etag-1"]))
+
+        guard case .success(let response) = result, let dict = response as? [String: Any] else {
+            return XCTFail("Expected success result")
+        }
+        XCTAssertEqual(dict["updated"] as? Bool, true)
+        XCTAssertEqual(dict["version"] as? String, "etag-2")
+        let trackers = (dict["data"] as? [String: Any])?["trackers"] as? [String: Any]
+        XCTAssertNotNil(trackers?["tracker.com"])
+    }
+
+    func testWhenGetSurrogateTdsWithSameVersionThenReturnsNotUpdated() async {
+        // Invalid JSON: an unchanged version must not need parsing.
+        let handler = makeHandler(surrogateTrackerData: SurrogateTrackerData(version: "etag-1", json: "invalid json"))
+
+        let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
+                                                               params: ["name": "surrogateTds", "version": "etag-1"]))
+
+        guard case .success(let response) = result, let dict = response as? [String: Any] else {
+            return XCTFail("Expected success result")
+        }
+        XCTAssertEqual(dict["updated"] as? Bool, false)
+        XCTAssertNil(dict["data"])
+    }
+
+    func testWhenGetSurrogateTdsWithoutTrackerDataThenReturnsConfigurationError() async {
+        let handler = makeHandler(surrogateTrackerData: nil)
+
+        let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
+                                                               params: ["name": "surrogateTds", "version": "unknown"]))
+
+        guard case .failure(let error) = result,
+              case .configurationError = error as? WebExtensionMessageHandlerError else {
+            return XCTFail("Expected configurationError")
+        }
+    }
+
+    func testWhenGetSurrogateTdsWithoutProviderThenReturnsConfigurationError() async {
+        let result = await handler.handleMessage(createMessage(method: "getResourceIfNew",
+                                                               params: ["name": "surrogateTds", "version": "unknown"]))
+
+        guard case .failure(let error) = result,
+              case .configurationError = error as? WebExtensionMessageHandlerError else {
+            return XCTFail("Expected configurationError")
+        }
+    }
+
     func testWhenGetResourceIfNewWithUnsupportedResourceTypeThenReturnsError() async {
         let message = createMessage(
             method: "getResourceIfNew",
@@ -964,4 +1026,8 @@ private final class RecordingCPMMessagingHealthMonitor: CPMMessagingHealthMonito
 @available(macOS 15.4, iOS 18.4, *)
 final class MockAutoconsentPreferences: AutoconsentPreferencesProviding {
     var cookiePopupPreference: CookiePopupPreference = .off
+}
+
+struct MockSurrogateTrackerDataProvider: SurrogateTrackerDataProviding {
+    var surrogateTrackerData: SurrogateTrackerData?
 }

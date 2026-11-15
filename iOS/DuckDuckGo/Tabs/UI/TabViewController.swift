@@ -5300,6 +5300,7 @@ extension TabViewController: WKUIDelegate {
             PixelKit.fire(Pixel.Event.aiChatTabDidTerminate, frequency: .dailyAndCount, options: .parameters([:]))
         }
         PixelKit.fire(Pixel.Event.webKitDidTerminate, frequency: .dailyAndStandard)
+        BlankFrameOptimizationsExperiment.fireTabTerminatedMetric()
 
         if let reasonName {
             PixelKit.fire(Pixel.Event.webContentProcessTerminated(reason: reasonName), frequency: .dailyAndCount)

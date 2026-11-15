@@ -25,6 +25,7 @@ public typealias DBPFeatureFlagging = ForegroundRunningFeatureFlagging
     & ExtractedProfileRefreshFeatureFlagging
     & ChallengeSolverFeatureFlagging
     & UserAssistanceFeatureFlagging
+    & EntitlementCheckErrorHandlingFeatureFlagging
 
 public protocol ForegroundRunningFeatureFlagging {
     var isForegroundRunningOnAppActiveFeatureOn: Bool { get }
@@ -53,6 +54,10 @@ public protocol UserAssistanceFeatureFlagging {
 
 public protocol ChallengeSolverFeatureFlagging {
     var isChallengeSolverOn: Bool { get }
+}
+
+public protocol EntitlementCheckErrorHandlingFeatureFlagging {
+    var isEntitlementCheckErrorHandlingOn: Bool { get }
 }
 
 public struct DisabledOptOutRetryErrorFeatureFlagger: OptOutRetryErrorFeatureFlagging {

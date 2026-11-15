@@ -33,7 +33,8 @@ public final class StandalonePIRDebugServer: DataBrokerProtectionDebugReadProvid
                 privacyConfigManager: DBPPrivacyConfigurationManager, configuration: DebugModeLaunchConfiguration) throws {
         settings = DataBrokerProtectionSettings(defaults: .dbp, debugEnvironment: configuration.environment)
         let settings = self.settings
-        let subscription = DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager, runTypeProvider: settings).debugRunnerManager()
+        let subscription = DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager, runTypeProvider: settings,
+                                                                   featureFlagger: featureFlagger).debugRunnerManager()
         let authentication = DataBrokerProtectionAuthenticationManager(subscriptionManager: subscription)
         let runner = DebugModeRunner(standaloneAuthenticationManager: authentication,
                                      featureFlagger: StandaloneFeatureFlagger(fallback: featureFlagger),
@@ -67,5 +68,6 @@ private struct StandaloneFeatureFlagger: DBPFeatureFlagging {
     var isOptOutRetryErrorFrequencyExperimentOn: Bool { fallback.isOptOutRetryErrorFrequencyExperimentOn }
     var isChallengeSolverOn: Bool { fallback.isChallengeSolverOn }
     var isUserAssistanceOn: Bool { fallback.isUserAssistanceOn }
+    var isEntitlementCheckErrorHandlingOn: Bool { fallback.isEntitlementCheckErrorHandlingOn }
 }
 #endif

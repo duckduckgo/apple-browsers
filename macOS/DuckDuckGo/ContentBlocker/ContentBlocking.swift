@@ -70,6 +70,14 @@ final class AppContentBlocking {
         }
     }
 
+    /// Leaves surrogate rules unblocked when the embedded web extension serves surrogates, and blocks them again when it
+    /// stops. Recompiles the rules only when the setting changes.
+    func setUnblockSurrogateRules(_ unblock: Bool) {
+        guard contentBlockerRulesSource.unblockSurrogateRules != unblock else { return }
+        contentBlockerRulesSource.unblockSurrogateRules = unblock
+        contentBlockingManager.scheduleCompilation()
+    }
+
     // keeping whole ContentBlocking state initialization in one place to avoid races between updates publishing and rules storing
     @MainActor
     convenience init(

@@ -101,6 +101,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     public var remoteDisableEnforcer: WebExtensionRemoteDisableEnforcer?
     /// Tells the embedded extension when the user's allowlist changes. See `installUserAllowlistNotifier`.
     var userAllowlistNotifier: UserAllowlistChangeNotifier?
+    /// Follows whether the embedded extension serves surrogates. See `installSurrogateRedirectionObserver`.
+    var surrogateRedirectionObserver: SurrogateRedirectionObserver?
     /// Subscription events waiting for the embedded extension to pull them. See `sendSubscriptionEvent`.
     let subscriptionEventOutbox = WebExtensionEventOutbox()
     let controller: WKWebExtensionController

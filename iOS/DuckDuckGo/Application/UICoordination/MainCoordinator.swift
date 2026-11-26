@@ -532,6 +532,11 @@ final class MainCoordinator {
         )
         self.webExtensionManager = webExtensionManager
         webExtensionManager.installUserAllowlistNotifier(privacyConfigurationManager: privacyConfigurationManager)
+        webExtensionManager.installSurrogateRedirectionObserver(
+            isEnabled: { [webExtensionAvailability] in webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true },
+            featureFlagChanges: featureFlagger.updatesPublisher,
+            onChange: { enabled in ContentBlocking.shared.setUnblockSurrogateRules(enabled) }
+        )
 
         let lifecycleCoordinator = WebExtensionLifecycleCoordinator(
             manager: webExtensionManager,

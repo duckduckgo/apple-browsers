@@ -2572,6 +2572,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         webExtensionManager.installUserAllowlistNotifier(
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager
         )
+        webExtensionManager.installSurrogateRedirectionObserver(
+            isEnabled: { [webExtensionAvailability] in webExtensionAvailability.isAppleSurrogateRedirectionEnabled },
+            featureFlagChanges: featureFlagger.updatesPublisher,
+            onChange: { [privacyFeatures] enabled in
+                (privacyFeatures.contentBlocking as? AppContentBlocking)?.setUnblockSurrogateRules(enabled)
+            }
+        )
         let nativeBitwardenRetirement = NativeBitwardenRetirement(
             isBitwardenExtensionInstalled: { [weak webExtensionManager] in
                 webExtensionManager?.isBitwardenExtensionInstalled ?? false

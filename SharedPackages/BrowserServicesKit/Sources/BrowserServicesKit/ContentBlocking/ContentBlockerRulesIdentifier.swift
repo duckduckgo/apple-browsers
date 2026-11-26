@@ -27,7 +27,8 @@ public class ContentBlockerRulesIdentifier: Equatable, Codable {
     let unprotectedSitesHash: String
 
     public var stringValue: String {
-        return name + tdsEtag + tempListId + allowListId + unprotectedSitesHash
+        // Suffix marks rule lists built with surrogate rules unblocked, so lists compiled before that change aren't reused.
+        return name + tdsEtag + tempListId + allowListId + unprotectedSitesHash + "-surrogates-allowed"
     }
 
     public struct Difference: OptionSet, CustomDebugStringConvertible, Sendable {

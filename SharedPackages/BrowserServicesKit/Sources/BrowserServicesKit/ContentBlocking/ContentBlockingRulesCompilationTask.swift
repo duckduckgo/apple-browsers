@@ -145,9 +145,7 @@ extension ContentBlockerRulesManager {
                              completionHandler: @escaping Completion) {
             Logger.contentBlocking.log("Starting CBR compilation for \(self.rulesList.name, privacy: .public)")
 
-            // Surrogates are served by the embedded web extension's redirect rules, so the content blocker must not block them.
-            // Not yet gated on the embedded extension being available.
-            let builder = ContentBlockerRulesBuilder(trackerData: model.tds, unblockSurrogateRules: true)
+            let builder = ContentBlockerRulesBuilder(trackerData: model.tds, unblockSurrogateRules: model.unblockSurrogateRules)
             let rules = builder.buildRules(withExceptions: model.unprotectedSites,
                                            andTemporaryUnprotectedDomains: model.tempList,
                                            andTrackerAllowlist: model.allowList)

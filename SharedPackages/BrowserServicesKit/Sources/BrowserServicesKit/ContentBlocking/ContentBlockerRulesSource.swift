@@ -56,13 +56,18 @@ public class ContentBlockerRulesList {
     }()
 
     public let name: String
+    /// Leave requests matching tracker rules with a surrogate unblocked, because something else
+    /// (the embedded web extension) serves the surrogates.
+    public let unblockSurrogateRules: Bool
 
     public init(name: String,
                 trackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet?,
-                fallbackTrackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet) {
+                fallbackTrackerData: @escaping @autoclosure () -> TrackerDataManager.DataSet,
+                unblockSurrogateRules: Bool = false) {
         self.name = name
         self.getTrackerData = trackerData
         self.getFallbackTrackerData = fallbackTrackerData
+        self.unblockSurrogateRules = unblockSurrogateRules
     }
 }
 
@@ -73,15 +78,25 @@ open class DefaultContentBlockerRulesListsSource: ContentBlockerRulesListsSource
     }
 
     private let trackerDataManager: TrackerDataManager
+    private let unblockSurrogateRulesLock = NSLock()
+    private var _unblockSurrogateRules = false
 
     public init(trackerDataManager: TrackerDataManager) {
         self.trackerDataManager = trackerDataManager
     }
 
+    /// Whether the tracker data set rules leave surrogate rules unblocked. Set it when surrogates are served by the
+    /// embedded web extension, then schedule a compilation for it to take effect. Read on the compilation queue.
+    public var unblockSurrogateRules: Bool {
+        get { unblockSurrogateRulesLock.withLock { _unblockSurrogateRules } }
+        set { unblockSurrogateRulesLock.withLock { _unblockSurrogateRules = newValue } }
+    }
+
     open var contentBlockerRulesLists: [ContentBlockerRulesList] {
         return [ContentBlockerRulesList(name: Constants.trackerDataSetRulesListName,
                                         trackerData: self.trackerDataManager.fetchedData,
-                                        fallbackTrackerData: self.trackerDataManager.embeddedData)]
+                                        fallbackTrackerData: self.trackerDataManager.embeddedData,
+                                        unblockSurrogateRules: unblockSurrogateRules)]
     }
 }
 

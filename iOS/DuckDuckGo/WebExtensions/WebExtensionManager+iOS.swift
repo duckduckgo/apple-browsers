@@ -91,6 +91,9 @@ public enum WebExtensionManagerFactory {
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: preferencesAdapter,
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
+                surrogateTrackerDataProvider: CompiledRulesSurrogateTrackerDataProvider(
+                    rulesSource: ContentBlocking.shared.contentBlockingManager
+                ),
                 darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,
                 eventHub: eventHub,
                 isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled

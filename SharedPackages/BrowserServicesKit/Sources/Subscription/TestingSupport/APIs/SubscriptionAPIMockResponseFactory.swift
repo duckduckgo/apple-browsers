@@ -17,7 +17,7 @@
 //
 
 import Foundation
-@_spi(Testing) @testable import Networking
+@_spi(Testing) import Networking
 
 @_spi(Testing)
 public struct SubscriptionAPIMockResponseFactory {
@@ -30,7 +30,7 @@ public struct SubscriptionAPIMockResponseFactory {
     }
 
     static func setErrorResponse(forRequest request: APIRequestV2, apiService: MockAPIService) {
-        let httpResponse = HTTPURLResponse(url: request.urlRequest.url!,
+        let httpResponse = HTTPURLResponse(url: request.url!,
                                            statusCode: HTTPStatusCode.badRequest.rawValue,
                                            httpVersion: nil,
                                            headerFields: [:])!
@@ -48,7 +48,7 @@ public struct SubscriptionAPIMockResponseFactory {
             let jsonString = """
 {"email":"","entitlements":[{"product":"Data Broker Protection","name":"subscriber"},{"product":"Identity Theft Restoration","name":"subscriber"},{"product":"Network Protection","name":"subscriber"}],"subscription":{"productId":"ios.subscription.1month","name":"Monthly Subscription","billingPeriod":"Monthly","startedAt":1730991734000,"expiresOrRenewsAt":1730992034000,"platform":"apple","status":"Auto-Renewable", "activeOffers": [] }}
 """
-            let httpResponse = HTTPURLResponse(url: request.apiRequest.urlRequest.url!,
+            let httpResponse = HTTPURLResponse(url: request.apiRequest.url!,
                                                statusCode: HTTPStatusCode.ok.rawValue,
                                                httpVersion: nil,
                                                headerFields: [:])!
@@ -77,7 +77,7 @@ public struct SubscriptionAPIMockResponseFactory {
                 featuresJSON.append(featureArray)
             }
             let jsonString = "{ \"features\": { \(featuresJSON.joined(separator: ", ")) } }"
-            let httpResponse = HTTPURLResponse(url: request.apiRequest.urlRequest.url!,
+            let httpResponse = HTTPURLResponse(url: request.apiRequest.url!,
                                                statusCode: HTTPStatusCode.ok.rawValue,
                                                httpVersion: nil,
                                                headerFields: [:])!

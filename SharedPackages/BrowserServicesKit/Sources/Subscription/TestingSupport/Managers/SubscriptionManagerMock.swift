@@ -20,7 +20,7 @@ import Foundation
 import Combine
 import Common
 import FoundationExtensions
-@_spi(Testing) @testable import Networking
+@_spi(Testing) import Networking
 
 @_spi(Testing)
 public final class SubscriptionManagerMock: SubscriptionManager {

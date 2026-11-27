@@ -1496,7 +1496,7 @@ extension MainViewController {
         hideSuggestionTray()
         coordinator.viewController.setTextHorizontalShift(0)
         coordinator.completeOmnibarDeactivation(resetView: false)
-        coordinator.viewController.finalizeOmnibarEditingDismiss()
+        coordinator.viewController.finalizeOmnibarEditingDismiss(restingOnNewTabPage: coordinator.restingSurface == .returningToNewTabPage)
         coordinator.clearText()
         reconcileToolbarVisibilityForCurrentTab()
         reconcileFloatingLayoutAfterUTIExit()

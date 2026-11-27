@@ -1752,12 +1752,15 @@ final class UnifiedToggleInputView: UIView {
     /// shadow swap during dismiss to keep the dominant expanded shadow visible across the
     /// animation; this restores the collapsed shadow once the UTI is hidden. Top + toggle-on
     /// never alters the shadow during animation, so it doesn't need finalizing here.
-    func finalizeOmnibarEditingDismiss() {
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
         if let omnibarMaterialTransitionBackgroundColor {
             tearDownOmnibarMaterialTransitionViews()
             applyCardBackgroundColor(omnibarMaterialTransitionBackgroundColor)
             self.omnibarMaterialTransitionBackgroundColor = nil
         }
+        // The resting card on the New Tab Page keeps the shadow and fill it was laid out with; a toggle-off card
+        // rests in the same layout it edits in, so nothing would apply them again.
+        guard !restingOnNewTabPage else { return }
         let needsShadowFinalize = cardPosition.isBottom || (cardPosition == .top && !isToggleEnabled)
         guard needsShadowFinalize else { return }
         expandedShadowView.isHidden = true

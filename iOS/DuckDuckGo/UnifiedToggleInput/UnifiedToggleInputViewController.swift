@@ -471,8 +471,8 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingDismissPose()
     }
 
-    func finalizeOmnibarEditingDismiss() {
-        inputBarView.finalizeOmnibarEditingDismiss()
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
+        inputBarView.finalizeOmnibarEditingDismiss(restingOnNewTabPage: restingOnNewTabPage)
     }
 
     var omnibarPillWindowFrame: CGRect? {

@@ -19,7 +19,7 @@
 import XCTest
 import WebKit
 @_spi(Testing) @testable import Subscription
-import BrowserServicesKitTestsUtils
+@_spi(Testing) import UserScript
 
 @MainActor
 final class ScriptRequestValidatorTests: XCTestCase {

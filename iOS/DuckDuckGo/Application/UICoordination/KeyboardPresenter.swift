@@ -41,6 +41,7 @@ protocol AppOpenKeyboardHandling: AnyObject {
     func closeScreensOverNewTabPageForIdleReturn(screenLeftOpen: UIViewController?, completion: @escaping () -> Void)
     func showKeyboardOnAppOpenIfAllowed(completion: @escaping (Bool) -> Void)
     func retractStagedNewTabPageFocus()
+    func retractAppOpenNewTabPageFocus()
 }
 
 /// Keyboard behavior on New Tab Pages: an NTP shows the keyboard when New Tab is on, unless the user
@@ -178,7 +179,7 @@ final class KeyboardPresenter: KeyboardPresenting {
 
     /// A launch decided this open raises no keyboard, so a page drawn focused ahead of it goes back to resting.
     func appOpenKeyboardDeclined() {
-        mainViewController.retractStagedNewTabPageFocus()
+        mainViewController.retractAppOpenNewTabPageFocus()
     }
 
     /// Each foreground has its own presenter, so a launch task that outlives it can't raise the keyboard on a later one.

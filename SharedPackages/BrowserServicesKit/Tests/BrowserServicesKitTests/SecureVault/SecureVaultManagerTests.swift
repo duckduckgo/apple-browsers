@@ -19,9 +19,8 @@
 import Common
 import XCTest
 import UserScript
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 class SecureVaultManagerTests: XCTestCase {
 

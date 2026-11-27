@@ -508,7 +508,8 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
     }
 
     func searchInputTransitionFrame(in targetView: UIView) -> CGRect? {
-        searchInputFrame(in: targetView, scrolledBy: 0)
+        // Once the page has scrolled, the slot's place is no longer where it was when focus began.
+        searchInputFrame(in: targetView, scrolledBy: 0, usesFocusStartFrame: scrollDistanceSinceEditingBegan == 0)
     }
 
     func focusedPoseSearchInputFrame(in targetView: UIView) -> CGRect? {
@@ -517,10 +518,13 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
                          pinnedBy: inputEditingLayout?.stickySearchInputTranslation)
     }
 
-    private func searchInputFrame(in targetView: UIView, scrolledBy scrollDistance: CGFloat, pinnedBy pinnedTranslation: CGFloat? = nil) -> CGRect? {
+    private func searchInputFrame(in targetView: UIView,
+                                  scrolledBy scrollDistance: CGFloat,
+                                  pinnedBy pinnedTranslation: CGFloat? = nil,
+                                  usesFocusStartFrame: Bool = true) -> CGRect? {
         guard canAnimateSearchInput else { return nil }
         guard let window = view.window else { return nil }
-        if let inputEditingLayout, inputEditingLayout.isGeometryValid, inputEditingLayout.windowBounds == window.bounds {
+        if usesFocusStartFrame, let inputEditingLayout, inputEditingLayout.isGeometryValid, inputEditingLayout.windowBounds == window.bounds {
             return inputEditingLayout.inputFrameInWindow.map { targetView.convert($0, from: window) }
         }
         guard let frame = visibleSearchInputFrameInWindow(scrolledBy: scrollDistance, pinnedBy: pinnedTranslation) else { return nil }

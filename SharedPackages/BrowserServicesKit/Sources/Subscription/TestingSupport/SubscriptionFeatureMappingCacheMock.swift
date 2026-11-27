@@ -17,9 +17,9 @@
 //
 
 import Foundation
-import Subscription
 import Networking
 
+@_spi(Testing)
 public final class SubscriptionFeatureMappingCacheMock: SubscriptionFeatureMappingCache {
 
     public var mapping: [String: [SubscriptionEntitlement]] = [:]

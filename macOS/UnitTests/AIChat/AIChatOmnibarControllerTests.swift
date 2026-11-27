@@ -22,9 +22,8 @@ import AIChat
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class AIChatOmnibarControllerTests: XCTestCase {

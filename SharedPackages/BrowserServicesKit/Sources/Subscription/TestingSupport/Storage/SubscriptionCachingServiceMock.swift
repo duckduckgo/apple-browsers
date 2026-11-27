@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class SubscriptionCachingServiceMock: SubscriptionCachingService {
 
     public var cachedSubscription: DuckDuckGoSubscription?

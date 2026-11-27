@@ -20,8 +20,7 @@ import Combine
 @_spi(Testing) import Persistence
 @_spi(Testing) import WideEvent
 import PrivacyConfig
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import AIChat
 import XCTest
 

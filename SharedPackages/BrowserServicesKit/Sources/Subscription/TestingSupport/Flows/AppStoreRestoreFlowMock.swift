@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class AppStoreRestoreFlowMock: AppStoreRestoreFlow {
 
     public var restoreAccountFromPastPurchaseResult: Result<String, AppStoreRestoreFlowError>!

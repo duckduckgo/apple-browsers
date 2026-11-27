@@ -17,8 +17,8 @@
 //
 
 import Foundation
-@testable import Subscription
 
+@_spi(Testing)
 public final class KeychainOperationsMock: KeychainOperationsProviding {
 
     private var storage: [String: Data] = [:]

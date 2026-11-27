@@ -28,7 +28,7 @@ import DataBrokerProtection_iOS
 import RemoteMessagingTestsUtils
 @testable import Configuration
 import Combine
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 @testable import Core

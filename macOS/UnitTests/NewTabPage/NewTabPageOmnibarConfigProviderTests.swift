@@ -25,8 +25,7 @@ import XCTest
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import NewTabPage
 @testable import DuckDuckGo_Privacy_Browser
 

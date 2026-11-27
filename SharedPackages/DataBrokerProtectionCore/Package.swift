@@ -104,7 +104,7 @@ let package = Package(
                 "BrowserServicesKit",
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SubscriptionTestingUtilities", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "BrowserServicesKit"),
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "SecureStorageTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "Networking", package: "Networking"),

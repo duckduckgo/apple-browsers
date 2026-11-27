@@ -17,8 +17,7 @@
 //
 
 import XCTest
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 @_spi(Testing) @testable import PixelKit
 @_spi(Testing) import WideEvent

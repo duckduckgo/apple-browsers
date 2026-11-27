@@ -1263,7 +1263,9 @@ extension MainViewController {
         contentViewController?.redesignedFocusedSurface =
             surface == .webPage && !isWebPageSurfaceAvailable ? nil : surface
         let usesRedesignedLayout = contentViewController?.usesRedesignedNewTabPageLayout == true
-        unifiedToggleInputCoordinator?.viewController.setUsesNewTabPageCardBackground(usesRedesignedLayout)
+        // The resting card on the New Tab Page is the same card, so it takes the same surface, glass included.
+        let restsOnNewTabPage = presentation == .resting(usesUnifiedInput: true)
+        unifiedToggleInputCoordinator?.viewController.setUsesNewTabPageCardBackground(usesRedesignedLayout || restsOnNewTabPage)
         viewCoordinator.focusedStateBackground.backgroundColor = usesRedesignedLayout ? .clear : UIColor(designSystemColor: .panel)
         let contentContainer = viewCoordinator.unifiedInputContentContainer as? MainViewFactory.UnifiedInputContentContainer
         contentContainer?.passesTouchThrough = usesRedesignedLayout ? { [weak self, weak contentContainer] point in

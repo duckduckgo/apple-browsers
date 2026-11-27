@@ -196,6 +196,13 @@ extension MainViewController {
             self?.finishUnifiedToggleInputToOmnibarDismiss(completion: completion)
         }
         guard animated && !UIAccessibility.isReduceMotionEnabled else {
+            // The page modules only come back through the return steps, so a close without travel runs them too.
+            coordinator.beginReturnToNewTabPage(inputMode: restingMode)
+            UIView.performWithoutAnimation {
+                coordinator.applyRenderStateForReturnTravel()
+                resizeNewTabPageInputSlotForReturn()
+                transitionSource?.setFocusedPose(nil)
+            }
             coordinator.viewController.deactivateInput()
             viewCoordinator.finishUnifiedToggleInputOmnibarDismiss()
             finish()

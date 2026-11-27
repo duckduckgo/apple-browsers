@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import GameController
 import UIKit
 
 extension MainViewController {
@@ -101,8 +102,9 @@ extension MainViewController {
     private func holdBottomInputAtPredictedKeyboardTop(coordinator: UnifiedToggleInputCoordinator) {
         // The keyboard starts rising only once focus lands, after the travel has started. Following it would carry
         // the card toward the toolbar first and then up.
+        // A hardware keyboard raises no on-screen keyboard to meet, so the remembered height would park the card too high.
         guard coordinator.cardPosition.isBottom, !isInMinimalChromeLayout, lastShownKeyboardHeight > 0,
-              !UIAccessibility.isReduceMotionEnabled else { return }
+              !UIAccessibility.isReduceMotionEnabled, GCKeyboard.coalesced == nil else { return }
         holdBottomInput(distanceFromScreenBottom: lastShownKeyboardHeight, for: .focus)
     }
 

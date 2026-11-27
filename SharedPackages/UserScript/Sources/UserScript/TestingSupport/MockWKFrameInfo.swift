@@ -17,7 +17,6 @@
 //
 
 import Foundation
-import ObjectiveC
 import WebKit
 /// Mock implementation for creating WKFrameInfo instances in tests.
 /// Uses unsafe pointer casting to create a mock object that can be used as WKFrameInfo.
@@ -28,17 +27,6 @@ public class MockWKFrameInfoObject: NSObject {
     @objc public var securityOrigin: WKSecurityOrigin
     @objc public weak var webView: WKWebView?
     @objc public var request: URLRequest
-
-    // swiftlint:disable:next identifier_name
-    @objc public var _handle: UnsafeMutableRawPointer? {
-        guard let webView else { return nil }
-        let selector = NSSelectorFromString("_mainFrame")
-        guard let method = class_getInstanceMethod(WKWebView.self, selector) else { return nil }
-        let imp = method_getImplementation(method)
-        typealias GetMainFrameType = @convention(c) (WKWebView, Selector) -> UnsafeMutableRawPointer?
-        let getMainFrame = unsafeBitCast(imp, to: GetMainFrameType.self)
-        return getMainFrame(webView, selector)
-    }
 
     /// Creates a mock frame info object.
     ///

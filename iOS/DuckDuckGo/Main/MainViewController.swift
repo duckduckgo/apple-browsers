@@ -269,6 +269,8 @@ class MainViewController: UIViewController {
     private var isFinishingAppLockUnlock = false
     /// Set while the page was drawn focused ahead of the app-open keyboard flow, which then confirms or retracts it.
     private(set) var hasStagedNewTabPageFocus = false
+    /// The app-open request whose keyboard flow focused the New Tab Page, which a launch action can still take back.
+    private var newTabPageFocusedByAppOpenRequestID: UUID?
     private var appLockUnlockCancellables = Set<AnyCancellable>()
 
     private var isAppOpenKeyboardWindowVisible: Bool {
@@ -2605,6 +2607,20 @@ class MainViewController: UIViewController {
     func retractStagedNewTabPageFocus() {
         guard hasStagedNewTabPageFocus else { return }
         hasStagedNewTabPageFocus = false
+        returnFocusedNewTabPageToResting()
+    }
+
+    /// A launch action that arrives after the keyboard flow focused the page, before its keyboard settles,
+    /// takes the focus back too, so the action's page doesn't wait behind a focused layout without a keyboard.
+    func retractAppOpenNewTabPageFocus() {
+        let wasFocusedByCurrentAppOpen = newTabPageFocusedByAppOpenRequestID == appOpenKeyboardRequestID
+        newTabPageFocusedByAppOpenRequestID = nil
+        guard hasStagedNewTabPageFocus || wasFocusedByCurrentAppOpen else { return }
+        hasStagedNewTabPageFocus = false
+        returnFocusedNewTabPageToResting()
+    }
+
+    private func returnFocusedNewTabPageToResting() {
         guard let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession else { return }
         coordinator.deactivateToOmnibar(animateDismiss: false)
     }
@@ -3393,6 +3409,9 @@ class MainViewController: UIViewController {
                 return
             }
             hasStagedNewTabPageFocus = false
+            if onNewTabPage {
+                newTabPageFocusedByAppOpenRequestID = requestID
+            }
             recomputeNavigationBarContainerHeightIfNeeded()
             recordPendingNewTabPagePresentationIfVisible()
             if onNewTabPage, isNewTabPageVisible {

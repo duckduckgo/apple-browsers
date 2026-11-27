@@ -347,7 +347,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var onWillActivateFromOmnibar: (() -> Void)?
 
-    var onNewTabPageRestingModePicked: ((TextEntryMode) -> Void)?
+    var onNewTabPageRestingModePicked: (() -> Void)?
 
     private var isOmnibarNewAIChatPrompt: Bool {
         isOmnibarSession && inputMode == .aiChat && !hasSubmittedPrompt
@@ -886,7 +886,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func activateForTab(_ uid: TabUID) {
         let previous = currentTabUID
         if previous == uid {
-            restoreAttachmentsRetainedForDismiss()
+            if !isParkedOnNewTabPage {
+                restoreAttachmentsRetainedForDismiss()
+            }
             synchronizeTabAttachmentPreparations()
             updateInitialPromptPreparationState()
             Logger.unifiedInputState.debug("activateForTab [\(uid)]: already active, skipping re-apply")
@@ -935,7 +937,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
         if isParkedOnNewTabPage {
             // The resting card stays empty; the draft comes back when the input is focused, as after Back.
-            viewController.removeAllAttachments()
+            restoreAttachments([])
             attachmentsRetainedForDismiss = state.attachments.isEmpty ? nil : state.attachments
         } else {
             attachmentsRetainedForDismiss = nil
@@ -2858,7 +2860,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             // No suggestions show at rest, and the host starts editing right away,
             // so an animated switch in the page would only play before the card leaves.
             updateInputMode(mode, animated: false)
-            onNewTabPageRestingModePicked?(inputMode)
+            onNewTabPageRestingModePicked?()
             return
         }
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in

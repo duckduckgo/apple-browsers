@@ -131,8 +131,7 @@ extension MainViewController {
             // Reparents before the session state the placement resolver reads exists, since focus follows at once.
             self?.placeUnifiedToggleInputInChrome()
         }
-        coordinator.onNewTabPageRestingModePicked = { [weak self] mode in
-            self?.redesignedNewTabPage?.selectedInputMode = mode
+        coordinator.onNewTabPageRestingModePicked = { [weak self] in
             self?.scheduleRestingNewTabPageActivation()
         }
 
@@ -696,6 +695,7 @@ extension MainViewController {
         }
 
         if coordinator.isParkedOnNewTabPage {
+            redesignedNewTabPage?.selectedInputMode = mode
             coordinator.refreshNewTabPageRestingCard()
         } else if coordinator.isOmnibarSession {
             handleOmnibarModeChange(mode, coordinator: coordinator)

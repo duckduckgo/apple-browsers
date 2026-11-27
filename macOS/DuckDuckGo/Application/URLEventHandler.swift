@@ -149,6 +149,9 @@ final class URLEventHandler {
             }
 
             if url.scheme?.isNetworkProtectionScheme == false && url.scheme?.isDataBrokerProtectionScheme == false {
+                if [.http, .https].contains(url.navigationalScheme) {
+                    UsageActivity.externalLink.record()
+                }
                 Application.appDelegate.windowControllersManager.show(url: url, source: .appOpenUrl, newTab: true)
             }
         }

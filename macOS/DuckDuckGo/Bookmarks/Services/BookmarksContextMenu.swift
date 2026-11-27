@@ -441,7 +441,9 @@ extension BookmarksContextMenu: BookmarkMenuItemSelectors {
             return
         }
 
-        windowControllersManager.show(url: bookmark.urlObject, source: .bookmark(isFavorite: bookmark.isFavorite), newTab: true, selected: nil /* depending on the setting */)
+        guard let url = bookmark.urlObject else { return }
+        UsageActivity.bookmark.record()
+        windowControllersManager.show(url: url, source: .bookmark(isFavorite: bookmark.isFavorite), newTab: true, selected: nil /* depending on the setting */)
     }
 
     @MainActor
@@ -464,6 +466,7 @@ extension BookmarksContextMenu: BookmarkMenuItemSelectors {
             return
         }
         let burnerMode: BurnerMode = BurnerMode(isBurner: burningWindow)
+        UsageActivity.bookmark.record()
         let tabCollection = TabCollection(tabs: [Tab(content: .contentFromURL(urlObject, source: .bookmark(isFavorite: bookmark.isFavorite)), burnerMode: burnerMode)])
         let tabCollectionViewModel = TabCollectionViewModel(tabCollection: tabCollection, burnerMode: burnerMode)
         windowControllersManager.openNewWindow(with: tabCollectionViewModel, burnerMode: burnerMode)

@@ -22,21 +22,17 @@ extension Tab {
 
     @MainActor
     static func withContentOfBookmark(folder: BookmarkFolder, burnerMode: BurnerMode) -> [Tab] {
-        folder.children.compactMap { entity -> Tab? in
-            guard let bookmark = entity as? Bookmark,
-                  let url = bookmark.urlObject else {
-                return nil
-            }
-            return Tab(content: .url(url, source: .bookmark(isFavorite: bookmark.isFavorite)), shouldLoadInBackground: true, burnerMode: burnerMode)
-        }
+        with(contentsOf: folder.children.compactMap { $0 as? Bookmark }, burnerMode: burnerMode)
     }
 
     @MainActor
     static func with(contentsOf bookmarks: [Bookmark], burnerMode: BurnerMode) -> [Tab] {
-        bookmarks.compactMap { bookmark -> Tab? in
+        let tabs = bookmarks.compactMap { bookmark -> Tab? in
             guard let url = bookmark.urlObject else { return nil }
             return Tab(content: .url(url, source: .bookmark(isFavorite: bookmark.isFavorite)), shouldLoadInBackground: true, burnerMode: burnerMode)
         }
+        if !tabs.isEmpty { UsageActivity.bookmark.record() }
+        return tabs
     }
 }
 

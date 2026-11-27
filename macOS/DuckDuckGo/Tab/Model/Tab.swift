@@ -1499,6 +1499,12 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
         guard navigationAction.url.scheme != nil else { return .allow }
 
         if navigationAction.url.isDuckDuckGoSearch && !navigationAction.url.isDuckAIURL {
+            if navigationAction.isForMainFrame, navigationAction.isUserInitiated {
+                switch navigationAction.navigationType {
+                case .formSubmitted, .linkActivated, .other: UsageActivity.search.record()
+                default: break
+                }
+            }
             NotificationCenter.default.post(name: .userDidPerformDDGSearch, object: self)
         }
 

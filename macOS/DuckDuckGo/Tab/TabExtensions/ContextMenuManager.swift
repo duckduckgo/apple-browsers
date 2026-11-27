@@ -503,6 +503,7 @@ private extension ContextMenuManager {
             Logger.navigation.debug("ContextMenuManager.onNewWindow: allowing new tab for `\(url.shortDescription)`")
             return .allow(.tab(selected: true, burner: burner))
         }
+        UsageActivity.search.record()
         webView.loadInNewWindow(url)
     }
 

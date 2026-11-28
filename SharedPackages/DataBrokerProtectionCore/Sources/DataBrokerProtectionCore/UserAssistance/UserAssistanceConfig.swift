@@ -54,6 +54,10 @@ public struct UserAssistanceConfig: Decodable, Equatable, Sendable {
     }
 
     public init(privacyConfig: PrivacyConfiguration) {
+#if !DEBUG
+        enabledBrokers = ["beenverified.com"]
+        maxAssistedRecords = Self.defaultMaxAssistedRecords
+#else
         guard let settings = privacyConfig.settings(for: DBPSubfeature.userAssistance),
               let data = settings.data(using: .utf8),
               let config = try? JSONDecoder().decode(Self.self, from: data) else {
@@ -61,6 +65,7 @@ public struct UserAssistanceConfig: Decodable, Equatable, Sendable {
             return
         }
         self = config
+#endif
     }
 
     public var isEnabled: Bool { !enabledBrokers.isEmpty }

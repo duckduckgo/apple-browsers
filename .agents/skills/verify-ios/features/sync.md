@@ -183,7 +183,7 @@ delete). They run against production with the CI recovery code; don't copy their
 - **Promo flags.** `syncPromotionBookmarks` and `syncPromotionPasswords` don't take local overrides, so those promos
   follow the live configuration: runs against it are exploratory, and can change with a remote rollout. For a
   repeatable run, serve a privacy configuration with those features set and pass its URL as `privacyConfigURL` in
-  `PROFILE`, with `"internalUser": true` (SKILL.md, "Starting state"):
+  `PROFILE`, with `"internalUser": true` ([Starting state](./shared-steps.md#starting-state-profile)):
 
   ```python
   CONFIG = steps.embedded_privacy_config()

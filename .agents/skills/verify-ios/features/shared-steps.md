@@ -11,10 +11,6 @@
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you
   dismiss. An action's own `after.keyboard` can be stale while the keyboard animates out: prove hiding with
   `ios.expect_keyboard(shown=False)`.
-- `serve`, `embedded_privacy_config`: setup for `PROFILE`, not user actions. `serve(name, body)` writes a file under
-  this worktree's state folder, in a folder named by its content, and returns its URL on the fixture server
-  (`/served/...` at `127.0.0.1`). `embedded_privacy_config()` is the checkout's `ios-config.json` as a dict, to change
-  a few features in and serve as `privacyConfigURL`.
 - `open_url`: taps `searchEntry`, types the URL and submits, then waits until the tab's URL has changed and contains
   it. Opening the URL the tab already shows can't be told apart, so don't. Page text reaches the accessibility tree a
   moment after the URL changes, so pass `wait_for` before acting on it.
@@ -74,3 +70,29 @@ Sync & Backup (details in [Sync & Backup](./sync.md)):
 - `close_settings`, `recover_with_code`, `allow_camera`, `answer_alert`: back to the browser; recover from the browser
   with a code (True on "Sync & Backup enabled", False on "Sync failed."); allow the camera prompt each time it shows
   (it can show twice in a row); press an alert button, waiting when the runner reports the alert still up.
+
+## Starting state: `PROFILE`
+
+`PROFILE` sets the app's starting state as launch profile keys: settings, tabs, Debug menu values, install age.
+`steps.fresh_start` applies it to the fresh install, and `ios.launch()` applies it again on each relaunch. The key
+table in [ddg-ios-launch-profile](../../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys) is the one list of
+keys and their types. The app rejects an unknown key or a wrong type at launch, which fails setup (exit 2).
+
+- Flags go in `FLAGS`, never `featureFlags`. Proofs launch in UI-test mode, which honours flag overrides without
+  making the user internal.
+- `"internalUser": true` goes only alongside a key that needs it: `privacyConfigURL` or `debug.configURLs.<name>`.
+  `check` rejects it on its own or with only other keys, and rejects those two keys without it. Internal-only
+  behaviour is then on for the whole run, so the report and manifest record it as a launch condition.
+- A served privacy configuration drives remote features that take no local override, such as a flag declared
+  `supportsLocalOverriding: false`. `serve(name, body)` writes the file under this worktree's state folder, in a folder
+  named by its content, and returns its URL on the fixture server (`/served/...` at `127.0.0.1`);
+  `embedded_privacy_config()` is the checkout's `ios-config.json` as a dict, a complete base to change:
+
+  ```python
+  CONFIG = steps.embedded_privacy_config()
+  CONFIG["features"]["syncPromotion"]["features"]["bookmarks"]["state"] = "disabled"
+  PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)}
+  ```
+
+  Each launch then waits for the app's `CONFIG_OVERRIDE_APPLIED` line for that URL and fails setup without it;
+  `ios.launched["configOverride"]` holds the line.

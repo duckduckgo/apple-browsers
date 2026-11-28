@@ -81,7 +81,7 @@ from verify_ios import steps
 DEVICES = ["iphone", "ipad"]   # default: both
 LIVE = []                      # live services it depends on, e.g. ["duck.ai"]; empty = local fixture / app only
 FLAGS = {}                     # remote feature flags to pin for this proof
-# PROFILE = {"tabs": [url]}     # starting state as launch profile keys (see "Starting state")
+# PROFILE = {"tabs": [url]}     # launch profile keys for fresh_start
 # LANGUAGE = {"language": "fr", "locale": "fr_FR"}   # only to test localization
 
 def run(ios):
@@ -100,29 +100,8 @@ def run(ios):
 
 `examples/` shows how to drive the harness (t1–t13, listed in [features/](features/README.md)); start from the closest.
 
-### Starting state: `PROFILE`
-
-`PROFILE` sets the app's starting state as launch profile keys: settings, tabs, Debug menu values, install age.
-`steps.fresh_start` applies it to the fresh install, and `ios.launch()` applies it again on each relaunch. The key
-table in [ddg-ios-launch-profile](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys) is the one list of
-keys and their types. The app rejects an unknown key or a wrong type at launch, which fails setup (exit 2).
-
-- Flags go in `FLAGS`, never `featureFlags`. Proofs launch in UI-test mode, which honours flag overrides without
-  making the user internal.
-- `"internalUser": true` goes only alongside a key that needs it: `privacyConfigURL` or `debug.configURLs.<name>`.
-  `check` rejects it on its own or with only other keys, and rejects those two keys without it. Internal-only
-  behaviour is then on for the whole run, so the report and manifest record it as a launch condition.
-- A served privacy configuration drives remote features that take no local override. `steps.serve(name, body)` puts
-  a file on the fixture server and returns its URL; `steps.embedded_privacy_config()` is a complete base to change:
-
-  ```python
-  CONFIG = steps.embedded_privacy_config()
-  CONFIG["features"]["syncPromotion"]["features"]["bookmarks"]["state"] = "disabled"
-  PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)}
-  ```
-
-  Each launch then waits for the app's `CONFIG_OVERRIDE_APPLIED` line for that URL and fails setup without it;
-  `ios.launched["configOverride"]` holds the line.
+**Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
+([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
 
 **When a run passes:** the proof returned, recorded at least one passing check and no failing one (a failed check
 you caught still fails the run), and the app was still in the foreground at the end. A problem before the proof's
@@ -177,10 +156,7 @@ plus `nth=<n>` when several match (otherwise the action fails with AMBIGUOUS; it
   mocked. A dead pixel stream fails the assertion; it never passes `expect_no_pixel`.
 - Feature flags: proofs must not depend on the live privacy configuration. Every launch pins `env.PINNED_FLAGS`
   (`newTabPageRedesign: true`, which the iPhone ids assume); a proof pins more with `FLAGS`. The manifest records them.
-  `check` rejects an unknown flag, and a flag declared `supportsLocalOverriding: false`, which the app wouldn't honour;
-  pin that one with a served privacy configuration (Starting state).
-- Reach a starting state with a `PROFILE` key, not by tapping through Settings or the Debug menu, whenever a key
-  exists. Tap through only the behavior under proof.
+  `check` rejects an unknown flag, and a flag declared `supportsLocalOverriding: false`, which the app wouldn't honour.
 - Use a fresh token per run; the fixture page (`fixture/`) shows it, writes localStorage, and has a link, a disabled
   button, two buttons sharing one label, a location button and a long list. The simulator reaches the host at
   `127.0.0.1`.
@@ -326,9 +302,8 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | path | what |
 |---|---|
 | `bin/verify-ios` | command line: setup, build, new-proof, check, prove, explore, doctor, cleanup (`-h`) |
-| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `compare.py` (`--base`), `gallery.py` (images, drawn by `lib/compose.swift`), `page.py` (`index.html`), `steps.py`, `telemetry.py`, `video.py`, `device.py`, `driver.py`, `web.py`, `env.py` |
-| `lib/vrunner_start.sh` | start one runner and report its pids (called by the driver, which also stops it) |
-| `lib/ios_identity.sh` | running-binary sha256 vs build (called by doctor) |
+| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
+| `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
 | `examples/` | worked proofs t1–t13, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |

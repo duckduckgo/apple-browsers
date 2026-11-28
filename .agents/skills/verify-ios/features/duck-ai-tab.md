@@ -109,7 +109,7 @@ Preconditions:
   `AIChat.Footer.Card.attachmentPrivacy` card and Submit enabled with no text. After an answer the input collapses
   and hides `Attach` until it is focused again. iPad uses the web input's `Add images or PDFs`.
 - **Paid models**: blocked. Debug builds use the staging subscription backend, so a paid-model state needs a signed-in
-  staging subscription, which no launch profile key sets yet ([signed-in staging subscription for proofs](https://app.asana.com/0/0/1220969280060503/f)).
+  staging subscription, which no launch profile key sets yet ([tracked separately](https://app.asana.com/0/0/1220969280060503/f)).
 - **Swipe for a new chat**: blocked by the driver. The gesture needs a slow drag that starts at the bottom of a chat
   and passes 150 pt before release; `ios.swipe` is a fast fling and doesn't arm it. It needs a press-and-drag action
   in the runner.

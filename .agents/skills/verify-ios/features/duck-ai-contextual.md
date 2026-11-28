@@ -105,7 +105,7 @@ Blocked, and why:
   site to get it.
 - **Exact answers.** Answers come from a live model and vary; check for one requested word, never a whole answer.
 - **Paid models and their states** need a signed-in staging subscription: not reachable here
-  ([signed-in staging subscription for proofs](https://app.asana.com/0/0/1220969280060503/f)).
+  ([tracked separately](https://app.asana.com/0/0/1220969280060503/f)).
 - **A custom Duck.ai front end** (launch profile key `debug.duckAI.customURL`; by hand, Debug > AI Chat > Custom
   URLs). The sheet keeps only pages whose scheme and host match the custom URL; others open in a browser tab. The path is not compared
   (`SharedPackages/AIChat/Sources/AIChat/iOS/PublicAPI/AIChatDebugSettingsHandling.swift:93-102`), so a wrong host or

@@ -1828,7 +1828,7 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     func testVisibleMatchesThePreviousRuleForEveryCombinationOfTheEarlierMessages() {
-        let earlierIDs = UTIFooterItem.ID.allCases.filter { $0 != .promptTooLong }
+        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable].contains($0) }
         XCTAssertEqual(earlierIDs.count, 7)
         let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
         for mask in 0..<(1 << earlierIDs.count) {

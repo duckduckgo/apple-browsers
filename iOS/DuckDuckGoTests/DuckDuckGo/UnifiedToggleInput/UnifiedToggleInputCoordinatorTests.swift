@@ -5146,6 +5146,124 @@ extension UnifiedToggleInputCoordinatorTests {
         XCTAssertTrue(webView.voicePushes.isEmpty, "Nothing reaches the page")
     }
 
+    // MARK: Unavailable reason in the footer
+
+    private func shownVoiceReasons(in coordinator: UnifiedToggleInputCoordinator) -> [String] {
+        coordinator.footerItems.filter { $0.id == .voiceUnavailable }.map(\.message.title)
+    }
+
+    private func unavailableTapCount(in pixelKit: PixelKitMock) -> Int {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "aichat_voice_in_chat_unavailable_tapped" }.count
+    }
+
+    /// Shows a chat whose voice is greyed out for files, with the input open.
+    private func makeFilesChatCoordinator(pixelKit: PixelKitMock = PixelKitMock(),
+                                          flagOn: Bool = true,
+                                          host: UnifiedToggleInputHost = .omnibar) -> UnifiedToggleInputCoordinator {
+        let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn, host: host, pixelKit: pixelKit)
+        showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-A", in: coordinator)
+        coordinator.showExpanded(inputMode: .aiChat, activatesInput: false)
+        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        return coordinator
+    }
+
+    func testGreyedOutTapShowsThePageReasonAsAFooterErrorAndCountsEveryTap() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Nothing shows before a tap")
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage])
+        let message = coordinator.footerItems.first { $0.id == .voiceUnavailable }?.message
+        XCTAssertEqual(message?.icon, .alert)
+        XCTAssertEqual(message?.titleStyle, .error)
+        XCTAssertEqual(message?.isDismissible, false)
+        XCTAssertEqual(unavailableTapCount(in: pixelKit), 1)
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage], "A second tap keeps the one message")
+        XCTAssertEqual(unavailableTapCount(in: pixelKit), 2, "Every tap counts")
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount + mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
+    }
+
+    func testShownReasonFollowsTheVoiceButton() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        coordinator.voiceInChatAvailability = .unavailable(reason: .encryptedModel, message: "encrypted")
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), ["encrypted"], "A new reason replaces the shown one")
+
+        coordinator.voiceInChatAvailability = .available
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Gone once voice can continue the chat")
+
+        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Comes back only on another tap")
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+        coordinator.voiceInChatAvailability = nil
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Gone once the page's word is cleared, as on a new chat")
+    }
+
+    func testShownReasonGoesOnTabSwitchAndDoesNotFollowEitherTab() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-B", in: coordinator)
+        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Another tab's chat, even with the same reason")
+
+        coordinator.activateForTab("tab-A")
+        XCTAssertEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage))
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Coming back doesn't bring it back")
+    }
+
+    func testShownReasonGoesWhenTheInputCloses() {
+        let closes: [(String, (UnifiedToggleInputCoordinator) -> Void)] = [
+            ("keyboard dismissed", { $0.viewController.handler.textInputFocusChanged(false) }),
+            ("input collapsed", { $0.showCollapsed() }),
+            ("input hidden", { $0.hide() })
+        ]
+        for (name, close) in closes {
+            let coordinator = makeFilesChatCoordinator()
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage], name)
+
+            close(coordinator)
+
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], name)
+        }
+    }
+
+    func testAvailableOrHiddenVoiceNeverShowsAReason() {
+        let cases: [AIChatVoiceInChatAvailability?] = [nil, .available, .unavailable(reason: .unavailable, message: "anything")]
+        for availability in cases {
+            let pixelKit = PixelKitMock()
+            let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit)
+            coordinator.voiceInChatAvailability = availability
+
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "\(String(describing: availability))")
+            XCTAssertEqual(unavailableTapCount(in: pixelKit), 0, "\(String(describing: availability))")
+        }
+    }
+
+    func testFlagOffOrTheContextualSheetNeverShowsAReason() {
+        let setups: [(String, Bool, UnifiedToggleInputHost)] = [("flag off", false, .omnibar), ("contextual sheet", true, .contextualChat)]
+        for (name, flagOn, host) in setups {
+            let pixelKit = PixelKitMock()
+            let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit, flagOn: flagOn, host: host)
+
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+            XCTAssertNotEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage), name)
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], name)
+            XCTAssertEqual(unavailableTapCount(in: pixelKit), 0, name)
+        }
+    }
+
     func testStartingVoiceInTheCurrentChatPushesItToThePage() {
         let coordinator = makeVoiceInChatCoordinator()
         let webView = VoicePushRecordingWebView()

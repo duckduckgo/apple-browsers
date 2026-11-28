@@ -59,6 +59,7 @@ final class UTIFooterController {
     private var termsOfServiceSendButton: DuckAiTermsOfServiceSendButton = .ask
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
+    private var voiceUnavailableReason: String?
     private var visibleIDs: Set<UTIFooterItem.ID> = []
     private var reportedTermsOfServiceState = (isVisible: false, isInEffect: false)
     private var retainedMessageIDs: Set<UTIFooterItem.ID>?
@@ -121,6 +122,7 @@ final class UTIFooterController {
         viewModel?.clear()
         highUsageNotice?.clear()
         attachmentPrivacyNotice?.clear()
+        voiceUnavailableReason = nil
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -183,13 +185,31 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// A tap on greyed-out voice shows web's reason until the input closes. Footer cards aren't announced on their
+    /// own, and this one answers a tap, so VoiceOver reads it once when it appears.
+    func showVoiceUnavailable(_ reason: String) {
+        guard voiceUnavailableReason != reason else { return }
+        releaseWaitingMessages()
+        voiceUnavailableReason = reason
+        applyCurrentState()
+        UIAccessibility.post(notification: .announcement, argument: reason)
+    }
+
+    /// Keeps a shown reason in step with the voice button: replaced when web's reason changes, gone once voice
+    /// isn't greyed out. Shows nothing that a tap didn't.
+    func syncVoiceUnavailable(_ reason: String?) {
+        guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
+        voiceUnavailableReason = reason
+        applyCurrentState()
+    }
+
     func dismiss(_ id: UTIFooterItem.ID) {
         guard visibleIDs.contains(id), currentMessages.first(where: { $0.id == id })?.message.isDismissible == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable: return
         case .modelSwitch:
             modelSwitchNotice = nil
             createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -359,6 +379,9 @@ final class UTIFooterController {
         if let promptOverLimit {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
+        }
+        if let voiceUnavailableReason {
+            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
         }
         if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
         if let warning = viewModel?.warning {

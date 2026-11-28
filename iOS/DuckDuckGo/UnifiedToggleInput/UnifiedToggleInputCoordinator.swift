@@ -986,6 +986,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             toolsController.clearSelection()
         }
         footerController?.clearModelSwitchNotice()
+        // A shown voice reason answered a tap in the previous tab's chat.
+        footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
 
@@ -3298,7 +3300,13 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     func updateToolbarAIVoiceChat() {
-        viewController.toolbarVoiceButton = toolbarVoiceButton
+        let button = toolbarVoiceButton
+        viewController.toolbarVoiceButton = button
+        if case .unavailable(let message) = button {
+            footerController?.syncVoiceUnavailable(message)
+        } else {
+            footerController?.syncVoiceUnavailable(nil)
+        }
     }
 
     func applyToolbarPresentation() {
@@ -3477,6 +3485,8 @@ private extension UnifiedToggleInputCoordinator {
     func subscribeToTextInputFocus() {
         viewController.handler.textInputFocusChangedPublisher
             .sink { [weak self] isFocused in
+                // Dismissing the keyboard closes the input, and a shown voice reason with it.
+                if !isFocused { self?.footerController?.syncVoiceUnavailable(nil) }
                 self?.didChangeInputFocus.send(isFocused)
             }
             .store(in: &cancellables)
@@ -3509,10 +3519,11 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     /// A chat with messages continues by voice when the page allows it; anything else starts a new voice chat as before.
-    /// A tap while unavailable only counts: how to show the page's reason on touch is an open design question.
+    /// A tap while unavailable shows the page's reason under the input, as web's tooltip does on hover.
     private func handleAIVoiceChatTap() {
         switch (hasSubmittedPrompt, toolbarVoiceButton) {
-        case (true, .unavailable):
+        case (true, .unavailable(let message)):
+            footerController?.showVoiceUnavailable(message)
             if case .unavailable(let reason, _) = voiceInChatAvailability {
                 pixelReporter.reportVoiceInChatUnavailableTapped(reason: reason)
             }

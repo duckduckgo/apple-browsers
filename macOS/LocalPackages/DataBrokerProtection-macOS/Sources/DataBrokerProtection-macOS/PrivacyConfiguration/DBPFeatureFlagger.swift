@@ -48,7 +48,11 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
     }
 
     public var isUserAssistanceOn: Bool {
+#if DEBUG
         featureFlagger.isFeatureOn(.dbpUserAssistance)
+#else
+        true
+#endif
     }
 
     public var isChallengeSolverOn: Bool {

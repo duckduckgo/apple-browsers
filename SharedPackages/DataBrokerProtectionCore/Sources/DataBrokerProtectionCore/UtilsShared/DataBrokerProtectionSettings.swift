@@ -58,7 +58,11 @@ public final class DataBrokerProtectionSettings {
         case production
         case staging
 
+#if DEBUG
         public static var `default`: SelectedEnvironment = .production
+#else
+        public static var `default`: SelectedEnvironment = .staging
+#endif
     }
 
     public init(defaults: UserDefaults) {

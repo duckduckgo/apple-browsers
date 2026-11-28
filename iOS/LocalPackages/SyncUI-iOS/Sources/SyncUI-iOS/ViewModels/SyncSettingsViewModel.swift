@@ -270,6 +270,15 @@ public class SyncSettingsViewModel: ObservableObject {
     @Published public var isDeviceActivityPresented = false
     public let deviceActivityViewModel: DeviceActivityViewModel?
 
+    var canShowDeviceActivity: Bool {
+        isSyncEnabled && isDeviceActivityAvailable && deviceActivityViewModel != nil
+    }
+
+    func showDeviceActivity() {
+        guard canShowDeviceActivity else { return }
+        isDeviceActivityPresented = true
+    }
+
     public let isAutoRestoreFeatureAvailable: Bool
     @Published public var isAutoRestoreEnabled: Bool = false
     @Published var isAutoRestoreUpdating: Bool = false

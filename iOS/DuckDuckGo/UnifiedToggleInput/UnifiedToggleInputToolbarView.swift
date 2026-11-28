@@ -27,7 +27,7 @@ enum UnifiedToggleInputVoiceButton: Equatable {
     /// The send arrow instead, disabled until the user types.
     case hidden
     case available
-    /// The voice glyph in the inactive fill; VoiceOver reads `message`, the page's reason, as the hint.
+    /// The voice glyph and style at 30% opacity, still tappable; VoiceOver reads `message`, the page's reason, as the hint.
     case unavailable(message: String)
 }
 
@@ -37,6 +37,7 @@ final class UnifiedToggleInputToolbarView: UIView {
     // MARK: - Constants
 
     private enum Constants {
+        static let unavailableVoiceAlpha: CGFloat = 0.3
         static let topPadding: CGFloat = 4
         static let bottomPadding: CGFloat = 4
         static let horizontalPadding: CGFloat = 8
@@ -915,6 +916,7 @@ private extension UnifiedToggleInputToolbarView {
             && !isSubmitBlockedByMissingPromptText && !isSubmitBlockedByPromptLength
         let isActive = (submitAllowed || showVoice) && !isInputBlockedByUsageLimit && !isPreparingInitialPrompt
         submitButton.isEnabled = isActive
+        submitButton.alpha = 1
         // The blocked button and a disabled "Ask" take the inactive submit fill: the voice and
         // return-key styles have no disabled state of their own.
         if isPreparingInitialPrompt || isInputBlockedByUsageLimit || isSubmitBlockedByMissingPromptText || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
@@ -941,9 +943,10 @@ private extension UnifiedToggleInputToolbarView {
         setNeedsLayout()
     }
 
-    /// Still tappable, so taps on it are counted.
+    /// Dimmed rather than disabled: a tap says why voice can't continue this chat.
     private func applyAIVoiceChatUnavailableStyle() {
-        submitButton.applySubmitStyle(isActive: false, isFireTab: isFireTab, activeForeground: .white)
+        submitButton.applyAIVoiceChatStyle()
+        submitButton.alpha = Constants.unavailableVoiceAlpha
     }
 
     /// Unavailable voice reads as dimmed, with the page's reason as the hint.

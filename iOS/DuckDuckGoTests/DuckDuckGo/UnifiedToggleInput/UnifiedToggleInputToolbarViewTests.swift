@@ -223,7 +223,13 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
         XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.voice)
         XCTAssertTrue(submitButton.isEnabled)
-        assertColor(submitButton.backgroundColor, matches: .controlsFillPrimary)
+        XCTAssertEqual(submitButton.alpha, 0.3, accuracy: 0.001, "The voice style at 30%, like the design's greyed-out voice")
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            XCTAssertEqual(submitButton.backgroundColor?.resolvedColor(with: traits),
+                           UIColor(singleUseColor: .unifiedToggleInputStopButtonBackground).resolvedColor(with: traits),
+                           "Available voice's fill, not the inactive submit fill")
+        }
         XCTAssertEqual(submitButton.accessibilityLabel, UserText.aiChatToolbarSubmitButtonAccessibilityLabel)
         XCTAssertTrue(submitButton.accessibilityTraits.contains(.notEnabled))
         XCTAssertEqual(submitButton.accessibilityHint, "Unavailable in chats with files")
@@ -242,6 +248,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
 
         let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
         XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.arrowUp)
+        XCTAssertEqual(submitButton.alpha, 1, "Send isn't dimmed")
         XCTAssertFalse(submitButton.accessibilityTraits.contains(.notEnabled))
         XCTAssertNil(submitButton.accessibilityHint)
     }
@@ -254,6 +261,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
         XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.voice)
         XCTAssertTrue(submitButton.isEnabled)
+        XCTAssertEqual(submitButton.alpha, 1)
         XCTAssertFalse(submitButton.accessibilityTraits.contains(.notEnabled))
         XCTAssertNil(submitButton.accessibilityHint)
     }

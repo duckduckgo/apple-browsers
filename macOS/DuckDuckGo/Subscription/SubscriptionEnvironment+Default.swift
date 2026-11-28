@@ -28,7 +28,7 @@ extension SubscriptionEnvironment {
     public static var `default`: SubscriptionEnvironment {
         let buildType = StandardApplicationBuildType()
         let environment: SubscriptionEnvironment.ServiceEnvironment
-        if buildType.isDebugBuild || buildType.isAlphaBuild {
+        if buildType.isDebugBuild || buildType.isAlphaBuild || buildType.isReviewBuild {
             environment = .staging
         } else {
             environment = .production

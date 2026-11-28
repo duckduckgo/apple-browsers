@@ -11,6 +11,10 @@
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you
   dismiss. An action's own `after.keyboard` can be stale while the keyboard animates out: prove hiding with
   `ios.expect_keyboard(shown=False)`.
+- `serve`, `embedded_privacy_config`: setup for `PROFILE`, not user actions. `serve(name, body)` writes a file under
+  this worktree's state folder, in a folder named by its content, and returns its URL on the fixture server
+  (`/served/...` at `127.0.0.1`). `embedded_privacy_config()` is the checkout's `ios-config.json` as a dict, to change
+  a few features in and serve as `privacyConfigURL`.
 - `open_url`: taps `searchEntry`, types the URL and submits, then waits until the tab's URL has changed and contains
   it. Opening the URL the tab already shows can't be told apart, so don't. Page text reaches the accessibility tree a
   moment after the URL changes, so pass `wait_for` before acting on it.

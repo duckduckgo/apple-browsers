@@ -7,7 +7,9 @@ A step that looks for something and doesn't find it raises with runner code NOT_
 the driver does, so `prove --base` can take that miss for the base build's expected failure inside `on_base("fail")`.
 """
 import ast
+import hashlib
 import json
+import os
 import re
 import time
 
@@ -48,6 +50,27 @@ def fresh_start(ios):
     ios.default_capture_conditions()
     dismiss_address_bar(ios)
     ios.expect_keyboard(shown=False)
+
+
+def serve(name, body):
+    """Serve `body` (a dict as JSON, or str/bytes) on the fixture server and return its URL, which the simulator reaches.
+
+    Setup, not a user action: call it at the top of the proof file to build PROFILE, e.g.
+    `PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("config.json", config)}`. The file sits under a
+    folder named by its content, so two proofs serving different files under one name never collide."""
+    data = json.dumps(body, indent=1).encode() if isinstance(body, dict) else body.encode() if isinstance(body, str) else body
+    folder = os.path.join(env.served_dir(), hashlib.sha256(data).hexdigest()[:16])
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), "wb") as f:
+        f.write(data)
+    return f"http://127.0.0.1:{env.fixture_port()}/served/{os.path.basename(folder)}/{name}"
+
+
+def embedded_privacy_config():
+    """The privacy configuration this checkout's app embeds, as a dict: a complete base to change a few features in
+    and serve as privacyConfigURL."""
+    with open(os.path.join(env.ROOT, "iOS/Core/ContentBlocker/PrivacyConfiguration/ios-config.json")) as f:
+        return json.load(f)
 
 
 def open_url(ios, url, wait_for=None):

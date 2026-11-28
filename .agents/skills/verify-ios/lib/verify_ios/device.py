@@ -30,6 +30,31 @@ def launch_profile(flags, profile=None):
     return json.dumps(body, sort_keys=True) if body else None
 
 
+def flat_profile(profile, prefix=""):
+    """A profile with nested objects spelled as dotted keys, as the app reads it: {"a": {"b": 1}} -> {"a.b": 1}."""
+    out = {}
+    for k, v in (profile or {}).items():
+        if isinstance(v, dict) and v:
+            out.update(flat_profile(v, f"{prefix}{k}."))
+        else:
+            out[f"{prefix}{k}"] = v
+    return out
+
+
+def internal_user_keys(profile):
+    """The keys in `profile` the app honours only with "internalUser": true in the same profile (IOSLaunchSettings'
+    `requires:`). Flags and experiments don't need it in UI-test mode, which every launch here uses."""
+    return sorted(k for k in flat_profile(profile) if k == "privacyConfigURL" or k.startswith("debug.configURLs."))
+
+
+def config_override_line(log, url):
+    """The newest CONFIG_OVERRIDE_ result for `url` in the app's log, or None. The app logs one per launch with
+    privacyConfigURL: APPLIED once it fetched and applied that configuration, FAILED otherwise."""
+    lines = [line[line.index("CONFIG_OVERRIDE_"):].strip() for line in log.splitlines()
+             if "CONFIG_OVERRIDE_" in line and f"source={url}" in line]
+    return lines[-1] if lines else None
+
+
 def launch_profile_line(log):
     """The newest LAUNCH_PROFILE_ result in the app's log, or None."""
     lines = [line[line.index("LAUNCH_PROFILE_"):].strip() for line in log.splitlines() if "LAUNCH_PROFILE_" in line]
@@ -229,9 +254,10 @@ class Device:
         if problem:
             raise Failed(problem)
         # The app applies flag overrides only for internal users or in UI-test mode (AppDependencyProvider's
-        # allowOverrides). UI-test mode is the narrower switch: it doesn't turn on internal-only features, so the
-        # profile leaves out "internalUser". The -ff. arguments repeat the flags for builds from before launch
-        # profiles, such as an older base of `prove --base`, which ignore -launchProfile.
+        # allowOverrides). UI-test mode is the narrower switch: it doesn't turn on internal-only features, so a profile
+        # sets "internalUser" only for keys that need it (internal_user_keys; harness.profile_problem). The -ff.
+        # arguments repeat the flags for builds from before launch profiles, such as an older base of `prove --base`,
+        # which ignore -launchProfile.
         args = ["isRunningUITests", "-AppleLanguages", f"({language['language']})", "-AppleLocale", language["locale"]]
         launch_args = launch_profile(flags, profile)
         if launch_args:
@@ -248,13 +274,30 @@ class Device:
         if profile and not profile_result:   # the -ff. fallback covers flags only
             raise Failed("this build ignored -launchProfile, so PROFILE can't be applied: it needs a build with launch "
                          "profiles", profile=launch_args)
+        config_url = flat_profile(profile).get("privacyConfigURL")
+        override = self.config_override(since, config_url) if config_url else None
         self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
             raise Failed("running app is not this worktree's build", build=ident)
         return dict(device=self.device, udid=self.udid, bundleId=BUNDLE, build=ident, driver=self.driver.name, flags=flags,
-                    launchProfile=profile_result, language=language, ports=dict(web=self.web_port, runner=self.runner_port),
+                    launchProfile=profile_result, **({"configOverride": override} if override else {}),
+                    language=language, ports=dict(web=self.web_port, runner=self.runner_port),
                     readyMs=int((time.time() - t0) * 1000), runnerStarted=bool(started))
+
+    def config_override(self, since, url, timeout=30):
+        """Wait for the app to apply the privacy configuration served at `url` (privacyConfigURL); its log line."""
+        deadline = time.time() + timeout
+        while True:
+            p = run(["xcrun", "simctl", "spawn", self.udid, "log", "show", "--start", since, "--style", "compact",
+                     "--predicate", f'subsystem == "{BUNDLE}" AND category == "Configuration"'], timeout=60)
+            line = config_override_line(p.stdout, url)
+            if line and line.startswith("CONFIG_OVERRIDE_APPLIED"):
+                return line
+            if line or time.time() > deadline:
+                raise Failed(f"the app didn't apply the privacy configuration at {url}: "
+                             f"{line or 'no CONFIG_OVERRIDE_ line'}", hint="is the file served (steps.serve) and does the profile set internalUser?")
+            time.sleep(1)
 
     def launch_profile_line(self, since):
         """The app's LAUNCH_PROFILE_ line logged since `since`, or None (a build from before launch profiles)."""
@@ -496,7 +539,9 @@ def fixture(stop=False, user=None):
         if env.port_listening(port):
             raise Failed(f"fixture port {port} is taken by something this worktree did not start")
         os.makedirs(f"{HOME}/logs", exist_ok=True)
-        p = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", f"{SKILL}/fixture"],
+        os.makedirs(env.served_dir(), exist_ok=True)
+        p = subprocess.Popen([sys.executable, "-I", f"{SKILL}/lib/verify_ios/fixture_server.py", str(port), f"{SKILL}/fixture",
+                              env.served_dir()],
                              stdout=open(f"{HOME}/logs/fixture.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
         for _ in range(100):
             if env.port_listening(port):

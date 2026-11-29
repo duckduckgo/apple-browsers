@@ -64,6 +64,22 @@ final class DataBrokerProtectionSubscriptionEventHandlerTests: XCTestCase {
         XCTAssertEqual(firedPixels, ["m_mac_dbp_macos_entitlement_invalid"])
     }
 
+    func testFlagOff_entitlementLost_disablesAndDeletesWithoutCheckingTheToken() async {
+        authenticationManager.entitlementStatusValue = .error(.noToken)
+        let sut = DataBrokerProtectionSubscriptionEventHandler(
+            featureDisabler: featureDisabler,
+            authenticationManager: authenticationManager,
+            pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels> { [weak self] event, _, _, _ in
+                self?.firedPixels.append(event.name)
+            },
+            featureFlagger: EntitlementCheckErrorHandlingFlagStub(isEntitlementCheckErrorHandlingOn: false))
+
+        await sut.entitlementsDidChange(hasEntitlements: false)
+
+        XCTAssertTrue(featureDisabler.disableAndDeleteWasCalled)
+        XCTAssertEqual(firedPixels, ["m_mac_dbp_macos_entitlement_invalid"])
+    }
+
     func testEntitlementLost_userSignedOut_skipsTheCheck() async {
         authenticationManager.entitlementStatusValue = .error(.noToken)
 

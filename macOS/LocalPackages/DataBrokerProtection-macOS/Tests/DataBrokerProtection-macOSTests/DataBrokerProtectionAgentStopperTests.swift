@@ -205,6 +205,24 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         XCTAssertTrue(mockStopAction.wasStopCalled)
     }
 
+    func testFlagOff_userNotAuthenticated_andUserIsNotFreemium_thenStopAgentIsCalled() async {
+        mockAuthenticationManager.isUserAuthenticatedValue = false
+        mockAuthenticationManager.entitlementStatusValue = .enabled
+        mockDataManager.profileToReturn = fakeProfile
+        mockFreemiumDBPUserStateManager.didActivate = false
+
+        let stopper = DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,
+                                                              entitlementMonitor: mockEntitlementMonitor,
+                                                              authenticationManager: mockAuthenticationManager,
+                                                              pixelHandler: mockPixelHandler,
+                                                              stopAction: mockStopAction,
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger(isEntitlementCheckErrorHandlingOn: false))
+        await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
+
+        XCTAssertTrue(mockStopAction.wasStopCalled)
+    }
+
     func testUserNotAuthenticated_andUserIsNotFreemium_andNoTokenCanBeRead_thenStopAgentIsCalled() async {
         mockAuthenticationManager.isUserAuthenticatedValue = false
         mockAuthenticationManager.entitlementStatusValue = .error(.noToken)

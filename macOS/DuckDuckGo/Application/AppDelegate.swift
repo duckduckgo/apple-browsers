@@ -553,11 +553,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - DBP
 
     private lazy var dataBrokerProtectionSubscriptionEventHandler: DataBrokerProtectionSubscriptionEventHandler = {
+        let dbpFeatureFlagger = DBPFeatureFlagger(featureFlagger: featureFlagger)
         let authManager = DataBrokerAuthenticationManagerBuilder.buildAuthenticationManager(subscriptionManager: subscriptionManager,
-                                                                                            featureFlagger: DBPFeatureFlagger(featureFlagger: featureFlagger))
+                                                                                            featureFlagger: dbpFeatureFlagger)
         return DataBrokerProtectionSubscriptionEventHandler(featureDisabler: DataBrokerProtectionFeatureDisabler(),
                                                             authenticationManager: authManager,
-                                                            pixelHandler: DataBrokerProtectionMacOSPixelsHandler())
+                                                            pixelHandler: DataBrokerProtectionMacOSPixelsHandler(),
+                                                            featureFlagger: dbpFeatureFlagger)
     }()
 
     // MARK: - Win-back Campaign

@@ -43,7 +43,8 @@ final class DataBrokerProtectionSubscriptionEventHandlerTests: XCTestCase {
         }
         sut = DataBrokerProtectionSubscriptionEventHandler(featureDisabler: featureDisabler,
                                                            authenticationManager: authenticationManager,
-                                                           pixelHandler: pixelHandler)
+                                                           pixelHandler: pixelHandler,
+                                                           featureFlagger: EntitlementCheckErrorHandlingFlagStub())
     }
 
     override func tearDown() async throws {
@@ -112,4 +113,8 @@ private final class MockEntitlementStatusAuthenticationManager: DataBrokerProtec
         entitlementStatusCallCount += 1
         return entitlementStatusValue
     }
+}
+
+private struct EntitlementCheckErrorHandlingFlagStub: EntitlementCheckErrorHandlingFeatureFlagging {
+    var isEntitlementCheckErrorHandlingOn = true
 }

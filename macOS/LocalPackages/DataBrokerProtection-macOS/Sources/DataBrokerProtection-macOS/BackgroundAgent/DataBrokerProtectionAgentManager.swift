@@ -133,7 +133,8 @@ public class DataBrokerProtectionAgentManagerProvider {
                                                                    entitlementMonitor: DataBrokerProtectionEntitlementMonitor(),
                                                                    authenticationManager: authenticationManager,
                                                                    pixelHandler: pixelHandler,
-                                                                   freemiumDBPUserStateManager: freemiumDBPUserStateManager)
+                                                                   freemiumDBPUserStateManager: freemiumDBPUserStateManager,
+                                                                   featureFlagger: featureFlagger)
 
         let executionConfig = BrokerJobExecutionConfig()
         let jobDependencies = BrokerProfileJobDependencies(

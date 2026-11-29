@@ -41,19 +41,22 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
     private let pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>
     private let stopAction: DataProtectionStopAction
     private let freemiumDBPUserStateManager: FreemiumDBPUserStateManager
+    private let featureFlagger: EntitlementCheckErrorHandlingFeatureFlagging
 
     init(dataManager: DataBrokerProtectionDataManaging,
          entitlementMonitor: DataBrokerProtectionEntitlementMonitoring,
          authenticationManager: DataBrokerProtectionAuthenticationManaging,
          pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>,
          stopAction: DataProtectionStopAction = DefaultDataProtectionStopAction(),
-         freemiumDBPUserStateManager: FreemiumDBPUserStateManager) {
+         freemiumDBPUserStateManager: FreemiumDBPUserStateManager,
+         featureFlagger: EntitlementCheckErrorHandlingFeatureFlagging) {
         self.dataManager = dataManager
         self.entitlementMonitor = entitlementMonitor
         self.authenticationManager = authenticationManager
         self.pixelHandler = pixelHandler
         self.stopAction = stopAction
         self.freemiumDBPUserStateManager = freemiumDBPUserStateManager
+        self.featureFlagger = featureFlagger
     }
 
     /// Checks PIR prerequisites and stops the agent if necessary
@@ -69,6 +72,14 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
 
             if !hasProfile {
                 Logger.dataBrokerProtection.log("Prerequisites are invalid: no profile saved")
+                stopAgent()
+                return
+            }
+
+            if !featureFlagger.isEntitlementCheckErrorHandlingOn,
+               await !authenticationManager.isUserAuthenticated,
+               !freemiumDBPUserStateManager.didActivate {
+                Logger.dataBrokerProtection.log("Prerequisites are invalid: Not authenticated and did not activate freemium")
                 stopAgent()
                 return
             }

@@ -72,7 +72,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -89,7 +90,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -106,7 +108,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -123,7 +126,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -140,7 +144,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -157,7 +162,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -174,7 +180,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -191,7 +198,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertTrue(mockStopAction.wasStopCalled)
@@ -208,7 +216,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -225,7 +234,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -241,7 +251,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -258,7 +269,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -275,7 +287,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
         XCTAssertFalse(mockStopAction.wasStopCalled)
@@ -292,7 +305,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
@@ -316,7 +330,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
@@ -340,7 +355,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
@@ -364,7 +380,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
@@ -388,7 +405,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
@@ -411,7 +429,8 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               authenticationManager: mockAuthenticationManager,
                                                               pixelHandler: mockPixelHandler,
                                                               stopAction: mockStopAction,
-                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager)
+                                                              freemiumDBPUserStateManager: mockFreemiumDBPUserStateManager,
+                                                              featureFlagger: MockDBPFeatureFlagger())
 
         let expectation = XCTestExpectation(description: "Wait for monitor")
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)

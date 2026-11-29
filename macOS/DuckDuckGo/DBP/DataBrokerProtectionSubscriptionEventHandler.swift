@@ -32,6 +32,7 @@ final class DataBrokerProtectionSubscriptionEventHandler {
     private let authenticationManager: DataBrokerProtectionAuthenticationManaging
     private let featureDisabler: DataBrokerProtectionFeatureDisabling
     private let pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>
+    private let featureFlagger: EntitlementCheckErrorHandlingFeatureFlagging
     private var cancellables = Set<AnyCancellable>()
 
     /// - Parameters:
@@ -40,10 +41,12 @@ final class DataBrokerProtectionSubscriptionEventHandler {
     ///   - pixelHandler: Receives the entitlement check pixels.
     init(featureDisabler: DataBrokerProtectionFeatureDisabling,
          authenticationManager: DataBrokerProtectionAuthenticationManaging,
-         pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>) {
+         pixelHandler: EventMapping<DataBrokerProtectionMacOSPixels>,
+         featureFlagger: EntitlementCheckErrorHandlingFeatureFlagging) {
         self.featureDisabler = featureDisabler
         self.authenticationManager = authenticationManager
         self.pixelHandler = pixelHandler
+        self.featureFlagger = featureFlagger
     }
 
     func registerForSubscriptionAccountManagerEvents() {
@@ -87,6 +90,12 @@ final class DataBrokerProtectionSubscriptionEventHandler {
     func entitlementsDidChange(hasEntitlements: Bool) async {
         if hasEntitlements {
             pixelHandler.fire(.entitlementCheckValid)
+            return
+        }
+
+        guard featureFlagger.isEntitlementCheckErrorHandlingOn else {
+            pixelHandler.fire(.entitlementCheckInvalid)
+            featureDisabler.disableAndDelete()
             return
         }
 

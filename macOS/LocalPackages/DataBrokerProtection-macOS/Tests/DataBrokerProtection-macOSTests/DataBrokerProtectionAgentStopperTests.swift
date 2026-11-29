@@ -205,7 +205,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         XCTAssertTrue(mockStopAction.wasStopCalled)
     }
 
-    func testUserNotAuthenticated_andUserIsNotFreemium_andNoTokenCanBeRead_thenStopAgentIsNotCalled() async {
+    func testUserNotAuthenticated_andUserIsNotFreemium_andNoTokenCanBeRead_thenStopAgentIsCalled() async {
         mockAuthenticationManager.isUserAuthenticatedValue = false
         mockAuthenticationManager.entitlementStatusValue = .error(.noToken)
         mockDataManager.profileToReturn = fakeProfile
@@ -220,7 +220,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
                                                               featureFlagger: MockDBPFeatureFlagger())
         await stopper.validateRunPrerequisitesAndStopAgentIfNecessary()
 
-        XCTAssertFalse(mockStopAction.wasStopCalled)
+        XCTAssertTrue(mockStopAction.wasStopCalled)
     }
 
     func testUserNotAuthenticated_andUserIsFreemium_thenStopAgentIsNotCalled() async {
@@ -243,7 +243,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
 
     func testErrorEntitlement_thenStopAgentIsNotCalled() async {
         mockAuthenticationManager.isUserAuthenticatedValue = true
-        mockAuthenticationManager.entitlementStatusValue = .error(.noToken)
+        mockAuthenticationManager.entitlementStatusValue = .error(.network)
         mockDataManager.profileToReturn = fakeProfile
 
         let stopper = DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,
@@ -394,7 +394,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         wait(for: [expectation], timeout: 3)
     }
 
-    func testEntitlementMonitor_noTokenCanBeRead_andUserIsNotFreemium_thenStopAgentIsNotCalled() {
+    func testEntitlementMonitor_noTokenCanBeRead_andUserIsNotFreemium_thenStopAgentIsCalled() {
         mockAuthenticationManager.isUserAuthenticatedValue = false
         mockAuthenticationManager.entitlementStatusValue = .error(.noToken)
         mockDataManager.profileToReturn = fakeProfile
@@ -412,7 +412,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
         stopper.monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: 0.1)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
-            XCTAssertFalse(mockStopAction.wasStopCalled)
+            XCTAssertTrue(mockStopAction.wasStopCalled)
             expectation.fulfill()
         }
 
@@ -421,7 +421,7 @@ final class DataBrokerProtectionAgentStopperTests: XCTestCase {
 
     func testEntitlementMonitorWithErrorResult_thenStopAgentIsNotCalled() {
         mockAuthenticationManager.isUserAuthenticatedValue = true
-        mockAuthenticationManager.entitlementStatusValue = .error(.noToken)
+        mockAuthenticationManager.entitlementStatusValue = .error(.network)
         mockDataManager.profileToReturn = fakeProfile
 
         let stopper = DefaultDataBrokerProtectionAgentStopper(dataManager: mockDataManager,

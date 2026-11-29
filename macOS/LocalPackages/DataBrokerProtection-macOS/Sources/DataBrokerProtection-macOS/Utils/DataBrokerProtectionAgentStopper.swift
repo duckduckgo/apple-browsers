@@ -25,11 +25,11 @@ import DataBrokerProtectionCore
 
 protocol DataBrokerProtectionAgentStopper {
     /// Validates that the user has profile data and is either an active freemium user or has a token with the PIR entitlement.
-    /// The agent is stopped when there is no profile, or when the token lacks the PIR entitlement. It keeps running when no token can be read.
+    /// The agent is stopped when there is no profile, or when the token lacks the PIR entitlement. With no token at all, the agent stops without deleting data; it keeps running when the token can't be read for another reason.
     func validateRunPrerequisitesAndStopAgentIfNecessary() async
 
     /// Monitors the entitlement package. If the token lacks the PIR entitlement, and the user is NOT an active freemium user, the agent will be stopped.
-    /// It keeps running when no token can be read.
+    /// With no token at all, it stops without deleting data; it keeps running when the token can't be read for another reason.
     /// This function ensures that the agent is stopped if the user's subscription has expired, even if the browser is not active. Regularly checking for entitlement is required since notifications are not posted to agents.
     func monitorEntitlementAndStopAgentIfEntitlementIsInvalidAndUserIsNotFreemium(interval: TimeInterval)
 }
@@ -64,7 +64,7 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
     /// Prerequisites are satisified if either:
     /// 1. The user is an active freemium user
     /// 2. The user has a subscription with valid entitlements
-    /// When no token can be read, the agent isn't stopped.
+    /// With no token at all, the agent stops without deleting data; when the token can't be read for another reason, it keeps running.
     public func validateRunPrerequisitesAndStopAgentIfNecessary() async {
 
         do {
@@ -131,6 +131,9 @@ struct DefaultDataBrokerProtectionAgentStopper: DataBrokerProtectionAgentStopper
             /// We don't want to disable the agent in case of an error while checking for entitlements.
             /// Since this is a destructive action, the only situation that should cause the data to be deleted and the agent to be removed is .success(false)
             pixelHandler.fire(.entitlementCheckError(reason: reason))
+            if reason == .noToken && featureFlagger.isEntitlementCheckErrorHandlingOn {
+                stopAgent()
+            }
         }
     }
 }

@@ -64,6 +64,9 @@ final class SyncLoginNotificationService {
             content.body = events.count == 1 ? UserText.syncLoginNotificationBody : UserText.syncLoginNotificationPluralBody
             content.categoryIdentifier = Self.categoryIdentifier
             content.userInfo = [Self.accountIDKey: notification.accountID]
+            if status == .authorized {
+                content.sound = .default
+            }
             // Await scheduling before DDGSync commits the poll. Delivery failure does not block the next poll.
             try await notificationCenter.add(UNNotificationRequest(identifier: notification.identifier, content: content, trigger: nil))
         } catch {

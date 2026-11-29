@@ -60,6 +60,10 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
     @MainActor
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let content = notification.request.content
+        if content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier, content.sound != nil {
+            return [.banner, .list, .sound]
+        }
         return [.banner, .list]
     }
 

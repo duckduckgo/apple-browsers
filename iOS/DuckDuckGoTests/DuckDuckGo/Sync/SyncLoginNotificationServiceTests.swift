@@ -96,6 +96,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         XCTAssertEqual(request.content.title, "Sync & Backup Activity")
         XCTAssertEqual(request.content.body, "A new device has been added to Sync & Backup.")
         XCTAssertEqual(request.content.userInfo[SyncLoginNotificationService.accountIDKey] as? String, "account")
+        XCTAssertNil(request.content.sound)
         XCTAssertNil(request.trigger)
     }
 
@@ -106,6 +107,8 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         }
         XCTAssertFalse(center.didRequestAuthorization)
         XCTAssertEqual(center.addedRequests.count, 2)
+        XCTAssertNotNil(center.addedRequests.first?.content.sound)
+        XCTAssertNil(center.addedRequests.last?.content.sound)
         XCTAssertTrue(center.addedRequests.allSatisfy { $0.content.body == "New devices have been added to Sync & Backup." })
     }
 

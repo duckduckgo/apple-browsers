@@ -59,7 +59,7 @@ final class SyncNotificationSettings: SyncNotificationSettingsProviding {
     }
 
     func requestAuthorization() async throws {
-        _ = try await notificationCenter.requestAuthorization(options: [.alert])
+        _ = try await notificationCenter.requestAuthorization(options: [.alert, .sound])
     }
 
     func openNotificationSettings() async {

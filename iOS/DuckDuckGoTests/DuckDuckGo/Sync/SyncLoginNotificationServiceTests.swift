@@ -142,7 +142,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         XCTAssertFalse(reopened.isEnabled)
         XCTAssertTrue(reopened.isPermissionCardDismissed)
         try await reopened.requestAuthorization()
-        XCTAssertEqual(center.requestedAuthorizationOptions, [.alert])
+        XCTAssertEqual(center.requestedAuthorizationOptions, [.alert, .sound])
         XCTAssertFalse(center.requestedAuthorizationOptions.contains(.provisional))
     }
 

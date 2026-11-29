@@ -1439,7 +1439,7 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "Why the check failed. no_token: no token and none could be restored from the backup, doesn't mean the user signed out. keychain_locked: keychain is locked. keychain_error: any other keychain read or decode error. network: refreshing the expired token failed for a network or server reason. profile_read: the saved PIR profile couldn't be read. unknown: anything else.",
+                "description": "Why the check failed. no_token: no token and none could be restored from the backup. Also fires on every sign-out, because the app checks the entitlement after the sign-out removes the token. keychain_locked: keychain is locked. keychain_error: any other keychain read or decode error. network: refreshing the expired token failed for a network or server reason. profile_read: the saved PIR profile couldn't be read. unknown: anything else.",
                 "enum": ["no_token", "keychain_locked", "keychain_error", "network", "profile_read", "unknown"]
             }
         ]

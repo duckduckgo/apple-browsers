@@ -78,7 +78,8 @@ final class DataBrokerProtectionSubscriptionEventHandler {
                 return
             }
             let hasEntitlements = payload.entitlements.contains(.dataBrokerProtection)
-            await entitlementsDidChange(hasEntitlements: hasEntitlements)
+            let userInitiated = userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] as? Bool ?? false
+            await entitlementsDidChange(hasEntitlements: hasEntitlements, userInitiated: userInitiated)
         }
     }
 
@@ -86,8 +87,9 @@ final class DataBrokerProtectionSubscriptionEventHandler {
     /// `entitlementStatus()` reports the current token lacks the PIR entitlement. When no token can be read, the data is kept and
     /// `entitlementCheckError` is fired.
     /// - Parameter hasEntitlements: Whether the new cached entitlements include PIR.
+    /// - Parameter userInitiated: Whether the change comes from the user signing out.
     @MainActor
-    func entitlementsDidChange(hasEntitlements: Bool) async {
+    func entitlementsDidChange(hasEntitlements: Bool, userInitiated: Bool = false) async {
         if hasEntitlements {
             pixelHandler.fire(.entitlementCheckValid)
             return
@@ -98,6 +100,9 @@ final class DataBrokerProtectionSubscriptionEventHandler {
             featureDisabler.disableAndDelete()
             return
         }
+
+        // The sign-out already deleted the data, and there's no token left to check.
+        guard !userInitiated else { return }
 
         switch await authenticationManager.entitlementStatus() {
         case .enabled:

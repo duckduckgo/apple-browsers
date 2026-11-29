@@ -18,6 +18,7 @@
 
 import Foundation
 @_spi(Testing) import Persistence
+import SubscriptionTestingUtilities
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -28,7 +29,7 @@ struct SearchOnboardingPathTests {
 
     let storage = MockContextualDialogStateStoring()
     let pathStorage = MockBlockedTrackerStoring()
-    let experiment = SpyOnboardingSubscriptionUpsellEnrolling()
+    let subscriptionManager = SubscriptionManagerMock.notUpsellEligible()
     let trackerProvider = MockTrackerMessageProvider()
     let progress: ContextualOnboardingProgress
     let sut: SearchOnboardingPath
@@ -37,8 +38,9 @@ struct SearchOnboardingPathTests {
         progress = ContextualOnboardingProgress(storage: storage, settings: InMemoryThrowingKeyValueStore().throwingKeyedStoring())
         sut = SearchOnboardingPath(progress: progress,
                                    storage: pathStorage,
-                                   subscriptionUpsellExperiment: experiment,
-                                   trackerMessageProvider: trackerProvider)
+                                   subscriptionManager: subscriptionManager,
+                                   trackerMessageProvider: trackerProvider,
+                                   aiChatMenuConfig: MockAIChatConfig())
     }
 
     @available(iOS 16, macOS 13, *)
@@ -46,30 +48,80 @@ struct SearchOnboardingPathTests {
     func choosingDoesNotMarkSeen() async {
         let tab = await Tab(content: .newtab)
 
-        #expect(sut.dialog(for: tab, privacyInfo: nil) == .next(.tryASearch))
+        #expect(sut.dialog(for: tab) == .next(.tryASearch))
         #expect(storage.contextualDialogsSeen.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Once High Five was seen, the ending decides before the tab's own rules", .timeLimit(.minutes(1)))
     func endingDecidesFirst() async {
-        experiment.cohortStub = .treatment
+        subscriptionManager.hasAppStoreProductsAvailable = true
         progress.markSeen(.highFive)
         let tab = await Tab(content: .newtab)
 
-        #expect(sut.dialog(for: tab, privacyInfo: nil) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: tab) == .next(.subscriptionUpsell))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Reaching High Five starts the ending, which enrolls once", .timeLimit(.minutes(1)))
+    @Test("Reaching High Five starts the ending", .timeLimit(.minutes(1)))
     func highFiveStartsTheEnding() async {
         progress.markSeen(.tryASearch)
         progress.markSeen(.defaultTrackers)
         progress.markSeen(.tryFireButton)
         let tab = await Tab(content: .newtab)
 
-        #expect(sut.dialog(for: tab, privacyInfo: nil) == .next(.highFive))
-        #expect(experiment.enrollCallCount == 1)
+        #expect(sut.dialog(for: tab) == .next(.highFive))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("After Try Duck.ai, the upsell waits for a page that isn't Duck.ai", .timeLimit(.minutes(1)))
+    func upsellWaitsForAPageThatIsNotDuckAI() async throws {
+        subscriptionManager.hasAppStoreProductsAvailable = true
+        progress.markSeen(.tryDuckAI)
+        let duckAITab = await Tab(content: .aiChat(try #require(URL(string: "https://duck.ai/chat"))))
+        let newTab = await Tab(content: .newtab)
+
+        #expect(sut.dialog(for: duckAITab) == .none)
+        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Skipping Fire moves to Try Duck.ai when Duck.ai is offered", .timeLimit(.minutes(1)))
+    func skippingFireMovesToTryDuckAI() {
+        let aiChatMenuConfig = MockAIChatConfig()
+        aiChatMenuConfig.shouldDisplayAnyAIChatFeature = true
+        let sut = SearchOnboardingPath(progress: progress,
+                                       storage: pathStorage,
+                                       subscriptionManager: subscriptionManager,
+                                       trackerMessageProvider: trackerProvider,
+                                       aiChatMenuConfig: aiChatMenuConfig,
+                                       aiChatPreferences: MockAIChatPreferencesStorage())
+
+        #expect(sut.gotItPressed(lastDialog: .tryFireButton) == .next(.tryDuckAI))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only people who kept Duck.ai in the address bar end with Try Duck.ai", .timeLimit(.minutes(1)),
+          arguments: [(true, true, ContextualDialogType.tryDuckAI),
+                      (false, true, .highFive),
+                      (true, false, .highFive)])
+    func duckAIEnding(keptDuckAIToggle: Bool, isDuckAIAvailable: Bool, expected: ContextualDialogType) async {
+        let aiChatMenuConfig = MockAIChatConfig()
+        aiChatMenuConfig.shouldDisplayAnyAIChatFeature = isDuckAIAvailable
+        let aiChatPreferences = MockAIChatPreferencesStorage()
+        aiChatPreferences.showSearchAndDuckAIToggle = keptDuckAIToggle
+        let sut = SearchOnboardingPath(progress: progress,
+                                       storage: pathStorage,
+                                       subscriptionManager: subscriptionManager,
+                                       trackerMessageProvider: trackerProvider,
+                                       aiChatMenuConfig: aiChatMenuConfig,
+                                       aiChatPreferences: aiChatPreferences)
+        progress.markSeen(.tryASearch)
+        progress.markSeen(.defaultTrackers)
+        progress.markSeen(.tryFireButton)
+        let tab = await Tab(content: .newtab)
+
+        #expect(sut.dialog(for: tab) == .next(expected))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -79,11 +131,23 @@ struct SearchOnboardingPathTests {
         trackerProvider.trackerType = .blockedTrackers(entityNames: ["Tracker1"])
         let tab = await Tab(content: .url(try #require(URL(string: "https://example.com")), credential: nil, source: .ui))
 
-        guard case .next(.trackers(_, shouldFollowUp: true)) = sut.dialog(for: tab, privacyInfo: nil) else {
+        guard case .next(.trackers(_, shouldFollowUp: true)) = sut.dialog(for: tab) else {
             Issue.record("Expected the trackers dialog with the Fire follow-up")
             return
         }
         #expect(pathStorage.blockedTrackerSeen)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("DuckDuckGo's redirect page for a bang search isn't treated as a site visit", .timeLimit(.minutes(1)))
+    func duckDuckGoRedirectIsNotASiteVisit() async throws {
+        progress.markSeen(.tryASearch)
+        trackerProvider.trackerType = .blockedTrackers(entityNames: ["Tracker1"])
+        let redirect = try #require(URL(string: "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fduckduckgo.com%2F%3Fq%3Dbaby%2520ducklings%26ia%3Dimages"))
+        let tab = await Tab(content: .url(redirect, credential: nil, source: .ui))
+
+        #expect(sut.dialog(for: tab) == .none)
+        #expect(!pathStorage.blockedTrackerSeen)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -120,13 +184,12 @@ struct SearchOnboardingPathTests {
           ])
     func gotIt(dialog: ContextualDialogType, expected: ContextualOnboardingDecision) {
         #expect(sut.gotItPressed(lastDialog: dialog) == expected)
-        #expect(experiment.enrollCallCount == (dialog == .tryFireButton ? 1 : 0))
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Got it on High Five and the upsell is handled by the ending", .timeLimit(.minutes(1)))
     func gotItOnEndingDialogs() {
-        experiment.cohortStub = .treatment
+        subscriptionManager.hasAppStoreProductsAvailable = true
 
         #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell))
         #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell) == .completed)
@@ -135,6 +198,6 @@ struct SearchOnboardingPathTests {
     @available(iOS 16, macOS 13, *)
     @Test("The search path never locks the UI", .timeLimit(.minutes(1)))
     func neverLocks() {
-        #expect(!sut.isUILocked)
+        #expect(sut.uiLock == .unlocked)
     }
 }

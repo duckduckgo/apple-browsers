@@ -662,9 +662,11 @@ final class KeyedStoringTests {
         storage.refreshInterval = 30.0
 
         // When - read from multiple threads concurrently
+        let suiteName = self.suiteName
         await withTaskGroup(of: Double?.self) { group in
             for _ in 0..<100 {
                 group.addTask {
+                    let storage: any KeyedStoring<AppSettingsKeys> = UserDefaults(suiteName: suiteName)!.keyedStoring()
                     return storage.refreshInterval
                 }
             }

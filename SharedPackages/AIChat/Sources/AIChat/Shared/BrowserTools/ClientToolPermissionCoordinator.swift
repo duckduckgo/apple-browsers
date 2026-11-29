@@ -44,26 +44,62 @@ public struct ClientToolPermissionPrompt: Equatable, Sendable {
     public let targetsOtherTab: Bool
     public var target: String?
     public var offersAlways = true
+    /// Set for a `requestAccess` prompt: the tools it asks for, in the order requested.
+    public var accessToolNames: [String]?
+    public var offersAllowForChat = false
 }
 
-/// Allow once · Always · Never, or the prompt closed without a choice. A prompt left unanswered until
+/// Allow once · Always · Don't Allow, or the prompt closed without a choice. A prompt left unanswered until
 /// the deadline is denied for that call, as Duck.ai asks again after `cancelled`.
 public enum ClientToolPermissionDecision: Equatable, Sendable {
     case allowOnce
+    /// Allows this tool without asking again in the same chat, until quit or Fire.
+    case allowForChat
+    /// Allows a `requestAccess` prompt's tools in the chat, except the ones the user took out.
+    case allowAccess(excluding: Set<String>)
     case always
     case never
+    /// Denies this call without remembering it.
+    case dontAllow
     case dismiss
 }
 
 @MainActor
 public protocol ClientToolPermissionCoordinating: AnyObject {
-    func authorize(callID: String, tool: any BrowserTool, targetsOtherTab: Bool, target: String?,
+    func authorize(callID: String, tool: any BrowserTool, targetsOtherTab: Bool, target: String?, chatID: String?, accessToolNames: [String]?,
                    prompter: (any ClientToolPermissionPrompting)?) async -> ClientToolPermissionAuthorization
+
+    /// The tool's state for a call in `chatID`: a `requestAccess` grant counts as allowed unless it was set to Never since.
+    func state(for tool: any BrowserTool, chatID: String?) -> BrowserToolPermissionState
+
+    /// How a tool stands for `requestAccess` without asking, or `nil` when the user has to be asked.
+    func accessLevel(for tool: any BrowserTool, chatID: String) -> BrowserToolAccessLevel?
+}
+
+/// A capability's entry in the `requestAccess` reply.
+public enum BrowserToolAccessLevel: String, Sendable {
+    /// Allowed without asking by default.
+    case `default`
+    /// Set to Always allow.
+    case always
+    /// Allowed in this chat, in this prompt or earlier.
+    case chat
+    /// Set to Never allow.
+    case never
+    /// Taken out of the prompt or not served. Nothing remembers it, so a later request asks again.
+    case notGranted
 }
 
 public enum ClientToolPermissionAuthorization {
-    case granted(performExecution: @MainActor (@escaping @MainActor () async -> BrowserToolResult) async -> BrowserToolResult?)
-    case refused(ClientToolError)
+    case granted(BrowserToolPermissionPath, performExecution: @MainActor (@escaping @MainActor () async -> BrowserToolResult) async -> BrowserToolResult?)
+    /// `answer` says how the prompt closed; nil when none was shown.
+    case refused(ClientToolError, BrowserToolPermissionPath, answer: BrowserToolPromptAnswer?)
+
+    public var permissionPath: BrowserToolPermissionPath {
+        switch self {
+        case .granted(let path, _), .refused(_, let path, _): path
+        }
+    }
 }
 
 @MainActor
@@ -85,17 +121,24 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
         let tool: any BrowserTool
         let targetsOtherTab: Bool
         let target: String?
+        let chatID: String?
+        let accessToolNames: [String]?
         weak var prompter: (any ClientToolPermissionPrompting)?
         let requiresPrompter: Bool
         let deadline: TimeInterval
         let cancellation: ClientToolCancellationSignal
         var state: State = .queued
+        var permissionPath = BrowserToolPermissionPath.beforePermission
+        /// Set while a prompt is shown, for `promptDidClose`.
+        var promptShownAt: TimeInterval?
+        var promptAnswer: BrowserToolPromptAnswer?
+        var promptNumberInChat: Int?
         var continuation: CheckedContinuation<ClientToolPermissionAuthorization, Never>?
         var executionContinuation: CheckedContinuation<BrowserToolResult?, Never>?
         var executionTask: Task<Void, Never>?
         var timeout: Task<Void, Never>?
 
-        init(requestID: String, callID: String, tool: any BrowserTool, targetsOtherTab: Bool, target: String?,
+        init(requestID: String, callID: String, tool: any BrowserTool, targetsOtherTab: Bool, target: String?, chatID: String?, accessToolNames: [String]?,
              prompter: (any ClientToolPermissionPrompting)?, deadline: TimeInterval,
              cancellation: ClientToolCancellationSignal, continuation: CheckedContinuation<ClientToolPermissionAuthorization, Never>) {
             self.requestID = requestID
@@ -103,6 +146,8 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
             self.tool = tool
             self.targetsOtherTab = targetsOtherTab
             self.target = target
+            self.chatID = chatID
+            self.accessToolNames = accessToolNames
             self.prompter = prompter
             requiresPrompter = prompter != nil
             self.deadline = deadline
@@ -124,6 +169,12 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
     private var queueKeysPendingProcessing: Set<String> = []
     private var isProcessingPermissionQueues = false
     private var isCancellingPrompter = false
+    /// Tools allowed per Duck.ai chat through `requestAccess`. Memory only: they end at quit or Fire.
+    private var chatGrants: [String: Set<String>] = [:]
+    /// Single-tool prompts shown per Duck.ai chat, for `promptNumberInChat`. Cleared with the grants.
+    private var promptCounts: [String: Int] = [:]
+
+    public var instrumentation: (any BrowserToolsInstrumentation)?
 
     public convenience init(permissions: BrowserToolPermissionStoring) {
         self.init(permissions: permissions,
@@ -148,15 +199,17 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
     /// Task cancellation marks the request immediately, then schedules MainActor cleanup
     /// to remove it and resume any pending wait as `.refused(.cancelled)`.
     public func authorize(callID: String, tool: any BrowserTool, targetsOtherTab: Bool = false, target: String? = nil,
+                          chatID: String? = nil, accessToolNames: [String]? = nil,
                           prompter: (any ClientToolPermissionPrompting)?) async -> ClientToolPermissionAuthorization {
         let cancellation = ClientToolCancellationSignal()
         let requestID = UUID().uuidString
         let deadline = now() + Self.permissionTimeout
         return await withTaskCancellationHandler {
-            guard !Task.isCancelled, !cancellation.isCancelled else { return .refused(.cancelled) }
+            guard !Task.isCancelled, !cancellation.isCancelled else { return .refused(.cancelled, .beforePermission, answer: nil) }
             return await withCheckedContinuation { continuation in
                 let entry = Entry(requestID: requestID, callID: callID, tool: tool, targetsOtherTab: targetsOtherTab, target: target,
-                                  prompter: prompter, deadline: deadline, cancellation: cancellation, continuation: continuation)
+                                  chatID: chatID, accessToolNames: accessToolNames, prompter: prompter,
+                                  deadline: deadline, cancellation: cancellation, continuation: continuation)
                 entries[requestID] = entry
                 queues[tool.name, default: []].append(requestID)
                 entry.timeout = Task { [weak self, sleepUntil] in
@@ -189,13 +242,31 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
             return
         }
         guard !entry.isCancelled else {
+            closePrompt(entry, answer: .withdrawn)
             finish(entry.requestID, error: .cancelled, withdrawingPrompt: false)
             return
         }
         guard now() < entry.deadline else {
+            closePrompt(entry, answer: .timeout)
             finish(entry.requestID, error: .denied, withdrawingPrompt: false)
             return
         }
+        // Nothing about `requestAccess` itself is stored: Always and Never answer only this prompt.
+        let decision: ClientToolPermissionDecision = switch (decision, entry.accessToolNames) {
+        case (.always, .some): .allowAccess(excluding: [])
+        case (.never, .some): .dontAllow
+        default: decision
+        }
+        let answer: BrowserToolPromptAnswer = switch decision {
+        // `allowAccess` is offered only by `requestAccess` prompts.
+        case .allowOnce, .allowAccess: .allowOnce
+        case .allowForChat: .allowForChat
+        case .always: .always
+        case .never: .never
+        case .dontAllow: .dontAllow
+        case .dismiss: .dismiss
+        }
+        closePrompt(entry, answer: answer)
         switch decision {
         case .always:
             if !entry.tool.asksEveryTime {
@@ -203,13 +274,47 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
             }
             grant(entry)
         case .allowOnce:
+            if let chatID = entry.chatID, let toolNames = entry.accessToolNames {
+                chatGrants[chatID, default: []].formUnion(toolNames)
+            }
+            grant(entry)
+        case .allowAccess(let excluded):
+            if let chatID = entry.chatID, let toolNames = entry.accessToolNames {
+                chatGrants[chatID, default: []].formUnion(toolNames.filter { !excluded.contains($0) })
+            }
+            grant(entry)
+        case .allowForChat:
+            if let chatID = entry.chatID {
+                chatGrants[chatID, default: []].insert(entry.tool.name)
+            }
             grant(entry)
         case .never:
             permissions.setState(.deny, forToolNamed: entry.tool.name)
             finish(entry.requestID, error: .denied, withdrawingPrompt: false)
+        case .dontAllow:
+            finish(entry.requestID, error: .denied, withdrawingPrompt: false)
         case .dismiss:
             finish(entry.requestID, error: .cancelled, withdrawingPrompt: false)
         }
+    }
+
+    public func state(for tool: any BrowserTool, chatID: String?) -> BrowserToolPermissionState {
+        let state = permissions.effectiveState(for: tool)
+        guard state == .ask, !tool.asksEveryTime, let chatID, chatGrants[chatID]?.contains(tool.name) == true else { return state }
+        return .allow
+    }
+
+    public func accessLevel(for tool: any BrowserTool, chatID: String) -> BrowserToolAccessLevel? {
+        switch permissions.effectiveState(for: tool) {
+        case .deny: .never
+        case .allow: tool.permissionMode == .ask && permissions.state(forToolNamed: tool.name) == .allow ? .always : .default
+        case .ask: chatGrants[chatID]?.contains(tool.name) == true ? .chat : nil
+        }
+    }
+
+    public func revokeChatGrants() {
+        chatGrants.removeAll()
+        promptCounts.removeAll()
     }
 
     public func cancelRequests(from prompter: any ClientToolPermissionPrompting) {
@@ -221,6 +326,22 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
         }
         isCancellingPrompter = false
         processPendingPermissionQueues()
+    }
+
+    public func cancelPendingRequests(from prompter: any ClientToolPermissionPrompting) {
+        let matching = entries.values.filter { entry in
+            guard entry.prompter === prompter else { return false }
+            if case .executing = entry.state { return false }
+            return true
+        }
+        let wasCancellingPrompter = isCancellingPrompter
+        isCancellingPrompter = true
+        defer {
+            isCancellingPrompter = wasCancellingPrompter
+            processPendingPermissionQueues()
+        }
+        matching.forEach { $0.cancellation.cancel() }
+        matching.forEach { finish($0.requestID, error: .cancelled) }
     }
 
     private func performExecution(requestID: String,
@@ -277,7 +398,7 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
         let continuation = entry.continuation
         entry.continuation = nil
         let requestID = entry.requestID
-        continuation?.resume(returning: .granted(performExecution: { [weak self] operation in
+        continuation?.resume(returning: .granted(entry.permissionPath, performExecution: { [weak self] operation in
             await self?.performExecution(requestID: requestID, operation: operation)
         }))
         processPendingPermissionQueues()
@@ -288,6 +409,7 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
         guard let entry = entries.removeValue(forKey: requestID) else { return }
         switch entry.state {
         case .awaitingDecision where withdrawingPrompt:
+            closePrompt(entry, answer: now() >= entry.deadline ? .timeout : .withdrawn)
             entry.prompter?.withdrawClientToolPermissionPrompt(requestID: requestID)
         case .granted, .executing:
             entry.prompter?.clientToolUseDidEnd(requestID: requestID, completed: false)
@@ -301,7 +423,7 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
         releaseQueue(entry)
         let continuation = entry.continuation
         entry.continuation = nil
-        continuation?.resume(returning: .refused(error))
+        continuation?.resume(returning: .refused(error, entry.permissionPath, answer: entry.promptAnswer))
         executionContinuation?.resume(returning: nil)
         processPendingPermissionQueues()
     }
@@ -338,10 +460,14 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
                 continue
             }
             guard case .queued = entry.state else { continue }
-            switch permissions.effectiveState(for: entry.tool) {
+            switch state(for: entry.tool, chatID: entry.chatID) {
             case .allow:
+                // `state(for:chatID:)` allows a tool that would ask only through a chat grant.
+                entry.permissionPath = permissions.effectiveState(for: entry.tool) == .ask ? .chat
+                    : entry.tool.permissionMode == .auto ? .auto : .always
                 grant(entry)
             case .deny:
+                entry.permissionPath = .never
                 finish(requestID, error: .denied)
             case .ask:
                 presentPrompt(for: entry)
@@ -355,12 +481,36 @@ public final class ClientToolPermissionCoordinator: ClientToolPermissionCoordina
             return
         }
         entry.state = .awaitingDecision
+        entry.permissionPath = .prompt
+        entry.promptShownAt = now()
+        if entry.accessToolNames == nil {
+            if let chatID = entry.chatID {
+                promptCounts[chatID, default: 0] += 1
+                entry.promptNumberInChat = promptCounts[chatID]
+            }
+        }
         let shown = prompter.presentClientToolPermissionPrompt(.init(requestID: entry.requestID, callID: entry.callID,
                                                                     toolName: entry.tool.name, targetsOtherTab: entry.targetsOtherTab,
-                                                                    target: entry.target, offersAlways: !entry.tool.asksEveryTime))
+                                                                    target: entry.target, offersAlways: !entry.tool.asksEveryTime,
+                                                                    accessToolNames: entry.accessToolNames,
+                                                                    offersAllowForChat: entry.chatID != nil && entry.accessToolNames == nil
+                                                                        && !entry.tool.asksEveryTime))
         if !shown, entries[entry.requestID] === entry, case .awaitingDecision = entry.state {
+            entry.permissionPath = .beforePermission
+            entry.promptShownAt = nil
+            if let chatID = entry.chatID, entry.promptNumberInChat != nil { promptCounts[chatID, default: 1] -= 1 }
             finish(entry.requestID, error: .cancelled, withdrawingPrompt: false)
         }
+    }
+
+    /// Records how a prompt closed, once, and reports it for a single-tool prompt.
+    private func closePrompt(_ entry: Entry, answer: BrowserToolPromptAnswer) {
+        guard let shownAt = entry.promptShownAt else { return }
+        entry.promptShownAt = nil
+        entry.promptAnswer = answer
+        guard entry.accessToolNames == nil else { return }
+        instrumentation?.promptDidClose(tool: entry.tool.name, answer: answer, promptNumberInChat: entry.promptNumberInChat,
+                                        timeToAnswer: now() - shownAt)
     }
 }
 

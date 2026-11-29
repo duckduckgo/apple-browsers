@@ -21,6 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Foundation
 import History
+import PixelKit
 import PrivacyConfig
 import WebKit
 
@@ -39,6 +40,7 @@ final class AIChatBrowserToolsService {
     private let pushers = NSHashTable<AnyObject>.weakObjects()
     private var lastClientToolsConfiguration: ClientToolsConfiguration?
     private var featureFlagChanges: AnyCancellable?
+    private var fireBurns: AnyCancellable?
 
     /// Whether browser tools are enabled by the parent feature flag.
     var isEnabled: Bool { configuration.isEnabled }
@@ -49,6 +51,7 @@ final class AIChatBrowserToolsService {
          historyCoordinator: HistoryCoordinating,
          bookmarkManager: BookmarkManager,
          permissionManager: PermissionManagerProtocol,
+         translatePages: TranslatePagesSetting = TranslatePagesSetting(),
          tools: [any BrowserTool]? = nil) {
         let tools = tools ?? Self.defaultTools(windowControllersManager: windowControllersManager,
                                                historyCoordinator: historyCoordinator,
@@ -58,21 +61,31 @@ final class AIChatBrowserToolsService {
         let catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
         let permissions = BrowserToolSitePermissions(permissionManager: permissionManager)
         let clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
+        let instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: PixelKit.shared)
+        clientToolPermissions.instrumentation = instrumentation
         self.configuration = configuration
         self.windowControllersManager = windowControllersManager
         self.catalog = catalog
         self.permissions = permissions
         self.clientToolPermissions = clientToolPermissions
-        self.permissionPrompts = BrowserToolPermissionPromptPresenter(windowControllersManager: windowControllersManager) { prompt, decision, prompter in
+        self.permissionPrompts = BrowserToolPermissionPromptPresenter(windowControllersManager: windowControllersManager, translatePages: translatePages) { prompt, decision, prompter in
             clientToolPermissions.respond(to: prompt, decision: decision, from: prompter)
         }
-        self.invoker = BrowserToolInvoker(catalog: catalog,
-                                          clientToolPermissions: clientToolPermissions)
-        self.lastClientToolsConfiguration = Self.clientToolsConfiguration(for: catalog)
+        let invoker = BrowserToolInvoker(catalog: catalog, clientToolPermissions: clientToolPermissions)
+        invoker.instrumentation = instrumentation
+        self.invoker = invoker
+        self.lastClientToolsConfiguration = catalog.clientToolsConfiguration
         self.featureFlagChanges = featureFlagger.updatesPublisher.sink { [weak self] in
             Task { @MainActor in
                 self?.pushClientToolsChangedIfNeeded()
             }
+        }
+    }
+
+    /// `requestAccess` grants last for a chat until quit; the Fire Button clears them too.
+    func revokeChatGrants(whenBurning burns: AnyPublisher<Fire.BurningData?, Never>) {
+        fireBurns = burns.compactMap { $0 }.sink { [weak self] _ in
+            Task { @MainActor in self?.clientToolPermissions.revokeChatGrants() }
         }
     }
 
@@ -99,15 +112,7 @@ final class AIChatBrowserToolsService {
 
     /// Advertised to Duck.ai in `getAIChatNativeConfigValues`. Nil when no tool is enabled.
     var clientToolsConfiguration: ClientToolsConfiguration? {
-        Self.clientToolsConfiguration(for: catalog)
-    }
-
-    private static func clientToolsConfiguration(for catalog: BrowserToolCatalog) -> ClientToolsConfiguration? {
-        let capabilities = catalog.enabledClientToolCapabilities
-        guard !capabilities.isEmpty,
-              let configuration = try? ClientToolsConfiguration(capabilities: capabilities),
-              ClientToolPayloadLimits.fits(configuration, within: ClientToolPayloadLimits.configBytes) else { return nil }
-        return configuration
+        catalog.clientToolsConfiguration
     }
 
     // MARK: - Pushes
@@ -172,6 +177,10 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
         featureFlagger.isFeatureOn(.aiChatBrowserTools)
     }
 
+    var isRequestAccessEnabled: Bool {
+        isEnabled && featureFlagger.isFeatureOn(.aiChatBrowserToolRequestAccess)
+    }
+
     func isToolEnabled(named name: String) -> Bool {
         guard isEnabled,
               let subfeature = AIChatBrowserToolsSubfeature(rawValue: name),
@@ -195,6 +204,7 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
         case .bookmarkTab: .aiChatBrowserToolBookmarkTab
         case .searchDownloads: .aiChatBrowserToolSearchDownloads
         case .searchBookmarks: .aiChatBrowserToolSearchBookmarks
+        case .requestAccess: nil // Not a tool: see `isRequestAccessEnabled`.
         }
     }
 }

@@ -172,7 +172,7 @@ final class MainWindowController: NSWindowController {
 
         selectedTab.startOnboarding()
         // Lock immediately to avoid flicker while the onboarding script loads.
-        userInteraction(prevented: true)
+        windowControllersManager?.setUserInteractionLock(.locked())
     }
 
     private func subscribeToResolutionChange() {
@@ -312,18 +312,17 @@ final class MainWindowController: NSWindowController {
             }
     }
 
-    func userInteraction(prevented: Bool, forBurning: Bool = false) {
-        mainViewController.userInteraction(prevented: prevented)
+    func userInteraction(lock: UserInteractionLock) {
+        mainViewController.userInteraction(lock: lock)
 
-        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !prevented }
+        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !lock.isLocked }
+    }
 
-        guard forBurning else { return }
-        if prevented {
-            window?.styleMask.remove(.closable)
-            mainViewController.view.makeMeFirstResponder()
-        } else {
-            window?.styleMask.update(with: .closable)
-            mainViewController.adjustFirstResponder()
+    /// Replaces the window's tabs even while it's locked, then locks the new tab too.
+    func replaceTabs(with tab: Tab) {
+        mainViewController.tabCollectionViewModel.removeAllTabs(andAppend: tab, forceChange: true)
+        if let lock = windowControllersManager?.userInteractionLock {
+            userInteraction(lock: lock)
         }
     }
 

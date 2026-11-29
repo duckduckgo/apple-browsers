@@ -108,6 +108,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220715153853051
     case fireSheetSettingsButton
 
+    /// https://app.asana.com/1/137249556945/task/1220970255812976
+    case fireConfirmationTabCount
+
     /// https://app.asana.com/1/137249556945/project/392891325557410/task/1212828713075939?focus=true
     case omniBarLongPressMenu
 

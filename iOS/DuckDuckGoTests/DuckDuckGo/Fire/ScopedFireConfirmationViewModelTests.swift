@@ -237,6 +237,102 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
     
+    // MARK: - Tab Count Tests
+
+    func testWhenTabCountFlagOffThenTabCountIsHidden() {
+        let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: defaultContext(deleteAllTabCount: 7))
+
+        XCTAssertNil(sut.tabCountText)
+    }
+
+    func testWhenTabCountFlagOnThenTabCountShowsHowManyTabsDeleteAllCloses() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+
+        let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: defaultContext(deleteAllTabCount: 7))
+
+        XCTAssertEqual(sut.tabCountText, "Close all 7 tabs")
+        XCTAssertEqual(sut.tabCountText, UserText.fireConfirmationTabsSubtitle(withCount: 7))
+    }
+
+    func testWhenTabCountFlagOnAndOneTabThenTabCountIsSingular() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+
+        let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: defaultContext(deleteAllTabCount: 1), isSingleTab: true)
+
+        XCTAssertEqual(sut.tabCountText, "Close 1 tab")
+    }
+
+    func testWhenTabCountFlagOnAndNoTabsThenTabCountIsHidden() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+
+        let sut = makeSUT(tabViewModel: nil, source: .settings, fireContext: defaultContext(deleteAllTabCount: 0))
+
+        XCTAssertNil(sut.tabCountText)
+    }
+
+    func testWhenTabCountFlagOnInFireModeThenTabCountShows() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+
+        let sut = makeSUT(tabViewModel: nil, source: .tabSwitcher, fireContext: defaultContext(deleteAllTabCount: 2), browsingMode: .fire)
+
+        XCTAssertEqual(sut.tabCountText, "Close all 2 tabs")
+    }
+
+    func testWhenTabCountFlagOnThenExistingSubtitleStillShows() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+        mockDownloadManager.downloadList = [createRunningDownload()]
+
+        let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: defaultContext(deleteAllTabCount: 4))
+
+        XCTAssertEqual(sut.tabCountText, "Close all 4 tabs")
+        XCTAssertEqual(sut.subtitle, UserText.scopedFireConfirmationDownloadsWarning)
+    }
+
+    func testWhenTabCountFlagOnAndFireOnboardingDialogShowingThenTabCountIsHidden() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+        let daxDialogsManager = MockDaxDialogsManager()
+        daxDialogsManager.isShowingFireDialog = true
+
+        let sut = makeSUT(tabViewModel: createTabViewModel(),
+                          fireContext: .default(daxDialogsManager: daxDialogsManager, deleteAllTabCount: 4))
+
+        XCTAssertNil(sut.tabCountText)
+    }
+
+    func testWhenTabCountFlagOnAndSingleChatConfirmationThenTabCountIsHidden() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
+
+        let sut = makeSUT(tabViewModel: createAITabViewModel(), fireContext: defaultContext(deleteAllTabCount: 4))
+
+        XCTAssertNil(sut.tabCountText)
+    }
+
+    func testWhenTabCountFlagOnThenNonDefaultSheetsHaveNoTabCount() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireConfirmationTabCount]
+        let contexts: [ScopedFireConfirmationViewModel.FireContext] = [
+            .singleTab,
+            .duckAIOnboarding,
+            .contextualChat(onDelete: {}),
+            .deleteChats(count: 3, onDelete: {}),
+            .custom(title: "History", subtitle: "", action: "Delete")
+        ]
+
+        for context in contexts {
+            let sut = makeSUT(tabViewModel: createTabViewModel(), fireContext: context)
+            XCTAssertNil(sut.tabCountText, "\(context)")
+        }
+    }
+
+    func testDeleteAllTabCountIsFireTabsInFireModeAndAllTabsOtherwise() {
+        let tabManager = MockTabManager()
+        tabManager.allTabsModel = TabsModel(tabs: (0..<5).map { _ in Tab() }, desktop: false)
+        tabManager.tabsModelForModeReturnValue = TabsModel(tabs: (0..<2).map { _ in Tab() }, desktop: false, mode: .fire)
+
+        XCTAssertEqual(tabManager.deleteAllTabCount(in: .normal), 5)
+        XCTAssertEqual(tabManager.deleteAllTabCount(in: .fire), 2)
+    }
+
     // MARK: - subtitle Tests - Ongoing Downloads
     
     func testWhenOngoingDownloadsExistThenSubtitleIsDownloadsWarning() {
@@ -344,7 +440,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         let tabViewModel = createTabViewModel()
         
         // When
-        let sut = makeSUT(tabViewModel: tabViewModel, fireContext: .default(daxDialogsManager: mockDaxDialogsManager))
+        let sut = makeSUT(tabViewModel: tabViewModel, fireContext: .default(daxDialogsManager: mockDaxDialogsManager, deleteAllTabCount: 3))
         
         // Then - subtitle is nil even though it would normally show sign out warning
         XCTAssertNil(sut.subtitle)
@@ -806,7 +902,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         daxDialogsManager.isShowingFireDialog = true
 
         let sut = makeSUT(tabViewModel: createTabViewModel(),
-                          fireContext: .default(daxDialogsManager: daxDialogsManager),
+                          fireContext: .default(daxDialogsManager: daxDialogsManager, deleteAllTabCount: 3),
                           onOpenSettings: { })
 
         XCTAssertNil(sut.onOpenSettings)
@@ -831,7 +927,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     private func makeSUT(tabViewModel: TabViewModel?,
                          source: FireRequest.Source = .browsing,
-                         fireContext: ScopedFireConfirmationViewModel.FireContext = .default(daxDialogsManager: MockDaxDialogsManager()),
+                         fireContext: ScopedFireConfirmationViewModel.FireContext = .default(daxDialogsManager: MockDaxDialogsManager(), deleteAllTabCount: 3),
                          isSingleTab: Bool = false,
                          browsingMode: BrowsingMode = .normal,
                          onConfirm: @escaping (FireRequest) -> Void = { _ in },
@@ -853,6 +949,10 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                                                onOpenSettings: onOpenSettings)
     }
     
+    private func defaultContext(deleteAllTabCount: Int) -> ScopedFireConfirmationViewModel.FireContext {
+        .default(daxDialogsManager: MockDaxDialogsManager(), deleteAllTabCount: deleteAllTabCount)
+    }
+
     private func createTabViewModel() -> TabViewModel {
         let tab = Tab()
         return TabViewModel(tab: tab, historyManager: mockHistoryManager)

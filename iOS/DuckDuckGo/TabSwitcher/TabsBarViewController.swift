@@ -386,7 +386,8 @@ class TabsBarViewController: UIViewController {
                 attachPopoverTo: fireButton,
                 tabViewModel: tabManager.viewModelForCurrentTab(),
                 pixelSource: .browsing,
-                fireContext: .default(daxDialogsManager: daxDialogsManager),
+                fireContext: .default(daxDialogsManager: daxDialogsManager,
+                                      deleteAllTabCount: tabManager.deleteAllTabCount(in: tabManager.currentBrowsingMode)),
                 isSingleTab: tabManager.currentTabsModel.count == 1,
                 browsingMode: tabManager.currentBrowsingMode,
                 onConfirm: { [weak self] fireRequest in

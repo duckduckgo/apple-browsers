@@ -126,7 +126,8 @@ extension TabSwitcherViewController {
                 prefersSheet: prefersSheet,
                 tabViewModel: nil,
                 pixelSource: .tabSwitcher,
-                fireContext: .default(daxDialogsManager: daxDialogsManager),
+                fireContext: .default(daxDialogsManager: daxDialogsManager,
+                                      deleteAllTabCount: tabManager.deleteAllTabCount(in: selectedBrowsingMode)),
                 browsingMode: selectedBrowsingMode,
                 onConfirm: { [weak self] fireRequest in
                     self?.forgetAll(fireRequest)

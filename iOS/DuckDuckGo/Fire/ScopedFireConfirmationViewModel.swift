@@ -40,7 +40,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
     enum FireContext {
         /// Standard fire confirmation with "Delete All" and optional "Delete This Tab/Chat" buttons.
-        case `default`(daxDialogsManager: DaxDialogsManaging)
+        /// `deleteAllTabCount` is how many tabs "Delete All" closes for this sheet's browsing mode.
+        case `default`(daxDialogsManager: DaxDialogsManaging, deleteAllTabCount: Int)
         /// Contextual AI chat deletion with a single "Delete Chat" button.
         case contextualChat(onDelete: () -> Void)
         /// Duck.ai fire onboarding: single "Delete Chat" button scoped to the AI tab.
@@ -71,6 +72,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
     /// The subtitle text to display. Computed once during initialization.
     @Published private(set) var subtitle: String?
+    /// How many tabs "Delete All" closes, e.g. "Close all 7 tabs"; `nil` hides the line.
+    let tabCountText: String?
 
     let headerTitle: String
     let showAnimation: Bool
@@ -146,6 +149,9 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         } else {
             self.buttons = buttons
         }
+        self.tabCountText = Self.computeTabCountText(fireContext: fireContext,
+                                                     isSingleChatConfirmation: isSingleChatConfirmation,
+                                                     isEnabled: featureFlagger.isFeatureOn(.fireConfirmationTabCount))
         self.subtitle = Self.computeSubtitle(fireContext: fireContext,
                                              tabViewModel: tabViewModel,
                                              browsingMode: browsingMode,
@@ -167,7 +173,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     private static func settingsPixelSource(fireContext: FireContext, source: FireRequest.Source) -> String? {
         switch fireContext {
         // Leaving onboarding for Settings would skip both onboarding outcome pixels.
-        case .default(let daxDialogsManager) where daxDialogsManager.isShowingFireDialog: return nil
+        case .default(let daxDialogsManager, _) where daxDialogsManager.isShowingFireDialog: return nil
         case .default: return source.rawValue
         case .deleteChats: return "chatHistory"
         case .contextualChat: return "contextualChat"
@@ -375,6 +381,20 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Tab Count
+
+    /// Shown only on the default sheet when it offers "Delete All" and there are tabs to close; hidden during the fire onboarding dialog.
+    private static func computeTabCountText(fireContext: FireContext,
+                                            isSingleChatConfirmation: Bool,
+                                            isEnabled: Bool) -> String? {
+        guard isEnabled,
+              !isSingleChatConfirmation,
+              case .default(let daxDialogsManager, let deleteAllTabCount) = fireContext,
+              !daxDialogsManager.isShowingFireDialog,
+              deleteAllTabCount > 0 else { return nil }
+        return UserText.fireConfirmationTabsSubtitle(withCount: deleteAllTabCount)
+    }
+
     // MARK: - Subtitle
 
     /// Computes the subtitle text for the confirmation dialog.
@@ -398,7 +418,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         switch fireContext {
         case .duckAIOnboarding, .contextualChat, .singleTab:
             return nil
-        case .default(let daxDialogsManager) where daxDialogsManager.isShowingFireDialog:
+        case .default(let daxDialogsManager, _) where daxDialogsManager.isShowingFireDialog:
             // Skip all subtitles if in onboarding
             return nil
         case .custom(_, let subtitle, _):

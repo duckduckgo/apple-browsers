@@ -135,6 +135,14 @@ struct ScopedFireConfirmationView: View {
                     .foregroundColor(Color(designSystemColor: .textPrimary))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if let tabCountText = viewModel.tabCountText {
+                    Text(tabCountText)
+                        .daxSubheadSemibold()
+                        .foregroundColor(Color(designSystemColor: .textPrimary))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("Fire.Confirmation.TabCount")
+                }
                 if let subtitle = viewModel.subtitle {
                     Text(subtitle)
                         .daxSubheadRegular()

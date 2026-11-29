@@ -96,6 +96,13 @@ protocol TrackerAnimationSuppressing {
     @MainActor func applyTrackerAnimationSuppressionBasedOnLaunchSource()
 }
 
+extension TabManaging {
+    /// How many tabs the Fire Button's "Delete All" closes in `browsingMode`: Fire tabs only in Fire mode, every tab otherwise.
+    func deleteAllTabCount(in browsingMode: BrowsingMode) -> Int {
+        browsingMode == .fire ? tabsModel(for: .fire).count : allTabsModel.count
+    }
+}
+
 class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     private let tabsModelProvider: TabsModelProviding

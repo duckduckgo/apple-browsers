@@ -98,7 +98,8 @@ class SettingsHostingController: UIHostingController<AnyView> {
             sourceRect: sourceRect,
             tabViewModel: nil,
             pixelSource: .settings,
-            fireContext: .default(daxDialogsManager: viewProvider.daxDialogsManager),
+            fireContext: .default(daxDialogsManager: viewProvider.daxDialogsManager,
+                                  deleteAllTabCount: viewProvider.tabManager.deleteAllTabCount(in: .normal)),
             browsingMode: .normal, // Fire button in settings should always burn everything, so we pass .normal regardless of the current mode.
             onConfirm: onConfirm,
             onCancel: onCancel

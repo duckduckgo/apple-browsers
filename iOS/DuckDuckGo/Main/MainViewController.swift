@@ -10097,7 +10097,7 @@ extension MainViewController: UIDropInteractionDelegate {
         
         if session.canLoadObjects(ofClass: URL.self) {
             _ = session.loadObjects(ofClass: URL.self) { urls in
-                // Filter out dropped content with a script scheme (javascript:, data:, vbscript:) before loading it
+                // Filter out dropped content with a script scheme, such as javascript:, before loading it
                 urls.filter(DroppedContentPolicy.allows).forEach { self.loadDroppedURLInNewTab($0) }
             }
             

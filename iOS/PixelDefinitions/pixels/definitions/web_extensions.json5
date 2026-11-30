@@ -225,48 +225,6 @@
         ],
         "parameters": ["appVersion", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
-    "search-token_web_extension_installed": {
-        "description": "The search token web extension was installed.",
-        "owners": ["hassaanelgarem"],
-        "triggers": ["other"],
-        "suffixes": [
-            ["daily", "platform", "form_factor"],
-            ["platform", "form_factor"]
-        ],
-        "parameters": ["appVersion"]
-    },
-    "search-token_web_extension_upgraded": {
-        "description": "The search token web extension was upgraded to a new version.",
-        "owners": ["hassaanelgarem"],
-        "triggers": ["other"],
-        "suffixes": [
-            ["daily", "platform", "form_factor"],
-            ["platform", "form_factor"]
-        ],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "from_version",
-                "type": "string",
-                "description": "The previous version of the search token extension before upgrade"
-            },
-            {
-                "key": "to_version",
-                "type": "string",
-                "description": "The new version of the search token extension after upgrade"
-            }
-        ]
-    },
-    "search-token_web_extension_install_error": {
-        "description": "The search token web extension failed to install.",
-        "owners": ["hassaanelgarem"],
-        "triggers": ["exception"],
-        "suffixes": [
-            ["daily", "platform", "form_factor"],
-            ["platform", "form_factor"]
-        ],
-        "parameters": ["appVersion", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
-    },
     "m_web_extension_ad_blocking_settings_open": {
         "description": "Fires when the user opens the YouTube Ad Blocking settings screen.",
         "owners": ["miasma13"],
@@ -528,16 +486,6 @@
         ],
         "parameters": ["appVersion"]
     },
-    "search-token_web_extension_not_loaded": {
-        "description": "The search token web extension was expected to be loaded but was not.",
-        "owners": ["hassaanelgarem"],
-        "triggers": ["exception"],
-        "suffixes": [
-            ["daily", "platform", "form_factor"],
-            ["platform", "form_factor"]
-        ],
-        "parameters": ["appVersion"]
-    },
     "web_extension_ad_blocking_scriptlets_not_fetched": {
         "description": "Fires when the ad-blocking extension is expected but its scriptlets have not been fetched.",
         "owners": ["miasma13"],
@@ -554,5 +502,33 @@
                 "description": "Whether the ad-blocking extension itself was loaded (true) or also missing (false)."
             }
         ]
+    },
+    "web_extension_cpm_breakage": {
+        "description": "A tab stayed silent: after an http(s) page committed with the extension loaded, the extension sent no dashboard refresh from that tab for 30 seconds of app time (the app being suspended does not count). A refresh that arrives later still counts as an answer, so slow answers are not reported; a refresh saying the extension cannot answer (no configuration or settings) does not count as one, but its tab is reported as one and never counts towards many or the persistent pixel, because the extension is running. Evaluated when a tab event or an extension refresh arrives, so a tab left idle until the app exits is not reported. Pages that cannot run the extension (browser error pages, history restores from cache, restored sessions, non-HTML documents such as PDFs and images, Duck Player videos, non-http(s) pages) are not measured. Uses dailyAndCount: the first report of the day sends daily and count requests, later ones send count only. Daily estimates affected installations per day; count measures silent tabs. No URL, tab or document identifier is sent.",
+        "owners": ["mallexxx"],
+        "triggers": ["feature_lifecycle", "exception"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "last_stage",
+                "type": "string",
+                "enum": ["none", "background_received", "config_read", "settings_checked", "site_checked", "response_sent"],
+                "description": "Optional: present only while the cpmInitProgress subfeature is on. Furthest init step the extension reported for the silent tab's page: the background received init, read its configuration, read the user setting, checked the site, or answered the page's init (response_sent). None means no step was reported or attributable to the tab. Marks travel over the same native channel that can fail, so none cannot distinguish a lost report from an init that never started. A mark is never counted as an answer. Temporary: removed when the investigation of failures after the background wakes is closed."
+            },
+            {
+                "key": "tabs",
+                "type": "string",
+                "enum": ["one", "many"],
+                "description": "Whether this was the only tab silent since the extension last answered (one), or another tab was silent too, before or in the same check (many)."
+            }
+        ],
+        "suffixes": ["daily_count", "platform", "form_factor"]
+    },
+    "web_extension_cpm_breakage_persistent": {
+        "description": "A second tab stayed silent (see web_extension_cpm_breakage) with no answering dashboard refresh from the extension in any tab since the first silent tab was reported. Sent once per such series; a tab whose page got a refresh saying the extension cannot answer does not count towards it; any answering refresh or an embedded extension reload ends the series, and a relaunch resets it. Uses dailyAndCount: the first report of the day sends daily and count requests, later ones send count only. Daily estimates installations with persistent breakage per day, the success metric; count measures series. No parameters beyond the standard ones; no URL, tab or document identifier is sent.",
+        "owners": ["mallexxx"],
+        "triggers": ["feature_lifecycle", "exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
     }
 }

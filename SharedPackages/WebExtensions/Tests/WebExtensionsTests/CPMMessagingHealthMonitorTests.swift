@@ -16,7 +16,6 @@
 //  limitations under the License.
 //
 
-import WebKit
 import XCTest
 
 @testable import WebExtensions
@@ -25,1330 +24,733 @@ import XCTest
 @MainActor
 final class CPMMessagingHealthMonitorTests: XCTestCase {
 
-    func testFirstFailureReportsInitializationReasonWithoutStartingStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    private var date = Date(timeIntervalSince1970: 1_000_000)
+    private let pixels = CapturingWebExtensionPixelFiring()
+    private lazy var monitor = CPMMessagingHealthMonitor(pixelFiring: pixels,
+                                                         isUnmeasuredPage: { $0.path.hasPrefix("/unmeasured") },
+                                                         silenceWindow: 30,
+                                                         now: { [unowned self] in self.date })
 
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .sessionRestoration)
-        let didBecomeStuck = monitor.reportFailure(measurement)
+    // MARK: - Silence
 
-        XCTAssertFalse(didBecomeStuck)
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_session_restoration"])
+    func testPageThatHeardNothingIsReportedOnTheFirstEventAfterTheWindow() {
+        commit("a")
+        advance(29)
+        monitor.handle(.interruptionEnded)
+        XCTAssertTrue(pixels.breakages.isEmpty)
+
+        advance(1)
+        monitor.handle(.interruptionEnded)
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testFirstHangAfterInitializationFailureInvokesConfirmedHangHandler() {
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: CapturingWebExtensionPixelFiring())
-        var confirmedHangCount = 0
-        monitor.onConfirmedHang = { confirmedHangCount += 1 }
+    func testSilentPageIsReportedOnce() {
+        commit("a")
+        advance(60)
+        monitor.handle(.interruptionEnded)
+        advance(60)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other))
-        XCTAssertTrue(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other))
-
-        XCTAssertEqual(confirmedHangCount, 1)
+        XCTAssertEqual(pixels.breakages.count, 1)
     }
 
-    func testGraveyardTreatmentAttributionFollowsTheFailureEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let provider = StubDiagnosticsProvider()
-        provider.nextTreatmentState = true
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        monitor.diagnosticsProvider = provider
+    func testSlowAnswerIsNotReported() {
+        commit("a", path: "a")
+        advance(300)
+        monitor.handle(.dashboardResponse(url: url("a")))
 
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other))
-        XCTAssertTrue(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other))
-
-        XCTAssertEqual(pixelFiring.diagnostics.compactMap { $0 }.first?.pixelParameters[
-            CPMMessagingDiagnostics.ParameterName.backgroundGraveyardTreatmentEnabled
-        ], "true")
-        XCTAssertEqual(pixelFiring.diagnostics.compactMap { $0 }.last?.pixelParameters[
-            CPMMessagingDiagnostics.ParameterName.backgroundGraveyardTreatmentEnabled
-        ], "true")
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testHealthyTerminationResultDoesNotTagAnUnrelatedEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let provider = StubDiagnosticsProvider()
-        provider.nextTreatmentState = true
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        monitor.diagnosticsProvider = provider
+    func testMessageLongBeforeTheCommitDoesNotAnswerIt() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(10)
+        commit("a", path: "b")
+        advance(30)
+        monitor.handle(.interruptionEnded)
 
-        monitor.reportSuccess(monitor.beginMeasurement(tabIdentifier: "healthy", navigationKind: .other))
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other))
-        XCTAssertTrue(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other))
-
-        XCTAssertNil(pixelFiring.diagnostics.compactMap { $0 }.last?.pixelParameters[
-            CPMMessagingDiagnostics.ParameterName.backgroundGraveyardTreatmentEnabled
-        ])
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testRepeatedSessionRestorationFailuresDoNotStartStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testNavigationAfterTheWindowReportsTheReplacedPage() {
+        commit("a", path: "a")
+        advance(31)
+        commit("a", path: "b")
 
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .sessionRestoration))
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .sessionRestoration))
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-3", navigationKind: .sessionRestoration))
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_session_restoration",
-            "initialization_failed_session_restoration",
-            "initialization_failed_session_restoration"
-        ])
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testRegularFailureAfterSessionRestorationFailureReportsStuckWithRestorationReason() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testNavigationBeforeTheWindowReportsNothing() {
+        commit("a", path: "a")
+        advance(29)
+        commit("a", path: "b")
+        advance(29)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .sessionRestoration))
-        XCTAssertTrue(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other))
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_session_restoration",
-            "initialization_failed_other",
-            "stuck_session_restoration"
-        ])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testRestorationSuccessClearsPendingRestorationFailure() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testClosingTheTabAfterTheWindowReportsItAndBeforeItDoesNot() {
+        commit("late")
+        advance(31)
+        monitor.handle(.tabClosed(tabIdentifier: "late"))
+        XCTAssertEqual(pixels.breakages.count, 1)
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .sessionRestoration)
-        let successfulRestoration = monitor.beginMeasurement(tabIdentifier: "tab-2", navigationKind: .sessionRestoration)
-        monitor.reportSuccess(successfulRestoration)
-
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-3", navigationKind: .other))
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_session_restoration",
-            "initialization_failed_other"
-        ])
+        commit("early", path: "b")
+        advance(5)
+        monitor.handle(.tabClosed(tabIdentifier: "early"))
+        advance(100)
+        monitor.handle(.interruptionEnded)
+        XCTAssertEqual(pixels.breakages.count, 1)
     }
 
-    func testSuccessOnFailedTabReportsRecoveryBeforeStuckState() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testProcessTerminationIsNotReported() {
+        commit("a")
+        monitor.handle(.webContentProcessTerminated(tabIdentifier: "a"))
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportFailure(measurement)
-        monitor.reportSuccess(measurement)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_without_reload"])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testSuccessOnUnfailedTabResetsFailureSequenceWithoutReportingRecovery() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    // MARK: - Pages that are not measured
 
-        let failedMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportFailure(failedMeasurement)
-        let healthyMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-2", navigationKind: .other)
-        monitor.reportSuccess(healthyMeasurement)
-        let didBecomeStuck = beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
+    func testPagesThatCannotRunTheExtensionAreNotMeasured() {
+        let kinds: [CPMNavigationKind] = [.errorPage, .backForward, .sessionRestoration]
+        for kind in kinds {
+            commit("a", path: "a", kind: kind)
+        }
+        monitor.handle(.navigationCommitted(tabIdentifier: "a", url: URL(string: "duck://newtab")!, navigationKind: .other, extensionIsLoaded: true))
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertFalse(didBecomeStuck)
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "initialization_failed_other"])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testSuccessOnAnyTabClosesStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testIneligibleCommitEndsTheWaitForThePageBefore() {
+        commit("a", path: "a")
+        advance(10)
+        commit("a", path: "b", kind: .errorPage)
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .tabCrash)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-        let healthyMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-3", navigationKind: .other)
-        monitor.reportSuccess(healthyMeasurement)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_tab_crash",
-            "initialization_failed_other",
-            "stuck_tab_crash",
-            "recovered_without_reload"
-        ])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testSuccessAfterEmbeddedExtensionReloadReportsRecoveryForFailedTab() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testWaitsEndWhenTheEmbeddedExtensionIsRemoved() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        advance(10)
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        let recoveredMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportSuccess(recoveredMeasurement)
+        monitor.handle(.embeddedExtensionRemoved)
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_after_reload"])
+        XCTAssertTrue(pixels.breakages.isEmpty, "an uninstalled or upgraded extension is gone, not broken")
     }
 
-    func testSuccessAfterEmbeddedExtensionReloadClosesStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testNonHTMLDocumentIsNotMeasured() {
+        commit("a", path: "file.pdf", kind: .nonHTMLDocument)
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        let recoveredMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-3", navigationKind: .other)
-        monitor.reportSuccess(recoveredMeasurement)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_other",
-            "stuck_other",
-            "recovered_after_reload"
-        ])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testFailureAfterReloadIsReportedOncePerEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testPageTheAppSaysIsUnmeasuredIsNotMeasured() {
+        commit("a", path: "unmeasured/video")
+        commit("b", path: "page")
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .scriptletUpdate))
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other",
-            "initialization_failed_other"
-        ])
+        XCTAssertEqual(pixels.breakages, [.one], "only b is measured")
     }
 
-    func testLifecycleReloadFailureDoesNotReportCPMReloadFailure() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.reloadFailed(identifier: "embedded", type: .embedded, trigger: .explicit))
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
+    func testOnlyAnOrdinaryNavigationBecomesANonHTMLDocument() {
+        XCTAssertEqual(CPMNavigationKind.other.resolved(forMimeType: "application/pdf"), .nonHTMLDocument)
+        XCTAssertEqual(CPMNavigationKind.other.resolved(forMimeType: "text/html"), .other)
+        XCTAssertEqual(CPMNavigationKind.other.resolved(forMimeType: nil), .other)
+        for kind in [CPMNavigationKind.sessionRestoration, .backForward, .errorPage, .nonHTMLDocument] {
+            XCTAssertEqual(kind.resolved(forMimeType: "application/pdf"), kind)
+            XCTAssertEqual(kind.resolved(forMimeType: "text/html"), kind)
+        }
     }
 
-    func testOtherExtensionLifecycleEventsDoNotAffectCPMEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportFailure(measurement)
-        monitor.handle(.reloaded(identifier: "dark-reader", type: .darkReader, trigger: .explicit))
-        monitor.reportSuccess(measurement)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_without_reload"])
+    func testOnlyHTMLResponsesAreHTMLDocuments() {
+        XCTAssertTrue(CPMNavigationKind.isHTMLDocument(mimeType: "text/html"))
+        XCTAssertTrue(CPMNavigationKind.isHTMLDocument(mimeType: "TEXT/HTML"))
+        XCTAssertTrue(CPMNavigationKind.isHTMLDocument(mimeType: "application/xhtml+xml"))
+        XCTAssertTrue(CPMNavigationKind.isHTMLDocument(mimeType: nil), "an unknown type is measured")
+        XCTAssertTrue(CPMNavigationKind.isHTMLDocument(mimeType: ""))
+        XCTAssertFalse(CPMNavigationKind.isHTMLDocument(mimeType: "application/pdf"))
+        XCTAssertFalse(CPMNavigationKind.isHTMLDocument(mimeType: "image/png"))
+        XCTAssertFalse(CPMNavigationKind.isHTMLDocument(mimeType: "video/mp4"))
+        XCTAssertFalse(CPMNavigationKind.isHTMLDocument(mimeType: "text/plain"))
+        XCTAssertFalse(CPMNavigationKind.isHTMLDocument(mimeType: "application/json"))
     }
 
-    func testNavigationStartedBeforeReloadDoesNotConsumePostReloadMeasurement() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testPageCommittedWithoutTheExtensionLoadedIsNotMeasured() {
+        monitor.handle(.navigationCommitted(tabIdentifier: "a", url: url("a"), navigationKind: .other, extensionIsLoaded: false))
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        let preReloadMeasurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        monitor.reportFailure(preReloadMeasurement)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other"
-        ])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testFirstFailureAfterReloadReportsReloadFailureAndRecoversAfterReload() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    // MARK: - Suspension
 
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportFailure(measurement)
-        monitor.reportSuccess(measurement)
+    func testSuspendedTimeDoesNotCount() {
+        commit("a")
+        advance(20)
+        monitor.handle(.interruptionBegan)
+        advance(3600)
+        monitor.handle(.interruptionEnded)
+        XCTAssertTrue(pixels.breakages.isEmpty)
 
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "recovered_after_reload"
-        ])
+        advance(9)
+        monitor.handle(.interruptionEnded)
+        XCTAssertTrue(pixels.breakages.isEmpty)
+
+        advance(1)
+        monitor.handle(.interruptionEnded)
+        XCTAssertEqual(pixels.breakages.count, 1)
     }
 
-    func testCancelledFirstPostReloadMeasurementHandsReloadAttributionToNextMeasurement() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testNothingIsReportedWhileSuspended() {
+        commit("a")
+        advance(20)
+        monitor.handle(.interruptionBegan)
+        advance(3600)
+        monitor.handle(.tabClosed(tabIdentifier: "other"))
 
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        let cancelledMeasurement = monitor.beginMeasurement(tabIdentifier: "cancelled", navigationKind: .other)
-        monitor.cancel(cancelledMeasurement)
-        beginAndReportFailure(on: monitor, tabIdentifier: "next", navigationKind: .other)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_extension_reload",
-            "reload_failed"
-        ])
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testStuckEpisodeKeepsInitialExtensionReloadFailureReason() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    // MARK: - Attribution
 
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
+    func testMessageFromAnotherTabDoesNotAnswerThisTab() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        monitor.handle(.dashboardResponse(url: url("b")))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "initialization_failed_other",
-            "stuck_extension_reload"
-        ])
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testConcurrentOrdinaryFailuresDoNotStartStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        let first = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        let second = monitor.beginMeasurement(tabIdentifier: "tab-2", navigationKind: .other)
+    func testMessageGoesOnlyToTheWaitingTabsShowingItsPage() {
+        commit("c", path: "y")
+        monitor.handle(.dashboardResponse(url: url("y")))
+        commit("a", path: "y")
+        commit("b", path: "x")
+        monitor.handle(.dashboardResponse(url: url("y")))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertFalse(monitor.reportFailure(first))
-        XCTAssertFalse(monitor.reportFailure(second))
-        XCTAssertFalse(pixelFiring.events.contains("stuck_other"))
+        XCTAssertEqual(pixels.breakages, [.one], "a got the message, b waits on another page")
     }
 
-    func testConcurrentSuccessClearsEpisodeBeforeLaterFailure() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        let failed = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        let concurrent = monitor.beginMeasurement(tabIdentifier: "tab-2", navigationKind: .other)
-        monitor.reportFailure(failed)
-        monitor.reportSuccess(concurrent)
+    func testMessageThatMatchesTwoTabsAnswersBoth() {
+        commit("a", path: "same")
+        commit("b", path: "same")
+        monitor.handle(.dashboardResponse(url: url("same")))
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-3", navigationKind: .other))
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testCancelledMeasurementCannotReportFailure() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
+    func testMessageWithoutATabAnswersTheTabsItMatches() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        monitor.cancel(measurement)
-
-        XCTAssertFalse(monitor.reportFailure(measurement))
-        XCTAssertTrue(pixelFiring.events.isEmpty)
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testExpiredEpisodeIsNotCombinedWithLaterFailure() {
-        var currentDate = Date(timeIntervalSince1970: 0)
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring, episodeLifetime: 60, now: { currentDate })
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
+    func testSimulationHidesMessagesSoTheTabIsReported() {
+        monitor.setBreakageSimulationEnabled(true)
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        currentDate.addTimeInterval(61)
-
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other))
-        XCTAssertFalse(pixelFiring.events.contains("stuck_other"))
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testBackForwardNavigationIsNotMeasured() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/history")!
+    func testMessageFromAnOldExtensionDoesNotAnswer() {
+        monitor.isCurrentEmbeddedExtension = { $0 == "current" }
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), extensionIdentifier: "old"))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .backForward))
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.navigationFinished(
-            tabIdentifier: "tab-1",
-            url: url,
-            extensionIsLoaded: true
-        ))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
+        XCTAssertEqual(pixels.breakages.count, 1)
     }
 
-    func testPendingTabCrashTakesPrecedenceOverBackForwardNavigation() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/history")!
-
-        monitor.handle(.webContentProcessTerminated(tabIdentifier: "tab-1"))
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .backForward))
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.navigationFinished(
-            tabIdentifier: "tab-1",
-            url: url,
-            extensionIsLoaded: true
-        ))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_tab_crash"])
-    }
-
-    func testDashboardResponseBeforeNavigationFinishCompletesMeasurementWithoutFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/consent")!
-
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .other))
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 17, url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testConcurrentNavigationFailuresRequireLaterNavigationToReportStuck() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "one", on: monitor)
-        finishNavigation(tabIdentifier: "tab-2", path: "two", on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "initialization_failed_other"])
-
-        finishNavigation(tabIdentifier: "tab-3", path: "three", on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events.suffix(2), ["initialization_failed_other", "stuck_other"])
-    }
-
-    func testNavigationStartCancelsPreviousDocumentTimeout() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "old", on: monitor)
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .other))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testNavigationFailureCancelsCurrentMeasurement() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "failed", on: monitor)
-        monitor.handle(.navigationFailed(tabIdentifier: "tab-1"))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testTabCloseCancelsCurrentMeasurement() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "closed", on: monitor)
-        monitor.handle(.tabClosed(tabIdentifier: "tab-1"))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testFinishWithDifferentURLFromCommitIsIgnored() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let committedURL = URL(string: "https://example.com/committed")!
-        let finishedURL = URL(string: "https://example.com/replaced")!
-
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: committedURL, navigationKind: .other, on: monitor)
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: finishedURL, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testCommitWithoutObservedNavigationStartCanStillBeMeasured() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/late-observer")!
-
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-    }
-
-    func testFinishWithoutObservedStartOrCommitCanStillBeMeasured() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/late-observer")!
-
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-    }
-
-    func testDashboardResponseAfterNavigationFinishCancelsFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/responded")!
-
-        finishNavigation(tabIdentifier: "tab-1", url: url, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: url))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testNavigationFinishedWhileExtensionIsUnloadedExpiresWithoutReportingFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "waiting", extensionIsLoaded: false, on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testExtensionLoadedStartsGracePeriodForWaitingNavigation() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "waiting", extensionIsLoaded: false, on: monitor)
-        monitor.handle(.extensionLifecycle(.loaded(identifier: "embedded", type: .embedded)))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-    }
-
-    func testResponseWhileWaitingForExtensionPreventsFailureAfterExtensionLoads() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/waiting")!
-
-        finishNavigation(tabIdentifier: "tab-1", url: url, extensionIsLoaded: false, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: url))
-        monitor.handle(.extensionLifecycle(.loaded(identifier: "embedded", type: .embedded)))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testExtensionWillReloadCancelsCurrentNavigationMeasurements() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "one", on: monitor)
-        finishNavigation(tabIdentifier: "tab-2", path: "two", on: monitor)
+    func testExtensionReloadForgetsPendingPages() {
+        commit("a")
         monitor.handle(.extensionLifecycle(.willReload(identifier: "embedded", type: .embedded, trigger: .explicit)))
-        await waitForEventTimeout()
+        advance(100)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertTrue(pixelFiring.events.isEmpty)
+        XCTAssertTrue(pixels.breakages.isEmpty)
     }
 
-    func testPreReloadResponseCannotCompletePostReloadMeasurement() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let preReloadURL = URL(string: "https://example.com/buffered-before-reload")!
+    // MARK: - One tab or many
 
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 7, url: preReloadURL))
-        beginAndReportFailure(on: monitor, tabIdentifier: "failed", navigationKind: .other)
-        monitor.handle(.willReload(identifier: "embedded", type: .embedded, trigger: .explicit))
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .explicit))
-        finishNavigation(tabIdentifier: "post-reload", url: preReloadURL, on: monitor)
-        await waitForEventTimeout()
+    func testSecondSilentTabIsManyAndReportsPersistentOnce() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        commit("c", path: "c")
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other"
-        ])
+        XCTAssertEqual(pixels.breakages, [.many, .many, .many],
+                       "tabs found silent together are not a single-tab breakage")
+        XCTAssertEqual(pixels.persistentCount, 1)
     }
 
-    func testAttributedResponseBeforeReloadCannotCompleteNavigationFinishingAfterReload() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let spanningURL = URL(string: "https://example.com/spanning-reload")!
+    func testSecondSilentTabInALaterCheckIsManyAndThirdIsMany() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        commit("c", path: "c")
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        startAndCommitNavigation(tabIdentifier: "spanning", url: spanningURL, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 8, url: spanningURL))
-        beginAndReportFailure(on: monitor, tabIdentifier: "failed", navigationKind: .other)
-        monitor.handle(.willReload(identifier: "embedded", type: .embedded, trigger: .explicit))
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .explicit))
-        monitor.handle(.navigationFinished(tabIdentifier: "spanning", url: spanningURL, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other"
-        ])
+        XCTAssertEqual(pixels.breakages, [.one, .many, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
     }
 
-    func testDelayedRestorationFailureAfterRegularFailureDoesNotReportStuck() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
+    func testSilenceOfASingleTabIsNeverPersistent() {
+        commit("a", path: "a")
+        advance(31)
+        commit("a", path: "b")
+        advance(31)
+        commit("a", path: "c")
 
-        let regularFailure = expectation(description: "First regular navigation reports failure")
-        pixelFiring.onFire = { event in
-            if case .cpmInitializationFailed(reason: .other, diagnostics: _) = event {
-                regularFailure.fulfill()
-            }
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testAnyMessageEndsTheSeries() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.dashboardResponse(url: url("other")))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testSecondSeriesReportsPersistentAgain() {
+        for series in 0..<2 {
+            commit("a\(series)", path: "a")
+            commit("b\(series)", path: "b")
+            advance(31)
+            monitor.handle(.interruptionEnded)
+            monitor.handle(.dashboardResponse(url: url("none")))
         }
-        finishNavigation(tabIdentifier: "regular-1", path: "regular-1", on: monitor)
-        await fulfillment(of: [regularFailure], timeout: 1)
 
-        let restorationFailure = expectation(description: "Restored navigation reports failure")
-        pixelFiring.onFire = { event in
-            if case .cpmInitializationFailed(reason: .sessionRestoration, diagnostics: _) = event {
-                restorationFailure.fulfill()
-            }
+        XCTAssertEqual(pixels.persistentCount, 2)
+    }
+
+    func testSilentTabThatWasClosedStillCountsForTheSeries() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.tabClosed(tabIdentifier: "a"))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
+    }
+
+    // MARK: - Message for another page
+
+    func testMessageForAPageNoTabShowsAnswersNobody() {
+        commit("a", path: "x")
+        advance(1)
+        monitor.handle(.dashboardResponse(url: url("y")))
+        advance(40)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one])
+    }
+
+    func testMessageOfAnotherHostDoesNotAnswerTheWaitingTab() {
+        commit("a", path: "x")
+        advance(1)
+        monitor.handle(.dashboardResponse(url: URL(string: "https://other.example/x")!))
+        advance(40)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one])
+    }
+
+    // MARK: - Messages that are not answers
+
+    func testRefreshThatCannotAnswerLeavesThePageSilent() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one])
+    }
+
+    func testRefreshThatCannotAnswerStillShowsTheCurrentExtensionIsAlive() {
+        var healthyCount = 0
+        monitor.onHealthyResponse = { healthyCount += 1 }
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+
+        XCTAssertEqual(healthyCount, 1)
+    }
+
+    func testRefreshThatCannotAnswerDoesNotEndTheSeries() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.dashboardResponse(url: url("other"), isAnswer: false))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
+    }
+
+    func testTabsTheExtensionCannotAnswerAreReportedButNeverPersistent() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        monitor.handle(.dashboardResponse(url: url("b"), isAnswer: false))
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .one],
+                       "the extension is running, so the tabs are not many")
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testTabNextToATabTheExtensionCannotAnswerIsOneAndNotPersistent() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testTabTheExtensionCannotAnswerStaysOutOfALaterSeries() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testTabTheExtensionCannotAnswerIsNotReportedWhenAnAnswerFollows() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(100)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertTrue(pixels.breakages.isEmpty)
+    }
+
+    func testCannotAnswerMarkEndsWithTheNextCommitOfTheTab() {
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        commit("a", path: "a2")
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.many, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
+    }
+
+    func testCannotAnswerMarkEndsWithTheTabAndTheExtensionReload() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        monitor.handle(.dashboardResponse(url: url("a"), isAnswer: false))
+        monitor.handle(.dashboardResponse(url: url("b"), isAnswer: false))
+        monitor.handle(.tabClosed(tabIdentifier: "a"))
+        monitor.handle(.extensionLifecycle(.reloaded(identifier: "embedded", type: .embedded, trigger: .explicit)))
+        commit("c", path: "c")
+        commit("d", path: "d")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.many, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
+    }
+
+    // MARK: - More sequences
+
+    func testSimulationSwitchedOffAnswersAgain() {
+        monitor.setBreakageSimulationEnabled(true)
+        monitor.setBreakageSimulationEnabled(false)
+        commit("a", path: "a")
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(100)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertTrue(pixels.breakages.isEmpty)
+    }
+
+    func testPageCommittedAfterACrashIsMeasured() {
+        commit("a", path: "a")
+        monitor.handle(.webContentProcessTerminated(tabIdentifier: "a"))
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one])
+    }
+
+    func testPageCommittedWhileSuspendedStartsWaitingWhenTheAppResumes() {
+        monitor.handle(.interruptionBegan)
+        advance(3600)
+        commit("a", path: "a")
+        advance(10)
+        monitor.handle(.interruptionEnded)
+        advance(29)
+        monitor.handle(.interruptionEnded)
+        XCTAssertTrue(pixels.breakages.isEmpty)
+
+        advance(1)
+        monitor.handle(.interruptionEnded)
+        XCTAssertEqual(pixels.breakages.count, 1)
+    }
+
+    func testSilentPageIsReportedWhenTheAppIsAboutToSuspend() {
+        commit("a")
+        advance(31)
+        monitor.handle(.interruptionBegan)
+
+        XCTAssertEqual(pixels.breakages, [.one])
+    }
+
+    func testExtensionReloadEndsTheSeries() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.extensionLifecycle(.reloaded(identifier: "embedded", type: .embedded, trigger: .explicit)))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
+    }
+
+    func testMessageThatAnswersAPageBeforeTheCheckAppliesFirst() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.dashboardResponse(url: url("a")))
+
+        XCTAssertTrue(pixels.breakages.isEmpty, "the answer is applied before the check")
+    }
+
+    // MARK: - Extension lifecycle of other extensions
+
+    func testLifecycleOfAnotherExtensionDoesNotEndWaitsOrTheSeries() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        commit("b", path: "b")
+        for type in [DuckDuckGoWebExtensionType.darkReader, .adBlockingExtension, .searchToken] {
+            monitor.handle(.extensionLifecycle(.willReload(identifier: "x", type: type, trigger: .explicit)))
+            monitor.handle(.extensionLifecycle(.reloaded(identifier: "x", type: type, trigger: .explicit)))
         }
-        finishNavigation(
-            tabIdentifier: "restored-1",
-            path: "restored-1",
-            navigationKind: .sessionRestoration,
-            on: monitor
-        )
-        await fulfillment(of: [restorationFailure], timeout: 1)
+        monitor.handle(.extensionLifecycle(.willReload(identifier: "y", type: nil, trigger: .explicit)))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_session_restoration"
-        ])
-
-        let stuck = expectation(description: "Later regular navigation confirms messaging is stuck")
-        pixelFiring.onFire = { event in
-            if case .cpmMessagingStuck(reason: .other, diagnostics: _) = event {
-                stuck.fulfill()
-            }
-        }
-        finishNavigation(tabIdentifier: "regular-2", path: "regular-2", on: monitor)
-        await fulfillment(of: [stuck], timeout: 1)
-        pixelFiring.onFire = nil
-
-        XCTAssertEqual(pixelFiring.events.suffix(2), ["initialization_failed_other", "stuck_other"])
+        XCTAssertEqual(pixels.breakages, [.one, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
     }
 
-    func testDelayedRestorationFinishAfterRegularFailureDoesNotReportStuck() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let restorationURL = URL(string: "https://example.com/restored")!
+    func testEmbeddedLoadedAndFailedReloadDoNotEndWaits() {
+        commit("a", path: "a")
+        monitor.handle(.extensionLifecycle(.loaded(identifier: "embedded", type: .embedded)))
+        monitor.handle(.extensionLifecycle(.reloadFailed(identifier: "embedded", type: .embedded, trigger: .explicit)))
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        startAndCommitNavigation(
-            tabIdentifier: "restored",
-            url: restorationURL,
-            navigationKind: .sessionRestoration,
-            on: monitor
-        )
-        finishNavigation(tabIdentifier: "regular", path: "regular", on: monitor)
-        await waitForEventTimeout()
-        monitor.handle(.navigationFinished(tabIdentifier: "restored", url: restorationURL, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_session_restoration"
-        ])
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testRestorationAlreadyInFlightCannotConfirmLaterRegularFailure() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        let restoration = monitor.beginMeasurement(tabIdentifier: "restored", navigationKind: .sessionRestoration)
-        let regular = monitor.beginMeasurement(tabIdentifier: "regular-1", navigationKind: .other)
+    // MARK: - Suspension edge cases
 
-        XCTAssertFalse(monitor.reportFailure(regular))
-        XCTAssertFalse(monitor.reportFailure(restoration))
-        XCTAssertTrue(beginAndReportFailure(on: monitor, tabIdentifier: "regular-2", navigationKind: .other))
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_session_restoration",
-            "initialization_failed_other",
-            "stuck_other"
-        ])
+    func testResumeWithoutSuspensionChangesNothing() {
+        commit("a")
+        advance(20)
+        monitor.handle(.interruptionEnded)
+        advance(10)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testDelayedRestorationSuccessClosesRegularFailureWithoutRecoveryPixel() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
+    func testSecondSuspensionBeginKeepsTheFirstStart() {
+        commit("a")
+        advance(20)
+        monitor.handle(.interruptionBegan)
+        advance(600)
+        monitor.handle(.interruptionBegan)
+        advance(600)
+        monitor.handle(.interruptionEnded)
+        advance(9)
+        monitor.handle(.interruptionEnded)
+        XCTAssertTrue(pixels.breakages.isEmpty, "the whole suspension is excluded, not only the last part")
 
-        beginAndReportFailure(on: monitor, tabIdentifier: "regular-1", navigationKind: .other)
-        let restoration = monitor.beginMeasurement(tabIdentifier: "restored", navigationKind: .sessionRestoration)
-        monitor.reportSuccess(restoration)
-
-        XCTAssertFalse(beginAndReportFailure(on: monitor, tabIdentifier: "regular-2", navigationKind: .other))
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "initialization_failed_other"])
+        advance(1)
+        monitor.handle(.interruptionEnded)
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testSessionRestorationAfterReloadDoesNotConsumeReloadMeasurement() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        beginAndReportFailure(on: monitor, tabIdentifier: "restored", navigationKind: .sessionRestoration)
-        beginAndReportFailure(on: monitor, tabIdentifier: "regular", navigationKind: .other)
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_session_restoration",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_session_restoration"
-        ])
-    }
-
-    func testPreReloadSuccessCannotRecoverEpisodeAcrossReloadBoundary() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        beginAndReportFailure(on: monitor, tabIdentifier: "failed", navigationKind: .other)
-        let preReloadMeasurement = monitor.beginMeasurement(tabIdentifier: "pre-reload", navigationKind: .other)
-
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        monitor.reportSuccess(preReloadMeasurement)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-
-        let postReloadMeasurement = monitor.beginMeasurement(tabIdentifier: "failed", navigationKind: .other)
-        monitor.reportSuccess(postReloadMeasurement)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_after_reload"])
-    }
-
-    /// Once a tab mapping is learned, a response arriving between `navigationStarted` and
-    /// `navigationCommitted` must survive until the commit that can claim it.
-    func testMappedResponseArrivingBeforeCommitDoesNotCauseFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/mapped")!
-
-        finishNavigation(tabIdentifier: "tab-1", url: url, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 21, url: url))
-        await waitForEventTimeout()
-        XCTAssertTrue(pixelFiring.events.isEmpty, "Expected the first navigation to establish the mapping cleanly")
-
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .other))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 21, url: url))
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    /// A response matching several unanswered tabs cannot be pinned to one of them, but it still
-    /// proves the extension is answering, which is all a browser-wide episode needs to close.
-    func testAmbiguousResponseRecoversStuckEpisodeWithoutReload() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/healthy")!
-
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-        startAndCommitNavigation(tabIdentifier: "tab-3", url: sharedURL, navigationKind: .other, on: monitor)
-        startAndCommitNavigation(tabIdentifier: "tab-4", url: sharedURL, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: nil, url: sharedURL))
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_other",
-            "stuck_other",
-            "recovered_without_reload"
-        ])
-    }
-
-    /// A response whose URL matches no committed document is not health evidence: crediting it would
-    /// report a recovery while the tab that actually received it still times out into a failure.
-    func testResponseMatchingNoCommittedDocumentDoesNotRecoverStuckEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: nil, url: URL(string: "https://example.com/unknown")!))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 11, url: URL(string: "https://example.com/unknown")!))
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_other",
-            "stuck_other"
-        ])
-    }
-
-    func testUnattributedResponseCannotRecoverEpisodeAcrossReloadBoundary() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 99, url: URL(string: "https://example.com/unknown")!))
-
-        let recovery = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportSuccess(recovery)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_after_reload"])
-    }
-
-    /// A matching response supersedes an earlier unattributable one, so the navigation is measured
-    /// after all and its success closes the episode instead of leaving it open to re-confirm stuck.
-    func testMatchingResponseAfterAbandonmentStillReportsRecovery() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/resumed")!
-
-        // Establish the mapping 3 -> tab-1 with a healthy navigation.
-        finishNavigation(tabIdentifier: "tab-1", url: url, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 3, url: url))
-        await waitForEventTimeout()
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-
-        // Drive an episode to stuck on unrelated tabs.
-        finishNavigation(tabIdentifier: "tab-2", path: "one", on: monitor)
-        await waitForEventTimeout()
-        finishNavigation(tabIdentifier: "tab-3", path: "two", on: monitor)
-        await waitForEventTimeout()
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_other",
-            "stuck_other"
-        ])
-
-        // The response beats the commit, so it is unattributable and the navigation is abandoned.
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .other))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 3, url: url))
-        // A second response, now matching the committed document, is provable evidence.
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: url))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 3, url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events.suffix(1), ["recovered_without_reload"])
-    }
-
-    /// The end-to-end shape of the reported case: two tabs share a URL, the episode goes stuck, and
-    /// the extension starts answering again. The response is unattributable, but recovery is still
-    /// reported rather than the episode being left open to be re-confirmed as stuck.
-    func testAmbiguousResponseAfterStuckReportsRecovery() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/shared")!
-
-        finishNavigation(tabIdentifier: "tab-1", url: sharedURL, on: monitor)
-        await waitForEventTimeout()
-        finishNavigation(tabIdentifier: "tab-2", url: sharedURL, on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_other",
-            "stuck_other"
-        ])
-
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: nil, url: sharedURL))
-
-        XCTAssertEqual(pixelFiring.events.suffix(1), ["recovered_without_reload"])
-    }
-
-    /// Both candidates of an ambiguous response are abandoned, so neither reports an outcome even
-    /// once the ambiguity resolves.
-    func testAmbiguousResponseAbandonsCandidateNavigations() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/shared")!
-        let replacementURL = URL(string: "https://example.com/replacement")!
-
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: sharedURL, navigationKind: .other, on: monitor)
-        startAndCommitNavigation(tabIdentifier: "tab-2", url: sharedURL, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 7, url: sharedURL))
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-2", url: sharedURL))
-        startAndCommitNavigation(tabIdentifier: "tab-2", url: replacementURL, navigationKind: .other, on: monitor)
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: sharedURL, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testDistinctResponsesForRestoredTabsSharingURLBeforeFinishDoNotReportFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/restored")!
-
-        startAndCommitNavigation(tabIdentifier: "restored-1", url: sharedURL, navigationKind: .sessionRestoration, on: monitor)
-        startAndCommitNavigation(tabIdentifier: "restored-2", url: sharedURL, navigationKind: .sessionRestoration, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 385, url: sharedURL))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 340, url: sharedURL))
-        monitor.handle(.navigationFinished(tabIdentifier: "restored-1", url: sharedURL, extensionIsLoaded: true))
-        monitor.handle(.navigationFinished(tabIdentifier: "restored-2", url: sharedURL, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    /// Tabs restored to the same URL cannot be told apart, so they never report an outcome.
-    func testDuplicateURLRestoredTabsNeverReportOutcomes() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/restored")!
-
-        finishNavigation(tabIdentifier: "restored-1", url: sharedURL, navigationKind: .sessionRestoration, on: monitor)
-        finishNavigation(tabIdentifier: "restored-2", url: sharedURL, navigationKind: .sessionRestoration, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: sharedURL))
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 2, url: sharedURL))
-
-        finishNavigation(tabIdentifier: "restored-1", url: sharedURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 2, url: sharedURL))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testMappedResponseAfterReloadCannotCompleteNavigationStartedBeforeReload() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let url = URL(string: "https://example.com/spanning-reload")!
-
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: url, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 8, url: url))
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.willReload(identifier: "embedded", type: .embedded, trigger: .explicit))
-        monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .explicit))
-
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 8, url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other"
-        ])
-
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: url, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 8, url: url))
-        monitor.handle(.navigationFinished(tabIdentifier: "tab-1", url: url, extensionIsLoaded: true))
-
-        XCTAssertEqual(pixelFiring.events, [
-            "initialization_failed_other",
-            "initialization_failed_extension_reload",
-            "reload_failed",
-            "stuck_other",
-            "recovered_after_reload"
-        ])
-    }
-
-    func testEarlierUnattributedResponseDoesNotCompleteLaterNavigation() async {
-        var currentDate = Date(timeIntervalSince1970: 0)
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(
-            pixelFiring: pixelFiring,
-            episodeLifetime: 60,
-            extensionLoadWait: 0.01,
-            responseGracePeriod: 0.01,
-            now: { currentDate }
-        )
-        let url = URL(string: "https://example.com/delayed")!
-
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 8, url: url))
-        currentDate.addTimeInterval(1)
-        finishNavigation(tabIdentifier: "tab-1", url: url, on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-    }
-
-    func testTabCloseRemovesExtensionTabMapping() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let firstURL = URL(string: "https://example.com/first")!
-        let secondURL = URL(string: "https://example.com/second")!
-
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: firstURL, navigationKind: .other, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 4, url: firstURL))
-        monitor.handle(.tabClosed(tabIdentifier: "tab-1"))
-        finishNavigation(tabIdentifier: "tab-2", url: secondURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 4, url: secondURL))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    /// Closing one of two identically-committed tabs does not revive the abandoned measurement of
-    /// the tab that remains.
-    func testTabCloseDoesNotReviveAbandonedMeasurement() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let sharedURL = URL(string: "https://example.com/shared")!
-
-        finishNavigation(tabIdentifier: "tab-1", url: sharedURL, on: monitor)
-        finishNavigation(tabIdentifier: "tab-2", url: sharedURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: sharedURL))
-        monitor.handle(.tabClosed(tabIdentifier: "tab-2"))
-        await waitForEventTimeout()
-
-        XCTAssertTrue(pixelFiring.events.isEmpty)
-    }
-
-    func testNavigationFailureAfterCrashPreservesCrashAttributionForRetry() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let failedURL = URL(string: "https://example.com/provisional")!
-
-        monitor.handle(.webContentProcessTerminated(tabIdentifier: "tab-1"))
-        startAndCommitNavigation(tabIdentifier: "tab-1", url: failedURL, navigationKind: .other, on: monitor)
-        monitor.handle(.navigationFailed(tabIdentifier: "tab-1"))
-        finishNavigation(tabIdentifier: "tab-1", path: "retry", on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_tab_crash"])
-    }
-
-    func testExpiredMeasurementCannotReportAndDoesNotLeaveTabTimeout() async {
-        var currentDate = Date(timeIntervalSince1970: 0)
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(
-            pixelFiring: pixelFiring,
-            episodeLifetime: 0.01,
-            extensionLoadWait: 1,
-            responseGracePeriod: 1,
-            now: { currentDate }
-        )
-
-        finishNavigation(tabIdentifier: "tab-1", path: "expired", on: monitor)
-        currentDate.addTimeInterval(1)
+    func testClosingAnUnknownTabChangesNothing() {
+        commit("a")
         monitor.handle(.tabClosed(tabIdentifier: "unknown"))
-        await waitForEventTimeout()
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertTrue(pixelFiring.events.isEmpty)
+        XCTAssertEqual(pixels.breakages, [.one])
     }
 
-    func testDuplicateMeasurementResultsAreIgnored() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
+    // MARK: - Interleaved tabs and answers
 
-        monitor.reportFailure(measurement)
-        XCTAssertFalse(monitor.reportFailure(measurement))
-        monitor.reportSuccess(measurement)
-        monitor.reportSuccess(measurement)
-        monitor.cancel(measurement)
+    func testAnswerToOneOfTwoWaitingTabsLeavesTheOtherAloneAndNotPersistent() {
+        commit("a", path: "a")
+        commit("b", path: "b")
+        advance(10)
+        monitor.handle(.dashboardResponse(url: url("a")))
+        advance(21)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "recovered_without_reload"])
+        XCTAssertEqual(pixels.breakages, [.one])
+        XCTAssertEqual(pixels.persistentCount, 0)
     }
 
-    func testNoOpMonitorAcceptsAllEventKinds() {
-        let monitor = NoOpCPMMessagingHealthMonitor()
+    func testAnswerForAThirdTabBetweenTwoSilentTabsEndsTheEpisode() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        commit("c", path: "c")
+        monitor.handle(.dashboardResponse(url: url("c")))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        monitor.handle(.navigationStarted(tabIdentifier: "tab-1", navigationKind: .other))
-        monitor.handle(.navigationFailed(tabIdentifier: "tab-1"))
-        monitor.handle(.tabClosed(tabIdentifier: "tab-1"))
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
     }
 
-    func testExtensionTabMappingTargetsResponseWhenTabsLaterShareURL() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-        let firstURL = URL(string: "https://example.com/first")!
-        let secondURL = URL(string: "https://example.com/second")!
-        let sharedURL = URL(string: "https://example.com/shared")!
+    func testAnswerBetweenTheReportsOfTwoOverlappingTabsEndsTheEpisode() {
+        commit("a", path: "a")
+        advance(10)
+        commit("b", path: "b")
+        advance(21)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.dashboardResponse(url: url("none")))
+        advance(10)
+        monitor.handle(.interruptionEnded)
 
-        finishNavigation(tabIdentifier: "tab-1", url: firstURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: firstURL))
-        finishNavigation(tabIdentifier: "tab-2", url: secondURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 2, url: secondURL))
-
-        finishNavigation(tabIdentifier: "tab-1", url: sharedURL, on: monitor)
-        finishNavigation(tabIdentifier: "tab-2", url: sharedURL, on: monitor)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: 1, url: sharedURL))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
     }
 
-    func testCPMPixelMetadataDefinesCanonicalNamesFrequenciesAndParameters() throws {
-        let initializationFailure = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmInitializationFailed(reason: .tabCrash)))
-        XCTAssertEqual(initializationFailure.name, "debug_web_extension_cpm_initialization_failed_after_tab_crash")
-        XCTAssertEqual(initializationFailure.frequency, .daily)
+    func testAnswerFromAnOldExtensionDoesNotEndTheEpisode() {
+        monitor.isCurrentEmbeddedExtension = { $0 == "current" }
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.dashboardResponse(url: url("none"), extensionIdentifier: "old"))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        let stuck = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmMessagingStuck(reason: .other)))
-        XCTAssertEqual(stuck.name, "debug_web_extension_cpm_messaging_stuck_other")
-        XCTAssertEqual(stuck.frequency, .dailyAndCount)
-
-        let restorationStuck = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmMessagingStuck(reason: .sessionRestoration)))
-        XCTAssertEqual(restorationStuck.name, "debug_web_extension_cpm_messaging_stuck_session_restoration")
-
-        let reloadStuck = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmMessagingStuck(reason: .extensionReload)))
-        XCTAssertEqual(reloadStuck.name, "debug_web_extension_cpm_messaging_stuck_extension_reload")
-
-        let recovered = try XCTUnwrap(CPMWebExtensionPixelMetadata(event: .cpmMessagingRecoveredAfterExtensionReload(from: .messagingStuck)))
-        XCTAssertEqual(recovered.name, "debug_web_extension_cpm_messaging_recovered_after_extension_reload")
-        XCTAssertEqual(recovered.frequency, .dailyAndCount)
-        XCTAssertEqual(recovered.parameters, ["recovery_from": "messaging_stuck"])
+        XCTAssertEqual(pixels.breakages, [.one, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
     }
 
-    func testRecoveryParametersDistinguishEpisodeStateWithAndWithoutReload() throws {
-        for wasStuck in [false, true] {
-            for didReload in [false, true] {
-                let pixelFiring = CapturingWebExtensionPixelFiring()
-                let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-                beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-                if wasStuck {
-                    beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-                }
-                if didReload {
-                    monitor.handle(.reloaded(identifier: "embedded", type: .embedded, trigger: .dataClearing))
-                }
-                let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-                monitor.reportSuccess(measurement)
-                let recovery = try XCTUnwrap(pixelFiring.metadata.last)
-                let suffix = didReload ? "after_extension_reload" : "without_extension_reload"
-                XCTAssertEqual(recovery.name, "debug_web_extension_cpm_messaging_recovered_\(suffix)")
-                XCTAssertEqual(recovery.parameters, ["recovery_from": wasStuck ? "messaging_stuck" : "initialization_failed"])
-                XCTAssertEqual(recovery.frequency, .dailyAndCount)
-                let eventCount = pixelFiring.events.count
-                monitor.reportSuccess(measurement)
-                XCTAssertEqual(pixelFiring.events.count, eventCount)
-            }
-        }
+    func testAnswerHiddenBySimulationDoesNotEndTheEpisode() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.setBreakageSimulationEnabled(true)
+        monitor.handle(.dashboardResponse(url: url("none")))
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+
+        XCTAssertEqual(pixels.breakages, [.one, .many])
+        XCTAssertEqual(pixels.persistentCount, 1)
     }
 
-    func testReloadErrorPixelMetadataIncludesDomainAndCode() {
-        let metadata = WebExtensionReloadErrorPixelMetadata(
-            type: .embedded,
-            trigger: .dataClearing,
-            phase: .lightweightLoad,
-            error: NSError(
-                domain: WKWebExtensionContext.errorDomain,
-                code: WKWebExtensionContext.Error.Code.baseURLAlreadyInUse.rawValue
-            )
-        )
+    func testRemovalOfTheEmbeddedExtensionEndsTheEpisode() {
+        commit("a", path: "a")
+        advance(31)
+        monitor.handle(.interruptionEnded)
+        monitor.handle(.embeddedExtensionRemoved)
+        commit("b", path: "b")
+        advance(31)
+        monitor.handle(.interruptionEnded)
 
-        XCTAssertEqual(WebExtensionReloadErrorPixelMetadata.name, "debug_web_extension_reload_failed")
-        XCTAssertEqual(metadata.parameters, [
-            "extension_type": "embedded",
-            "reload_trigger": "data_clearing",
-            "reload_phase": "light_load",
-            "d": WKWebExtensionContext.errorDomain,
-            "e": String(WKWebExtensionContext.Error.Code.baseURLAlreadyInUse.rawValue)
-        ])
+        XCTAssertEqual(pixels.breakages, [.one, .one])
+        XCTAssertEqual(pixels.persistentCount, 0)
     }
 
-    func testReloadErrorPixelPreservesUnknownDomainAndUnderlyingCodeWithoutUserInfo() {
-        let underlying = NSError(domain: NSURLErrorDomain, code: -1009,
-                                 userInfo: [NSLocalizedDescriptionKey: "https://private.example/path"])
-        let error = NSError(domain: "CustomReloadError", code: 42,
-                            userInfo: [NSUnderlyingErrorKey: underlying, NSFilePathErrorKey: "/Users/private/file"])
-        let metadata = WebExtensionReloadErrorPixelMetadata(type: nil, trigger: .explicit, phase: .load, error: error)
+    // MARK: - Helpers
 
-        XCTAssertEqual(metadata.parameters, [
-            "extension_type": "unknown",
-            "reload_trigger": "explicit",
-            "reload_phase": "load",
-            "d": "CustomReloadError",
-            "e": "42",
-            "ud": NSURLErrorDomain,
-            "ue": "-1009"
-        ])
+    private func url(_ path: String) -> URL {
+        URL(string: "https://example.com/\(path)")!
     }
 
-    func testCPMDocumentMatchingIncludesQueryAndIgnoresFragment() {
-        let pageURL = URL(string: "https://example.com/path?test=1#first")!
-
-        XCTAssertTrue(pageURL.matchesCPMDiagnosticsDocument(URL(string: "https://example.com/path?test=1#second")!))
-        XCTAssertFalse(pageURL.matchesCPMDiagnosticsDocument(URL(string: "https://example.com/path?test=2#first")!))
-        XCTAssertFalse(pageURL.matchesCPMDiagnosticsDocument(URL(string: "http://example.com/path?test=1#first")!))
+    private func commit(_ tab: String, path: String = "page", kind: CPMNavigationKind = .other) {
+        monitor.handle(.navigationCommitted(tabIdentifier: tab, url: url(path), navigationKind: kind, extensionIsLoaded: true))
     }
 
-    func testNonHypertextNavigationDoesNotReportFailure() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", url: URL(string: "file:///tmp/page.html")!, on: monitor)
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [])
-    }
-
-    func testNonHypertextCommitCancelsPendingMeasurement() async {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = makeEventMonitor(pixelFiring: pixelFiring)
-
-        finishNavigation(tabIdentifier: "tab-1", path: "first", on: monitor)
-        monitor.handle(.navigationCommitted(tabIdentifier: "tab-1", url: URL(string: "file:///tmp/page.html")!))
-        await waitForEventTimeout()
-
-        XCTAssertEqual(pixelFiring.events, [])
-    }
-
-    func testNonHypertextDashboardResponseDoesNotRecoverFailureEpisode() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.handle(.dashboardResponse(extensionTabIdentifier: nil, url: URL(string: "file:///tmp/page.html")!))
-        beginAndReportFailure(on: monitor, tabIdentifier: "tab-2", navigationKind: .other)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other", "initialization_failed_other", "stuck_other"])
-    }
-
-    func testCPMDashboardMatchingUsesHostAndNormalizedPathOnly() {
-        let pageURL = URL(string: "https://example.com:8443?test=1#first")!
-
-        XCTAssertTrue(pageURL.matchesCPMDashboardStatePage(URL(string: "http://example.com/?test=2#second")!))
-        XCTAssertFalse(pageURL.matchesCPMDashboardStatePage(URL(string: "https://other.example.com/")!))
-        XCTAssertFalse(pageURL.matchesCPMDashboardStatePage(URL(string: "https://example.com/path")!))
-    }
-
-    @discardableResult
-    private func beginAndReportFailure(
-        on monitor: CPMMessagingHealthMonitor,
-        tabIdentifier: String,
-        navigationKind: CPMNavigationKind
-    ) -> Bool {
-        let measurement = monitor.beginMeasurement(tabIdentifier: tabIdentifier, navigationKind: navigationKind)
-        return monitor.reportFailure(measurement)
-    }
-
-    private func makeEventMonitor(pixelFiring: CapturingWebExtensionPixelFiring) -> CPMMessagingHealthMonitor {
-        CPMMessagingHealthMonitor(
-            pixelFiring: pixelFiring,
-            episodeLifetime: 60,
-            extensionLoadWait: 0.01,
-            responseGracePeriod: 0.01,
-            now: Date.init
-        )
-    }
-
-    private func finishNavigation(
-        tabIdentifier: String,
-        path: String,
-        navigationKind: CPMNavigationKind = .other,
-        extensionIsLoaded: Bool = true,
-        on monitor: CPMMessagingHealthMonitor
-    ) {
-        finishNavigation(
-            tabIdentifier: tabIdentifier,
-            url: URL(string: "https://example.com/\(path)")!,
-            navigationKind: navigationKind,
-            extensionIsLoaded: extensionIsLoaded,
-            on: monitor
-        )
-    }
-
-    private func finishNavigation(
-        tabIdentifier: String,
-        url: URL,
-        navigationKind: CPMNavigationKind = .other,
-        extensionIsLoaded: Bool = true,
-        on monitor: CPMMessagingHealthMonitor
-    ) {
-        startAndCommitNavigation(tabIdentifier: tabIdentifier, url: url, navigationKind: navigationKind, on: monitor)
-        monitor.handle(.navigationFinished(tabIdentifier: tabIdentifier, url: url, extensionIsLoaded: extensionIsLoaded))
-    }
-
-    private func startAndCommitNavigation(
-        tabIdentifier: String,
-        url: URL,
-        navigationKind: CPMNavigationKind,
-        on monitor: CPMMessagingHealthMonitor
-    ) {
-        monitor.handle(.navigationStarted(tabIdentifier: tabIdentifier, navigationKind: navigationKind))
-        monitor.handle(.navigationCommitted(tabIdentifier: tabIdentifier, url: url))
-    }
-
-    private func waitForEventTimeout() async {
-        try? await Task.sleep(nanoseconds: 30_000_000)
-    }
-}
-
-// MARK: - Diagnostics
-
-@available(macOS 15.4, iOS 18.4, *)
-@MainActor
-final class CPMMessagingHealthMonitorDiagnosticsTests: XCTestCase {
-
-    func testWithoutProviderFailurePixelsFireSynchronouslyWithoutDiagnostics() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-
-        let measurement = monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other)
-        monitor.reportFailure(measurement)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-        XCTAssertEqual(pixelFiring.diagnostics, [nil])
-    }
-
-    func testProviderDiagnosticsAreAttachedToFailureAndStuckPixels() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let provider = StubDiagnosticsProvider()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        monitor.diagnosticsProvider = provider
-
-        monitor.reportFailure(monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other))
-        let didBecomeStuck = monitor.reportFailure(monitor.beginMeasurement(tabIdentifier: "tab-2", navigationKind: .other))
-
-        XCTAssertTrue(didBecomeStuck)
-        XCTAssertEqual(pixelFiring.events.sorted(), ["initialization_failed_other", "initialization_failed_other", "stuck_other"])
-        XCTAssertEqual(pixelFiring.diagnostics.compactMap { $0 }.count, 3)
-        XCTAssertEqual(provider.requests.map(\.tabIdentifier), ["tab-1", "tab-2", "tab-2"])
-    }
-
-    func testWhenContextChangesAfterFailureThenPixelKeepsFailureTimeDiagnostics() {
-        let pixelFiring = CapturingWebExtensionPixelFiring()
-        let provider = StubDiagnosticsProvider()
-        let monitor = CPMMessagingHealthMonitor(pixelFiring: pixelFiring)
-        monitor.diagnosticsProvider = provider
-        provider.diagnostics = CPMMessagingDiagnostics(extensionContextLoaded: false, tabKnownToWebKit: false)
-
-        monitor.reportFailure(monitor.beginMeasurement(tabIdentifier: "tab-1", navigationKind: .other))
-        provider.diagnostics = CPMMessagingDiagnostics(extensionContextLoaded: true, tabKnownToWebKit: true)
-
-        XCTAssertEqual(pixelFiring.events, ["initialization_failed_other"])
-        XCTAssertEqual(pixelFiring.diagnostics, [CPMMessagingDiagnostics(extensionContextLoaded: false, tabKnownToWebKit: false)])
-    }
-}
-
-@available(macOS 15.4, iOS 18.4, *)
-@MainActor
-private final class StubDiagnosticsProvider: CPMMessagingDiagnosticsProviding {
-    struct Request: Equatable {
-        let tabIdentifier: String
-    }
-
-    private(set) var requests: [Request] = []
-    var diagnostics = CPMMessagingDiagnostics(extensionContextLoaded: true, tabKnownToWebKit: true)
-    var nextTreatmentState: Bool?
-
-    func collectDiagnostics(tabIdentifier: String) -> CPMMessagingDiagnostics {
-        requests.append(Request(tabIdentifier: tabIdentifier))
-        return diagnostics
-    }
-
-    func consumeBackgroundGraveyardTreatmentState() -> Bool? {
-        defer { nextTreatmentState = nil }
-        return nextTreatmentState
+    private func advance(_ seconds: TimeInterval) {
+        date = date.addingTimeInterval(seconds)
     }
 }
 
 @available(macOS 15.4, iOS 18.4, *)
 private final class CapturingWebExtensionPixelFiring: WebExtensionPixelFiring {
-    var onFire: ((WebExtensionPixelEvent) -> Void)?
-    private(set) var metadata: [CPMWebExtensionPixelMetadata] = []
-    private(set) var events: [String] = []
-    private(set) var diagnostics: [CPMMessagingDiagnostics?] = []
+    private(set) var breakages: [CPMSilentTabs] = []
+    private(set) var persistentCount = 0
 
     func fire(_ event: WebExtensionPixelEvent) {
-        if let metadata = CPMWebExtensionPixelMetadata(event: event) {
-            self.metadata.append(metadata)
-        }
         switch event {
-        case .cpmInitializationFailed(let reason, let diagnostics):
-            events.append("initialization_failed_\(reason.rawValue)")
-            self.diagnostics.append(diagnostics)
-        case .cpmMessagingStuck(let reason, let diagnostics):
-            events.append("stuck_\(reason.rawValue)")
-            self.diagnostics.append(diagnostics)
-        case .cpmMessagingRecoveredWithoutExtensionReload:
-            events.append("recovered_without_reload")
-        case .cpmMessagingRecoveredAfterExtensionReload:
-            events.append("recovered_after_reload")
-        case .cpmMessagingExtensionReloadFailed:
-            events.append("reload_failed")
+        case .cpmMessagingBreakage(_, let tabs):
+            breakages.append(tabs)
+        case .cpmMessagingBreakagePersistent:
+            persistentCount += 1
         default:
             break
         }
-        onFire?(event)
     }
 }

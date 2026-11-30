@@ -66,6 +66,7 @@ public extension DesignSystemImages {
             public static var exclamation: DesignSystemImage { .init(resource: .exclamationColor16) }
             public static var exclamationHigh: DesignSystemImage { .init(resource: .exclamationHighColor16) }
             public static var exclamationMedium: DesignSystemImage { .init(resource: .exclamationMediumColor16) }
+            public static var extensions: DesignSystemImage { .init(resource: .extensionsColor16) }
             public static var favorite: DesignSystemImage { .init(resource: .favoriteColor16) }
             public static var favoriteGrey: DesignSystemImage { .init(resource: .favoriteGreyColor16) }
             public static var feedback: DesignSystemImage { .init(resource: .feedbackColor16) }
@@ -140,6 +141,7 @@ public extension DesignSystemImages {
             public static var askSiri: DesignSystemImage { .init(resource: .askSiriColor24) }
             public static var autofill: DesignSystemImage { .init(resource: .autofillColor24) }
             public static var bitwarden: DesignSystemImage { .init(resource: .bitwardenColor24) }
+            public static var block: DesignSystemImage { .init(resource: .blockColor24) }
             public static var bookmark: DesignSystemImage { .init(resource: .bookmarkColor24) }
             public static var bookmarkFavorite: DesignSystemImage { .init(resource: .bookmarkFavoriteColor24) }
             public static var bookmarkImport: DesignSystemImage { .init(resource: .bookmarkImportColor24) }
@@ -171,6 +173,7 @@ public extension DesignSystemImages {
             public static var favoriteGrey: DesignSystemImage { .init(resource: .favoriteGreyColor24) }
             public static var feedback: DesignSystemImage { .init(resource: .feedbackColor24) }
             public static var filePDF: DesignSystemImage { .init(resource: .filePDFColor24) }
+            public static var fileTXT: DesignSystemImage { .init(resource: .fileTXTColor24) }
             public static var fire: DesignSystemImage { .init(resource: .fireColor24) }
             public static var findSearch: DesignSystemImage { .init(resource: .findSearchColor24) }
             public static var folder: DesignSystemImage { .init(resource: .folderColor24) }
@@ -216,6 +219,7 @@ public extension DesignSystemImages {
             public static var siri: DesignSystemImage { .init(resource: .siriColor24) }
             public static var subscription: DesignSystemImage { .init(resource: .privacyProColor24) }
             public static var sync: DesignSystemImage { .init(resource: .syncColor24) }
+            public static var translate: DesignSystemImage { .init(resource: .translateColor24) }
             public static var videoPlayer: DesignSystemImage { .init(resource: .videoPlayerColor24) }
             public static var videoPlayerBlocked: DesignSystemImage { .init(resource: .videoPlayerBlockedColor24) }
             public static var vpn: DesignSystemImage { .init(resource: .vpnColor24) }
@@ -226,7 +230,6 @@ public extension DesignSystemImages {
         public enum Size32 {
             public static var duckDuckAI: DesignSystemImage { .init(resource: .duckAIColor32) }
             public static var duckDuckGo: DesignSystemImage { .init(resource: .duckDuckGoColor32) }
-            public static var document: DesignSystemImage { .init(resource: .documentColor32Legacy) }
             public static var shieldUtility: DesignSystemImage { .init(resource: .shieldUtilityColor32) }
         }
 
@@ -234,6 +237,7 @@ public extension DesignSystemImages {
             public static var fileCSV: DesignSystemImage { .init(resource: .fileCsv56) }
             public static var fileDrag: DesignSystemImage { .init(resource: .fileDrag56) }
             public static var fileDrop: DesignSystemImage { .init(resource: .fileDrop56) }
+            public static var translate: DesignSystemImage { .init(resource: .translate56) }
         }
 
         public enum Size72 {
@@ -256,14 +260,13 @@ public extension DesignSystemImages {
             public static var passwordsAppFeature: DesignSystemImage { .init(resource: .passwordsApp96) }
             public static var passwordsKeychainFeature: DesignSystemImage { .init(resource: .passwordsKeychainFeature96) }
             public static var syncPasswordsDesktop: DesignSystemImage { .init(resource: .desktopSyncPasswords96) }
+            public static var translate: DesignSystemImage { .init(resource: .translate96) }
             public static var youtubeClean: DesignSystemImage { .init(resource: .youTubeClean96) }
         }
 
         public enum Size128 {
             public static var duckAIPaid: DesignSystemImage { .init(resource: .duckDuckGoDuckAI128) }
             public static var success: DesignSystemImage { .init(resource: .success128) }
-            public static var fileDrag: DesignSystemImage { .init(resource: .fileDrag128Legacy) }
-            public static var fileDrop: DesignSystemImage { .init(resource: .fileDrop128Legacy) }
             public static var fileIssue: DesignSystemImage { .init(resource: .fileIssue128) }
             public static var bringStuff: DesignSystemImage { .init(resource: .bringStuff128) }
             public static var bringStuffDownload: DesignSystemImage { .init(resource: .bringStuffDownload128) }
@@ -271,6 +274,7 @@ public extension DesignSystemImages {
             public static var lockLocked: DesignSystemImage { .init(resource: .lockLocked128) }
             public static var networkProtectionVPN: DesignSystemImage { .init(resource: .networkProtectionVPN128) }
             public static var networkProtectionVPNDisabled: DesignSystemImage { .init(resource: .networkProtectionVPNDisabled128) }
+            public static var webFeature: DesignSystemImage { .init(resource: .webFeatureColor128) }
             public static var youTubeAdBlockWarning: DesignSystemImage { .init(resource: .youTubeWarning128) }
         }
     }

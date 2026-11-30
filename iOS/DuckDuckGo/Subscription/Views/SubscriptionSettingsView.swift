@@ -71,6 +71,12 @@ struct SubscriptionSettingsViewV2: View {
     /// Guards against a double-tap starting a second entitlement fetch before the first resolves.
     @State private var isStartingOnboarding = false
 
+    // MARK: - Cancellation flow state
+
+    @State private var cancellationFlow: SubscriptionCancellationFlowPresentation?
+    @State private var isShowingCancellationFlow = false
+    @State private var shouldOpenStoreCancellation = false
+
     var body: some View {
         optionsView
             .onFirstAppear {
@@ -78,6 +84,10 @@ struct SubscriptionSettingsViewV2: View {
             }
             .task {
                 await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable)
+            }
+            .onDisappear {
+                guard viewModel.withdrawal.confirmation != nil else { return }
+                Task { await viewModel.withdrawal.completeWithdrawal() }
             }
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: settingsViewModel.state.subscription.shouldDisplayRestoreSubscriptionError) { value in
@@ -100,22 +110,49 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     // MARK: -
-    @ViewBuilder
-    private var headerSection: some View {
+    private func headerSection(_ header: SubscriptionSettingsHeaderView) -> some View {
         Section {
-            switch configuration {
-            case .subscribed:
-                SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: viewModel.tierBadgeToDisplay)
-            case .expired:
-                SubscriptionSettingsHeaderView(state: .expired(viewModel.state.subscriptionDetails))
-            case .activating:
-                SubscriptionSettingsHeaderView(state: .activating)
-            case .trial:
-                SubscriptionSettingsHeaderView(state: .trial, tierBadge: viewModel.tierBadgeToDisplay)
-            }
+            header
         }
         .listRowBackground(Color.clear)
         .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.horizontal, -20)
+        .padding(.vertical, -10)
+    }
+
+    private var configurationHeader: SubscriptionSettingsHeaderView {
+        switch configuration {
+        case .subscribed:
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: false, status: viewModel.state.subscriptionInfo?.status),
+                                                  tierBadge: viewModel.tierBadgeToDisplay)
+        case .expired:
+            return SubscriptionSettingsHeaderView(state: .expired(viewModel.state.subscriptionDetails))
+        case .activating:
+            return SubscriptionSettingsHeaderView(state: .activating)
+        case .trial:
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: true, status: viewModel.state.subscriptionInfo?.status),
+                                                  tierBadge: viewModel.tierBadgeToDisplay)
+        }
+    }
+
+    @ViewBuilder
+    private var subscribedSections: some View {
+        if viewModel.state.cancelPendingDowngradeDetails != nil {
+            downgradeBanner
+                .listRowBackground(Color(designSystemColor: .surfaceTertiary))
+        }
+        if case .setup(let onboardingProgress) = viewModel.onboardingSetupState {
+            onboardingSetupSection(progress: onboardingProgress)
+        }
+        if viewModel.shouldShowUpgrade {
+            upgradeSection
+        }
+        if configuration == .subscribed || configuration == .expired || configuration == .trial {
+            devicesSection
+        }
+        manageSection
+        helpSection
+        privacyPolicySection
     }
 
     private var upgradeSection: some View {
@@ -237,7 +274,14 @@ struct SubscriptionSettingsViewV2: View {
                     )
                 }
 
+                if viewModel.isEligibleToCancel {
+                    cancelSubscriptionView
+                }
+
                 removeFromDeviceView
+
+                SubscriptionWithdrawalRowView(withdrawal: viewModel.withdrawal,
+                                              subscription: viewModel.state.subscriptionInfo)
 
             case .activating:
                 restorePurchaseView
@@ -258,6 +302,17 @@ struct SubscriptionSettingsViewV2: View {
                                disclosureIndicator: true,
                                isButton: true)
         }
+    }
+
+    var cancelSubscriptionView: some View {
+        SettingsCustomCell(content: {
+            Text(UserText.subscriptionCancelSubscription)
+                .daxBodyRegular()
+                .foregroundColor(Color(designSystemColor: .accentPrimary))
+        },
+                           action: { startCancellationFlow() },
+                           disclosureIndicator: true,
+                           isButton: true)
     }
 
     @ViewBuilder
@@ -418,8 +473,6 @@ struct SubscriptionSettingsViewV2: View {
 
         NavigationLink(destination: UnifiedFeedbackRootView(viewModel: UnifiedFeedbackFormViewModel(subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
                                                                                                     vpnMetadataCollector: DefaultVPNMetadataCollector(), dbpMetadataCollector: DefaultDBPMetadataCollector(),
-                                                                                                    isPaidAIChatFeatureEnabled: { settingsViewModel.subscriptionFeatureAvailability.isPaidAIChatEnabled },
-                                                                                                    isProTierPurchaseEnabled: { settingsViewModel.subscriptionFeatureAvailability.isProTierPurchaseEnabled },
                                                                                                     source: .ppro)),
                        isActive: $isShowingSupportView) {
             EmptyView()
@@ -428,7 +481,8 @@ struct SubscriptionSettingsViewV2: View {
         // View All Plans navigation
         NavigationLink(
             destination: SubscriptionContainerViewFactory.makePlansFlowV2(
-                redirectURLComponents: SubscriptionURL.plansURLComponents(SubscriptionFunnelOrigin.appSettings.rawValue),
+                // Plan changes must not send origin to the page; planChangeEntry is read natively for wide events only.
+                redirectURLComponents: SubscriptionURL.plansURLComponents(planChangeEntry: SubscriptionFunnelOrigin.appSettings.rawValue),
                 navigationCoordinator: subscriptionNavigationCoordinator,
                 subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
                 subscriptionFeatureAvailability: settingsViewModel.subscriptionFeatureAvailability,
@@ -444,7 +498,8 @@ struct SubscriptionSettingsViewV2: View {
         // Upgrade navigation - uses pendingUpgradeTier captured at button click to avoid race conditions
         NavigationLink(
             destination: SubscriptionContainerViewFactory.makePlansFlowV2(
-                redirectURLComponents: SubscriptionURL.plansURLComponents(SubscriptionFunnelOrigin.appSettings.rawValue, tier: viewModel.state.pendingUpgradeTier),
+                // Plan changes must not send origin to the page; planChangeEntry is read natively for wide events only.
+                redirectURLComponents: SubscriptionURL.plansURLComponents(planChangeEntry: SubscriptionFunnelOrigin.appSettings.rawValue, tier: viewModel.state.pendingUpgradeTier),
                 navigationCoordinator: subscriptionNavigationCoordinator,
                 subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
                 subscriptionFeatureAvailability: settingsViewModel.subscriptionFeatureAvailability,
@@ -457,26 +512,25 @@ struct SubscriptionSettingsViewV2: View {
         ) { EmptyView() }
             .hidden()
 
+        // Cancellation flow navigation - pushes the flow built once in startCancellationFlow()
+        NavigationLink(isActive: $isShowingCancellationFlow) {
+            if let cancellationFlow {
+                SubscriptionCancellationFlowView(model: cancellationFlow.model,
+                                                 containerViewModel: cancellationFlow.containerViewModel,
+                                                 featureFlagger: settingsViewModel.featureFlagger)
+                .environmentObject(subscriptionNavigationCoordinator)
+            }
+        } label: { EmptyView() }
+            .hidden()
+
         List {
-            headerSection
-                .padding(.horizontal, -20)
-                .padding(.vertical, -10)
-            if viewModel.state.cancelPendingDowngradeDetails != nil {
-                downgradeBanner
-                    .listRowBackground(Color(designSystemColor: .surfaceTertiary))
+            if let withdrawalConfirmation = viewModel.withdrawal.confirmation {
+                headerSection(SubscriptionSettingsHeaderView(state: .withdrawn))
+                SubscriptionWithdrawnSection(confirmation: withdrawalConfirmation)
+            } else {
+                headerSection(configurationHeader)
+                subscribedSections
             }
-            if case .setup(let onboardingProgress) = viewModel.onboardingSetupState {
-                onboardingSetupSection(progress: onboardingProgress)
-            }
-            if viewModel.shouldShowUpgrade {
-                upgradeSection
-            }
-            if configuration == .subscribed || configuration == .expired || configuration == .trial {
-                devicesSection
-            }
-            manageSection
-            helpSection
-            privacyPolicySection
         }
         .padding(.top, -20)
         .navigationTitle(UserText.settingsPProManageSubscription)
@@ -485,6 +539,11 @@ struct SubscriptionSettingsViewV2: View {
             Task { await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable) }
         }) { flow in
             SubscriptionOnboardingLauncher.launch(flow: flow)
+        }
+        .onChange(of: isShowingCancellationFlow) { isShowing in
+            guard !isShowing, shouldOpenStoreCancellation else { return }
+            shouldOpenStoreCancellation = false
+            Task { await viewModel.openStoreCancellation() }
         }
         .onChange(of: viewModel.state.shouldDismissView) { value in
             if value {
@@ -570,6 +629,11 @@ struct SubscriptionSettingsViewV2: View {
                 let message = cancelDowngradeOverlayMessage(for: status)
                 PurchaseInProgressView(status: message)
             }
+        }
+
+        // Withdrawal in progress overlay
+        .overlay {
+            SubscriptionWithdrawalProgressView(withdrawal: viewModel.withdrawal)
         }
 
         .onChange(of: isShowingManageEmailView) { value in
@@ -707,6 +771,27 @@ extension SubscriptionSettingsViewV2 {
         }
     }
 
+    func startCancellationFlow() {
+        guard !isShowingCancellationFlow else { return }
+        viewModel.cancelSubscriptionTapped()
+        let containerViewModel = SubscriptionContainerViewFactory.makeCancellationFlowViewModel(
+            subscriptionManager: settingsViewModel.subscriptionManager,
+            subscriptionFeatureAvailability: settingsViewModel.subscriptionFeatureAvailability,
+            userScriptsDependencies: settingsViewModel.userScriptsDependencies,
+            internalUserDecider: viewModel.internalUserDecider,
+            dataBrokerProtectionViewControllerProvider: settingsViewModel.dataBrokerProtectionViewControllerProvider,
+            wideEvent: viewModel.wideEvent,
+            featureFlagger: settingsViewModel.featureFlagger)
+        cancellationFlow = SubscriptionCancellationFlowPresentation(containerViewModel: containerViewModel,
+                                                                    instrumentation: viewModel.cancellationInstrumentation) { closingFlow in
+            shouldOpenStoreCancellation = true
+            if closingFlow {
+                isShowingCancellationFlow = false
+            }
+        }
+        isShowingCancellationFlow = true
+    }
+
     /// An expired or still-activating subscription has nothing left to set up.
     private var hasActiveSubscription: Bool {
         configuration == .subscribed || configuration == .trial
@@ -724,5 +809,15 @@ extension SubscriptionSettingsViewV2 {
         } else {
             SubscriptionPIRMoveToDesktopView()
         }
+    }
+}
+
+extension SubscriptionSettingsHeaderView.HeaderState {
+
+    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?) -> Self {
+        if status == .notAutoRenewable {
+            return .expiring
+        }
+        return isTrial ? .trial : .subscribed
     }
 }

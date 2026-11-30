@@ -31,6 +31,23 @@ enum DataClearingPixels {
 
     /// A burn request arrived while another burn was still running, so `FireExecutor.burn` dropped it.
     case burnDropped(trigger: String, scope: String, elapsed: ElapsedBucket)
+
+    /// The user tapped the settings button on the Fire Button's confirmation sheet.
+    case confirmationSettingsTapped(source: String)
+
+    /// The user turned the Duck.ai chats toggle in Data Clearing settings on or off.
+    case aiChatsToggled(enabled: Bool, source: SettingsSource)
+
+    /// The user opened Fireproof Sites from Data Clearing settings.
+    case fireproofSitesOpened(source: SettingsSource)
+
+    /// How the user reached Data Clearing settings.
+    enum SettingsSource: String {
+        /// From the Settings menu.
+        case settings
+        /// Settings opened straight to Data Clearing, e.g. from a Fire sheet.
+        case deepLink
+    }
 }
 
 // MARK: - Elapsed Bucket
@@ -73,18 +90,8 @@ extension DataClearingPixels: PixelKit.Event {
         static let trigger = "trigger"
         static let scope = "scope"
         static let elapsed = "elapsed"
-    }
-
-    var platformSuffixPolicy: PixelKitPlatformSuffixPolicy {
-        switch self {
-        case .retriggerIn20s, .userActionBeforeCompletion:
-            /// These two signatures are non-standard and not aligned to the current PixelKit defaults.
-            /// This policy freezes them by not sending the platform marker suffix.
-            return .legacyOmitted
-        case .burnDropped:
-            /// New pixel, and the phone/tablet split matters here: drops are markedly more frequent on iPad.
-            return .standard
-        }
+        static let source = "source"
+        static let enabled = "enabled"
     }
 
     var name: String {
@@ -95,6 +102,12 @@ extension DataClearingPixels: PixelKit.Event {
             return "m_fire_user_action_before_completion"
         case .burnDropped:
             return "fire_burn-dropped"
+        case .confirmationSettingsTapped:
+            return "fire_confirmation-settings-tapped"
+        case .aiChatsToggled:
+            return "data_clearing_settings-duckai_chats_toggled"
+        case .fireproofSitesOpened:
+            return "data_clearing_settings-fireproof_sites_opened"
         }
     }
 
@@ -108,6 +121,12 @@ extension DataClearingPixels: PixelKit.Event {
                 ParameterNames.scope: scope,
                 ParameterNames.elapsed: elapsed.rawValue
             ]
+        case .confirmationSettingsTapped(let source):
+            return [ParameterNames.source: source]
+        case .aiChatsToggled(let enabled, let source):
+            return [ParameterNames.enabled: String(enabled), ParameterNames.source: source.rawValue]
+        case .fireproofSitesOpened(let source):
+            return [ParameterNames.source: source.rawValue]
         }
     }
 
@@ -126,9 +145,8 @@ extension DataClearingPixels: PixelKit.Event {
 ///
 /// Kept separate from `DataClearingPixels` for two reasons, both of which would otherwise change
 /// pixels this type does not own:
-/// - these four have always sent the `_ios_phone` / `_ios_tablet` marker and `DataClearingPixels`
-///   never has, so the two need different `platformSuffixPolicy` values. Merging them would start
-///   marking `m_fire_retrigger_in_20s` and `m_fire_user_action_before_completion` too.
+/// - these four use `.legacyBeforeFrequencySuffix` (marker before the frequency suffix);
+///   `DataClearingPixels` uses PixelKit's default `.standard` (marker after it).
 /// - `DataClearingPixels` reports `pixelSource`, which these four do not declare in
 ///   `forget_all.json5`.
 enum DataClearingCompletionPixels {
@@ -203,9 +221,8 @@ extension DataClearingCompletionPixels: PixelKit.Event {
 
 // MARK: - Data Clearing Timeouts
 
-/// Timeouts that bound the hidden page loads a burn performs. Kept separate from
-/// `DataClearingPixels` because that type freezes a legacy signature (`.legacyOmitted`), which a
-/// new pixel must not adopt; these use the current PixelKit defaults instead.
+/// Timeouts that bound the hidden page loads a burn performs. These use the current PixelKit
+/// defaults.
 enum DataClearingTimeoutPixels {
 
     /// The WebKit warm-up page did not report back before its deadline, so the burn gave up
@@ -235,4 +252,40 @@ extension DataClearingTimeoutPixels: PixelKit.Event {
     var standardParameters: [PixelKitStandardParameter]? {
         return [.pixelSource]
     }
+}
+
+
+enum SingleTabBurnPixels: PixelKit.Event {
+    case requested(optimized: Bool, dropped: Bool)
+    case finished(optimized: Bool, duration: DurationBucket, tabClosure: DurationBucket?)
+
+    struct DurationBucket {
+        let value: String
+
+        init(seconds: TimeInterval) {
+            let milliseconds = seconds * 1_000
+            let bounds = [100, 250, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000, 300_000]
+            value = bounds.first { milliseconds <= Double($0) }.map(String.init) ?? "more"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .requested: return "fire_single-tab-burn_requested"
+        case .finished: return "fire_single-tab-burn_finished"
+        }
+    }
+
+    var parameters: [String: String]? {
+        switch self {
+        case .requested(let optimized, let dropped):
+            return ["optimization_enabled": String(optimized), "dropped": String(dropped)]
+        case .finished(let optimized, let duration, let tabClosure):
+            var parameters = ["optimization_enabled": String(optimized), "duration_ms": duration.value]
+            parameters["tab_closure_ms"] = tabClosure?.value
+            return parameters
+        }
+    }
+
+    var standardParameters: [PixelKitStandardParameter]? { nil }
 }

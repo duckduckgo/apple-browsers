@@ -29,8 +29,8 @@ enum PromptBarPixel: PixelKit.Event {
 
     // MARK: - Mirrored from the address bar
 
-    /// Event Trigger: User submits a prompt from the Prompt Bar
-    case submitPrompt
+    /// Event Trigger: User submits a prompt from the Prompt Bar. `newChatModel` is set only while new chats start on the default.
+    case submitPrompt(newChatModel: DuckAINewChatModelPixelParameters?)
 
     /// Event Trigger: User submits a URL from the Prompt Bar
     case submitURL
@@ -41,11 +41,20 @@ enum PromptBarPixel: PixelKit.Event {
     /// Event Trigger: User submits a prompt that includes one or more file attachments
     case submitWithFiles(fileCount: Int)
 
-    /// Event Trigger: User attaches an image via the file picker
-    case imageAttached
+    /// Event Trigger: An image chip is added: picked, dropped, or captured with Add Screenshot
+    case imageAttached(source: AIChatImageAttachmentSource)
 
-    /// Event Trigger: User removes an attached image
-    case imageRemoved
+    /// Event Trigger: User removes an attached image with its ×
+    case imageRemoved(source: AIChatImageAttachmentSource)
+
+    /// Event Trigger: A screenshot from Add Screenshot is added to the Prompt Bar
+    case screenshotTaken(kind: AIChatScreenshotKind)
+
+    /// Event Trigger: User removes a screenshot chip with its ×
+    case screenshotRemoved
+
+    /// Event Trigger: An Add Screenshot capture failed. Never on cancel or a missing Screen Recording permission
+    case screenshotFailed(reason: AIChatScreenshotFailureReason)
 
     /// Event Trigger: User attaches a file (PDF etc.) via the file picker
     case fileAttached
@@ -167,6 +176,12 @@ enum PromptBarPixel: PixelKit.Event {
             return "aichat_promptbar_image_attached"
         case .imageRemoved:
             return "aichat_promptbar_image_removed"
+        case .screenshotTaken:
+            return "aichat_promptbar_screenshot_taken"
+        case .screenshotRemoved:
+            return "aichat_promptbar_screenshot_removed"
+        case .screenshotFailed:
+            return "aichat_promptbar_screenshot_failed"
         case .fileAttached:
             return "aichat_promptbar_file_attached"
         case .fileRemoved:
@@ -236,10 +251,8 @@ enum PromptBarPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .submitPrompt,
-                .submitURL,
-                .imageAttached,
-                .imageRemoved,
+        case .submitURL,
+                .screenshotRemoved,
                 .fileAttached,
                 .fileRemoved,
                 .imageGenerationActivated,
@@ -262,6 +275,14 @@ enum PromptBarPixel: PixelKit.Event {
                 .settingsMenuBarIconTurnedOff,
                 .settingsShortcutChanged:
             return nil
+        case .submitPrompt(let newChatModel):
+            return newChatModel?.parameters
+        case .imageAttached(let source), .imageRemoved(let source):
+            return ["source": source.rawValue]
+        case .screenshotTaken(let kind):
+            return ["kind": kind.rawValue]
+        case .screenshotFailed(let reason):
+            return ["reason": reason.rawValue]
         case .submitWithImage(let imageCount):
             return ["imageCount": String(imageCount)]
         case .submitWithFiles(let fileCount):

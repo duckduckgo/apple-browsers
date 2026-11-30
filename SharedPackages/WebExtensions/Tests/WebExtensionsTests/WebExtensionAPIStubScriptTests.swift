@@ -56,6 +56,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     func testWhenPageIsAWebsite_ThenScriptDoesNothing() throws {
         context.evaluateScript("""
         var location = { protocol: "https:" };
+        var navigator = {};
         chrome = { runtime: {} };
         """)
         try assertNoExceptions()
@@ -65,6 +66,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("chrome.notifications === undefined")
         try assertTrue("globalThis['\(WebExtensionAPIStubScript.retentionPropertyName)'] === undefined")
         try assertTrue("consoleMessages.length === 0")
+        try assertTrue("navigator.userAgentData === undefined")
     }
 
     func testWhenPageIsAnExtensionPage_ThenScriptInstallsStubs() throws {
@@ -76,6 +78,200 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         try assertTrue("chrome.notifications !== undefined")
+    }
+
+    // MARK: - Client Hints
+
+    func testWhenClientHintsAreMissing_ThenExtensionsCanDetectDuckDuckGo() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Safari/605.1.15 Ddg/18.0' };")
+
+        try evaluateStubScript()
+
+        try assertTrue("navigator.userAgentData.brands.some(function(item) { return item.brand === 'DuckDuckGo'; })")
+        try assertTrue("navigator.userAgentData.brands[0].version === '140'")
+        try assertTrue("navigator.userAgentData.platform === 'macOS'")
+        try assertTrue("navigator.userAgentData.mobile === false")
+        try assertTrue("JSON.stringify(navigator.userAgentData) === JSON.stringify(navigator.userAgentData.toJSON())")
+        try assertTrue("navigator.userAgent.indexOf('Chrome/140.0.0.0') !== -1")
+
+        context.evaluateScript("navigator.userAgentData.brands[0].brand = 'Changed';")
+        try assertTrue("navigator.userAgentData.brands[0].brand === 'DuckDuckGo'")
+    }
+
+    func testWhenFullVersionListIsRequested_ThenItIncludesDuckDuckGo() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Chrome/140.0.0.0' };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hintsResult;
+        navigator.userAgentData.getHighEntropyValues(['fullVersionList', 'architecture']).then(function(value) { hintsResult = value; });
+        """)
+        try assertTrue("hintsResult.fullVersionList[0].brand === 'DuckDuckGo'")
+        try assertTrue("hintsResult.fullVersionList[0].version === '140.0.0.0'")
+        try assertTrue("hintsResult.brands[0].version === '140'")
+        try assertTrue("hintsResult.architecture === undefined")
+
+        context.evaluateScript("navigator.userAgentData.getHighEntropyValues([]).then(function(value) { hintsResult = value; });")
+        try assertTrue("hintsResult.fullVersionList === undefined")
+    }
+
+    func testWhenHintsChangeAfterTheCall_ThenTheOriginalRequestIsUsed() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Chrome/140.0.0.0' };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hints = ['fullVersionList'];
+        var hintsResult;
+        navigator.userAgentData.getHighEntropyValues(hints).then(function(value) { hintsResult = value; });
+        hints.length = 0;
+        """)
+
+        try assertTrue("hintsResult.fullVersionList !== undefined")
+        try assertTrue("hintsResult.fullVersionList[0].brand === 'DuckDuckGo'")
+    }
+
+    func testWhenHintValuesNeedStringConversion_ThenTheyAreRecognized() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Chrome/140.0.0.0' };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hintsResult;
+        navigator.userAgentData.getHighEntropyValues([new String('fullVersionList')]).then(function(value) { hintsResult = value; });
+        """)
+
+        try assertTrue("hintsResult.fullVersionList !== undefined")
+        try assertTrue("hintsResult.fullVersionList[0].brand === 'DuckDuckGo'")
+    }
+
+    func testWhenHintsAreInvalid_ThenThePromiseRejectsWithTypeError() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Chrome/140.0.0.0' };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var invalidResults;
+        var invalidHints = [null, undefined, 42, 'fullVersionList', {}, [Symbol('hint')]];
+        Promise.all(invalidHints.map(function(hints) {
+            return navigator.userAgentData.getHighEntropyValues(hints).then(
+                function() { return false; },
+                function(error) { return error instanceof TypeError; }
+            );
+        })).then(function(values) { invalidResults = values; });
+        """)
+
+        try assertTrue("invalidResults.length === invalidHints.length")
+        try assertTrue("invalidResults.every(function(rejected) { return rejected; })")
+    }
+
+    func testWhenNativeReceivesHints_ThenTheyAreNormalizedAtCallTime() throws {
+        context.evaluateScript("""
+        var nativeRequested;
+        var navigator = { userAgent: 'Chrome/140.0.0.0', userAgentData: {
+            brands: [], mobile: false, platform: 'macOS',
+            getHighEntropyValues: function(hints) {
+                nativeRequested = hints;
+                return Promise.resolve({ fullVersionList: [] });
+            }
+        } };
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hintsResult;
+        var hints = [{ toString: function() { return 'fullVersionList'; } }];
+        navigator.userAgentData.getHighEntropyValues(hints).then(function(value) { hintsResult = value; });
+        hints.length = 0;
+        """)
+
+        try assertTrue("JSON.stringify(nativeRequested) === '[\"fullVersionList\"]'")
+        try assertTrue("hintsResult.fullVersionList[0].brand === 'DuckDuckGo'")
+    }
+
+    func testWhenNativeOmitsFullVersionList_ThenItRemainsOmitted() throws {
+        context.evaluateScript("""
+        var nativeResult = { brands: [{ brand: 'AppleWebKit', version: '605' }], mobile: false, platform: 'macOS' };
+        var navigator = { userAgent: 'Chrome/140.0.0.0', userAgentData: {
+            brands: nativeResult.brands, mobile: nativeResult.mobile, platform: nativeResult.platform,
+            getHighEntropyValues: function() { return Promise.resolve(nativeResult); }
+        } };
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hintsResult;
+        navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then(function(value) { hintsResult = value; });
+        """)
+
+        try assertTrue("hintsResult.fullVersionList === undefined")
+        try assertTrue("hintsResult.brands.some(function(item) { return item.brand === 'DuckDuckGo'; })")
+    }
+
+    func testWhenNativeClientHintsExist_ThenTheirValuesAndReceiverArePreserved() throws {
+        context.evaluateScript("""
+        var nativeUAData = {
+            brands: [{ brand: 'AppleWebKit', version: '605' }],
+            mobile: false,
+            platform: 'native platform',
+            getHighEntropyValues: function(hints) {
+                if (this !== nativeUAData) { throw new Error('Wrong receiver'); }
+                return Promise.resolve({ architecture: 'native architecture', fullVersionList: [{ brand: 'AppleWebKit', version: '605.1.15' }] });
+            }
+        };
+        var navigator = { userAgent: 'Chrome/140.0.0.0', userAgentData: nativeUAData };
+        """)
+
+        try evaluateStubScript()
+
+        try assertTrue("navigator.userAgentData.brands.length === 2")
+        try assertTrue("navigator.userAgentData.brands[0].brand === 'AppleWebKit'")
+        try assertTrue("navigator.userAgentData.platform === 'native platform'")
+        context.evaluateScript("""
+        var hintsResult;
+        navigator.userAgentData.getHighEntropyValues(['fullVersionList', 'architecture']).then(function(value) { hintsResult = value; });
+        """)
+        try assertTrue("hintsResult.architecture === 'native architecture'")
+        try assertTrue("hintsResult.fullVersionList[0].version === '605.1.15'")
+        try assertTrue("hintsResult.fullVersionList[1].brand === 'DuckDuckGo'")
+        try assertTrue("nativeUAData.brands.length === 1")
+    }
+
+    func testWhenNativeClientHintsReject_ThenTheErrorIsPreserved() throws {
+        context.evaluateScript("""
+        var expectedError = new Error('Native failure');
+        var navigator = { userAgentData: {
+            brands: [], mobile: false, platform: 'macOS',
+            getHighEntropyValues: function() { return Promise.reject(expectedError); }
+        } };
+        """)
+
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hintsError;
+        navigator.userAgentData.getHighEntropyValues([]).catch(function(error) { hintsError = error; });
+        """)
+        try assertTrue("hintsError === expectedError")
+    }
+
+    func testWhenBrandingRunsTwice_ThenTheBrandAndObjectAreNotDuplicated() throws {
+        context.evaluateScript("var navigator = { userAgent: 'Chrome/140.0.0.0' };")
+        try evaluateStubScript()
+        context.evaluateScript("var firstUAData = navigator.userAgentData;")
+
+        try evaluateStubScript()
+
+        try assertTrue("navigator.userAgentData === firstUAData")
+        try assertTrue("navigator.userAgentData.brands.length === 1")
+    }
+
+    func testWhenNativeClientHintsAlreadyIdentifyDuckDuckGo_ThenTheyAreKept() throws {
+        context.evaluateScript("""
+        var nativeUAData = { brands: [{ brand: 'DuckDuckGo', version: '140' }] };
+        var navigator = { userAgentData: nativeUAData };
+        """)
+
+        try evaluateStubScript()
+
+        try assertTrue("navigator.userAgentData === nativeUAData")
     }
 
     // MARK: - Extension Fixes
@@ -116,6 +312,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     func testWhenManifestIsADuckDuckGoExtension_ThenScriptDoesNothing() throws {
         context.evaluateScript("""
+        var navigator = {};
         chrome.runtime.getManifest = function() {
             return { browser_specific_settings: { duckduckgo: { id: "com.duckduckgo.web-extension.embedded" } } };
         };
@@ -126,6 +323,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         try assertTrue("chrome.notifications === undefined")
         try assertTrue("globalThis['\(WebExtensionAPIStubScript.retentionPropertyName)'] === undefined")
+        try assertTrue("navigator.userAgentData === undefined")
     }
 
     func testWhenManifestIsThirdParty_ThenScriptInstallsStubs() throws {
@@ -180,6 +378,285 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         try assertTrue("Symbol.dispose === existingDispose")
     }
+
+    // MARK: - Embedded Frames
+
+    func testWhenAFrameInAWebsiteOpensThePopup_ThenTheCallIsRelayedToTheBackgroundPage() throws {
+        try installFakeRelaySender(reply: "{}")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var openPopupOutcome = 'pending';
+        chrome.action.openPopup().then(function(value) { openPopupOutcome = value; }, function(error) { openPopupOutcome = error.message; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("openPopupOutcome === undefined")
+        try assertTrue("JSON.stringify(sentMessages) === '[{\"__ddgActionOpenPopup\":{}}]'")
+        try assertTrue("nativeOpenPopupCalls === 0")
+        try assertTrue("consoleMessages.some(function(m) { return m.indexOf('relayed: [action.openPopup]') !== -1; })")
+    }
+
+    func testWhenAFrameInAWebsitePassesOptions_ThenTheyAreRelayedAndTheCallbackSeesNoError() throws {
+        try installFakeRelaySender(reply: "{}")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var callbackError = 'pending';
+        chrome.action.openPopup({ windowId: 8 }, function() {
+            callbackError = chrome.runtime.lastError ? chrome.runtime.lastError.message : null;
+        });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("callbackError === null")
+        try assertTrue("JSON.stringify(sentMessages) === '[{\"__ddgActionOpenPopup\":{\"windowId\":8}}]'")
+    }
+
+    func testWhenTheBackgroundPageCannotOpenThePopup_ThenThePromiseRejectsAndTheCallbackSeesLastError() throws {
+        try installFakeRelaySender(reply: "{ error: 'Invalid call to action.openPopup(). The options value is invalid.' }")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var openPopupOutcome = 'pending';
+        chrome.action.openPopup().then(function() { openPopupOutcome = 'resolved'; }, function(error) { openPopupOutcome = error.message; });
+        var callbackError = 'pending';
+        chrome.action.openPopup(function() {
+            callbackError = chrome.runtime.lastError ? chrome.runtime.lastError.message : null;
+        });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("openPopupOutcome === 'Invalid call to action.openPopup(). The options value is invalid.'")
+        try assertTrue("callbackError === openPopupOutcome")
+        try assertTrue("chrome.runtime.lastError === undefined")
+    }
+
+    func testWhenNoBackgroundPageAnswers_ThenThePromiseRejects() throws {
+        try installFakeRelaySender(reply: "undefined")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var openPopupOutcome = 'pending';
+        chrome.action.openPopup().then(function() { openPopupOutcome = 'resolved'; }, function(error) { openPopupOutcome = error.message; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("openPopupOutcome === \"The extension's background page did not open the popup\"")
+    }
+
+    func testWhenThePageIsTheTopFrame_ThenActionOpenPopupIsLeftAlone() throws {
+        try installFakeRelaySender(reply: "{}")
+        context.evaluateScript("""
+        top = globalThis;
+        var originalOpenPopup = chrome.action.openPopup;
+        """)
+        try evaluateStubScript()
+
+        try assertTrue("chrome.action.openPopup === originalOpenPopup")
+    }
+
+    func testWhenTheFrameIsInsideAnExtensionPage_ThenActionOpenPopupIsLeftAlone() throws {
+        try installFakeRelaySender(reply: "{}")
+        context.evaluateScript("""
+        top = { location: { protocol: "webkit-extension:" } };
+        var originalOpenPopup = chrome.action.openPopup;
+        """)
+        try evaluateStubScript()
+
+        try assertTrue("chrome.action.openPopup === originalOpenPopup")
+    }
+
+    // MARK: - Background Page Relay
+
+    func testWhenTheBackgroundPageGetsARelay_ThenWebKitsOpenPopupIsCalledWithTheOptions() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var outcome = dispatch({ __ddgActionOpenPopup: { windowId: 8 } }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("outcome.keepsChannelOpen === true")
+        try assertTrue("JSON.stringify(openPopupCalls) === '[{\"windowId\":8}]'")
+        try assertTrue("JSON.stringify(outcome.responses) === '[{}]'")
+    }
+
+    func testWhenWebKitRefusesTheOptions_ThenTheErrorIsAnsweredAndReported() throws {
+        try installFakeReporting()
+        try installFakeBackgroundPage(openPopupError: "Invalid call to action.openPopup(). The 'options' value is invalid, because it is not an object.")
+        try evaluateStubScript()
+
+        context.evaluateScript("var outcome = dispatch({ __ddgActionOpenPopup: { tabId: 3 } }, { id: 'extension' });")
+        try assertNoExceptions()
+
+        let message = "Invalid call to action.openPopup(). The 'options' value is invalid, because it is not an object."
+        try assertTrue("outcome.responses.length === 1 && outcome.responses[0].error === \"\(message)\"")
+        try assertReports("[{\"kind\":\"error\",\"message\":\"\(message)\"}]")
+    }
+
+    func testWhenAnotherExtensionSendsARelay_ThenItIsIgnored() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+
+        context.evaluateScript("var outcome = dispatch({ __ddgActionOpenPopup: {} }, { id: 'someone-else' });")
+        try assertNoExceptions()
+
+        try assertTrue("outcome.keepsChannelOpen === false")
+        try assertTrue("openPopupCalls.length === 0")
+        try assertTrue("outcome.responses.length === 0")
+    }
+
+    func testWhenTheExtensionListensForMessages_ThenItSeesItsOwnButNotTheRelays() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var seenByExtension = [];
+        function extensionListener(message) { seenByExtension.push(message); }
+        chrome.runtime.onMessage.addListener(extensionListener);
+        dispatch({ __ddgActionOpenPopup: {} }, { id: 'extension' });
+        dispatch({ subject: 'hello' }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("JSON.stringify(seenByExtension) === '[{\"subject\":\"hello\"}]'")
+        try assertTrue("chrome.runtime.onMessage.hasListener(extensionListener) === true")
+
+        context.evaluateScript("chrome.runtime.onMessage.removeListener(extensionListener);")
+        try assertNoExceptions()
+
+        try assertTrue("chrome.runtime.onMessage.hasListener(extensionListener) === false")
+        try assertTrue("registered.length === 1")
+    }
+
+    func testWhenAnotherExtensionPageGetsARelay_ThenItsListenersDontSeeItAndNothingAnswers() throws {
+        try installFakeBackgroundPage()
+        context.evaluateScript("location.pathname = '/popup.html';")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
+            seenByExtension.push(message);
+            sendResponse({ answeredBy: 'popup' });
+        });
+        var outcome = dispatch({ __ddgActionOpenPopup: {} }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("seenByExtension.length === 0")
+        try assertTrue("outcome.responses.length === 0")
+        try assertTrue("outcome.keepsChannelOpen === false")
+        try assertTrue("openPopupCalls.length === 0")
+    }
+
+    func testWhenTheExtensionHasNoAction_ThenItsMessageListenersAreLeftAlone() throws {
+        try installFakeBackgroundPage()
+        context.evaluateScript("""
+        delete chrome.action;
+        var originalAddListener = chrome.runtime.onMessage.addListener;
+        """)
+        try evaluateStubScript()
+
+        try assertTrue("chrome.runtime.onMessage.addListener === originalAddListener")
+        try assertTrue("registered.length === 0")
+    }
+
+    // MARK: - Native Port Keep-Alive
+
+    func testWhenTheAppAsksTheBackgroundPage_ThenItReplacesItsKeepAlivePort() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var firstRenewal = __ddgKeepBackgroundAlive();
+        var secondRenewal = __ddgKeepBackgroundAlive();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("firstRenewal === true && secondRenewal === true")
+        let host = WebExtensionAPIStubScript.keepAliveApplicationIdentifier
+        try assertTrue("JSON.stringify(connectedHosts) === '[\"\(host)\",\"\(host)\"]'")
+        try assertTrue("openedPorts[0].disconnected && !openedPorts[1].disconnected")
+    }
+
+    func testWhenAPortToTheBackgroundPageCloses_ThenItReplacesItsKeepAlivePort() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        __ddgKeepBackgroundAlive();
+        var popupPort = connectIncomingPort();
+        popupPort.fireDisconnect();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("openedPorts.length === 2 && openedPorts[0].disconnected && !openedPorts[1].disconnected")
+    }
+
+    func testWhenTheKeepAliveIsReleased_ThenClosingPortsNoLongerRenewsIt() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        __ddgKeepBackgroundAlive();
+        var popupPort = connectIncomingPort();
+        var released = __ddgKeepBackgroundAlive(false);
+        popupPort.fireDisconnect();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("released === true && openedPorts.length === 1 && openedPorts[0].disconnected")
+    }
+
+    func testWhenTheKeepAliveWasNeverAskedFor_ThenClosingPortsOpensNone() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("connectIncomingPort().fireDisconnect();")
+        try assertNoExceptions()
+
+        try assertTrue("openedPorts.length === 0 && connectListeners.length === 0")
+    }
+
+    func testWhenOpeningTheKeepAlivePortThrows_ThenItReportsFailure() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        chrome.runtime.connectNative = function() { throw new Error("Native messaging is unavailable"); };
+        var renewed = __ddgKeepBackgroundAlive();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("renewed === false")
+    }
+
+    func testWhenAnotherExtensionPageLoads_ThenItHasNoKeepAlive() throws {
+        try installFakeNativePorts()
+        context.evaluateScript("""
+        var location = { protocol: "webkit-extension:", pathname: "/popup.html" };
+        chrome.runtime.getManifest = function() { return { background: { page: "background.html" } }; };
+        """)
+        try evaluateStubScript()
+
+        try assertTrue("typeof __ddgKeepBackgroundAlive === 'undefined'")
+    }
+
+    func testWhenTheExtensionCannotUseNativeMessaging_ThenTheBackgroundPageHasNoKeepAlive() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+
+        try assertTrue("typeof __ddgKeepBackgroundAlive === 'undefined'")
+    }
+
     // MARK: - Missing Namespaces
 
     func testWhenNamespaceIsMissing_ThenItsEventsExposeListenerAPI() throws {
@@ -253,6 +730,65 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("chrome.notifications.then === undefined")
         try assertTrue("chrome.downloads.state.then === undefined")
     }
+
+    // MARK: - Downloads
+
+    #if os(macOS)
+    func testWhenDownloadOptionsAreReused_ThenEachRequestUsesItsOriginalURLAndFilename() throws {
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var requests = [];
+        var webkit = { messageHandlers: { "\(WebExtensionAPIStubScript.downloadMessageHandlerName)": {
+            postMessage: function(request) {
+                requests.push(request);
+                return Promise.resolve({ id: requests.length, filename: request.filename });
+            }
+        } } };
+        var setTimeout = function() {};
+        var name = 'first';
+        var urlReads = 0, filenameReads = 0;
+        var options = {
+            get url() { urlReads++; return 'data:,' + name; },
+            get filename() { filenameReads++; return name + '.txt'; }
+        };
+        var ids;
+        var first = chrome.downloads.download(options);
+        name = 'second';
+        var second = chrome.downloads.download(options);
+        options.saveAs = true;
+        Promise.all([first, second]).then(function(result) { ids = result; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("JSON.stringify(ids) === '[1,2]'")
+        try assertTrue("urlReads === 2 && filenameReads === 2")
+        try assertTrue("requests[0].url === 'data:,first' && requests[0].filename === 'first.txt'")
+        try assertTrue("requests[1].url === 'data:,second' && requests[1].filename === 'second.txt'")
+    }
+
+    func testWhenDownloadOptionsAreInvalidAtCallTime_ThenThePromiseAndCallbackReceiveTheError() throws {
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseError, callbackError, unsupportedError;
+        var getterError = new Error('Cannot read URL');
+        var options = { get url() { throw getterError; }, filename: 'file.txt' };
+        chrome.downloads.download(options, function(id) {
+            if (id === undefined) { callbackError = chrome.runtime.lastError.message; }
+        }).catch(function(error) { promiseError = error; });
+
+        var unsupported = { url: 'data:,text', filename: 'file.txt', saveAs: true };
+        chrome.downloads.download(unsupported).catch(function(error) { unsupportedError = error.message; });
+        delete unsupported.saveAs;
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseError === getterError && callbackError === getterError.message")
+        try assertTrue("chrome.runtime.lastError === undefined")
+        try assertTrue("unsupportedError === 'Unsupported download options'")
+    }
+    #endif
 
     // MARK: - Idle
 
@@ -472,6 +1008,56 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     // MARK: - App Permissions
 
+    func testCombinedRequestReservesInteractionBeforeTheHostPromptResolves() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        context.evaluateScript("""
+        var resolveHost;
+        chrome.permissions.request = function() {
+            if (appPreparations.length !== 1) { throw new Error('Interaction was not reserved first'); }
+            return new Promise(function(resolve) { resolveHost = resolve; });
+        };
+        """)
+        try evaluateStubScript()
+
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'tabs'] })")
+        try assertTrue("permissionsResult === 'pending' && appRequests.length === 0")
+        context.evaluateScript("resolveHost(true);")
+
+        try assertNoExceptions()
+        try assertTrue("permissionsResult === true")
+        try assertTrue("appRequests[0].requestIdentifier === 'reservation'")
+    }
+
+    func testCombinedRequestCancelsReservationWhenTheHostRefuses() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        try evaluateStubScript()
+
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'management'] })")
+
+        try assertTrue("permissionsResult === false")
+        try assertTrue("appPreparations.length === 1 && appCancellations.length === 1")
+        try assertTrue("appRequests.length === 0")
+    }
+
+    func testCombinedRequestCancelsReservationWhenTheHostFails() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        context.evaluateScript("chrome.permissions.request = function() { return Promise.reject(new Error('Host failed')); };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hostError = '';
+        chrome.permissions.request({ permissions: ['privacy', 'tabs'] }).catch(function(error) { hostError = error.message; });
+        """)
+
+        try assertNoExceptions()
+        try assertTrue("hostError === 'Host failed'")
+        try assertTrue("appPreparations.length === 1 && appCancellations.length === 1")
+        try assertTrue("appRequests.length === 0")
+    }
+
     func testWhenPrivacyIsAskedAbout_ThenTheAppAnswersAndTheHostIsNotAsked() throws {
         try installFakePermissions()
         try installFakePermissionsHandler()
@@ -505,7 +1091,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissionsHandler(granted: ["privacy"])
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['privacy', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['privacy', 'management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -534,7 +1120,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissionsHandler()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'management'] })")
 
         try assertTrue("permissionsResult === false")
         try assertTrue("appRequests.length === 0")
@@ -791,6 +1377,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         try assertTrue("typeof chrome.webNavigation.onCreatedNavigationTarget.addListener === 'function'")
+        try assertTrue("typeof chrome.webNavigation.onHistoryStateUpdated.addListener === 'function'")
+        try assertTrue("typeof chrome.webNavigation.onTabReplaced.addListener === 'function'")
         try assertTrue("typeof chrome.runtime.onSuspend.addListener === 'function'")
 
         try assertTrue("chrome.webNavigation.onCommitted === originalOnCommitted")
@@ -1036,7 +1624,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1056,7 +1644,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['nativeMessaging', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['nativeMessaging', 'management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1077,7 +1665,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         context.evaluateScript("""
         var unknownCallbackResult = 'pending';
         var grantedCallbackResult = 'pending';
-        chrome.permissions.contains({ permissions: ['downloads'] }, function(result) { unknownCallbackResult = result; });
+        chrome.permissions.contains({ permissions: ['management'] }, function(result) { unknownCallbackResult = result; });
         chrome.permissions.contains({ permissions: ['nativeMessaging'] }, function(result) { grantedCallbackResult = result; });
         """)
         try assertNoExceptions()
@@ -1090,7 +1678,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("(function() { var contains = chrome.permissions.contains; return contains({ permissions: ['downloads'] }); })()")
+        try evaluatePermissionsCall("(function() { var contains = chrome.permissions.contains; return contains({ permissions: ['management'] }); })()")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1099,7 +1687,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
         try assertTrue("permissionsResult === false")
 
         try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['nativeMessaging'] })")
@@ -1110,7 +1698,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.remove({ permissions: ['downloads', 'nativeMessaging'] })")
+        try evaluatePermissionsCall("chrome.permissions.remove({ permissions: ['management', 'nativeMessaging'] })")
 
         try assertTrue("permissionsResult === true")
         try assertTrue("permissionsLog.removed.length === 1 && permissionsLog.removed[0] === 'nativeMessaging'")
@@ -1126,7 +1714,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         context.evaluateScript("""
         var permissionsError = 'pending';
-        chrome.permissions.contains({ permissions: ['downloads'] }).then(function() {
+        chrome.permissions.contains({ permissions: ['management'] }).then(function() {
             permissionsError = 'unexpectedly resolved';
         }, function(error) {
             permissionsError = String(error && error.message);
@@ -1142,13 +1730,13 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         context.evaluateScript("""
         chrome.permissions.contains = function(descriptor) {
             permissionsLog.contains.push(descriptor);
-            throw invalidPermissionError('contains', 'downloads');
+            throw invalidPermissionError('contains', 'management');
         };
         """)
         try assertNoExceptions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1157,11 +1745,11 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
 
-        try assertTrue("consoleMessages.filter(function(message) { return message.indexOf(\"'downloads' permission\") !== -1; }).length === 1")
+        try assertTrue("consoleMessages.filter(function(message) { return message.indexOf(\"'management' permission\") !== -1; }).length === 1")
     }
 
     func testWhenPermissionsIsWrapped_ThenTheNamespaceAndEventsAreUntouched() throws {
@@ -1289,10 +1877,10 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakeReporting()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
 
-        try assertReports("[{\"kind\":\"missing\",\"api\":\"permission:downloads\"}]")
+        try assertReports("[{\"kind\":\"missing\",\"api\":\"permission:management\"}]")
     }
 
     func testWhenAStubIsSerializedOrConverted_ThenNothingIsReported() throws {
@@ -1310,14 +1898,14 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         context.evaluateScript("""
-        chrome.downloads.download.call(null, {});
+        chrome.downloads.cancel.call(null, 1);
         chrome.downloads.pause.apply(null, [1]);
         chrome.downloads.resume.bind(null)(1);
         """)
         try assertNoExceptions()
 
         try assertReports("""
-        [{"kind":"stubbed","api":"downloads.download"},\
+        [{"kind":"stubbed","api":"downloads.cancel"},\
         {"kind":"stubbed","api":"downloads.pause"},\
         {"kind":"stubbed","api":"downloads.resume"}]
         """)
@@ -1523,10 +2111,10 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// Mirrors WebKit's `chrome.permissions`: it answers for the permissions it implements and
     /// rejects the whole call with its validation error as soon as one name is not among them.
     /// `nativeMessaging` is granted, `tabs` is implemented but not granted, `privacy`, `idle` and
-    /// `offscreen` are unknown but handled by the stub script, so `downloads` stands in for a truly unknown name.
+    /// `offscreen` are unknown but handled by the stub script, so `management` stands in for a truly unknown name.
     private func installFakePermissions() throws {
         context.evaluateScript("""
-        var unknownPermissions = ['privacy', 'idle', 'offscreen', 'downloads'];
+        var unknownPermissions = ['privacy', 'idle', 'offscreen', 'downloads', 'management'];
         var grantedPermissions = ['nativeMessaging'];
         var permissionsLog = { contains: [], request: [], remove: [], removed: [] };
 
@@ -1663,10 +2251,20 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         let grantedList = granted.map { "'\($0)'" }.joined(separator: ", ")
         context.evaluateScript("""
         var appRequests = [];
+        var appPreparations = [];
+        var appCancellations = [];
         var appGranted = [\(grantedList)];
         var webkit = { messageHandlers: {
             "\(WebExtensionAPIStubScript.permissionsMessageHandlerName)": {
                 postMessage: function(payload) {
+                    if (payload.action === 'prepareRequest') {
+                        appPreparations.push(payload);
+                        return Promise.resolve(\(fails) ? null : 'reservation');
+                    }
+                    if (payload.action === 'cancelRequest') {
+                        appCancellations.push(payload);
+                        return Promise.resolve(true);
+                    }
                     appRequests.push(payload);
                     if (\(fails)) {
                         return Promise.reject(new Error('nope'));
@@ -1687,6 +2285,56 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
                 }
             }
         } };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// A frame inside a website, whose `runtime.sendMessage` collects what it sent in `sentMessages`
+    /// and answers `reply`, a JavaScript expression. `nativeOpenPopupCalls` counts calls that reach
+    /// WebKit's own `openPopup`.
+    private func installFakeRelaySender(reply: String) throws {
+        context.evaluateScript("""
+        var sentMessages = [];
+        var nativeOpenPopupCalls = 0;
+        chrome.runtime.sendMessage = function(message) {
+            sentMessages.push(message);
+            return Promise.resolve(\(reply));
+        };
+        chrome.action = { openPopup: function() { nativeOpenPopupCalls += 1; } };
+        var top = {};
+        """)
+        try assertNoExceptions()
+    }
+
+    /// The extension's background page, with WebKit's `runtime.onMessage` reduced to a listener list
+    /// in `registered`. `dispatch` delivers a message to every listener the way WebKit does and returns
+    /// their responses and whether one kept the channel open. `openPopupCalls` collects the options
+    /// WebKit's own `openPopup` was called with; with `openPopupError` it rejects with that message.
+    private func installFakeBackgroundPage(openPopupError: String? = nil) throws {
+        let openPopupResult = openPopupError.map { "Promise.reject(new Error(\"\($0)\"))" } ?? "Promise.resolve()"
+        context.evaluateScript("""
+        var location = { protocol: "webkit-extension:", pathname: "/background.html" };
+        chrome.runtime.id = "extension";
+        chrome.runtime.getManifest = function() { return { background: { page: "background.html" } }; };
+        var registered = [];
+        chrome.runtime.onMessage = {
+            addListener: function(listener) { registered.push(listener); },
+            removeListener: function(listener) {
+                var index = registered.indexOf(listener);
+                if (index !== -1) { registered.splice(index, 1); }
+            },
+            hasListener: function(listener) { return registered.indexOf(listener) !== -1; }
+        };
+        function dispatch(message, sender) {
+            var outcome = { responses: [], keepsChannelOpen: false };
+            registered.slice().forEach(function(listener) {
+                var result = listener(message, sender, function(response) { outcome.responses.push(response); });
+                if (result === true) { outcome.keepsChannelOpen = true; }
+            });
+            return outcome;
+        }
+        var openPopupCalls = [];
+        chrome.action = { openPopup: function(options) { openPopupCalls.push(options); return \(openPopupResult); } };
         """)
         try assertNoExceptions()
     }
@@ -1742,6 +2390,41 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     }
 
     /// `setInterval` and `clearInterval` that park the poll for the test to fire.
+    /// `chrome.runtime.connectNative` hands out ports that record whether they were disconnected.
+    /// `fireDisconnect()` plays the other side closing a port. `connectedHosts` lists the hosts asked
+    /// for, and `openedPorts` the ports handed out. `connectIncomingPort()` plays another page
+    /// connecting to this one through `runtime.onConnect`, and returns the port.
+    private func installFakeNativePorts() throws {
+        context.evaluateScript("""
+        function makeFakePort() {
+            var disconnectListeners = [];
+            var port = {
+                disconnected: false,
+                disconnect: function() { this.disconnected = true; },
+                onDisconnect: { addListener: function(listener) { disconnectListeners.push(listener); } },
+                fireDisconnect: function() { disconnectListeners.forEach(function(listener) { listener(port); }); }
+            };
+            return port;
+        }
+        var connectedHosts = [];
+        var openedPorts = [];
+        chrome.runtime.connectNative = function(host) {
+            connectedHosts.push(host);
+            var port = makeFakePort();
+            openedPorts.push(port);
+            return port;
+        };
+        var connectListeners = [];
+        chrome.runtime.onConnect = { addListener: function(listener) { connectListeners.push(listener); } };
+        function connectIncomingPort() {
+            var port = makeFakePort();
+            connectListeners.forEach(function(listener) { listener(port); });
+            return port;
+        }
+        """)
+        try assertNoExceptions()
+    }
+
     private func installFakeIntervals() throws {
         let scheduleInterval: @convention(block) (JSValue, Double) -> Int = { [weak self] callback, delay in
             self?.scheduledIntervals.append(ScheduledTimer(callback: callback, delay: delay))

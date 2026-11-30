@@ -113,6 +113,12 @@ enum UserDefaultsKeys: String, StorageKeyDescribing {
     case bookmarksBarSyncPromoFirstPresentedDate = "com.duckduckgo.bookmarkFirstPresentedCount"
     case bookmarkAddedSyncPromoDismissed = "com.duckduckgo.bookmarkAddedSyncPromoDismissed"
     case bookmarkAddedSyncPromoPresentedCount = "com.duckduckgo.bookmarkAddedSyncPromoPresentedCount"
+
+    // MARK: - Contextual Onboarding
+
+    case contextualOnboardingPathKind = "contextual-onboarding_path-kind"
+    case contextualOnboardingDuckAIPrompt = "contextual-onboarding_duck-ai-prompt"
+    case contextualOnboardingBlockedTrackers = "contextual-onboarding_blocked-trackers"
 }
 
 // MARK: - StorageKey Extensions

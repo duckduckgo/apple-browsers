@@ -152,6 +152,12 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         dismissLauncherPromoCallCount += 1
     }
 
+    private(set) var chatSubmittedCallCount = 0
+    @MainActor
+    func chatSubmitted() {
+        chatSubmittedCallCount += 1
+    }
+
     private(set) var launcherPromoIgnoredCallCount = 0
     @MainActor
     func launcherPromoIgnored() {
@@ -216,5 +222,22 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
 
     var requiresAiTermsAcceptancePublisher: AnyPublisher<Bool, Never> {
         $requiresAiTermsAcceptance.dropFirst().removeDuplicates().eraseToAnyPublisher()
+    }
+
+    var showSuggestedPrompts: Bool = false
+    var suggestedPromptsPromptCount: Int = 0
+
+    let suggestedPromptsSubject = PassthroughSubject<Void, Never>()
+    var suggestedPromptsPublisher: AnyPublisher<Void, Never> {
+        suggestedPromptsSubject.eraseToAnyPublisher()
+    }
+
+    @Published var isPastedTextEnabled: Bool = false
+    @Published var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
+
+    var pastedTextConfigPublisher: AnyPublisher<Void, Never> {
+        $isPastedTextEnabled.dropFirst().map { _ in () }
+            .merge(with: $pastedTextLimits.dropFirst().map { _ in () })
+            .eraseToAnyPublisher()
     }
 }

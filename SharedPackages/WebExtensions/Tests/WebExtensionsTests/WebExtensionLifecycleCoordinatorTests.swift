@@ -24,6 +24,7 @@ import WebKit
 private final class SpyWebExtensionPixelFiring: WebExtensionPixelFiring {
     private(set) var firedEvents: [WebExtensionPixelEvent] = []
     func fire(_ event: WebExtensionPixelEvent) { firedEvents.append(event) }
+    func reset() { firedEvents.removeAll() }
 
     var stateCheckedCount: Int {
         firedEvents.filter { if case .stateChecked = $0 { return true }; return false }.count
@@ -58,13 +59,55 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    func testLoadAndSyncRunsLoadThenSyncAsOneUnit() async {
+    func testLoadAndSyncPreparesOnlyCPMBeforeLoadAsOneUnit() async {
         let manager = RecordingWebExtensionManager()
+        let types: Set<DuckDuckGoWebExtensionType> = [.embedded, .darkReader, .adBlockingExtension, .searchToken]
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { types })
+
+        await sut.loadAndSync().value
+
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync(types)])
+        XCTAssertEqual(manager.maxConcurrent, 1)
+    }
+
+    @MainActor
+    func testDisabledCPMIsRemovedBeforeLoadWhileOtherTypesSyncAfterLoad() async {
+        let manager = RecordingWebExtensionManager()
+        let types: Set<DuckDuckGoWebExtensionType> = [.darkReader, .adBlockingExtension, .searchToken]
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { types })
+
+        await sut.loadAndSync().value
+
+        XCTAssertEqual(manager.finished, [.syncCPM(false), .load, .sync(types)])
+    }
+
+    @MainActor
+    func testDisabledUpgradeBeforeLoadRestoresLoadThenSyncAsOneUnit() async {
+        let manager = RecordingWebExtensionManager()
+        manager.isCPMUpgradeBeforeLoadEnabled = false
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
 
         await sut.loadAndSync().value
 
         XCTAssertEqual(manager.finished, [.load, .sync([.embedded])])
+        XCTAssertEqual(manager.maxConcurrent, 1)
+    }
+
+    @MainActor
+    func testLaunchRepairsInstallationsRemovedByFullLoad() async {
+        let manager = RecordingWebExtensionManager()
+        manager.webExtensionIdentifiers = ["broken"]
+        manager.suspendLoad = true
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
+        let launch = sut.loadAndSync()
+        while !manager.isLoadSuspended { await Task.yield() }
+        manager.webExtensionIdentifiers = []
+        manager.resumeLoad()
+
+        await launch.value
+
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded])])
+        XCTAssertEqual(manager.maxConcurrent, 1)
     }
 
     @MainActor
@@ -81,7 +124,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         var waitCompleted = false
         let initialLoadWaiter = try XCTUnwrap(sut.initialLoadWaiter)
         let waiter = Task { @MainActor in
-            await initialLoadWaiter()
+            _ = await initialLoadWaiter()
             waitCompleted = true
         }
         await Task.yield()
@@ -93,27 +136,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         await waiter.value
 
         XCTAssertTrue(waitCompleted)
-        XCTAssertEqual(manager.finished, [.load, .sync([.embedded])])
-        XCTAssertFalse(sut.isInitialLoadAndSyncPending)
-    }
-
-    @MainActor
-    func testInitialLoadWaiterCompletesWhenLoadAndSyncIsCancelled() async throws {
-        let manager = RecordingWebExtensionManager()
-        manager.opDelay = .seconds(1)
-        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
-
-        let loadAndSync = sut.loadAndSync()
-        let initialLoadWaiter = try XCTUnwrap(sut.initialLoadWaiter)
-        let waiter = Task { @MainActor in
-            await initialLoadWaiter()
-        }
-        sut.cancelAll()
-
-        await loadAndSync.value
-        await waiter.value
-
-        XCTAssertTrue(manager.finished.isEmpty)
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded])])
         XCTAssertFalse(sut.isInitialLoadAndSyncPending)
     }
 
@@ -132,13 +155,13 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         var waitCompleted = false
         let initialLoadWaiter = try XCTUnwrap(sut.initialLoadWaiter)
         let waiter = Task { @MainActor in
-            await initialLoadWaiter()
+            _ = await initialLoadWaiter()
             waitCompleted = true
         }
         await Task.yield()
 
         XCTAssertFalse(waitCompleted)
-        XCTAssertEqual(manager.finished, [.load, .sync([.embedded])])
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded])])
 
         manager.resumeBackgroundContentLoad()
         await loadAndSync.value
@@ -146,6 +169,20 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(waitCompleted)
         XCTAssertFalse(sut.isInitialLoadAndSyncPending)
+    }
+
+    @MainActor
+    func testInitialLoadAndSyncIsRequestedOnlyOnceLoadAndSyncIsCalled() async {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [] })
+
+        XCTAssertFalse(sut.hasRequestedInitialLoadAndSync)
+
+        let task = sut.loadAndSync()
+        XCTAssertTrue(sut.hasRequestedInitialLoadAndSync)
+
+        await task.value
+        XCTAssertTrue(sut.hasRequestedInitialLoadAndSync)
     }
 
     @MainActor
@@ -158,7 +195,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let started = expectation(description: "Navigation starts waiting before load is scheduled")
         let waiter = Task { @MainActor in
             started.fulfill()
-            await initialLoadWaiter()
+            _ = await initialLoadWaiter()
             waitCompleted = true
         }
         await fulfillment(of: [started], timeout: 1)
@@ -184,7 +221,134 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         XCTAssertNil(sut.initialLoadWaiter)
         await loadAndSync.value
         XCTAssertEqual(manager.backgroundContentLoadCallCount, 0)
-        XCTAssertEqual(manager.finished, [.load, .sync([.embedded])])
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded])])
+    }
+
+    @MainActor
+    func testLaunchTimeoutAlsoExpiresNavigationWaitForSameStartup() async throws {
+        let manager = RecordingWebExtensionManager()
+        manager.shareInitialBackgroundStartup = true
+        var release: CheckedContinuation<Void, Never>?
+        manager.navigationBackgroundWaiter = { await withCheckedContinuation { release = $0 } }
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, initialLoadTimeout: 1, enabledTypesProvider: { [.embedded] })
+        let launch = sut.loadAndSync()
+        _ = try await XCTUnwrap(sut.initialLoadWaiter)()
+        await launch.value
+        XCTAssertNotNil(release)
+        let released = expectation(description: "Launch already consumed the same startup deadline")
+        let waiter = try XCTUnwrap(sut.initialLoadWaiter)
+        let navigation = Task { @MainActor in _ = await waiter(); released.fulfill() }
+        await fulfillment(of: [released], timeout: 0.2)
+        release?.resume()
+        await navigation.value
+    }
+
+    @MainActor
+    func testNavigationAfterLaunchWaitsForBackgroundWake() async throws {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        var release: CheckedContinuation<Void, Never>?
+        manager.navigationBackgroundWaiter = { await withCheckedContinuation { release = $0 } }
+        let backgroundWaiter = try XCTUnwrap(sut.initialLoadWaiter)
+        var completed = false
+        let task = Task { @MainActor in _ = await backgroundWaiter(); completed = true }
+        while release == nil { await Task.yield() }
+        XCTAssertFalse(completed)
+        release?.resume()
+        await task.value
+        XCTAssertTrue(completed)
+    }
+
+    @MainActor
+    func testBackgroundWakeWaitIsBoundedWhenWebKitIgnoresCancellation() async throws {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, initialLoadTimeout: 0.02, enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        var release: CheckedContinuation<Void, Never>?
+        manager.navigationBackgroundWaiter = { await withCheckedContinuation { release = $0 } }
+        let waiter = try XCTUnwrap(sut.initialLoadWaiter)
+        let released = expectation(description: "Navigation released without the WebKit callback")
+        let task = Task { @MainActor in _ = await waiter(); released.fulfill() }
+        await fulfillment(of: [released], timeout: 1)
+        XCTAssertNotNil(release, "The background load remains pending after the navigation deadline")
+        release?.resume()
+        await task.value
+    }
+
+    @MainActor
+    func testTimedOutBackgroundStartupDoesNotDelayLaterNavigations() async throws {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, initialLoadTimeout: 2, enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        var release: CheckedContinuation<Void, Never>?
+        let startup = Task { @MainActor in await withCheckedContinuation { release = $0 } }
+        manager.navigationBackgroundWaiter = { await startup.value }
+        let firstWaiter = try XCTUnwrap(sut.initialLoadWaiter)
+        let alreadyPreparedWaiter = try XCTUnwrap(sut.initialLoadWaiter)
+        _ = await firstWaiter()
+        XCTAssertNotNil(release, "The shared WebKit startup is still pending after the first timeout")
+
+        let laterNavigation = expectation(description: "Later navigation bypasses the expired startup wait")
+        let preparedNavigation = expectation(description: "Already prepared navigation shares the expired deadline")
+        let waiter = try XCTUnwrap(sut.initialLoadWaiter)
+        let navigation = Task { @MainActor in _ = await waiter(); laterNavigation.fulfill() }
+        let prepared = Task { @MainActor in _ = await alreadyPreparedWaiter(); preparedNavigation.fulfill() }
+        await fulfillment(of: [laterNavigation, preparedNavigation], timeout: 0.5)
+        release?.resume()
+        await navigation.value
+        await prepared.value
+    }
+
+    @MainActor
+    func testNewBackgroundStartupCanWaitAfterEarlierStartupTimesOut() async throws {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, initialLoadTimeout: 0.02, enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        var release: CheckedContinuation<Void, Never>?
+        let original = Task { @MainActor in await withCheckedContinuation { release = $0 } }
+        manager.navigationBackgroundWaiter = { await original.value }
+        _ = try await XCTUnwrap(sut.initialLoadWaiter)()
+        release?.resume()
+        await original.value
+
+        var releaseReplacement: CheckedContinuation<Void, Never>?
+        manager.navigationBackgroundWaiter = { await withCheckedContinuation { releaseReplacement = $0 } }
+        let waiter = try XCTUnwrap(sut.initialLoadWaiter)
+        var completed = false
+        let navigation = Task { @MainActor in _ = await waiter(); completed = true }
+        while releaseReplacement == nil { await Task.yield() }
+        XCTAssertFalse(completed, "An earlier timeout must not disable protection for a new startup")
+        releaseReplacement?.resume()
+        await navigation.value
+    }
+
+    @MainActor
+    func testCancellingNavigationDoesNotWaitForBackgroundCallback() async throws {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        var release: CheckedContinuation<Void, Never>?
+        manager.navigationBackgroundWaiter = { await withCheckedContinuation { release = $0 } }
+        let waiter = try XCTUnwrap(sut.initialLoadWaiter)
+        let cancelled = expectation(description: "Cancelled navigation releases its waiter")
+        let task = Task { @MainActor in _ = await waiter(); cancelled.fulfill() }
+        while release == nil { await Task.yield() }
+        task.cancel()
+        await fulfillment(of: [cancelled], timeout: 1)
+        release?.resume()
+        await task.value
+    }
+
+    @MainActor
+    func testDisabledGateDoesNotPrepareIdleBackground() async {
+        let manager = RecordingWebExtensionManager()
+        let sut = WebExtensionLifecycleCoordinator(manager: manager,
+                                                   initialLoadGateEnabledProvider: { false },
+                                                   enabledTypesProvider: { [.embedded] })
+        await sut.loadAndSync().value
+        manager.navigationBackgroundWaiter = { XCTFail("Disabled navigation protection must not wake background") }
+        XCTAssertNil(sut.initialLoadWaiter)
     }
 
     @MainActor
@@ -200,20 +364,21 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         }
 
         let gate = WebExtensionNavigationGate()
-        await gate.waitIfNeeded(isMainFrame: true,
-                                url: URL(string: "https://example.com")!,
-                                initialLoadWaiter: sut.initialLoadWaiter)
+        let result = await gate.waitIfNeeded(isMainFrame: true,
+                                             url: URL(string: "https://example.com")!,
+                                             initialLoadWaiter: sut.initialLoadWaiter)
 
+        XCTAssertEqual(result, .timedOut)
         XCTAssertTrue(sut.isInitialLoadAndSyncPending)
         XCTAssertNil(sut.initialLoadWaiter, "A timeout must open the gate for every subsequent navigation")
-        XCTAssertEqual(manager.started, [.load])
-        XCTAssertTrue(manager.finished.isEmpty)
+        XCTAssertEqual(manager.started, [.syncCPM(true), .load])
+        XCTAssertEqual(manager.finished, [.syncCPM(true)])
 
         manager.resumeLoad()
         await loadAndSync.value
 
         XCTAssertFalse(sut.isInitialLoadAndSyncPending)
-        XCTAssertEqual(manager.finished, [.load, .sync([.embedded])])
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded])])
     }
 
     @MainActor
@@ -238,7 +403,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(manager.isBackgroundContentLoadSuspended)
         XCTAssertNil(sut.initialLoadWaiter)
-        XCTAssertEqual(manager.finished, [.load, .sync([.embedded]), .unload, .reload, .sync([.embedded])])
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded]), .unload, .reload, .sync([.embedded])])
         manager.resumeBackgroundContentLoad()
         await loadAndSync.value
         await unload.value
@@ -257,20 +422,23 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let completed = expectation(description: "Both tabs are released without scheduling a load")
         completed.expectedFulfillmentCount = 2
         let waiters = (0..<2).map { _ in
-            Task { @MainActor in
-                await initialLoadWaiter()
+            Task { @MainActor () -> WebExtensionInitialLoadResult in
+                let result = await initialLoadWaiter()
                 completed.fulfill()
+                return result
             }
         }
         await fulfillment(of: [completed], timeout: 1)
+        for waiter in waiters {
+            let result = await waiter.value
+            XCTAssertEqual(result, .timedOut)
+        }
 
         XCTAssertNil(sut.initialLoadWaiter)
         XCTAssertTrue(manager.started.isEmpty)
         // Even a waiter captured before the timeout must not start a fresh wait.
-        await initialLoadWaiter()
-        for waiter in waiters {
-            await waiter.value
-        }
+        let lateResult = await initialLoadWaiter()
+        XCTAssertEqual(lateResult, .ready)
         await sut.loadAndSync().value
         XCTAssertNil(sut.initialLoadWaiter)
     }
@@ -284,12 +452,12 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         started.expectedFulfillmentCount = 2
         let cancelledWaiter = Task { @MainActor in
             started.fulfill()
-            await initialLoadWaiter()
+            _ = await initialLoadWaiter()
         }
         var secondWaitCompleted = false
         let secondWaiter = Task { @MainActor in
             started.fulfill()
-            await initialLoadWaiter()
+            _ = await initialLoadWaiter()
             secondWaitCompleted = true
         }
         await fulfillment(of: [started], timeout: 1)
@@ -301,25 +469,6 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         await sut.loadAndSync().value
         await secondWaiter.value
         XCTAssertTrue(secondWaitCompleted)
-    }
-
-    @MainActor
-    func testWhenCoordinatorIsCancelledBeforeLoadThenPendingNavigationIsReleased() async throws {
-        let manager = RecordingWebExtensionManager()
-        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
-        let initialLoadWaiter = try XCTUnwrap(sut.initialLoadWaiter)
-        let started = expectation(description: "Navigation started")
-        let waiter = Task { @MainActor in
-            started.fulfill()
-            await initialLoadWaiter()
-        }
-        await fulfillment(of: [started], timeout: 1)
-
-        sut.cancelAll()
-        await waiter.value
-
-        XCTAssertNil(sut.initialLoadWaiter)
-        XCTAssertTrue(manager.started.isEmpty)
     }
 
     @MainActor
@@ -338,6 +487,8 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
     func testRapidSyncsCoalesceToSingleRun() async {
         let manager = RecordingWebExtensionManager()
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [] })
+        await sut.loadAndSync().value
+        let launchOperations = manager.finished.count
 
         sut.sync()
         sut.sync()
@@ -345,33 +496,85 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let last = sut.sync()
         await last.value
 
-        XCTAssertEqual(manager.finished, [.sync([])], "synchronous bursts of sync() must collapse to one run")
+        XCTAssertEqual(Array(manager.finished.dropFirst(launchOperations)), [.sync([])],
+                       "synchronous bursts of sync() must collapse to one run")
     }
 
     @MainActor
     func testSyncAfterPreviousCompletesRunsAgain() async {
         let manager = RecordingWebExtensionManager()
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [] })
+        await sut.loadAndSync().value
+        let launchOperations = manager.finished.count
 
         await sut.sync().value
         await sut.sync().value
 
-        XCTAssertEqual(manager.finished, [.sync([]), .sync([])], "a sync requested after the prior one started must run")
+        XCTAssertEqual(Array(manager.finished.dropFirst(launchOperations)), [.sync([]), .sync([])],
+                       "a sync requested after the prior one started must run")
     }
 
     @MainActor
-    func testCancelAllPreventsQueuedOperationsFromRunning() async {
+    func testSyncBeforeInitialLoadAndSyncIsRequestedIsSkipped() async {
         let manager = RecordingWebExtensionManager()
-        manager.opDelay = .milliseconds(50)
-        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [] })
+        let spy = SpyWebExtensionPixelFiring()
+        var enabledTypes: Set<DuckDuckGoWebExtensionType> = [.embedded]
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { enabledTypes }, pixelFiring: spy)
 
-        let first = sut.load()
-        let second = sut.reload()
-        sut.cancelAll()
-        await first.value
-        await second.value
+        await sut.sync().value
 
-        XCTAssertTrue(manager.finished.isEmpty, "cancelAll must stop all queued operations before they run")
+        XCTAssertTrue(manager.started.isEmpty, "a sync before the launch load must not install extensions it can't load")
+        XCTAssertTrue(spy.firedEvents.isEmpty)
+
+        // The launch load syncs with the state current when it runs, so the skipped change is not lost.
+        enabledTypes = [.embedded, .adBlockingExtension]
+        await sut.loadAndSync().value
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded, .adBlockingExtension])])
+    }
+
+    @MainActor
+    func testSyncAfterInitialLoadAndSyncIsRequestedRunsAfterIt() async {
+        let manager = RecordingWebExtensionManager()
+        manager.suspendLoad = true
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.embedded] })
+
+        let loadAndSync = sut.loadAndSync()
+        let sync = sut.sync()
+        while !manager.isLoadSuspended { await Task.yield() }
+        manager.resumeLoad()
+        await loadAndSync.value
+        await sync.value
+
+        XCTAssertEqual(manager.finished, [.syncCPM(true), .load, .sync([.embedded]), .sync([.embedded])])
+    }
+
+    @MainActor
+    func testConsistencyIsNotReportedBeforeInstalledExtensionsAreLoaded() async {
+        let manager = RecordingWebExtensionManager()
+        manager.stubbedLoadedTypes = []
+        let spy = SpyWebExtensionPixelFiring()
+        let sut = WebExtensionLifecycleCoordinator(
+            manager: manager, enabledTypesProvider: { [.embedded, .adBlockingExtension] }, pixelFiring: spy
+        )
+
+        await sut.verify().value
+        await sut.reload().value
+
+        XCTAssertTrue(spy.firedEvents.isEmpty, "nothing is loaded yet by design, so no state check or not-loaded pixel")
+
+        await sut.loadAndSync().value
+        XCTAssertEqual(spy.stateCheckedCount, 1)
+        XCTAssertEqual(spy.notLoadedTypes, [.embedded, .adBlockingExtension])
+    }
+
+    @MainActor
+    private func makeLoadedSUT(manager: RecordingWebExtensionManager,
+                               enabledTypes: Set<DuckDuckGoWebExtensionType>,
+                               pixelFiring spy: SpyWebExtensionPixelFiring) async -> WebExtensionLifecycleCoordinator {
+        let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { enabledTypes }, pixelFiring: spy)
+        await sut.loadAndSync().value
+        spy.reset()
+        return sut
     }
 
     @MainActor
@@ -392,9 +595,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let manager = RecordingWebExtensionManager()
         manager.stubbedLoadedTypes = [.embedded]
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.embedded] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.embedded], pixelFiring: spy)
         await sut.sync().value
         XCTAssertEqual(spy.stateCheckedCount, 1)
         XCTAssertTrue(spy.notLoadedTypes.isEmpty)
@@ -429,28 +630,10 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let manager = RecordingWebExtensionManager()
         manager.stubbedLoadedTypes = []
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.adBlockingExtension] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.adBlockingExtension], pixelFiring: spy)
         await sut.verify().value
         XCTAssertEqual(spy.stateCheckedCount, 1)
         XCTAssertEqual(spy.notLoadedTypes, [.adBlockingExtension])
-    }
-
-    @MainActor
-    func testCancelAllPreventsQueuedVerifyFromReporting() async {
-        let manager = RecordingWebExtensionManager()
-        manager.opDelay = .milliseconds(50)
-        let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.embedded] }, pixelFiring: spy
-        )
-        let first = sut.load()
-        let queuedVerify = sut.verify()
-        sut.cancelAll()
-        await first.value
-        await queuedVerify.value
-        XCTAssertTrue(spy.firedEvents.isEmpty, "cancelAll must stop the queued check from firing")
     }
 
     @MainActor
@@ -459,9 +642,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         manager.stubbedLoadedTypes = [.adBlockingExtension]
         manager.stubbedAdBlockingScriptletsFetched = true
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.adBlockingExtension] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.adBlockingExtension], pixelFiring: spy)
         await sut.sync().value
         XCTAssertTrue(spy.scriptletNotFetchedFlags.isEmpty)
     }
@@ -472,9 +653,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         manager.stubbedLoadedTypes = [.adBlockingExtension]
         manager.stubbedAdBlockingScriptletsFetched = false
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.adBlockingExtension] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.adBlockingExtension], pixelFiring: spy)
         await sut.sync().value
         XCTAssertEqual(spy.scriptletNotFetchedFlags, [true])
     }
@@ -485,9 +664,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         manager.stubbedLoadedTypes = []
         manager.stubbedAdBlockingScriptletsFetched = false
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.adBlockingExtension] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.adBlockingExtension], pixelFiring: spy)
         await sut.sync().value
         XCTAssertEqual(spy.scriptletNotFetchedFlags, [false])
     }
@@ -497,9 +674,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let manager = RecordingWebExtensionManager()
         manager.stubbedAdBlockingScriptletsFetched = false
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.embedded] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.embedded], pixelFiring: spy)
         await sut.sync().value
         XCTAssertTrue(spy.scriptletNotFetchedFlags.isEmpty)
     }
@@ -509,9 +684,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         let manager = RecordingWebExtensionManager()
         manager.stubbedLoadedTypes = []
         let spy = SpyWebExtensionPixelFiring()
-        let sut = WebExtensionLifecycleCoordinator(
-            manager: manager, enabledTypesProvider: { [.embedded, .darkReader] }, pixelFiring: spy
-        )
+        let sut = await makeLoadedSUT(manager: manager, enabledTypes: [.embedded, .darkReader], pixelFiring: spy)
         await sut.sync().value
         XCTAssertEqual(spy.stateCheckedCount, 1)
         XCTAssertEqual(spy.notLoadedTypes, [.embedded, .darkReader])
@@ -525,11 +698,13 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
 
     enum Operation: Equatable {
         case load
+        case syncCPM(Bool)
         case sync(Set<DuckDuckGoWebExtensionType>)
         case reload
         case unload
     }
 
+    var isCPMUpgradeBeforeLoadEnabled = true
     private(set) var started: [Operation] = []
     private(set) var finished: [Operation] = []
     private(set) var maxConcurrent = 0
@@ -574,10 +749,16 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     func reloadInstalledExtensions() async {
         begin(.reload); try? await Task.sleep(for: opDelay); end(.reload)
     }
+    var shareInitialBackgroundStartup = false
+    var pendingEmbeddedBackgroundStartup: Task<Void, Never>? { navigationBackgroundStartup }
     func loadEmbeddedExtensionBackgroundContent() async {
+        if shareInitialBackgroundStartup { await prepareEmbeddedBackgroundForNavigation()?.value; return }
         backgroundContentLoadCallCount += 1
         guard suspendBackgroundContentLoad else { return }
         await withCheckedContinuation { backgroundContentLoadContinuation = $0 }
+    }
+    @MainActor func syncCPMExtensionBeforeLoad(isEnabled: Bool) async {
+        begin(.syncCPM(isEnabled)); try? await Task.sleep(for: opDelay); end(.syncCPM(isEnabled))
     }
     @MainActor func syncEmbeddedExtensions(enabledTypes: Set<DuckDuckGoWebExtensionType>) async {
         begin(.sync(enabledTypes)); try? await Task.sleep(for: opDelay); end(.sync(enabledTypes))
@@ -596,16 +777,29 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
         backgroundContentLoadContinuation = nil
     }
 
+    var navigationBackgroundWaiter: (@MainActor () async -> Void)? {
+        didSet { navigationBackgroundStartup = nil }
+    }
+    private var navigationBackgroundStartup: Task<Void, Never>?
+    @MainActor func prepareEmbeddedBackgroundForNavigation() -> Task<Void, Never>? {
+        if let startup = navigationBackgroundStartup { return startup }
+        guard let waiter = navigationBackgroundWaiter else { return nil }
+        let startup = Task { @MainActor in await waiter() }
+        navigationBackgroundStartup = startup
+        return startup
+    }
+
     // Unused protocol requirements
     var loadedExtensions: Set<WKWebExtensionContext> { [] }
     var loadedEmbeddedExtensionTypes: Set<DuckDuckGoWebExtensionType> { stubbedLoadedTypes }
-    var webExtensionIdentifiers: [String] { [] }
+    var webExtensionIdentifiers: [String] = []
     var eventsListener: WebExtensionEventsListening { RecordingEventsListener() }
     func attachExtensions(to configuration: WKWebViewConfiguration) {}
     var extensionsDirectory: URL { URL(fileURLWithPath: "/tmp") }
     var extensionUpdates: AsyncStream<Void> { AsyncStream { _ in } }
     var lifecycleEvents: AsyncStream<WebExtensionLifecycleEvent> { AsyncStream { _ in } }
     var cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring { NoOpCPMMessagingHealthMonitor() }
+    let badgeColors = WebExtensionBadgeColorStore()
     func installExtension(from sourceURL: URL) async throws {}
     func installExtension(from sourceURL: URL, storeIdentity: WebExtensionStoreIdentity?, replacing oldIdentifier: String?) async throws {}
     @MainActor func uninstallExtension(identifier: String) throws {}
@@ -617,8 +811,17 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     @MainActor func disableExtension(identifier: String) async throws {}
     @MainActor func enableExtension(identifier: String) async throws {}
     func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
+    func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }
+    func extensionPermissions(for identifier: String) -> [String] { [] }
+    func extensionMatchPatterns(for identifier: String) -> [String] { [] }
+    @MainActor func hasAccessToPrivateData(for identifier: String) -> Bool? { nil }
+    @MainActor func hasHitNativeMessagingLimitation(identifier: String) -> Bool { false }
+    @MainActor func isNativeMessagingAlertSuppressed(identifier: String) -> Bool { false }
+    @MainActor func suppressNativeMessagingAlert(identifier: String) {}
+    @MainActor func pixelExtension(identifier: String) -> WebExtensionPixelExtension { .other }
+    @MainActor func setHasAccessToPrivateData(_ allowed: Bool, for identifier: String) throws {}
     func extensionContext(for url: URL) -> WKWebExtensionContext? { nil }
     func context(for identifier: String) -> WKWebExtensionContext? { nil }
     @MainActor func clearCachedScriptlets() {}

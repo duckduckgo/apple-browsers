@@ -182,39 +182,25 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
     @Published var presetsText: String = ""
     @Published var presets: [ProfilePreset] = []
     @Published var usesConfiguredTimeouts = true
+    @Published var hidesWebView = false
 
     var alert: AlertUI?
     var selectedDataBroker: DataBroker?
     var error: Error?
     var profileQueryLabels: [Int64: String] = [:]
+    /// Shows debug opt-outs for brokers that need the user in the same window the production feature uses.
+    @MainActor private var assistedOptOutPresenter: AssistedOptOutWindowPresenter?
+    /// Debug results often lack IDs and can be opted out more than once, so each session is numbered to keep its window apart.
+    @MainActor private var assistedOptOutCount: Int64 = 0
 
     let brokerResources: [BrokerResource]
     var brokers: [DataBroker] { brokerResources.map(\.broker) }
 
-    private let emailService: EmailService
-    lazy var emailConfirmationDataService: EmailConfirmationDataServiceProvider = {
-        EmailConfirmationDataService(emailConfirmationStore: debugEmailConfirmationStore,
-                                     database: nil,
-                                     emailServiceV0: emailService,
-                                     emailServiceV1: emailServiceV1,
-                                     pixelHandler: pixelHandler,
-                                     debugEventHandler: { [weak self] message in
-                                        self?.addHistoryDebugEvent(summary: "Email confirmation", details: message)
-                                     })
-    }()
-    let debugEmailConfirmationStore = DebugEmailConfirmationStore()
-    let captchaService: CaptchaService
-    private let emailServiceV1: EmailServiceV1Protocol
-    let privacyConfigManager: PrivacyConfigurationManaging
-    let pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>
-    let fakePixelHandler: EventMapping<DataBrokerProtectionSharedPixels> = EventMapping { event, _, _, _ in
-        Logger.dataBrokerProtection.debug("Debug event: \(String(describing: event), privacy: .public)")
-    }
-    let contentScopeProperties: ContentScopeProperties
-    private let authenticationManager: DataBrokerProtectionAuthenticationManaging
-    let featureFlagger: DBPFeatureFlagging
-    let applicationNameForUserAgentProvider: () -> String?
-    let brokerJobExecutionConfig = BrokerJobExecutionConfig()
+    let runner: DebugModeRunner
+    var debugEmailConfirmationStore: DebugEmailConfirmationStore { runner.debugEmailConfirmationStore }
+    var pixelHandler: EventMapping<DataBrokerProtectionSharedPixels> { runner.pixelHandler }
+    var featureFlagger: DBPFeatureFlagging { runner.featureFlagger }
+    var brokerJobExecutionConfig: BrokerJobExecutionConfig { runner.brokerJobExecutionConfig }
 
     private var isSyncingAgeFields = false
 
@@ -233,73 +219,15 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
     }
 
     init(authenticationManager: DataBrokerProtectionAuthenticationManaging,
-         featureFlagger: DBPFeatureFlagging,
-         applicationNameForUserAgentProvider: @escaping () -> String?) {
-        let privacyConfigurationManager = DBPPrivacyConfigurationManager()
-        self.featureFlagger = featureFlagger
-        self.applicationNameForUserAgentProvider = applicationNameForUserAgentProvider
-        let features = ContentScopeFeatureToggles(emailProtection: false,
-                                                  emailProtectionIncontextSignup: false,
-                                                  credentialsAutofill: false,
-                                                  identitiesAutofill: false,
-                                                  creditCardsAutofill: false,
-                                                  credentialsSaving: false,
-                                                  passwordGeneration: false,
-                                                  inlineIconCredentials: false,
-                                                  thirdPartyCredentialsProvider: false,
-                                                  unknownUsernameCategorization: false,
-                                                  partialFormSaves: false,
-                                                  passwordVariantCategorization: false,
-                                                  inputFocusApi: false,
-                                                  autocompleteAttributeSupport: false)
-
-        let sessionKey = UUID().uuidString
-        let messageSecret = UUID().uuidString
-        self.authenticationManager = authenticationManager
-        let contentScopeProperties = ContentScopeProperties(gpcEnabled: false,
-                                                            sessionKey: sessionKey,
-                                                            messageSecret: messageSecret,
-                                                            featureToggles: features)
-
-        let dbpSettings = DataBrokerProtectionSettings(defaults: .dbp)
-        let backendServicePixels = DefaultDataBrokerProtectionBackendServicePixels(pixelHandler: fakePixelHandler,
-                                                                                   settings: dbpSettings)
-        self.emailService = EmailService(authenticationManager: authenticationManager,
-                                         settings: dbpSettings,
-                                         servicePixel: backendServicePixels)
-        self.captchaService = CaptchaService(authenticationManager: authenticationManager,
-                                             settings: dbpSettings,
-                                             servicePixel: backendServicePixels)
-
-        self.privacyConfigManager = privacyConfigurationManager
-        self.contentScopeProperties = contentScopeProperties
-
-        let pixelKit = PixelKit.shared!
-        let sharedPixelsHandler = DataBrokerProtectionSharedPixelsHandler(pixelKit: pixelKit, platform: .macOS)
-        self.pixelHandler = sharedPixelsHandler
-        let reporter = DataBrokerProtectionSecureVaultErrorReporter(pixelHandler: sharedPixelsHandler, privacyConfigManager: privacyConfigurationManager)
-        let databaseURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(directoryName: DatabaseConstants.directoryName, fileName: DatabaseConstants.fileName, appGroupIdentifier: Bundle.main.appGroupName)
-        let vaultFactory = createDataBrokerProtectionSecureVaultFactory(appGroupName: Bundle.main.appGroupName, databaseFileURL: databaseURL)
-        let vault = try! vaultFactory.makeVault(reporter: reporter)
-
-        self.brokerResources = try! vault.fetchAllBrokerResources()
-
-        self.emailServiceV1 = EmailServiceV1(authenticationManager: authenticationManager,
-                                             settings: dbpSettings,
-                                             servicePixel: backendServicePixels)
-
-        loadPresets()
-    }
-
-    private func withOptionalTimeout<T>(_ timeout: TimeInterval?,
-                                        do operation: @escaping () async throws -> T) async throws -> T {
-        guard let timeout else {
-            return try await operation()
+         featureFlagger: DBPFeatureFlagging) {
+        let runner = try! DebugModeRunner(authenticationManager: authenticationManager, featureFlagger: featureFlagger)
+        self.runner = runner
+        self.brokerResources = try! runner.storedBrokerResources()
+        runner.emailConfirmationEventHandler = { [weak self] message in
+            self?.addHistoryDebugEvent(summary: "Email confirmation", details: message)
         }
 
-        return try await withTimeout(timeout,
-                                     throwing: DataBrokerProtectionError.jobTimeout,
-                                     do: operation)
+        loadPresets()
     }
 
     @MainActor
@@ -318,6 +246,7 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
                 let brokerProfileQueryData = createBrokerProfileQueryData(for: dataBroker)
                 let group = DispatchGroup()
                 let scanTimeout = self.usesConfiguredTimeouts ? self.brokerJobExecutionConfig.scanJobTimeout : nil
+                let showWebView = !self.hidesWebView
 
                 for query in brokerProfileQueryData {
                     group.enter()
@@ -326,42 +255,18 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
                         do {
                             addScanStartedEvent(for: query)
                             let stageCalculator = FakeStageDurationCalculator { [weak self] kind, actionType, details in
-                                let profileQuery = self?.profileQueryText(for: query.profileQuery) ?? "-"
-                                let summary = self?.actionSummary(stepType: .scan,
-                                                                  actionType: actionType) ?? "-"
-                                let progressText = self?.currentActionText(stepType: .scan,
-                                                                           actionType: actionType,
-                                                                           prefix: kind.rawValue) ?? "-"
-                                self?.addDebugEvent(kind: kind,
-                                                    summary: summary,
-                                                    profileQueryLabel: profileQuery,
-                                                    details: details,
-                                                    progressText: progressText)
+                                self?.addRunnerDebugEvent(
+                                    kind: kind,
+                                    actionType: actionType,
+                                    details: details,
+                                    stepType: .scan,
+                                    dataBroker: query.dataBroker,
+                                    profileQuery: query.profileQuery)
                             }
-                            let runner = BrokerProfileScanSubJobWebRunner(
-                                privacyConfig: self.privacyConfigManager,
-                                prefs: self.contentScopeProperties,
-                                context: query,
-                                emailConfirmationDataService: self.emailConfirmationDataService,
-                                captchaService: self.captchaService,
-                                featureFlagger: self.featureFlagger,
-                                applicationNameForUserAgentProvider: self.applicationNameForUserAgentProvider,
-                                stageDurationCalculator: stageCalculator,
-                                pixelHandler: fakePixelHandler,
-                                executionConfig: self.brokerJobExecutionConfig,
-                                shouldRunNextStep: { true }
-                            )
-                            let extractedProfiles = try await self.withOptionalTimeout(scanTimeout) {
-                                try await runner.scan(showWebView: true) { true }
-                            }
-                            let brokerId = DebugHelper.stableId(for: query.dataBroker)
-                            let profileQueryId = DebugHelper.stableId(for: query.profileQuery)
-                            let assignedProfiles: [ExtractedProfile] = extractedProfiles.map { profile in
-                                debugEmailConfirmationStore.storeExtractedProfile(profile,
-                                                                             brokerId: brokerId,
-                                                                             profileQueryId: profileQueryId,
-                                                                             stableId: DebugHelper.stableId(for: profile))
-                            }
+                            let assignedProfiles = try await self.runner.scan(query,
+                                                                              showWebView: showWebView,
+                                                                              timeout: scanTimeout,
+                                                                              stageCalculator: stageCalculator)
                             addScanResultEvents(for: query, extractedProfiles: assignedProfiles)
 
                             Task { @MainActor in
@@ -411,54 +316,26 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
             dataBroker = scanResult.dataBroker
         }
 
+        let optOutTimeout = usesConfiguredTimeouts ? brokerJobExecutionConfig.optOutJobTimeout : nil
+        if let steps = dataBroker.assistedOptOutSteps() {
+            presentAssistedOptOut(scanResult: scanResult, dataBroker: dataBroker, steps: steps, timeout: optOutTimeout)
+            return
+        }
+
         isProgressActive = true
         progressText = "Starting opt-out..."
         addOptOutStartedEvent(for: scanResult)
-        let optOutTimeout = usesConfiguredTimeouts ? brokerJobExecutionConfig.optOutJobTimeout : nil
-        let brokerProfileQueryData = BrokerProfileQueryData(
-            dataBroker: dataBroker,
-            profileQuery: scanResult.profileQuery,
-            scanJobData: ScanJobData(
-                brokerId: DebugHelper.stableId(for: scanResult.dataBroker),
-                profileQueryId: DebugHelper.stableId(for: scanResult.profileQuery),
-                historyEvents: [HistoryEvent]()
-            )
-        )
+        let showWebView = !hidesWebView
         Task {
             do {
-                let stageCalculator = FakeStageDurationCalculator { [weak self] kind, actionType, details in
-                    let profileQuery = self?.profileQueryText(for: brokerProfileQueryData.profileQuery) ?? "-"
-                    let summary = self?.actionSummary(stepType: .optOut, actionType: actionType) ?? "-"
-                    let progressText = self?.currentActionText(stepType: .optOut,
-                                                               actionType: actionType,
-                                                               prefix: kind.rawValue) ?? "-"
-                    self?.addDebugEvent(kind: kind,
-                                        summary: summary,
-                                        profileQueryLabel: profileQuery,
-                                        details: details,
-                                        progressText: progressText)
-                }
-                let runner = BrokerProfileOptOutSubJobWebRunner(
-                    privacyConfig: self.privacyConfigManager,
-                    prefs: self.contentScopeProperties,
-                    context: brokerProfileQueryData,
-                    emailConfirmationDataService: self.emailConfirmationDataService,
-                    captchaService: self.captchaService,
-                    featureFlagger: self.featureFlagger,
-                    applicationNameForUserAgentProvider: self.applicationNameForUserAgentProvider,
-                    stageCalculator: stageCalculator,
-                    pixelHandler: fakePixelHandler,
-                    executionConfig: self.brokerJobExecutionConfig,
-                    actionsHandlerMode: .optOut,
-                    shouldRunNextStep: { true }
-                )
+                let requiresEmailConfirmation = try await self.runner.optOut(scanResult,
+                                                                             dataBroker: dataBroker,
+                                                                             showWebView: showWebView,
+                                                                             timeout: optOutTimeout,
+                                                                             stageCalculator: self.optOutStageCalculator(dataBroker: dataBroker,
+                                                                                                                         scanResult: scanResult))
 
-                try await self.withOptionalTimeout(optOutTimeout) {
-                    try await runner.optOut(extractedProfile: scanResult.extractedProfile,
-                                            showWebView: true) { true }
-                }
-
-                if scanResult.dataBroker.requiresEmailConfirmationDuringOptOut() {
+                if requiresEmailConfirmation {
                     addOptOutAwaitingEmailConfirmationEvent(for: scanResult)
                     Task { @MainActor in
                         self.isProgressActive = false
@@ -493,6 +370,62 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
         }
     }
 
+    private func optOutStageCalculator(dataBroker: DataBroker, scanResult: DebugScanResult) -> FakeStageDurationCalculator {
+        FakeStageDurationCalculator { [weak self] kind, actionType, details in
+            self?.addRunnerDebugEvent(
+                kind: kind,
+                actionType: actionType,
+                details: details,
+                stepType: .optOut,
+                dataBroker: dataBroker,
+                profileQuery: scanResult.profileQuery)
+        }
+    }
+
+    @MainActor
+    private func presentAssistedOptOut(scanResult: DebugScanResult, dataBroker: DataBroker, steps: AssistedOptOutSteps, timeout: TimeInterval?) {
+        let presenter = assistedOptOutPresenter ?? AssistedOptOutWindowPresenter()
+        assistedOptOutPresenter = presenter
+        assistedOptOutCount += 1
+        let session = AssistedOptOutSession(id: AssistedOptOutID(brokerId: dataBroker.id ?? 0,
+                                                                 profileQueryId: scanResult.profileQuery.id ?? 0,
+                                                                 extractedProfileId: assistedOptOutCount),
+                                            broker: .init(name: dataBroker.name, url: dataBroker.url),
+                                            steps: steps)
+        session.onUserTurnStarted = { presenter.userTurnStarted(in: $0) }
+        session.onCancelRequested = { presenter.dismiss($0) }
+        session.onBeginRequested = { [weak self] session in
+            guard let self else { return }
+            self.isProgressActive = true
+            self.progressText = "Assisted opt-out in progress"
+            self.addOptOutStartedEvent(for: scanResult)
+            Task { @MainActor in
+                do {
+                    let requiresEmailConfirmation = try await self.runner.optOut(scanResult,
+                                                                                 dataBroker: dataBroker,
+                                                                                 showWebView: false,
+                                                                                 timeout: timeout,
+                                                                                 stageCalculator: self.optOutStageCalculator(dataBroker: dataBroker,
+                                                                                                                             scanResult: scanResult),
+                                                                                 assistanceObserver: session,
+                                                                                 shouldRunNextStep: { [weak session] in session?.isCancelled == false })
+                    session.markSubmitted()
+                    if requiresEmailConfirmation {
+                        self.addOptOutAwaitingEmailConfirmationEvent(for: scanResult)
+                    } else {
+                        self.addOptOutConfirmedEvent(for: scanResult)
+                    }
+                } catch {
+                    if !session.isCancelled { self.addOptOutErrorEvent(for: scanResult, error: error) }
+                    presenter.dismiss(session)
+                }
+                self.isProgressActive = false
+                self.progressText = "Idle"
+            }
+        }
+        presenter.present(session)
+    }
+
     private func createBrokerProfileQueryData(for broker: DataBroker) -> [BrokerProfileQueryData] {
         let profile: DataBrokerProtectionProfile =
             .init(
@@ -501,23 +434,10 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
                 phones: [String](),
                 birthYear: Int(birthYear) ?? 1990
             )
-        let profileQueries = profile.profileQueries
-        var brokerProfileQueryData = [BrokerProfileQueryData]()
-
-        let resolvedBroker = broker.with(id: DebugHelper.stableId(for: broker))
-        for profileQuery in profileQueries {
-            let profileQueryId = DebugHelper.stableId(for: profileQuery)
-            let fakeScanJobData = ScanJobData(brokerId: DebugHelper.stableId(for: resolvedBroker),
-                                              profileQueryId: profileQueryId,
-                                              historyEvents: [HistoryEvent]())
-            brokerProfileQueryData.append(
-                .init(dataBroker: resolvedBroker,
-                      profileQuery: profileQuery.with(id: profileQueryId),
-                      scanJobData: fakeScanJobData)
-            )
-            profileQueryLabels[profileQueryId] = profileQueryText(for: profileQuery)
+        let brokerProfileQueryData = runner.brokerProfileQueryData(for: broker, profile: profile)
+        for query in brokerProfileQueryData {
+            profileQueryLabels[DebugHelper.stableId(for: query.profileQuery)] = profileQueryText(for: query.profileQuery)
         }
-
         return brokerProfileQueryData
     }
 
@@ -595,10 +515,6 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
         DataBrokerProtectionSettings(defaults: .dbp).endpointURL.absoluteString
     }
 
-    var applicationNameForUserAgentDisplayValue: String {
-        applicationNameForUserAgentProvider() ?? "nil"
-    }
-
     func addDebugEvent(kind: DebugEventKind, summary: String, profileQueryLabel: String, details: String, progressText: String) {
         let event = DebugLogEvent(
             timestamp: Date(),
@@ -611,6 +527,21 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
             self.debugEvents.append(event)
         }
         updateProgress(progressText)
+    }
+
+    func addRunnerDebugEvent(kind: DebugEventKind,
+                             actionType: ActionType?,
+                             details: String,
+                             stepType: StepType,
+                             dataBroker: DataBroker,
+                             profileQuery: ProfileQuery) {
+        let text = DebugModeRunner.runnerEventText(kind: kind, actionType: actionType, stepType: stepType, broker: dataBroker)
+        addDebugEvent(
+            kind: kind,
+            summary: text.summary,
+            profileQueryLabel: profileQueryText(for: profileQuery),
+            details: details,
+            progressText: text.progressText)
     }
 
     func addHistoryDebugEvent(summary: String, details: String) {
@@ -627,19 +558,15 @@ final class DataBrokerRunCustomJSONViewModel: ObservableObject {
     }
 
     func actionSummary(stepType: StepType, actionType: ActionType?) -> String {
-        let typeText = actionType?.rawValue ?? "unknown"
-        return "\(stepType.rawValue) > \(typeText)"
+        DebugModeRunner.actionSummary(stepType: stepType, actionType: actionType)
     }
 
     func currentActionText(stepType: StepType, actionType: ActionType?, prefix: String) -> String {
-        let typeText = actionType?.rawValue ?? "unknown"
-        return "\(prefix): \(stepType.rawValue) > \(typeText)"
+        DebugModeRunner.currentActionText(stepType: stepType, actionType: actionType, prefix: prefix)
     }
 
     func profileQueryText(for profileQuery: ProfileQuery) -> String {
-        let nameText = "\(profileQuery.firstName) \(profileQuery.lastName)"
-        let locationText = "\(profileQuery.city) \(profileQuery.state)"
-        return "\(nameText) x \(locationText)"
+        DebugModeRunner.profileQueryText(for: profileQuery)
     }
 
     func updateProgress(_ text: String) {
@@ -774,108 +701,6 @@ struct DebugEventRow: Identifiable {
     let profileQueryLabel: String
     let summary: String
     let details: String
-}
-
-final class FakeStageDurationCalculator: StageDurationCalculator, DebugEventReporting {
-
-    var attemptId: UUID = UUID()
-    var isImmediateOperation: Bool = false
-    var isFreeScan: Bool?
-    var tries = 1
-    private let onDebugEvent: ((DebugEventKind, ActionType?, String) -> Void)?
-
-    init(onDebugEvent: ((DebugEventKind, ActionType?, String) -> Void)? = nil) {
-        self.onDebugEvent = onDebugEvent
-    }
-
-    func durationSinceLastStage() -> Double {
-        0.0
-    }
-
-    func durationSinceStartTime() -> Double {
-        0.0
-    }
-
-    func awakeDurationSinceStartTime() -> Double {
-        0.0
-    }
-
-    func fireOptOutStart() {
-    }
-
-    func setEmailPattern(_ emailPattern: String?) {
-    }
-
-    func fireOptOutEmailGenerate() {
-    }
-
-    func fireOptOutCaptchaParse() {
-    }
-
-    func fireOptOutCaptchaSend() {
-    }
-
-    func fireOptOutCaptchaSolve() {
-    }
-
-    func fireOptOutSubmit() {
-    }
-
-    func fireOptOutEmailReceive() {
-    }
-
-    func fireOptOutEmailConfirm() {
-    }
-
-    func fireOptOutEmailGetData() {
-    }
-
-    func fireOptOutFillForm() {
-    }
-
-    func fireOptOutValidate() {
-    }
-
-    func fireOptOutSubmitSuccess(tries: Int) {
-    }
-
-    func fireOptOutFailure(tries: Int, error: Error) {
-    }
-
-    func fireScanSuccess(matchesFound: Int) {
-    }
-
-    func fireScanNoResults() {
-    }
-
-    func fireScanError(error: Error) {
-    }
-
-    func setStage(_ stage: Stage) {
-    }
-
-    func setLastAction(_ action: Action) {
-    }
-
-    func fireOptOutConditionFound() {
-    }
-
-    func fireOptOutConditionNotFound() {
-    }
-
-    func resetTries() {
-        self.tries = 1
-    }
-
-    func incrementTries() {
-        self.tries += 1
-    }
-
-    func recordDebugEvent(kind: DebugEventKind,
-                          actionType: ActionType?,
-                          details: String) {
-        onDebugEvent?(kind, actionType, details)
-    }
 }
 
 extension DataBrokerProtectionError {

@@ -152,11 +152,12 @@ public enum StorePurchaseManagerError: DDGError {
 
 public protocol StorePurchaseManager {
     typealias TransactionJWS = String
+    typealias PurchasedTransaction = (transactionJWS: TransactionJWS, isFreeTrial: Bool)
 
     /// Returns the available subscription tier options.
     /// - Returns: A `Result<SubscriptionTierOptions, StoreError>` where `.success` contains the available subscription tier plans and pricing,
     ///           and `.failure` contains a `StoreError` if no options are available or cannot be fetched.
-    func subscriptionTierOptions(includeProTier: Bool) async -> Result<SubscriptionTierOptions, StoreError>
+    func subscriptionTierOptions() async -> Result<SubscriptionTierOptions, StoreError>
 
     var purchasedProductIDs: [String] { get }
     var purchaseQueue: [String] { get }
@@ -175,7 +176,7 @@ public protocol StorePurchaseManager {
     /// - Returns: `true` if the user is eligible for a free trial, `false` otherwise.
     func isUserEligibleForFreeTrial() -> Bool
 
-    @MainActor func purchaseSubscription(with identifier: String, externalID: String, includeProTier: Bool) async -> Result<StorePurchaseManager.TransactionJWS, StorePurchaseManagerError>
+    @MainActor func purchaseSubscription(with identifier: String, externalID: String) async -> Result<StorePurchaseManager.PurchasedTransaction, StorePurchaseManagerError>
 }
 
 @available(iOS 15.0, *) typealias Transaction = StoreKit.Transaction
@@ -251,24 +252,17 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
         }
     }
 
-    func getAvailableProducts(includeProTier: Bool = false) async -> [any SubscriptionProduct] {
+    func getAvailableProducts() async -> [any SubscriptionProduct] {
         if availableProducts.isEmpty {
             await updateAvailableProducts()
         }
 
         Logger.subscriptionStorePurchaseManager.debug("[Store Purchase Manager] All available products: \(self.availableProducts.map(\.id))")
-        if includeProTier {
-            return availableProducts
-        }
-
-        let nonProTierProducts = availableProducts.filter { !$0.isProTierProduct }
-        Logger.subscriptionStorePurchaseManager.debug("[Store Purchase Manager] All filtered available products: \(nonProTierProducts.map(\.id))")
-
-        return nonProTierProducts
+        return availableProducts
     }
 
-    public func subscriptionTierOptions(includeProTier: Bool) async -> Result<SubscriptionTierOptions, StoreError> {
-        let tierProducts = await getAvailableProducts(includeProTier: includeProTier)
+    public func subscriptionTierOptions() async -> Result<SubscriptionTierOptions, StoreError> {
+        let tierProducts = await getAvailableProducts()
 
         let filteredProducts = monthlyFreeTrialDecider.filteringMonthlyFreeTrialPreference(from: tierProducts)
 
@@ -468,9 +462,22 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
         for await result in Transaction.all {
             transactions.append(result)
         }
-        let lastTransaction = transactions.first
-        Logger.subscriptionStorePurchaseManager.log("Most recent transaction fetched: \(lastTransaction?.debugDescription ?? "?") (tot: \(transactions.count) transactions)")
-        return transactions.first?.jwsRepresentation
+        let lastTransaction = Self.mostRecentVerified(in: transactions,
+                                                      isVerified: { if case .verified = $0 { true } else { false } },
+                                                      purchaseDate: { $0.unsafePayloadValue.purchaseDate })
+        Logger.subscriptionStorePurchaseManager.log("Most recent verified transaction fetched: \(lastTransaction?.debugDescription ?? "?") (tot: \(transactions.count) transactions)")
+        return lastTransaction?.jwsRepresentation
+    }
+
+    /// Returns the verified item with the latest purchase date.
+    ///
+    /// - Parameters:
+    ///   - items: The items to search, in any order.
+    ///   - isVerified: Returns whether StoreKit verified an item. Unverified items are never returned.
+    ///   - purchaseDate: Returns the purchase date of an item.
+    /// - Returns: The verified item with the latest purchase date, the first of them if several share it, or `nil` if no item is verified.
+    static func mostRecentVerified<Item>(in items: [Item], isVerified: (Item) -> Bool, purchaseDate: (Item) -> Date) -> Item? {
+        items.filter(isVerified).max { purchaseDate($0) < purchaseDate($1) }
     }
 
     @MainActor
@@ -486,16 +493,16 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
     /// Checks if the user is eligible for a free trial subscription offer.
     /// - Returns: `true` if the user is eligible for a free trial, `false` otherwise.
     public func isUserEligibleForFreeTrial() -> Bool {
-        Logger.subscription.info("[StorePurchaseManager] isUserEligibleForFreeTrial")
+        Logger.subscriptionStorePurchaseManager.info("isUserEligibleForFreeTrial")
         return availableProducts.contains { $0.isEligibleForFreeTrial == true }
     }
 
     @MainActor
-    public func purchaseSubscription(with identifier: String, externalID: String, includeProTier: Bool) async -> Result<TransactionJWS, StorePurchaseManagerError> {
+    public func purchaseSubscription(with identifier: String, externalID: String) async -> Result<PurchasedTransaction, StorePurchaseManagerError> {
 
-        guard let product = await getAvailableProducts(includeProTier: includeProTier).first(where: { $0.id == identifier }) else { return .failure(StorePurchaseManagerError.productNotFound) }
+        guard let product = await getAvailableProducts().first(where: { $0.id == identifier }) else { return .failure(StorePurchaseManagerError.productNotFound) }
 
-        Logger.subscriptionStorePurchaseManager.log("Purchasing Subscription: \(product.displayName, privacy: .public) (\(externalID, privacy: .public))")
+        Logger.subscriptionStorePurchaseManager.log("Purchasing Subscription: \(product.displayName, privacy: .public) (\(externalID))")
 
         purchaseQueue.append(product.id)
 
@@ -529,7 +536,7 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
                 await transaction.finish()
                 await self.updatePurchasedProducts()
                 await self.updateAvailableProductsTrialEligibility()
-                return .success(verificationResult.jwsRepresentation)
+                return .success((transactionJWS: verificationResult.jwsRepresentation, isFreeTrial: Self.isFreeTrial(transaction)))
             case let .unverified(_, error):
                 Logger.subscriptionStorePurchaseManager.log("purchaseSubscription result: success /unverified/ - \(String(reflecting: error), privacy: .public)")
                 // Successful purchase but transaction/receipt can't be verified
@@ -621,11 +628,19 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
     /// Note: `Internal` for testing
     internal func updateAvailableProductsTrialEligibility() async {
         for index in self.availableProducts.indices {
-            Logger.subscription.info("[StorePurchaseManager] updateAvailableProductsTrialStatus subscription id: \(self.availableProducts[index].id)")
+            Logger.subscriptionStorePurchaseManager.info("updateAvailableProductsTrialStatus subscription id: \(self.availableProducts[index].id)")
             var mutableProduct = self.availableProducts[index]
             await mutableProduct.refreshFreeTrialEligibility()
             self.availableProducts[index] = mutableProduct
         }
+    }
+
+    /// Before iOS 17.2 / macOS 14.2 StoreKit exposes only the offer type, so any introductory offer counts as a free trial.
+    static func isFreeTrial(_ transaction: Transaction) -> Bool {
+        if #available(iOS 17.2, macOS 14.2, *) {
+            return transaction.offer?.paymentMode == .freeTrial
+        }
+        return transaction.offerType == .introductory
     }
 }
 

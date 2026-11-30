@@ -26,7 +26,9 @@ jobs:
     uses: ./.github/workflows/should_run_pr_checks.yml
     with:
       paths: |
-        .github/**
+        .github/workflows/dbp_pr_checks.yml
+        .github/workflows/should_run_pr_checks.yml
+        .github/actions/**
         .xcode-version
         SharedPackages/DataBrokerProtectionCore/**
 
@@ -37,16 +39,12 @@ jobs:
       needs: should-run-checks
       if: needs.should-run-checks.outputs.should_run == 'true'
 
-      runs-on: [image:osx-tahoe-27, general-purpose]
+      runs-on: [image:osx-27-edge, general-purpose]
       timeout-minutes: 30
 
       env:
-        RUNS_ON: image:osx-tahoe-27,general-purpose # keep this in sync with runs-on above
+        RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
         WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
-
-      outputs:
-        commit_author: ${{ steps.fetch_commit_author.outputs.commit_author }}
-        pr_reviewers: ${{ steps.fetch_commit_author.outputs.pr_reviewers }}
 
       steps:
 
@@ -165,13 +163,6 @@ jobs:
             SharedPackages/DataBrokerProtectionCore/build-log.txt
             SharedPackages/DataBrokerProtectionCore/DerivedData/Logs/Test/*.xcresult
 
-      - name: Fetch latest commit author and PR reviewers
-        if: failure() && github.ref_name == 'main' && github.run_attempt == 1
-        id: fetch_commit_author
-        uses: ./.github/actions/fetch-commit-info
-        with:
-          github-token: ${{ github.token }}
-
   unit-tests-ios:
 
       name: Run unit tests (iOS)
@@ -179,11 +170,11 @@ jobs:
       needs: should-run-checks
       if: needs.should-run-checks.outputs.should_run == 'true'
 
-      runs-on: [image:osx-tahoe-27, general-purpose]
+      runs-on: [image:osx-27-edge, general-purpose]
       timeout-minutes: 30
 
       env:
-        RUNS_ON: image:osx-tahoe-27,general-purpose # keep this in sync with runs-on above
+        RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
 
       steps:
 
@@ -371,8 +362,6 @@ jobs:
           action: create-task
           asana-access-token: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-section-id: ${{ vars.APPLE_CI_FAILING_TESTS_BSK_POST_MERGE_SECTION_ID }}
-          commit-author: ${{ needs.unit-tests.outputs.commit_author }}
-          pr-reviewers: ${{ needs.unit-tests.outputs.pr_reviewers }}
           github-token: ${{ secrets.APPLE_GH_RO_PAT }}
 
   close-asana-task:

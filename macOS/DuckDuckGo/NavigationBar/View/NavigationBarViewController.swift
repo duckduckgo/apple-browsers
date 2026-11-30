@@ -16,12 +16,14 @@
 //  limitations under the License.
 //
 
+import AppUpdaterShared
 import BrokenSitePrompt
 import BrowserServicesKit
 import Cocoa
 import Combine
 import CombineExtensions
 import Common
+import DDGNavigation
 import DesignResourcesKitIcons
 import FoundationExtensions
 import Freemium
@@ -34,6 +36,7 @@ import PixelKit
 import PrivacyConfig
 import Subscription
 import SubscriptionUI
+import SwiftUI
 import VPN
 import WebExtensions
 
@@ -77,15 +80,17 @@ final class NavigationBarViewController: NSViewController {
     private(set) var buttonsTopConstraint: NSLayoutConstraint!
     private(set) var addressBarMinWidthConstraint: NSLayoutConstraint?
     private(set) var logoWidthConstraint: NSLayoutConstraint!
-    private(set) var backgroundColorView: MouseOverView!
+    private(set) var backgroundColorView: ColorView!
     private(set) var backgroundBaseColorView: ColorView!
 
     private var feedbackButton: MouseOverButton?
     private var feedbackButtonSpacer: NSView?
+    private var addressBarUpdateButton: NSView?
     private var feedbackTipController: QuickFeedbackTipController?
     private var internalUserCancellable: AnyCancellable?
     /// Owns the toolbar buttons of the loaded web extensions. `nil` when web extensions are unavailable.
     private var webExtensionNavigationBarUpdater: AnyObject?
+    private var webExtensionInstalledCancellable: AnyCancellable?
     private var fireWindowBackgroundView: NSImageView?
     private(set) var goBackButtonWidthConstraint: NSLayoutConstraint!
     private(set) var goBackButtonHeightConstraint: NSLayoutConstraint!
@@ -156,7 +161,7 @@ final class NavigationBarViewController: NSViewController {
         popovers.isDownloadsPopoverShown
     }
 
-    private var allowsUserInteraction: Bool = true
+    @Published private var allowsUserInteraction: Bool = true
     private var isAutoFillAutosaveMessageVisible: Bool = false
     private var autofillPinningPromoCompletion: ((PromoResult) -> Void)?
 
@@ -186,12 +191,9 @@ final class NavigationBarViewController: NSViewController {
     private let pixelFiring: (any PixelKitFiring)?
     private let pinningManager: PinningManager
 
-    let themeManager: ThemeManaging
+    var themeManager: ThemeManaging { appThemeManager }
+    private let appThemeManager: ThemeManager
     var themeUpdateCancellable: AnyCancellable?
-
-    /// Deprecated: Remove when `appRebranding` Ships
-    private var leftFocusSpacer: NSView?
-    private var rightFocusSpacer: NSView?
 
     private var daxFadeInAnimation: DispatchWorkItem?
     private var heightChangeAnimation: DispatchWorkItem?
@@ -249,7 +251,7 @@ final class NavigationBarViewController: NSViewController {
                        adBlockingAvailability: AdBlockingAvailabilityProviding = NSApp.delegateTyped.adBlockingAvailability,
                        searchPreferences: SearchPreferences,
                        webTrackingProtectionPreferences: WebTrackingProtectionPreferences,
-                       themeManager: ThemeManaging = NSApp.delegateTyped.themeManager,
+                       themeManager: ThemeManager = NSApp.delegateTyped.themeManager,
                        aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
                        aiChatCoordinator: AIChatCoordinating,
                        vpnUpsellToolbarButtonPromoDelegate: VPNUpsellToolbarButtonPromoDelegate = NSApp.delegateTyped.vpnUpsellToolbarButtonPromoDelegate,
@@ -324,7 +326,7 @@ final class NavigationBarViewController: NSViewController {
          adBlockingAvailability: AdBlockingAvailabilityProviding,
          searchPreferences: SearchPreferences,
          webTrackingProtectionPreferences: WebTrackingProtectionPreferences,
-         themeManager: ThemeManaging,
+         themeManager: ThemeManager,
          aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          aiChatCoordinator: AIChatCoordinating,
          vpnUpsellToolbarButtonPromoDelegate: VPNUpsellToolbarButtonPromoDelegate,
@@ -383,7 +385,7 @@ final class NavigationBarViewController: NSViewController {
         self.featureFlagger = featureFlagger
         self.adBlockingAvailability = adBlockingAvailability
         self.searchPreferences = searchPreferences
-        self.themeManager = themeManager
+        self.appThemeManager = themeManager
         self.aiChatMenuConfig = aiChatMenuConfig
         self.aiChatCoordinator = aiChatCoordinator
         self.defaultBrowserPreferences = defaultBrowserPreferences
@@ -527,7 +529,7 @@ final class NavigationBarViewController: NSViewController {
         backgroundBaseColorView = ColorView(frame: NSRect(origin: .zero, size: LayoutConstants.contentSize))
         let view = backgroundBaseColorView!
 
-        backgroundColorView = MouseOverView(frame: .zero)
+        backgroundColorView = ColorView(frame: .zero)
         backgroundColorView.translatesAutoresizingMaskIntoConstraints = false
 
         let windowDraggingView = WindowDraggingView()
@@ -740,6 +742,7 @@ final class NavigationBarViewController: NSViewController {
         setupOverflowMenu()
         setupNetworkProtectionButton()
         setupQuickFeedbackButton()
+        setupAddressBarUpdateButton()
 
         subscribeToThemeChanges()
         listenToPasswordManagerNotifications()
@@ -799,13 +802,36 @@ final class NavigationBarViewController: NSViewController {
     private func setupWebExtensionButtons() {
         if #available(macOS 15.4, *) {
             let updater = WebExtensionNavigationBarUpdater(webExtensionManagerProvider: { NSApp.delegateTyped.webExtensionManager },
-                                                           themeManager: themeManager,
+                                                           themeManager: appThemeManager,
                                                            container: menuButtons,
                                                            isPrivateWindow: tabCollectionViewModel.isBurner,
-                                                           selectedTabProvider: { [weak self] in self?.tabCollectionViewModel.selectedTabViewModel?.tab })
+                                                           selectedTabProvider: { [weak self] in self?.tabCollectionViewModel.selectedTabViewModel?.tab },
+                                                           nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter())
             updater.startUpdating()
             webExtensionNavigationBarUpdater = updater
+            subscribeToWebExtensionInstalls(updater: updater)
         }
+    }
+
+    @available(macOS 15.4, *)
+    private func makeNativeMessagingAlertPresenter() -> NativeMessagingAlertPresenter {
+        NativeMessagingAlertPresenter(
+            limitationProvider: { NSApp.delegateTyped.webExtensionManager },
+            alertPresenter: WebExtensionAlertPresenter(windowProvider: { [weak self] in self?.view.window }, themeManager: appThemeManager),
+            windowControllersManager: Application.appDelegate.windowControllersManager
+        )
+    }
+
+    /// Only the window the install started from shows the popover.
+    @available(macOS 15.4, *)
+    private func subscribeToWebExtensionInstalls(updater: WebExtensionNavigationBarUpdater) {
+        webExtensionInstalledCancellable = NotificationCenter.default.publisher(for: .chromeWebStoreExtensionInstalled)
+            .sink { [weak self, weak updater] notification in
+                guard let self, let updater,
+                      let window = notification.object as? NSWindow, window === view.window,
+                      let extensionId = notification.userInfo?[ChromeWebStoreUserScript.UserInfoKeys.extensionID] as? String else { return }
+                updater.showAddedPopover(forChromeWebStoreID: extensionId, parent: self)
+            }
     }
 
     override func viewWillAppear() {
@@ -846,23 +872,19 @@ final class NavigationBarViewController: NSViewController {
         let performResize = { [weak self] in
             guard let self else { return }
 
-            /// Use the taller, wider layout whenever there's user-provided input or Duck.ai is active; compact only
-            /// for `.inactive` + `.browsing` (see `AddressBarViewController.shouldUseTallAddressBarLayout`).
-            let isAddressBarFocused = addressBarViewController?.shouldUseTallAddressBarLayout ?? false
-
             let height: NSLayoutConstraint = animated ? navigationBarHeightConstraint.animator() : navigationBarHeightConstraint
-            height.constant = addressBarStyleProvider.navigationBarHeight(for: sizeClass, focused: isAddressBarFocused)
+            height.constant = addressBarStyleProvider.navigationBarHeight(for: sizeClass)
 
             let barTop: NSLayoutConstraint = animated ? addressBarTopConstraint.animator() : addressBarTopConstraint
-            barTop.constant = addressBarStyleProvider.addressBarTopPadding(for: sizeClass, focused: isAddressBarFocused)
+            barTop.constant = addressBarStyleProvider.addressBarTopPadding(for: sizeClass)
 
             let bottom: NSLayoutConstraint = animated ? addressBarBottomConstraint.animator() : addressBarBottomConstraint
-            bottom.constant = addressBarStyleProvider.addressBarBottomPadding(for: sizeClass, focused: isAddressBarFocused)
+            bottom.constant = addressBarStyleProvider.addressBarBottomPadding(for: sizeClass)
 
             let logoWidth: NSLayoutConstraint = animated ? logoWidthConstraint.animator() : logoWidthConstraint
             logoWidth.constant = sizeClass.logoWidth
 
-            resizeAddressBarWidth(isAddressBarFocused: isAddressBarFocused)
+            resizeAddressBarWidth()
         }
 
         let prepareNavigationBar = { [weak self] in
@@ -910,45 +932,8 @@ final class NavigationBarViewController: NSViewController {
         heightChange()
     }
 
-    private func resizeAddressBarWidth(isAddressBarFocused: Bool) {
-        let styleProvider = theme.addressBarStyleProvider
-        if !styleProvider.shouldUseLegacyAddressBarSpacingMechanism {
-            addressBarViewController?.refreshAddressBarBackgroundWidth()
-            return
-        }
-
-        /// Will be removed when `.appRebranding` ships
-        if styleProvider.shouldShowNewSearchIcon {
-            if !isAddressBarFocused {
-                if leftFocusSpacer == nil {
-                    leftFocusSpacer = NSView()
-                    leftFocusSpacer?.wantsLayer = true
-                    leftFocusSpacer?.translatesAutoresizingMaskIntoConstraints = false
-                    leftFocusSpacer?.widthAnchor.constraint(equalToConstant: 1).isActive = true
-                }
-                if rightFocusSpacer == nil {
-                    rightFocusSpacer = NSView()
-                    rightFocusSpacer?.wantsLayer = true
-                    rightFocusSpacer?.translatesAutoresizingMaskIntoConstraints = false
-                    rightFocusSpacer?.widthAnchor.constraint(equalToConstant: 1).isActive = true
-                }
-                if let left = leftFocusSpacer, !addressBarStack.arrangedSubviews.contains(left) {
-                    addressBarStack.insertArrangedSubview(left, at: 0)
-                }
-                if let right = rightFocusSpacer, !addressBarStack.arrangedSubviews.contains(right) {
-                    addressBarStack.insertArrangedSubview(right, at: addressBarStack.arrangedSubviews.count)
-                }
-            } else {
-                if let left = leftFocusSpacer, addressBarStack.arrangedSubviews.contains(left) {
-                    addressBarStack.removeArrangedSubview(left)
-                    left.removeFromSuperview()
-                }
-                if let right = rightFocusSpacer, addressBarStack.arrangedSubviews.contains(right) {
-                    addressBarStack.removeArrangedSubview(right)
-                    right.removeFromSuperview()
-                }
-            }
-        }
+    private func resizeAddressBarWidth() {
+        addressBarViewController?.refreshAddressBarBackgroundWidth()
     }
 
     private func updatePasswordManagementButton() {
@@ -1178,6 +1163,8 @@ final class NavigationBarViewController: NSViewController {
         controlsForUserPrevention.forEach { control in
             control?.isEnabled = !prevented
         }
+        // A locked address bar shows only its text, like the welcome page.
+        addressBarViewController?.buttonsContainerView.isHidden = prevented
     }
 
     // MARK: - Setup
@@ -1420,10 +1407,7 @@ final class NavigationBarViewController: NSViewController {
             backgroundBaseColorView.backgroundColor = colorsProvider.baseBackgroundColor
             backgroundColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.cornerRadius = topCornerRadius
-            backgroundColorView.maskedCorners = [
-                .layerMinXMaxYCorner,
-                .layerMaxXMaxYCorner
-            ]
+            backgroundColorView.roundedCorners = [.topLeft, .topRight]
         } else {
             backgroundBaseColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.isHidden = true
@@ -1511,12 +1495,13 @@ final class NavigationBarViewController: NSViewController {
             })
     }
 
-    /// Web extension buttons show on web pages and the New Tab page. Other tabs with native content hide them.
+    /// Web extension buttons show on web pages, extension pages and the New Tab page. Native content hides them.
     private func updateWebExtensionButtonsVisibility(for content: TabContent) {
         guard #available(macOS 15.4, *),
               let updater = webExtensionNavigationBarUpdater as? WebExtensionNavigationBarUpdater else { return }
         let isNewTab = if case .newtab = content { true } else { false }
-        updater.buttonsAreVisible = content.displaysContentInWebView || content.usesExternalWebView || isNewTab
+        let isExtensionPage = if case .webExtensionUrl = content { true } else { false }
+        updater.buttonsAreVisible = content.displaysContentInWebView || content.usesExternalWebView || isNewTab || isExtensionPage
         updater.refreshActions()
     }
 
@@ -1588,20 +1573,23 @@ final class NavigationBarViewController: NSViewController {
         navigationButtonsCancellables.removeAll()
         guard let selectedTabViewModel = tabCollectionViewModel.selectedTabViewModel else { return }
 
-        selectedTabViewModel.$canGoBack
+        // The navigation buttons stay disabled while the UI is locked, whatever the tab allows.
+        Publishers.CombineLatest(selectedTabViewModel.$canGoBack, $allowsUserInteraction)
+            .map { $0 && $1 }
             .removeDuplicates()
             .assign(to: \.isEnabled, onWeaklyHeld: goBackButton)
             .store(in: &navigationButtonsCancellables)
 
-        selectedTabViewModel.$canGoForward
+        Publishers.CombineLatest(selectedTabViewModel.$canGoForward, $allowsUserInteraction)
+            .map { $0 && $1 }
             .removeDuplicates()
             .assign(to: \.isEnabled, onWeaklyHeld: goForwardButton)
             .store(in: &navigationButtonsCancellables)
 
-        Publishers.CombineLatest(selectedTabViewModel.$canReload, selectedTabViewModel.$isLoading)
-            .map({
-                $0.canReload || $0.isLoading
-            } as ((canReload: Bool, isLoading: Bool)) -> Bool)
+        Publishers.CombineLatest3(selectedTabViewModel.$canReload, selectedTabViewModel.$isLoading, $allowsUserInteraction)
+            .map { canReload, isLoading, allowsUserInteraction in
+                (canReload || isLoading) && allowsUserInteraction
+            }
             .removeDuplicates()
             .assign(to: \.isEnabled, onWeaklyHeld: refreshOrStopButton)
             .store(in: &navigationButtonsCancellables)
@@ -1644,7 +1632,7 @@ final class NavigationBarViewController: NSViewController {
             Logger.navigation.error("Selected tab view model is nil")
             return
         }
-        if !openBackForwardHistoryItemInNewTabIfNeeded(with: selectedTabViewModel.tab.webView.backForwardList.backItem?.url) {
+        if !openBackForwardHistoryItemInNewTabIfNeeded(with: selectedTabViewModel.tab.webView.backForwardList.backItem?.safeURL) {
             selectedTabViewModel.tab.goBack()
         }
     }
@@ -1654,7 +1642,7 @@ final class NavigationBarViewController: NSViewController {
             Logger.navigation.error("Selected tab view model is nil")
             return
         }
-        if !openBackForwardHistoryItemInNewTabIfNeeded(with: selectedTabViewModel.tab.webView.backForwardList.forwardItem?.url) {
+        if !openBackForwardHistoryItemInNewTabIfNeeded(with: selectedTabViewModel.tab.webView.backForwardList.forwardItem?.safeURL) {
             selectedTabViewModel.tab.goForward()
         }
     }
@@ -1756,7 +1744,10 @@ final class NavigationBarViewController: NSViewController {
                                    subscriptionManager: subscriptionManager,
                                    freemiumDBPFeature: freemiumDBPFeature,
                                    dockCustomizer: dockCustomization,
-                                   defaultBrowserPreferences: defaultBrowserPreferences)
+                                   defaultBrowserPreferences: defaultBrowserPreferences,
+                                   addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomization,
+                                                                            featureFlagger: featureFlagger,
+                                                                            videoPresenter: Application.appDelegate.addToDockVideoPresenter))
 
         menu.actionDelegate = self
         let location = NSPoint(x: -menu.size.width + sender.bounds.width, y: sender.bounds.height + 4)
@@ -2360,6 +2351,41 @@ extension NavigationBarViewController: NSMenuDelegate {
     func showNetworkProtectionStatus() {
         popovers.showNetworkProtectionPopover(positionedBelow: networkProtectionButton,
                                               withDelegate: networkProtectionButtonModel)
+    }
+
+    // MARK: - Address Bar Update Button
+
+    /// Shows the prominent update button to the left of the browser menu button at the stages that call for it.
+    private func setupAddressBarUpdateButton() {
+        guard !isInPopUpWindow, let updateController = Application.appDelegate.updateController else { return }
+
+        // Must receive on main before reading the title: @Published emits before the new progress value is stored.
+        updateController.pendingUpdatePromptStagePublisher
+            .combineLatest(updateController.updateProgressPublisher)
+            .receive(on: DispatchQueue.main)
+            .map { stage, _ in stage.showsToolbarButton ? updateController.addressBarUpdateButtonTitle : nil }
+            .removeDuplicates()
+            .sink { [weak self] title in
+                self?.addressBarUpdateButton?.removeFromSuperview()
+                self?.addressBarUpdateButton = nil
+                if let title {
+                    self?.addAddressBarUpdateButton(title: title, for: updateController)
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func addAddressBarUpdateButton(title: String, for updateController: any UpdateController) {
+        let button = AddressBarUpdateButton(title: title) {
+            UpdateClickReporter().reportClick(on: .toolbarButton)
+            updateController.runUpdateFromPrompt()
+        }.embeddedInHostingView()
+
+        let index = menuButtons.arrangedSubviews.firstIndex(of: optionsButton) ?? menuButtons.arrangedSubviews.count
+        menuButtons.insertArrangedSubview(button, at: index)
+        menuButtons.setCustomSpacing(8, after: button)
+
+        addressBarUpdateButton = button
     }
 
     // MARK: - Quick Feedback Button

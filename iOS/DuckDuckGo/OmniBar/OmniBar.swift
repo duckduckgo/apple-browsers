@@ -55,6 +55,8 @@ protocol OmniBar: AnyObject {
     func enterPadState()
 
     func startBrowsing()
+    /// Use after a loading-state refresh has already rendered the current interface.
+    func startBrowsingIfNeeded()
     func stopBrowsing()
     func startLoading()
     func stopLoading()
@@ -89,6 +91,8 @@ protocol OmniBar: AnyObject {
     /// Enters AI Chat full mode, showing AI Chat-specific UI in the omnibar
     func enterAIChatMode()
 
+    var selectedTextEntryMode: TextEntryMode { get }
+
     /// Sets the selected text entry mode for the toggle (search or aiChat).
     func setSelectedTextEntryMode(_ mode: TextEntryMode)
 
@@ -106,6 +110,10 @@ protocol OmniBar: AnyObject {
 }
 
 extension OmniBar {
+    func startBrowsingIfNeeded() {
+        startBrowsing()
+    }
+
     var isInputFirstResponder: Bool {
         barView.textField.isFirstResponder || (barView as? ExpandableOmniBarView)?.aiChatTextView.isFirstResponder == true
     }

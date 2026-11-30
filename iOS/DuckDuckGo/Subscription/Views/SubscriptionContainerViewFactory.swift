@@ -71,6 +71,8 @@ enum SubscriptionContainerViewFactory {
                                     performanceOptimizedPaywallsProvider: any PerformanceOptimizedPaywallsProviding,
                                     onboardingKeyValueStore: ThrowingKeyValueStoring?,
                                     meetsPIRLocaleRequirement: @escaping () -> Bool,
+                                    subscriptionExperimentAttributionProvider: any SubscriptionExperimentAttributionProviding,
+                                    onFlowEvent: ((SubscriptionFlowEvent) -> Void)?,
                                     onRequestDuckAIChat: ((String?) -> Bool)? = nil) -> some View {
 
         let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
@@ -122,11 +124,11 @@ enum SubscriptionContainerViewFactory {
                                                                        isExpirationReminderFeatureEnabled: {
                                                                            featureFlagger.isFeatureOn(.subscriptionExpirationReminderNotification)
                                                                        },
-                                                                       subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(
-                                                                           featureFlagger: featureFlagger)),
+                                                                       subscriptionExperimentAttributionProvider: subscriptionExperimentAttributionProvider),
             dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
             onboardingKeyValueStore: onboardingKeyValueStore,
             meetsPIRLocaleRequirement: meetsPIRLocaleRequirement,
+            onFlowEvent: onFlowEvent,
             onRequestDuckAIChat: onRequestDuckAIChat
         )
         viewModel.email.setEmailFlowMode(.restoreFlow)
@@ -150,6 +152,8 @@ enum SubscriptionContainerViewFactory {
                                    performanceOptimizedPaywallsProvider: any PerformanceOptimizedPaywallsProviding,
                                    onboardingKeyValueStore: ThrowingKeyValueStoring?,
                                    meetsPIRLocaleRequirement: @escaping () -> Bool,
+                                   subscriptionExperimentAttributionProvider: any SubscriptionExperimentAttributionProviding,
+                                   onFlowEvent: ((SubscriptionFlowEvent) -> Void)?,
                                    onRequestDuckAIChat: ((String?) -> Bool)? = nil) -> some View {
         if let redirectURLComponents,
            SubscriptionPurchaseFlowPath.isPlansPath(redirectURLComponents.path) {
@@ -178,6 +182,8 @@ enum SubscriptionContainerViewFactory {
                                 performanceOptimizedPaywallsProvider: performanceOptimizedPaywallsProvider,
                                 onboardingKeyValueStore: onboardingKeyValueStore,
                                 meetsPIRLocaleRequirement: meetsPIRLocaleRequirement,
+                                subscriptionExperimentAttributionProvider: subscriptionExperimentAttributionProvider,
+                                onFlowEvent: onFlowEvent,
                                 onRequestDuckAIChat: onRequestDuckAIChat)
         }
     }
@@ -230,7 +236,8 @@ enum SubscriptionContainerViewFactory {
                                                        subFeature: subscriptionPagesUseSubscriptionFeature,
                                                        dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
                                                        onboardingKeyValueStore: nil,
-                                                       meetsPIRLocaleRequirement: { false })
+                                                       meetsPIRLocaleRequirement: { false },
+                                                       onFlowEvent: nil)
         viewModel.email.setEmailFlowMode(.restoreFlow)
         return SubscriptionContainerView(currentView: .restore, viewModel: viewModel, featureFlagger: featureFlagger)
             .environmentObject(navigationCoordinator)
@@ -263,6 +270,7 @@ enum SubscriptionContainerViewFactory {
                                                                    pendingTransactionHandler: pendingTransactionHandler)
 
         let origin = redirectURLComponents?.queryItems?.first(where: { $0.name == AttributionParameter.origin })?.value
+        let planChangeEntry = redirectURLComponents?.queryItems?.first(where: { $0.name == SubscriptionURL.PlanChangeParameter.entry })?.value
 
         // Build plans URL from subscription manager (respects custom base URL)
         // and preserve all query parameters from redirectURLComponents
@@ -285,6 +293,7 @@ enum SubscriptionContainerViewFactory {
             subFeature: DefaultSubscriptionPagesUseSubscriptionFeature(subscriptionManager: subscriptionManager,
                                                                        subscriptionFeatureAvailability: subscriptionFeatureAvailability,
                                                                        subscriptionAttributionOrigin: origin,
+                                                                       planChangeEntry: planChangeEntry,
                                                                        appStorePurchaseFlow: appStorePurchaseFlow,
                                                                        appStoreRestoreFlow: appStoreRestoreFlow,
                                                                        internalUserDecider: internalUserDecider,
@@ -300,10 +309,62 @@ enum SubscriptionContainerViewFactory {
                                                                            featureFlagger: featureFlagger)),
             dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
             onboardingKeyValueStore: nil,
-            meetsPIRLocaleRequirement: { false }
+            meetsPIRLocaleRequirement: { false },
+            onFlowEvent: nil
         )
         return SubscriptionContainerView(currentView: .subscribe, viewModel: viewModel, featureFlagger: featureFlagger)
             .environmentObject(navigationCoordinator)
+    }
+
+    static func makeCancellationFlowViewModel(subscriptionManager: SubscriptionManager,
+                                              subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
+                                              userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
+                                              internalUserDecider: InternalUserDecider,
+                                              dataBrokerProtectionViewControllerProvider: DBPIOSInterface.DataBrokerProtectionViewControllerProvider?,
+                                              wideEvent: WideEventManaging,
+                                              featureFlagger: FeatureFlagger) -> SubscriptionContainerViewModel {
+
+        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
+                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+
+        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
+                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
+                                                             pendingTransactionHandler: pendingTransactionHandler)
+        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
+                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
+                                                               appStoreRestoreFlow: appStoreRestoreFlow,
+                                                               wideEvent: wideEvent,
+                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
+                                                                   appStorePurchaseFlow: appStorePurchaseFlow,
+                                                                   wideEvent: wideEvent,
+                                                                   pendingTransactionHandler: pendingTransactionHandler)
+
+        return SubscriptionContainerViewModel(
+            subscriptionManager: subscriptionManager,
+            initialURL: subscriptionManager.url(for: .cancellationFlow),
+            flowType: .cancellation,
+            isInternalUser: internalUserDecider.isInternalUser,
+            userScript: SubscriptionPagesUserScript(),
+            userScriptsDependencies: userScriptsDependencies,
+            subFeature: DefaultSubscriptionPagesUseSubscriptionFeature(subscriptionManager: subscriptionManager,
+                                                                       subscriptionFeatureAvailability: subscriptionFeatureAvailability,
+                                                                       subscriptionAttributionOrigin: nil,
+                                                                       planChangeEntry: SubscriptionPlanChangeOrigin.cancellationFlow.rawValue,
+                                                                       appStorePurchaseFlow: appStorePurchaseFlow,
+                                                                       appStoreRestoreFlow: appStoreRestoreFlow,
+                                                                       internalUserDecider: internalUserDecider,
+                                                                       wideEvent: wideEvent,
+                                                                       pendingTransactionHandler: pendingTransactionHandler,
+                                                                       subscriptionFlowsExecuter: subscriptionFlowsExecuter,
+                                                                       requestValidator: DefaultScriptRequestValidator(subscriptionManager: subscriptionManager),
+                                                                       subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(
+                                                                           featureFlagger: featureFlagger)),
+            dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
+            onboardingKeyValueStore: nil,
+            meetsPIRLocaleRequirement: { false },
+            onFlowEvent: nil
+        )
     }
 
     static func makeEmailFlowV2(navigationCoordinator: SubscriptionNavigationCoordinator,
@@ -354,7 +415,8 @@ enum SubscriptionContainerViewFactory {
                                                                            featureFlagger: featureFlagger)),
             dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
             onboardingKeyValueStore: nil,
-            meetsPIRLocaleRequirement: { false }
+            meetsPIRLocaleRequirement: { false },
+            onFlowEvent: nil
         )
 
         viewModel.email.setEmailFlowMode(emailFlow)

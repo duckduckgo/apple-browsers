@@ -43,7 +43,6 @@ public protocol SubJobWebRunning: CCFCommunicationDelegate {
     var pixelHandler: EventMapping<DataBrokerProtectionSharedPixels> { get }
     var executionConfig: BrokerJobExecutionConfig { get }
     var featureFlagger: DBPFeatureFlagging { get }
-    var applicationNameForUserAgentProvider: () -> String? { get }
     var contentBlocking: DBPWebViewContentBlocking? { get }
 
     var webViewHandler: WebViewHandler? { get set }
@@ -63,6 +62,9 @@ public protocol SubJobWebRunning: CCFCommunicationDelegate {
     /// Keyed bag populated by `getEmailDataAction` and forwarded to C-S-S as `data.emailData` so
     /// downstream actions can reference keys by name.
     var emailData: ExtractedEmailData { get set }
+
+    /// Set only for an assisted opt-out the user started. Without it, a step that needs the user fails the run.
+    var assistanceObserver: OptOutAssistanceObserving? { get }
 
     func run(inputValue: InputValue,
              webViewHandler: WebViewHandler?,
@@ -84,6 +86,8 @@ public protocol SubJobWebRunning: CCFCommunicationDelegate {
 }
 
 public extension SubJobWebRunning {
+
+    var assistanceObserver: OptOutAssistanceObserving? { nil }
 
     // MARK: - Cancellation
 
@@ -115,9 +119,25 @@ public extension SubJobWebRunning {
 
     // swiftlint:disable:next cyclomatic_complexity
     func runNextAction(_ action: Action) async {
+#if DEBUG
+        if capturesDebugSnapshots {
+            await captureDebugSnapshot(.before, action: action)
+            guard shouldRunNextStep() else {
+                await failAsCancelledAndTearDown()
+                return
+            }
+        }
+#endif
         let stepType = actionsHandler?.stepType
+        await assistanceObserver?.attemptWillRun(action)
 
         stageCalculator.setLastAction(action)
+
+        if action.actionType == .userAssist, assistanceObserver == nil {
+            resetRetriesCount()
+            await onError(error: DataBrokerProtectionError.userAssistanceRequired)
+            return
+        }
 
         switch action {
         case is GetCaptchaInfoAction:
@@ -390,21 +410,31 @@ public extension SubJobWebRunning {
         if let handler = handler { // This help us swapping up the WebViewHandler on tests
             self.webViewHandler = handler
         } else {
-            let applicationNameProvider: () -> String? = featureFlagger.isWebViewUserAgentOn ? applicationNameForUserAgentProvider : { nil }
+            let debugEventReporter = stageCalculator as? DebugEventReporting
             self.webViewHandler = try await DataBrokerProtectionWebViewHandler(privacyConfig: privacyConfig,
                                                                                prefs: prefs,
                                                                                delegate: self,
                                                                                isFakeBroker: isFakeBroker,
                                                                                executionConfig: executionConfig,
-                                                                               challengePixelDataBroker: context.dataBroker.url,
-                                                                               challengePixelBrokerVersion: context.dataBroker.version,
+                                                                               dataBroker: context.dataBroker,
+                                                                               isChallengeSolverEnabled: featureFlagger.isChallengeSolverOn,
                                                                                shouldContinueActionHandler: shouldRunNextStep,
-                                                                               applicationNameForUserAgentProvider: applicationNameProvider,
+                                                                               customUserAgent: featureFlagger.isCustomWebViewUserAgentOn ? context.dataBroker.customUserAgent : nil,
                                                                                contentBlocking: contentBlocking,
-                                                                               pixelHandler: pixelHandler)
+                                                                               pixelHandler: pixelHandler,
+                                                                               actionLogContext: loggerContext(),
+                                                                               challengeEventHandler: { message in
+                                                                                   debugEventReporter?.recordDebugEvent(kind: .challenge, actionType: nil, details: message)
+                                                                               },
+                                                                               visualizeActions: assistanceObserver != nil,
+                                                                               rejectsStaleReplies: assistanceObserver != nil)
         }
 
-        await webViewHandler?.initializeWebView(showWebView: showWebView)
+        // The assisted opt-out UI hosts the page itself, so the separate debug window stays closed.
+        await webViewHandler?.initializeWebView(showWebView: showWebView && assistanceObserver == nil)
+        if let assistanceObserver, let webView = await (webViewHandler as? DataBrokerProtectionWebViewHandler)?.currentWebView {
+            await assistanceObserver.attemptDidCreate(webView: webView)
+        }
     }
 
     // MARK: - CSSCommunicationDelegate
@@ -488,6 +518,11 @@ public extension SubJobWebRunning {
         }
     }
 
+    func userTurnNeeded(actionID: String) async {
+        recordDebugEvent(kind: .actionResponse, actionType: .userAssist, details: "User turn needed for \(actionID)")
+        await assistanceObserver?.attemptNeedsUser(actionID: actionID)
+    }
+
     func conditionSuccess(actions: [Action]) async {
         recordDebugEvent(kind: .actionResponse,
                          details: DebugHelper.prettyPrintedJSON(from: actions))
@@ -552,6 +587,11 @@ public extension SubJobWebRunning {
     }
 
     func onError(error: Error) async {
+#if DEBUG
+        if capturesDebugSnapshots {
+            await captureDebugSnapshot(.error, action: actionsHandler?.currentAction())
+        }
+#endif
         recordDebugEvent(kind: .actionResponse,
                          actionType: actionsHandler?.currentAction()?.actionType,
                          details: errorDetails(error))

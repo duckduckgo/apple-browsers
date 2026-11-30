@@ -22,12 +22,13 @@
                     "tabbar-button",
                     "ask-about-page",
                     "open-sidebar",
-                    "main-menu-ask-about-page"
+                    "main-menu-ask-about-page",
+                    "ask-about-link"
                 ]
             },
             {
                 "key": "automaticPageContext",
-                "description": "Whether the automatic page context collection is enabled in AI Features settings",
+                "description": "Whether page context is attached automatically: the AI Features setting, or always true when the aiChatPageContextAutoAttach feature flag is on",
                 "type": "boolean"
             },
             {
@@ -39,11 +40,21 @@
         ]
     },
     "m_mac_aichat_translate_text": {
-        "description": "Fired when the AI Chat translation action was triggered",
+        "description": "Fired when the AI Chat translation action was triggered, on selected text or on the whole page",
         "owners": ["miasma13"],
-        "triggers": ["other"],
-        "suffixes": ["first_daily_count"],
-        "parameters": ["appVersion", "pixelSource", "channel"]
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "source",
+                "description": "How the user triggered translation: on selected text via the context menu or keyboard shortcut, or on the whole page via a translation offer",
+                "type": "string",
+                "enum": ["context-menu", "keyboard-shortcut", "translate-offer"]
+            }
+        ]
     },
     "m_mac_aichat_translation_source_link_clicked": {
         "description": "Fired when user clicks the website link on a translation prompt in Duck.ai tab or sidebar",
@@ -55,7 +66,7 @@
     "m_mac_aichat_summarize_text": {
         "description": "Fired when the AI Chat summarization action was triggered",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -77,11 +88,21 @@
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_attach_selection": {
-        "description": "Fired when the user attaches a text selection to Duck.ai via the 'Attach to Duck.ai' context-menu action",
+        "description": "Fired when the user attaches a text selection to Duck.ai via the 'Ask Duck.ai About Selected Content' action",
         "owners": ["tomasstrba"],
-        "triggers": ["other"],
-        "suffixes": ["first_daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "source",
+                "description": "How the user attached the selection",
+                "type": "string",
+                "enum": ["context-menu", "keyboard-shortcut"]
+            }
+        ]
     },
     "m_mac_aichat_history_autoclear_enabled": {
         "description": "Fired when user enables the setting to auto-clear Duck.ai chat history in Data Clearing preferences",
@@ -405,6 +426,35 @@
             }
         ]
     },
+    "aichat_title_bar_menu_outcome_macos": {
+        "description": "Fired when the tab-bar Ask Duck.ai menu closes, once per open, with what the user picked, or 'none' when they dismissed it without picking. Page type and chat state are taken when the menu opened. Pairs 1:1 with aichat_title_bar_menu_shown_macos.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "choice",
+                "description": "The menu item picked. 'ask-about-page', 'open-sidebar' and 'close-sidebar' are the menu's one sidebar item, matching sidebarEntry on aichat_title_bar_menu_shown_macos. 'none' when the menu closed without a pick.",
+                "type": "string",
+                "enum": ["new-chat", "ask-about-page", "open-sidebar", "close-sidebar", "chats", "none"]
+            },
+            {
+                "key": "pageType",
+                "description": "The selected tab's page when the menu opened: 'serp' for DuckDuckGo search results, 'ntp' for the New Tab Page, 'duckai' for a Duck.ai tab, 'web' for any other http(s) page, 'other' for internal pages such as Settings or Bookmarks.",
+                "type": "string",
+                "enum": ["serp", "ntp", "duckai", "web", "other"]
+            },
+            {
+                "key": "chatState",
+                "description": "The selected tab's Duck.ai chat when the menu opened: 'sidebar-open' docked and visible, 'floating' in a detached window, 'hidden' a closed sidebar whose chat would resume if reopened, 'none' no chat or an expired one.",
+                "type": "string",
+                "enum": ["sidebar-open", "floating", "hidden", "none"]
+            }
+        ]
+    },
     "aichat_title_bar_middle_click_new_chat_macos": {
         "description": "Fired when the user middle-clicks or ⌘-clicks the tab-bar Ask Duck.ai button, which opens a new chat tab without showing the menu. Picking New Chat from the menu fires m_mac_aichat_new_chat_title_bar_menu instead.",
         "owners": ["tomasstrba"],
@@ -577,5 +627,29 @@
         "triggers": ["other"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel", "subscriptionFunnelOrigin"]
+    },
+    "aichat_screenshot_permission_needed_macos_u": {
+        "description": "Fired once per install, the first time an Add Screenshot attempt (either mode, any surface) finds Screen Recording off. Start of the Screen Recording funnel",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "aichat_screenshot_permission_alert_accepted_macos_u": {
+        "description": "Fired once per install, the first time the user clicks Continue (which shows the macOS Screen Recording prompt) or, once macOS has asked, Open System Settings in the Duck.ai Screen Recording alert",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "aichat_screenshot_permission_granted_macos_u": {
+        "description": "Fired once per install, on the first app activation that finds Screen Recording on after aichat_screenshot_permission_needed_macos_u fired on that install. Separates installs that never turned the permission on from those that did but didn't come back to capture",
+        "owners": ["jotaemepereira"],
+        "triggers": ["startup"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "aichat_screenshot_permission_converted_macos_u": {
+        "description": "Fired once per install, on the first successful Add Screenshot capture after aichat_screenshot_permission_needed_macos_u fired on that install. End of the Screen Recording funnel",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
     }
 }

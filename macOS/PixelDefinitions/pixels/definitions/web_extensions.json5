@@ -1,6 +1,114 @@
 {
+    "web_extension_update_success_macos": {
+        "description": "Fires when a verified extension update is committed at startup, including updates left disabled because additional permissions are required. Daily counts affected installations; count counts committed updates.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_update_failure_macos": {
+        "description": "Fires when applying or recovering an extension update fails, excluding cancellation, eligibility deferrals and cleanup-only failures. Daily counts affected installations; count counts failures. No package URL, hash, version or error text is sent.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "The bounded installation failure reason",
+                "enum": ["invalid_package", "storage_failure", "load_failure"]
+            },
+            "channel"
+        ]
+    },
+    "web_extension_update_download_failed_macos": {
+        "description": "Fires when downloading an extension update fails, excluding cancellation. Daily counts affected installations; count counts failures. No package URL, hash or version is sent.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "The bounded failure reason",
+                "enum": [
+                    "invalid_request",
+                    "invalid_response",
+                    "http_status",
+                    "network_failure",
+                    "size_mismatch",
+                    "package_too_large",
+                    "hash_mismatch"
+                ]
+            },
+            "channel"
+        ]
+    },
+    "web_extension_update_verification_failed_macos": {
+        "description": "Fires when an extension update fails verification or cannot be retained for installation, excluding cancellation. Daily counts affected installations; count counts failures. No package URL, hash or version is sent.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "The bounded failure reason",
+                "enum": ["invalid_package", "invalid_signature", "invalid_version", "version_mismatch", "not_newer", "storage_failure"]
+            },
+            "channel"
+        ]
+    },
+    "web_extension_update_verified_macos": {
+        "description": "Fires when a downloaded extension update passes verification and is retained for installation. Daily counts affected installations; count counts verified updates. No package URL, hash or version is sent.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_update_found_macos": {
+        "description": "Fires when a Chrome Web Store update check finds a newer version. Daily counts affected installations; count counts discoveries. No package URL, hash or version is sent.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_update_check_failed_macos": {
+        "description": "Fires when a Chrome Web Store update check fails, excluding cancellation. Daily counts affected installations; count counts failures. Only a bounded failure category is sent, without server messages or HTTP status codes.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "The bounded result of the extension update check",
+                "enum": ["invalid_request", "invalid_response", "invalid_manifest", "response_too_large", "network_failure", "http_status"]
+            },
+            "channel"
+        ]
+    },
+    "web_extension_update_skipped_macos": {
+        "description": "Fires when Google flags an extension update as malware, unwanted software or a policy violation. The update is skipped without disabling the extension. Daily counts affected installations; count counts skips.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
     "m_mac_web_extension_installed": {
-        "description": "Fires when a web extension is successfully installed.",
+        "description": "Fires when a web extension is successfully installed. Updates of an installed extension don't fire it.",
         "owners": ["tomasstrba"],
         "triggers": ["other"],
         "suffixes": ["daily_standard"],
@@ -473,251 +581,6 @@
             }
         ]
     },
-    "debug_web_extension_cpm_initialization_failed_after_session_restoration": {
-        "description": "Fires once daily when the CPM dashboard remains waiting after a restored tab's extension-response grace period.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_initialization_failed_after_other": {
-        "description": "Fires once daily when the CPM dashboard remains waiting after an ordinary page navigation finishes loading.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_initialization_failed_after_tab_crash": {
-        "description": "Fires once daily when the CPM dashboard remains waiting on the first eligible navigation after a tab crash.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_initialization_failed_after_extension_reload": {
-        "description": "Fires once daily when the CPM dashboard remains waiting on the first eligible navigation after an extension reload.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_messaging_stuck_session_restoration": {
-        "description": "Fires when a session-restoration failure is confirmed by a later regular navigation failure.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_messaging_stuck_tab_crash": {
-        "description": "Fires when a post-tab-crash failure is followed by a failed non-restoration navigation begun after that failure.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_messaging_stuck_extension_reload": {
-        "description": "Fires when an extension-reload failure is confirmed by a later regular navigation failure.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_messaging_stuck_other": {
-        "description": "Fires when an ordinary-navigation failure is followed by a failed non-restoration navigation begun after that failure.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "extension_context_loaded",
-            "memory_pressure_critical",
-            "network_process_restarted",
-            "extension_context_errors",
-            "background_view_create_count",
-            "background_view_alive",
-            "background_view_leaked_count",
-            "background_web_process_alive",
-            "tab_known_to_webkit",
-            "native_handler_registered",
-            "tab_controller_matches_context",
-            "tab_has_extension_user_scripts",
-            "background_web_process_responsive",
-            "background_events",
-            "background_graveyard_enabled",
-            "cpm_app_version_change",
-            "cpm_app_launch_age"
-        ]
-    },
-    "debug_web_extension_cpm_messaging_recovered_without_extension_reload": {
-        "description": "Fires when CPM recovers on a previously failed tab or from a stuck episode without reloading the extension.",
-        "owners": ["mallexxx"],
-        "triggers": ["other"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource", "channel", "cpm_recovery_from"]
-    },
-    "debug_web_extension_cpm_messaging_recovered_after_extension_reload": {
-        "description": "Fires when CPM recovers on a previously failed tab or from a stuck episode after the extension reloads.",
-        "owners": ["mallexxx"],
-        "triggers": ["other"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource", "channel", "cpm_recovery_from"]
-    },
-    "debug_web_extension_cpm_messaging_extension_reload_failed": {
-        "description": "Fires when the first CPM measurement using a successful extension-reload generation also times out.",
-        "owners": ["mallexxx"],
-        "triggers": ["exception"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource", "channel"]
-    },
     "debug_web_extension_reload_failed": {
         "description": "Fires when unloading or loading a web extension context fails during a reload. Parameters distinguish the reload trigger, failed phase, extension type, and original/underlying error domains and codes.",
         "owners": ["mallexxx"],
@@ -735,5 +598,157 @@
             "underlyingErrorDomain",
             "underlyingErrorCode"
         ]
+    },
+    "web_extension_enabled_macos": {
+        "description": "Fires when a disabled extension is turned back on, from Settings → Extensions or the debug menu. Bundled extensions never fire it.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_disabled_macos": {
+        "description": "Fires when an enabled extension is turned off: by the user in Settings → Extensions or the debug menu, or by remote configuration, which also fires web_extension_remotely_disabled_macos. Bundled extensions never fire it.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_details_opened_macos": {
+        "description": "Fires when the user opens an installed extension's details from its menu in Settings → Extensions.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_get_clicked_macos": {
+        "description": "Fires when the user clicks Get on a catalog extension in Settings → Extensions, which opens its Chrome Web Store page.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_publisher_link_clicked_macos": {
+        "description": "Fires when the user clicks an extension's publisher in Settings → Extensions, which opens the publisher's site.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_learn_more_clicked_macos": {
+        "description": "Fires when the user clicks Learn more in the Settings → Extensions description, which opens the extensionManagement learnMoreUrl help page.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "web_extension_learn_more_remote_disable_clicked_macos": {
+        "description": "Fires when the user clicks Learn more on a remotely disabled extension in Settings → Extensions, which opens the extensionManagement learnMoreUrlRemoteDisable help page.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "web_extension_retained_14d_macos": {
+        "description": "Fires once per Chrome Web Store installation, on the first tab switch or page navigation at least 14 days after it was installed, when the extension is still installed and enabled. Together with web_extension_churned_14d_macos it covers every installation made while the store catalog was available, so retained / (retained + churned) is the 14-day retention rate. Updates keep the original install date.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": [],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_churned_14d_macos": {
+        "description": "Fires once per Chrome Web Store installation, on the first tab switch or page navigation at least 14 days after it was installed, when the extension was removed or is turned off, including by remote configuration. See web_extension_retained_14d_macos.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": [],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_remotely_disabled_macos": {
+        "description": "Fires when remote configuration (extensionManagement disabledExtensionIds, or a catalog extension's feature flag) turns off an installed, enabled extension. The user can't turn it back on while it stays listed.",
+        "owners": ["ayoy"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_kill_switch_disabled_macos": {
+        "description": "Fires once per enforcement pass that turns off installed, enabled Chrome Web Store extensions because the webExtensions feature flag (extensionManagement isLaunchedExtensions) is off. Matches win_extensions_kill_switch_disabled. The extensions stay off when the flag turns back on. Sideloaded and bundled extensions are not affected.",
+        "owners": ["ayoy"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension_count", "channel"]
+    },
+    "web_extension_installed_count_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation, while the Chrome Web Store catalog is available, with how many Chrome Web Store extensions are installed and how many of those are enabled. Bundled extensions are not counted. Every device that can install from the store reports, zero included, so it is the denominator for adoption.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": ["appVersion", "pixelSource", "web_extension_count", "web_extension_enabled_count", "channel"]
+    },
+    "web_extension_toolbar_clicked_macos": {
+        "description": "Fires when the user clicks an extension's toolbar button and the click performs its action, such as opening its popup. A click that closes the open popup, or on a disabled action, doesn't fire it.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_native_messaging_blocked_macos": {
+        "description": "App Store build only. Fires the first time an extension tries to connect to an app on the Mac and the app refuses, because the sandbox doesn't allow native messaging. Fires once per extension, and again only after the extension is uninstalled and reinstalled.",
+        "owners": ["andremartingo"],
+        "triggers": ["feature_lifecycle"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_native_messaging_alert_shown_macos": {
+        "description": "App Store build only. Fires when the alert explaining that an extension can't connect to other apps on the Mac is shown: when the extension asks for the native messaging permission at runtime, or when the user clicks the toolbar button of an extension that requires native messaging and has already hit the limit.",
+        "owners": ["andremartingo"],
+        "triggers": ["impression", "user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            "channel",
+            {
+                "key": "source",
+                "type": "string",
+                "enum": ["permission_request", "toolbar_click"],
+                "description": "What showed the alert: the extension's runtime request for the native messaging permission (permission_request), or a click on its toolbar button (toolbar_click)."
+            }
+        ]
+    },
+    "web_extension_native_messaging_alert_learn_more_clicked_macos": {
+        "description": "App Store build only. Fires when the user clicks Learn More in the alert explaining that an extension can't connect to other apps on the Mac, which opens the help page.",
+        "owners": ["andremartingo"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_cpm_breakage_macos": {
+        "description": "A tab stayed silent: after an http(s) page committed with the extension loaded, the extension sent no dashboard refresh from that tab for 30 seconds of app time (the app being suspended does not count). A refresh that arrives later still counts as an answer, so slow answers are not reported; a refresh saying the extension cannot answer (no configuration or settings) does not count as one, but its tab is reported as one and never counts towards many or the persistent pixel, because the extension is running. Evaluated when a tab event or an extension refresh arrives, so a tab left idle until the app exits is not reported. Pages that cannot run the extension (browser error pages, history restores from cache, restored sessions, non-HTML documents such as PDFs and images, Duck Player videos, non-http(s) pages) are not measured. Uses dailyAndCount: the first report of the day sends daily and count requests, later ones send count only. Daily estimates affected installations per day; count measures silent tabs. No URL, tab or document identifier is sent.",
+        "owners": ["mallexxx"],
+        "triggers": ["feature_lifecycle", "exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "last_stage",
+                "type": "string",
+                "enum": ["none", "background_received", "config_read", "settings_checked", "site_checked", "response_sent"],
+                "description": "Optional: present only while the cpmInitProgress subfeature is on. Furthest init step the extension reported for the silent tab's page: the background received init, read its configuration, read the user setting, checked the site, or answered the page's init (response_sent). None means no step was reported or attributable to the tab. Marks travel over the same native channel that can fail, so none cannot distinguish a lost report from an init that never started. A mark is never counted as an answer. Temporary: removed when the investigation of failures after the background wakes is closed."
+            },
+            {
+                "key": "tabs",
+                "type": "string",
+                "enum": ["one", "many"],
+                "description": "Whether this was the only tab silent since the extension last answered (one), or another tab was silent too, before or in the same check (many)."
+            }
+        ],
+        "suffixes": ["daily_count"]
+    },
+    "web_extension_cpm_breakage_persistent_macos": {
+        "description": "A second tab stayed silent (see web_extension_cpm_breakage_macos) with no answering dashboard refresh from the extension in any tab since the first silent tab was reported. Sent once per such series; a tab whose page got a refresh saying the extension cannot answer does not count towards it; any answering refresh or an embedded extension reload ends the series, and a relaunch resets it. Uses dailyAndCount: the first report of the day sends daily and count requests, later ones send count only. Daily estimates installations with persistent breakage per day, the success metric; count measures series. No parameters beyond the standard ones; no URL, tab or document identifier is sent.",
+        "owners": ["mallexxx"],
+        "triggers": ["feature_lifecycle", "exception"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
     }
 }

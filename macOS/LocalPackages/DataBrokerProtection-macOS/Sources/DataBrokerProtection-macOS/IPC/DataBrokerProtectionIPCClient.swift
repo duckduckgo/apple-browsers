@@ -19,6 +19,7 @@
 import Combine
 import Common
 import ConcurrencyExtensions
+import DataBrokerProtectionCore
 import Foundation
 import FoundationExtensions
 import os.log
@@ -201,9 +202,53 @@ extension DataBrokerProtectionIPCClient: IPCServerInterface {
             Logger.dataBrokerProtection.error("Error \(error.localizedDescription)")
         })
     }
+
+    public func getAssistedOptOuts() async -> AssistedOptOutList? {
+        let data: Data? = await withCheckedContinuation { continuation in
+            xpc.execute(call: { server in
+                server.getAssistedOptOuts { continuation.resume(returning: $0) }
+            }, xpcReplyErrorHandler: { error in
+                Logger.dataBrokerProtection.error("Error \(error.localizedDescription)")
+                continuation.resume(returning: nil)
+            })
+        }
+        return data.flatMap { try? JSONDecoder().decode(AssistedOptOutList.self, from: $0) }
+    }
+
+    public func assistedOptOutDataDidChange() {
+        xpc.execute(call: { $0.assistedOptOutDataDidChange() }, xpcReplyErrorHandler: { error in
+            Logger.dataBrokerProtection.error("Error \(error.localizedDescription)")
+        })
+    }
+
+    public func startAssistedOptOut(id: String) {
+        xpc.execute(call: { server in
+            server.startAssistedOptOut(id: id)
+        }, xpcReplyErrorHandler: { error in
+            Logger.dataBrokerProtection.error("Error \(error.localizedDescription)")
+        })
+    }
 }
 
 // MARK: - Incoming communication from the server
 
 extension DataBrokerProtectionIPCClient: XPCClientInterface {
+}
+
+extension DataBrokerProtectionIPCClient {
+    public enum DebugLaunchCommand {
+        case readiness
+        case startServer
+    }
+
+    public func performDebugLaunchCommand(_ command: DebugLaunchCommand, completion: @escaping (Bool) -> Void) {
+        xpc.execute(call: { server in
+            switch command {
+            case .readiness:
+                server.getDebugMetadata { completion($0 != nil) }
+            case .startServer:
+                server.startDebugServer(completion: completion)
+            }
+        }, xpcReplyErrorHandler: { _ in completion(false) })
+    }
 }

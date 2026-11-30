@@ -23,13 +23,15 @@ import Foundation
 @MainActor
 protocol UnifiedToggleInputDelegate: AnyObject {
     /// `termsAccepted` is `true` only for a prompt sent with Ask.
-    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, images: [AIChatNativePrompt.NativePromptImage]?, files: [AIChatNativePrompt.NativePromptFile]?, termsAccepted: Bool)
-    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, images: [AIChatNativePrompt.NativePromptImage]?, files: [AIChatNativePrompt.NativePromptFile]?, termsAccepted: Bool, tabAttachmentRequest: MultiTabAttachmentRequest?)
+    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, attachments: AIChatPromptAttachments, termsAccepted: Bool)
+    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, attachments: AIChatPromptAttachments, termsAccepted: Bool, tabAttachmentRequest: MultiTabAttachmentRequest?)
     func unifiedToggleInputPrepareInitialPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
                                                 completion: @escaping (Bool) -> Void)
     /// Nothing to deliver, only the moment — reported before the keyboard takes the surface with it.
     func unifiedToggleInputDidSubmitPromptToBoundChat()
     func unifiedToggleInputDidSubmitDuckAIPrompt(origin: AIChatEntryPointSource?)
+    /// Reported before the input hides, so the host can take over the screen first.
+    func unifiedToggleInputWillSubmitQuery(_ query: String)
     func unifiedToggleInputDidSubmitQuery(_ query: String)
     func unifiedToggleInputDidRequestVoiceSearch()
     func unifiedToggleInputDidRequestAIVoiceChat()
@@ -39,8 +41,8 @@ protocol UnifiedToggleInputDelegate: AnyObject {
     func unifiedToggleInputDidRequestFire()
     func unifiedToggleInputDidRequestAppMenu()
     func unifiedToggleInputDidRequestAppMenuLongPress()
-    /// Destination state the UTI should snap to at the start of an inline-dismiss animation.
-    func unifiedToggleInputDismissSnapshot() -> UTIDismissSnapshot
+    /// Where an inline dismiss lands, read at the start of its animation.
+    func unifiedToggleInputDismissDestination() -> UTIDismissDestination
     func unifiedToggleInputDidTapClearText()
     func unifiedToggleInputDidTapToActivate()
     /// Edit mode entered/exited — the host applies the surrounding chrome (transcript whiteout,
@@ -52,10 +54,11 @@ protocol UnifiedToggleInputDelegate: AnyObject {
 }
 
 extension UnifiedToggleInputDelegate {
-    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, images: [AIChatNativePrompt.NativePromptImage]?, files: [AIChatNativePrompt.NativePromptFile]?, termsAccepted: Bool, tabAttachmentRequest: MultiTabAttachmentRequest?) {
+    func unifiedToggleInputWillSubmitQuery(_ query: String) {}
+    func unifiedToggleInputDidSubmitPrompt(_ prompt: String, modelId: String?, tools: [AIChatRAGTool]?, reasoningEffort: AIChatReasoningEffort?, attachments: AIChatPromptAttachments, termsAccepted: Bool, tabAttachmentRequest: MultiTabAttachmentRequest?) {
         tabAttachmentRequest?.cancel()
         unifiedToggleInputDidSubmitPrompt(prompt, modelId: modelId, tools: tools, reasoningEffort: reasoningEffort,
-                                         images: images, files: files, termsAccepted: termsAccepted)
+                                         attachments: attachments, termsAccepted: termsAccepted)
     }
     func unifiedToggleInputPrepareInitialPrompt(_ prompt: AIChatNativePrompt, request: MultiTabAttachmentRequest,
                                                 completion: @escaping (Bool) -> Void) {
@@ -64,7 +67,7 @@ extension UnifiedToggleInputDelegate {
     }
     func unifiedToggleInputDidSubmitPromptToBoundChat() {}
     func unifiedToggleInputDidSubmitDuckAIPrompt(origin: AIChatEntryPointSource?) {}
-    func unifiedToggleInputDismissSnapshot() -> UTIDismissSnapshot { .empty }
+    func unifiedToggleInputDismissDestination() -> UTIDismissDestination { .omnibar(.empty) }
     func unifiedToggleInputDidTapClearText() {}
     func unifiedToggleInputDidTapToActivate() {}
     func unifiedToggleInputDidChangeEditMode(_ isEditing: Bool) {}

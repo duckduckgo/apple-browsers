@@ -29,13 +29,28 @@ public struct DBPUIFeatureConfigurationResponse: Encodable {
     public let excludeVpnTraffic: Bool
     public let brokerRemovalEnabled: Bool
     public let needBackgroundAppRefresh: Bool
+    /// Tells the dashboard whether to show the Needs you list.
+    public let userAssistanceEnabled: Bool
 
-    public init(useUnifiedFeedback: Bool, excludeVpnTraffic: Bool, brokerRemovalEnabled: Bool, needBackgroundAppRefresh: Bool) {
+    public init(useUnifiedFeedback: Bool, excludeVpnTraffic: Bool, brokerRemovalEnabled: Bool, needBackgroundAppRefresh: Bool,
+                userAssistanceEnabled: Bool = false) {
         self.useUnifiedFeedback = useUnifiedFeedback
         self.excludeVpnTraffic = excludeVpnTraffic
         self.brokerRemovalEnabled = brokerRemovalEnabled
         self.needBackgroundAppRefresh = needBackgroundAppRefresh
+        self.userAssistanceEnabled = userAssistanceEnabled
     }
+}
+
+/// Answers the dashboard's requests about brokers that need the user. On macOS the main app forwards them to the background agent.
+public protocol DBPUIAssistedOptOutsDelegate: AnyObject {
+    var isUserAssistanceEnabled: Bool { get }
+    func getAssistedOptOuts() async -> AssistedOptOutList
+    func startAssistedOptOut(id: String) async
+}
+
+struct DBPUIStartAssistedOptOutRequest: Decodable {
+    let id: String
 }
 
 public protocol DBPUIHandshakeDelegate: AnyObject {
@@ -88,17 +103,21 @@ public enum DBPUIReceivedMethodName: String {
     case setVPNBypassSetting = "setVpnExclusionSetting"
     case removeOptOutFromDashboard
     case enableBackgroundAppRefresh
+    case getAssistedOptOuts
+    case startAssistedOptOut
 }
 
 public enum DBPUISendableMethodName: String {
     case setState
     case backgroundAppRefreshDidChange
+    case assistedOptOutsDidChange
 }
 
 public struct DBPUICommunicationLayer: Subfeature {
     private let webURLSettings: DataBrokerProtectionWebUIURLSettingsRepresentable
     private let vpnBypassService: VPNBypassServiceProvider?
     private let privacyConfig: PrivacyConfigurationManaging
+    private let keyRevocationChecker: BrokerBundleKeyRevocationChecker
 
     public var messageOriginPolicy: MessageOriginPolicy
     public var featureName: String = "dbpuiCommunication"
@@ -107,6 +126,7 @@ public struct DBPUICommunicationLayer: Subfeature {
     private let outboundBroker: UserScriptMessageBroker = UserScriptMessageBroker(context: "dbpui", requiresRunInPageContentWorld: true)
 
     weak public var delegate: DBPUICommunicationDelegate?
+    weak public var assistedOptOutsDelegate: DBPUIAssistedOptOutsDelegate?
     weak private var handshakeDelegate: DBPUIHandshakeDelegate?
 
     private enum Constants {
@@ -115,12 +135,16 @@ public struct DBPUICommunicationLayer: Subfeature {
 
     public init(webURLSettings: DataBrokerProtectionWebUIURLSettingsRepresentable,
                 handshakeDelegate: DBPUIHandshakeDelegate,
+                assistedOptOutsDelegate: DBPUIAssistedOptOutsDelegate? = nil,
                 vpnBypassService: VPNBypassServiceProvider? = nil,
-                privacyConfig: PrivacyConfigurationManaging) {
+                privacyConfig: PrivacyConfigurationManaging,
+                keyRevocationChecker: BrokerBundleKeyRevocationChecker) {
         self.webURLSettings = webURLSettings
         self.handshakeDelegate = handshakeDelegate
+        self.assistedOptOutsDelegate = assistedOptOutsDelegate
         self.vpnBypassService = vpnBypassService
         self.privacyConfig = privacyConfig
+        self.keyRevocationChecker = keyRevocationChecker
         self.messageOriginPolicy = .only(rules: [
             .exact(hostname: webURLSettings.selectedURLHostname)
         ])
@@ -155,6 +179,8 @@ public struct DBPUICommunicationLayer: Subfeature {
         case .setVPNBypassSetting: return setVPNBypassSetting
         case .removeOptOutFromDashboard: return removeOptOutFromDashboard
         case .enableBackgroundAppRefresh: return enableBackgroundAppRefresh
+        case .getAssistedOptOuts: return getAssistedOptOuts
+        case .startAssistedOptOut: return startAssistedOptOut
         }
 
     }
@@ -167,14 +193,24 @@ public struct DBPUICommunicationLayer: Subfeature {
         }
 
         let userData = (await handshakeDelegate?.getHandshakeUserData()) ?? DBPUIHandshakeUserData(isAuthenticatedUser: true)
+        let status: DBPUIStatus = isPaused ? .updateRequired : .active
 
         if result.version != Constants.version {
             Logger.dataBrokerProtection.log("Incorrect protocol version presented by UI")
-            return DBPUIHandshakeResponse(version: Constants.version, success: false, userdata: userData)
+            return DBPUIHandshakeResponse(version: Constants.version, success: false, status: status, userdata: userData)
         }
 
         Logger.dataBrokerProtection.log("Successful handshake made by UI")
-        return DBPUIHandshakeResponse(version: Constants.version, success: true, userdata: userData)
+        return DBPUIHandshakeResponse(version: Constants.version, success: true, status: status, userdata: userData)
+    }
+
+    /// While paused, the dashboard shows an update notice instead, and scan data could be from untrusted brokers
+    private var isPaused: Bool {
+        keyRevocationChecker.isAnyKeyRevoked
+    }
+
+    private var updateRequiredResponse: DBPUIStandardResponse {
+        DBPUIStandardResponse(version: Constants.version, success: false, id: "UPDATE_REQUIRED", message: "PIR is paused until the app is updated")
     }
 
     public func saveProfile(params: Any, original: WKScriptMessage) async throws -> Encodable? {
@@ -306,6 +342,8 @@ public struct DBPUICommunicationLayer: Subfeature {
     }
 
     func startScanAndOptOut(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
         if delegate?.startScanAndOptOut() == true {
             return DBPUIStandardResponse(version: Constants.version, success: true)
         }
@@ -314,6 +352,8 @@ public struct DBPUICommunicationLayer: Subfeature {
     }
 
     func initialScanStatus(params: Any, origin: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
         guard let initialScanState = await delegate?.getInitialScanState() else {
             return DBPUIStandardResponse(version: Constants.version, success: false, id: "NOT_FOUND", message: "No initial scan data found")
         }
@@ -322,6 +362,8 @@ public struct DBPUICommunicationLayer: Subfeature {
     }
 
     func maintenanceScanStatus(params: Any, origin: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
         guard let maintenanceScanStatus = await delegate?.getMaintenanceScanState() else {
             return DBPUIStandardResponse(version: Constants.version, success: false, id: "NOT_FOUND", message: "No maintenance data found")
         }
@@ -330,6 +372,8 @@ public struct DBPUICommunicationLayer: Subfeature {
     }
 
     func getDataBrokers(params: Any, origin: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return DBPUIDataBrokerList(dataBrokers: []) }
+
         let dataBrokers = await delegate?.getDataBrokers() ?? [DBPUIDataBroker]()
         return DBPUIDataBrokerList(dataBrokers: dataBrokers)
     }
@@ -356,8 +400,31 @@ public struct DBPUICommunicationLayer: Subfeature {
             useUnifiedFeedback: privacyConfig.privacyConfig.isSubfeatureEnabled(PrivacyProSubfeature.useUnifiedFeedback),
             excludeVpnTraffic: vpnBypassService?.isSupported ?? false,
             brokerRemovalEnabled: true,
-            needBackgroundAppRefresh: await delegate?.needBackgroundAppRefresh() ?? false
+            needBackgroundAppRefresh: await delegate?.needBackgroundAppRefresh() ?? false,
+            userAssistanceEnabled: assistedOptOutsDelegate?.isUserAssistanceEnabled ?? false
         )
+    }
+
+    func getAssistedOptOuts(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return AssistedOptOutList(optOuts: []) }
+
+        return await assistedOptOutsDelegate?.getAssistedOptOuts() ?? AssistedOptOutList(optOuts: [])
+    }
+
+    func startAssistedOptOut(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
+        guard let data = try? JSONSerialization.data(withJSONObject: params),
+              let request = try? JSONDecoder().decode(DBPUIStartAssistedOptOutRequest.self, from: data) else {
+            throw DBPUIError.malformedRequest
+        }
+        await assistedOptOutsDelegate?.startAssistedOptOut(id: request.id)
+        return nil
+    }
+
+    public func sendAssistedOptOutsDidChange(_ list: AssistedOptOutList, into webView: WKWebView) {
+        guard !isPaused else { return }
+        outboundBroker.push(method: DBPUISendableMethodName.assistedOptOutsDidChange.rawValue, params: list, for: self, into: webView)
     }
 
     func openSendFeedbackModal(params: Any, original: WKScriptMessage) async throws -> Encodable? {

@@ -255,8 +255,8 @@ extension AppDelegate {
 
     @MainActor
     @objc func addToDock(_ sender: Any?) {
-        guard dockCustomization.addToDock() else { return }
-        PixelKit.fire(GeneralPixel.userAddedToDockFromMainMenu)
+        AddToDockMenuAction(dockCustomization: dockCustomization, featureFlagger: featureFlagger, videoPresenter: addToDockVideoPresenter)
+            .perform(from: .mainMenu)
     }
 
     @MainActor
@@ -638,6 +638,10 @@ extension AppDelegate {
         NotificationCenter.default.post(name: .newTabPageWebViewDidAppear, object: nil)
     }
 
+    @objc func debugResetSuggestedPrompts(_ sender: Any?) {
+        NewTabPageOmnibarConfigProvider.resetSuggestedPrompts(in: keyValueStore)
+    }
+
     @objc func debugIncrementAutoconsentStats(_ sender: Any?) {
         Task {
             await autoconsentStats.recordAutoconsentAction(clicksMade: 1, timeSpent: 1.0)
@@ -844,7 +848,12 @@ extension AppDelegate {
 
     @objc func resetOnboarding(_ sender: Any?) {
         UserDefaults.standard.set(false, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
-        NonBlockingOnboardingPersistor().reset()
+        Application.appDelegate.onboardingContextualDialogsManager.state = .notStarted
+        // Clears the AI Chat step's choice and the address bar toggle tip, as on a first run.
+        ["aichat.showSearchAndDuckAIToggle",
+         "aichat.showAIChatShortcutOnNewTabPage",
+         "aichat.userDidSeeToggleOnboarding",
+         "aichat.hasInteractedWithSearchDuckAIToggle"].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {
@@ -1337,25 +1346,51 @@ extension MainViewController {
     }
 
     @objc func summarize(_ sender: Any) {
-        Logger.aiChat.debug("Summarize action to be implemented")
-
         Task {
-            do {
-                let selectedText = try await getActiveTabAndIndex()?.tab.webView.evaluateJavaScript("window.getSelection().toString()") as? String
-                guard let selectedText, !selectedText.isEmpty else {
-                    return
-                }
-                let request = AIChatTextSummarizationRequest(
-                    text: selectedText,
-                    websiteURL: browserTabViewController.webView?.url,
-                    websiteTitle: browserTabViewController.webView?.title,
-                    source: .keyboardShortcut
-                )
-                aiChatSummarizer.summarize(request)
-            } catch {
-                Logger.aiChat.error("Failed to get selected text from the webView")
-            }
+            guard let selection = await selectedTextInActiveTab(), isActiveTab(selection.tab) else { return }
+            let request = AIChatTextSummarizationRequest(
+                text: selection.text,
+                websiteURL: selection.tab.webView.url,
+                websiteTitle: selection.tab.webView.title,
+                source: .keyboardShortcut
+            )
+            aiChatSummarizer.summarize(request)
         }
+    }
+
+    @objc func askAboutSelection(_ sender: Any) {
+        Task {
+            guard let selection = await selectedTextInActiveTab(), isActiveTab(selection.tab) else { return }
+            aiChatSelectionContextAttacher.attach(text: selection.text, url: selection.tab.webView.url, source: .keyboardShortcut)
+        }
+    }
+
+    @objc func translateSelection(_ sender: Any) {
+        Task {
+            guard let selection = await selectedTextInActiveTab() else { return }
+            let request = await AIChatTextTranslationRequest.make(text: selection.text, in: selection.tab.webView, tld: Application.appDelegate.tld, source: .keyboardShortcut)
+            guard isActiveTab(selection.tab) else { return }
+            aiChatTranslator.translate(request)
+        }
+    }
+
+    private func selectedTextInActiveTab() async -> (text: String, tab: Tab)? {
+        guard let tab = getActiveTabAndIndex()?.tab else { return nil }
+        do {
+            let selectedText: String? = try await tab.webView.evaluateJavaScript("window.getSelection().toString()")
+            guard let selectedText, !selectedText.isEmpty else {
+                return nil
+            }
+            return (selectedText, tab)
+        } catch {
+            Logger.aiChat.error("Failed to get selected text from the webView")
+            return nil
+        }
+    }
+
+    /// The selection actions act on the current tab's chat, so a tab switch during an `await` must cancel them.
+    private func isActiveTab(_ tab: Tab) -> Bool {
+        getActiveTabAndIndex()?.tab === tab
     }
 
     @objc func toggleDownloads(_ sender: Any) {
@@ -1945,6 +1980,11 @@ extension MainViewController {
 
 extension MainViewController: NSMenuItemValidation {
 
+    private static let menuActionsAllowedWhileLocked: Set<Selector?> = [
+        #selector(findInPage), #selector(findInPageNext), #selector(findInPagePrevious), #selector(findInPageDone),
+        #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(actualSize(_:))
+    ]
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard !isWindowClosingAndBurning else {
             return false
@@ -1952,6 +1992,10 @@ extension MainViewController: NSMenuItemValidation {
 
         guard fireViewController.fireViewModel.fire.burningData == nil else {
             return true
+        }
+        // While onboarding locks the window, only Find and Zoom stay available. Fire's actions are handled by AppDelegate.
+        guard allowsUserInteraction || Self.menuActionsAllowedWhileLocked.contains(menuItem.action) else {
+            return false
         }
         switch menuItem.action {
         // Back/Forward
@@ -2072,6 +2116,12 @@ extension MainViewController: NSMenuItemValidation {
         case #selector(MainViewController.summarize(_:)):
             return aiChatMenuConfig.shouldDisplaySummarizationMenuItem
 
+        case #selector(MainViewController.askAboutSelection(_:)):
+            return aiChatMenuConfig.shouldDisplaySelectionContextMenuItem
+
+        case #selector(MainViewController.translateSelection(_:)):
+            return aiChatMenuConfig.shouldDisplayTranslationMenuItem
+
         case #selector(MainViewController.toggleDuckAISidebar(_:)):
             let isOpen = aiChatCoordinator.isSidebarOpenForCurrentTab()
             menuItem.title = isOpen ? UserText.aiChatHideSidebar : UserText.aiChatShowSidebar
@@ -2106,16 +2156,22 @@ extension AppDelegate: NSMenuItemValidation {
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),
             #selector(AppDelegate.showManageBookmarks(_:)),
-            #selector(AppDelegate.openImportBrowserDataWindow(_:)):
+            #selector(AppDelegate.openImportBrowserDataWindow(_:)),
+            #selector(AppDelegate.openImportBookmarksWindow(_:)),
+            #selector(AppDelegate.openImportPasswordsWindow(_:)),
+            #selector(AppDelegate.recentlyClosedAction(_:)),
+            #selector(AppDelegate.openHistoryEntryVisit(_:)),
+            #selector(AppDelegate.showReleaseNotes(_:)),
+            #selector(AppDelegate.showWhatIsNew(_:)):
             return isUserInteractionAllowed
 
         // Reopen Last Removed Tab
         case #selector(AppDelegate.reopenLastClosedTab(_:)):
-            return recentlyClosedCoordinator.canReopenRecentlyClosedTab
+            return isUserInteractionAllowed && recentlyClosedCoordinator.canReopenRecentlyClosedTab
 
         // Reopen All Windows and Tabs From Last Session
         case #selector(AppDelegate.reopenAllWindowsFromLastSession(_:)):
-            return stateRestorationManager.canRestoreLastSessionState
+            return isUserInteractionAllowed && stateRestorationManager.canRestoreLastSessionState
 
         // Enables and disables export bookmarks items
         case #selector(AppDelegate.openExportBookmarks(_:)):
@@ -2140,7 +2196,7 @@ extension AppDelegate: NSMenuItemValidation {
 
     @MainActor
     private var isUserInteractionAllowed: Bool {
-        OnboardingActionsManager.isOnboardingFinished || NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking
+        !windowControllersManager.userInteractionLock.isLocked
     }
 
     private var areTherePasswords: Bool {

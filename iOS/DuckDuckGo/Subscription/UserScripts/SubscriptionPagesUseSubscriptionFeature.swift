@@ -62,9 +62,13 @@ private struct Handlers {
     static let subscriptionChangeSelected = "subscriptionChangeSelected"
     static let activateSubscription = "activateSubscription"
     static let featureSelected = "featureSelected"
+    // Cancellation flow
+    static let showFeatureInfo = "showFeatureInfo"
+    static let requestCancellation = "requestCancellation"
     // Notification permission & scheduling (expiration reminder experiment)
     static let getUserSettings = "getUserSettings"
     static let requestNotificationsPermission = "requestNotificationsPermission"
+    static let showNotificationsDeniedDialog = "showNotificationsDeniedDialog"
     // Pixels related events
     static let subscriptionsMonthlyPriceClicked = "subscriptionsMonthlyPriceClicked"
     static let subscriptionsYearlyPriceClicked = "subscriptionsYearlyPriceClicked"
@@ -99,7 +103,6 @@ public enum SubscriptionTransactionStatus: String {
 public struct GetFeatureConfigurationResponse: Encodable {
     let useUnifiedFeedback: Bool = true
     let useSubscriptionsAuthV2: Bool = true
-    let usePaidDuckAi: Bool
     let useAlternateStripePaymentFlow: Bool
     let useGetSubscriptionTierOptions: Bool = true
 }
@@ -119,6 +122,11 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
     var onFeatureSelected: ((SubscriptionEntitlement) -> Void)? { get set }
     var onActivateSubscription: (() -> Void)? { get set }
     var onPurchaseCompleted: (() -> Void)? { get set }
+    /// Called after the App Store transaction succeeds and before the confirm request's experiment attribution is built.
+    var onAppStoreTransactionCompleted: ((_ isFreeTrial: Bool) -> Void)? { get set }
+    var onShowFeatureInfo: ((SubscriptionEntitlement) -> Void)? { get set }
+    var onRequestCancellation: (() -> Void)? { get set }
+    var onShowNotificationsDeniedDialog: ((_ daysBeforeCancel: Int) async -> NotificationsDeniedDialogAction)? { get set }
 
     func with(broker: UserScriptMessageBroker)
     func handler(forMethodNamed methodName: String) -> Subfeature.Handler?
@@ -134,6 +142,8 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
     func activateSubscription(params: Any, original: WKScriptMessage) async -> Encodable?
     func featureSelected(params: Any, original: WKScriptMessage) async -> Encodable?
     func backToSettings(params: Any, original: WKScriptMessage) async -> Encodable?
+    func showFeatureInfo(params: Any, original: WKScriptMessage) async -> Encodable?
+    func requestCancellation(params: Any, original: WKScriptMessage) async -> Encodable?
     func getAccessToken(params: Any, original: WKScriptMessage) async throws -> Encodable?
 
     func subscriptionsMonthlyPriceClicked(params: Any, original: WKScriptMessage) async -> Encodable?
@@ -147,13 +157,15 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
     func requestNotificationsPermission(params: Any, original: WKScriptMessage) async -> Encodable?
 
     func pushPurchaseUpdate(originalMessage: WKScriptMessage, purchaseUpdate: PurchaseUpdate) async
-    func restoreAccountFromAppStorePurchase() async throws
+    func pushNotificationsPermissionChanged(into webView: WKWebView?) async -> DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionStatus?
+    func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws
     func cleanup()
 }
 
 final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUseSubscriptionFeature {
 
     private let subscriptionAttributionOrigin: String?
+    private let wideEventOrigin: String?
     private let subscriptionManager: SubscriptionManager
     private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let appStoreRestoreFlow: AppStoreRestoreFlow
@@ -178,6 +190,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     init(subscriptionManager: SubscriptionManager,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
          subscriptionAttributionOrigin: String?,
+         planChangeEntry: String? = nil,
          appStorePurchaseFlow: AppStorePurchaseFlow,
          appStoreRestoreFlow: AppStoreRestoreFlow,
          subscriptionDataReporter: SubscriptionDataReporting? = nil,
@@ -201,6 +214,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         self.appStorePurchaseFlow = appStorePurchaseFlow
         self.appStoreRestoreFlow = appStoreRestoreFlow
         self.subscriptionAttributionOrigin = subscriptionAttributionOrigin
+        self.wideEventOrigin = subscriptionAttributionOrigin ?? planChangeEntry
         self.subscriptionDataReporter = subscriptionAttributionOrigin != nil ? subscriptionDataReporter : nil
         self.internalUserDecider = internalUserDecider
         self.wideEvent = wideEvent
@@ -227,9 +241,17 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     var onFeatureSelected: ((SubscriptionEntitlement) -> Void)?
     var onActivateSubscription: (() -> Void)?
     var onPurchaseCompleted: (() -> Void)?
+    var onAppStoreTransactionCompleted: ((_ isFreeTrial: Bool) -> Void)?
+    var onShowFeatureInfo: ((SubscriptionEntitlement) -> Void)?
+    var onRequestCancellation: (() -> Void)?
+    var onShowNotificationsDeniedDialog: ((_ daysBeforeCancel: Int) async -> NotificationsDeniedDialogAction)?
 
     struct FeatureSelection: Codable {
         let productFeature: SubscriptionEntitlement
+    }
+
+    struct FeatureInfoRequest: Decodable {
+        let feature: SubscriptionEntitlement
     }
 
     struct SubscriptionSelection: Decodable {
@@ -276,6 +298,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         case Handlers.activateSubscription: return activateSubscription
         case Handlers.featureSelected: return featureSelected
         case Handlers.backToSettings: return backToSettings
+        case Handlers.showFeatureInfo: return showFeatureInfo
+        case Handlers.requestCancellation: return requestCancellation
         case Handlers.completeStripePayment: return completeStripePayment
             // Pixel related events
         case Handlers.subscriptionsMonthlyPriceClicked: return subscriptionsMonthlyPriceClicked
@@ -287,6 +311,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         case Handlers.getAccessToken: return getAccessToken
         case Handlers.getUserSettings: return getUserSettings
         case Handlers.requestNotificationsPermission: return requestNotificationsPermission
+        case Handlers.showNotificationsDeniedDialog: return showNotificationsDeniedDialog
         default:
             Logger.subscription.error("Unhandled web message: \(methodName)")
             return nil
@@ -399,7 +424,6 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     func getFeatureConfig(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         return GetFeatureConfigurationResponse(
-            usePaidDuckAi: subscriptionFeatureAvailability.isPaidAIChatEnabled,
             useAlternateStripePaymentFlow: subscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled,
         )
     }
@@ -421,16 +445,10 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     func getSubscriptionTierOptions(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         tierEventReporter.reportTierOptionsRequested()
 
-        let subscriptionTierOptionsResponse = await subscriptionManager.subscriptionTierOptions(includeProTier: subscriptionFeatureAvailability.isProTierPurchaseEnabled)
+        let subscriptionTierOptionsResponse = await subscriptionManager.subscriptionTierOptions()
 
         switch subscriptionTierOptionsResponse {
         case .success(let subscriptionTierOptions):
-            // Check if Pro tier was unexpectedly returned
-            let hasProTier = subscriptionTierOptions.products.contains { $0.tier == .pro }
-            if hasProTier && !subscriptionFeatureAvailability.isProTierPurchaseEnabled {
-                tierEventReporter.reportTierOptionsUnexpectedProTier()
-            }
-
             tierEventReporter.reportTierOptionsSuccess()
 
             guard subscriptionFeatureAvailability.isSubscriptionPurchaseAllowed else { return subscriptionTierOptions.withoutPurchaseOptions() }
@@ -483,18 +501,20 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             purchasePlatform: .appStore,
             subscriptionIdentifier: subscriptionSelection.id,
             freeTrialEligible: freeTrialEligible,
-            entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: subscriptionAttributionOrigin))
+            entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: wideEventOrigin))
 
         self.purchaseWideEventData = data
         wideEvent.startFlow(data)
 
         let purchaseTransactionJWS: String
+        let purchaseIsFreeTrial: Bool
 
         // 4: Execute App Store purchase (account creation + StoreKit transaction) and handle the result
-        switch await appStorePurchaseFlow.purchaseSubscription(with: subscriptionSelection.id, includeProTier: subscriptionFeatureAvailability.isProTierPurchaseEnabled) {
+        switch await appStorePurchaseFlow.purchaseSubscription(with: subscriptionSelection.id) {
         case .success(let result):
             Logger.subscription.log("Subscription purchased successfully")
             purchaseTransactionJWS = result.transactionJWS
+            purchaseIsFreeTrial = result.isFreeTrial
 
             if let accountCreationDuration = result.accountCreationDuration, let purchaseWideEventData {
                 purchaseWideEventData.createAccountDuration = accountCreationDuration
@@ -568,6 +588,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             return nil
         }
 
+        onAppStoreTransactionCompleted?(purchaseIsFreeTrial)
+
         let experimentAttribution = subscriptionExperimentAttributionProvider.attribution(from: subscriptionSelection)
 
         if let purchaseWideEventData {
@@ -576,6 +598,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         }
 
         switch await appStorePurchaseFlow.completeSubscriptionPurchase(with: purchaseTransactionJWS,
+                                                                       isFreeTrial: purchaseIsFreeTrial,
                                                                        experimentAttribution: experimentAttribution) {
         case .success:
             Logger.subscription.log("Subscription purchase completed successfully")
@@ -586,6 +609,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             fireFreemiumUpsellPixel()
             setTransactionStatus(.idle)
             NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
+            NotificationCenter.default.post(name: .userDidStartNewSubscription, object: self)
             await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: PurchaseUpdate.completed)
 
             if let purchaseWideEventData {
@@ -648,7 +672,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             await subscriptionFlowsExecuter.performTierChange(
                 to: subscriptionSelection.id,
                 changeType: subscriptionSelection.change,
-                contextName: subscriptionAttributionOrigin,
+                wideEventFunnelName: wideEventOrigin,
                 setTransactionStatus: { self.setTransactionStatus($0) },
                 setTransactionError: { self.setTransactionError($0.map { self.useSubscriptionError(from: $0) }) },
                 pushPurchaseUpdate: { await self.pushPurchaseUpdate(originalMessage: message, purchaseUpdate: $0) }
@@ -665,7 +689,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
                 changeType: changeType,
                 fromPlan: fromPlan,
                 toPlan: subscriptionSelection.id,
-                funnelName: subscriptionAttributionOrigin
+                funnelName: wideEventOrigin
             )
             planChangeWideEventData = wideData
             wideEvent.startFlow(wideData)
@@ -748,6 +772,19 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         Logger.subscription.log("Back to settings")
         _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
         onBackToSettings?()
+        return nil
+    }
+
+    func showFeatureInfo(params: Any, original: WKScriptMessage) async -> Encodable? {
+        Logger.subscription.log("Show feature info")
+        let request: FeatureInfoRequest? = CodableHelper.decode(from: params)
+        onShowFeatureInfo?(request?.feature ?? .unknown)
+        return nil
+    }
+
+    func requestCancellation(params: Any, original: WKScriptMessage) async -> Encodable? {
+        Logger.subscription.log("Request cancellation")
+        onRequestCancellation?()
         return nil
     }
 
@@ -835,6 +872,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     enum SubscribeActionName: String {
         case onPurchaseUpdate
+        case onNotificationsPermissionChanged
     }
 
     @MainActor
@@ -846,6 +884,16 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         pushAction(method: .onPurchaseUpdate, webView: webView, params: purchaseUpdate)
     }
 
+    func pushNotificationsPermissionChanged(into webView: WKWebView?) async -> NotificationsPermissionStatus? {
+        guard isExpirationReminderFeatureEnabled() else { return nil }
+        let permission = Self.permissionStatus(from: await userNotificationCenter.authorizationStatus())
+        if let webView {
+            let event = NotificationsPermissionChangedEvent(notificationsPermission: permission)
+            pushAction(method: .onNotificationsPermissionChanged, webView: webView, params: event)
+        }
+        return permission
+    }
+
     func pushAction(method: SubscribeActionName, webView: WKWebView, params: Encodable) {
         let broker = UserScriptMessageBroker(context: SubscriptionPagesUserScript.context, requiresRunInPageContentWorld: true)
         broker.push(method: method.rawValue, params: params, for: self, into: webView)
@@ -853,9 +901,9 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     // MARK: Native methods - Called from ViewModels
 
-    func restoreAccountFromAppStorePurchase() async throws {
+    func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws {
         setTransactionStatus(.restoring)
-        let result = await appStoreRestoreFlow.restoreAccountFromPastPurchase()
+        let result = await appStoreRestoreFlow.syncAndRestoreAccountFromPastPurchase(wideEventData: wideEventData)
 
         switch result {
         case .success:
@@ -891,6 +939,10 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         onActivateSubscription = nil
         onBackToSettings = nil
         onPurchaseCompleted = nil
+        onAppStoreTransactionCompleted = nil
+        onShowFeatureInfo = nil
+        onRequestCancellation = nil
+        onShowNotificationsDeniedDialog = nil
     }
 
     private func fireFreemiumUpsellPixel() {
@@ -904,11 +956,12 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
     enum NotificationsPermissionStatus: String, Encodable {
-        case granted, denied, notDetermined
+        case granted, denied, notDetermined, provisional
     }
 
     struct UserSettingsResponse: Encodable {
         let notificationsPermission: NotificationsPermissionStatus
+        var notificationsDeniedDialog: Bool?
     }
 
     struct NotificationsPermissionResponse: Encodable {
@@ -919,9 +972,29 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         let daysBeforeCancel: Int
     }
 
+    struct NotificationsDeniedDialogResponse: Encodable {
+        let action: NotificationsDeniedDialogAction
+    }
+
+    struct NotificationsPermissionChangedEvent: Encodable {
+        let notificationsPermission: NotificationsPermissionStatus
+    }
+
     func getUserSettings(params: Any, original: WKScriptMessage) async -> Encodable? {
         let status = await userNotificationCenter.authorizationStatus()
-        return UserSettingsResponse(notificationsPermission: Self.permissionStatus(from: status))
+        return UserSettingsResponse(notificationsPermission: Self.permissionStatus(from: status),
+                                    notificationsDeniedDialog: isExpirationReminderFeatureEnabled() && onShowNotificationsDeniedDialog != nil ? true : nil)
+    }
+
+    func showNotificationsDeniedDialog(params: Any, original: WKScriptMessage) async -> Encodable? {
+        guard isExpirationReminderFeatureEnabled(),
+              let preference: ScheduleNotificationPreference = CodableHelper.decode(from: params),
+              preference.daysBeforeCancel > 0,
+              let onShowNotificationsDeniedDialog else {
+            return NotificationsDeniedDialogResponse(action: .notNow)
+        }
+        let action = await onShowNotificationsDeniedDialog(preference.daysBeforeCancel)
+        return NotificationsDeniedDialogResponse(action: action)
     }
 
     func requestNotificationsPermission(params: Any, original: WKScriptMessage) async -> Encodable? {
@@ -944,17 +1017,21 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         }
     }
 
-    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`.
-    /// `.provisional` is bucketed with `.denied` because there's no programmatic upgrade path.
-    /// iOS won't show a prompt from `requestAuthorization` when state is `.provisional`.
+    /// Any status that requires a Settings change to become `.authorized` is reported as `.denied`,
+    /// except `.provisional`, which is reported separately even though it also needs a Settings change.
     private static func permissionStatus(from status: UNAuthorizationStatus) -> NotificationsPermissionStatus {
         switch status {
         case .authorized, .ephemeral: return .granted
         case .notDetermined: return .notDetermined
-        case .denied, .provisional: return .denied
+        case .provisional: return .provisional
+        case .denied: return .denied
         @unknown default: return .denied
         }
     }
+}
+
+enum NotificationsDeniedDialogAction: String, Encodable {
+    case openSettings, notNow
 }
 
 // MARK: - Wide Pixel
@@ -1002,4 +1079,10 @@ extension Pixel {
         )
     }
 
+}
+
+extension NSNotification.Name {
+    /// A purchase started a new subscription. Unlike `.userDidPurchaseSubscription`, plan changes and restores of an
+    /// existing subscription don't post it.
+    static let userDidStartNewSubscription = Notification.Name("com.duckduckgo.subscription.userDidStartNewSubscription")
 }

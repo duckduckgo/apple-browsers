@@ -23,11 +23,9 @@ import PixelKit
 import WebExtensions
 
 private struct CPMWebExtensionPixel: PixelKit.Event {
-    let metadata: CPMWebExtensionPixelMetadata
+    let name: String
+    let parameters: [String: String]?
 
-    var name: String { metadata.name }
-
-    var parameters: [String: String]? { metadata.parameters }
     var standardParameters: [PixelKitStandardParameter]? { nil }
     var namePrefix: PixelKitNamePrefix { .none }
 }
@@ -45,39 +43,39 @@ private struct WebExtensionReloadErrorPixel: PixelKit.Event {
 @available(iOS 18.4, *)
 private extension DuckDuckGoWebExtensionType {
 
-    var installedPixel: Pixel.Event {
+    var installedPixel: Pixel.Event? {
         switch self {
         case .embedded: return .webExtensionEmbeddedInstalled
         case .darkReader: return .webExtensionDarkReaderInstalled
         case .adBlockingExtension: return .webExtensionAdBlockingInstalled
-        case .searchToken: return .webExtensionSearchTokenInstalled
+        case .searchToken: return nil
         }
     }
 
-    var upgradedPixel: Pixel.Event {
+    var upgradedPixel: Pixel.Event? {
         switch self {
         case .embedded: return .webExtensionEmbeddedUpgraded
         case .darkReader: return .webExtensionDarkReaderUpgraded
         case .adBlockingExtension: return .webExtensionAdBlockingUpgraded
-        case .searchToken: return .webExtensionSearchTokenUpgraded
+        case .searchToken: return nil
         }
     }
 
-    var installErrorPixel: Pixel.Event {
+    var installErrorPixel: Pixel.Event? {
         switch self {
         case .embedded: return .webExtensionEmbeddedInstallError
         case .darkReader: return .webExtensionDarkReaderInstallError
         case .adBlockingExtension: return .webExtensionAdBlockingInstallError
-        case .searchToken: return .webExtensionSearchTokenInstallError
+        case .searchToken: return nil
         }
     }
 
-    var notLoadedPixel: Pixel.Event {
+    var notLoadedPixel: Pixel.Event? {
         switch self {
         case .embedded: return .webExtensionEmbeddedNotLoaded
         case .darkReader: return .webExtensionDarkReaderNotLoaded
         case .adBlockingExtension: return .webExtensionAdBlockingNotLoaded
-        case .searchToken: return .webExtensionSearchTokenNotLoaded
+        case .searchToken: return nil
         }
     }
 }
@@ -85,31 +83,37 @@ private extension DuckDuckGoWebExtensionType {
 @available(iOS 18.4, *)
 struct iOSWebExtensionPixelFiring: WebExtensionPixelFiring {
 
+    private let pixelFiring: (any PixelKitFiring)?
+
+    init(pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
+        self.pixelFiring = pixelFiring
+    }
+
     func fire(_ event: WebExtensionPixelEvent) {
         switch event {
         case .installed:
-            PixelKit.fire(Pixel.Event.webExtensionInstalled,
+            pixelFiring?.fire(Pixel.Event.webExtensionInstalled,
                           frequency: .dailyAndStandard)
         case .installError(_, let error):
-            PixelKit.fire(Pixel.Event.webExtensionInstallError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionInstallError.withError(error),
                           frequency: .dailyAndStandard)
         case .uninstalled:
-            PixelKit.fire(Pixel.Event.webExtensionUninstalled,
+            pixelFiring?.fire(Pixel.Event.webExtensionUninstalled,
                           frequency: .dailyAndStandard)
         case .uninstallError(let error):
-            PixelKit.fire(Pixel.Event.webExtensionUninstallError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionUninstallError.withError(error),
                           frequency: .dailyAndStandard)
         case .uninstalledAll:
-            PixelKit.fire(Pixel.Event.webExtensionUninstalledAll,
+            pixelFiring?.fire(Pixel.Event.webExtensionUninstalledAll,
                           frequency: .dailyAndStandard)
         case .uninstallAllError(let error):
-            PixelKit.fire(Pixel.Event.webExtensionUninstallAllError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionUninstallAllError.withError(error),
                           frequency: .dailyAndStandard)
         case .loaded:
-            PixelKit.fire(Pixel.Event.webExtensionLoaded,
+            pixelFiring?.fire(Pixel.Event.webExtensionLoaded,
                           frequency: .dailyAndStandard)
         case .loadError(let error):
-            PixelKit.fire(Pixel.Event.webExtensionLoadError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionLoadError.withError(error),
                           frequency: .dailyAndStandard)
         case .reloadError(let type, let trigger, let phase, let error):
             let metadata = WebExtensionReloadErrorPixelMetadata(
@@ -118,11 +122,13 @@ struct iOSWebExtensionPixelFiring: WebExtensionPixelFiring {
                 phase: phase,
                 error: error
             )
-            PixelKit.fire(WebExtensionReloadErrorPixel(metadata: metadata), frequency: .dailyAndCount)
+            pixelFiring?.fire(WebExtensionReloadErrorPixel(metadata: metadata), frequency: .dailyAndCount)
         case .embeddedInstalled(let type):
-            PixelKit.fire(type.installedPixel,
+            guard let pixel = type.installedPixel else { return }
+            pixelFiring?.fire(pixel,
                           frequency: .dailyAndStandard)
         case .embeddedUpgraded(let type, let fromVersion, let toVersion):
+            guard let pixel = type.upgradedPixel else { return }
             var params: [String: String] = [:]
             if let fromVersion {
                 params["from_version"] = fromVersion
@@ -130,66 +136,66 @@ struct iOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             if let toVersion {
                 params["to_version"] = toVersion
             }
-            PixelKit.fire(type.upgradedPixel,
+            pixelFiring?.fire(pixel,
                           frequency: .dailyAndStandard,
                           options: .parameters(params))
         case .embeddedInstallError(let type, let error):
-            PixelKit.fire(type.installErrorPixel.withError(error),
+            guard let pixel = type.installErrorPixel else { return }
+            pixelFiring?.fire(pixel.withError(error),
                           frequency: .dailyAndStandard)
         case .scriptletFetchSuccess(let type, let version, let count):
-            PixelKit.fire(Pixel.Event.webExtensionScriptletFetchSuccess,
+            pixelFiring?.fire(Pixel.Event.webExtensionScriptletFetchSuccess,
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_type": type.rawValue, "version": version, "count": "\(count)"]))
         case .scriptletFetchError(let type, let error):
-            PixelKit.fire(Pixel.Event.webExtensionScriptletFetchError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionScriptletFetchError.withError(error),
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_type": type.rawValue]))
         case .scriptletValidationError(let type, let error):
-            PixelKit.fire(Pixel.Event.webExtensionScriptletValidationError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionScriptletValidationError.withError(error),
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_type": type.rawValue]))
         case .scriptletInstalled(let type, let version):
-            PixelKit.fire(Pixel.Event.webExtensionScriptletInstalled,
+            pixelFiring?.fire(Pixel.Event.webExtensionScriptletInstalled,
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_type": type.rawValue, "version": version]))
         case .scriptletInstallError(let type, let error):
-            PixelKit.fire(Pixel.Event.webExtensionScriptletInstallError.withError(error),
+            pixelFiring?.fire(Pixel.Event.webExtensionScriptletInstallError.withError(error),
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_type": type.rawValue]))
         case .stateChecked:
-            PixelKit.fire(Pixel.Event.webExtensionStateChecked,
+            pixelFiring?.fire(Pixel.Event.webExtensionStateChecked,
                           frequency: .dailyAndStandard)
         case .expectedExtensionNotLoaded(let type):
-            PixelKit.fire(type.notLoadedPixel,
+            guard let pixel = type.notLoadedPixel else { return }
+            pixelFiring?.fire(pixel,
                           frequency: .dailyAndStandard)
         case .adBlockingScriptletsNotFetched(let extensionLoaded):
-            PixelKit.fire(Pixel.Event.webExtensionAdBlockingScriptletsNotFetched,
+            pixelFiring?.fire(Pixel.Event.webExtensionAdBlockingScriptletsNotFetched,
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_loaded": extensionLoaded ? "true" : "false"]))
-        case .cpmInitializationFailed,
-             .cpmMessagingStuck,
-             .cpmMessagingRecoveredWithoutExtensionReload,
-             .cpmMessagingRecoveredAfterExtensionReload,
-             .cpmMessagingExtensionReloadFailed:
-            fireCPMPixel(event)
-        case .defaultPasswordManagerSet, .bitwardenDailyActive, .apiCompatibilityGaps:
+        case .cpmMessagingBreakage(let lastStage, let tabs):
+            var parameters = ["tabs": tabs.rawValue]
+            parameters["last_stage"] = lastStage.pixelValue
+            fireCPMPixel(name: "web_extension_cpm_breakage", parameters: parameters)
+        case .cpmMessagingBreakagePersistent:
+            fireCPMPixel(name: "web_extension_cpm_breakage_persistent", parameters: [:])
+        case .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled:
+            // Store pixels are macOS-only, but iOS debug-menu toggles still reach here, so drop rather than assert.
+            break
+        case .updateCheck, .updateDownloadFailed, .updateVerificationFailed, .updateVerified, .updateApplied, .updateInstallFailed:
+            // Chrome Web Store updates are only enabled on macOS.
+            return
+        case .defaultPasswordManagerSet, .bitwardenDailyActive, .apiCompatibilityGaps, .retained14Days, .churned14Days, .installedCount,
+             .nativeMessagingBlocked:
             // Chrome extensions, and so password manager extensions, are only supported on macOS, so
             // these are only sent there.
             assertionFailure("\(event) is only sent on macOS")
         }
     }
 
-    private func fireCPMPixel(_ event: WebExtensionPixelEvent) {
-        guard let metadata = CPMWebExtensionPixelMetadata(event: event) else { return }
-        PixelKit.fire(CPMWebExtensionPixel(metadata: metadata), frequency: metadata.frequency.pixelKitFrequency)
-    }
-}
-
-private extension CPMWebExtensionPixelFrequency {
-    var pixelKitFrequency: PixelKit.Frequency {
-        switch self {
-        case .daily: return .daily
-        case .dailyAndCount: return .dailyAndCount
-        }
+    private func fireCPMPixel(name: String, parameters: [String: String]) {
+        let pixel = CPMWebExtensionPixel(name: name, parameters: parameters)
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 }

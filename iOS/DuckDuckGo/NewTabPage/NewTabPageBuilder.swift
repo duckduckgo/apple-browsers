@@ -47,10 +47,9 @@ struct NewTabPageBuilder {
     let internalUserCommands: URLBasedDebugCommands
     let floatingUIManager: FloatingUIManaging
     let redesignFeature: NewTabPageRedesignFeatureProviding
-    let toggleModeStorage: ToggleModeStoring
-    let voiceSearchHelper: VoiceSearchHelperProtocol
     let daxGreetingProvider: DaxGreetingProviding
     let daxGreetingChanges: AnyPublisher<Void, Never>
+    let returnSettings: NewTabPageReturnSettings
 
     /// `daxDialogFactory` is supplied per page rather than stored.
     func makeNewTabPage(tab: Tab,
@@ -75,23 +74,6 @@ struct NewTabPageBuilder {
                                           daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         // The callbacks are created before their owning page; keep the back-reference weak.
         weak var newTabPage: RedesignedNewTabPageViewController?
-        let searchInputModel = NewTabPageSearchInputModel(readSettings: { [aiChatSettings, toggleModeStorage, voiceSearchHelper] in
-            NewTabPageSearchInputModel.Settings(
-                isModeToggleShown: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
-                isAIChatEnabled: aiChatSettings.isAIChatEnabled,
-                isVoiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled,
-                // Must match the address bar's home-tab mode resolution.
-                defaultTextEntryMode: aiChatSettings.defaultOmnibarMode.resolvedTextEntryMode { toggleModeStorage.restore() })
-        })
-        let searchInputView = NewTabPageSearchInputView(
-            model: searchInputModel,
-            onActivate: { textEntryMode in
-                newTabPage?.beginSearch(textEntryMode: textEntryMode)
-            },
-            onVoiceSearch: { textEntryMode in
-                newTabPage?.beginVoiceSearch(textEntryMode: textEntryMode)
-            })
-
         let pageModel = NewTabPageViewModel(fireTab: false)
         pageModel.openedAfterIdle = openedAfterIdle
         let messagesModel = NewTabPageMessagesModel(
@@ -132,7 +114,7 @@ struct NewTabPageBuilder {
             NewTabPageSwiftUIBlock(id: .welcome, rootView: NewTabPageWelcomeView(
                 model: NewTabPageWelcomeModel(greetingProvider: daxGreetingProvider,
                                              contextChanges: daxGreetingChanges))),
-            NewTabPageSwiftUIBlock(id: .searchInput, rootView: searchInputView),
+            NewTabPageInputSlotBlock(),
             NewTabPageSwiftUIBlock(id: .favorites, rootView: RedesignedNewTabPageModulesView(
                 favoritesModel: favoritesModel,
                 onAddFavorite: {
@@ -143,7 +125,8 @@ struct NewTabPageBuilder {
                                   rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .messages,
                                   rootView: RedesignedNewTabPageMessagesView(messagesModel: messagesModel))
-        ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel, searchInputModel: searchInputModel,
+        ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel,
+           returnSettings: returnSettings,
            onboardingCoordinator: NewTabPageOnboardingCoordinator(newTabDialogFactory: daxDialogFactory,
                                                                   daxDialogsManager: daxDialogsManager,
                                                                   onboardingFlowProvider: onboardingFlowProvider,
@@ -157,7 +140,6 @@ struct NewTabPageBuilder {
                                        daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         NewTabPageViewController(isFocussedState: false,
                                  openedAfterIdle: openedAfterIdle,
-                                 dismissKeyboardOnScroll: true,
                                  tab: tab,
                                  interactionModel: favoritesInteractionModel,
                                  homePageMessagesConfiguration: homePageMessagesConfiguration,

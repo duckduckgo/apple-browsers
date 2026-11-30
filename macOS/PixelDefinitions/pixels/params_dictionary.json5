@@ -64,8 +64,20 @@
     "subscriptionAutoSignOutRecoveryOutcome": {
         "key": "recovery_outcome",
         "type": "string",
-        "description": "Whether account recovery was unavailable or failed; not_applicable when recovery is not part of the sign-out path",
+        "description": "Whether the App Store restore was not attempted or failed; not_applicable when recovery is not part of the sign-out path. The backup token restore is reported in backup_outcome",
         "enum": ["not_attempted", "failed", "not_applicable"]
+    },
+    "subscriptionAutoSignOutBackupOutcome": {
+        "key": "backup_outcome",
+        "type": "string",
+        "description": "Outcome of the backup token restore during the recovery: not_attempted when no backup restore ran; rejected when the backup can never restore the session; failed for a temporary or unknown failure; succeeded when the restore ran but left no usable token; not_applicable when recovery is not part of the sign-out path",
+        "enum": ["not_attempted", "rejected", "failed", "succeeded", "not_applicable"]
+    },
+    "subscriptionTokenRecoveryMethod": {
+        "key": "recovery_method",
+        "type": "string",
+        "description": "How the session was recovered: from the backup token or by the App Store restore",
+        "enum": ["backup", "app_store"]
     },
     "subscriptionAutoSignOutHadSubscriptionEntitlementsBefore": {
         "key": "had_subscription_entitlements_before",
@@ -323,6 +335,12 @@
         "type": "string",
         "description": "Identifier of the broker action executed during the broker flow"
     },
+    "dbpUserAssisted": {
+        "key": "user_assisted",
+        "type": "string",
+        "description": "Sent as true when the opt-out attempt ran with the user completing some steps. Absent for scheduled attempts.",
+        "enum": ["true"]
+    },
     "dbpActionType": {
         "key": "action_type",
         "type": "string",
@@ -468,6 +486,13 @@
             "funnel_duckai_macos__unknown"
         ]
     },
+    "subscriptionPageOrigin": {
+        "key": "origin",
+        "type": "string",
+        "description": "Origin from the subscription page URL, sent as-is. Can include web-defined origins in addition to the `subscriptionFunnelOrigin` values.",
+        "pattern": "^funnel_",
+        "examples": ["funnel_appsettings_macos", "funnel_appmenu_macos", "funnel_appsettings_macos_winback"]
+    },
     "onboardingEventType": {
         "key": "event",
         "type": "string",
@@ -595,102 +620,6 @@
         "type": "boolean",
         "description": "Present (true) only when this is the first Duck.ai prompt ever submitted on a brand-new install. Omitted on every later prompt. Installs that predate this parameter are marked at launch, from their existing install statistics, so updating users never report it. Mirrors iOS's first_prompt_new_install."
     },
-    "extension_context_loaded": {
-        "key": "context_loaded",
-        "type": "boolean",
-        "description": "Whether the CPM extension context was loaded when the failure was measured."
-    },
-    "memory_pressure_critical": {
-        "key": "critical_memory_age",
-        "type": "string",
-        "description": "Time bucket since the most recent critical memory-pressure notification.",
-        "enum": ["none", "1m", "5m", "30m", "over_30"]
-    },
-    "network_process_restarted": {
-        "key": "network_restarted",
-        "type": "boolean",
-        "description": "Whether the network process restarted before the CPM failure."
-    },
-    "extension_context_errors": {
-        "key": "context_errors",
-        "type": "string",
-        "description": "Sanitized CPM extension-context error domains and numeric codes, or none."
-    },
-    "background_view_create_count": {
-        "key": "bg_view_creations",
-        "type": "string",
-        "description": "Bucketed number of CPM background web views created.",
-        "enum": ["0", "1", "2", "3_to_5", "over_5"]
-    },
-    "background_view_alive": {
-        "key": "bg_view_alive",
-        "type": "boolean",
-        "description": "Whether the current CPM background web view was alive."
-    },
-    "background_view_leaked_count": {
-        "key": "bg_view_leaked_count",
-        "type": "string",
-        "description": "Bucketed number of CPM background web views no longer referenced by WebKit but still alive.",
-        "enum": ["0", "1", "2", "3_to_5", "over_5"]
-    },
-    "background_web_process_alive": {
-        "key": "bg_process_alive",
-        "type": "boolean",
-        "description": "Whether the CPM background web process was alive."
-    },
-    "tab_known_to_webkit": {
-        "key": "tab_in_context",
-        "type": "boolean",
-        "description": "Whether WebKit's extension context contained the failing tab."
-    },
-    "native_handler_registered": {
-        "key": "handler_registered",
-        "type": "boolean",
-        "description": "Whether the CPM native-message handler was registered."
-    },
-    "tab_controller_matches_context": {
-        "key": "tab_controller_match",
-        "type": "boolean",
-        "description": "Whether the tab and CPM context used the same web-extension controller."
-    },
-    "tab_has_extension_user_scripts": {
-        "key": "tab_has_ext_scripts",
-        "type": "boolean",
-        "description": "Whether CPM extension user scripts remained registered on the tab."
-    },
-    "background_web_process_responsive": {
-        "key": "bg_process_responsive",
-        "type": "boolean",
-        "description": "Whether WebKit reported the CPM background web process as responsive."
-    },
-    "cpm_app_version_change": {
-        "key": "app_version_change",
-        "type": "string",
-        "enum": ["updated", "downgraded"],
-        "description": "Direction of the app version/build change since the previous observed launch. Fixed for the session; omitted when unchanged or no previous version is available. Versions are not sent."
-    },
-    "cpm_app_launch_age": {
-        "key": "app_launch_age",
-        "type": "string",
-        "description": "Time since app startup, not extension load or foregrounding. Buckets: 30s (<30s), 1m (30-<60s), 2m (1-<2m), 5m (2-<5m), 15m (5-<15m), over_15 (>=15m). Exact time is not sent.",
-        "enum": ["30s", "1m", "2m", "5m", "15m", "over_15"]
-    },
-    "cpm_recovery_from": {
-        "key": "recovery_from",
-        "type": "string",
-        "enum": ["initialization_failed", "messaging_stuck"],
-        "description": "Whether the recovered episode had only an initialization failure or had been confirmed stuck."
-    },
-    "background_events": {
-        "key": "bg_events",
-        "type": "string",
-        "description": "Bounded, sanitized CPM lifecycle timeline, oldest first, including extension_updated (successful replacement of an installed CPM version, not first install or reload; latest update survives context reloads), base_url_changed (local comparison between context loads; no URL or identifier is sent), process death, graveyard hold/release, context unload and extension file removal failures with error descriptors. Each token@age entry uses the first matching age bucket relative to the snapshot: 30s (<30s), 1m (<60s), 2m (<120s), 5m (<300s), 15m (<900s), over_15 (>=900s). Order and repeated events within a bucket are preserved; exact ages are not sent."
-    },
-    "background_graveyard_enabled": {
-        "key": "background_graveyard_enabled",
-        "type": "boolean",
-        "description": "Whether graveyard treatment was enabled for the background-process termination associated with this CPM health episode."
-    },
     "web_extension_type": {
         "key": "extension_type",
         "type": "string",
@@ -701,7 +630,19 @@
         "key": "extension",
         "type": "string",
         "description": "The extension's name in the Chrome Web Store catalog, or other for an extension the catalog doesn't list. Keep in sync with ExtensionsCatalogSubfeature.",
-        "enum": ["bitwarden", "onePassword", "lastPass", "other"]
+        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "other"]
+    },
+    "web_extension_count": {
+        "key": "count",
+        "type": "string",
+        "description": "How many Chrome Web Store extensions are installed, enabled or not, floored to a bucket: 0, 1, 2 (2-3), 4 (4-5) or 6 (6 or more).",
+        "enum": ["0", "1", "2", "4", "6"]
+    },
+    "web_extension_enabled_count": {
+        "key": "enabled_count",
+        "type": "string",
+        "description": "How many of the installed Chrome Web Store extensions are enabled, floored to the same buckets as count.",
+        "enum": ["0", "1", "2", "4", "6"]
     },
     "web_extension_version": {
         "key": "extension_version",
@@ -725,7 +666,7 @@
         "key": "reload_trigger",
         "type": "string",
         "description": "Operation that initiated the failed web extension reload.",
-        "enum": ["data_clearing", "scriptlet_update", "explicit", "cpm_messaging_hung"]
+        "enum": ["data_clearing", "scriptlet_update", "explicit", "cpm_background_load_failed"]
     },
     "web_extension_reload_phase": {
         "key": "reload_phase",

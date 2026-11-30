@@ -7,10 +7,6 @@ appId: com.duckduckgo.mobile.ios
 # Free-tier users get an empty snapshot until a window is already blocked, so there is no way to
 # reach the approaching cards without this. Caller must pass PRESET — one of the labels in
 # AIChatUsageWarningsSection.presets. Starts and ends on the browser, with the omnibar unfocused.
-#
-# The debug row is scrolled to here rather than through shared/open_debug_menu.yaml: it is the last
-# row in Settings, so that flow's `centerElement: true` can never be satisfied and the scroll runs
-# out having walked straight past it.
 - tapOn: "Browsing Menu"
 - tapOn: "Settings"
 - scrollUntilVisible:
@@ -40,6 +36,13 @@ appId: com.duckduckgo.mobile.ios
     direction: DOWN
     centerElement: false
 - tapOn: "AI Chat"
+- extendedWaitUntil:
+    visible: "Duck.ai Usage Warnings"
+    timeout: 5000
+- tapOn: "Duck.ai Usage Warnings"
+- extendedWaitUntil:
+    visible: "Daily limit reached"
+    timeout: 5000
 
 # Not centered: centering adds a ~490pt swipe that can park the row under the nav bar, where
 # Maestro still counts it as visible and its tap hits the bar instead.
@@ -50,6 +53,10 @@ appId: com.duckduckgo.mobile.ios
     centerElement: false
 - tapOn: "${PRESET}"
 
+- tapOn: "AI Chat"
+- extendedWaitUntil:
+    visible: "Native Input Footer Messages"
+    timeout: 5000
 - tapOn: "Debug"
 - tapOn: "Settings"
 - tapOn: "Done"

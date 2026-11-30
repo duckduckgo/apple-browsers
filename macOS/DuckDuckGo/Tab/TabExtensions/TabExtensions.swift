@@ -214,7 +214,8 @@ extension TabExtensionsBuilder {
         add {
             NavigationProtectionTabExtension(
                 contentBlocking: dependencies.privacyFeatures.contentBlocking,
-                webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences
+                webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences,
+                featureFlagger: dependencies.featureFlagger
             )
 
         }
@@ -324,7 +325,8 @@ extension TabExtensionsBuilder {
                                contentPublisher: args.contentPublisher,
                                isLoadedInSidebar: args.isTabLoadedInSidebar,
                                isTabBurner: args.isTabBurner,
-                               burnerMode: args.burnerMode)
+                               burnerMode: args.burnerMode,
+                               tabsPreferences: dependencies.tabsPreferences)
         }
 
         add {
@@ -338,7 +340,15 @@ extension TabExtensionsBuilder {
                                     aiChatSessionStore: dependencies.aiChatSessionStore,
                                     aiChatMenuConfiguration: dependencies.aiChatMenuConfiguration,
                                     isLoadedInSidebar: args.isTabLoadedInSidebar,
-                                    faviconManagement: dependencies.faviconManagement)
+                                    faviconManagement: dependencies.faviconManagement,
+                                    linkedPageLoader: LinkedPageContextLoader(burnerMode: args.burnerMode,
+                                                                              contentBlocking: dependencies.privacyFeatures.contentBlocking,
+                                                                              httpsUpgrade: dependencies.privacyFeatures.httpsUpgrade,
+                                                                              maliciousSiteDetector: dependencies.maliciousSiteDetector,
+                                                                              isGPCEnabled: { [webTrackingProtectionPreferences = dependencies.webTrackingProtectionPreferences] in
+                                                                                  webTrackingProtectionPreferences.isGPCEnabled
+                                                                              },
+                                                                              featureFlagger: dependencies.featureFlagger))
         }
 
         add {
@@ -361,6 +371,16 @@ extension TabExtensionsBuilder {
 
         add {
             SubscriptionTabExtension(scriptsPublisher: userScripts.compactMap { $0 }, webViewPublisher: args.webViewFuture)
+        }
+
+        if #available(macOS 15.4, *) {
+            add {
+                ChromeWebStoreTabExtension(
+                    isFeatureEnabled: { [featureFlagger = dependencies.featureFlagger] in featureFlagger.isFeatureOn(.webExtensions) || featureFlagger.isFeatureOn(.webExtensionsInternal) },
+                    scriptsPublisher: userScripts.compactMap { $0 },
+                    webViewPublisher: args.webViewFuture
+                )
+            }
         }
 
         if let tunnelController = dependencies.tunnelController {

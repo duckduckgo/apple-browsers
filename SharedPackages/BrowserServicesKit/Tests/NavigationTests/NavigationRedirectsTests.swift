@@ -31,10 +31,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
     func testClientRedirectFromHashedUrlToNonHashedUrl() throws {
         navigationDelegate.setResponders(.strong(NavigationResponderMock(defaultHandler: { _ in })))
 
-        var counter = 0
+        let requestCount = RequestCounter()
         server.middleware = [{ [data] request in
-            counter += 1
-            if counter == 1 {
+            if requestCount.increment() == 1 {
                 return .ok(.html(data.clientRedirectData.utf8String()!))
             } else {
                 return .ok(.html(data.html.utf8String()!))
@@ -121,10 +120,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
     func testServerRedirectToSameDocument() throws {
         navigationDelegate.setResponders(.strong(NavigationResponderMock(defaultHandler: { _ in })))
 
-        var counter = 0
+        let requestCount = RequestCounter()
         server.middleware = [{ [urls, data] request in
-            counter += 1
-            switch counter {
+            switch requestCount.increment() {
             case 1:
                 return .ok(.data(data.html))
             case 2:
@@ -284,14 +282,13 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
             eDidFinish.fulfill()
         }
 
-        var clientRedirectMade = false
+        let redirectRequests = RequestCounter()
         server.middleware = [{ [urls, data] request in
             switch request.path {
             case "/":
                 return .ok(.data(data.metaRedirect))
             case urls.local3.path:
-                defer { clientRedirectMade = true }
-                return .ok(.data(clientRedirectMade ? data.clientRedirectData2 : data.clientRedirectData))
+                return .ok(.data(redirectRequests.increment() > 1 ? data.clientRedirectData2 : data.clientRedirectData))
             default:
                 return .ok(.data(data.html))
             }
@@ -666,12 +663,11 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
             eDidFinish.fulfill()
         }
 
-        var counter = 0
+        let requestCount = RequestCounter()
         server.middleware = [{ [urls, data] request in
-            guard counter < 10 else {
+            guard requestCount.increment() <= 10 else {
                 return .ok(.data(data.html))
             }
-            counter += 1
             return .raw(301, "Moved", ["Location": urls.local2.path]) { writer in
                 try writer.write(data.empty)
             }
@@ -714,12 +710,11 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
             eDidFail.fulfill()
         }
 
-        var counter = 0
+        let requestCount = RequestCounter()
         server.middleware = [{ [urls, data] request in
-            guard counter < 100 else {
+            guard requestCount.increment() <= 100 else {
                 return .ok(.data(data.html))
             }
-            counter += 1
             return .raw(301, "Moved", ["Location": urls.local2.path]) { writer in
                 try writer.write(data.empty)
             }
@@ -1018,7 +1013,7 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
         }
         waitForExpectations()
 
-        assertHistory(ofResponderAt: 0, equalsTo: [
+        var expectedHistory: [TestsNavigationEvent] = [
             .navigationAction(req(urls.testScheme), .other, src: main(responderIdx: 0)),
             .willStart(Nav(action: navAct(1), .approved, isCurrent: false)),
             .didStart(Nav(action: navAct(1), .started)),
@@ -1027,14 +1022,26 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
 
             .navigationAction(NavAction(req(urls.local4), .other, from: history[1], src: main(urls.testScheme, responderIdx: 0))),
             .willStart(Nav(action: navAct(2), .approved, isCurrent: false)),
-
-            .didFail(Nav(action: navAct(1), .failed(WKError(NSURLErrorCancelled)), resp: resp(0), .committed, isCurrent: false), NSURLErrorCancelled),
-
+        ]
+        if #unavailable(macOS 27) {
+            expectedHistory += [
+                .didFail(Nav(action: navAct(1), .failed(WKError(NSURLErrorCancelled)), resp: resp(0), .committed, isCurrent: false), NSURLErrorCancelled),
+            ]
+        }
+        expectedHistory += [
             .didStart(Nav(action: navAct(2), .started)),
             .response(Nav(action: navAct(2), .responseReceived, resp: .resp(urls.local4, data.html.count, headers: .default + ["Content-Type": "text/html"]))),
             .didCommit(Nav(action: navAct(2), .responseReceived, resp: resp(1), .committed)),
             .didFinish(Nav(action: navAct(2), .finished, resp: resp(1), .committed))
-        ])
+        ]
+        assertHistory(ofResponderAt: 0, equalsTo: expectedHistory)
+
+        if #available(macOS 27, *) {
+            let eOnDidFail = expectation(description: "onDidFail")
+            responder(at: 0).onDidFail = { _, _ in eOnDidFail.fulfill() }
+            _webView.perform(Selector(("_close")))
+            waitForExpectations()
+        }
     }
 
     @MainActor
@@ -1191,12 +1198,13 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
             lock.unlock()
         }
 
-        server.middleware = [{ [weak self, unowned navigationDelegateProxy, urls, data] request in
+        server.middleware = [{ [weak self, urls, data] request in
             switch request.path {
             case urls.local3.path:
-                DispatchQueue.main.async {
-                    navigationDelegateProxy!.nextNavigationActionShouldBeUserInitiated = true
-                    self!._webView!.evaluateJavaScript("window.location.href='\(urls.local2)'")
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.navigationDelegateProxy.nextNavigationActionShouldBeUserInitiated = true
+                    self._webView!.evaluateJavaScript("window.location.href='\(urls.local2)'")
                 }
                 lock.lock()
                 lock.unlock()
@@ -1369,9 +1377,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
 
         withWebView { webView in
             // Validate back/forward history
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             // js-redir page (urls.local2) should NOT appear in back history due to interrupted redirect
             XCTAssertEqual(backURLs.map { $0.separatedString }, [urls.local.separatedString])
@@ -1439,9 +1447,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
 
         withWebView { webView in
             // Validate back/forward history
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             // js-redir page (urls.local2) should NOT appear in back history due to interrupted redirect
             XCTAssertEqual(backURLs.map { $0.separatedString }, [urls.local.separatedString])
@@ -1501,9 +1509,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
 
         withWebView { webView in
             // Validate new tab has no back history
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             // Should have no back history (empty back list)
             XCTAssertEqual(backURLs, [], "New tab should have no back history")
@@ -1588,9 +1596,9 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
 
         withWebView { webView in
             // Validate back/forward history
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             // Both client-redirect pages (urls.local5 and urls.local5) should NOT appear in back history due to interrupted redirects
             XCTAssertEqual(backURLs.map { $0.separatedString }, [urls.local.separatedString], "Back history should only contain initial page")
@@ -1603,6 +1611,19 @@ class NavigationRedirectsTests: DistributedNavigationDelegateTestsBase {
         }
     }
 
+}
+
+// Middleware can serve multiple requests concurrently. All access to count holds the lock.
+private final class RequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func increment() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
+    }
 }
 
 #endif

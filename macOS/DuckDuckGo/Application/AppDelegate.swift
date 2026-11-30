@@ -220,7 +220,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSyncSetupPromoManager(_ content: SyncPromoContent, contentCount: @escaping () -> Int) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: contentCount,

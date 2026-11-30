@@ -41,23 +41,23 @@ public final class DataBrokerProtectionWebUIURLSettings: DataBrokerProtectionWeb
     private let userDefault: UserDefaults
 
     public var selectedURLType: DataBrokerProtectionWebUIURLType {
+#if DEBUG
         if let typeRawValue = userDefault.string(forKey: UserDefaults.Key.urlType.rawValue),
            let type = DataBrokerProtectionWebUIURLType(rawValue: typeRawValue) {
             return type
         } else {
-#if DEBUG
             return .production
-#else
-            return .custom
-#endif
         }
+#else
+        return .custom
+#endif
     }
 
     public var customURL: String? {
 #if DEBUG
         userDefault[.customURLValue]
 #else
-        userDefault[.customURLValue] ?? "https://use-serp-dev-testing6.duck.co/dbp"
+        "https://use-serp-dev-testing6.duck.co/dbp"
 #endif
     }
 

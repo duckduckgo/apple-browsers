@@ -17,18 +17,23 @@ set -uo pipefail
 cmd=${1:-}
 shift || true
 
-# A path inside the current checkout or worktree, or an error, so mv and rm can't touch anything else. The current
-# dir must itself be in the checkout or under XC_WORKTREES, so a cd elsewhere (into ~/.auto, say) doesn't widen it
+# A path inside the checkout or a worktree, or an error, so mv and rm can't touch anything else. The root is the
+# repo's top level, which must be the checkout or under XC_WORKTREES, and its .git, .claude and .agents are off limits,
+# since they hold git config and the scripts the agent runs
 inside() {
   local root abs ok=""
-  root=$(pwd -P)
+  root=$(git rev-parse --show-toplevel 2> /dev/null) && root=$(cd "$root" && pwd -P) ||
+    { echo "run xc mv and rm from the checkout or a worktree"; exit 2; }
   for allowed in ${XC_CHECKOUT:+"$XC_CHECKOUT"} ${XC_WORKTREES:+"$XC_WORKTREES"}; do
     allowed=$(cd "$allowed" 2> /dev/null && pwd -P) || continue
     [[ $root == "$allowed" || $root == "$allowed"/* ]] && ok=1
   done
   [[ -z ${XC_CHECKOUT:-} || -n $ok ]] || { echo "run xc mv and rm from the checkout or a worktree"; exit 2; }
   abs=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1")
-  [[ $abs == "$root"/* && $abs != "$root"/.git && $abs != "$root"/.git/* ]] || { echo "$1 is outside the checkout"; exit 2; }
+  [[ $abs == "$root"/* ]] || { echo "$1 is outside the checkout"; exit 2; }
+  case ${abs#"$root"/} in
+    .git | .git/* | .claude | .claude/* | .agents | .agents/*) echo "$1 is in .git, .claude or .agents, which xc can't change"; exit 2 ;;
+  esac
   echo "$abs"
 }
 

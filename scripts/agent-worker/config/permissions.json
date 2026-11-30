@@ -100,9 +100,9 @@
       ]
     },
     {
-      "why": "verify-ios, for checking iOS behavior in the simulator",
+      "why": "verify-ios, for checking iOS behavior in the simulator. Only the checkout's copy, by its full path, since the agent can edit the copies in its worktrees",
       "rules": [
-        "Bash(.claude/skills/verify-ios/bin/verify-ios:*)"
+        "Bash($CHECKOUT/.claude/skills/verify-ios/bin/verify-ios:*)"
       ]
     }
   ],
@@ -120,12 +120,18 @@
       ]
     },
     {
-      "why": "The checkout's .claude and .git hold scripts the agent runs, so it can't change them",
+      "why": "The .claude, .agents and .git dirs hold scripts the agent runs (.claude/skills links into .agents) and git config, so it can't change them, in the checkout or its worktrees",
       "rules": [
         "Edit(./.claude/**)",
         "Write(./.claude/**)",
+        "Edit(./.agents/**)",
+        "Write(./.agents/**)",
         "Edit(./.git/**)",
-        "Write(./.git/**)"
+        "Write(./.git/**)",
+        "Edit(/$WORKTREES/**/.claude/**)",
+        "Write(/$WORKTREES/**/.claude/**)",
+        "Edit(/$WORKTREES/**/.agents/**)",
+        "Write(/$WORKTREES/**/.agents/**)"
       ]
     },
     {

@@ -98,6 +98,7 @@ public final class SyncSetupAttemptTracker {
 
     func recordRecoveryCodeEntered(connectMethod: SyncSetupWideEventData.ConnectMethod) {
         update {
+            $0.setupMode = .recovery
             $0.connectMethod = connectMethod
             $0.role = nil
             $0.peerKind = nil

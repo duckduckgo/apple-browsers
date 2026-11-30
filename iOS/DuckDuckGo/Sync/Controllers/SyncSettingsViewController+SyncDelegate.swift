@@ -401,6 +401,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func showSyncWithAnotherDevice() {
+        syncSetupAttemptTracker.switchMode(to: .multiDevice)
         collectCode(intent: .syncAnotherDevice)
     }
 
@@ -461,9 +462,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptShown,
                               options: .parameters(uiVersionParameters))
         case .anotherDevicePromptOptionTapped(let option):
-            if option == .syncAnotherDevice {
-                syncSetupAttemptTracker.switchMode(to: .multiDevice)
-            }
             var parameters = uiVersionParameters
             parameters[PixelParameters.syncPromptOption] = option.rawValue
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptOptionTapped,

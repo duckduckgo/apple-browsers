@@ -193,7 +193,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Picking Sync with another device on the choice prompt switches to multi_device", .timeLimit(.minutes(1)))
+    @Test("Picking Sync with another device on the choice prompt switches to multi_device once the scanner flow starts",
+          .timeLimit(.minutes(1)))
     func choosingAnotherDeviceSwitchesMode() async throws {
         let vc = makeViewController(source: Constants.settingsPage)
         vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
@@ -201,11 +202,28 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         vc.viewModel.anotherDevicePromptAppeared()
 
         await vc.viewModel.syncAnotherDeviceFromConnectingSheet()
+        vc.viewModel.connectingSheetDidDismiss()
 
         let attempt = try startedAttempt()
         #expect(attempt.setupMode == .multiDevice)
         #expect(attempt.initialSetupMode == .singleDevice)
         #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Tapping Sync with another device then failing device auth keeps setup_mode single_device", .timeLimit(.minutes(1)))
+    func choosingAnotherDeviceThenFailingAuthKeepsMode() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.syncAnotherDevice))
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "single_device")
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
     }
 
     @available(iOS 16, macOS 13, *)

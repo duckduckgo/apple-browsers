@@ -178,11 +178,15 @@ extension MainViewController {
     func placeUnifiedToggleInputInChrome() {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         let inputViewController = coordinator.viewController
-        if inputViewController.parent !== self {
-            inputViewController.detachFromParent()
-            installUnifiedToggleInputViewController(inputViewController)
+        // The first layout after the reparent can land inside a running animation, which would crossfade the toggle labels.
+        UIView.performWithoutAnimation {
+            if inputViewController.parent !== self {
+                inputViewController.detachFromParent()
+                installUnifiedToggleInputViewController(inputViewController)
+            }
+            coordinator.unparkFromNewTabPage()
+            viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
         }
-        coordinator.unparkFromNewTabPage()
     }
 
     func resizeParkedNewTabPageInputSlot() {

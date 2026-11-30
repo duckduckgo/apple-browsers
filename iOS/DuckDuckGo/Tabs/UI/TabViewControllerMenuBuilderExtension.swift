@@ -74,8 +74,8 @@ extension TabViewController {
         return entries
     }
 
-    func buildShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsEntries(state: .newTab)
+    func buildShortcutsMenu(clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
+        buildShortcutsEntries(state: .newTab) + [.separator, buildClearDataEntry(clearTabsAndData: clearTabsAndData)]
     }
 
     func buildSheetBrowsingMenu(context: BrowsingMenuContext,
@@ -1063,10 +1063,6 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     private var validLink: Link? {
         guard let link = link, !isError else { return nil }
         return link
-    }
-    
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsMenu()
     }
     
     func makeAITabMenu() -> [BrowsingMenuEntry] {

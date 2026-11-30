@@ -61,7 +61,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 subscriptionManager.hasAppStoreProductsAvailable = state.productsAvailable
                 let expectedCount = state.featureEnabled && state.productsAvailable ? 1 : 0
 
-                let legacyMenus = [sut.buildShortcutsMenu(), sut.buildAITabMenu()]
+                let legacyMenus = [sut.buildShortcutsMenu(clearTabsAndData: {}), sut.buildAITabMenu()]
                 for menu in legacyMenus {
                     XCTAssertEqual(menu.compactMap(\.name).filter { $0 == UserText.actionVPN }.count, expectedCount)
                 }
@@ -106,7 +106,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
-                    (sut.buildShortcutsMenu(), "funnel_appmenu_ios"),
+                    (sut.buildShortcutsMenu(clearTabsAndData: {}), "funnel_appmenu_ios"),
                     (sut.buildAITabMenu(), "funnel_appmenu_ios__chat")
                 ]
                 for (menu, origin) in legacyMenus {
@@ -209,8 +209,13 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     func testClearDataEntryIsShownInNewTabPageAndWebsiteMenus() {
         let sut = TabViewController.fake(link: Link(title: nil, url: URL(string: "https://example.com")!))
 
-        let legacyEntries = sut.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
-        XCTAssertTrue(legacyEntries.compactMap(\.name).contains(UserText.settingsDeleteTabsAndData))
+        let legacyMenus = [
+            sut.buildShortcutsMenu(clearTabsAndData: {}),
+            sut.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        ]
+        for menu in legacyMenus {
+            XCTAssertTrue(menu.compactMap(\.name).contains(UserText.settingsDeleteTabsAndData))
+        }
 
         for context in [BrowsingMenuContext.newTabPage, .website] {
             let names = sut.buildSheetBrowsingMenu(
@@ -742,7 +747,6 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         self.includesYouTubeEntry = includesYouTubeEntry
     }
 
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry] { [] }
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,

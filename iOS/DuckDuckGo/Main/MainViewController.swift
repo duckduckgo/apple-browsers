@@ -6944,7 +6944,7 @@ extension MainViewController: OmniBarDelegate {
 
         switch context {
         case .newTabPage:
-            menuEntries = tab.buildShortcutsMenu()
+            menuEntries = tab.buildShortcutsMenu(clearTabsAndData: onFirePressed)
             headerEntries = []
 
         case .aiChatTab:

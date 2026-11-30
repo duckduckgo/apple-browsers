@@ -30,7 +30,6 @@ enum BrowsingMenuContext {
 }
 
 protocol BrowsingMenuEntryBuilding: AnyObject {
-    func makeShortcutsMenu() -> [BrowsingMenuEntry]
     func makeAITabMenu() -> [BrowsingMenuEntry]
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry]
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,

@@ -21,16 +21,22 @@ import DDGSync
 
 extension MainViewController {
 
-    func shouldOpenSyncPairing(for query: String) -> Bool {
-        guard suggestionTrayController?.hasKeyboardSelectedSuggestion != true else { return false }
+    private func syncPairingURL(for query: String) -> SyncPairingURL? {
+        guard suggestionTrayController?.hasKeyboardSelectedSuggestion != true else { return nil }
         return SyncPairingURL(addressBarQuery: query, syncService: syncService, featureFlagger: featureFlagger,
-                              useUnifiedLogic: isUnifiedURLPredictionEnabled) != nil
+                              useUnifiedLogic: isUnifiedURLPredictionEnabled)
     }
 
     func openSyncPairingIfNeeded(for query: String) -> Bool {
-        guard shouldOpenSyncPairing(for: query) else { return false }
+        guard let destination = syncPairingURL(for: query) else { return false }
+        let source: String
+        switch destination {
+        case .duckCom: source = SyncSettingsViewController.SourceConstants.pairingFromDuckCom
+        case .duckAI: source = SyncSettingsViewController.SourceConstants.pairingFromDuckAI
+        }
+        recordNewTabPageSessionDeparture()
         dismissOmniBar(animated: false)
-        segueToSettingsSyncPairing()
+        segueToSettingsSync(with: source)
         return true
     }
 }

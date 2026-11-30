@@ -89,36 +89,42 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
 
     @MainActor
     func testPairingLaunchAuthenticatesOnceForActiveAndInactiveSync() async {
-        for state in [SyncAuthState.active, .inactive] {
-            ddgSyncing.authState = state
-            let controller = PairingLaunchSyncSettingsViewController(
-                syncService: ddgSyncing,
-                syncBookmarksAdapter: syncBookmarksAdapter,
-                syncCredentialsAdapter: syncCredentialsAdapter,
-                syncCreditCardsAdapter: syncCreditCardsAdapter,
-                appSettings: AppSettingsMock(),
-                syncPausedStateManager: errorHandler,
-                startsPairingOnFirstAppearance: true,
-                featureFlagger: featureFlagger,
-                syncAutoRestoreHandler: syncAutoRestoreHandler,
-                syncPromoStorage: MockKeyValueStore().keyedStoring())
-            let authentication = expectation(description: "Authenticates before scanner presentation")
-            authentication.assertForOverFulfill = true
-            controller.onAuthenticate = { authentication.fulfill() }
+        let sources = [SyncSettingsViewController.SourceConstants.pairingFromDuckCom,
+                       SyncSettingsViewController.SourceConstants.pairingFromDuckAI]
+        for source in sources {
+            for state in [SyncAuthState.active, .inactive] {
+                ddgSyncing.authState = state
+                let controller = PairingLaunchSyncSettingsViewController(
+                    syncService: ddgSyncing,
+                    syncBookmarksAdapter: syncBookmarksAdapter,
+                    syncCredentialsAdapter: syncCredentialsAdapter,
+                    syncCreditCardsAdapter: syncCreditCardsAdapter,
+                    appSettings: AppSettingsMock(),
+                    syncPausedStateManager: errorHandler,
+                    source: source,
+                    featureFlagger: featureFlagger,
+                    syncAutoRestoreHandler: syncAutoRestoreHandler,
+                    syncPromoStorage: MockKeyValueStore().keyedStoring(),
+                    syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }))
+                let authentication = expectation(description: "Authenticates before scanner presentation")
+                authentication.assertForOverFulfill = true
+                controller.onAuthenticate = { authentication.fulfill() }
 
-            controller.loadViewIfNeeded()
-            XCTAssertEqual(controller.authenticationCount, 0)
-            for _ in 0..<2 {
-                controller.beginAppearanceTransition(true, animated: false)
-                controller.endAppearanceTransition()
-                controller.beginAppearanceTransition(false, animated: false)
-                controller.endAppearanceTransition()
+                controller.loadViewIfNeeded()
+                XCTAssertEqual(controller.authenticationCount, 0)
+                for _ in 0..<2 {
+                    controller.beginAppearanceTransition(true, animated: false)
+                    controller.endAppearanceTransition()
+                    controller.beginAppearanceTransition(false, animated: false)
+                    controller.endAppearanceTransition()
+                }
+                await fulfillment(of: [authentication], timeout: 2)
+
+                XCTAssertEqual(controller.authenticationCount, 1)
+                XCTAssertNil(controller.scanCodeViewModel)
+                XCTAssertNil(controller.pairingInfo)
+                XCTAssertEqual(controller.source, source)
             }
-            await fulfillment(of: [authentication], timeout: 2)
-
-            XCTAssertEqual(controller.authenticationCount, 1)
-            XCTAssertNil(controller.scanCodeViewModel)
-            XCTAssertNil(controller.pairingInfo)
         }
     }
 

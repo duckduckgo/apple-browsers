@@ -135,7 +135,6 @@ class SettingsLegacyViewProvider: ObservableObject {
     enum LegacyView {
         case addToDock,
              sync(PairingInfo?),
-             syncPairing,
              autofill,
              appIcon,
              unprotectedSites,
@@ -208,7 +207,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     }
 
     @MainActor
-    func syncSettings(source: String? = nil, pairingInfo: PairingInfo?, startsPairingOnFirstAppearance: Bool = false) -> SyncSettingsViewController {
+    func syncSettings(source: String? = nil, pairingInfo: PairingInfo?) -> SyncSettingsViewController {
         return SyncSettingsViewController(syncService: self.syncService,
                                           syncBookmarksAdapter: self.syncDataProviders.bookmarksAdapter,
                                           syncCredentialsAdapter: self.syncDataProviders.credentialsAdapter,
@@ -217,7 +216,6 @@ class SettingsLegacyViewProvider: ObservableObject {
                                           syncPausedStateManager: self.syncPausedStateManager,
                                           source: source,
                                           pairingInfo: pairingInfo,
-                                          startsPairingOnFirstAppearance: startsPairingOnFirstAppearance,
                                           syncAutoRestoreHandler: syncAutoRestoreHandler,
                                           syncSetupAttemptTracker: syncSetupAttemptTracker)
     }

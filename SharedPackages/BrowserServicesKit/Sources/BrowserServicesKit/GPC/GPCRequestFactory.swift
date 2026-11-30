@@ -51,6 +51,15 @@ public struct GPCRequestFactory {
         return false
     }
 
+    /// Whether the GPC signal should be enabled for a navigation to `url` through WebKit's
+    /// `WKWebpagePreferences.globalPrivacyControlEnabled`. Applies the same checks that decide
+    /// whether `requestForGPC` adds the `Sec-GPC` header.
+    public func shouldEnableGPCAPI(for url: URL,
+                                   config: PrivacyConfiguration,
+                                   gpcEnabled: Bool) -> Bool {
+        gpcEnabled && config.isEnabled(featureKey: .gpc) && isGPCEnabled(url: url, config: config)
+    }
+
     public func requestForGPC(basedOn incomingRequest: URLRequest,
                               config: PrivacyConfiguration,
                               gpcEnabled: Bool) -> URLRequest? {

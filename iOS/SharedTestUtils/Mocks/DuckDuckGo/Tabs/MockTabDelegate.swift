@@ -231,6 +231,7 @@ extension TabViewController {
         contextualOnboardingLogic: ContextualOnboardingLogic = ContextualOnboardingLogicMock(),
         contextualOnboardingPixelReporter: OnboardingCustomInteractionPixelReporting = OnboardingPixelReporterMock(),
         featureFlagger: FeatureFlagger = MockFeatureFlagger(),
+        privacyConfigurationManager: PrivacyConfigurationManaging = PrivacyConfigurationManagerMock(),
         findInPageImplementation: FindInPageImplementation = AppDependencyProvider.shared.findInPageImplementation,
         sitePermissionsEnabled: Bool = false,
         specialErrorPageNavigationHandler: SpecialErrorPageManaging = DummySpecialErrorPageNavigationHandler(),
@@ -245,7 +246,7 @@ extension TabViewController {
     ) -> TabViewController {
         let tab = TabViewController.loadFromStoryboard(
             model: .init(link: link, fireTab: fireTab),
-            privacyConfigurationManager: PrivacyConfigurationManagerMock(),
+            privacyConfigurationManager: privacyConfigurationManager,
             appSettings: AppSettingsMock(),
             bookmarksDatabase: CoreDataDatabase.bookmarksMock,
             historyManager: MockHistoryManager(),

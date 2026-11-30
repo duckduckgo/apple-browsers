@@ -4108,7 +4108,15 @@ extension TabViewController: WKNavigationDelegate {
         checkLoginDetectionAfterNavigation()
     }
     
+    /// When true, GPC is sent through `WKWebpagePreferences.globalPrivacyControlEnabled`
+    /// instead of reloading main-frame requests with the `Sec-GPC` header.
+    private var isGPCAPIMigrationActive: Bool {
+        guard #available(iOS 27, *) else { return false }
+        return featureFlagger.isFeatureOn(.gpcApiMigration)
+    }
+
     private func requestForDoNotSell(basedOn incomingRequest: URLRequest) -> URLRequest? {
+        guard !isGPCAPIMigrationActive else { return nil }
         let config = privacyConfigurationManager.privacyConfig
         guard var request = GPCRequestFactory().requestForGPC(basedOn: incomingRequest,
                                                               config: config,
@@ -4181,6 +4189,25 @@ extension TabViewController: WKNavigationDelegate {
         decidePolicyAfterWebExtensionInitialLoad(webView,
                                                  navigationAction: navigationAction,
                                                  decisionHandler: wrappedHandler)
+    }
+
+    // WebKit calls only this variant when it is implemented, so it forwards to the one above.
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction,
+                 preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if #available(iOS 27, *),
+           isGPCAPIMigrationActive,
+           navigationAction.isTargetingMainFrame,
+           let url = navigationAction.request.url {
+            preferences.globalPrivacyControlEnabled = GPCRequestFactory().shouldEnableGPCAPI(for: url,
+                                                                                            config: privacyConfigurationManager.privacyConfig,
+                                                                                            gpcEnabled: appSettings.sendDoNotSell)
+        }
+
+        self.webView(webView, decidePolicyFor: navigationAction) { policy in
+            decisionHandler(policy, preferences)
+        }
     }
 
     func cancelWebExtensionNavigationWait() {

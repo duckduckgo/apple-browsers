@@ -1123,6 +1123,12 @@ public enum AdAttributionReportingSubfeature: String, PrivacySubfeature {
     case featureEnabled
 }
 
+public enum GPCSubfeature: String, PrivacySubfeature {
+    public var parent: PrivacyFeature { .gpc }
+
+    case gpcApiMigration
+}
+
 public enum DaxEasterEggLogosSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .daxEasterEggLogos }
 

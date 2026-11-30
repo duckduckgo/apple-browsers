@@ -28,8 +28,14 @@ final class GPCTests: XCTestCase {
     override func setUp() {
         super.setUp()
 
-        let gpcFeature = PrivacyConfigurationData.PrivacyFeature(state: "enabled",
-                                                                 exceptions: [],
+        appConfig = Self.makeConfig()
+    }
+
+    private static func makeConfig(state: String = "enabled", exceptions: [String] = []) -> PrivacyConfiguration {
+        let gpcFeature = PrivacyConfigurationData.PrivacyFeature(state: state,
+                                                                 exceptions: exceptions.map {
+                                                                     PrivacyConfigurationData.ExceptionEntry(domain: $0, reason: nil)
+                                                                 },
                                                                  settings: [
                 "gpcHeaderEnabledSites": [
                     "washingtonpost.com",
@@ -41,10 +47,10 @@ final class GPCTests: XCTestCase {
                                                    unprotectedTemporary: [],
                                                    trackerAllowlist: [:])
         let localProtection = MockDomainsProtectionStore()
-        appConfig = AppPrivacyConfiguration(data: privacyData,
-                                            identifier: "",
-                                            localProtection: localProtection,
-                                            internalUserDecider: MockInternalUserDecider())
+        return AppPrivacyConfiguration(data: privacyData,
+                                       identifier: "",
+                                       localProtection: localProtection,
+                                       internalUserDecider: MockInternalUserDecider())
     }
 
     func testWhenGPCEnableDomainIsHttpThenISGPCEnabledTrue() {
@@ -75,6 +81,53 @@ final class GPCTests: XCTestCase {
     func testWhenGPCEnableDomainHasWrongSubdomainThenISGPCEnabledFalse() {
         let result = GPCRequestFactory().isGPCEnabled(url: URL(string: "http://glitch.me")!, config: appConfig)
         XCTAssertFalse(result)
+    }
+
+    // MARK: - shouldEnableGPCAPI
+
+    private let allowlistedURL = URL(string: "https://www.nytimes.com/section/world")!
+
+    func testWhenSiteIsAllowlistedAndGPCIsOnThenShouldEnableGPCAPIIsTrue() {
+        let result = GPCRequestFactory().shouldEnableGPCAPI(for: allowlistedURL, config: appConfig, gpcEnabled: true)
+        XCTAssertTrue(result)
+    }
+
+    func testWhenSiteIsNotAllowlistedThenShouldEnableGPCAPIIsFalse() {
+        let result = GPCRequestFactory().shouldEnableGPCAPI(for: URL(string: "https://example.com")!, config: appConfig, gpcEnabled: true)
+        XCTAssertFalse(result)
+    }
+
+    func testWhenGPCSettingIsOffThenShouldEnableGPCAPIIsFalse() {
+        let result = GPCRequestFactory().shouldEnableGPCAPI(for: allowlistedURL, config: appConfig, gpcEnabled: false)
+        XCTAssertFalse(result)
+    }
+
+    func testWhenGPCFeatureIsDisabledThenShouldEnableGPCAPIIsFalse() {
+        let config = Self.makeConfig(state: "disabled")
+        let result = GPCRequestFactory().shouldEnableGPCAPI(for: allowlistedURL, config: config, gpcEnabled: true)
+        XCTAssertFalse(result)
+    }
+
+    func testWhenDomainIsInGPCExceptionsThenShouldEnableGPCAPIIsFalse() {
+        let config = Self.makeConfig(exceptions: ["nytimes.com"])
+        let result = GPCRequestFactory().shouldEnableGPCAPI(for: allowlistedURL, config: config, gpcEnabled: true)
+        XCTAssertFalse(result)
+    }
+
+    func testShouldEnableGPCAPIMatchesWhetherRequestForGPCAddsHeader() {
+        let configs = [appConfig!, Self.makeConfig(state: "disabled"), Self.makeConfig(exceptions: ["nytimes.com"])]
+        let urls = [allowlistedURL, URL(string: "https://example.com")!]
+        for config in configs {
+            for url in urls {
+                for gpcEnabled in [true, false] {
+                    let request = GPCRequestFactory().requestForGPC(basedOn: URLRequest(url: url), config: config, gpcEnabled: gpcEnabled)
+                    let addsHeader = request?.value(forHTTPHeaderField: GPCRequestFactory.Constants.secGPCHeader) == "1"
+                    XCTAssertEqual(GPCRequestFactory().shouldEnableGPCAPI(for: url, config: config, gpcEnabled: gpcEnabled),
+                                   addsHeader,
+                                   "url: \(url), gpcEnabled: \(gpcEnabled)")
+                }
+            }
+        }
     }
 
 }

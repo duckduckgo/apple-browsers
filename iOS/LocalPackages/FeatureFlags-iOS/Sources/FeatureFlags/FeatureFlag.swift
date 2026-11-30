@@ -244,6 +244,9 @@ public enum FeatureFlag: String {
     /// Allows users to set an Easter egg logo as their permanent search icon
     case daxEasterEggPermanentLogo
 
+    /// https://app.asana.com/1/137249556945/task/1221002328635678
+    case gpcApiMigration
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866471806081
     case showAIChatAddressBarChoiceScreen
 
@@ -954,6 +957,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DaxEasterEggLogosSubfeature.featureEnabled))
         case .daxEasterEggPermanentLogo:
             Config(defaultValue: .enabled, source: .remoteReleasable(DaxEasterEggPermanentLogoSubfeature.featureEnabled))
+        case .gpcApiMigration:
+            Config(source: .remoteReleasable(GPCSubfeature.gpcApiMigration))
         case .showAIChatAddressBarChoiceScreen:
             Config(source: .remoteReleasable(AIChatSubfeature.showAIChatAddressBarChoiceScreen))
         case .newDeviceSyncPrompt:

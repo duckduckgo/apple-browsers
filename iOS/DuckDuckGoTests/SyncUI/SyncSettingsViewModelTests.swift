@@ -930,6 +930,28 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showRecoveryCodeEntryCallCount, 0)
     }
 
+    func testWhenSuccessIsShownWithoutTheConnectingSheetThenDelegateIsToldTheSuccessScreenAppeared() {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        sut.showSuccess(recoveryCode: "code", destination: .newlySyncing)
+
+        XCTAssertEqual(sut.connectingSheetPhase, .success(.newlySyncing))
+        XCTAssertEqual(delegate.shownSuccessScreens, [.newlySyncing])
+    }
+
+    func testWhenSuccessArrivesWhileConnectingThenDelegateIsToldOnlyOnceTheAnimationFinishes() {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+        sut.connectingSheetPhase = .connecting(isRecovery: true)
+
+        sut.showSuccess(recoveryCode: "code", destination: .recovery)
+        XCTAssertTrue(delegate.shownSuccessScreens.isEmpty)
+
+        sut.connectingAnimationDidFinish()
+        XCTAssertEqual(delegate.shownSuccessScreens, [.recovery])
+    }
+
     func testWhenRecoverSheetIsDismissedWithoutContinuingThenDelegateIsToldItClosed() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
@@ -1614,6 +1636,11 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
 
     func recoverSyncedDataSheetClosed() {
         recoverSyncedDataSheetClosedCallCount += 1
+    }
+
+    private(set) var shownSuccessScreens: [SyncSettingsViewModel.SuccessDestination] = []
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
+        shownSuccessScreens.append(destination)
     }
     func showSyncWithAnotherDevice() {
         showSyncWithAnotherDeviceCallCount += 1

@@ -197,7 +197,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 await self.refreshDevicesAfterSimplifiedSyncEnable()
 
                 optionsViewModel.showSuccess(recoveryCode: self.recoveryCode, destination: .newlySyncing)
-                syncSetupAttemptTracker.succeed(.recoveryCodeShown)
             } catch {
                 syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
                 optionsViewModel.connectingSheetPhase = nil
@@ -283,7 +282,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     @discardableResult
-    func switchAccounts(recoveryKey: SyncCode.RecoveryKey) async -> Bool {
+    func switchAccounts(recoveryKey: SyncCode.RecoveryKey, loginFailureFallback: SyncConnectionError = .failedToLogIn) async -> Bool {
         syncSetupAttemptTracker.recordAccountSwitch()
         defer {
             pixelFiring?.fire(Pixel.Event.syncUserSwitchedAccount)
@@ -298,7 +297,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         do {
             try await loginAndShowDeviceConnected(recoveryKey: recoveryKey)
         } catch {
-            syncSetupAttemptTracker.end(with: SyncConnectionError(loginError: error), underlyingError: error)
+            syncSetupAttemptTracker.end(with: SyncConnectionError(loginError: error, fallback: loginFailureFallback), underlyingError: error)
             pixelFiring?.fire(Pixel.Event.syncUserSwitchedLoginError)
             return false
         }
@@ -406,7 +405,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func recoverSyncedDataSheetClosed() {
-        syncSetupAttemptTracker.end(.userClosed)
+        endSyncSetupAttemptAsSetupSheetClosed()
     }
 
     func showRecoveryCodeEntry() {
@@ -470,7 +469,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptOptionTapped,
                               options: .parameters(parameters))
         case .anotherDevicePromptDismissed:
-            syncSetupAttemptTracker.end(.userClosed)
+            endSyncSetupAttemptAsSetupSheetClosed()
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptDismissed,
                               options: .parameters(uiVersionParameters))
         case .authenticationResult(let result, let source):
@@ -1089,6 +1088,7 @@ extension SyncSettingsViewController {
     }
 
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: syncSetupContextName,
                                       setupMode: SyncSetupWideEventData.SetupMode(continuation),
                                       existingAccount: isSyncEnabled,
@@ -1096,19 +1096,34 @@ extension SyncSettingsViewController {
                                       uiVersion: syncSetupUIVersion)
     }
 
-    func succeedSyncSetupAttempt(showing destination: SyncSettingsViewModel.SuccessDestination) {
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
         syncSetupAttemptTracker.succeed(destination == .newlySyncing ? .recoveryCodeShown : .successScreenShown)
     }
 
     fileprivate func endSyncSetupAttemptIfDeviceAuthDidNotPass(_ result: SyncSettingsViewModel.SetupAuthenticationResult) {
+        let outcome: SyncSetupWideEventData.Outcome
         switch result {
         case .succeeded:
+            syncSetupDeviceAuthFailure = nil
             return
         case .failed:
-            syncSetupAttemptTracker.end(.deviceAuthCancelled)
+            outcome = .deviceAuthCancelled
         case .unconfigured:
-            syncSetupAttemptTracker.end(.deviceAuthUnavailable)
+            outcome = .deviceAuthUnavailable
         }
+        if isSetupSheetOfferingRetry {
+            syncSetupDeviceAuthFailure = outcome
+        } else {
+            syncSetupAttemptTracker.end(outcome)
+        }
+    }
+
+    private var isSetupSheetOfferingRetry: Bool {
+        viewModel.connectingSheetPhase == .syncAnotherDevice(isConnecting: false) || viewModel.isRecoverSyncedDataSheetVisible
+    }
+
+    fileprivate func endSyncSetupAttemptAsSetupSheetClosed() {
+        syncSetupAttemptTracker.end(syncSetupDeviceAuthFailure ?? .userClosed)
     }
 
     fileprivate func recordSyncSetupCameraPermission() {

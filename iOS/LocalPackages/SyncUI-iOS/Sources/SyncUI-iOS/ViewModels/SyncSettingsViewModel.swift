@@ -33,6 +33,7 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func showRecoveringDataAutoRestore()
     func showRecoveryCodeEntry()
     func recoverSyncedDataSheetClosed()
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination)
     func showSyncWithAnotherDevice()
     func shareRecoveryPDF()
     func confirmAndDeleteAllData() async -> Bool
@@ -662,13 +663,18 @@ public class SyncSettingsViewModel: ObservableObject {
         case .connecting, .waitingForOtherDevice:
             connectingSheetPhase = .connecting(isRecovery: isRecovery, successDestination: destination)
         default:
-            connectingSheetPhase = .success(destination)
+            showSuccessScreen(destination)
         }
     }
 
     public func connectingAnimationDidFinish() {
         guard case .connecting(_, let successDestination?) = connectingSheetPhase else { return }
-        connectingSheetPhase = .success(successDestination)
+        showSuccessScreen(successDestination)
+    }
+
+    private func showSuccessScreen(_ destination: SuccessDestination) {
+        connectingSheetPhase = .success(destination)
+        delegate?.syncSetupSuccessScreenShown(destination)
     }
 
     public func doneFromConnectingSheet() {

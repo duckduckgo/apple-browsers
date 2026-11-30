@@ -190,6 +190,10 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
 
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
+        monitor.incrementCalls(function: #function.cleaningFunctionName())
+    }
+
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }

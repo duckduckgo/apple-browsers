@@ -140,14 +140,14 @@ enum SyncSetupFailureReason {
 
 public extension SyncConnectionError {
 
-    init(loginError: Error) {
+    init(loginError: Error, fallback: SyncConnectionError = .failedToLogIn) {
         switch loginError as? SyncError {
         case .unexpectedStatusCode(401):
             self = .invalidCredentials
         case .failedToWriteSecureStore:
             self = .localStorageFailed
         default:
-            self = .failedToLogIn
+            self = fallback
         }
     }
 

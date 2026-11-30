@@ -277,6 +277,48 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Failing device auth on a sheet that stays open keeps the attempt, and closing the sheet ends it with that reason",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (SyncSettingsViewModel.SetupAuthenticationResult.failed, "device_auth_cancelled"),
+            (.unconfigured, "device_auth_unavailable")
+          ])
+    func deviceAuthFailsOnChoiceSheet(result: SyncSettingsViewModel.SetupAuthenticationResult, expectedReason: String) throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        vc.syncSetupDeviceAuthWillAppear()
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(result, source: .thisDevice))
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Retrying device auth on the recover sheet and passing keeps the attempt going to the next step", .timeLimit(.minutes(1)))
+    func deviceAuthRetriedOnRecoverSheet() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+        vc.viewModel.isRecoverSyncedDataSheetVisible = true
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .recover))
+
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .recover))
+        vc.recoverSyncedDataSheetClosed()
+
+        let event = try sentEvent()
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,device_auth")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Passing device auth keeps the attempt open with device_auth in steps", .timeLimit(.minutes(1)))
     func deviceAuthSucceeds() throws {
         let vc = makeViewController(source: Constants.settingsPage)
@@ -466,6 +508,41 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         let event = try sentEvent()
         #expect(event.status == .success)
         #expect(event.parameters["feature.data.ext.last_step"] == expectedLastStep)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Success while the connecting animation runs ends the attempt only when the success screen appears", .timeLimit(.minutes(1)))
+    func successAfterConnectingAnimation() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+        vc.viewModel.connectingSheetPhase = .connecting(isRecovery: true)
+
+        vc.presentSuccessScreen(destination: .recovery)
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.viewModel.connectingAnimationDidFinish()
+
+        let event = try sentEvent()
+        #expect(event.status == .success)
+        #expect(event.parameters["feature.data.ext.last_step"] == "success_screen_shown")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed login after a pairing account switch ends as FAILURE transport_failure", .timeLimit(.minutes(1)))
+    func pairingAccountSwitchLoginFails() async throws {
+        ddgSyncing.account = makeAccount()
+        ddgSyncing.spyLogin = { _, _, _ in throw NSError(domain: "TestDomain", code: 5) }
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        await vc.controllerDidFindTwoAccountsDuringRecovery(SyncCode.RecoveryKey(userId: "other-user", primaryKey: Data()),
+                                                            setupRole: .receiver(.exchange, .qrCode),
+                                                            shouldPromptBeforeSwitchingAccounts: false)
+
+        let event = try sentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "transport_failure")
+        #expect(event.parameters["feature.data.ext.account_switch"] == "true")
     }
 
     @available(iOS 16, macOS 13, *)

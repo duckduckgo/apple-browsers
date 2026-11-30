@@ -91,6 +91,8 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         syncService.account != nil
     }
 
+    var syncSetupDeviceAuthFailure: SyncSetupWideEventData.Outcome?
+
     var canShowDeviceAuthPrompt: Bool {
         userAuthenticator.canAuthenticate()
     }
@@ -632,7 +634,6 @@ extension SyncSettingsViewController: ScanOrPasteCodeViewModelDelegate {
         enableAutoRestoreByDefaultIfNeeded()
         refreshAutoRestoreDecisionState()
         viewModel.showSuccess(recoveryCode: recoveryCode, destination: destination)
-        succeedSyncSetupAttempt(showing: destination)
     }
 
     func captureStartingSyncAccount() {
@@ -786,7 +787,8 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
             promptToSwitchAccounts(recoveryKey: recoveryKey)
             return false
         } else {
-            return await switchAccounts(recoveryKey: recoveryKey)
+            return await switchAccounts(recoveryKey: recoveryKey,
+                                        loginFailureFallback: shouldPromptBeforeSwitchingAccounts ? .failedToLogIn : .transportFailure)
         }
     }
     

@@ -47,6 +47,22 @@ final class NativeWireGuardPolicyTests: XCTestCase {
         XCTAssertFalse(NativeWireGuardAdapter.permits(packet, source: true, ranges: [ipv4]))
     }
 
+    func testAddressMatchingUsesTheStartOfThePacketSlice() throws {
+        let ipv4 = try XCTUnwrap(IPAddressRange(from: "192.0.2.1/32"))
+        let ipv6 = try XCTUnwrap(IPAddressRange(from: "2001:db8::1/128"))
+        for (version, headerLength, range) in [(UInt8(0x45), 20, ipv4), (0x60, 40, ipv6)] {
+            var frame = Data(repeating: 0, count: 7 + headerLength)
+            frame[7] = version
+            let destination = range.address.rawValue
+            frame.replaceSubrange((frame.count - destination.count)..<frame.count, with: destination)
+            let packet = frame.dropFirst(7)
+
+            XCTAssertTrue(NativeWireGuardAdapter.permits(packet, source: false, ranges: [range]))
+            XCTAssertFalse(NativeWireGuardAdapter.permits(packet, source: true, ranges: [range]))
+            XCTAssertFalse(NativeWireGuardAdapter.permits(packet.dropLast(), source: false, ranges: [range]))
+        }
+    }
+
     func testMissingPolicyAndTruncatedPacketsAreRejected() throws {
         let range = try XCTUnwrap(IPAddressRange(from: "0.0.0.0/0"))
         let packet = Data([0x45]) + Data(repeating: 0, count: 19)

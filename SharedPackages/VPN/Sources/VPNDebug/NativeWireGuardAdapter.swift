@@ -941,7 +941,8 @@ public final class NativeWireGuardAdapter: WireGuardAdapterProtocol {
         initiateHandshake()
     }
 
-    private func send(_ datagram: Data, containsPacket: Bool = false, isKeepalive: Bool = false) -> Bool {
+    /// Called on the adapter queue.
+    func send(_ datagram: Data, containsPacket: Bool = false, isKeepalive: Bool = false) -> Bool {
         guard transportReady, let transport, inFlightSends < Self.maximumInFlightSends,
               !containsPacket || inFlightPacketSends < Self.maximumInFlightSends - 1 else { return false }
         let generation = self.generation
@@ -949,17 +950,20 @@ public final class NativeWireGuardAdapter: WireGuardAdapterProtocol {
         inFlightSends += 1
         if containsPacket { inFlightPacketSends += 1 }
         if isKeepalive { keepaliveInFlight = true }
+        let messageType = datagram.first
+        let byteCount = datagram.count
         transport.send(datagram) { [weak self] error in
             guard let self else { return }
             self.queue.async {
                 guard self.generation == generation, self.transportGeneration == transportGeneration else { return }
-                self.completedSend(datagram, containsPacket: containsPacket, isKeepalive: isKeepalive, error: error)
+                self.completedSend(messageType: messageType, byteCount: byteCount, containsPacket: containsPacket,
+                                   isKeepalive: isKeepalive, error: error)
             }
         }
         return true
     }
 
-    private func completedSend(_ datagram: Data, containsPacket: Bool, isKeepalive: Bool, error: NWError?) {
+    private func completedSend(messageType: UInt8?, byteCount: Int, containsPacket: Bool, isKeepalive: Bool, error: NWError?) {
         defer { requestTimerUpdate() }
         inFlightSends -= 1
         if containsPacket { inFlightPacketSends -= 1 }
@@ -968,13 +972,13 @@ public final class NativeWireGuardAdapter: WireGuardAdapterProtocol {
             transportFailed(error)
             return
         }
-        if datagram.first == 1 || datagram.first == 2 {
+        if messageType == 1 || messageType == 2 {
             // Handshake traffic also refreshes the persistent-keepalive deadline.
             lastActivity = monotonicTime()
             passiveKeepalive = nil
         }
-        if datagram.first == 4 {
-            sentBytes &+= UInt64(datagram.count)
+        if messageType == 4 {
+            sentBytes &+= UInt64(byteCount)
             lastActivity = monotonicTime()
             passiveKeepalive = nil
             if containsPacket, unansweredPacketDeadline == nil {
@@ -1251,22 +1255,22 @@ public final class NativeWireGuardAdapter: WireGuardAdapterProtocol {
     }
 
     static func permits(_ packet: Data, source: Bool, ranges: [IPAddressRange]) -> Bool {
-        let bytes = [UInt8](packet)
-        guard let version = bytes.first.map({ $0 >> 4 }) else { return false }
+        guard let firstByte = packet.first else { return false }
         let offset: Int
         let length: Int
-        switch version {
+        switch firstByte >> 4 {
         case 4: offset = source ? 12 : 16; length = 4
         case 6: offset = source ? 8 : 24; length = 16
         default: return false
         }
-        guard bytes.count >= offset + length else { return false }
+        guard packet.count >= offset + length else { return false }
+        let addressStart = packet.startIndex + offset
         return ranges.contains { range in
-            let network = [UInt8](range.address.rawValue)
+            let network = range.address.rawValue
             guard network.count == length, Int(range.networkPrefixLength) <= length * 8 else { return false }
             for bit in 0..<Int(range.networkPrefixLength) {
                 let mask = UInt8(0x80) >> (bit % 8)
-                if bytes[offset + bit / 8] & mask != network[bit / 8] & mask { return false }
+                if packet[addressStart + bit / 8] & mask != network[network.startIndex + bit / 8] & mask { return false }
             }
             return true
         }

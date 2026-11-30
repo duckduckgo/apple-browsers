@@ -1665,6 +1665,39 @@ final class NativeWireGuardAdapterTests: XCTestCase {
         XCTAssertEqual(harness.queuedPacketBytes, 0)
     }
 
+    func testPendingSendReleasesDatagramStorageAndCountsBytesOnCompletion() async throws {
+        let harness = try Harness()
+        harness.start(self)
+        let transport = try XCTUnwrap(harness.transports.transports.first)
+        transport.deliver(Harness.response)
+        harness.drain()
+        let before = try await harness.adapter.getBytesTransmitted()
+        let released = expectation(description: "Datagram storage released while completion is pending")
+        let byteCount = 1_024
+
+        harness.adapter.queue.sync {
+            transport.automaticallyCompleteSends = false
+            let bytes = UnsafeMutableRawPointer.allocate(byteCount: byteCount, alignment: 1)
+            bytes.initializeMemory(as: UInt8.self, repeating: 0, count: byteCount)
+            bytes.storeBytes(of: UInt8(4), as: UInt8.self)
+            let datagram = Data(bytesNoCopy: bytes, count: byteCount, deallocator: .custom { pointer, _ in
+                pointer.deallocate()
+                released.fulfill()
+            })
+            XCTAssertTrue(harness.adapter.send(datagram, containsPacket: true))
+            transport.sent.removeAll()
+            XCTAssertEqual(transport.pendingSends.count, 1)
+        }
+        await fulfillment(of: [released], timeout: 2)
+        let pending = try await harness.adapter.getBytesTransmitted()
+        XCTAssertEqual(pending.tx, before.tx)
+
+        transport.completeSends()
+        harness.drain()
+        let completed = try await harness.adapter.getBytesTransmitted()
+        XCTAssertEqual(completed.tx, before.tx + UInt64(byteCount))
+    }
+
     func testHandshakeTimestampAndCountersReflectAuthenticatedTraffic() async throws {
         let harness = try Harness()
         harness.start(self)

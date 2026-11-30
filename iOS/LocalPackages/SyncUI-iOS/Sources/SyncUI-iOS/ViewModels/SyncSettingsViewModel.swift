@@ -42,6 +42,7 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func removeDevice(_ device: SyncSettingsViewModel.Device)
     func updateDeviceName(_ name: String)
     func refreshDevices(clearDevices: Bool)
+    func dismissPendingLoginEventsOnActivityOpen()
     func dismissPendingLoginEvents(withIDs ids: Set<String>)
     func updateOptions()
     func launchBookmarksViewController()
@@ -317,7 +318,7 @@ public class SyncSettingsViewModel: ObservableObject {
 
     func deviceActivityDidOpen() {
         // Opening dismisses the card; the review timer separately marks activity as reviewed.
-        dismissPendingLoginEvents(withIDs: Set(pendingLoginEvents.map(\.id)))
+        delegate?.dismissPendingLoginEventsOnActivityOpen()
     }
 
     func dismissPendingLoginEvents(withIDs ids: Set<String>) {

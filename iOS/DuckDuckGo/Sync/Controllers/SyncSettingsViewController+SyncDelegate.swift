@@ -31,14 +31,6 @@ import PrivacyConfig
 
 extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
-    func dismissPendingLoginEvents(withIDs ids: Set<String>) {
-        do {
-            try syncService.dismissPendingLoginEvents(withIDs: ids)
-        } catch {
-            Logger.sync.error("Failed to dismiss pending Sync logins: \(String(reflecting: error), privacy: .private)")
-        }
-    }
-
     var syncBookmarksPausedTitle: String? {
         UserText.syncLimitExceededTitle
     }
@@ -188,6 +180,24 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 await handleError(SyncErrorMessage.unableToUpdateDeviceName, error: error, event: .syncUpdateDeviceError)
             }
             syncService.scheduler.resumeSyncQueue()
+        }
+    }
+
+    func dismissPendingLoginEventsOnActivityOpen() {
+        do {
+            // The notification can open Device Activity before the UI receives its first pending-login update.
+            let ids = Set(try syncService.pendingLoginEvents().map(\.id))
+            if !ids.isEmpty { dismissPendingLoginEvents(withIDs: ids) }
+        } catch {
+            Logger.sync.error("Failed to read pending Sync logins: \(String(reflecting: error), privacy: .private)")
+        }
+    }
+
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {
+        do {
+            try syncService.dismissPendingLoginEvents(withIDs: ids)
+        } catch {
+            Logger.sync.error("Failed to dismiss pending Sync logins: \(String(reflecting: error), privacy: .private)")
         }
     }
 

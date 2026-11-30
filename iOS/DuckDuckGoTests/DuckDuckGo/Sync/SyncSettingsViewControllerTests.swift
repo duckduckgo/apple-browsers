@@ -258,6 +258,21 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testNotificationOpensActivityBeforePendingLoginPublisherDelivers() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        ddgSyncing.pendingLoginEventsStub = [.init(id: "first", occurredAt: Date(), deviceName: "Phone")]
+        vc = makeNotificationDestinationController()
+        vc.showDeviceActivity()
+        XCTAssertTrue(vc.viewModel.pendingLoginEvents.isEmpty)
+        vc.viewModel.deviceActivityDidOpen()
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [["first"]])
+        XCTAssertTrue(ddgSyncing.pendingLoginEventsStub.isEmpty)
+
+        await setPendingLoginEvents([.init(id: "later", occurredAt: Date(), deviceName: "Later phone")])
+        XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
+    }
+
+    @MainActor
     func testReviewActivityNavigatesFromTheVisibleCard() async throws {
         try await assertOpeningDeviceActivityDismissesCard(fromNotification: false)
     }

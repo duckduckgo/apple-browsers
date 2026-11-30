@@ -66,6 +66,9 @@
          location = "group:ScreenTimeDataCleaner">
       </FileRef>
       <FileRef
+         location = "group:SecureStorage">
+      </FileRef>
+      <FileRef
          location = "group:SERPInstallOrigin">
       </FileRef>
       <FileRef
@@ -76,6 +79,9 @@
       </FileRef>
       <FileRef
          location = "group:UITestingSupport">
+      </FileRef>
+      <FileRef
+         location = "group:UserScript">
       </FileRef>
       <FileRef
          location = "group:UIComponents">

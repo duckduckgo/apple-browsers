@@ -39,7 +39,6 @@ final class BrowserToolPermissionPromptPresenter {
         enum Kind {
             case toolPrompt(ToolPrompt)
             case translateOffer(languageCode: String, choice: TranslateOfferChoice)
-            /// After a tab's first offer, its later pages get only the icon, which translates on click (R2, R3).
             case translateIcon(languageCode: String)
 
             var isTranslatePopover: Bool {
@@ -105,7 +104,6 @@ final class BrowserToolPermissionPromptPresenter {
     private var shown: [ObjectIdentifier: Shown] = [:]
     private var uses: [String: Use] = [:]
     private var collectionChanges: [ObjectIdentifier: AnyCancellable] = [:]
-    /// Tabs whose offer opened or was answered; their later pages get the icon instead (R2).
     private var translateOfferedTabIDs: Set<TabIdentifier> = []
     /// Tabs whose current page lost its offer to another prompt; the next page may offer again.
     private var translateOfferSuppressedTabIDs: Set<TabIdentifier> = []
@@ -300,9 +298,13 @@ final class BrowserToolPermissionPromptPresenter {
     }
 
     private func translate(_ request: Request) {
-        // The owner tab is the selected one while its offer shows.
-        let translator = request.collection.flatMap(windowController(for:))?.mainViewController.aiChatTranslator
-        Task { await translator?.translateCurrentPage() }
+        let collection = request.collection
+        let translator = collection.flatMap(windowController(for:))?.mainViewController.aiChatTranslator
+        Task {
+            // The translator reads the selected tab, which a tool prompt can change before this runs.
+            guard collection?.selectedTabViewModel?.tab.uuid == request.ownerTabID else { return }
+            await translator?.translateCurrentPage()
+        }
     }
 
     private var isRefreshing = false

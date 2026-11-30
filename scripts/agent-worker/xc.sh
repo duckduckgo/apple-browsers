@@ -31,7 +31,8 @@ inside() {
   [[ -z ${XC_CHECKOUT:-} || -n $ok ]] || { echo "run xc mv and rm from the checkout or a worktree"; exit 2; }
   abs=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1")
   [[ $abs == "$root"/* ]] || { echo "$1 is outside the checkout"; exit 2; }
-  case ${abs#"$root"/} in
+  # Lowercased, since macOS disks ignore case and .GIT/config is .git/config there
+  case $(printf '%s' "${abs#"$root"/}" | tr '[:upper:]' '[:lower:]') in
     .git | .git/* | .claude | .claude/* | .agents | .agents/*) echo "$1 is in .git, .claude or .agents, which xc can't change"; exit 2 ;;
   esac
   echo "$abs"

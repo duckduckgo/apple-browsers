@@ -1571,6 +1571,24 @@ class ProveAgainstBaseTests(unittest.TestCase):
         self.assertEqual((code, out["code"]), (2, "BUILD_NOT_CURRENT"))
         base.assert_not_called()
 
+    def test_a_base_with_other_packages_is_refused_when_packages_are_pre_resolved(self):
+        differs = subprocess.CompletedProcess([], 1)
+        real_run = compare.run
+        with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \
+                mock.patch.object(env, "PACKAGES", "/resolved/packages"), \
+                mock.patch.object(compare, "run", side_effect=lambda cmd, **kw: differs if "diff" in cmd else real_run(cmd, **kw)), \
+                mock.patch.object(compare, "_prove_base") as base:
+            code, out = compare.prove_against_base(self.proof(), "HEAD", evidence_dir=tempfile.mkdtemp(dir=TMP))
+        self.assertEqual((code, out["code"]), (2, "BASE_PACKAGES_DIFFER"))
+        base.assert_not_called()
+
+    def test_a_base_with_the_same_packages_goes_ahead_when_packages_are_pre_resolved(self):
+        with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \
+                mock.patch.object(env, "PACKAGES", "/resolved/packages"), \
+                mock.patch.object(compare, "_prove_base", return_value=(None, "stop here")) as base:
+            compare.prove_against_base(self.proof(), "HEAD", evidence_dir=tempfile.mkdtemp(dir=TMP))
+        base.assert_called_once()
+
     def test_a_ref_that_is_not_a_commit_is_refused(self):
         with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \
                 mock.patch.object(compare, "_prove_base") as base:

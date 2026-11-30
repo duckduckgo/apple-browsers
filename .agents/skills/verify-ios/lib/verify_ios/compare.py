@@ -101,6 +101,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     if resolved.returncode:
         return 2, dict(proof=path, ok=False, code="BAD_BASE", message=f"--base {ref!r} is not a commit")
     sha = resolved.stdout.strip()
+    # The base build uses VERIFY_IOS_PACKAGES with resolution off, and that dir only has this checkout's versions
+    if env.PACKAGES and run(["git", "-C", ROOT, "diff", "--quiet", sha, "--", env.RESOLVED]).returncode:
+        return 2, dict(proof=path, ok=False, code="BASE_PACKAGES_DIFFER",
+                       message=f"--base {ref!r} pins different Swift packages than this checkout, and VERIFY_IOS_PACKAGES "
+                               "only has this checkout's: compare against a base with the same Package.resolved")
     attempt = harness._new_attempt(f"{os.path.splitext(os.path.basename(path))[0]}-vs-base",
                                    harness.evidence_root(decision_log, evidence_dir))
     proof = shutil.copy2(path, f"{attempt}/proof.py")

@@ -401,7 +401,7 @@ final class BrowserToolPermissionPromptPresenter {
         case .translateIcon(let languageCode):
             shown[key] = Shown(requestID: request.id, popover: nil, tabBar: tabBar, keyMonitor: nil)
             translatePages.recordOffered(languageCode: languageCode)
-            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translate, title: UserText.aiChatTranslate) { [weak self] in
+            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translateAi, title: UserText.aiChatTranslate) { [weak self] in
                 self?.translateWithIcon(for: tabID)
             }
             return

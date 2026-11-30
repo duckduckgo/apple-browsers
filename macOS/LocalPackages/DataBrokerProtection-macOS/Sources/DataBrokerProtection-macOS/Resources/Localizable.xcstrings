@@ -248,7 +248,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't finish"
+            "value": "Stopped"
           }
         }
       }
@@ -260,13 +260,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn't finish your request to %@."
+            "value": "We couldn't finish removing you from %@. Nothing was submitted."
           }
         }
       }
     },
     "pir.assisted.failed.title": {
-      "comment": "Heading of the card shown when an assisted removal stops on an error.",
+      "comment": "Panel title after an assisted removal stopped on an error.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -278,13 +278,13 @@
       }
     },
     "pir.assisted.failed.instruction": {
-      "comment": "Explains an assisted removal error and how to recover from it.",
+      "comment": "Explains what Try Again does after an assisted removal stopped on an error.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The page didn't respond as expected. Try again to start the request from the beginning."
+            "value": "This starts the request again from the beginning. Your other removals aren't affected."
           }
         }
       }
@@ -309,6 +309,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Failed"
+          }
+        }
+      }
+    },
+    "pir.assisted.failed.card-title": {
+      "comment": "Heading of the card shown when an assisted removal stops on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please try again"
+          }
+        }
+      }
+    },
+    "pir.assisted.close": {
+      "comment": "Closes the removal window after an assisted removal stopped on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
           }
         }
       }

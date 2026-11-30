@@ -125,28 +125,36 @@ enum AssistedOptOutText {
                                                  value: "Keep Going",
                                                  comment: "Dismisses the stop confirmation and continues the removal.")
 
-    static let couldNotFinish = NSLocalizedString("pir.assisted.status.failed", bundle: .module,
-                                                 value: "Couldn't finish",
+    static let stopped = NSLocalizedString("pir.assisted.status.failed", bundle: .module,
+                                                 value: "Stopped",
                                                  comment: "Status after an assisted removal stopped on an error.")
 
     static func failedSubtitle(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.failed.subtitle", bundle: .module,
-                                      value: "We couldn't finish your request to %@.",
+                                      value: "We couldn't finish removing you from %@. Nothing was submitted.",
                                       comment: "Panel detail after an assisted removal stopped on an error. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
 
     static let somethingWentWrong = NSLocalizedString("pir.assisted.failed.title", bundle: .module,
                                                  value: "Something went wrong",
+                                                 comment: "Panel title after an assisted removal stopped on an error.")
+
+    static let pleaseTryAgain = NSLocalizedString("pir.assisted.failed.card-title", bundle: .module,
+                                                 value: "Please try again",
                                                  comment: "Heading of the card shown when an assisted removal stops on an error.")
 
     static let failedInstruction = NSLocalizedString("pir.assisted.failed.instruction", bundle: .module,
-                                                 value: "The page didn't respond as expected. Try again to start the request from the beginning.",
-                                                 comment: "Explains an assisted removal error and how to recover from it.")
+                                                 value: "This starts the request again from the beginning. Your other removals aren't affected.",
+                                                 comment: "Explains what Try Again does after an assisted removal stopped on an error.")
 
     static let tryAgain = NSLocalizedString("pir.assisted.try-again", bundle: .module,
                                                  value: "Try Again",
                                                  comment: "Restarts an assisted removal that stopped on an error.")
+
+    static let close = NSLocalizedString("pir.assisted.close", bundle: .module,
+                                                 value: "Close",
+                                                 comment: "Closes the removal window after an assisted removal stopped on an error.")
 
     static let failedStep = NSLocalizedString("pir.assisted.step.failed", bundle: .module,
                                                  value: "Failed",

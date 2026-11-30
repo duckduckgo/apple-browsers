@@ -41,6 +41,9 @@ extension SubscriptionEnvironment {
 extension DefaultSubscriptionManager {
 
     static public func getSavedOrDefaultEnvironment(userDefaults: UserDefaults) -> SubscriptionEnvironment {
+        if StandardApplicationBuildType().isReviewBuild {
+            return SubscriptionEnvironment.default
+        }
         if let savedEnvironment = loadEnvironmentFrom(userDefaults: userDefaults) {
             return savedEnvironment
         }

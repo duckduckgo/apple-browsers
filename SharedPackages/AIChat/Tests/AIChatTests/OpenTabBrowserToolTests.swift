@@ -27,7 +27,7 @@ struct OpenTabBrowserToolTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func opensTheApprovedAddressAndPromptsAgainForTheNextCall() async throws {
-        let kyoto = "http://kyoto.example/wiki/Kyoto?test=manual#History"
+        let kyoto = "http://Kyoto.Example./wiki/Kyoto?test=manual#History"
         let osaka = "https://osaka.example/wiki/Osaka"
         var openedAddresses: [String] = []
         let tool = OpenTabBrowserTool { url, _ in
@@ -86,7 +86,10 @@ struct OpenTabBrowserToolTests {
         #expect(tool.permissionTarget(arguments: ["url": .string(longestAddress)], context: context) == longestAddress)
         let inputs: [JSONValue] = [
             [:], ["url": 1], ["url": "https:///wiki/Kyoto"],
-            ["url": "https://duckduckgo.com/?ia=chat"], ["url": .string(longestAddress + "a")]
+            ["url": .string(longestAddress + "a")],
+            ["url": "https://reader@kyoto.example/"], ["url": "http://reader:sample@kyoto.example/"],
+            ["url": "https://DUCK.AI/"], ["url": "https://duck.ai./"],
+            ["url": "https://duckduckgo.com/?ia=chat"], ["url": "https://DUCKDUCKGO.COM./?ia=chat"]
         ]
 
         for input in inputs {

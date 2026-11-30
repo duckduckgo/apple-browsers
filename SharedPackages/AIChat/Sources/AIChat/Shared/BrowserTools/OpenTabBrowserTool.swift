@@ -58,7 +58,18 @@ public final class OpenTabBrowserTool: BrowserTool {
               let url = URL(string: string),
               let scheme = url.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
-              url.host?.isEmpty == false, !url.isDuckAIURL else { return nil }
-        return url
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.user == nil, components.password == nil,
+              let host = components.host, !host.isEmpty else { return nil }
+
+        let lowercaseHost = host.lowercased()
+        let normalizedHost = lowercaseHost.hasSuffix(".") ? String(lowercaseHost.dropLast()) : lowercaseHost
+        var urlForValidation = url
+        if normalizedHost != host {
+            components.host = normalizedHost
+            guard let normalizedURL = components.url else { return nil }
+            urlForValidation = normalizedURL
+        }
+        return urlForValidation.isDuckAIURL ? nil : url
     }
 }

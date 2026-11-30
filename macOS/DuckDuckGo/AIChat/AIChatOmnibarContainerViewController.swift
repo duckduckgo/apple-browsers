@@ -2554,7 +2554,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 return omnibarController.selectedModelSupportsImageUpload || omnibarController.isImageGenerationMode
             case .file:
                 return omnibarController.selectedModelSupportsFileUpload
-            case .tab:
+            case .tab, .pastedText:
                 // Tab attachments are page content, not model-typed payloads — always renderable.
                 return true
             }

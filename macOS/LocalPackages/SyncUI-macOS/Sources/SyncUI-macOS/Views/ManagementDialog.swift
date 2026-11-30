@@ -19,7 +19,6 @@
 import SwiftUI
 
 public enum ManagementDialogKind: Equatable {
-    case deleteAccount(_ devices: [SyncDevice])
     case turnOffSync
     case turnOffSyncOptions(thisDevice: SyncDevice, devices: [SyncDevice], deletesServerDataByDefault: Bool)
     case deviceDetails(_ device: SyncDevice)
@@ -92,8 +91,6 @@ public struct ManagementDialog: View {
                 DeviceDetailsView(device: device)
             case .removeDevice(let device):
                 RemoveDeviceView(device: device)
-            case .deleteAccount(let devices):
-                DeleteAccountView(devices: devices)
             case .syncWithAnotherDevice(let codeForDisplayOrPasting, let stringForQRCode):
                 SyncWithAnotherDeviceView(codeForDisplayOrPasting: codeForDisplayOrPasting, stringForQRCode: stringForQRCode)
             case .prepareToSync:

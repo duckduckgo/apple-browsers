@@ -87,7 +87,15 @@ extension DefaultExcludedDomainsViewModel: ExcludedDomainsViewModel {
             await tunnelController.stop()
 
             // `stop()` returns before the tunnel is down, and starting while still connected stops the VPN instead
-            _ = await connectionStatusObserver.publisher.values.first { $0 == .disconnected }
+            let disconnected = connectionStatusObserver.publisher
+                .first { $0 == .disconnected }
+                .timeout(.seconds(10), scheduler: DispatchQueue.main)
+
+            // If `stop()` failed, an unbounded wait would restart the VPN on the user's next manual disconnect
+            guard await disconnected.values.first(where: { _ in true }) != nil else {
+                return
+            }
+
             await tunnelController.start()
         }
     }

@@ -1166,11 +1166,16 @@ class MainViewController: UIViewController {
     }
 
     /// Keeps the chat count current so the Fire sheet can say chats are kept without waiting on storage.
+    /// shortcut: read at launch, so turning the notice flag on mid-session takes effect after a relaunch.
     private func subscribeToDuckAIChatCount() {
-        guard featureFlagger.isFeatureOn(.aiChatNativeStorage),
+        guard featureFlagger.isFeatureOn(.fireSheetChatsNotDeletedNotice),
+              featureFlagger.isFeatureOn(.aiChatNativeStorage),
               let observer = duckAiNativeStorageHandler as? DuckAiNativeChatsObserving else { return }
-        duckAIChatCountCancellable = observer.chatCountPublisher()
+        // Subscribed off the main thread: creating the publisher waits for the chats database to open.
+        duckAIChatCountCancellable = Deferred { observer.chatCountPublisher() }
+            .subscribe(on: DispatchQueue.global(qos: .utility))
             .replaceError(with: 0)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.duckAIChatCount = $0 }
     }
 

@@ -178,6 +178,7 @@ class TabViewController: UIViewController {
     var webViewTopAnchorConstraint: NSLayoutConstraint?
     var webViewBottomAnchorConstraint: NSLayoutConstraint?
     private var webViewLayoutConstraints: [NSLayoutConstraint] = []
+    private var isWebViewLentForPreview = false
     private var fullscreenStateObserver: NSKeyValueObservation?
     private var webViewBackgroundsBeforeFullscreen: (webView: UIColor?, scrollView: UIColor?)?
     var daxContextualOnboardingController: UIViewController? {
@@ -1181,6 +1182,7 @@ class TabViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        returnWebViewLentForPreview()
         setSitePermissionsGeolocationActive(true)
         installDuckAISwipeNewChatIfNeeded()
         
@@ -3646,6 +3648,37 @@ extension TabViewController: WKNavigationDelegate {
                 completion(image)
             }
         }
+    }
+
+    /// Captures a preview of a tab that isn't on screen. WebKit draws a web view only while it's in a window, so the
+    /// web view alone sits at the back of `host` until the snapshot is taken. Moving this controller's view instead
+    /// would make UIKit send it appearance calls, and `viewDidAppear` would mark the tab as viewed.
+    func preparePreviewOffScreen(in host: UIView, completion: @escaping (UIImage?) -> Void) {
+        guard isViewLoaded, let webView, webView.window == nil, webView.superview === webViewContainer else {
+            completion(nil)
+            return
+        }
+
+        isWebViewLentForPreview = true
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        // Clear of the safe area, or WebKit pads the page under the status bar and the preview starts blank.
+        webView.frame = host.bounds.inset(by: host.safeAreaInsets)
+        webView.accessibilityElementsHidden = true
+        host.insertSubview(webView, at: 0)
+
+        preparePreview { [weak self] image in
+            self?.returnWebViewLentForPreview()
+            completion(image)
+        }
+    }
+
+    /// Also runs when the tab appears before its preview is taken, so it never shows without its web view.
+    private func returnWebViewLentForPreview() {
+        guard isWebViewLentForPreview else { return }
+        isWebViewLentForPreview = false
+        webView.accessibilityElementsHidden = false
+        webViewContainer.addSubview(webView)
+        pinWebViewToContainer()
     }
 
     func preparePreviewForTabTransition(completion: @escaping (UIImage?) -> Void) {

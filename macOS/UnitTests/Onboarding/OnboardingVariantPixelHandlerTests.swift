@@ -22,7 +22,6 @@ import Testing
 
 @testable import DuckDuckGo_Privacy_Browser
 
-@available(iOS 16, macOS 13, *)
 @Suite("Onboarding variant pixel handler")
 struct OnboardingVariantPixelHandlerTests {
 
@@ -33,6 +32,7 @@ struct OnboardingVariantPixelHandlerTests {
         handler = OnboardingVariantPixelHandler(handler: recorder, settings: InMemoryKeyValueStore().keyedStoring())
     }
 
+    @available(iOS 16, macOS 13, *)
     @Test("Pixels before the search or chat choice carry no variant", .timeLimit(.minutes(1)))
     func pixelsBeforeChoiceCarryNoVariant() {
         handler.fire(.searchExperience(.shown))
@@ -41,6 +41,7 @@ struct OnboardingVariantPixelHandlerTests {
         #expect(recorder.searchExperienceVariants == [nil, nil])
     }
 
+    @available(iOS 16, macOS 13, *)
     @Test("Pixels after the choice carry it, but not the choice's own click",
           .timeLimit(.minutes(1)),
           arguments: [
@@ -57,6 +58,7 @@ struct OnboardingVariantPixelHandlerTests {
         #expect(recorder.searchExperienceVariants == [nil, variant])
     }
 
+    @available(iOS 16, macOS 13, *)
     @Test("The first choice is kept", .timeLimit(.minutes(1)))
     func firstChoiceIsKept() {
         handler.fire(.searchChatToggle(.clicked(.customChat)))
@@ -66,6 +68,7 @@ struct OnboardingVariantPixelHandlerTests {
         #expect(recorder.searchExperienceVariants.last == .duckAIChat)
     }
 
+    @available(iOS 16, macOS 13, *)
     @Test("The choice outlives the handler that recorded it", .timeLimit(.minutes(1)))
     func choiceIsStored() {
         let settings: any KeyedStoring<OnboardingPixelSettings> = InMemoryKeyValueStore().keyedStoring()

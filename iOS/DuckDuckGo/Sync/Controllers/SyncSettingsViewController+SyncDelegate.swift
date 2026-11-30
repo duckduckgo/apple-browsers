@@ -931,7 +931,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func syncCodeSheetDismissed() {
-        syncSetupAttemptTracker.recordStep(.codeEntry)
+        syncSetupAttemptTracker.closeCodeScreen()
     }
 
     func scanQRCodeScreenShown() {

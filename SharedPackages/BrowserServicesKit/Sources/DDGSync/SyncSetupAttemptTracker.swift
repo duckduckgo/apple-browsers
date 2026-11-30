@@ -143,6 +143,11 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
+    public func closeCodeScreen() {
+        guard attempt?.steps.last == .codeScreen else { return }
+        recordStep(.codeEntry)
+    }
+
     public func recordAccountSwitch() {
         update { $0.accountSwitch = true }
     }

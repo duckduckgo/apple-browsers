@@ -268,6 +268,22 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Closing the code screen returns to code_entry only while the code screen is the current step", .timeLimit(.minutes(1)))
+    func closingCodeScreen() {
+        start()
+        tracker.recordStep(.codeEntry)
+        tracker.recordStep(.codeScreen)
+        tracker.closeCodeScreen()
+        tracker.recordStep(.codeScreen)
+        tracker.recordStep(.preparingSync)
+        tracker.closeCodeScreen()
+        tracker.succeed(.successScreenShown)
+
+        #expect(sent.first?.parameters["feature.data.ext.steps"]
+                == "started,code_entry,code_screen,code_entry,code_screen,preparing_sync,success_screen_shown")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("account_switch is false unless the attempt went through the account switch", .timeLimit(.minutes(1)), arguments: [false, true])
     func accountSwitch(didSwitch: Bool) {
         start()

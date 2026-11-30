@@ -20,20 +20,20 @@
       ]
     },
     {
-      "why": "Read-only git with -C <path>, which auto often uses. The * also matches options before the subcommand, so the deny list blocks the options and subcommands that run commands or change config",
+      "why": "Read-only git with -C on the checkout, which auto often uses. The path is exact and the subcommand follows it, since a wildcard there would also match other subcommands and options, and other repos whose config the agent could write",
       "rules": [
-        "Bash(git -C * log *)",
-        "Bash(git -C * show *)",
-        "Bash(git -C * blame *)",
-        "Bash(git -C * diff *)",
-        "Bash(git -C * status *)",
-        "Bash(git -C * grep *)",
-        "Bash(git -C * ls-files *)",
-        "Bash(git -C * rev-parse *)",
-        "Bash(git -C * merge-base *)",
-        "Bash(git -C * rev-list *)",
-        "Bash(git -C * for-each-ref *)",
-        "Bash(git -C * show-ref *)"
+        "Bash(git -C $CHECKOUT log:*)",
+        "Bash(git -C $CHECKOUT show:*)",
+        "Bash(git -C $CHECKOUT blame:*)",
+        "Bash(git -C $CHECKOUT diff:*)",
+        "Bash(git -C $CHECKOUT status:*)",
+        "Bash(git -C $CHECKOUT grep:*)",
+        "Bash(git -C $CHECKOUT ls-files:*)",
+        "Bash(git -C $CHECKOUT rev-parse:*)",
+        "Bash(git -C $CHECKOUT merge-base:*)",
+        "Bash(git -C $CHECKOUT rev-list:*)",
+        "Bash(git -C $CHECKOUT for-each-ref:*)",
+        "Bash(git -C $CHECKOUT show-ref:*)"
       ]
     },
     {
@@ -47,11 +47,11 @@
         "Write(/$SCRATCH/**)",
         "Edit(~/.auto/**)",
         "Write(~/.auto/**)",
-        "Bash(git worktree add $WORKTREES/:*)",
+        "Bash(git worktree add $WORKTREES/*)",
         "Bash(git worktree list:*)",
         "Bash(git worktree remove:*)",
-        "Bash(mkdir -p $WORKTREES/:*)",
-        "Bash(mkdir -p $SCRATCH/:*)"
+        "Bash(mkdir -p $WORKTREES/*)",
+        "Bash(mkdir -p $SCRATCH/*)"
       ]
     },
     {
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "why": "The .claude, .agents and .git dirs hold scripts the agent runs (.claude/skills links into .agents) and git config, so it can't change them, in the checkout or its worktrees",
+      "why": "The .claude, .agents and .git dirs hold scripts the agent runs (.claude/skills links into .agents) and git config, so it can't change them, in the checkout or its worktrees. It can't write a .git anywhere else it can write either, since git reads that repo's config, which can name commands such as core.fsmonitor, and a worktree's .git file says which repo that is",
       "rules": [
         "Edit(./.claude/**)",
         "Write(./.claude/**)",
@@ -144,7 +144,19 @@
         "Edit(/$WORKTREES/**/.claude/**)",
         "Write(/$WORKTREES/**/.claude/**)",
         "Edit(/$WORKTREES/**/.agents/**)",
-        "Write(/$WORKTREES/**/.agents/**)"
+        "Write(/$WORKTREES/**/.agents/**)",
+        "Edit(/$WORKTREES/**/.git)",
+        "Write(/$WORKTREES/**/.git)",
+        "Edit(/$WORKTREES/**/.git/**)",
+        "Write(/$WORKTREES/**/.git/**)",
+        "Edit(/$SCRATCH/**/.git)",
+        "Write(/$SCRATCH/**/.git)",
+        "Edit(/$SCRATCH/**/.git/**)",
+        "Write(/$SCRATCH/**/.git/**)",
+        "Edit(~/.auto/**/.git)",
+        "Write(~/.auto/**/.git)",
+        "Edit(~/.auto/**/.git/**)",
+        "Write(~/.auto/**/.git/**)"
       ]
     },
     {
@@ -164,24 +176,18 @@
       ]
     },
     {
-      "why": "git options and subcommands that run a command or change config, with or without -C: -c and --config-env set config such as core.fsmonitor, --exec-path, --upload-pack and --receive-pack name programs, rebase -x and --exec run shell, and git -C on the scratch dir could use a repo the agent made there",
+      "why": "git options that run a command or change config. The allow rules put the subcommand first, so the global options -c, --config-env and --exec-path can't reach an allowed command, and these rules are a backstop. The rest are subcommand options the allow rules would let through: --upload-pack and --receive-pack (fetch, pull, push, ls-remote) and --exec (push) name programs, rebase -x and --exec run shell, and grep -O opens matches in a program",
       "rules": [
         "Bash(git -c *)",
-        "Bash(git * -c *)",
-        "Bash(git *--config-env*)",
-        "Bash(git *--exec-path*)",
+        "Bash(git --config-env*)",
+        "Bash(git --exec-path*)",
         "Bash(git *--upload-pack*)",
         "Bash(git *--receive-pack*)",
         "Bash(git *--exec*)",
-        "Bash(git * -x *)",
-        "Bash(git -C * config *)",
-        "Bash(git -C * remote *)",
-        "Bash(git -C * submodule *)",
-        "Bash(git -C * bisect *)",
-        "Bash(git -C * filter-branch *)",
-        "Bash(git -C * difftool *)",
-        "Bash(git -C * mergetool *)",
-        "Bash(git -C $SCRATCH*)"
+        "Bash(git rebase -x *)",
+        "Bash(git rebase * -x *)",
+        "Bash(git *grep*-O*)",
+        "Bash(git *grep*--open-files-in-pager*)"
       ]
     },
     {

@@ -131,14 +131,17 @@ def parts(command):
 
 
 def bash_rule_matches(command, arg):
-    """Whether a Bash rule's argument matches a command, as Claude Code reads it: a trailing :* matches any rest, and
-    * matches anything, spaces included. A rule without either is also read as a prefix, as this report always has"""
+    """Whether a Bash rule's argument matches a command, as Claude Code reads it. A trailing :* means the same as a
+    trailing " *". Each * matches anything, spaces included. When a trailing " *" is the only *, the rest is optional,
+    so "git log *" matches "git log" but not "git logx". A rule with no * matches only the exact command"""
     command = command.strip()
-    pattern = arg[:-2] if arg.endswith(":*") else arg
+    pattern = arg[:-2] + " *" if arg.endswith(":*") else arg
     if "*" not in pattern:
-        return command.startswith(pattern.rstrip())
-    glob = pattern.replace("[", "[[]").replace("?", "[?]") + ("*" if arg.endswith(":*") else "")
-    return fnmatch.fnmatchcase(command, glob) or (glob.endswith(" *") and fnmatch.fnmatchcase(command, glob[:-2]))
+        return command == pattern
+    if pattern.endswith(" *") and pattern.count("*") == 1:
+        return command == pattern[:-2] or command.startswith(pattern[:-1])
+    glob = pattern.replace("[", "[[]").replace("?", "[?]")
+    return fnmatch.fnmatchcase(command, glob)
 
 
 def bash_allowed(command, allow):
@@ -149,9 +152,9 @@ def bash_allowed(command, allow):
 def bash_fix(command, allow):
     """What to do about a denied Bash command that no deny rule names"""
     if re.match(r"\s*git\s+-C\s", command) and not bash_allowed(command, allow):
-        return ("Only read-only git commands are allowed with `git -C <path>` (log, show, diff and the like). The prompt "
-                "asks the agent to run other git commands from the repository directory. Nothing to change unless it "
-                "keeps happening.")
+        return ("`git -C` is allowed only on the checkout's own path, for read-only commands such as log, show and diff. "
+                "The prompt asks the agent to run other git commands from the repository directory. Nothing to change "
+                "unless it keeps happening.")
     chain = parts(command)
     if chain:
         missing = [p for p in chain if not bash_allowed(p, allow)]

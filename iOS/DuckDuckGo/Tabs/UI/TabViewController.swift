@@ -2750,6 +2750,8 @@ class TabViewController: UIViewController {
     }
 
     func dismiss() {
+        // A tab closed mid-snapshot would otherwise leave its web view running behind the current tab.
+        returnWebViewLentForPreview()
         browserToolsWillLeaveScreen()
         closeDelegateSessionFindInPage()
         setSitePermissionsGeolocationActive(false)
@@ -3672,7 +3674,7 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    /// Also runs when the tab appears before its preview is taken, so it never shows without its web view.
+    /// Also runs when the tab appears or is dismissed before its preview is taken.
     private func returnWebViewLentForPreview() {
         guard isWebViewLentForPreview else { return }
         isWebViewLentForPreview = false

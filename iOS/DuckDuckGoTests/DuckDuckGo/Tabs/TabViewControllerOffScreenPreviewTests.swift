@@ -53,6 +53,20 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
         XCTAssertTrue(tab.webView.superview === home)
     }
 
+    func testWhenTabIsDismissedBeforePreviewIsTakenThenWebViewReturnsAtOnce() {
+        let tab = makeTab()
+        let home = tab.webView.superview
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let finished = expectation(description: "Preview finished")
+
+        tab.preparePreviewOffScreen(in: host) { _ in finished.fulfill() }
+        tab.dismiss()
+
+        XCTAssertTrue(tab.webView.superview === home)
+        XCTAssertTrue(host.subviews.isEmpty)
+        wait(for: [finished], timeout: 5)
+    }
+
     private func makeTab() -> TabViewController {
         let tab = TabViewController.fake()
         tab.loadViewIfNeeded()

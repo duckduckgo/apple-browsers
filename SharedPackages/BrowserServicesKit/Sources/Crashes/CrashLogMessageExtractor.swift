@@ -201,32 +201,30 @@ public struct CrashLogMessageExtractor {
         try JSONEncoder().encode(diagnosticData).write(to: fileURL)
     }
 
-    /// How far the crash time reported by MetricKit may be from the diagnostic file timestamp.
-    /// MetricKit reports `timeStampBegin` rounded to the *nearest* minute (a crash at 11:20:39 is reported as 11:21:00,
-    /// a crash at 11:33:10 as 11:33:00), so the reported time is at most 30 seconds away from the real crash time.
-    /// Keeping the window this tight avoids attaching the message to a different crash that happened later in the
-    /// same minute (e.g. in a crash loop).
+    /// How far the crash time reported by a crash reporter may be from the diagnostic file timestamp.
     static let crashTimestampTolerance: TimeInterval = 30
     /// The diagnostic file is written right *before* the process aborts and its name is truncated to whole seconds,
     /// so the file timestamp may precede the real crash time by a little more than a second.
     static let diagnosticFileTimestampSlack: TimeInterval = 2
-    /// Find saved crash diagnostics message for crash PID/timestamp
-    /// - Parameters:
-    ///   - timestamp: crash time as reported by the crash reporter.
-    ///   - pid: PID of the *crashed* process, if known (macOS crash reports). Note: `MXCrashDiagnostic.metaData.pid`
-    ///     is the PID of the app process that was running when MetricKit generated the report (i.e. the next launch),
-    ///     not the crashed one, so it must not be passed here.
-    /// - Returns: the diagnostic written by the process with the matching `pid`; when there is none, the diagnostic
-    ///   closest to `timestamp` within `crashTimestampTolerance` (plus `diagnosticFileTimestampSlack` before it).
-    public func crashDiagnostic(for timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
-        guard timestamp != nil || pid != nil,
-              let crashLogs = try? fileManager.contentsOfDirectory(atPath: diagnosticsDirectory.path).compactMap({
-                  CrashDiagnostic(url: diagnosticsDirectory.appending($0))
-              }) else { return nil }
+    /// `MXDiagnosticPayload.timeStampBegin` is the time MetricKit processed the crash report truncated to the minute
+    /// (a crash at 12:48:47 reported right away is 12:48:00), so the diagnostic file written before that is never
+    /// newer than the end of that minute.
+    static let metricKitReportMinute: TimeInterval = 60
 
-        // the pid identifies the crashed process; fall back to the time window only when nothing matches it
+    /// Find saved crash diagnostics message for a macOS crash report (`.ips`/`.crash`).
+    /// - Parameters:
+    ///   - timestamp: time the crash report was written, close after the crash.
+    ///   - pid: PID of the *crashed* process, if known.
+    /// - Returns: when `pid` is known, the diagnostic written by that process or `nil`: a crash that did not go
+    ///   through the exception handlers (e.g. `fatalError`) writes no diagnostic and must not get the one of another
+    ///   process crashed shortly before. When `pid` is unknown, the diagnostic closest to `timestamp` within
+    ///   `crashTimestampTolerance` (plus `diagnosticFileTimestampSlack` before it).
+    public func crashDiagnostic(for timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
+        guard timestamp != nil || pid != nil, let crashLogs = loadCrashDiagnostics() else { return nil }
+
+        // the pid identifies the crashed process; the time window is only used when the pid is unknown
         var candidates = crashLogs.filter { $0.pid == pid }
-        if candidates.isEmpty, let timestamp {
+        if pid == nil, let timestamp {
             let window = -(Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack)...Self.crashTimestampTolerance
             candidates = crashLogs.filter { window.contains($0.timestamp.timeIntervalSince(timestamp)) }
         }
@@ -239,8 +237,43 @@ public struct CrashLogMessageExtractor {
             return d0 != d1 ? d0 < d1 : $0.timestamp > $1.timestamp
         }
 
+        return logLookupResult(candidates.first, timestamp: timestamp, pid: pid)
+    }
+
+    /// Find saved crash diagnostics message for an `MXCrashDiagnostic` report.
+    ///
+    /// `MXDiagnosticPayload.timeStampBegin` is the time MetricKit processed the crash report truncated to the minute,
+    /// which is usually seconds after the crash but can be minutes on a slow host. `MXCrashDiagnostic.metaData.pid`
+    /// is the PID of the crashed process (or of the app launched before the report was processed, if any).
+    ///
+    /// Only diagnostics written no later than the end of the report minute are considered:
+    /// 1. written in the report minute or up to `crashTimestampTolerance` before it: the one written by `pid`,
+    ///    otherwise the oldest one,
+    /// 2. otherwise (report processed later than that): the one written by `pid`.
+    /// - Parameters:
+    ///   - reportTimestamp: `MXDiagnosticPayload.timeStampBegin`.
+    ///   - pid: `MXCrashDiagnostic.metaData.pid`, if known.
+    public func crashDiagnostic(forMetricKitReportAt reportTimestamp: Date, pid: pid_t?) -> CrashDiagnostic? {
+        let crashLogs = (loadCrashDiagnostics() ?? [])
+            .filter { $0.timestamp.timeIntervalSince(reportTimestamp) < Self.metricKitReportMinute }
+            .sorted { $0.timestamp < $1.timestamp }
+        let earliest = -(Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack)
+        let inReportMinute = crashLogs.filter { $0.timestamp.timeIntervalSince(reportTimestamp) >= earliest }
+
+        let crashLog = inReportMinute.first { $0.pid == pid }
+            ?? inReportMinute.first
+            ?? crashLogs.last { $0.pid == pid }
+        return logLookupResult(crashLog, timestamp: reportTimestamp, pid: pid)
+    }
+
+    private func loadCrashDiagnostics() -> [CrashDiagnostic]? {
+        let fileNames = try? fileManager.contentsOfDirectory(atPath: diagnosticsDirectory.path)
+        return fileNames?.compactMap { CrashDiagnostic(url: diagnosticsDirectory.appending($0)) }
+    }
+
+    private func logLookupResult(_ crashLog: CrashDiagnostic?, timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
         let timestampDescription = timestamp.map { ISO8601DateFormatter().string(from: $0) } ?? "<nil>"
-        guard let crashLog = candidates.first else {
+        guard let crashLog else {
             Logger.general.log("😵 no crash logs found for \(timestampDescription, privacy: .public)/\(pid ?? 0)")
             return nil
         }

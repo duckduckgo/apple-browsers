@@ -63,9 +63,8 @@ final class CrashLogMessageExtractorTests: XCTestCase {
         XCTAssertEqual(r?.pid, 103)
     }
 
-    // MetricKit rounds `timeStampBegin` to the *nearest* minute (a crash at 11:20:39 is reported
-    // as 11:21:00), so a diagnostic written a few seconds before the reported minute must match.
-    func testWhenCrashTimestampIsRoundedUpToNextMinute_diagnosticIsChosen() {
+    // The crash report is written some seconds after the crash, the diagnostic precedes it.
+    func testWhenReportIsWrittenAfterTheCrash_diagnosticBeforeItIsChosen() {
         fileManager.contents = ["2026-10-19T11:20:39Z-519.log"]
 
         let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:21:00Z"), pid: nil)
@@ -97,8 +96,8 @@ final class CrashLogMessageExtractorTests: XCTestCase {
     }
 
     // The file is written before the abort and its name is truncated to whole seconds: a crash at 11:20:29.9
-    // produces `11:20:29Z` while MetricKit rounds the real crash time (≥ 11:20:30) up to 11:21:00 — 31s apart.
-    func testWhenDiagnosticIsWrittenJustBeforeTheHalfMinute_diagnosticIsChosen() {
+    // produces `11:20:29Z` while the report timestamp is ≥ 11:20:30 — 31s apart.
+    func testWhenDiagnosticIsWrittenJustOverHalfAMinuteBeforeTheReport_diagnosticIsChosen() {
         fileManager.contents = ["2026-10-19T11:20:29Z-519.log"]
 
         let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:21:00Z"), pid: nil)
@@ -115,22 +114,23 @@ final class CrashLogMessageExtractorTests: XCTestCase {
         XCTAssertEqual(r?.pid, 519)
     }
 
-    // Crash loop: an NSException crash at 11:33:10 (reported as 11:33:00) followed by an unrelated crash
-    // at 11:33:46 (reported as 11:34:00). The second report must not pick up the first crash's message.
+    // Crash loop: an NSException crash at 11:33:10 (report written at 11:33:30) followed by an unrelated crash
+    // at 11:33:46 (report written at 11:34:10). The second report must not pick up the first crash's message.
     func testWhenAnotherCrashHappensLaterInTheSameMinute_itsReportDoesNotGetTheEarlierDiagnostic() {
         fileManager.contents = ["2026-10-19T11:33:10Z-659.log"]
 
-        XCTAssertEqual(extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:33:00Z"), pid: nil)?.pid, 659)
-        XCTAssertNil(extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:34:00Z"), pid: nil))
+        XCTAssertEqual(extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:33:30Z"), pid: nil)?.pid, 659)
+        XCTAssertNil(extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:34:10Z"), pid: nil))
     }
 
-    // pid is the primary key; when no file matches it, fall back to the time window.
-    func testWhenPidDoesNotMatch_fallsBackToDiagnosticWithinTimeWindow() {
-        fileManager.contents = ["2026-10-19T11:20:39Z-519.log"]
+    // macOS crash loop (verified e2e): an ObjC exception crash in pid 71163 writes a diagnostic at 12:47:05, then a
+    // `fatalError` in pid 71499 at 12:47:21 writes none. The fatalError report must not get the diagnostic of pid 71163.
+    func testWhenPidIsKnownButHasNoDiagnostic_diagnosticOfAnotherPidWithinTimeWindowIsNotChosen() {
+        fileManager.contents = ["2026-11-30T12:47:05Z-71163.log"]
 
-        let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-10-19T11:21:00Z"), pid: 546)
+        let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-11-30T12:47:29Z"), pid: 71499)
 
-        XCTAssertEqual(r?.pid, 519)
+        XCTAssertNil(r)
     }
 
     func testWhenPidMatchesAndOtherFilesAreCloserInTime_pidMatchWins() {
@@ -366,6 +366,88 @@ final class CrashLogMessageExtractorTests: XCTestCase {
         let pid = ProcessInfo().processIdentifier
         let diagnostic = try XCTUnwrap(CrashLogMessageExtractor(diagnosticsDirectory: dir).crashDiagnostic(for: nil, pid: pid))
         XCTAssertTrue(try diagnostic.diagnosticData().message.contains("test cxx exception"))
+    }
+
+    // ── MetricKit report lookup ──────────────────────────────────────────────────
+    //
+    // `timeStampBegin` is the time MetricKit processed the crash report truncated to the minute, e2e (iPhone 12 mini,
+    // iOS 26.7.1, macOS 26 debug builds): a crash at 12:48:47 reported right away is 12:48:00.
+
+    func testMetricKitLookup_whenCrashIsInTheFirstHalfOfTheReportMinute_diagnosticIsChosen() {
+        fileManager.contents = ["2026-11-30T12:48:10Z-72235.log"]
+
+        let r = extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T12:48:00Z")!, pid: nil)
+
+        XCTAssertEqual(r?.pid, 72235)
+    }
+
+    func testMetricKitLookup_whenCrashIsInTheSecondHalfOfTheReportMinute_diagnosticIsChosen() {
+        fileManager.contents = ["2026-11-30T12:48:47Z-2055.log"]
+
+        let r = extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T12:48:00Z")!, pid: nil)
+
+        XCTAssertEqual(r?.pid, 2055)
+    }
+
+    func testMetricKitLookup_whenCrashPrecedesTheReportMinute_diagnosticIsChosen() {
+        fileManager.contents = ["2026-11-30T12:47:40Z-2055.log"] // crash 12:47:40, report processed 12:48:05
+
+        let r = extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T12:48:00Z")!, pid: nil)
+
+        XCTAssertEqual(r?.pid, 2055)
+    }
+
+    func testMetricKitLookup_whenDiagnosticIsNewerThanTheReportMinute_itIsNotChosen() {
+        fileManager.contents = ["2026-11-30T12:49:05Z-2055.log"]
+
+        XCTAssertNil(extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T12:48:00Z")!, pid: nil))
+        XCTAssertNil(extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T12:48:00Z")!, pid: 2055))
+    }
+
+    // Crash loop in one minute: ObjC exception at 13:15:05 (pid 2316) and C++ exception at 13:15:20 (pid 2325), both
+    // reported as 13:15:00. The pid of each report picks its own diagnostic.
+    func testMetricKitLookup_whenTwoCrashesAreReportedInTheSameMinute_pidPicksTheOwnDiagnostic() {
+        fileManager.contents = [
+            "2026-11-30T13:15:20Z-2325.log",
+            "2026-11-30T13:15:05Z-2316.log",
+        ]
+        let reportTimestamp = formatter.date(from: "2026-11-30T13:15:00Z")!
+
+        XCTAssertEqual(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: 2316)?.pid, 2316)
+        XCTAssertEqual(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: 2325)?.pid, 2325)
+    }
+
+    func testMetricKitLookup_whenPidIsUnknownAndSeveralDiagnosticsInTheReportMinute_oldestIsChosen() {
+        fileManager.contents = [
+            "2026-11-30T13:15:20Z-2325.log",
+            "2026-11-30T13:15:05Z-2316.log",
+        ]
+
+        let r = extractor.crashDiagnostic(forMetricKitReportAt: formatter.date(from: "2026-11-30T13:15:00Z")!, pid: nil)
+
+        XCTAssertEqual(r?.pid, 2316)
+    }
+
+    // macOS on a slow host: crashes at 13:59:09 (pid 74951) and 14:00:26 (pid 78270), crash reports processed at
+    // 14:03:40 — nothing within the window of the reported minute, so the pid identifies the diagnostic.
+    func testMetricKitLookup_whenReportIsProcessedLate_pidIdentifiesTheDiagnostic() {
+        fileManager.contents = [
+            "2026-10-20T13:58:19Z-69367.log",
+            "2026-10-20T14:00:26Z-78270.log",
+            "2026-10-20T13:59:09Z-74951.log",
+        ]
+        let reportTimestamp = formatter.date(from: "2026-10-20T14:04:00Z")!
+
+        XCTAssertEqual(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: 74951)?.pid, 74951)
+        XCTAssertEqual(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: 78270)?.pid, 78270)
+    }
+
+    func testMetricKitLookup_whenReportIsProcessedLateAndPidIsUnknownOrHasNoDiagnostic_noDiagnosticIsChosen() {
+        fileManager.contents = ["2026-10-20T13:59:09Z-74951.log"]
+        let reportTimestamp = formatter.date(from: "2026-10-20T14:04:00Z")!
+
+        XCTAssertNil(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: nil))
+        XCTAssertNil(extractor.crashDiagnostic(forMetricKitReportAt: reportTimestamp, pid: 80000))
     }
 
     // ── Integration tests: exception → writeDiagnostic → readable file ───────────

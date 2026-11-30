@@ -405,6 +405,101 @@ class CrashCollectionTests: XCTestCase {
         XCTAssertFalse(CrashCollection.canBeUncaughtExceptionCrash(signal: Int(SIGTRAP)))
     }
 
+    // MARK: - Attaching crash log messages to MetricKit payloads (whole chain)
+
+    /// Runs `MXDiagnosticPayload`s through `startAttachingCrashLogMessages` with the given diagnostics files in the
+    /// diagnostics directory and returns the `composedMessage` attached to each reported crash.
+    private func attachedMessages(diagnosticFiles: [(written: String, pid: pid_t, message: String)],
+                                  crashes: [(report: String, signal: Int, pid: pid_t?)]) throws -> [String?] {
+        let fileManager = FileManager.default
+        let directory = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let savedDirectory = CrashLogMessageExtractor.diagnosticsDirectory
+        CrashLogMessageExtractor.diagnosticsDirectory = directory
+        defer {
+            CrashLogMessageExtractor.diagnosticsDirectory = savedDirectory
+            try? fileManager.removeItem(at: directory)
+        }
+        let formatter = ISO8601DateFormatter()
+        for file in diagnosticFiles {
+            let data = try JSONEncoder().encode(CrashLogMessageExtractor.CrashDiagnostic.DiagnosticData(message: file.message,
+                                                                                                          stackTrace: ["0 throw site"]))
+            try data.write(to: directory.appendingPathComponent("\(file.written)-\(file.pid).log"))
+        }
+
+        let crashCollection = CrashCollection(crashReportSender: MockCrashReportSender(platform: .iOS, pixelEvents: nil),
+                                              crashCollectionStorage: MockKeyValueStore())
+        var reportedPayloads = [Data]()
+        crashCollection.startAttachingCrashLogMessages { _, payloads, _ in
+            reportedPayloads = payloads
+        }
+        let payloads = crashes.map { crash -> MockPayload in
+            var metaData: [String: Any] = ["signal": crash.signal]
+            metaData["pid"] = crash.pid.map { Int($0) }
+            let dictionary: [AnyHashable: Any] = ["crashDiagnostics": [["diagnosticMetaData": metaData]],
+                                                  "timeStampBegin": crash.report]
+            return MockPayload(mockCrashes: [MXCrashDiagnostic()],
+                               timeStampBegin: formatter.date(from: crash.report)!,
+                               mockDictionary: dictionary)
+        }
+        crashCollection.crashHandler.didReceive(payloads)
+
+        return try reportedPayloads.map { data in
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let crash = try XCTUnwrap((json["crashDiagnostics"] as? [[String: Any]])?.first)
+            let metaData = crash["diagnosticMetaData"] as? [String: Any]
+            return (metaData?["objectiveCexceptionReason"] as? [String: Any])?["composedMessage"] as? String
+        }
+    }
+
+    func testAttachingCrashLogMessages_whenExceptionCrashIsReportedWithItsPid_messageIsAttached() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-11-30T12:48:47Z", 2055, "NSInvalidArgumentException: boom")],
+            crashes: [("2026-11-30T12:48:00Z", Int(SIGABRT), 2055)]
+        )
+
+        XCTAssertEqual(messages, ["NSInvalidArgumentException: boom"])
+    }
+
+    func testAttachingCrashLogMessages_whenPidIsMissingFromThePayload_messageIsAttachedByTime() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-11-30T12:48:10Z", 2055, "NSInvalidArgumentException: boom")],
+            crashes: [("2026-11-30T12:48:00Z", Int(SIGABRT), nil)]
+        )
+
+        XCTAssertEqual(messages, ["NSInvalidArgumentException: boom"])
+    }
+
+    func testAttachingCrashLogMessages_whenReportIsProcessedLate_messageIsAttachedByPid() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-10-20T13:59:09Z", 74951, "first"), ("2026-10-20T14:00:26Z", 78270, "second")],
+            crashes: [("2026-10-20T14:04:00Z", Int(SIGABRT), 74951), ("2026-10-20T14:04:00Z", Int(SIGABRT), 78270)]
+        )
+
+        XCTAssertEqual(messages, ["first", "second"])
+    }
+
+    // Crash loop in one minute (verified e2e on iPhone and macOS): ObjC exception, C++ exception, then `fatalError`.
+    func testAttachingCrashLogMessages_whenOtherCrashesFollowInTheSameMinute_eachReportGetsItsOwnMessage() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-11-30T13:15:05Z", 2316, "objc"), ("2026-11-30T13:15:20Z", 2325, "cxx")],
+            crashes: [("2026-11-30T13:15:00Z", Int(SIGABRT), 2316),
+                      ("2026-11-30T13:15:00Z", Int(SIGABRT), 2325),
+                      ("2026-11-30T13:15:00Z", Int(SIGTRAP), 2333)]
+        )
+
+        XCTAssertEqual(messages, ["objc", "cxx", nil])
+    }
+
+    func testAttachingCrashLogMessages_whenCrashIsNotAnAbort_noMessageIsAttached() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-11-30T12:48:10Z", 2055, "NSInvalidArgumentException: boom")],
+            crashes: [("2026-11-30T12:48:00Z", Int(SIGSEGV), nil)]
+        )
+
+        XCTAssertEqual(messages, [nil])
+    }
+
     func testLimitCallStackTreeDepth_withZeroMaxDepth_returnsEmptyDictionary() {
         let tree: [AnyHashable: Any] = ["key": "value", "nested": ["inner": "data"]]
 
@@ -543,11 +638,17 @@ class MockPayload: MXDiagnosticPayload {
 
     var mockCrashes: [MXCrashDiagnostic]?
     let mockTimeStampBegin: Date
+    var mockDictionary: [AnyHashable: Any]?
 
-    init(mockCrashes: [MXCrashDiagnostic]?, timeStampBegin: Date = Date()) {
+    init(mockCrashes: [MXCrashDiagnostic]?, timeStampBegin: Date = Date(), mockDictionary: [AnyHashable: Any]? = nil) {
         self.mockCrashes = mockCrashes
         self.mockTimeStampBegin = timeStampBegin
+        self.mockDictionary = mockDictionary
         super.init()
+    }
+
+    override func dictionaryRepresentation() -> [AnyHashable: Any] {
+        mockDictionary ?? super.dictionaryRepresentation()
     }
 
     required init?(coder: NSCoder) {

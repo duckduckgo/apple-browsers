@@ -177,10 +177,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// The bound page sets this on every bind, so only `unbind` clears it.
     var isAIChatPromoVisible: Bool? {
         didSet {
-            guard oldValue != isAIChatPromoVisible, newChatHintsFeature.isEnabled else { return }
-            logNewChatHintsState()
+            guard oldValue != isAIChatPromoVisible else { return }
+            if isAIChatPromoVisible == true, let currentTabUID {
+                newChatHintsUsage.promoShown(tab: currentTabUID)
+            }
+            if newChatHintsFeature.isEnabled {
+                logNewChatHintsState()
+            }
+            refreshNewChatState()
         }
     }
+
+    /// The hints to show above the input, in order. Empty hides the row.
+    @Published private(set) var newChatHints: [NewChatHint] = []
+    private let newChatHintsUsage: NewChatHintsUsage
 
     @Published private(set) var newChatState = NewChatState.none
     var isGuaranteedNewChat: Bool { newChatState.isGuaranteedNewChat }
@@ -223,7 +233,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         get { textModel.omnibarPrefilledText }
         set { textModel.omnibarPrefilledText = newValue }
     }
-    private(set) var inputMode: TextEntryMode = .aiChat
+    private(set) var inputMode: TextEntryMode = .aiChat {
+        didSet {
+            guard oldValue != inputMode else { return }
+            refreshNewChatState()
+        }
+    }
     private let stateStore: UnifiedInputStateStoring
     private let switchBarSubmissionMetrics: SwitchBarSubmissionMetricsProviding
     private let featureDiscovery: FeatureDiscovery
@@ -240,6 +255,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// new URL into the field, which persists the draft) can't overwrite the tab's attachments
     /// with an empty list. Mirrors `UTITextModel.currentText` surviving `clearForDismiss()`.
     private var attachmentsRetainedForDismiss: [UnifiedToggleInputAttachment]?
+    /// Whether attachments are being put back from saved state, which is not the user adding one.
+    private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
     private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom
@@ -340,9 +357,19 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     var isInputEditing: Bool { stateMachine.isInputEditing }
     var isActive: Bool { stateMachine.isActive }
 
+    var restingSurface: UTIRestingSurface { stateMachine.restingSurface }
+    var isParkedOnNewTabPage: Bool { stateMachine.isParkedOnNewTabPage }
+
+    var onWillActivateFromOmnibar: (() -> Void)?
+
+    var onNewTabPageRestingModePicked: (() -> Void)?
+
     private var isOmnibarNewAIChatPrompt: Bool {
         isOmnibarSession && inputMode == .aiChat && !hasSubmittedPrompt
     }
+
+    /// The footer cards under the input, in order.
+    var footerItems: [UTIFooterItem] { footerController?.currentMessages ?? [] }
 
     /// Only tapping Ask with the disclaimer on screen accepts the terms, so Return adds a new line instead of sending.
     private var isTermsOfServiceDisclaimerShown: Bool {
@@ -472,6 +499,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
         duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil,
         newChatHintsFeature: NewChatHintsFeatureProviding? = nil,
+        newChatHintsUsage: NewChatHintsUsage? = nil,
         scheduleInputFocus: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
     ) {
         let floatingUIManager = floatingUIManager ?? FloatingUIManager(
@@ -484,10 +512,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
-        self.newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
+        let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
+        self.newChatHintsFeature = newChatHintsFeature
+        let newChatHintsUsage = newChatHintsUsage ?? NewChatHintsUsage(isFeatureEnabled: { newChatHintsFeature.isEnabled })
+        self.newChatHintsUsage = newChatHintsUsage
         self.newChatHintsEligibility = NewChatHintsEligibility(storage: duckAiNativeStorageHandler,
                                                                fireModeStorage: duckAiFireModeStorageHandler,
-                                                               termsOfServiceStore: termsOfServiceStore)
+                                                               termsOfServiceStore: termsOfServiceStore,
+                                                               isCapReached: { newChatHintsUsage.isCapReached })
         self.simplifiedPromptBoxFeature = SimplifiedPromptBoxFeature(featureFlagger: featureFlagger)
         self.scheduleInputFocus = scheduleInputFocus
         self.switchBarSubmissionMetrics = switchBarSubmissionMetrics
@@ -557,7 +589,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             persistDraft: { [weak self] in self?.persistDraftToStore() },
             updateFloatingReturnKey: { [weak self] in self?.updateFloatingReturnKeyState() },
             clearAttachmentValidationErrorIfPossible: { [weak self] in self?.attachmentController.clearValidationErrorIfPossible() },
-            onTextChanged: { [weak self] in self?.promptLengthGate?.refresh() }
+            onTextChanged: { [weak self] in
+                self?.promptLengthGate?.refresh()
+                self?.refreshNewChatState()
+            }
         ))
         keyboardMonitor = UTIKeyboardMonitor(environment: .init(
             isOmnibarActiveTopCard: { [weak self] in
@@ -689,6 +724,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                     onAttachmentsChanged?()
                     footerController?.refresh()
                     promptLengthGate.refresh()
+                    refreshNewChatState()
                 },
                 onExpandIfNeeded: { [weak self] in self?.expandIfOnExpandedInputHost() },
                 updateFloatingReturnKey: { [weak self] in self?.updateFloatingReturnKeyState() },
@@ -730,6 +766,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         subscribeToAttachmentUsageChanges()
         subscribeToSubscriptionChanges()
         subscribeToAppLifecycle()
+        newChatHintsEligibility.updates
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.refreshNewChatState() }
+            .store(in: &cancellables)
         featureFlagger.updatesPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.refreshNewChatState() }
@@ -877,7 +917,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func activateForTab(_ uid: TabUID) {
         let previous = currentTabUID
         if previous == uid {
-            restoreAttachmentsRetainedForDismiss()
+            if !isParkedOnNewTabPage {
+                restoreAttachmentsRetainedForDismiss()
+            }
             synchronizeTabAttachmentPreparations()
             updateInitialPromptPreparationState()
             Logger.unifiedInputState.debug("activateForTab [\(uid)]: already active, skipping re-apply")
@@ -919,11 +961,19 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
         isModelPickerForcedVisible = state.isModelPickerForcedVisible
-        setText(state.text)
-        syncInputModeFromExternalSource(state.toggleMode)
+        if !isParkedOnNewTabPage {
+            setText(state.text)
+            syncInputModeFromExternalSource(state.toggleMode)
+        }
 
-        attachmentsRetainedForDismiss = nil
-        attachmentController.replaceAllAttachments(with: state.attachments)
+        if isParkedOnNewTabPage {
+            // The resting card stays empty; the draft comes back when the input is focused, as after Back.
+            restoreAttachments([])
+            attachmentsRetainedForDismiss = state.attachments.isEmpty ? nil : state.attachments
+        } else {
+            attachmentsRetainedForDismiss = nil
+            restoreAttachments(state.attachments)
+        }
         synchronizeTabAttachmentPreparations()
 
         // Always sync the live model store from per-tab state — including nil values —
@@ -933,7 +983,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // wrote that leaked value back into this tab's stored state.
         modelStore.applyPersistedSelection(
             modelID: state.selectedModelID,
-            reasoningMode: state.selectedReasoningMode
+            reasoningMode: state.selectedReasoningMode,
+            chatOnlyModelID: state.chatOnlyModelID
         )
         handleModelsUpdated()
         modelSelector.updateReasoningPicker()
@@ -953,6 +1004,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             toggleMode: inputMode,
             attachments: attachmentsRetainedForDismiss ?? viewController.currentAttachments,
             selectedModelID: modelSelectionForTabState.modelID,
+            chatOnlyModelID: modelStore.chatOnlyModelId,
             selectedReasoningMode: modelSelectionForTabState.reasoningMode,
             selectedTool: toolsController.selectedTool,
             aiChatInputBoxVisibility: aiChatInputBoxVisibility,
@@ -962,7 +1014,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private var modelSelectionForTabState: UTIModelSelection {
-        isNewChatContext ? modelStore.newChatSelectionKeptOnTab : modelStore.shownSelection
+        modelStore.selectionKeptOnTab(isNewChat: isNewChatContext)
     }
 
     /// A committed navigation replaces the tab's FE document: FE-asserted visibility/voice state
@@ -987,6 +1039,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         updated.isVoiceSessionActive = false
         if didChangeChat {
             updated.clearDraft()
+            updated.chatOnlyModelID = nil
             let isCurrentTab = tabUID == currentTabUID
             if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
                 updated.startNewChat(on: pick)
@@ -1001,10 +1054,18 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// A different chat starts on the model it was opened with, else the default; an existing chat's own model is restored after this.
     private func resetModelSelectionForNewChat() {
+        endChatOnlyModel()
         guard let pick = modelStore.pickForNewChat(openedWithModelId: openingChatModelId) else { return }
         modelStore.applyPersistedSelection(modelID: pick.modelID, reasoningMode: pick.reasoningMode)
         handleModelsUpdated()
         Logger.unifiedInputState.debug("chat changed — model selection reset to '\(self.openingChatModelId ?? "new-chat default", privacy: .public)'")
+    }
+
+    /// A model a new chat hint moved this chat to is for that chat only: every chat change goes back to the user's pick.
+    private func endChatOnlyModel() {
+        guard modelStore.chatOnlyModelId != nil else { return }
+        modelStore.endChatOnlyModel()
+        handleModelsUpdated()
     }
 
     /// Persists per-tab-only state — text and attachments. These are drafts the user
@@ -1185,7 +1246,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // `applyEditMode()`; refresh here so the disclaimer reflects the new request.
         if wasEditing { applyEditMode() }
         showExpanded(prefilledText: prompt, inputMode: .aiChat, activatesInput: true)
-        attachmentController.replaceAllAttachments(with: attachments)
+        restoreAttachments(attachments)
         synchronizeTabAttachmentPreparations()
     }
 
@@ -1276,8 +1337,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var isAIChatPromoClear: Bool { isAIChatPromoVisible == false }
 
+    /// Runs with the flag off too: `aichat_new_chat_shown` counts new chats either way.
     private func refreshNewChatState() {
-        guard newChatHintsFeature.isEnabled else {
+        defer { refreshNewChatHints() }
+        guard newChatHintsFeature.isSupported else {
             newChatState = .none
             return
         }
@@ -1294,7 +1357,145 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         )
         guard state != newChatState else { return }
         newChatState = state
-        logNewChatHintsState()
+        if newChatHintsFeature.isEnabled {
+            logNewChatHintsState()
+        }
+    }
+
+    private var isTypeAtTipShown: Bool {
+        footerController?.currentMessages.contains { $0.id == .multiTabPromotion } == true
+    }
+
+    private var isDraftEmpty: Bool {
+        currentText.isEmpty && viewController.currentAttachments.isEmpty && toolsController.selectedTool == nil
+    }
+
+    /// Follows the new chat for the hint pixels and the cap, and publishes the hints to show.
+    /// Only `refreshNewChatState` calls this, so the state it reads is never left over from the previous tab.
+    private func refreshNewChatHints() {
+        let state = newChatState
+        guard let tab = currentTabUID, state.isTabSelected else {
+            publishNewChatHints([])
+            return
+        }
+        var isChatStarted = false
+        if state.isGuaranteedNewChat {
+            isChatStarted = newChatHintsUsage.newChatShown(tab: tab, isFireTab: viewController.handler.isFireTab)
+        } else if state.isFullTabInput, state.hasChat || state.carriesPrompt {
+            newChatHintsUsage.leftNewChat(tab: tab)
+        }
+        guard newChatHintsFeature.isEnabled, state.isGuaranteedNewChat else {
+            publishNewChatHints([])
+            return
+        }
+        // The cheap terms first: eligibility reads native storage. A spent usage limit disables the toolbar's
+        // image and tools buttons, so it hides the hints they stand in for; Search mode can't use them either.
+        guard isAIChatPromoClear, !isTypeAtTipShown, isDraftEmpty,
+              !viewController.isInputBlockedByUsageLimit, inputMode == .aiChat else {
+            publishNewChatHints([])
+            return
+        }
+        let inputs = NewChatHintsInputs(
+            isEligibleUser: isNewChatHintsEligibleUser,
+            isGuaranteedNewChat: true,
+            isPromoClear: true,
+            isTypeAtTipHidden: true,
+            isDraftEmpty: true,
+            availableHints: NewChatHint.displayOrder.filter(canOfferNewChatHint)
+        )
+        let hints = inputs.visibleHints
+        // New Chat in place starts a chat under hints already on screen; the row only reports a changed list.
+        if isChatStarted, !hints.isEmpty, hints == newChatHints {
+            newChatHintsDidAppear(hints)
+        }
+        publishNewChatHints(hints)
+    }
+
+    /// `tab` is on screen showing something other than Duck.ai, so any new chat it had is over. Not called for a tab
+    /// the user only switched away from, so returning to its blank chat doesn't count it again.
+    func tabLeftDuckAI(_ tab: TabUID) {
+        newChatHintsUsage.leftNewChat(tab: tab)
+    }
+
+    /// The row put `hints` on screen, so they count as shown.
+    /// Passed in rather than read back, as the row hears of new hints before `newChatHints` is set.
+    func newChatHintsDidAppear(_ hints: [NewChatHint]) {
+        guard let currentTabUID else { return }
+        newChatHintsUsage.hintsShown(hints, tab: currentTabUID)
+    }
+
+    private func publishNewChatHints(_ hints: [NewChatHint]) {
+        guard newChatHints != hints else { return }
+        newChatHints = hints
+    }
+
+    private func capableModel(for hint: NewChatHint) -> AIChatModel? {
+        NewChatHint.capableModel(for: hint, in: modelStore.models, selectedModelID: modelStore.persistedModelId)
+    }
+
+    /// A hint shows only if its tap can act: for photos and files, the picker it opens must accept the model the tap
+    /// moves to. Checked against an empty chat, so it tests the attachment limits, not the room left in this chat.
+    private func canOfferNewChatHint(_ hint: NewChatHint) -> Bool {
+        guard let model = capableModel(for: hint) else { return false }
+        let policy = UTIAttachmentPolicy(attachmentLimits: modelStore.attachmentLimits, attachmentUsage: nil, pendingAttachments: [], model: model)
+        switch hint {
+        case .imageGeneration: return true
+        case .photo: return policy.canAttachImages
+        case .documents: return policy.canAttachFiles && model.supportedFileTypes.contains { UTType(mimeType: $0) != nil }
+        }
+    }
+
+    /// Ignored with the flag off: a tap can land after the flag turns off but before its update clears the row.
+    func performNewChatHint(_ hint: NewChatHint) {
+        guard newChatHintsFeature.isEnabled,
+              let tab = currentTabUID, let index = newChatHints.firstIndex(of: hint),
+              let model = capableModel(for: hint) else { return }
+        newChatHintsUsage.hintTapped(hint, position: index + 1, tab: tab)
+        switch hint {
+        case .imageGeneration:
+            // The Create Image switch shows the "Now using …" notice when it moves the model.
+            if !(isUpdatedCreateImageEnabled && canSwitchModelForImageGeneration) {
+                switchModel(to: model)
+            }
+            selectTool(.imageGeneration, createImageEntryPoint: .newChatHint)
+            if isInputPaneExpanded {
+                activateInput()
+            } else {
+                showExpanded(inputMode: .aiChat)
+            }
+        case .documents, .photo:
+            switchModel(to: model)
+            // Moving the model can change the page, so only act if this is still the same blank chat.
+            guard newChatState.isGuaranteedNewChat, currentTabUID == tab, !isOnboardingLocked else { return }
+            // The sheet goes up over the input as it is: expanding first would raise the keyboard under it. Closing
+            // it, by a pick or a cancel, expands the input (`expandIfOnExpandedInputHost`).
+            if hint == .documents {
+                attachmentController.presentFilePicker(entryPoint: .newChatHint) { [weak self] in
+                    self?.newChatHintsUsage.filePickerCancelled()
+                }
+            } else {
+                attachmentController.presentPhotoPicker()
+            }
+        }
+    }
+
+    /// Call from every path that sends a prompt, before it marks the chat as started.
+    /// `prompt` is what was sent: a voice or suggestion prompt leaves the draft's attachments and tool behind.
+    private func reportNewChatPromptSubmitted(_ prompt: NewChatHintsPixel.FirstPrompt) {
+        guard let tab = currentTabUID else { return }
+        let state = newChatState
+        newChatHintsUsage.promptSubmitted(
+            tab: tab,
+            isNewChat: state.isFullTabInput && !state.hasChat && !state.carriesPrompt,
+            prompt: prompt
+        )
+    }
+
+    /// Moves this chat to `model` without a notice. Not kept as the user's pick, so the model new chats start on stays
+    /// theirs.
+    private func switchModel(to model: AIChatModel) {
+        guard model.id != modelStore.persistedModelId else { return }
+        modelSelector.switchModelForThisChat(model.id)
     }
 
     private func logNewChatHintsState() {
@@ -1363,9 +1564,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
         }
         footerController?.presenter = viewController
+        // The "type @" tip hides the new chat hints while it shows.
+        footerController?.onMessagesChanged = { [weak self] in self?.refreshNewChatState() }
         footerController?.onInputBlockChanged = { [weak self] blocked in
             self?.viewController.isInputBlockedByUsageLimit = blocked
             self?.tabMentionController?.refresh()
+            self?.refreshNewChatState()
         }
         footerController?.onTermsOfServiceVisibilityChanged = { [weak self] isVisible in
             guard let self else { return }
@@ -1486,6 +1690,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                              allowsInactiveFocus: Bool = false,
                              isFocusRequestValid: @escaping () -> Bool = { true },
                              onFocus: ((Bool) -> Void)? = nil) {
+        // Tools picked on the resting card carry into the session.
+        let keepsToolsSelection = isParkedOnNewTabPage
+        onWillActivateFromOmnibar?()
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
         keyboardMonitor.arm(awaiting: cardPosition == .top)
@@ -1501,7 +1708,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isInputVisibleForKeyboard = true
         hasSubmittedPrompt = false
         viewController.handler.resetInteractionState()
-        resetToolsSelection()
+        if keepsToolsSelection {
+            refreshToolsPresentation()
+        } else {
+            resetToolsSelection()
+        }
         modelSelector.updateModelChipVisibility()
         syncHasSubmittedPromptToHandler()
         Logger.duckAIUsageWarnings.debug("[UsageWarnings] omnibar session starting mode=\(String(describing: self.inputMode), privacy: .public)")
@@ -1914,6 +2125,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             toolsSelected: false,
             attachmentsSelected: false
         )
+        reportNewChatPromptSubmitted(.init())
         markActiveChatPromptSubmitted()
         resetToolsSelection()
         clearStoreEntryAfterSubmission()
@@ -1929,6 +2141,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.aiChat.debug("[TermsOfService] External prompt submission: acceptance not recorded, termsAccepted=false")
         inputOutcomeMeasurement.record(.promptSubmitted(.other))
         let configuration = promptSubmissionConfiguration
+        reportNewChatPromptSubmitted(.init())
         markActiveChatPromptSubmitted()
         return (configuration.modelId, configuration.reasoningEffort)
     }
@@ -2026,6 +2239,64 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         )
     }
 
+    func parkOnNewTabPage(inputMode requestedMode: TextEntryMode) {
+        guard stateMachine.parkOnNewTabPage() else { return }
+        if !currentText.isEmpty {
+            setText("")
+        }
+        setInitialInputMode(effectiveInputMode(for: isToggleEnabled ? requestedMode : .search))
+        cardPosition = .top
+        refreshNewTabPageRestingCard()
+        fetchModels()
+    }
+
+    func refreshNewTabPageRestingCard() {
+        guard isParkedOnNewTabPage else { return }
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+        applyToolbarPresentation()
+        refreshFooterSuppression()
+        footerController?.refresh()
+    }
+
+    func beginReturnToNewTabPage(inputMode restingMode: TextEntryMode) {
+        guard isOmnibarSession else { return }
+        stateMachine.beginReturnToNewTabPage()
+        setInitialInputMode(effectiveInputMode(for: isToggleEnabled ? restingMode : .search))
+    }
+
+    /// Call inside the travel animation.
+    func applyRenderStateForReturnTravel() {
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+        viewController.view.layoutIfNeeded()
+    }
+
+    func abandonReturnToNewTabPage() {
+        guard restingSurface == .returningToNewTabPage else { return }
+        stateMachine.moveToChrome()
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+    }
+
+    func unparkFromNewTabPage() {
+        let previousSurface = restingSurface
+        stateMachine.moveToChrome()
+        // The resting card's top pose must not reach the Duck.ai tab, which anchors only a bottom card above the
+        // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
+        // session sets its own position.
+        if !isOmnibarSession {
+            cardPosition = .bottom
+        }
+        switch previousSurface {
+        case .chrome:
+            return
+        case .newTabPage:
+            guard !isActive else { return }
+        case .returningToNewTabPage:
+            break
+        }
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+        applyToolbarPresentation()
+    }
+
     /// Whether the toggle row appears in the UTI and the swipe-between-modes gesture is active.
     /// Combines user setting + Duck.ai-tab hide flag; the kill-switch term drops out on non-AI tabs.
     var isToggleVisible: Bool { stateMachine.isToggleVisible(isToggleEnabled: isToggleEnabled) }
@@ -2064,6 +2335,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     func startNewChat() {
         Logger.unifiedInputState.debug("startNewChat [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
+        // The chat this replaces is over, even when both are blank, so the new one counts and reports fresh.
+        if let currentTabUID {
+            newChatHintsUsage.leftNewChat(tab: currentTabUID)
+        }
         attachmentController.resetPasteConversation()
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
@@ -2074,6 +2349,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isModelPickerForcedVisible = false
         isSubmitBlockedByRecoveryCard = false
         resetToolsSelection()
+        endChatOnlyModel()
         modelSelector.updateModelChipVisibility()
         syncHasSubmittedPromptToHandler()
         clearAttachments()
@@ -2399,6 +2675,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private func restoreAttachmentsRetainedForDismiss() {
         guard let attachments = attachmentsRetainedForDismiss else { return }
         attachmentsRetainedForDismiss = nil
+        restoreAttachments(attachments)
+    }
+
+    private func restoreAttachments(_ attachments: [UnifiedToggleInputAttachment]) {
+        isRestoringAttachments = true
+        defer { isRestoringAttachments = false }
         attachmentController.replaceAllAttachments(with: attachments)
     }
 
@@ -2488,7 +2770,14 @@ extension UnifiedToggleInputCoordinator {
             modelStore: modelStore,
             canSwitchModel: canSwitchModelForImageGeneration,
             entryPoint: entryPoint,
-            applyModel: { modelSelector.updateSelectedModel($0) }
+            applyModel: { modelId in
+                // A hint moves this chat only, like the photo and file hints.
+                if entryPoint == .newChatHint {
+                    modelSelector.switchModelForThisChat(modelId)
+                } else {
+                    modelSelector.updateSelectedModel(modelId)
+                }
+            }
         )
         showModelSwitchNoticeIfNeeded(notice)
     }
@@ -2613,6 +2902,11 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             selectedTool: toolsController.selectedTool,
             attachments: viewController.currentAttachments
         )
+        // Read before the submit clears the draft.
+        let draftAttachments = viewController.currentAttachments
+        reportNewChatPromptSubmitted(.init(hasImageAttachment: draftAttachments.contains(where: \.isImage),
+                                           hasFileAttachment: draftAttachments.contains(where: \.isFile),
+                                           selectedTool: toolsController.selectedTool))
         inputOutcomeMeasurement.record(DuckAiInputOutcome(trigger: trigger))
         let termsAccepted = acceptTermsOfServiceIfAskTapped(trigger)
         footerController?.recordPromptSubmitted()
@@ -2766,6 +3060,13 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
+        if isParkedOnNewTabPage {
+            // No suggestions show at rest, and the host starts editing right away,
+            // so an animated switch in the page would only play before the card leaves.
+            updateInputMode(mode, animated: false)
+            onNewTabPageRestingModePicked?()
+            return
+        }
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
             if vc.isInputExpanded {
@@ -2853,7 +3154,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             pixelReporter.reportBackButtonPressed()
         }
         // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
-        vc.applyDismissSnapshot(delegate?.unifiedToggleInputDismissSnapshot() ?? .empty)
+        applyDismissSnapshotIfLandingOnOmnibar(vc)
         contentViewController.onDismissRequested?()
     }
 
@@ -2867,10 +3168,19 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let isUnmodifiedPrefill = omnibarPrefilledText.map { !$0.isEmpty && currentText == $0 } ?? false
         let prefilledText = isUnmodifiedPrefill ? "" : currentText
         // Defer to the dismiss completion — its side-effects clobber the in-flight UTI mid-collapse otherwise.
-        vc.applyDismissSnapshot(delegate?.unifiedToggleInputDismissSnapshot() ?? .empty)
+        applyDismissSnapshotIfLandingOnOmnibar(vc)
         onAnimatedDismissToOmnibar?({ [weak self] in
             self?.delegate?.unifiedToggleInputDidRequestAIChat(prefilledText: prefilledText)
         })
+    }
+
+    private func applyDismissSnapshotIfLandingOnOmnibar(_ vc: UnifiedToggleInputViewController) {
+        switch delegate?.unifiedToggleInputDismissDestination() ?? .omnibar(.empty) {
+        case .omnibar(let snapshot):
+            vc.applyDismissSnapshot(snapshot)
+        case .newTabPageRestingCard:
+            break
+        }
     }
 
     func unifiedToggleInputVCDidTapFire(_ vc: UnifiedToggleInputViewController) {
@@ -2972,6 +3282,7 @@ private extension UnifiedToggleInputCoordinator {
             // its URL never had a chatID yet, so there is no true → false transition to see.
             hasSubmittedPrompt = false
             multiTabPromotionSource?.startNewChat()
+            endChatOnlyModel()
             modelSelector.updateModelChipVisibility()
             syncHasSubmittedPromptToHandler()
             footerController?.refreshMultiTabPromotion()
@@ -3125,6 +3436,7 @@ private extension UnifiedToggleInputCoordinator {
         viewController.refreshPlaceholderForCurrentMode()
         footerController?.setTermsOfServiceSendButton(termsOfServiceSendButton)
         syncTermsOfServiceSendButtonToHandler()
+        refreshNewChatState()
     }
 
     func resetToolsSelection() {
@@ -3134,7 +3446,7 @@ private extension UnifiedToggleInputCoordinator {
 
     private var toolsPresentation: UTIToolsController.Presentation {
         toolsController.presentation(
-            isActive: isActive,
+            isActive: isActive || isParkedOnNewTabPage,
             modelStore: modelStore,
             canShowCustomizeResponses: canShowCustomizeResponsesMenuItem && !simplifiedPromptBoxFeature.isAvailable,
             createImagePolicy: createImageMenuPolicy

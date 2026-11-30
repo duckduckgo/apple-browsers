@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/duckduckgo/fastlane-plugin-ddg_apple_automation
-  revision: a395de8e8217c2c14b080f4673690a0a439c1c95
-  tag: 4.3.2
+  revision: 4936c08bde39e4c52458f6beb10e38a8fc7e10a8
+  tag: 4.3.3
   specs:
-    fastlane-plugin-ddg_apple_automation (4.3.2)
+    fastlane-plugin-ddg_apple_automation (4.3.3)
       asana
       climate_control
       httpparty
@@ -359,7 +359,7 @@ CHECKSUMS
   faraday-retry (2.4.0) sha256=7b79c48fb7e56526faf247b12d94a680071ff40c9fda7cf1ec1549439ad11ebe
   fastimage (2.4.3) sha256=304457e3c35bfdaefda3f1dacab2222a96b230b8ce6977b6b54748c1cc7ec539
   fastlane (2.241.2) sha256=9c23f6d1b4aa5d8570ff8584186d5fdb1fdf7a01dd7ad168501b43fe360fe122
-  fastlane-plugin-ddg_apple_automation (4.3.2)
+  fastlane-plugin-ddg_apple_automation (4.3.3)
   fastlane-sirp (1.1.0) sha256=10bc94f9682efd8e1badfb31452a76dd8981f1f3a33717c765fde6d75b54d847
   gh_inspector (1.1.3) sha256=04cca7171b87164e053aa43147971d3b7f500fcb58177698886b48a9fc4a1939
   google-apis-androidpublisher_v3 (0.110.0) sha256=0b0b84af02fb7f3a062849bc60d545ff8b37670ea7e90bd947199cc671916513

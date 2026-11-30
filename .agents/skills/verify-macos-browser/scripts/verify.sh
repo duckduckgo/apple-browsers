@@ -83,7 +83,8 @@ on_target() {
 }
 
 app_pid() { on_target 'pgrep -f "$1.app/Contents/MacOS" | head -1 || true' "$APP_NAME"; }
-epoch_of_pid() { on_target 'date -j -f "%a %b %d %T %Y" "$(ps -o lstart= -p "$1" | sed "s/^ *//; s/ *$//")" +%s' "$1"; }
+# C locale: ps prints lstart in the session's locale (ssh forwards LANG and LC_*), and only en_US matches this format.
+epoch_of_pid() { on_target 'export LC_ALL=C; date -j -f "%a %b %d %T %Y" "$(ps -o lstart= -p "$1" | sed "s/^ *//; s/ *$//")" +%s' "$1"; }
 
 # On-screen main windows of a pid; needs neither Accessibility nor Screen Recording.
 WINDOW_JS='function run(argv) { ObjC.import("CoreGraphics"); var l = ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)); var n = 0; for (var i = 0; i < l.count; i++) { var w = l.objectAtIndex(i); if (w.objectForKey("kCGWindowOwnerPID").intValue == parseInt(argv[0]) && w.objectForKey("kCGWindowLayer").intValue == 0) n++; } return n; }'
@@ -106,16 +107,18 @@ resolve_derived_data() {
     echo "$worktree/$dd	new (first build is a full build)"
 }
 
-build_ax() {
-    if [[ ! -x "$AX_BIN" || "$SCRIPTS_DIR/ax.swift" -nt "$AX_BIN" ]]; then
-        mkdir -p "$(dirname "$AX_BIN")"
-        swiftc -O "$SCRIPTS_DIR/ax.swift" -o "$AX_BIN"
+# build_tool <name>: compile scripts/<name>.swift to .bin/<name> when the source is newer.
+build_tool() {
+    local bin="$SKILL_DIR/.bin/$1"
+    if [[ ! -x "$bin" || "$SCRIPTS_DIR/$1.swift" -nt "$bin" ]]; then
+        mkdir -p "$SKILL_DIR/.bin"
+        swiftc -O -suppress-warnings "$SCRIPTS_DIR/$1.swift" -o "$bin"
     fi
 }
 
 # Copy ax into the VM when it differs from this Mac's build.
 sync_ax() {
-    build_ax
+    build_tool ax
     local want have
     want=$(shasum -a 256 "$AX_BIN" | cut -d' ' -f1)
     have=$(on_target 'mkdir -p ~/verify; shasum -a 256 ~/verify/ax 2>/dev/null | cut -d" " -f1')
@@ -123,11 +126,11 @@ sync_ax() {
 }
 
 ax() {
-    build_ax
+    build_tool ax
     on_target 'cd ~/verify 2>/dev/null || true; t=$1; shift; VERIFY_APP="verify-$t" "${AX:-./ax}" "$@"' "$topic" "$@"
 }
 [[ -z "$VM" ]] && ax() {
-    build_ax
+    build_tool ax
     VERIFY_APP="verify-$topic" "$AX_BIN" "$@"
 }
 
@@ -289,12 +292,29 @@ build)
     done
     echo $$ > "$build_lock/pid"; echo "$topic" > "$build_lock/topic"
     build_start=$(date +%s)
-    if ! (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -workspace DuckDuckGo.xcworkspace -scheme "macOS Browser" -configuration "$CONFIGURATION" \
-            -destination "platform=macOS" -derivedDataPath "$DERIVED_DATA" -skipPackagePluginValidation \
-            -skipMacroValidation -skipPackageUpdates "PRODUCT_NAME_PREFIX=$APP_NAME" build) > "$RUN_DIR/build.log" 2>&1; then
-        rm -rf "$build_lock"
-        grep -m1 -E "error:" "$RUN_DIR/build.log" || tail -20 "$RUN_DIR/build.log"
-        exit 1
+    xcb() { (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -workspace DuckDuckGo.xcworkspace -scheme "macOS Browser" \
+                -derivedDataPath "$DERIVED_DATA" "$@"); }
+    # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
+    build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation
+                -skipPackageUpdates DEPLOYMENT_LOCATION=NO "PRODUCT_NAME_PREFIX=$APP_NAME" build)
+    log="$RUN_DIR/build.log"
+    if ! xcb "${build_args[@]}" > "$log" 2>&1; then
+        ok=0
+        # -skipPackageUpdates fetches nothing, so a pin the SwiftPM cache lacks (a new DerivedData, a bumped
+        # dependency) fails until the packages are resolved once.
+        if grep -q "Could not resolve package dependencies" "$log"; then
+            echo "resolving packages"
+            log="$RUN_DIR/resolve.log"
+            if xcb -resolvePackageDependencies > "$log" 2>&1; then
+                log="$RUN_DIR/build.log"
+                xcb "${build_args[@]}" > "$log" 2>&1 && ok=1
+            fi
+        fi
+        if (( ! ok )); then
+            rm -rf "$build_lock"
+            grep -m1 -E "error:" "$log" || tail -20 "$log"
+            exit 1
+        fi
     fi
     build_end=$(date +%s)
     rm -rf "$build_lock"
@@ -502,12 +522,13 @@ record)
             read -r cut why < "$RUN_DIR/recording.cut"
             # The cut keeps only whole seconds before it, minus the margin: nothing left means no movie, not a broken one.
             (( cut > 0 )) || { rm -f "$mov"; echo "CUT: $why before a whole second could be kept; no movie"; exit 1; }
-            trim=(--duration "$cut")
+            trim=("$cut")
         fi
-        # screencapture writes QuickTime whatever the extension; remuxing to mp4 also proves AVFoundation reads it.
-        if ! avconvert -p PresetPassthrough -s "$mov" -o "$RUN_DIR/recording.mp4" --replace ${trim[@]+"${trim[@]}"} > /dev/null 2>&1; then
+        # Small enough to upload (see shrink.swift), and read through AVFoundation, which proves it plays.
+        build_tool shrink
+        if ! err=$("$SKILL_DIR/.bin/shrink" "$mov" "$RUN_DIR/recording.mp4" ${trim[@]+"${trim[@]}"} 2>&1); then
             rm -f "$RUN_DIR/recording.mp4"
-            echo "UNPLAYABLE: AVFoundation can't read the movie: $(avmediainfo "$mov" --brief 2>&1 | head -2 | tr '\n' ' ')"
+            echo "UNPLAYABLE: AVFoundation can't re-encode the movie: $(tail -c 300 <<< "$err")"
             exit 2
         fi
         rm -f "$mov"

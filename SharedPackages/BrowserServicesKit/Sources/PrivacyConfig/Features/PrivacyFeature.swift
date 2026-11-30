@@ -156,6 +156,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Favicon storing improvements: store only the favicons the browser displays, dropping and downscaling larger ones.
     case faviconStoringImprovements
 
+    /// Temporary: render SVG and PDF favicons with WebKit instead of CoreSVG (off reverts to the legacy decoding).
+    case faviconWebKitSVGRendering
+
     /// Hide manual update option and always use automatic updates
     case automaticUpdatesOnly
 
@@ -318,6 +321,8 @@ public enum DBPSubfeature: String, Equatable, PrivacySubfeature {
     case extractedProfileRefresh
     case schedulerDeferralHandling
     case challengeSolver
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220484289854550
+    case userAssistance
 }
 
 public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
@@ -515,6 +520,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case ntpScreenshot
 
+    /// Enables "Add Screenshot" in the Duck.ai web app (`screenshotModes` and `captureScreenshot`).
+    case duckAiScreenshot
+
     /// Enables pasting images and copied image or PDF files into the Duck.ai omnibar prompt (address bar and prompt bar).
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case pasteImages
@@ -660,6 +668,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// New Duck.ai chats start on the default model and effort instead of the last one picked.
     /// https://app.asana.com/1/137249556945/task/1220520342210072
     case newChatDefaultModel
+
+    /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
+    case offerTranslationAndSummarize
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool
@@ -1004,7 +1016,6 @@ public enum DataImportSubfeature: String, PrivacySubfeature {
     case newDataImportExperience
     case dataImportSummarySyncPromotion
     case historyImport
-    case sourceFilter
 }
 
 public enum PopupBlockingSubfeature: String, PrivacySubfeature {
@@ -1079,12 +1090,6 @@ public enum DuckAiChatHistorySubfeature: String, PrivacySubfeature {
 
 public enum PromoQueueSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .promoQueue }
-
-    /// Kill switch for the "Sync your bookmarks" promo.
-    case syncSetupBookmarksPromo
-
-    /// Kill switch for the "Sync your autofill data" promo.
-    case syncSetupAutofillPromo
 
     /// Kill switch for the default browser win-back modal.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true

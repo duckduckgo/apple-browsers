@@ -177,7 +177,7 @@ final class ExcludedDomainsViewController: NSViewController {
         // `keyEquivalent` so it also works while the search field has focus.
         addKeyEquivalent(.escape, modifierFlags: []) { [weak self] _ in
             guard let self else { return false }
-            dismiss()
+            promptReconnectIfNeededAndDismiss()
             return true
         }
         reloadData()
@@ -269,7 +269,26 @@ final class ExcludedDomainsViewController: NSViewController {
     }
 
     @objc func doneButtonClicked(_ sender: NSButton) {
-        dismiss()
+        promptReconnectIfNeededAndDismiss()
+    }
+
+    private func promptReconnectIfNeededAndDismiss() {
+        guard model.needsReconnectToApplyChanges, let window = view.window else {
+            dismiss()
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = UserText.vpnExcludedDomainsReconnectTitle
+        alert.informativeText = UserText.vpnExcludedDomainsReconnectMessage
+        alert.addButton(withTitle: UserText.vpnExcludedDomainsReconnectButtonTitle)
+        alert.addButton(withTitle: UserText.vpnExcludedDomainsNotNowButtonTitle)
+        alert.beginSheetModal(for: window) { [weak self] response in
+            if response == .alertFirstButtonReturn {
+                self?.model.reconnectVPN()
+            }
+            self?.dismiss()
+        }
     }
 
     @objc func addDomain(_ sender: NSButton) {

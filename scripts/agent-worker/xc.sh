@@ -17,10 +17,16 @@ set -uo pipefail
 cmd=${1:-}
 shift || true
 
-# A path inside the checkout, or an error, so mv and rm can't touch anything else
+# A path inside the current checkout or worktree, or an error, so mv and rm can't touch anything else. The current
+# dir must itself be in the checkout or under XC_WORKTREES, so a cd elsewhere (into ~/.auto, say) doesn't widen it
 inside() {
-  local root abs
+  local root abs ok=""
   root=$(pwd -P)
+  for allowed in ${XC_CHECKOUT:+"$XC_CHECKOUT"} ${XC_WORKTREES:+"$XC_WORKTREES"}; do
+    allowed=$(cd "$allowed" 2> /dev/null && pwd -P) || continue
+    [[ $root == "$allowed" || $root == "$allowed"/* ]] && ok=1
+  done
+  [[ -z ${XC_CHECKOUT:-} || -n $ok ]] || { echo "run xc mv and rm from the checkout or a worktree"; exit 2; }
   abs=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1")
   [[ $abs == "$root"/* && $abs != "$root"/.git && $abs != "$root"/.git/* ]] || { echo "$1 is outside the checkout"; exit 2; }
   echo "$abs"
@@ -73,17 +79,24 @@ common=(-derivedDataPath "$derived/$platform" -clonedSourcePackagesDirPath "$PAC
   -skipPackagePluginValidation -skipMacroValidation)
 mkdir -p "$logs"
 
-# Tests share the simulator (or this Mac for macOS), so one test run at a time across the checkout and worktrees
+# Tests share the simulator (or this Mac for macOS), so one test run at a time across the checkout and worktrees. The
+# wait stays well under the Bash tool's 45 minute limit, so the test itself still has time to run
 test_lock() {
   local holder
   lock="$status_dir/test-$platform.lock"
-  for _ in $(seq 3600); do
+  for _ in $(seq 1200); do
     mkdir "$lock" 2> /dev/null && { echo $$ > "$lock/pid"; trap 'rm -rf "$lock"' EXIT; return 0; }
     holder=$(cat "$lock/pid" 2> /dev/null || true)
-    [[ -n $holder ]] && ! kill -0 "$holder" 2> /dev/null && rm -rf "$lock" && continue
+    # A holder killed before its trap ran leaves the lock behind. Only one waiter may clear it, and only if it still
+    # names that dead holder, so two waiters can't both take over
+    if [[ -n $holder ]] && ! kill -0 "$holder" 2> /dev/null && mkdir "$lock.reap" 2> /dev/null; then
+      [[ $(cat "$lock/pid" 2> /dev/null) == "$holder" ]] && rm -rf "$lock"
+      rmdir "$lock.reap"
+      continue
+    fi
     sleep 1
   done
-  echo "Timed out waiting for another xc test to finish"; exit 1
+  echo "Timed out after 20 minutes waiting for another xc test to finish"; exit 1
 }
 
 # Keeps only the latest build= or tests= line, so the worker sees how the agent's last run ended, in the checkout or a

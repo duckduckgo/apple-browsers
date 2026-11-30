@@ -131,7 +131,7 @@ enum AssistedOptOutText {
 
     static func failedSubtitle(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.failed.subtitle", bundle: .module,
-                                      value: "We couldn't finish removing you from %@. Nothing was submitted.",
+                                      value: "We couldn't finish removing you from %@.",
                                       comment: "Panel detail after an assisted removal stopped on an error. %@ is the data broker name.")
         return String(format: format, brokerName)
     }

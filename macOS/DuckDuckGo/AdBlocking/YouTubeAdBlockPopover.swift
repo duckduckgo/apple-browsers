@@ -24,6 +24,7 @@ import DesignResourcesKitIcons
 import Persistence
 import PixelKit
 import SwiftUI
+import SwiftUIExtensions
 import WebExtensions
 
 // MARK: - YouTubeAdBlockUnavailableTipController
@@ -154,6 +155,12 @@ final class YouTubeAdBlockViewModel: ObservableObject {
         }
     }
 
+    @MainActor
+    func openLearnMore() {
+        dismissPopover()
+        preferences.openLearnMoreURL()
+    }
+
     func handleSendBreakageReport() {
         PixelKit.fire(WebExtensionPixel.adBlockingExtensionBreakageReportEntered, frequency: .dailyAndCount)
         sendBreakageReport()
@@ -225,7 +232,7 @@ struct YouTubeAdBlockView: View {
 
                 // Sponsor skipping does not depend on ad blocking, so it stays usable here, as in Settings.
                 if viewModel.isSegmentSkipAvailable {
-                    SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting)
+                    SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting, onLearnMore: viewModel.openLearnMore)
                         .popoverRowContainer()
                 }
             } else {
@@ -234,7 +241,7 @@ struct YouTubeAdBlockView: View {
 
                     if viewModel.isSegmentSkipAvailable {
                         Divider()
-                        SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting)
+                        SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting, onLearnMore: viewModel.openLearnMore)
                     }
                 }
                 .popoverRowContainer()
@@ -332,6 +339,7 @@ struct YouTubeAdBlockRowView: View {
 struct SegmentSkipRowView: View {
 
     @Binding var currentSetting: SegmentSkipSetting
+    let onLearnMore: () -> Void
 
     private enum Layout {
         static let iconSize: CGFloat = 16
@@ -372,11 +380,22 @@ struct SegmentSkipRowView: View {
                 .accessibilityIdentifier("YouTubeAdBlockPopover.segmentSkipPicker")
             }
 
-            Text(UserText.segmentSkipDescription)
-                .font(.system(size: 12))
-                .foregroundColor(Color(designSystemColor: .textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, Layout.descriptionLeadingInset)
+            // Spacing leaves one empty line between the description and the disclaimer.
+            VStack(alignment: .leading, spacing: 12) {
+                Text(UserText.segmentSkipDescription)
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(designSystemColor: .textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(UserText.segmentSkipPopoverDisclaimer)
+                        .font(.system(size: 12))
+                        .foregroundColor(Color(designSystemColor: .textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                    TextButton(UserText.youTubeAdBlockingLearnMoreButton, fontSize: 12, action: onLearnMore)
+                }
+            }
+            .padding(.leading, Layout.descriptionLeadingInset)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
@@ -388,7 +407,7 @@ extension SegmentSkipSetting {
         switch self {
         case .always: return UserText.segmentSkipOptionAlways
         case .askToSkip: return UserText.segmentSkipOptionAskToSkip
-        case .off: return UserText.segmentSkipOptionOff
+        case .off: return UserText.segmentSkipOptionNever
         }
     }
 }

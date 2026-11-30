@@ -37,12 +37,14 @@ enum SegmentSkipStorageKey: String, StorageKeyDescribing {
     case setting = "segmentSkipSetting"
 }
 
-/// User settings for sponsor skipping, shared by both apps. An unset value falls back to `.askToSkip`.
+/// User settings for sponsor skipping, shared by both apps. An unset value falls back to `defaultSetting`.
 ///
 /// Changes are posted on `didChangeNotification`, so observers re-read the store (the file-backed iOS store has no publisher).
 public final class SegmentSkipPreferences {
 
     public static let didChangeNotification = Notification.Name("segmentSkipPreferencesDidChange")
+
+    public static let defaultSetting: SegmentSkipSetting = .off
 
     private let settings: any ThrowingKeyedStoring<SegmentSkipSettings>
     private let notificationCenter: NotificationCenter
@@ -53,7 +55,7 @@ public final class SegmentSkipPreferences {
     }
 
     public var setting: SegmentSkipSetting {
-        get { (try? settings.setting) ?? .askToSkip }
+        get { (try? settings.setting) ?? Self.defaultSetting }
         set {
             try? settings.set(newValue, for: \.setting)
             notificationCenter.post(name: Self.didChangeNotification, object: nil)

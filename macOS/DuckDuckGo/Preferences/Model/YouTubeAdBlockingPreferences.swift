@@ -110,7 +110,7 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
         featureFlagger?.isFeatureOn(.segmentSkip) ?? false
     }
 
-    /// Settings checkbox: checking it always restores the default `.askToSkip`.
+    /// Settings checkbox: checking it always turns on `.askToSkip`.
     var segmentSkipEnabled: Bool {
         get { segmentSkipSetting != .off }
         set { segmentSkipSetting = newValue ? .askToSkip : .off }
@@ -177,6 +177,12 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
     @MainActor
     func openLearnMoreURL() {
         guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously") else { return }
+        Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
+    func openAdBlockingHelpURL() {
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/ad-blocking") else { return }
         Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
     }
 

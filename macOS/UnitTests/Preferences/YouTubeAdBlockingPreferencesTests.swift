@@ -275,10 +275,13 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
         XCTAssertFalse(makeSegmentSkipSUT(flagOn: false).isSegmentSkipAvailable)
     }
 
-    func testSegmentSkipCheckboxMapsToOffAndTheDefault() {
+    func testSegmentSkipCheckboxMapsToOffAndAskToSkip() {
         sut = makeSegmentSkipSUT(flagOn: true)
-        XCTAssertTrue(sut.segmentSkipEnabled)
-        XCTAssertEqual(sut.segmentSkipSetting, .askToSkip)
+        XCTAssertFalse(sut.segmentSkipEnabled)
+        XCTAssertEqual(sut.segmentSkipSetting, .off)
+
+        sut.segmentSkipEnabled = true
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .askToSkip)
 
         sut.segmentSkipSetting = .always
         sut.segmentSkipEnabled = false

@@ -35,8 +35,8 @@ final class SegmentSkipPreferencesTests: XCTestCase {
         preferences = SegmentSkipPreferences(store: store, notificationCenter: notificationCenter)
     }
 
-    func testDefaultIsAskToSkip() {
-        XCTAssertEqual(preferences.setting, .askToSkip)
+    func testDefaultIsOff() {
+        XCTAssertEqual(preferences.setting, .off)
     }
 
     func testValuePersistsAcrossInstancesSharingTheStore() {

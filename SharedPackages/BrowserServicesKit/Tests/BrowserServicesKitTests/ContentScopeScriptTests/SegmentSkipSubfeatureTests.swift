@@ -127,6 +127,7 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     @MainActor
     func testGetConfigReflectsFlagSettingAndSkipMode() async throws {
         let subfeature = makeSubfeature()
+        preferences.setting = .askToSkip
         let enabled = try await getConfig(subfeature)
         XCTAssertEqual(enabled, .init(enabled: true, skipMode: "manual", version: 1))
 

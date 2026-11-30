@@ -126,11 +126,15 @@ extension Preferences {
                     .accessibilityIdentifier("Preferences.SegmentSkip.skipModePicker")
                 }
 
-                VStack(alignment: .leading, spacing: 1) {
+                // Spacing leaves one empty line between the description and the disclaimer.
+                VStack(alignment: .leading, spacing: 13) {
                     TextMenuItemCaption(UserText.segmentSkipDescription)
-                    SegmentSkipDisclaimerView()
-                    TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
-                        model.openLearnMoreURL()
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        SegmentSkipDisclaimerView()
+                        TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
+                            model.openLearnMoreURL()
+                        }
                     }
                 }
                 .padding(.leading, 19)
@@ -145,7 +149,12 @@ extension Preferences {
                 }
 
                 PreferencePaneSection {
-                    TextMenuItemCaption(UserText.adBlockingDescription)
+                    VStack(alignment: .leading, spacing: 1) {
+                        TextMenuItemCaption(UserText.adBlockingDescription)
+                        TextButton(UserText.learnMore) {
+                            model.openAdBlockingHelpURL()
+                        }
+                    }
                 }
 
                 // YouTube Ad Blocking Section
@@ -156,7 +165,7 @@ extension Preferences {
                             .accessibilityIdentifier("Preferences.YouTubeAdBlocking.unavailableMessage")
                     }
 
-                    TextMenuItemCaption(UserText.youTubeAdBlockingExplanation)
+                    TextMenuItemCaption(model.isSegmentSkipAvailable ? UserText.youTubeAdBlockingExplanationWithSegmentSkip : UserText.youTubeAdBlockingExplanation)
 
                     Spacer().frame(height: 4)
 
@@ -241,7 +250,6 @@ extension Preferences {
 private struct SegmentSkipDisclaimerView: View {
     var body: some View {
         TextMenuItemCaption(UserText.segmentSkipDisclaimer)
-            .padding(.top, 4)
     }
 }
 

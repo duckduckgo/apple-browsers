@@ -876,7 +876,7 @@ public enum DuckPlayerSubfeature: String, PrivacySubfeature {
 
 public enum SegmentSkipPrivacySubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .segmentSkip }
-    case mvpEnabled
+    case softLaunchEnabled
 }
 
 public enum SyncPromotionSubfeature: String, PrivacySubfeature {

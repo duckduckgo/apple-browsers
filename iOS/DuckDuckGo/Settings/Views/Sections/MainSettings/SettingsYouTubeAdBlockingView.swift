@@ -39,7 +39,7 @@ struct SettingsYouTubeAdBlockingView: View {
         SettingsDescription(imageName: "SettingsAdBlockingHero",
                             title: UserText.youTubeAdBlockingTitle,
                             status: .alwaysOn,
-                            explanation: UserText.adBlockingDescription)
+                            explanation: "\(UserText.adBlockingDescription) [\(UserText.learnMore)](\(Self.adBlockingHelpURLString))")
     }
 
     var body: some View {
@@ -62,23 +62,24 @@ struct SettingsYouTubeAdBlockingView: View {
 
             if !viewModel.shouldDisplayDuckPlayerContingencyMessage {
                 if viewModel.isYouTubeAdBlockingRemotelyDisabled {
-                    Section {
+                    Section(header: Text(UserText.adBlockingYouTubeSectionHeader)) {
                         remotelyDisabledRow
                             .listRowBackground(Color(designSystemColor: .surfaceTertiary))
                     }
                 } else if viewModel.isYouTubeAdBlockingDisclosureHidden {
-                    Section(footer: Text(UserText.youTubeAdBlockingExplanation)) {
+                    Section(header: Text(UserText.adBlockingYouTubeSectionHeader)) {
                         adBlockingToggleCell
                     }
                 } else {
-                    Section(footer: Text(footerAttributedString)) {
+                    Section(header: Text(UserText.adBlockingYouTubeSectionHeader),
+                            footer: Text(footerAttributedString)) {
                         adBlockingToggleCell
                     }
                 }
             }
 
             if viewModel.isSegmentSkipAvailable {
-                Section(footer: Text(verbatim: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)")) {
+                Section(footer: Text(Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)"))) {
                     SettingsPickerCellView(label: UserText.segmentSkipTitle,
                                            options: SegmentSkipSetting.allCases,
                                            selectedOption: viewModel.segmentSkipSetting)
@@ -137,12 +138,16 @@ struct SettingsYouTubeAdBlockingView: View {
         .padding(.vertical, 4)
     }
 
-    private static let learnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously")
+    private static let adBlockingHelpURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/ad-blocking"
+    private static let learnMoreURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously"
+    private static let learnMoreURL = URL(string: learnMoreURLString)
 
     private var footerAttributedString: AttributedString {
-        var base = AttributedString(UserText.youTubeAdBlockingExplanation)
-        base.append(AttributedString("\n\n"))
-        base.append(AttributedString(UserText.youTubeAdBlockingToggleFooter))
+        Self.appendingLearnMoreLink(to: UserText.youTubeAdBlockingToggleFooter)
+    }
+
+    private static func appendingLearnMoreLink(to text: String) -> AttributedString {
+        var base = AttributedString(text)
         base.append(AttributedString(" "))
         var link = AttributedString(UserText.youTubeAdBlockingLearnMoreButton)
         link.foregroundColor = Color(designSystemColor: .accentPrimary)
@@ -157,7 +162,7 @@ extension SegmentSkipSetting: @retroactive CustomStringConvertible {
         switch self {
         case .always: UserText.segmentSkipOptionAlways
         case .askToSkip: UserText.segmentSkipOptionAskToSkip
-        case .off: UserText.segmentSkipOptionOff
+        case .off: UserText.segmentSkipOptionNever
         }
     }
 }

@@ -51,7 +51,7 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
 
     var shouldShowPermissionCard: Bool {
         guard let authorizationStatus else { return false }
-        return authorizationStatus != .authorized && !isPermissionCardDismissed
+        return isEnabled && authorizationStatus != .authorized && !isPermissionCardDismissed
     }
 
     public func refresh() async {

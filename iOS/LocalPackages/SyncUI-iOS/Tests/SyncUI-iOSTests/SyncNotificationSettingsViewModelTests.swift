@@ -162,6 +162,7 @@ struct SyncNotificationSettingsViewModelTests {
         await model.setEnabled(false)
         provider.status = .denied
         await model.refresh()
+        #expect(!model.shouldShowPermissionCard)
         provider.status = .authorized
         let reopened = SyncNotificationSettingsViewModel(provider: provider)
         await reopened.refresh()

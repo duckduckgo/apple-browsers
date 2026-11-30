@@ -45,7 +45,8 @@ import Foundation
 /// Extension pages also expose the DuckDuckGo brand through `navigator.userAgentData`.
 ///
 /// The `chrome` and `browser` globals of an extension page keep WebKit's namespace when the page
-/// assigns them, since WebKit stops delivering runtime messages to a page whose globals were replaced.
+/// assigns them, since WebKit stops delivering runtime messages to a page whose globals were replaced
+/// (see `WebExtensionNamespaceGlobalsGuard`).
 /// `tabs.getCurrent()` answers `undefined` in a top-level page shown outside a tab, like an action
 /// popup, as in Chrome.
 ///
@@ -154,46 +155,8 @@ public enum WebExtensionAPIStubScript {
             // A page that cannot read its manifest is treated like any other extension page.
         }
 
-        // WebKit delivers a runtime message to a frame by reading its `globalThis.browser`, then
-        // `globalThis.chrome`, when the message arrives, and skips the frame unless one of them is
-        // still WebKit's namespace object. Proton Pass replaces both globals with Proxy objects on
-        // every page right after it starts, so none of its pages heard a message: the popup's first
-        // message to the background page answered `undefined`, and Proton reported it could not
-        // activate. Chrome doesn't look at the globals, so the swap is harmless there. Here each
-        // global keeps answering WebKit's namespace, and an assignment is ignored rather than
-        // rejected, so code that assigns a polyfill to `browser`, strict mode included, keeps running.
-        var keptGlobalMarkerName = "__ddgKeptNamespaceGlobal";
-        ["browser", "chrome"].forEach(function(name) {
-            try {
-                // WebKit adds the globals as own properties, but one may also be inherited.
-                var owner = globalThis;
-                var descriptor;
-                while (owner !== null && (descriptor = Object.getOwnPropertyDescriptor(owner, name)) === undefined) {
-                    owner = Object.getPrototypeOf(owner);
-                }
-                if (descriptor === undefined || (descriptor.get && descriptor.get[keptGlobalMarkerName] === true)) {
-                    return;
-                }
-                if (owner === globalThis && !descriptor.configurable) {
-                    return;
-                }
-                var originalGetter = descriptor.get;
-                var namespace = originalGetter ? originalGetter.call(globalThis) : descriptor.value;
-                if (namespace === null || typeof namespace !== "object") {
-                    return;
-                }
-                var getter = originalGetter ? function() { return originalGetter.call(globalThis); } : function() { return namespace; };
-                Object.defineProperty(getter, keptGlobalMarkerName, { value: true });
-                Object.defineProperty(globalThis, name, {
-                    get: getter,
-                    set: function() {},
-                    enumerable: descriptor.enumerable,
-                    configurable: true
-                });
-            } catch (error) {
-                console.info("[DuckDuckGo] Could not keep globalThis." + name + ": " + error);
-            }
-        });
+        // Keep the `browser` and `chrome` globals on WebKit's namespace (see `WebExtensionNamespaceGlobalsGuard`).
+        \(WebExtensionNamespaceGlobalsGuard.source)
 
         // Match the DuckDuckGo client-hint brand extensions can detect on Windows. Keep native
         // values when available; WebKit versions without this API get its low-entropy surface.

@@ -32,7 +32,8 @@ import ZIPFoundation
 /// script from a generated page, `ddg-background-page.html`.
 ///
 /// Content scripts in the isolated world get `WebExtensionContentScriptPolyfill` listed first, for
-/// the Chrome functions WebKit lacks there.
+/// the Chrome functions WebKit lacks there and to keep the world's `chrome` and `browser` globals
+/// on WebKit's namespace, which runtime messages to the world depend on.
 ///
 /// It leaves the manifest unchanged when:
 /// - the extension is one of ours (its manifest has `browser_specific_settings.duckduckgo`);

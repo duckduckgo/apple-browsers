@@ -21,10 +21,10 @@ import PixelKit
 
 enum DeclaredAgePixel: PixelKit.Event {
 
-    case checkNotRequired(isReinstall: Bool)
-    case requestShown(isReinstall: Bool)
-    case requestCompleted(isReinstall: Bool)
-    case requestFailed(isReinstall: Bool)
+    case checkNotRequired
+    case requestShown
+    case requestCompleted
+    case requestFailed
 
     var namePrefix: PixelKitNamePrefix { .none }
 
@@ -42,18 +42,7 @@ enum DeclaredAgePixel: PixelKit.Event {
     }
 
     var parameters: [String: String]? {
-#if os(macOS)
-        // iOS can't detect a reinstall, so the parameter is macOS only.
-        switch self {
-        case .checkNotRequired(let isReinstall),
-             .requestShown(let isReinstall),
-             .requestCompleted(let isReinstall),
-             .requestFailed(let isReinstall):
-            return ["isReinstall": String(isReinstall)]
-        }
-#else
-        return nil
-#endif
+        nil
     }
 
     var standardParameters: [PixelKitStandardParameter]? {

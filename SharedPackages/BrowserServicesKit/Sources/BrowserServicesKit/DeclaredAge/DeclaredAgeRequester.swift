@@ -24,13 +24,11 @@ import PixelKit
 enum DeclaredAgeStorageKeys: String, StorageKeyDescribing {
     case lastRequestDate = "declaredAgeLastRequestDate"
     case requestWasNotRequired = "declaredAgeRequestWasNotRequired"
-    case reinstallWasHandled = "declaredAgeReinstallWasHandled"
 }
 
 public struct DeclaredAgeSettings: StoringKeys {
     let lastRequestDate = StorageKey<Date>(DeclaredAgeStorageKeys.lastRequestDate)
     let requestWasNotRequired = StorageKey<Bool>(DeclaredAgeStorageKeys.requestWasNotRequired)
-    let reinstallWasHandled = StorageKey<Bool>(DeclaredAgeStorageKeys.reinstallWasHandled)
 
     public init() {}
 }
@@ -54,9 +52,9 @@ public final class DeclaredAgeRequester {
     }
 
     /// Throws when Apple cannot tell, so callers must not mark it as not required.
-    public func isRequestNeeded(isReinstall: Bool = false) async throws -> Bool {
-        guard isRequestDue(isReinstall: isReinstall) else {
-            Logger.declaredAge.info("Request is not due (isReinstall: \(isReinstall))")
+    public func isRequestNeeded() async throws -> Bool {
+        guard isRequestDue() else {
+            Logger.declaredAge.info("Request is not due")
             return false
         }
 
@@ -71,42 +69,36 @@ public final class DeclaredAgeRequester {
     }
 
     /// Apple's "no" is final, so the check is never made again.
-    public func markNotRequired(isReinstall: Bool = false) {
+    public func markNotRequired() {
         // Already asked or already marked, so there is nothing to record.
-        guard isRequestDue(isReinstall: isReinstall) else {
+        guard isRequestDue() else {
             return
         }
 
         try? storage.set(true, for: \.requestWasNotRequired)
-        try? storage.set(isReinstall, for: \.reinstallWasHandled)
         Logger.declaredAge.info("Marked as not required")
-        pixelFiring?.fire(DeclaredAgePixel.checkNotRequired(isReinstall: isReinstall), frequency: .standard)
+        pixelFiring?.fire(DeclaredAgePixel.checkNotRequired, frequency: .standard)
     }
 
-    public func requestDeclaredAge(isReinstall: Bool = false, in anchor: DeclaredAgeAnchor) async -> Bool {
-        guard await request(isReinstall: isReinstall, in: anchor) else {
+    public func requestDeclaredAge(in anchor: DeclaredAgeAnchor) async -> Bool {
+        guard await request(in: anchor) else {
             // No marker is stored, so the next launch retries.
             return false
         }
 
-        markRequested(isReinstall: isReinstall)
+        markRequested()
         return true
     }
 
-    /// `isReinstall` stays true on every launch after a reinstall, so it only counts until a request succeeds or isn't required.
-    public func isRequestDue(isReinstall: Bool = false) -> Bool {
-        if isReinstall && (try? storage.reinstallWasHandled) != true {
-            return true
-        }
-
+    public func isRequestDue() -> Bool {
         return (try? storage.lastRequestDate) == nil && (try? storage.requestWasNotRequired) != true
     }
 }
 
 private extension DeclaredAgeRequester {
 
-    func request(isReinstall: Bool, in anchor: DeclaredAgeAnchor) async -> Bool {
-        pixelFiring?.fire(DeclaredAgePixel.requestShown(isReinstall: isReinstall), frequency: .standard)
+    func request(in anchor: DeclaredAgeAnchor) async -> Bool {
+        pixelFiring?.fire(DeclaredAgePixel.requestShown, frequency: .standard)
 
         let didRequest: Bool
 
@@ -116,19 +108,18 @@ private extension DeclaredAgeRequester {
 
         } catch {
             Logger.declaredAge.error("Request failed: \(String(describing: error), privacy: .public)")
-            pixelFiring?.fire(DeclaredAgePixel.requestFailed(isReinstall: isReinstall), frequency: .dailyAndCount)
+            pixelFiring?.fire(DeclaredAgePixel.requestFailed, frequency: .dailyAndCount)
             return false
         }
 
         if didRequest {
-            pixelFiring?.fire(DeclaredAgePixel.requestCompleted(isReinstall: isReinstall), frequency: .standard)
+            pixelFiring?.fire(DeclaredAgePixel.requestCompleted, frequency: .standard)
         }
 
         return didRequest
     }
 
-    func markRequested(isReinstall: Bool) {
+    func markRequested() {
         try? storage.set(now(), for: \.lastRequestDate)
-        try? storage.set(isReinstall, for: \.reinstallWasHandled)
     }
 }

@@ -191,7 +191,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                 bookmarkManager: NSApp.delegateTyped.bookmarkManager,
                 fireproofDomains: fireproofDomains,
                 privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger)
+                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger,
+                faviconRasterizer: NSApp.delegateTyped.faviconRasterizer)
         }
 
         self.init(id: id,
@@ -1245,6 +1246,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         invalidateInteractionStateData()
 
         self.history?.clearNavigationHistory(keepingCurrent: keepingCurrent)
+        self.pageContext?.linkedPageDomains = []
     }
 
     private var webViewCancellables = Set<AnyCancellable>()

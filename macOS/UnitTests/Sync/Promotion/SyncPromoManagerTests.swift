@@ -31,7 +31,6 @@ final class SyncPromoManagerTests: XCTestCase {
     var syncService: MockDDGSyncing!
     var privacyConfigurationManager: MockPrivacyConfigurationManager! = MockPrivacyConfigurationManager()
     var config: MockPrivacyConfiguration! = MockPrivacyConfiguration()
-    var featureFlagger: MockFeatureFlagger!
     var contentCount = 1
     var isDuckDuckGoPasswordManager = true
     var contentCountCallCount = 0
@@ -44,8 +43,6 @@ final class SyncPromoManagerTests: XCTestCase {
 
         privacyConfigurationManager.privacyConfig = config
         syncService = MockDDGSyncing(authState: .inactive, scheduler: CapturingScheduler(), isSyncInProgress: false)
-        featureFlagger = MockFeatureFlagger()
-        featureFlagger.enabledFeatureFlags = [.promoQueueSyncSetupBookmarksPromo, .promoQueueSyncSetupAutofillPromo]
         contentCount = 1
         isDuckDuckGoPasswordManager = true
         contentCountCallCount = 0
@@ -59,7 +56,6 @@ final class SyncPromoManagerTests: XCTestCase {
         syncService = nil
         config = nil
         privacyConfigurationManager = nil
-        featureFlagger = nil
         legacyStorage = nil
         recordedResults = []
         customAssert = nil
@@ -71,7 +67,6 @@ final class SyncPromoManagerTests: XCTestCase {
     private func makePromoManager(_ content: SyncPromoContent, hasSyncService: Bool = true) -> SyncPromoManager {
         let promoManager = SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyConfigurationManager,
             syncService: hasSyncService ? syncService : nil,
             contentCountProvider: { [unowned self] in
@@ -107,7 +102,6 @@ final class SyncPromoManagerTests: XCTestCase {
 
         let sut = SyncPromoManager(
             content: .autofill,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: { [unowned self] in
@@ -134,19 +128,6 @@ final class SyncPromoManagerTests: XCTestCase {
 
         XCTAssertTrue(makePromoManager(.bookmarks).isEligible)
         XCTAssertTrue(makePromoManager(.autofill).isEligible)
-    }
-
-    func testWhenPromoFlagIsOffThenOnlyThatPromoIsNotEligible() {
-        enableAllSubfeatures()
-        featureFlagger.enabledFeatureFlags = [.promoQueueSyncSetupAutofillPromo]
-
-        XCTAssertFalse(makePromoManager(.bookmarks).isEligible)
-        XCTAssertTrue(makePromoManager(.autofill).isEligible)
-
-        featureFlagger.enabledFeatureFlags = [.promoQueueSyncSetupBookmarksPromo]
-
-        XCTAssertTrue(makePromoManager(.bookmarks).isEligible)
-        XCTAssertFalse(makePromoManager(.autofill).isEligible)
     }
 
     func testWhenPromotionSubfeatureIsDisabledThenOnlyThatPromoIsNotEligible() {
@@ -207,17 +188,6 @@ final class SyncPromoManagerTests: XCTestCase {
         sut.refreshEligibility()
 
         XCTAssertTrue(sut.isEligible)
-    }
-
-    func testWhenPromoFlagTurnsOffThenPromoBecomesNotEligible() {
-        enableAllSubfeatures()
-        let sut = makePromoManager(.bookmarks)
-        XCTAssertTrue(sut.isEligible)
-
-        featureFlagger.enabledFeatureFlags = []
-        featureFlagger.triggerUpdate()
-
-        waitForEligibility(sut, toBecome: false)
     }
 
     func testWhenPrivacyConfigurationUpdatesThenEligibilityIsRecomputed() {
@@ -420,7 +390,6 @@ final class SyncPromoManagerTests: XCTestCase {
         var promoService: PromoService?
         let sut = SyncPromoManager(
             content: .bookmarks,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: { 1 },

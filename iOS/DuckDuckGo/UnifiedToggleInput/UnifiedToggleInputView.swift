@@ -355,6 +355,11 @@ final class UnifiedToggleInputView: UIView {
         set { toolsToolbar.selectedReasoningMode = newValue }
     }
 
+    var usesSimplifiedPromptBox: Bool {
+        get { toolsToolbar.usesSimplifiedPromptBox }
+        set { toolsToolbar.usesSimplifiedPromptBox = newValue }
+    }
+
     var isToolsButtonHidden: Bool {
         get { toolsToolbar.isToolsButtonHidden }
         set { toolsToolbar.isToolsButtonHidden = newValue }
@@ -411,6 +416,11 @@ final class UnifiedToggleInputView: UIView {
     var aiChatShortcutEmptyInputMenu: UIMenu? {
         get { textEntryView.aiChatShortcutEmptyInputMenu }
         set { textEntryView.aiChatShortcutEmptyInputMenu = newValue }
+    }
+
+    var shouldBeginTextInput: (() -> Bool)? {
+        get { textEntryView.shouldBeginTextInput }
+        set { textEntryView.shouldBeginTextInput = newValue }
     }
 
     var usesOmnibarMargins: Bool = false
@@ -526,6 +536,7 @@ final class UnifiedToggleInputView: UIView {
                 let row = existingRow ?? makeFooterRow(with: item.message)
                 row.accessibilityIdentifier = "AIChat.Footer.Card.\(item.id)"
                 row.isBelowAnotherCard = index > 0
+                row.usesGlassSurface = usesFooterGlassSurface
                 if !previousMessages.contains(item) {
                     existingRow?.configure(with: item.message, animateIcon: true)
                 }
@@ -696,6 +707,7 @@ final class UnifiedToggleInputView: UIView {
     private let handler: UnifiedToggleInputHandler
     private let textEntryView: SwitchBarTextEntryView
     private var cancellables = Set<AnyCancellable>()
+    private let newTabPageCustomizationStore = NewTabPageCustomizationStore()
 
     // MARK: - UI
 
@@ -881,8 +893,27 @@ final class UnifiedToggleInputView: UIView {
         cardPosition == .bottom ? Constants.collapsedCardHeight / 2 : Constants.cardCornerRadiusCollapsed
     }
 
+    var usesNewTabPageCardBackground = false {
+        didSet {
+            guard oldValue != usesNewTabPageCardBackground else { return }
+            applyFireModeAppearance(isFireTab: handler.isFireTab)
+            footerCard.arrangedSubviews.compactMap { $0 as? UTIFooterCardView }.forEach { $0.usesGlassSurface = usesFooterGlassSurface }
+        }
+    }
+
+    /// Over the redesigned New Tab Page, the glass card casts no shadow around the footer, so the footer takes the same glass.
+    private var usesFooterGlassSurface: Bool {
+        usesNewTabPageCardBackground && hasFloatingInputGlass
+    }
+
     private func cardBackgroundColor(isFireTab: Bool) -> UIColor {
-        UIColor(singleUseColor: isFireTab ? .fireModeCardBackground : .unifiedToggleInputCardBackground)
+        if isFireTab {
+            return UIColor(singleUseColor: .fireModeCardBackground)
+        }
+        guard usesNewTabPageCardBackground else {
+            return UIColor(singleUseColor: .unifiedToggleInputCardBackground)
+        }
+        return newTabPageCustomizationStore.theme.cardBackgroundColor
     }
 
     // MARK: - Constraints
@@ -1392,6 +1423,19 @@ final class UnifiedToggleInputView: UIView {
         }
     }
 
+    /// Sets the card's corner radius back to the current layout's value.
+    func recommitCardCornerRadius() {
+        // A property animator stopped at its current position commits the radius it was animating,
+        // and `applyCardLayout` skips a layout it has already applied.
+        cardView.layer.cornerRadius = cardCornerRadius(for: currentLayout)
+        updateGlassCardCorners()
+    }
+
+    private func cardCornerRadius(for layout: UnifiedToggleInputCardLayout) -> CGFloat {
+        // The bottom collapsed pose is a capsule to match the floating omnibar pill.
+        layout == .collapsed ? collapsedCornerRadius : Self.cardDimensions(for: layout).cornerRadius
+    }
+
     func applyCardLayout(_ layout: UnifiedToggleInputCardLayout, animated: Bool) {
         let expanded = layout.isExpanded
         isExpanded = expanded
@@ -1484,7 +1528,7 @@ final class UnifiedToggleInputView: UIView {
             self.setCardFlanked(by: layout.flankingAccessories)
             // Bottom collapsed pose is a capsule to match the floating omnibar pill; everything
             // else uses the layout's own radius.
-            self.cardView.layer.cornerRadius = (layout == .collapsed) ? self.collapsedCornerRadius : dimensions.cornerRadius
+            self.cardView.layer.cornerRadius = self.cardCornerRadius(for: layout)
             self.updateGlassCardCorners()
             self.cardTopConstraint.constant = topMargin
             self.cardLeadingConstraint.constant = hLeadingMargin
@@ -1708,12 +1752,15 @@ final class UnifiedToggleInputView: UIView {
     /// shadow swap during dismiss to keep the dominant expanded shadow visible across the
     /// animation; this restores the collapsed shadow once the UTI is hidden. Top + toggle-on
     /// never alters the shadow during animation, so it doesn't need finalizing here.
-    func finalizeOmnibarEditingDismiss() {
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
         if let omnibarMaterialTransitionBackgroundColor {
             tearDownOmnibarMaterialTransitionViews()
             applyCardBackgroundColor(omnibarMaterialTransitionBackgroundColor)
             self.omnibarMaterialTransitionBackgroundColor = nil
         }
+        // The resting card on the New Tab Page keeps the shadow and fill it was laid out with; a toggle-off card
+        // rests in the same layout it edits in, so nothing would apply them again.
+        guard !restingOnNewTabPage else { return }
         let needsShadowFinalize = cardPosition.isBottom || (cardPosition == .top && !isToggleEnabled)
         guard needsShadowFinalize else { return }
         expandedShadowView.isHidden = true
@@ -2280,6 +2327,15 @@ private extension UnifiedToggleInputView {
     }
 
     func setupSubscriptions() {
+        newTabPageCustomizationStore.themePublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, usesNewTabPageCardBackground else { return }
+                applyFireModeAppearance(isFireTab: handler.isFireTab)
+            }
+            .store(in: &cancellables)
+
         handler.textSubmissionPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] submission in

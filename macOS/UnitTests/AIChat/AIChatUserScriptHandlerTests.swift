@@ -329,6 +329,85 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("getAIChatNativeConfigValues carries the screenshot provider's modes", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatConfigValuesCarryScreenshotModes() async throws {
+        let provider = MockAIChatScreenshotProvider()
+        provider.screenshotModes = ["dragToSelect", "selectWindowOrDisplay"]
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let config = try #require(await handler.getAIChatNativeConfigValues(params: [], message: WKScriptMessage.mock()) as? AIChatNativeConfigValues)
+        #expect(config.screenshotModes == ["dragToSelect", "selectWindowOrDisplay"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("getAIChatNativeConfigValues omits screenshot modes when the provider has none", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatConfigValuesOmitScreenshotModesWhenUnavailable() async throws {
+        let handler = makeHandler(screenshotProvider: MockAIChatScreenshotProvider())
+
+        let config = try #require(await handler.getAIChatNativeConfigValues(params: [], message: WKScriptMessage.mock()) as? AIChatNativeConfigValues)
+        #expect(config.screenshotModes == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot passes the mode to the provider and returns its reply", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotUsesProvider() async {
+        let provider = MockAIChatScreenshotProvider()
+        provider.response = .failed
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let response = await handler.captureScreenshot(params: ["mode": "dragToSelect"], message: WKScriptMessage.mock())
+        #expect(provider.capturedModes == ["dragToSelect"])
+        #expect(provider.capturedSources == [.duckai])
+        #expect(response as? AIChatCaptureScreenshotResponse == AIChatCaptureScreenshotResponse.failed)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot without a mode is a cancel and never captures", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotWithoutModeCancels() async {
+        let provider = MockAIChatScreenshotProvider()
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let response = await handler.captureScreenshot(params: [:], message: WKScriptMessage.mock())
+        #expect(provider.capturedModes.isEmpty)
+        #expect(response as? AIChatCaptureScreenshotResponse == AIChatCaptureScreenshotResponse.cancelled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot reports the sidebar as its source", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotFromTheSidebarPassesSidebarSource() async {
+        let provider = MockAIChatScreenshotProvider()
+        let handler = makeHandler(screenshotProvider: provider)
+        handler.isSidebarProvider = { true }
+
+        _ = await handler.captureScreenshot(params: ["mode": "selectWindowOrDisplay"], message: WKScriptMessage.mock())
+        #expect(provider.capturedSources == [.sidebar])
+    }
+
+    @MainActor
+    private func makeHandler(screenshotProvider: AIChatScreenshotProviding) -> AIChatUserScriptHandler {
+        AIChatUserScriptHandler(
+            storage: storage,
+            messageHandling: messageHandler,
+            windowControllersManager: windowControllersManager,
+            pixelFiring: pixelFiring,
+            statisticsLoader: statisticsLoader,
+            syncServiceProvider: { nil },
+            syncErrorHandler: syncErrorHandler,
+            featureFlagger: MockFeatureFlagger(),
+            aiChatUserScriptErrorEventMapper: userScriptErrorEventMapper,
+            freeTrialConversionService: mockFreeTrialConversionService,
+            notificationCenter: notificationCenter,
+            featureDiscovery: featureDiscovery,
+            screenshotProvider: screenshotProvider
+        )
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("getAIChatNativePrompt calls messageHandler", .timeLimit(.minutes(1)))
     func testThatGetAIChatNativePromptCallsMessageHandler() async {
         _ = await handler.getAIChatNativePrompt(params: [], message: WKScriptMessage.mock())
@@ -2061,6 +2140,36 @@ struct AIChatUserScriptHandlerTests {
         }
     }
 
+    // MARK: - Page context unavailable
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An unavailable page context encodes Duck.ai's error and a normal one doesn't", .timeLimit(.minutes(1)))
+    func testPageContextResponseJSON() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContextError":"unavailable"}"#)
+        let normal = PageContextResponse(pageContext: AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c",
+                                                                            truncated: false, fullContentLength: 1))
+        let json = try #require(try JSONSerialization.jsonObject(with: encoder.encode(normal)) as? [String: Any])
+        #expect(json["pageContextError"] == nil)
+        #expect(json["pageContext"] != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Duck.ai reads the unavailable state until a page context replaces it", .timeLimit(.minutes(1)))
+    @MainActor
+    func testGetPageContextReturnsUnavailableUntilReplaced() async {
+        let initParams = ["reason": "init"]
+        handler.submitAIChatPageContext(.unavailable)
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse == .unavailable)
+
+        handler.submitAIChatPageContext(.unavailable)
+        handler.submitAIChatPageContext(PageContextResponse(pageContext: nil))
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
+    }
+
     // MARK: - Page context added / removed
 
     @available(iOS 16, macOS 13, *)
@@ -2866,5 +2975,21 @@ private final class BonusHandlingSpy: AIChatBonusHandling {
 
     func aiChatBonusEnd() {
         calls.append("end")
+    }
+}
+
+@MainActor
+private final class MockAIChatScreenshotProvider: AIChatScreenshotProviding {
+    var screenshotModes: [String]?
+    var response: AIChatCaptureScreenshotResponse = .cancelled
+    private(set) var capturedModes: [String] = []
+    private(set) var capturedSources: [AIChatScreenshotRequestSource] = []
+
+    func captureScreenshot(mode: String,
+                           requestingWebView: WKWebView?,
+                           source: AIChatScreenshotRequestSource) async -> AIChatCaptureScreenshotResponse {
+        capturedModes.append(mode)
+        capturedSources.append(source)
+        return response
     }
 }

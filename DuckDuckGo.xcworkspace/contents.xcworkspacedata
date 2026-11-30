@@ -42,6 +42,9 @@
          name = "Infrastructure">
       </FileSystemSynchronizedGroup>
       <FileRef
+         location = "group:LlamaRuntime">
+      </FileRef>
+      <FileRef
          location = "group:LocalModels">
       </FileRef>
       <FileRef
@@ -73,6 +76,9 @@
       </FileRef>
       <FileRef
          location = "group:UITestingSupport">
+      </FileRef>
+      <FileRef
+         location = "group:UserScript">
       </FileRef>
       <FileRef
          location = "group:UIComponents">

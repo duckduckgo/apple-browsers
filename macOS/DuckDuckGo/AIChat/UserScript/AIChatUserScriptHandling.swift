@@ -96,6 +96,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     @MainActor func openAIChatSettings(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable?
+    @MainActor func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable?
     func closeAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativePrompt(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func openAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
@@ -110,7 +111,7 @@ protocol AIChatUserScriptHandling: AnyObject {
 
     @MainActor func getAIChatPageContext(params: Any, message: UserScriptMessage) async -> Encodable?
     func getAIChatSelectionContext(params: Any, message: UserScriptMessage) -> Encodable?
-    var pageContextPublisher: AnyPublisher<AIChatPageContextData?, Never> { get }
+    var pageContextPublisher: AnyPublisher<PageContextResponse, Never> { get }
     var selectionContextPublisher: AnyPublisher<AIChatSelectionContextData, Never> { get }
     var pageContextRequestedPublisher: AnyPublisher<Void, Never> { get }
     var pageContextConsumedPublisher: AnyPublisher<Void, Never> { get }
@@ -128,7 +129,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     var directNavigationFallback: AIChatConversationSource? { get set }
 
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt)
-    func submitAIChatPageContext(_ pageContext: AIChatPageContextData?)
+    func submitAIChatPageContext(_ response: PageContextResponse)
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData)
     func resetConversationSourceForNewDocument()
 
@@ -190,7 +191,7 @@ protocol AIChatUserScriptHandling: AnyObject {
 final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     public let messageHandling: AIChatMessageHandling
     public let aiChatNativePromptPublisher: AnyPublisher<AIChatNativePrompt, Never>
-    public let pageContextPublisher: AnyPublisher<AIChatPageContextData?, Never>
+    public let pageContextPublisher: AnyPublisher<PageContextResponse, Never>
     public let selectionContextPublisher: AnyPublisher<AIChatSelectionContextData, Never>
     public let pageContextRequestedPublisher: AnyPublisher<Void, Never>
     public let pageContextConsumedPublisher: AnyPublisher<Void, Never>
@@ -201,7 +202,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     public let syncStatusPublisher: AnyPublisher<AIChatSyncHandler.SyncStatus, Never>
 
     private let aiChatNativePromptSubject = PassthroughSubject<AIChatNativePrompt, Never>()
-    private let pageContextSubject = PassthroughSubject<AIChatPageContextData?, Never>()
+    private let pageContextSubject = PassthroughSubject<PageContextResponse, Never>()
+    private var pageContextError: PageContextResponse.PageContextError?
     private let selectionContextSubject = PassthroughSubject<AIChatSelectionContextData, Never>()
     private let pageContextRequestedSubject = PassthroughSubject<Void, Never>()
     private let pageContextConsumedSubject = PassthroughSubject<Void, Never>()
@@ -231,6 +233,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let bonusHandler: AIChatBonusHandling
     private let bonusMessageLog: AIChatBonusMessageLogging?
     private let isSparkleBuild: Bool
+    private var screenshotProvider: AIChatScreenshotProviding?
 
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
@@ -288,9 +291,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         localModelService: AIChatLocalModelServing? = nil,
         bonusHandler: AIChatBonusHandling = Application.appDelegate.aiChatBonusOffer.handler,
         bonusMessageLog: AIChatBonusMessageLogging? = nil,
-        isSparkleBuild: Bool = StandardApplicationBuildType().isSparkleBuild
+        isSparkleBuild: Bool = StandardApplicationBuildType().isSparkleBuild,
+        screenshotProvider: AIChatScreenshotProviding? = nil
     ) {
         self.storage = storage
+        self.screenshotProvider = screenshotProvider
         self.localModelService = localModelService
         self.termsOfServiceStore = termsOfServiceStore
         self.bonusHandler = bonusHandler
@@ -362,12 +367,33 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         let isFireWindow = isFireWindowProvider?() ?? false
         var config = messageHandling.getNativeConfigValues(isFireWindow: isFireWindow)
         config.localModel = localModelService?.config()
+        config.screenshotModes = resolvedScreenshotProvider().screenshotModes
         return config
     }
 
     @MainActor
     public func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable? {
         AttachmentPrivacyShouldDisplayResponse(show: attachmentPrivacyDisclosureProvider?().claim() ?? false)
+    }
+
+    // MARK: - Screenshot
+
+    @MainActor
+    public func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable? {
+        guard let request: AIChatCaptureScreenshotRequest = DecodableHelper.decode(from: params) else {
+            return AIChatCaptureScreenshotResponse.cancelled
+        }
+        return await resolvedScreenshotProvider().captureScreenshot(mode: request.mode,
+                                                                    requestingWebView: message.messageWebView,
+                                                                    source: isSidebarProvider?() == true ? .sidebar : .duckai)
+    }
+
+    @MainActor
+    private func resolvedScreenshotProvider() -> AIChatScreenshotProviding {
+        if let screenshotProvider { return screenshotProvider }
+        let provider = AIChatScreenshotProvider(featureFlagger: featureFlagger)
+        screenshotProvider = provider
+        return provider
     }
 
     // MARK: - Homepage chat suggestions
@@ -429,6 +455,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
 
         let pageContext = messageHandling.getDataForMessageType(.pageContext) as? AIChatPageContextData
+        let pageContextError = pageContextError
+        self.pageContextError = nil
 
         // On an explicit user action (Ask-About-Page chip or tapping a suggestion), the user wants
         // the page CONTENT attached. If we only have a signals-only payload (auto-attach off) or no
@@ -443,7 +471,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             }
         }
 
-        return PageContextResponse(pageContext: pageContext)
+        return PageContextResponse(pageContext: pageContext, pageContextError: pageContextError)
     }
 
     /// Triggers a fresh page-context collection and awaits the collected result, so
@@ -458,6 +486,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         let collectedContext = AsyncStream<AIChatPageContextData?> { continuation in
             var cancellable: AnyCancellable?
             cancellable = pageContextSubject
+                // An unavailable linked page isn't this collection's result.
+                .filter { $0.pageContextError == nil }
+                .map(\.pageContext)
                 .first()
                 .sink { result in
                     continuation.yield(result)
@@ -593,9 +624,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         hasPendingNativePrompt = true
     }
 
-    func submitAIChatPageContext(_ pageContext: AIChatPageContextData?) {
-        hasAttachedPageContext = pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
-        pageContextSubject.send(pageContext)
+    func submitAIChatPageContext(_ response: PageContextResponse) {
+        messageHandling.setData(response.pageContext, forMessageType: .pageContext)
+        pageContextError = response.pageContextError
+        hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
+        pageContextSubject.send(response)
     }
 
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData) {

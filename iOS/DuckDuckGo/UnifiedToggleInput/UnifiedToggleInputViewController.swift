@@ -192,6 +192,11 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.aiChatShortcutEmptyInputMenu = newValue }
     }
 
+    var shouldBeginTextInput: (() -> Bool)? {
+        get { inputBarView.shouldBeginTextInput }
+        set { inputBarView.shouldBeginTextInput = newValue }
+    }
+
     var cardPosition: UnifiedToggleInputCardPosition {
         get { inputBarView.cardPosition }
         set {
@@ -334,6 +339,11 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.selectedReasoningMode = newValue }
     }
 
+    var usesSimplifiedPromptBox: Bool {
+        get { inputBarView.usesSimplifiedPromptBox }
+        set { inputBarView.usesSimplifiedPromptBox = newValue }
+    }
+
     var isToolsButtonHidden: Bool {
         get { inputBarView.isToolsButtonHidden }
         set { inputBarView.isToolsButtonHidden = newValue }
@@ -437,6 +447,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyCardLayout(layout, animated: animated)
     }
 
+    func recommitCardCornerRadius() {
+        inputBarView.recommitCardCornerRadius()
+    }
+
     func setFlankingAccessoriesVisible(_ accessories: UnifiedToggleInputFlankingAccessories) {
         inputBarView.setFlankingAccessoriesVisible(accessories)
     }
@@ -457,8 +471,8 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingDismissPose()
     }
 
-    func finalizeOmnibarEditingDismiss() {
-        inputBarView.finalizeOmnibarEditingDismiss()
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
+        inputBarView.finalizeOmnibarEditingDismiss(restingOnNewTabPage: restingOnNewTabPage)
     }
 
     var omnibarPillWindowFrame: CGRect? {
@@ -528,6 +542,10 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func refreshFireMode(fireMode: Bool) {
         inputBarView.refreshFireMode(fireMode: fireMode)
+    }
+
+    func setUsesNewTabPageCardBackground(_ usesNewTabPageCardBackground: Bool) {
+        inputBarView.usesNewTabPageCardBackground = usesNewTabPageCardBackground
     }
 
     // MARK: - Page-Context Chip

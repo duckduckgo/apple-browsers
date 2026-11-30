@@ -60,6 +60,7 @@ on:
     branches: [ main, "release/macos/**", "hotfix/macos/**" ]
     paths:
       - 'SharedPackages/BrowserServicesKit/**'
+      - 'SharedPackages/UserScript/**'
       - 'macOS/**'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request
@@ -378,6 +379,7 @@ jobs:
       uses: ./.github/actions/measure-duration
       with:
         mode: stop
+        scope: workflow
         start-timestamp: ${{ needs.setup-tests.outputs.start-timestamp }}
         pixel-name: ${{ (needs.setup-tests.outputs.all-os-versions == 'true') && 'm_ci_apple_duration_macos_ui_tests_all' || 'm_ci_apple_duration_macos_ui_tests_latest' }}
 

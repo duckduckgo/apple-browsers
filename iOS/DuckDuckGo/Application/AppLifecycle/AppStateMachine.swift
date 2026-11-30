@@ -100,6 +100,9 @@ protocol LaunchingHandling {
 
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling
 
+    /// Called when launch finished without connecting a scene, which means iOS launched the app in the background.
+    func handleLaunchWithoutScene()
+
 }
 
 @MainActor
@@ -240,6 +243,11 @@ final class AppStateMachine {
                 let launching = try initializing.makeLaunchingState()
                 launchBreadcrumb.mark(.launched)
                 currentState = .launching(launching)
+                // Observed, not documented: a user launch connects its scene before the main queue runs this block. A background launch connects none.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, case .launching(let launching) = currentState else { return }
+                    launching.handleLaunchWithoutScene()
+                }
             } catch {
                 launchBreadcrumb.mark(.terminating)
                 currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error))

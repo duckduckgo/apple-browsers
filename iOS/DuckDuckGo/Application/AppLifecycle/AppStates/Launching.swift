@@ -57,7 +57,6 @@ struct Launching: LaunchingHandling {
     private let aiChatSettings: AIChatSettings
 
     private let didFinishLaunchingStartTime = CFAbsoluteTimeGetCurrent()
-    private let isAppLaunchedInBackground = UIApplication.shared.applicationState == .background
 
     private let configuration: AppConfiguration
     private let services: AppServices
@@ -403,8 +402,7 @@ struct Launching: LaunchingHandling {
                                               favicons: favicons,
                                               maliciousSiteProtectionService: maliciousSiteProtectionService,
                                               customConfigurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
-                                              didFinishLaunchingStartTime: isAppLaunchedInBackground ? nil : didFinishLaunchingStartTime,
-                                              isAppLaunchedInBackground: isAppLaunchedInBackground,
+                                              didFinishLaunchingStartTime: didFinishLaunchingStartTime,
                                               keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                               systemSettingsPiPTutorialManager: systemSettingsPiPTutorialService.manager,
                                               daxDialogsManager: daxDialogs,
@@ -701,6 +699,11 @@ extension Launching {
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         Connected(stateContext: makeStateContext(), actionToHandle: actionToHandle, window: window,
                   lastBackgroundDateStorage: lastBackgroundDateStorage)
+    }
+
+    /// The UI appears only when the user opens the app, so the time since launch would not measure launch time.
+    func handleLaunchWithoutScene() {
+        mainCoordinator.resetAppStartTime()
     }
 
 }

@@ -49,7 +49,13 @@ final class MockInitializing: InitializingHandling {
 @MainActor
 final class MockLaunching: LaunchingHandling {
 
+    private(set) var handleLaunchWithoutSceneCallCount = 0
+
     init() { }
+
+    func handleLaunchWithoutScene() {
+        handleLaunchWithoutSceneCallCount += 1
+    }
 
     func makeBackgroundState() -> any BackgroundHandling {
         MockBackground()
@@ -194,6 +200,45 @@ final class LaunchingTests {
     func transitionFromInitializingToLaunching() {
         stateMachine.handle(.didFinishLaunching(isTesting: false))
         #expect(stateMachine.currentState.name == "launching")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A launch that connects a scene right away does not report a launch without a scene", .timeLimit(.minutes(1)))
+    func launchWithSceneIsNotReported() async {
+        stateMachine.handle(.didFinishLaunching(isTesting: false))
+        guard case .launching(let launching) = stateMachine.currentState, let mockLaunching = launching as? MockLaunching else {
+            Issue.record("Expected to transition to .launching state")
+            return
+        }
+        stateMachine.handle(.willConnectToWindow(window: UIWindow()))
+        await drainMainQueue()
+
+        #expect(mockLaunching.handleLaunchWithoutSceneCallCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A launch that connects no scene reports a launch without a scene once, even when the scene connects later", .timeLimit(.minutes(1)))
+    func launchWithoutSceneIsReportedOnce() async {
+        stateMachine.handle(.didFinishLaunching(isTesting: false))
+        guard case .launching(let launching) = stateMachine.currentState, let mockLaunching = launching as? MockLaunching else {
+            Issue.record("Expected to transition to .launching state")
+            return
+        }
+        await drainMainQueue()
+        #expect(mockLaunching.handleLaunchWithoutSceneCallCount == 1)
+
+        stateMachine.handle(.willConnectToWindow(window: UIWindow()))
+        await drainMainQueue()
+
+        #expect(mockLaunching.handleLaunchWithoutSceneCallCount == 1)
+        #expect(stateMachine.currentState.name == "connected")
+    }
+
+    /// Returns after the blocks already on the main queue have run.
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     @Test("willConnectTo should transition from Launching to Connected")

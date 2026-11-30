@@ -1199,12 +1199,12 @@ class MainViewController: UIViewController {
         productSurfaceTelemetry.iPadUsed(isPad: isPad)
 
         defer {
-            if let appDidFinishLaunchingStartTime {
-                let launchTime = CFAbsoluteTimeGetCurrent() - appDidFinishLaunchingStartTime
+            if let launchTime = Self.launchTimeToReport(since: appDidFinishLaunchingStartTime,
+                                                        sceneState: view.window?.windowScene?.activationState) {
                 PixelKit.fire(Pixel.Event.appDidShowUITime(time: Pixel.Event.BucketAggregation(number: launchTime)),
                               options: .parameters([PixelParameters.time: String(launchTime)]))
-                self.appDidFinishLaunchingStartTime = nil /// We only want this pixel to be fired once
             }
+            self.appDidFinishLaunchingStartTime = nil /// We only want this pixel to be fired once
         }
 
         // Always hide this, we use StyledTopBottomBorderView where needed instead
@@ -10893,4 +10893,17 @@ private struct NewTabURLRequest {
     let fromExternalLink: Bool
     let voiceMode: Bool
     let completion: ((Tab) -> Void)?
+}
+
+extension MainViewController {
+
+    /// Nil when there is no start time, or when the scene appeared in the background: iOS can launch the app in the
+    /// background and connect its scene there, and no user waited for that UI.
+    static func launchTimeToReport(since startTime: CFAbsoluteTime?,
+                                   sceneState: UIScene.ActivationState?,
+                                   now: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()) -> CFAbsoluteTime? {
+        guard let startTime, sceneState != .background else { return nil }
+        return now - startTime
+    }
+
 }

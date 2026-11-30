@@ -19,6 +19,7 @@
 import Foundation
 import os.log
 import Persistence
+import PixelKit
 
 enum DeclaredAgeStorageKeys: String, StorageKeyDescribing {
     case lastRequestDate = "declaredAgeLastRequestDate"
@@ -37,13 +38,16 @@ public final class DeclaredAgeRequester {
 
     private let service: DeclaredAgeServicing
     private let storage: any ThrowingKeyedStoring<DeclaredAgeSettings>
+    private let pixelFiring: PixelFiring?
     private let now: () -> Date
 
     public init(service: DeclaredAgeServicing,
                 storage: any ThrowingKeyedStoring<DeclaredAgeSettings>,
+                pixelFiring: PixelFiring? = PixelKit.shared,
                 now: @escaping () -> Date = Date.init) {
         self.service = service
         self.storage = storage
+        self.pixelFiring = pixelFiring
         self.now = now
     }
 
@@ -73,6 +77,7 @@ public final class DeclaredAgeRequester {
 
         try? storage.set(true, for: \.requestWasNotRequired)
         Logger.declaredAge.info("Marked as not required")
+        pixelFiring?.fire(DeclaredAgePixel.checkNotRequired, frequency: .standard)
     }
 
     public func requestDeclaredAge(in anchor: DeclaredAgeAnchor) async -> Bool {
@@ -93,14 +98,25 @@ public final class DeclaredAgeRequester {
 private extension DeclaredAgeRequester {
 
     func request(in anchor: DeclaredAgeAnchor) async -> Bool {
+        pixelFiring?.fire(DeclaredAgePixel.requestShown, frequency: .standard)
+
+        let didRequest: Bool
+
         do {
-            let didRequest = try await service.requestDeclaredAge(in: anchor)
+            didRequest = try await service.requestDeclaredAge(in: anchor)
             Logger.declaredAge.info("Request finished (supported by the OS: \(didRequest))")
-            return didRequest
+
         } catch {
             Logger.declaredAge.error("Request failed: \(String(describing: error), privacy: .public)")
+            pixelFiring?.fire(DeclaredAgePixel.requestFailed, frequency: .dailyAndCount)
             return false
         }
+
+        if didRequest {
+            pixelFiring?.fire(DeclaredAgePixel.requestCompleted, frequency: .standard)
+        }
+
+        return didRequest
     }
 
     func markRequested() {

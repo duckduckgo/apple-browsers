@@ -595,6 +595,44 @@ extension TabViewController {
         decisionHandler(.grant)
     }
 
+    /// WebKit asks only for frames without our geolocation shim. With site permissions on, a subframe gets here when a
+    /// reduced termination reload keeps the shim out of subframes: deny it instead of WebKit's own prompt.
+    @available(iOS 27.0, *)
+    func webView(_ webView: WKWebView,
+                 requestGeolocationPermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(geolocationPermissionDecision(for: frame))
+    }
+
+    /// The SPI for the method above on iOS 16–26. WebKit calls it only when the public method isn't implemented.
+    @objc(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:)
+    func webView(_ webView: WKWebView,
+                 requestGeolocationPermissionForOriginSPI origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(geolocationPermissionDecision(for: frame))
+    }
+
+    /// `.prompt` is WebKit's own flow, as without these methods.
+    private func geolocationPermissionDecision(for frame: WKFrameInfo) -> WKPermissionDecision {
+        reducedTerminationReloadScope != nil && !frame.isMainFrame ? .deny : .prompt
+    }
+
+    /// WebKit reads which delegate methods exist when `uiDelegate` is set. Without site permissions (iOS 15), hide the
+    /// geolocation ones so WebKit keeps its own geolocation flow unchanged.
+    override func responds(to aSelector: Selector!) -> Bool {
+        if !isSitePermissionsEnabled, let aSelector, Self.geolocationPermissionSelectors.contains(aSelector) {
+            return false
+        }
+        return super.responds(to: aSelector)
+    }
+
+    private static let geolocationPermissionSelectors: Set<Selector> = [
+        NSSelectorFromString("webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"),
+        NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"),
+    ]
+
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {
         sitePermissionsState.cancelGrantAnimation = { [weak self] in
             guard let self else { return }

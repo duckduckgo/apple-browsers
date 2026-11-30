@@ -100,9 +100,46 @@ final public class UserContentController: WKUserContentController {
                 Logger.contentBlocking.debug("📚 installing \(contentBlockingAssets.debugDescription)")
                 self.installGlobalContentRuleLists(contentBlockingAssets.globalRuleLists)
                 Logger.contentBlocking.debug("📜 installing user scripts")
-                self.installUserScripts(contentBlockingAssets.wkUserScripts, handlers: contentBlockingAssets.userScripts.userScripts)
+                self.installUserScripts(wkUserScripts(for: contentBlockingAssets), handlers: contentBlockingAssets.userScripts.userScripts)
                 Logger.contentBlocking.debug("✅ installing content blocking assets done")
             }
+        }
+    }
+
+    /// When true, only the provider's `essentialSubframeUserScripts` run in subframes; every other user script
+    /// from the content blocking assets runs in the main frame only.
+    /// Scripts installed later, for example after a privacy config update, follow the same setting.
+    @MainActor public private(set) var reducesSubframeUserScripts = false
+
+    /// Reinstalls the content blocking assets' user scripts, with subframes reduced to the essential scripts or as they declare.
+    /// Message handlers stay registered. The change applies to documents that load after this call.
+    @MainActor
+    public func setSubframeUserScriptsReduced(_ reduced: Bool) {
+        guard reduced != reducesSubframeUserScripts else { return }
+        reducesSubframeUserScripts = reduced
+        // don't reinstall user scripts after cleanUpBeforeClosing was called
+        guard assetsPublisherCancellables != nil, let contentBlockingAssets else { return }
+        removeInstalledUserScripts()
+        installUserScripts(wkUserScripts(for: contentBlockingAssets), handlers: [])
+    }
+
+    /// Reduced scripts are copies of the prepared ones with another frame scope, so the main thread doesn't prepare sources.
+    @MainActor
+    private func wkUserScripts(for contentBlockingAssets: ContentBlockingAssets) -> [WKUserScript] {
+        let provider = contentBlockingAssets.userScripts
+        let prepared = contentBlockingAssets.wkUserScripts
+        guard reducesSubframeUserScripts else { return prepared }
+        guard prepared.count == provider.userScripts.count else {
+            assertionFailure("loadWKUserScripts() must return one script per userScripts entry, in the same order")
+            return prepared
+        }
+        let essential = Set(provider.essentialSubframeUserScripts.map { ObjectIdentifier($0) })
+        return zip(provider.userScripts, prepared).map { userScript, wkUserScript in
+            let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !essential.contains(ObjectIdentifier(userScript))
+            return WKUserScript(source: wkUserScript.source,
+                                injectionTime: wkUserScript.injectionTime,
+                                forMainFrameOnly: forMainFrameOnly,
+                                in: userScript.getContentWorld())
         }
     }
 

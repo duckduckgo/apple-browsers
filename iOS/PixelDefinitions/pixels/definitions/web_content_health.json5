@@ -15,6 +15,16 @@
                 "key": "recovery",
                 "description": "immediate: reloaded when the termination was reported. deferred: the termination was reported in the background and the reload ran when the app became active",
                 "enum": ["immediate", "deferred"]
+            },
+            {
+                "key": "mode",
+                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on, user not in an experiment its excludedExperiments setting lists)",
+                "enum": ["normal", "reduced"]
+            },
+            {
+                "key": "termination",
+                "description": "Which termination of the tab this reload follows, counted within the tab termination error page's time window. Below terminationCount the reload is normal. The termination at terminationCount gets a reduced reload when the subfeature is on, otherwise the error page, so 3-plus appears only when terminationCount is 3 or more, or on a form factor the error page doesn't support, where every termination reloads normally",
+                "enum": ["1", "2", "3-plus"]
             }
         ]
     },

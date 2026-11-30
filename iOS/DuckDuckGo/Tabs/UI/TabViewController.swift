@@ -835,7 +835,8 @@ class TabViewController: UIViewController {
     let privacyStats: PrivacyStatsProviding
     private let pixelFiring: (any PixelKitFiring)?
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
-    private lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
+    private(set) lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
+    private(set) var reducedTerminationReloadScope: ReducedTerminationReloadScope?
     private let freezeMonitor: WebContentFreezeMonitor
     private let previewSnapshotCapturer = WebViewPreviewSnapshotCapturer()
 
@@ -1964,6 +1965,7 @@ class TabViewController: UIViewController {
     }
 
     public func load(url: URL) {
+        endReducedTerminationReload()
         load(url: url, shouldCancelPendingAIChatTabAttachmentPrompt: true)
     }
 
@@ -3900,13 +3902,14 @@ extension TabViewController: WKNavigationDelegate {
         trackersInfoWorkItem = nil
     }
 
-    private func trackerAnimationDomain(for url: URL?) -> String? {
+    /// The registrable domain (eTLD+1) of the URL, or its host when there is none.
+    private func siteDomain(for url: URL?) -> String? {
         guard let host = url?.host?.lowercased() else { return nil }
         return storageCache.tld.eTLDplus1(host) ?? host
     }
 
     private func updateTrackerAnimationDomainState(for url: URL?) {
-        let currentDomain = trackerAnimationDomain(for: url)
+        let currentDomain = siteDomain(for: url)
 
         // Pre-set domain on first load to suppress tracker animation on cold start
         if shouldSuppressTrackerAnimationOnFirstLoad && url != nil {
@@ -3928,7 +3931,7 @@ extension TabViewController: WKNavigationDelegate {
         guard !privacyInfo.url.isDuckDuckGoSearch else { return false }
         guard !privacyInfo.trackerInfo.trackersBlocked.isEmpty else { return false }
 
-        guard let currentDomain = trackerAnimationDomain(for: privacyInfo.url),
+        guard let currentDomain = siteDomain(for: privacyInfo.url),
               currentDomain != lastNotifiedTrackerAnimationDomain else {
             return false
         }
@@ -4145,6 +4148,7 @@ extension TabViewController: WKNavigationDelegate {
                 var allowed = false
                 if case .allow = decision { allowed = true }
                 self.firstPaintCover.didDecidePolicy(allowed: allowed, isSameDocument: navigationAction.isSameDocumentNavigation)
+                if allowed { self.endReducedTerminationReloadIfNeeded(for: navigationAction) }
             }
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
@@ -4312,6 +4316,7 @@ extension TabViewController: WKNavigationDelegate {
                                                                            onFinishExtracting: { },
                                                                            onLinkRewrite: { [weak self] newRequest in
                 guard let self = self else { return }
+                self.endReducedTerminationReloadIfNeeded(for: navigationAction)
                 self.load(urlRequest: newRequest)
             },
                                                                            policyDecisionHandler: { shouldAllow in
@@ -4349,6 +4354,8 @@ extension TabViewController: WKNavigationDelegate {
 
         if didModifyRequest {
             wrappedHandler(.cancel)
+            // the reissued request reaches this delegate as `.other`, so end the scope by the original navigation type
+            endReducedTerminationReloadIfNeeded(for: navigationAction)
             load(urlRequest: modifiedRequest)
             return
         }
@@ -5269,8 +5276,33 @@ extension TabViewController: WKUIDelegate {
     }
 
     /// Call right before reloading after a web content process termination, to report how that reload ends.
-    func beginTerminationReload(_ recovery: TerminationReloadMonitor.Recovery) {
-        terminationReloadMonitor.begin(recovery)
+    /// A reduced reload keeps only essential user scripts in subframes until the tab leaves the page's site.
+    func beginTerminationReload(_ attempt: TerminationReloadMonitor.Attempt) {
+        terminationReloadMonitor.begin(attempt)
+        guard attempt.mode == .reduced else {
+            endReducedTerminationReload()
+            return
+        }
+        reducedTerminationReloadScope = ReducedTerminationReloadScope(site: siteDomain(for: url), url: url)
+        userContentController.setSubframeUserScriptsReduced(true)
+    }
+
+    /// Restores all user scripts in subframes after a reduced termination reload.
+    private func endReducedTerminationReload() {
+        guard reducedTerminationReloadScope != nil else { return }
+        reducedTerminationReloadScope = nil
+        userContentController.setSubframeUserScriptsReduced(false)
+    }
+
+    /// Call for a main-frame navigation the tab starts, either allowed or reissued with a modified request.
+    private func endReducedTerminationReloadIfNeeded(for navigationAction: WKNavigationAction) {
+        guard let reducedTerminationReloadScope else { return }
+        let targetURL = navigationAction.request.url
+        let ends = reducedTerminationReloadScope.endsOnNavigation(type: navigationAction.navigationType,
+                                                                  isSameDocument: navigationAction.isSameDocumentNavigation,
+                                                                  targetURL: targetURL,
+                                                                  targetSite: siteDomain(for: targetURL))
+        if ends { endReducedTerminationReload() }
     }
 
     // WebKit's hang detector calls this when the web content process stops answering for a few seconds.
@@ -5289,9 +5321,12 @@ extension TabViewController: WKUIDelegate {
         }
     }
 
-    /// The user asked to reload or leave the page; counted as an escape attempt while it is frozen.
+    /// Call for a navigation or reload the user asked for: counted as an escape attempt while the page is frozen, and
+    /// puts all our user scripts back in subframes after a reduced termination reload. The app's own reload after a
+    /// termination doesn't call this.
     func userDidRequestNavigation() {
         freezeMonitor.didAttemptNavigation()
+        endReducedTerminationReload()
     }
 
     private func freezePageContext(for webView: WKWebView) -> WebContentHealthPixel.PageContext {

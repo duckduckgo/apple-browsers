@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_iOS
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import WebKit
 import XCTest
 @testable import DuckDuckGo
 
@@ -77,7 +79,7 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.tablet],
             formFactor: .tablet)
 
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
     }
 
     func testWhenFormFactorIsNotSupportedThenErrorPageIsNotShown() {
@@ -86,46 +88,106 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.phone],
             formFactor: .tablet)
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
     }
 
     func testWhenThresholdIsReachedWithinWindowThenErrorPageIsShown() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
         date.addTimeInterval(30)
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
         date.addTimeInterval(30)
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
     }
 
     func testWhenTerminationFallsOutsideWindowThenItIsPruned() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
         date.addTimeInterval(61)
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
     }
 
     func testWhenDifferentTabsTerminateThenHistoriesRemainIndependent() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "second"))
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "second"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .errorPage)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
     }
 
     func testWhenHistoryIsRemovedThenTabStartsFresh() {
         let detector = makeDetector()
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
 
         detector.removeHistory(forTabID: "tab")
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+    }
+
+    func testWhenReducedReloadIsEnabledThenTheThresholdTerminationGetsAReducedReloadBeforeTheErrorPage() {
+        let detector = makeDetector(isReducedReloadEnabled: { true })
+
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+    }
+
+    func testWhenReducedReloadTurnsOnBetweenTerminationsThenTheNextThresholdTerminationGetsIt() {
+        var isEnabled = false
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { isEnabled })
+
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        isEnabled = true
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+    }
+
+    func testWhenTerminationsFallOutOfTheWindowThenTheTabCanGetAnotherReducedReload() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        date.addTimeInterval(61)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+    }
+
+    func testWhenHistoryIsRemovedAfterAReducedReloadThenTheTabCanGetAnotherReducedReload() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+
+        detector.removeHistory(forTabID: "tab")
+
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 0)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+    }
+
+    func testWhenOneTabGotAReducedReloadThenAnotherTabStillGetsItsOwn() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reducedReload)
+
+        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reducedReload)
+        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .errorPage)
+    }
+
+    func testWhenFormFactorIsNotSupportedThenReducedReloadIsNotUsed() {
+        let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet, isReducedReloadEnabled: { true })
+
+        for _ in 0..<4 {
+            XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        }
     }
 
     func testPixelNames() {
@@ -158,16 +220,151 @@ final class TabTerminationErrorPageTests: XCTestCase {
         return TabTerminationErrorPageSettings(privacyConfigurationManager: manager)
     }
 
+    // MARK: - Reduced reload scope
+
+    private let reloadedPage = URL(string: "https://example.com/page?id=1")
+    private let otherPage = URL(string: "https://example.com/other")
+
+    func testWhenNavigationStaysOnThePageThenReducedReloadScopeIsKept() {
+        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
+
+        XCTAssertFalse(scope.endsOnNavigation(type: .reload, isSameDocument: false, targetURL: reloadedPage, targetSite: "example.com"))
+        XCTAssertFalse(scope.endsOnNavigation(type: .linkActivated, isSameDocument: true, targetURL: reloadedPage, targetSite: "example.com"))
+        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: true, targetURL: reloadedPage, targetSite: "example.com"))
+    }
+
+    func testWhenScriptNavigationStaysOnTheSiteThenReducedReloadScopeIsKept() {
+        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
+
+        XCTAssertFalse(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: URL(string: "https://www.example.com/next"), targetSite: "example.com"))
+    }
+
+    func testWhenScriptNavigationGoesToAnotherSiteThenReducedReloadScopeEnds() {
+        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
+
+        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: URL(string: "https://other.com/"), targetSite: "other.com"))
+        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: nil, targetSite: nil))
+    }
+
+    func testWhenTheReloadedPageHasNoSiteThenScriptNavigationToASiteEndsTheReducedReloadScope() {
+        let scope = ReducedTerminationReloadScope(site: nil, url: nil)
+
+        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: otherPage, targetSite: "example.com"))
+    }
+
+    func testWhenUserNavigatesToAnotherDocumentThenReducedReloadScopeEnds() {
+        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
+
+        for type: WKNavigationType in [.linkActivated, .formSubmitted, .formResubmitted, .backForward] {
+            let endsScope = scope.endsOnNavigation(type: type, isSameDocument: false, targetURL: otherPage, targetSite: "example.com")
+            XCTAssertTrue(endsScope, "\(type.rawValue)")
+        }
+    }
+
+    func testWhenWebKitReloadsTheTerminatedPageAsBackForwardThenReducedReloadScopeIsKept() {
+        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
+        let samePageWithFragment = URL(string: "https://example.com/page?id=1#top")
+
+        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: false, targetURL: reloadedPage, targetSite: "example.com"))
+        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: false, targetURL: samePageWithFragment, targetSite: "example.com"))
+    }
+
+    // MARK: - Termination count
+
+    func testTerminationCountFollowsTheTerminationsWithinTheWindow() {
+        let detector = makeDetector(terminationCount: 4)
+
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 0)
+        _ = detector.recoveryAction(forTabID: "tab")
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 1)
+        _ = detector.recoveryAction(forTabID: "tab")
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 2)
+        date.addTimeInterval(61)
+        _ = detector.recoveryAction(forTabID: "tab")
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 1)
+    }
+
+    func testWhenFormFactorIsNotSupportedThenTerminationsAreStillCounted() {
+        let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet)
+
+        _ = detector.recoveryAction(forTabID: "tab")
+        _ = detector.recoveryAction(forTabID: "tab")
+
+        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 2)
+    }
+
+    // MARK: - Reduced reload availability
+
+    func testReducedReloadIsAvailableOnlyWhenTheFlagIsOn() {
+        let featureFlagger = MockFeatureFlagger()
+        let availability = makeAvailability(featureFlagger: featureFlagger)
+
+        XCTAssertFalse(availability.isEnabled)
+        featureFlagger.enabledFeatureFlags = [.tabTerminationReducedReload]
+        XCTAssertTrue(availability.isEnabled)
+    }
+
+    func testWhenUserIsInAnExcludedExperimentThenTheReducedReloadIsNotAvailable() {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        featureFlagger.allActiveExperiments = ["excludedExperiment": experimentData()]
+        let availability = makeAvailability(featureFlagger: featureFlagger,
+                                            settings: #"{"excludedExperiments": ["excludedExperiment"]}"#)
+
+        XCTAssertFalse(availability.isEnabled)
+    }
+
+    func testWhenUserIsInAnExperimentThatIsNotExcludedThenTheReducedReloadIsAvailable() {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        featureFlagger.allActiveExperiments = ["otherExperiment": experimentData()]
+        let availability = makeAvailability(featureFlagger: featureFlagger,
+                                            settings: #"{"excludedExperiments": ["excludedExperiment"]}"#)
+
+        XCTAssertTrue(availability.isEnabled)
+    }
+
+    func testWhenExcludedExperimentsChangeRemotelyThenTheNextCheckFollows() {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        featureFlagger.allActiveExperiments = ["excludedExperiment": experimentData()]
+        let config = MockPrivacyConfiguration()
+        let manager = MockPrivacyConfigurationManager()
+        manager.privacyConfig = config
+        let availability = TabTerminationReducedReloadAvailability(featureFlagger: featureFlagger,
+                                                                   privacyConfigurationManager: manager)
+        XCTAssertTrue(availability.isEnabled)
+
+        config.subfeatureSettings = #"{"excludedExperiments": ["excludedExperiment"]}"#
+        XCTAssertFalse(availability.isEnabled)
+
+        config.subfeatureSettings = #"{"excludedExperiments": []}"#
+        XCTAssertTrue(availability.isEnabled)
+    }
+
+    private func makeAvailability(featureFlagger: MockFeatureFlagger,
+                                  settings: String? = nil) -> TabTerminationReducedReloadAvailability {
+        let config = MockPrivacyConfiguration()
+        config.subfeatureSettings = settings
+        let manager = MockPrivacyConfigurationManager()
+        manager.privacyConfig = config
+        return TabTerminationReducedReloadAvailability(featureFlagger: featureFlagger,
+                                                       privacyConfigurationManager: manager)
+    }
+
+    private func experimentData() -> ExperimentData {
+        ExperimentData(parentID: "contentScopeScripts", cohortID: "treatment", enrollmentDate: Date())
+    }
+
     private func makeDetector(terminationCount: Int = 3,
                               timeWindow: TimeInterval = 60,
                               supportedFormFactors: Set<TabTerminationErrorPageSettings.FormFactor> = [.phone, .tablet],
-                              formFactor: TabTerminationErrorPageSettings.FormFactor = .phone) -> TabTerminationErrorPageDetector {
+                              formFactor: TabTerminationErrorPageSettings.FormFactor = .phone,
+                              isReducedReloadEnabled: @escaping () -> Bool = { false }) -> TabTerminationErrorPageDetector {
         return TabTerminationErrorPageDetector(
             settings: MockTabTerminationErrorPageSettings(
                 terminationCount: terminationCount,
                 timeWindow: timeWindow,
                 supportedFormFactors: supportedFormFactors),
             formFactor: formFactor,
+            isReducedReloadEnabled: isReducedReloadEnabled,
             date: { self.date })
     }
 }

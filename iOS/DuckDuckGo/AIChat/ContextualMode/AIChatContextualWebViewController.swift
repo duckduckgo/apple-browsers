@@ -50,7 +50,7 @@ final class AIChatContextualWebViewController: UIViewController {
         let reasoningEffort: AIChatReasoningEffort?
         let tabAttachmentRequest: MultiTabAttachmentRequest?
         let termsAccepted: Bool
-        let localTask: AIChatLocalModelTask?
+        let suggestionId: String?
     }
 
     // MARK: - Properties
@@ -97,10 +97,10 @@ final class AIChatContextualWebViewController: UIViewController {
     /// Page context bundled with a pending prompt submission (consumed together in `submitPromptNow`).
     private var pendingPageContext: AIChatPageContextData?
     private var pendingTermsAccepted = false
-    private var pendingLocalTask: AIChatLocalModelTask?
+    private var pendingSuggestionId: String?
     private var pendingRichPrompt: PendingRichPrompt?
-    /// Set only while `submitting(localTask:)` runs. A prompt that's queued keeps the mark it was submitted with.
-    private var localTaskForSubmission: AIChatLocalModelTask?
+    /// Set only while `submitting(suggestionId:)` runs. A prompt that's queued keeps the mark it was submitted with.
+    private var suggestionIdForSubmission: String?
     /// Selections as they were when a queued prompt was submitted, so editing chips while the frontend
     /// loads cannot change what that prompt carries.
     private var pendingSelections: [AIChatSelectionContextData]?
@@ -270,36 +270,36 @@ final class AIChatContextualWebViewController: UIViewController {
 
     // MARK: - Public Methods
 
-    /// Marks the prompts submitted inside `submit` as `localTask`, so Duck.ai can run them on the local model.
+    /// Marks the prompts submitted inside `submit` with the suggestion chip they came from, which Duck.ai may run on the local model.
     /// A prompt that's queued until the page is ready keeps the mark and is delivered with it.
-    func submitting(localTask: AIChatLocalModelTask, _ submit: () -> Void) {
-        localTaskForSubmission = localTask
-        defer { localTaskForSubmission = nil }
-        deliver(localTask: localTask, submit)
+    func submitting(suggestionId: String, _ submit: () -> Void) {
+        suggestionIdForSubmission = suggestionId
+        defer { suggestionIdForSubmission = nil }
+        deliver(suggestionId: suggestionId, submit)
     }
 
     /// The user script reads the mark during the call that sends the prompt, so a prompt that goes out
     /// later has to be sent inside the same kind of scope.
-    private func deliver(localTask: AIChatLocalModelTask?, _ send: () -> Void) {
-        guard let localTask, let aiChatUserScript else {
+    private func deliver(suggestionId: String?, _ send: () -> Void) {
+        guard let suggestionId, let aiChatUserScript else {
             send()
             return
         }
-        aiChatUserScript.submitting(localTask: localTask, send)
+        aiChatUserScript.submitting(suggestionId: suggestionId, send)
     }
 
     /// Queues prompt if web view not ready yet; otherwise submits immediately.
-    /// `localTask` is for a caller that can't submit inside `submitting(localTask:)`.
-    func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData? = nil, termsAccepted: Bool = false, localTask: AIChatLocalModelTask? = nil) {
+    /// `suggestionId` is for a caller that can't submit inside `submitting(suggestionId:)`.
+    func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData? = nil, termsAccepted: Bool = false, suggestionId: String? = nil) {
         Logger.aiChat.debug("[ContextualWebVC] submitPrompt called - isPageReady: \(self.isPageReady), isContentHandlerReady: \(self.isContentHandlerReady)")
-        let localTask = localTask ?? localTaskForSubmission
+        let suggestionId = suggestionId ?? suggestionIdForSubmission
         if pageContext != nil {
             utiHost?.notifyPromptDelivered()
         }
         if canDeliverPrompt {
             Logger.aiChat.debug("[ContextualWebVC] Submitting prompt immediately")
             let didSendBridgeMessage = aiChatContentHandler.canDispatchBridgeMessages
-            deliver(localTask: localTask) {
+            deliver(suggestionId: suggestionId) {
                 aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
             }
             utiHost?.promptDeliveryUpdated(wasQueued: false, didSendBridgeMessage: didSendBridgeMessage)
@@ -309,7 +309,7 @@ final class AIChatContextualWebViewController: UIViewController {
             pendingPrompt = prompt
             pendingPageContext = pageContext
             pendingTermsAccepted = termsAccepted
-            pendingLocalTask = localTask
+            pendingSuggestionId = suggestionId
             pendingSelections = selectionsProvider?()
         }
     }
@@ -323,9 +323,9 @@ final class AIChatContextualWebViewController: UIViewController {
                       tabAttachmentRequest: MultiTabAttachmentRequest? = nil,
                       termsAccepted: Bool = false) {
         Logger.aiChat.debug("[ContextualWebVC] submit rich prompt called - isPageReady: \(self.isPageReady), isContentHandlerReady: \(self.isContentHandlerReady)")
-        let localTask = localTaskForSubmission
+        let suggestionId = suggestionIdForSubmission
         if canDeliverPrompt {
-            deliver(localTask: localTask) {
+            deliver(suggestionId: suggestionId) {
                 aiChatContentHandler.submitPrompt(prompt, attachments: attachments, modelId: modelId, tools: tools,
                                                  pageContext: pageContext, reasoningEffort: reasoningEffort,
                                                  tabAttachmentRequest: tabAttachmentRequest, termsAccepted: termsAccepted,
@@ -344,12 +344,12 @@ final class AIChatContextualWebViewController: UIViewController {
                                                   reasoningEffort: reasoningEffort,
                                                   tabAttachmentRequest: tabAttachmentRequest,
                                                   termsAccepted: termsAccepted,
-                                                  localTask: localTask)
+                                                  suggestionId: suggestionId)
             pendingSelections = selectionsProvider?()
             pendingPrompt = nil
             pendingPageContext = nil
             pendingTermsAccepted = false
-            pendingLocalTask = nil
+            pendingSuggestionId = nil
         }
     }
 
@@ -458,7 +458,7 @@ final class AIChatContextualWebViewController: UIViewController {
         pendingPrompt = nil
         pendingPageContext = nil
         pendingTermsAccepted = false
-        pendingLocalTask = nil
+        pendingSuggestionId = nil
         pendingRichPrompt = nil
         pendingSelections = nil
         hasPendingChipContext = false
@@ -553,12 +553,12 @@ final class AIChatContextualWebViewController: UIViewController {
         } else if let prompt = pendingPrompt {
             let pageContext = pendingPageContext
             let termsAccepted = pendingTermsAccepted
-            let localTask = pendingLocalTask
+            let suggestionId = pendingSuggestionId
             pendingPrompt = nil
             pendingPageContext = nil
             pendingTermsAccepted = false
-            pendingLocalTask = nil
-            submitPromptNow(prompt, pageContext: pageContext, termsAccepted: termsAccepted, localTask: localTask)
+            pendingSuggestionId = nil
+            submitPromptNow(prompt, pageContext: pageContext, termsAccepted: termsAccepted, suggestionId: suggestionId)
             pendingSelections = nil
         }
 
@@ -570,10 +570,10 @@ final class AIChatContextualWebViewController: UIViewController {
         }
     }
 
-    private func submitPromptNow(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool, localTask: AIChatLocalModelTask?) {
+    private func submitPromptNow(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool, suggestionId: String?) {
         Logger.aiChat.debug("[ContextualWebVC] Submitting pending prompt now")
         let didSendBridgeMessage = aiChatContentHandler.canDispatchBridgeMessages
-        deliver(localTask: localTask) {
+        deliver(suggestionId: suggestionId) {
             aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
         }
         utiHost?.promptDeliveryUpdated(wasQueued: nil, didSendBridgeMessage: didSendBridgeMessage)
@@ -581,7 +581,7 @@ final class AIChatContextualWebViewController: UIViewController {
 
     private func submitPromptNow(_ richPrompt: PendingRichPrompt) {
         Logger.aiChat.debug("[ContextualWebVC] Submitting pending rich prompt now")
-        deliver(localTask: richPrompt.localTask) {
+        deliver(suggestionId: richPrompt.suggestionId) {
             aiChatContentHandler.submitPrompt(richPrompt.prompt,
                                              attachments: richPrompt.attachments,
                                              modelId: richPrompt.modelId,

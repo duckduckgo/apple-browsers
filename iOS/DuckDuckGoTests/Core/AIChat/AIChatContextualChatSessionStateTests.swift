@@ -910,12 +910,12 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
             .sink { receivedEffect = $0 }
             .store(in: &cancellables)
 
-        sessionState.handlePromptSubmission("Summarize this page.", localTask: .summarize)
+        sessionState.handlePromptSubmission("Summarize this page.", suggestionId: "summarize-page")
 
-        guard case .submitPrompt(_, _, _, let localTask) = receivedEffect else {
+        guard case .submitPrompt(_, _, _, let suggestionId) = receivedEffect else {
             return XCTFail("Expected submitPrompt effect")
         }
-        XCTAssertEqual(localTask, .summarize)
+        XCTAssertEqual(suggestionId, "summarize-page")
     }
 
     func testWhenAPromptIsSubmittedWithoutALocalTaskThenSubmitPromptEffectHasNone() {
@@ -926,10 +926,10 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
 
         sessionState.handlePromptSubmission("Summarize this page.")
 
-        guard case .submitPrompt(_, _, _, let localTask) = receivedEffect else {
+        guard case .submitPrompt(_, _, _, let suggestionId) = receivedEffect else {
             return XCTFail("Expected submitPrompt effect")
         }
-        XCTAssertNil(localTask)
+        XCTAssertNil(suggestionId)
     }
 
     func testEffectsPublisherEmitsSubmitPromptWithContext() {

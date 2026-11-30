@@ -25,11 +25,23 @@ struct AIChatNativePromptTests {
     @available(iOS 16, macOS 13, *)
     @Test("A summary from the native chip says so, and other prompts leave the key out", .timeLimit(.minutes(1)))
     func localTaskIsSentOnlyWhenSet() throws {
-        let summary = try queryJSON(AIChatNativePrompt.queryPrompt("Summarize this page.", autoSubmit: true, localTask: .summarize))
+        let summary = try queryJSON(AIChatNativePrompt.queryPrompt("Summarize this page.", autoSubmit: true,
+                                                                   suggestionId: AIChatNativePrompt.summarizePageSuggestionId))
         #expect(summary["localTask"] as? String == "summarize")
+        #expect(summary["suggestionId"] as? String == "summarize-page")
 
         let typed = try queryJSON(AIChatNativePrompt.queryPrompt("Summarize this page.", autoSubmit: true))
         #expect(typed["localTask"] == nil)
+        #expect(typed["suggestionId"] == nil)
+    }
+
+    /// Duck.ai builds that don't read `suggestionId` would run a chip marked `summarize` as a plain page summary.
+    @available(iOS 16, macOS 13, *)
+    @Test("Another chip sends its id without the summarize task", .timeLimit(.minutes(1)))
+    func otherChipsSendTheirIdOnly() throws {
+        let chip = try queryJSON(AIChatNativePrompt.queryPrompt("What are the key takeaways?", autoSubmit: true, suggestionId: "key-takeaways"))
+        #expect(chip["suggestionId"] as? String == "key-takeaways")
+        #expect(chip["localTask"] == nil)
     }
 
     private func queryJSON(_ prompt: AIChatNativePrompt) throws -> [String: Any] {

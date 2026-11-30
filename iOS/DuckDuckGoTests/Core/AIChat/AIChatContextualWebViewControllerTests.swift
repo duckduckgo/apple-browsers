@@ -405,14 +405,14 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitting(localTask: .summarize) {
+        harness.sut.submitting(suggestionId: "summarize-page") {
             harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         }
         XCTAssertTrue(harness.webView.prompts.isEmpty)
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
-        XCTAssertEqual(harness.webView.localTasks, [.summarize])
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
         withExtendedLifetime(harness) {}
     }
 
@@ -422,12 +422,12 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitPrompt("Summarize this page.", localTask: .summarize)
+        harness.sut.submitPrompt("Summarize this page.", suggestionId: "summarize-page")
         XCTAssertTrue(harness.webView.prompts.isEmpty)
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
-        XCTAssertEqual(harness.webView.localTasks, [.summarize])
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
         withExtendedLifetime(harness) {}
     }
 
@@ -438,10 +438,26 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitPrompt("Summarize this page.", localTask: .summarize)
+        harness.sut.submitPrompt("Summarize this page.", suggestionId: "summarize-page")
         await fulfillment(of: [delivered], timeout: 1)
 
-        XCTAssertEqual(harness.webView.localTasks, [.summarize])
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
+        withExtendedLifetime(harness) {}
+    }
+
+    @MainActor
+    func testWhenAnotherChipIsQueuedBeforeTheFrontendIsReadyThenItIsDeliveredWithItsId() async {
+        let harness = makeRecordingHarness()
+        let delivered = expectation(description: "Chip prompt delivered")
+        harness.webView.onPrompt = { _ in delivered.fulfill() }
+
+        harness.sut.submitting(suggestionId: "key-takeaways") {
+            harness.sut.submitPrompt("What are the key takeaways?", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
+        }
+        harness.sut.markFrontendAsReady()
+        await fulfillment(of: [delivered], timeout: 1)
+
+        XCTAssertEqual(harness.webView.suggestionIds, ["key-takeaways"])
         withExtendedLifetime(harness) {}
     }
 
@@ -451,7 +467,7 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let harness = makeRecordingHarness()
         let summaryDelivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in summaryDelivered.fulfill() }
-        harness.sut.submitting(localTask: .summarize) {
+        harness.sut.submitting(suggestionId: "summarize-page") {
             harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         }
         harness.sut.markFrontendAsReady()
@@ -462,7 +478,7 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         await fulfillment(of: [typedDelivered], timeout: 1)
 
-        XCTAssertEqual(harness.webView.localTasks, [.summarize, nil])
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page", nil])
         withExtendedLifetime(harness) {}
     }
 
@@ -476,7 +492,7 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
-        XCTAssertEqual(harness.webView.localTasks, [nil])
+        XCTAssertEqual(harness.webView.suggestionIds, [nil])
         withExtendedLifetime(harness) {}
     }
 
@@ -829,10 +845,10 @@ private final class LocalTaskRecordingWebView: WKWebView {
     var onPrompt: ((AIChatNativePrompt) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    var localTasks: [AIChatLocalModelTask?] {
+    var suggestionIds: [String?] {
         prompts.map { prompt in
             guard case .query(let query) = prompt.tool else { return nil }
-            return query.localTask
+            return query.suggestionId
         }
     }
 

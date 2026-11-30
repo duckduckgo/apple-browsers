@@ -108,12 +108,15 @@ final class AIChatFileAttachmentCardView: NSView {
                   accessibilityLabel: String(format: UserText.aiChatFileAttachmentAccessibilityFormat, attachment.fileName))
     }
 
+    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
+    private static let spokenTitleLimit = 100
+
     convenience init(pastedText: AIChatPastedText) {
         self.init(attachmentId: pastedText.id,
                   thumbnailView: AIChatPastedTextThumbnailView(),
                   title: UserText.aiChatPastedTextAttachmentTitle,
                   toolTip: UserText.aiChatPastedTextAttachmentTooltip,
-                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, pastedText.title))
+                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit))))
         removeButton.toolTip = UserText.aiChatRemovePastedTextButton
         removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
     }

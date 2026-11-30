@@ -45,6 +45,14 @@ struct AIChatFileAttachmentCardViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A single-line paste is not read out in full by VoiceOver", .timeLimit(.minutes(1)))
+    func pastedTextCardCapsSpokenTitle() {
+        let card = AIChatFileAttachmentCardView(pastedText: AIChatPastedText(content: String(repeating: "a", count: 5000)))
+
+        #expect(card.accessibilityLabel() == "Edit pasted text, " + String(repeating: "a", count: 100))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A file card reads as the file's name and keeps its remove button reachable", .timeLimit(.minutes(1)))
     func fileCardIsReachable() throws {
         let attachment = AIChatFileAttachment(data: Data(), fileName: "weekend-notes.pdf", mimeType: "application/pdf")

@@ -221,9 +221,12 @@ extension MainViewController {
         let inputViewController = coordinator.viewController
         guard !(coordinator.isParkedOnNewTabPage && slot.parkedViewController === inputViewController) else { return }
         let mode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
-        coordinator.parkOnNewTabPage(inputMode: mode)
-        slot.park(inputViewController)
-        resizeNewTabPageInputSlot()
+        // The first layout after the reparent can land inside a running animation, which would slide the toggle labels in.
+        UIView.performWithoutAnimation {
+            coordinator.parkOnNewTabPage(inputMode: mode)
+            slot.park(inputViewController)
+            resizeNewTabPageInputSlot()?.view.layoutIfNeeded()
+        }
     }
 
     @discardableResult

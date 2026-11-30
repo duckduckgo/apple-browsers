@@ -687,22 +687,6 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testOnPresentTurnOffSyncConfirmDialogThenTurnOffSyncShown() {
-        syncDialogController.turnOffSyncPressed()
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .turnOffSync)
-    }
-
-    @MainActor
-    func testPresentRemoveDevice_showsRemoveDevice() {
-        let device = SyncDevice(kind: .desktop, name: "test", id: "test")
-
-        syncDialogController.presentRemoveDevice(device)
-
-        XCTAssertEqual(managementDialogModel.currentDialog, .removeDevice(device))
-    }
-
-    @MainActor
     func testPresentDeviceDetails_whenAuthenticated_showsDeviceDetails() async {
         let device = SyncDevice(kind: .current, name: "test", id: "test")
 

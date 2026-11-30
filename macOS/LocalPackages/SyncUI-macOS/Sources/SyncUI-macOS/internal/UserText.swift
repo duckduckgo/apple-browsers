@@ -92,8 +92,7 @@ enum UserText {
     static let deviceDetailsNameLabel = NSLocalizedString("preferences.sync.device-details-v2.name-label", bundle: Bundle.module, value: "Name", comment: "Label of the editable device name field on the device details dialog")
     static let deviceDetailsDoneButton = NSLocalizedString("preferences.sync.device-details-v2.done-button", bundle: Bundle.module, value: "Done", comment: "Button that saves the device name and dismisses the device details dialog")
     static let deviceDetailsCloseButton = NSLocalizedString("preferences.sync.device-details-v2.close-button", bundle: Bundle.module, value: "Close", comment: "Button that dismisses the details dialog of another synced device")
-    static let deviceDetailsTurnOffSyncButton = NSLocalizedString("preferences.sync.device-details-v2.turn-off-sync-button", bundle: Bundle.module, value: "Turn Off Sync & Backup", comment: "Button that turns Sync & Backup off for the current device, on the device details dialog")
-    static let deviceDetailsRemoveDeviceButton = NSLocalizedString("preferences.sync.device-details-v2.remove-device-button", bundle: Bundle.module, value: "Remove Device", comment: "Button that removes another synced device, on the device details dialog")
+    static let deviceDetailsRemoveDeviceButton = NSLocalizedString("preferences.sync.device-details-v2.remove-device-button", bundle: Bundle.module, value: "Remove Device", comment: "Button on the device details dialog that removes the selected device from Sync & Backup")
 
     // Remove device confirmation dialog.
     static func removeDeviceConfirmTitleImproved(_ deviceName: String) -> String {
@@ -147,11 +146,6 @@ enum UserText {
     // Sync Title
     static let sync = NSLocalizedString("preferences.sync", bundle: Bundle.module, value: "Sync & Backup", comment: "Show sync preferences")
 
-    static let turnOff = NSLocalizedString("preferences.sync.turn-off", bundle: Bundle.module, value: "Turn Off", comment: "Turn off sync confirmation dialog button title")
-
-    // Turn off sync dialog
-    static let turnOffSyncConfirmTitle = NSLocalizedString("preferences.sync.turn-off.confirm.title", bundle: Bundle.module, value: "Turn off sync?", comment: "Turn off sync confirmation dialog title")
-    static let turnOffSyncConfirmMessage = NSLocalizedString("preferences.sync.turn-off.confirm.message", bundle: Bundle.module, value: "This device will no longer be able to access your synced data.", comment: "Turn off sync confirmation dialog message")
     static let thisDevice = NSLocalizedString("preferences.sync.this-device", bundle: Bundle.module, value: "This Device", comment: "Indicator of a current user's device on the list")
     static let currentDeviceDetails = NSLocalizedString("preferences.sync.current-device-details", bundle: Bundle.module, value: "Details...", comment: "Sync Settings device details button")
 

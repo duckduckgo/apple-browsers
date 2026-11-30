@@ -21,11 +21,9 @@ import Combine
 
 @MainActor
 public protocol ManagementDialogModelDelegate: AnyObject {
-    func turnOffSync()
     func updateDeviceName(_ name: String)
     func presentRemoveDeviceConfirmation(_ device: SyncDevice)
     func removeDeviceConfirmed(_ device: SyncDevice)
-    func deleteAccount()
     func turnOffSyncRemoveDeviceSelected()
     func turnOffSyncDeleteServerDataSelected()
     func turnOffSyncDeleteServerDataConfirmed()

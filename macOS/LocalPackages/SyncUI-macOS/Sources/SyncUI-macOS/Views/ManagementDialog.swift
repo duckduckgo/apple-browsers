@@ -19,7 +19,6 @@
 import SwiftUI
 
 public enum ManagementDialogKind: Equatable {
-    case turnOffSync
     case turnOffSyncOptions(thisDevice: SyncDevice, devices: [SyncDevice], deletesServerDataByDefault: Bool)
     case deviceDetails(_ device: SyncDevice)
     case removeDevice(_ device: SyncDevice)
@@ -83,8 +82,6 @@ public struct ManagementDialog: View {
     @ViewBuilder var content: some View {
         Group {
             switch model.currentDialog {
-            case .turnOffSync:
-                TurnOffSyncView()
             case .turnOffSyncOptions(let thisDevice, let devices, let deletesServerDataByDefault):
                 TurnOffSyncOptionsView(thisDevice: thisDevice, devices: devices, isDeleteServerDataSelected: deletesServerDataByDefault)
             case .deviceDetails(let device):

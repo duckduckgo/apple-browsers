@@ -66,7 +66,6 @@ public protocol ManagementViewModel: ObservableObject {
 
     func presentDeleteAccount() async
     func presentDeviceDetails(_ device: SyncDevice) async
-    func presentRemoveDevice(_ device: SyncDevice)
 
     func saveRecoveryPDF()
     func refreshDevices()
@@ -80,7 +79,6 @@ public protocol ManagementViewModel: ObservableObject {
     func syncWithAnotherDevicePressed() async
     func syncWithServerPressed() async
     func recoverDataPressed() async
-    func turnOffSyncPressed()
 }
 
 public enum SyncErrorType {

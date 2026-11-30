@@ -47,7 +47,7 @@ final class CriticalPathsTests: XCTestCase {
         static let paste = "Paste"
         static let deviceDetails = "Details..."
         static let turnOffSync = "Turn Off Sync & Backup"
-        static let legacyDeviceDetailsRemoveButton = "Remove Device"
+        static let removeDevice = "Remove Device"
         static let remove = "Remove"
         static let deleteServerDataConfirmation = "You can’t undo this action."
         static let shareFavorites = "Share Favorites Across Devices"
@@ -307,12 +307,9 @@ final class CriticalPathsTests: XCTestCase {
         let sheetsQuery = settingsWindow.sheets
 
         openCurrentDeviceDetails()
-        // The Old Versions scheme can run against builds without the accessibility identifier.
-        let deviceDetailsAction = sheetsQuery.buttons.matching(
-            NSPredicate(format: "identifier == %@ OR label == %@",
-                        Identifiers.deviceDetailsDestructiveButton, Titles.legacyDeviceDetailsRemoveButton)
-        ).firstMatch
-        deviceDetailsAction.assertExists().click()
+        let removeDeviceButton = sheetsQuery.buttons[Identifiers.deviceDetailsDestructiveButton].assertExists()
+        XCTAssertEqual(removeDeviceButton.label, Titles.removeDevice)
+        removeDeviceButton.click()
         sheetsQuery.buttons[Titles.remove].assertExists().click()
     }
 

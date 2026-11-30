@@ -41,6 +41,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     /// The input's bottom while it follows the keyboard, and the fixed pin that replaces it once frozen.
     private var keyboardBottomConstraint: NSLayoutConstraint?
     private var frozenBottomConstraint: NSLayoutConstraint?
+    /// With Liquid Glass, what holds the resting input clear of the bottom edge while no keyboard is up.
+    private var restingBottomConstraints: [NSLayoutConstraint] = []
     private let startsPreSubmit: Bool
     private var hasKeyboardAppeared = false
     private var isTransitioningSize = false
@@ -327,7 +329,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             NSLayoutConstraint.activate([
                 viewController.view.leadingAnchor.constraint(equalTo: contextualChatViewController.view.leadingAnchor),
                 viewController.view.trailingAnchor.constraint(equalTo: contextualChatViewController.view.trailingAnchor),
-                viewController.view.bottomAnchor.constraint(equalTo: contextualChatViewController.view.keyboardLayoutGuide.topAnchor),
+                keyboardBottomPin(in: contextualChatViewController.view),
             ])
             if usesLiquidGlass {
                 contextualChatViewController.setFloatingInputView(viewController.view)
@@ -365,7 +367,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             viewController.view.translatesAutoresizingMaskIntoConstraints = false
             let bottom: NSLayoutConstraint
             if #available(iOS 16.0, *) {
-                bottom = viewController.view.bottomAnchor.constraint(equalTo: parent.view.keyboardLayoutGuide.topAnchor)
+                bottom = keyboardBottomPin(in: parent.view)
             } else {
                 // iOS 15 never drives the keyboard guide, so Auto Layout moves the guide to the input
                 // instead of the input to the keyboard. Pin to the bottom and follow the keyboard by hand.
@@ -385,6 +387,28 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         }
         Logger.contextualUTI.info("Mounted above the keyboard")
         return viewController.view
+    }
+
+    /// The input's bottom on the keyboard. With Liquid Glass the input also nests into the display corners while no
+    /// keyboard is up, at the floating browser toolbar's gaps; with the keyboard up it sits exactly where it did.
+    private func keyboardBottomPin(in parentView: UIView) -> NSLayoutConstraint {
+        let viewController = coordinator.viewController
+        let inputView: UIView = viewController.view
+        guard #available(iOS 26, *), usesLiquidGlass else {
+            return inputView.bottomAnchor.constraint(equalTo: parentView.keyboardLayoutGuide.topAnchor)
+        }
+        // A hidden keyboard then leaves the guide at the bottom edge, so it no longer holds the input at the safe area.
+        parentView.keyboardLayoutGuide.usesBottomSafeArea = false
+        let aboveKeyboard = inputView.bottomAnchor.constraint(lessThanOrEqualTo: parentView.keyboardLayoutGuide.topAnchor)
+        let clearOfEdge = inputView.bottomAnchor.constraint(lessThanOrEqualTo: parentView.bottomAnchor)
+        let asLowAsAllowed = inputView.bottomAnchor.constraint(equalTo: parentView.bottomAnchor)
+        asLowAsAllowed.priority = .defaultLow
+        restingBottomConstraints.forEach { $0.isActive = false }
+        restingBottomConstraints = [clearOfEdge, asLowAsAllowed]
+        NSLayoutConstraint.activate(restingBottomConstraints)
+        viewController.concentricBottomConstraint = clearOfEdge
+        viewController.concentricHost = parentView
+        return aboveKeyboard
     }
 
     private var legacyKeyboardPinCancellables = Set<AnyCancellable>()
@@ -435,6 +459,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         // From `center` and `bounds` rather than `frame`, which carries any transform the animation applies.
         let restingBottom = view.center.y + view.bounds.height / 2
         keyboardBottomConstraint?.isActive = false
+        NSLayoutConstraint.deactivate(restingBottomConstraints)
         let frozen = view.bottomAnchor.constraint(equalTo: parentView.bottomAnchor,
                                                  constant: restingBottom - parentView.bounds.maxY)
         frozen.isActive = true
@@ -461,6 +486,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         frozenBottomConstraint?.isActive = false
         frozenBottomConstraint = nil
         keyboardBottomConstraint = nil
+        NSLayoutConstraint.deactivate(restingBottomConstraints)
+        restingBottomConstraints = []
+        coordinator.viewController.concentricBottomConstraint = nil
+        coordinator.viewController.concentricHost = nil
 
         let viewController = coordinator.viewController
         guard viewController.parent != nil else { return }

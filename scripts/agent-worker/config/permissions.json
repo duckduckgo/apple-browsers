@@ -176,18 +176,33 @@
       ]
     },
     {
-      "why": "git options that run a command or change config. The allow rules put the subcommand first, so the global options -c, --config-env and --exec-path can't reach an allowed command, and these rules are a backstop. The rest are subcommand options the allow rules would let through: --upload-pack and --receive-pack (fetch, pull, push, ls-remote) and --exec (push) name programs, rebase -x and --exec run shell, and grep -O opens matches in a program",
+      "why": "git options that run a command or write files. The allow rules put the subcommand first, so the global options -c, --config-env and --exec-path can't reach an allowed command, and these rules are a backstop. The rest are subcommand options the allow rules would let through: --upload-pack (fetch, pull, ls-remote -u), --receive-pack and --exec (push) name programs, rebase -x and --exec run shell, grep -O opens matches in a program, and --output (log, show, diff) writes a file, such as .git/config. git takes any unambiguous prefix of a long option, so the rules match the shortest one, e.g. --upl",
       "rules": [
         "Bash(git -c *)",
         "Bash(git --config-env*)",
         "Bash(git --exec-path*)",
-        "Bash(git *--upload-pack*)",
-        "Bash(git *--receive-pack*)",
-        "Bash(git *--exec*)",
-        "Bash(git rebase -x *)",
-        "Bash(git rebase * -x *)",
-        "Bash(git *grep*-O*)",
-        "Bash(git *grep*--open-files-in-pager*)"
+        "Bash(git *--upl*)",
+        "Bash(git *--rece*)",
+        "Bash(git *--exe*)",
+        "Bash(git push *--ex*)",
+        "Bash(git rebase *--ex*)",
+        "Bash(git ls-remote -u*)",
+        "Bash(git ls-remote * -u*)",
+        "Bash(git rebase -x*)",
+        "Bash(git rebase * -x*)",
+        "Bash(git grep -O*)",
+        "Bash(git grep * -O*)",
+        "Bash(git -C $CHECKOUT grep -O*)",
+        "Bash(git -C $CHECKOUT grep * -O*)",
+        "Bash(git *grep*--op*)",
+        "Bash(git *--out*)"
+      ]
+    },
+    {
+      "why": "No .. in the path rules that end in *, so worktree add and mkdir stay inside the worktrees and scratch dirs",
+      "rules": [
+        "Bash(git worktree add *..*)",
+        "Bash(mkdir *..*)"
       ]
     },
     {

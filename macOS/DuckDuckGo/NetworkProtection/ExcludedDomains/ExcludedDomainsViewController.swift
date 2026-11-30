@@ -282,7 +282,7 @@ final class ExcludedDomainsViewController: NSViewController {
         alert.messageText = UserText.vpnExcludedDomainsReconnectTitle
         alert.informativeText = UserText.vpnExcludedDomainsReconnectMessage
         alert.addButton(withTitle: UserText.vpnExcludedDomainsReconnectButtonTitle)
-        alert.addButton(withTitle: UserText.vpnExcludedDomainsNotNowButtonTitle)
+        alert.addButton(withTitle: UserText.vpnExcludedDomainsNotNowButtonTitle, response: .cancel, keyEquivalent: .escape)
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn {
                 self?.model.reconnectVPN()

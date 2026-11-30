@@ -20,6 +20,7 @@ let package = Package(
         .package(path: "../Persistence"),
         .package(path: "../PixelKit"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../UserScript"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../AIChat")
     ],
@@ -33,7 +34,7 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PixelKit", package: "PixelKit"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "AIChat", package: "AIChat")
             ]
         ),
@@ -43,7 +44,7 @@ let package = Package(
                 "SERPSettings",
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "AIChat", package: "AIChat")
             ]
         ),

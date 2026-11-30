@@ -29,6 +29,7 @@ on:
       - 'SharedPackages/SnapshotTestingSupport/**'
       - 'SharedPackages/UITestingSupport/**'
       - 'SharedPackages/URLPredictor/**'
+      - 'SharedPackages/UserScript/**'
       - 'SharedPackages/WideEvent/**'
       - '.github/shared-package-checks.json'
       - 'scripts/run-shared-package-checks.sh'
@@ -78,6 +79,7 @@ jobs:
         SharedPackages/SnapshotTestingSupport/**
         SharedPackages/UITestingSupport/**
         SharedPackages/URLPredictor/**
+        SharedPackages/UserScript/**
         SharedPackages/WideEvent/**
 
   unit-tests:
@@ -400,6 +402,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/ios-unittests.xml
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
+            SharedPackages/UserScript/ios-unittests.xml
           retention-days: 7
 
       - name: Publish Unit Tests Report
@@ -423,6 +426,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/ios-unittests.xml
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
+            SharedPackages/UserScript/ios-unittests.xml
           require_tests: true
           check_retries: ${{ needs.should-run-checks.outputs.strict_mode != 'true' }}
           job_summary: 'false'
@@ -463,6 +467,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/ios-build-log.txt
             SharedPackages/UITestingSupport/ios-build-log.txt
             SharedPackages/URLPredictor/ios-build-log.txt
+            SharedPackages/UserScript/ios-build-log.txt
 
       - name: Upload xcresult bundle
         uses: actions/upload-artifact@v6
@@ -485,6 +490,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
           retention-days: 7
           if-no-files-found: ignore
 
@@ -716,6 +722,16 @@ jobs:
           title: URLPredictor (macOS)
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
+      - name: Process test results (UserScript)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/UserScript
+          junit-path: package-tests.xml
+          log-path: build-log.txt
+          title: UserScript (macOS)
+          test-outcome: ${{ steps.run-unit-tests.outcome }}
+
       - name: Process test results (WideEvent)
         if: always()
         uses: ./.github/actions/process-test-results
@@ -749,6 +765,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/package-tests.xml
             SharedPackages/SnapshotTestingSupport/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
+            SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
             SharedPackages/AttributedMetric/package-tests-crash-details.json
             SharedPackages/AutomationServer/package-tests-crash-details.json
@@ -767,6 +784,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/package-tests-crash-details.json
             SharedPackages/SnapshotTestingSupport/package-tests-crash-details.json
             SharedPackages/URLPredictor/package-tests-crash-details.json
+            SharedPackages/UserScript/package-tests-crash-details.json
             SharedPackages/WideEvent/package-tests-crash-details.json
           retention-days: 7
 
@@ -793,6 +811,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/package-tests.xml
             SharedPackages/SnapshotTestingSupport/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
+            SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
           require_tests: true
           check_retries: ${{ needs.should-run-checks.outputs.strict_mode != 'true' }}
@@ -841,6 +860,7 @@ jobs:
             SharedPackages/SnapshotTestingSupport/build-log.txt
             SharedPackages/UITestingSupport/build-log.txt
             SharedPackages/URLPredictor/build-log.txt
+            SharedPackages/UserScript/build-log.txt
             SharedPackages/WideEvent/build-log.txt
           retention-days: 7
           if-no-files-found: ignore
@@ -868,6 +888,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
             SharedPackages/WideEvent/DerivedData/Logs/Test/*.xcresult
           retention-days: 7
           if-no-files-found: ignore

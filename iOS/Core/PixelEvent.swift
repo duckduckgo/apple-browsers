@@ -928,7 +928,6 @@ extension Pixel {
         
         case missingDownloadedFile
         
-        case compilationResult(result: CompileRulesResult, waitTime: BucketAggregation, appState: AppState)
         
         case emailAutofillKeychainError
         
@@ -2043,10 +2042,6 @@ extension Pixel {
         case webExtensionAdBlockingUpgraded
         case webExtensionAdBlockingInstallError
 
-        case webExtensionSearchTokenInstalled
-        case webExtensionSearchTokenUpgraded
-        case webExtensionSearchTokenInstallError
-        case webExtensionSearchTokenNotLoaded
 
         case webExtensionAdBlockingSettingsOpen
         case webExtensionAdBlockingEnabled
@@ -2927,9 +2922,6 @@ extension Pixel.Event {
         case .cachedTabPreviewRemovalError: return "m_d_tpre"
             
         case .missingDownloadedFile: return "m_d_missing_downloaded_file"
-            
-        case .compilationResult(result: let result, waitTime: let waitTime, appState: let appState):
-            return "m_compilation_result_\(result)_time_\(waitTime)_state_\(appState)"
             
         case .emailAutofillKeychainError: return "m_email_autofill_keychain_error"
         
@@ -3994,10 +3986,6 @@ extension Pixel.Event {
         case .webExtensionAdBlockingUpgraded: return "m_web_extension_ad_blocking_upgraded"
         case .webExtensionAdBlockingInstallError: return "m_web_extension_ad_blocking_install_error"
 
-        case .webExtensionSearchTokenInstalled: return "search-token_web_extension_installed"
-        case .webExtensionSearchTokenUpgraded: return "search-token_web_extension_upgraded"
-        case .webExtensionSearchTokenInstallError: return "search-token_web_extension_install_error"
-        case .webExtensionSearchTokenNotLoaded: return "search-token_web_extension_not_loaded"
 
         case .webExtensionScriptletFetchSuccess: return "m_web_extension_scriptlet_fetch_success"
         case .webExtensionScriptletFetchError: return "m_web_extension_scriptlet_fetch_error"
@@ -4070,26 +4058,6 @@ extension Pixel.Event {
                 self = .more
             }
         }
-        
-    }
-    
-    public enum CompileRulesResult: String, CustomStringConvertible {
-        
-        public var description: String { rawValue }
-        
-        case tabClosed = "tab_closed"
-        case appQuit = "app_quit"
-        case appBackgrounded = "app_backgrounded"
-        case success
-        
-    }
-    
-    public enum AppState: String, CustomStringConvertible {
-        
-        public var description: String { rawValue }
-        
-        case onboarding
-        case regular
         
     }
     

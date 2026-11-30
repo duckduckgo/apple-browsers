@@ -78,6 +78,9 @@
          location = "group:UITestingSupport">
       </FileRef>
       <FileRef
+         location = "group:UserScript">
+      </FileRef>
+      <FileRef
          location = "group:UIComponents">
       </FileRef>
       <FileRef

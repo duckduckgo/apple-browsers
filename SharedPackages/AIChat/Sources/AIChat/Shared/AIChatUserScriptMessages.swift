@@ -41,6 +41,9 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Native spends a display if any remain and answers whether to show it.
     case attachmentPrivacyShouldDisplay
 
+    /// FE→native: capture a screenshot for the prompt. Replies once the user finishes, so it has no timeout.
+    case captureScreenshot
+
     case getAIChatPageContext
     case submitAIChatPageContext
     /// Pushed (native→FE) to append one user text selection to the duck.ai selection-context list.
@@ -130,6 +133,10 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
 
     /// Posted by the Customize Responses card placement when the user dismisses it.
     case customizeResponsesModalClosed
+
+    /// Posted (FE→native) with `{ visible: Bool }` once the page's promo pool settles and again on every change:
+    /// whether a promo card or the bonus offer modal is on screen. Never sent twice with the same value.
+    case aiChatPromoVisibility
 
     // MARK: - Open chat
 

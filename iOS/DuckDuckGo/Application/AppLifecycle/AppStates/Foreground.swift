@@ -94,7 +94,8 @@ struct Foreground: ForegroundHandling {
             isToggleEnabled: { appDependencies.aiChatSettings.isAIChatSearchInputUserSettingsEnabled }
         )
         let keyboardPresenter = KeyboardPresenter(mainViewController: appDependencies.mainCoordinator.controller,
-                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceModalPromptCloses(while: $0, $1) })
+                                                  foregroundScreen: appDependencies.mainCoordinator.captureIdleReturnForegroundScreen(),
+                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceLaunchPromptCloses(while: $0, $1) })
         self.keyboardPresenter = keyboardPresenter
         launchActionHandler = LaunchActionHandler(
             urlHandler: appDependencies.mainCoordinator,
@@ -155,8 +156,8 @@ struct Foreground: ForegroundHandling {
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
 
-                // Present any eligible modal prompt
-                appDependencies.mainCoordinator.presentModalPromptIfNeeded()
+                // Present the age request, or failing that any eligible modal prompt
+                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
             }
         )
 

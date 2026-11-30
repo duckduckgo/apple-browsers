@@ -555,18 +555,8 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     // MARK: - Delegation to syncSettingsHandler
 
     @MainActor
-    func turnOffSyncPressed() {
-        syncSettingsHandler.turnOffSyncPressed()
-    }
-
-    @MainActor
     func presentDeviceDetails(_ device: SyncDevice) async {
         await syncSettingsHandler.presentDeviceDetails(device)
-    }
-
-    @MainActor
-    func presentRemoveDevice(_ device: SyncDevice) {
-        syncSettingsHandler.presentRemoveDevice(device)
     }
 
     @MainActor

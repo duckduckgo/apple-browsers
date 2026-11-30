@@ -106,12 +106,8 @@ struct DeviceDetailsView: View {
         .syncRoundedBorder(cornerRadius: 12)
     }
 
-    private var destructiveButtonTitle: String {
-        device.isCurrent ? UserText.deviceDetailsTurnOffSyncButton : UserText.deviceDetailsRemoveDeviceButton
-    }
-
     private var destructiveButton: some View {
-        Button(destructiveButtonTitle) {
+        Button(UserText.deviceDetailsRemoveDeviceButton) {
             model.delegate?.presentRemoveDeviceConfirmation(device)
         }
         .buttonStyle(DismissActionButtonStyle(textColor: Color(designSystemColor: .destructivePrimary),

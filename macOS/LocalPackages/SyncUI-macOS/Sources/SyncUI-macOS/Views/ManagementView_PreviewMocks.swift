@@ -96,7 +96,6 @@ final class PreviewManagementViewModel: ManagementViewModel {
 
     func presentDeleteAccount() async {}
     func presentDeviceDetails(_ device: SyncDevice) async {}
-    func presentRemoveDevice(_ device: SyncDevice) {}
     func makeDeviceActivityViewModel(dismissing ids: Set<String>) -> DeviceActivityViewModel? { nil }
     func dismissPendingDeviceActivity(withIDs ids: Set<String>, for accountID: String) {}
     func saveRecoveryPDF() {}
@@ -109,7 +108,6 @@ final class PreviewManagementViewModel: ManagementViewModel {
     func syncWithAnotherDevicePressed() async {}
     func syncWithServerPressed() async {}
     func recoverDataPressed() async {}
-    func turnOffSyncPressed() {}
 }
 
 extension PreviewManagementViewModel {

@@ -4260,7 +4260,7 @@
       }
     },
     "preferences.sync.device-details-v2.remove-device-button" : {
-      "comment" : "Button that removes another synced device, on the device details dialog",
+      "comment" : "Button on the device details dialog that removes the selected device from Sync & Backup",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -4375,66 +4375,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Синхронизировано"
-          }
-        }
-      }
-    },
-    "preferences.sync.device-details-v2.turn-off-sync-button" : {
-      "comment" : "Button that turns Sync & Backup off for the current device, on the device details dialog",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup deaktivieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn Off Sync & Backup"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivar Sync & Backup"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver Sync & Backup"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattiva Sync & Backup"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup uitschakelen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłącz Sync & Backup"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar Sync & Backup"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить Sync & Backup"
           }
         }
       }
@@ -6899,66 +6839,6 @@
         }
       }
     },
-    "preferences.sync.turn-off" : {
-      "comment" : "Turn off sync confirmation dialog button title",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausschalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn Off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattiva"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitschakelen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłącz"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить"
-          }
-        }
-      }
-    },
     "preferences.sync.turn-off-sync-v3.delete.button" : {
       "comment" : "Button on the turn off Sync & Backup dialog that turns off Sync & Backup on all devices and deletes the server data",
       "extractionState" : "extracted_with_value",
@@ -7375,126 +7255,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отключить Sync & Backup"
-          }
-        }
-      }
-    },
-    "preferences.sync.turn-off.confirm.message" : {
-      "comment" : "Turn off sync confirmation dialog message",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Gerät kann nicht mehr auf deine synchronisierten Daten zugreifen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This device will no longer be able to access your synced data."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Dispositivo ya no podrá acceder a tus datos sincronizados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil ne pourra plus accéder à vos données synchronisées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo dispositivo non potrà più accedere ai tuoi dati sincronizzati."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dit apparaat heeft geen toegang meer tot je gesynchroniseerde gegevens."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To urządzenie nie będzie już mieć dostępu do zsynchronizowanych danych."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo deixará de poder aceder aos teus dados sincronizados."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Это устройство утратит доступ к вашим синхронизированным данным."
-          }
-        }
-      }
-    },
-    "preferences.sync.turn-off.confirm.title" : {
-      "comment" : "Turn off sync confirmation dialog title",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisierung deaktivieren?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn off sync?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Desactivar sincronización?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver la synchronisation ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattivare la sincronizzazione?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisatie uitschakelen?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłączyć synchronizację?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar a sincronização?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить синхронизацию?"
           }
         }
       }

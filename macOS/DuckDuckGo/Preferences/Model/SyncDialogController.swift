@@ -40,16 +40,9 @@ import AttributedMetric
 /// device operations, and data recovery functionality in the sync settings UI.
 @MainActor
 protocol SyncSettingsViewHandling {
-    /// Initiates the process to turn off sync for the current device
-    func turnOffSyncPressed()
-
     /// Presents the device details view for the specified sync device, authenticating the user first when required
     /// - Parameter device: The sync device to display details for
     func presentDeviceDetails(_ device: SyncDevice) async
-
-    /// Presents the remove device confirmation dialog for the specified device
-    /// - Parameter device: The sync device to remove
-    func presentRemoveDevice(_ device: SyncDevice)
 
     /// Presents the delete account confirmation dialog, authenticating the user first when required
     func presentDeleteAccount() async
@@ -903,11 +896,6 @@ extension SyncDialogController: SyncSettingsViewHandling {
     }
 
     @MainActor
-    func turnOffSyncPressed() {
-        presentDialog(for: .turnOffSync)
-    }
-
-    @MainActor
     func presentDeviceDetails(_ device: SyncDevice) async {
         guard await checkAuthenticated() else {
             return
@@ -916,11 +904,6 @@ extension SyncDialogController: SyncSettingsViewHandling {
                           ? SyncSettingsPixelKitEvent.thisDeviceDetailsScreenShown
                           : SyncSettingsPixelKitEvent.otherDeviceDetailsScreenShown)
         presentDialog(for: .deviceDetails(device))
-    }
-
-    @MainActor
-    func presentRemoveDevice(_ device: SyncDevice) {
-        presentDialog(for: .removeDevice(device))
     }
 
     @MainActor

@@ -528,6 +528,28 @@ final class AIChatUsageWarningCardView: NSView {
         applyCloseButton(isVisible: warning.isDismissible)
     }
 
+    /// Stays up until the prompt fits again, so there is nothing to dismiss or act on.
+    func updateForPromptOverLimit(excess: Int) {
+        showTitleLabel()
+        applyGlyph(DesignSystemImages.Glyphs.Size16.alertRecolorable)
+        NSAppearance.withAppearance(appearance) {
+            iconImageView.contentTintColor = NSColor(designSystemColor: .destructivePrimary)
+        }
+        let text = UserText.aiChatPromptOverLimitError(excess)
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.attributedStringValue = NSAttributedString(
+            string: text,
+            attributes: [.font: NSFont.systemFont(ofSize: Constants.fontSize, weight: .regular),
+                         .foregroundColor: NSColor(designSystemColor: .destructivePrimary)]
+        )
+        titleLabel.setAccessibilityLabel(text)
+
+        actionButton.isHidden = true
+        actionButton.collapse()
+
+        applyCloseButton(isVisible: false)
+    }
+
     /// Collapses the close button's footprint when there is none, which drops the CTA into the
     /// place it would have held — the card's own trailing margin.
     private func applyCloseButton(isVisible: Bool) {

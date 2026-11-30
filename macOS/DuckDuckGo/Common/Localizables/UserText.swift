@@ -1123,6 +1123,14 @@ struct UserText {
         )
         return String.localizedStringWithFormat(template, count)
     }
+    static func aiChatPromptOverLimitError(_ excess: Int) -> String {
+        let template = NSLocalizedString(
+            "aichat.prompt.over-limit-error",
+            value: "%#@characters@ over the limit, including pasted text and files.",
+            comment: "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)"
+        )
+        return String.localizedStringWithFormat(template, excess)
+    }
     static let aiChatRemovePastedTextButton = NSLocalizedString("aichat.pasted-text-attachment.remove", value: "Remove pasted text", comment: "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar")
     static let aiChatViewAllChats = NSLocalizedString(
         "aichat.suggestions.view-all-chats",

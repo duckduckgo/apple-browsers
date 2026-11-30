@@ -235,6 +235,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// required messages stack.
     private var usageWarningReservation: CGFloat = 0
     private var createImageModelSwitchNotice: AIChatCreateImageModelSwitchNotice?
+    /// The excess the notice and cards last showed, so typing re-resolves the notice only when it moves.
+    private var renderedPromptOverLimitExcess: Int?
 
     /// Widens the send button while it reads "Ask" in place of its arrow.
     private lazy var submitButtonWidthConstraint = submitButton.widthAnchor.constraint(equalToConstant: Constants.submitButtonSize)
@@ -560,6 +562,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .sink { [weak self] text in
                 guard let self else { return }
                 self.updateSubmitButtonState(for: text)
+                self.refreshPromptOverLimitIfChanged()
                 // A file rejected at pick time leaves no card, so editing is the only way to clear its error.
                 if self.lastAttachmentError != nil {
                     self.lastAttachmentError = nil
@@ -591,7 +594,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 // Re-evaluate the submit button so voice mode is suppressed/restored when
                 // image-generation toggles (voice mode is hidden while image-gen is active).
                 self.updateSubmitButtonState(for: self.omnibarController.currentText)
+                // Create Image decides whether a staged image ships, which can lower the limit.
+                self.refreshPromptOverLimitIfChanged()
             }
+    }
+
+    private func refreshPromptOverLimitIfChanged() {
+        guard omnibarController.promptOverLimitExcess != renderedPromptOverLimitExcess else { return }
+        applyUsageWarning(omnibarController.usageWarningViewModel?.warning)
     }
 
     /// What the submit button does on click. Driven by whether the input has text — empty
@@ -611,6 +621,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let fileBlockingExcess = omnibarController.selectedModelSupportsFileUpload && hasExcessFileAttachments
         let tabBlockingExcess = omnibarController.hasExcessTabAttachments
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
+            || omnibarController.promptOverLimitExcess != nil
 
         // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
@@ -1360,6 +1371,17 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         applyInputBlock(warning?.blocksInput == true)
         defer { applyTermsOfServiceDisclaimerState() }
         isShowingLauncherPromo = false
+
+        let promptOverLimitExcess = omnibarController.promptOverLimitExcess
+        renderedPromptOverLimitExcess = promptOverLimitExcess
+        attachmentsCarouselView.isPastedTextOverLimit = promptOverLimitExcess != nil
+        // Below out of usage, which disables Send for its own reason, and above everything else.
+        if let promptOverLimitExcess, warning?.blocksInput != true {
+            usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
 
         if let launcherIntroductionShortcut, !omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForLauncherIntroduction(shortcut: launcherIntroductionShortcut)

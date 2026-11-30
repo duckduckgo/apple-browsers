@@ -87,6 +87,30 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
         XCTAssertEqual(openedAttachmentPrivacy, 1)
     }
 
+    /// Over the limit replaces the disclaimer, so an Ask click can't accept terms the user no longer sees.
+    func testWhenThePromptIsOverTheLimitThenTheCardShowsTheExcessInPlaceOfTheDisclaimer() {
+        let card = AIChatUsageWarningCardView()
+        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+
+        card.updateForPromptOverLimit(excess: 800)
+
+        XCTAssertFalse(card.isShowingTermsOfService)
+        XCTAssertEqual(card.bandHeight, rowHeight)
+        let visibleTexts = card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertEqual(visibleTexts, ["800 characters over the limit, including pasted text and files."])
+        XCTAssertFalse(card.subviews.contains { ($0 is NSButton || $0 is AIChatUsageWarningActionButton) && !$0.isHidden },
+                       "Nothing to dismiss or act on")
+    }
+
+    func testWhenTheExcessIsOneThenTheErrorIsSingular() {
+        let card = AIChatUsageWarningCardView()
+
+        card.updateForPromptOverLimit(excess: 1)
+
+        let visibleTexts = card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertEqual(visibleTexts, ["1 character over the limit, including pasted text and files."])
+    }
+
     private func disclosureTextView(in card: AIChatUsageWarningCardView) -> NSTextView {
         textView(identifiedBy: "AIChatUsageWarningCardView.disclosureTextView", in: card)
     }

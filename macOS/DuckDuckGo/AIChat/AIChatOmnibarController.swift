@@ -100,7 +100,8 @@ final class AIChatOmnibarController {
     /// Not private: the container view controller reports its own prompt events through the same
     /// handler, so neither of them hardcodes a surface's pixel names.
     let pixelHandler: DuckAIPromptPixelFiring
-    private let featureFlagger: FeatureFlagger
+    /// Not private: the container re-resolves the prompt limit, which the paste-text flag lifts, when flags change.
+    let featureFlagger: FeatureFlagger
     private let searchPreferencesPersistor: SearchPreferencesPersistor
     private let suggestionsReader: AIChatSuggestionsReading?
     /// Burner (Fire Window) omnibars run an isolated Duck.ai session, so persisted chat-history

@@ -76,10 +76,32 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(sendButton.isEnabled)
     }
 
+    // MARK: - Prompt limit
+
+    func testWhenPastedTextTurnsOffWithATypedPromptOverTheLimitThenTheErrorGoesAndSendIsEnabled() throws {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        XCTAssertFalse(sendButton.isEnabled)
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(sendButton.isEnabled)
+        XCTAssertTrue(card.isHidden)
+    }
+
     // MARK: - Assembly
 
-    private func loadContainer(requiresTermsOfService: Bool, voiceChatAccess: Bool = false) -> AIChatOmnibarContainerViewController {
-        let featureFlagger = MockFeatureFlagger()
+    private func loadContainer(requiresTermsOfService: Bool,
+                               voiceChatAccess: Bool = false,
+                               featureFlagger: MockFeatureFlagger = MockFeatureFlagger()) -> AIChatOmnibarContainerViewController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarVoiceChatAccess.rawValue] = voiceChatAccess
         let appearancePreferences = AppearancePreferences(

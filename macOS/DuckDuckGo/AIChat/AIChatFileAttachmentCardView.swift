@@ -91,7 +91,6 @@ final class AIChatFileAttachmentCardView: NSView {
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
         label.font = .systemFont(ofSize: 11)
-        label.textColor = NSColor(designSystemColor: .destructivePrimary)
         label.isHidden = true
         return label
     }()
@@ -300,6 +299,7 @@ final class AIChatFileAttachmentCardView: NSView {
             removeButton.layer?.backgroundColor = removeButtonBackgroundColor.cgColor
             removeButton.layer?.borderColor = removeButtonBackgroundColor.cgColor
             removeButton.contentTintColor = removeButtonIconColor
+            characterCountLabel.textColor = NSColor(designSystemColor: .destructivePrimary)
         }
         thumbnailView.refreshAppearance()
     }

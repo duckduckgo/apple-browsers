@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import DesignResourcesKit
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -103,6 +104,30 @@ struct AIChatFileAttachmentCardViewTests {
             #expect(abs(frame.minX - 56) < 1, "\(label.stringValue) starts at \(frame.minX)")
             #expect(frame.width <= label.intrinsicContentSize.width + 1, "\(label.stringValue) is \(frame.width) wide")
         }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A pasted-text card's count takes the new palette's red when the palette changes", .timeLimit(.minutes(1)))
+    func characterCountFollowsThePalette() throws {
+        let palette = DesignSystemPalette.current
+        DesignSystemPalette.current = .default
+        defer { DesignSystemPalette.current = palette }
+        let card = AIChatFileAttachmentCardView(pastedText: AIChatPastedText(content: String(repeating: "a", count: 8_000)))
+        card.showsCharacterCount = true
+
+        DesignSystemPalette.current = .rose
+        card.viewDidChangeEffectiveAppearance()
+
+        let count = try #require(subviews(of: card).compactMap { $0 as? NSTextField }.first { $0.stringValue.hasSuffix("characters") })
+        let expected = resolved(NSColor(designSystemColor: .destructivePrimary, palette: .rose))
+        #expect(expected != resolved(NSColor(designSystemColor: .destructivePrimary, palette: .default)))
+        #expect(resolved(count.textColor) == expected)
+    }
+
+    private func resolved(_ color: NSColor?) -> NSColor? {
+        var result: NSColor?
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance { result = color?.usingColorSpace(.sRGB) }
+        return result
     }
 
     private func card(for id: UUID, in view: NSView) -> AIChatFileAttachmentCardView? {

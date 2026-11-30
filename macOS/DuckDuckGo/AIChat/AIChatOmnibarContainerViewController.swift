@@ -329,6 +329,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     var themeUpdateCancellable: AnyCancellable?
     private var appearanceCancellable: AnyCancellable?
     private var textChangeCancellable: AnyCancellable?
+    private var featureFlagsCancellable: AnyCancellable?
     private var toolsVisibilityCancellable: AnyCancellable?
     private var modelsCancellable: AnyCancellable?
     private var windowFrameObserver: AnyCancellable?
@@ -516,6 +517,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         setupUsageWarningCard()
         subscribeToThemeChanges()
         subscribeToTextChanges()
+        subscribeToFeatureFlagChanges()
         subscribeToToolsVisibilityChanges()
         subscribeToImageGenModeChanges()
         setupAttachmentsProvider()
@@ -569,6 +571,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                     self.updateAttachmentsLayout()
                 }
             }
+    }
+
+    /// Turning paste-text off lifts the limit with no text or attachment change to report it.
+    private func subscribeToFeatureFlagChanges() {
+        featureFlagsCancellable = omnibarController.featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.refreshPromptOverLimitIfChanged() }
     }
 
     private func subscribeToToolsVisibilityChanges() {

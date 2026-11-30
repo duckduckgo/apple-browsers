@@ -61,6 +61,7 @@ on:
     paths:
       - 'SharedPackages/BrowserServicesKit/**'
       - 'SharedPackages/SecureStorage/**'
+      - 'SharedPackages/UserScript/**'
       - 'macOS/**'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request

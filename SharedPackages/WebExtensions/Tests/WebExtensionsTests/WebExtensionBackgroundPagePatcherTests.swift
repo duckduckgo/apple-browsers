@@ -464,6 +464,156 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
         }
     }
 
+    // MARK: - Content Script Polyfill
+
+    private let polyfillFilename = WebExtensionContentScriptPolyfill.filename
+
+    func testWhenContentScriptsRunInTheIsolatedWorld_ThenThePolyfillIsWrittenAndListedFirst() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        {
+            "manifest_version": 3,
+            "content_scripts": [
+                { "matches": ["https://*/*"], "js": ["orchestrator.js"], "css": ["style.css"], "all_frames": true },
+                { "matches": ["https://*/*"], "js": ["a.js", "b.js"], "world": "ISOLATED" }
+            ]
+        }
+        """)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        let contentScripts = try contentScripts(in: extensionDirectory)
+        XCTAssertEqual(contentScripts[0]["js"] as? [String], [polyfillFilename, "orchestrator.js"])
+        XCTAssertEqual(contentScripts[0]["css"] as? [String], ["style.css"])
+        XCTAssertEqual(contentScripts[0]["all_frames"] as? Bool, true)
+        XCTAssertEqual(contentScripts[1]["js"] as? [String], [polyfillFilename, "a.js", "b.js"])
+        XCTAssertEqual(try loadPolyfill(in: extensionDirectory), WebExtensionContentScriptPolyfill.source)
+    }
+
+    func testWhenContentScriptsRunInTheMainWorld_ThenTheyAreUntouched() throws {
+        try assertManifestIsUntouched("""
+        {
+            "manifest_version": 3,
+            "content_scripts": [{ "matches": ["https://*/*"], "js": ["elements.js"], "world": "MAIN" }]
+        }
+        """)
+    }
+
+    func testWhenContentScriptsHaveNoScripts_ThenTheyAreUntouched() throws {
+        try assertManifestIsUntouched("""
+        {
+            "manifest_version": 3,
+            "content_scripts": [
+                { "matches": ["https://*/*"], "css": ["style.css"] },
+                { "matches": ["https://*/*"], "js": [] }
+            ]
+        }
+        """)
+    }
+
+    func testWhenOnlySomeContentScriptsRunInTheIsolatedWorld_ThenOnlyThoseGetThePolyfill() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        {
+            "manifest_version": 3,
+            "content_scripts": [
+                { "matches": ["https://*/*"], "js": ["elements.js"], "world": "MAIN" },
+                { "matches": ["https://*/*"], "css": ["style.css"] },
+                { "matches": ["https://*/*"], "js": ["orchestrator.js"] }
+            ]
+        }
+        """)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        let contentScripts = try contentScripts(in: extensionDirectory)
+        XCTAssertEqual(contentScripts[0]["js"] as? [String], ["elements.js"])
+        XCTAssertNil(contentScripts[1]["js"])
+        XCTAssertEqual(contentScripts[2]["js"] as? [String], [polyfillFilename, "orchestrator.js"])
+    }
+
+    func testWhenContentScriptsArePatchedTwice_ThenThePolyfillIsListedOnce() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        {
+            "manifest_version": 3,
+            "background": { "service_worker": "background.js" },
+            "content_scripts": [{ "matches": ["https://*/*"], "js": ["orchestrator.js"] }]
+        }
+        """)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+        let patchedManifest = try Data(contentsOf: manifestURL(in: extensionDirectory))
+
+        XCTAssertFalse(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        XCTAssertEqual(try Data(contentsOf: manifestURL(in: extensionDirectory)), patchedManifest)
+        XCTAssertEqual(try contentScripts(in: extensionDirectory)[0]["js"] as? [String], [polyfillFilename, "orchestrator.js"])
+    }
+
+    func testWhenADuckDuckGoExtensionHasContentScripts_ThenItIsUntouched() throws {
+        let manifest = """
+        { "manifest_version": 3, "name": "Ours", "version": "1.0",
+          "browser_specific_settings": { "duckduckgo": { "id": "com.duckduckgo.test" } },
+          "content_scripts": [{ "matches": ["https://*/*"], "js": ["content.js"] }] }
+        """
+        try assertManifestIsUntouched(manifest)
+
+        let archiveURL = try makeArchive(files: ["manifest.json": manifest, "content.js": "1;"])
+        XCTAssertEqual(patcher.loadableExtensionURL(for: archiveURL, installFolder: installFolder(of: archiveURL)), archiveURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: loadableFolder(of: archiveURL).path))
+    }
+
+    func testWhenAnExtensionWithABackgroundPageHasContentScripts_ThenACopyWithThePolyfillIsLoaded() throws {
+        let archiveURL = try makeArchive(files: [
+            "manifest.json": """
+            { "manifest_version": 3, "name": "Content", "version": "1.0", "background": { "page": "background.html" },
+              "content_scripts": [{ "matches": ["https://*/*"], "js": ["orchestrator.js"] }] }
+            """,
+            "orchestrator.js": "1;"
+        ])
+        let archiveData = try Data(contentsOf: archiveURL)
+
+        let loadableURL = patcher.loadableExtensionURL(for: archiveURL, installFolder: installFolder(of: archiveURL))
+
+        XCTAssertEqual(loadableURL.standardizedFileURL, loadableFolder(of: archiveURL).standardizedFileURL)
+        XCTAssertEqual(try contentScripts(in: loadableURL)[0]["js"] as? [String], [polyfillFilename, "orchestrator.js"])
+        XCTAssertEqual(try loadPolyfill(in: loadableURL), WebExtensionContentScriptPolyfill.source)
+        XCTAssertEqual(try backgroundSection(in: loadableURL)["page"] as? String, "background.html")
+        XCTAssertEqual(try Data(contentsOf: archiveURL), archiveData)
+    }
+
+    func testWhenACopyWasMadeWithoutThePolyfill_ThenTheReusedCopyGetsIt() throws {
+        let archiveURL = try makeArchive(files: [
+            "manifest.json": """
+            { "manifest_version": 3, "name": "Content", "version": "1.0", "background": { "service_worker": "background.js" },
+              "content_scripts": [{ "matches": ["https://*/*"], "js": ["orchestrator.js"] }] }
+            """,
+            "background.js": "1;",
+            "orchestrator.js": "1;"
+        ])
+        let folder = installFolder(of: archiveURL)
+        let loadableURL = loadableFolder(of: archiveURL)
+
+        // What a release without the polyfill left behind: the background rewritten, the content scripts not.
+        try writeFiles([
+            "manifest.json": """
+            { "manifest_version": 3, "name": "Content", "version": "1.0", "background": { "page": "ddg-background-page.html" },
+              "content_scripts": [{ "matches": ["https://*/*"], "js": ["orchestrator.js"] }] }
+            """,
+            WebExtensionBackgroundPagePatcher.backgroundPageFilename: "<script defer src=\"/background.js\"></script>",
+            "background.js": "1;",
+            "orchestrator.js": "1;"
+        ], in: loadableURL)
+        let sourceDate = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: archiveURL.path)[.modificationDate] as? Date)
+        try "\(sourceDate.timeIntervalSinceReferenceDate)".write(to: loadableURL.appendingPathComponent(".ddg-source-date"),
+                                                                 atomically: true, encoding: .utf8)
+
+        XCTAssertEqual(patcher.loadableExtensionURL(for: archiveURL, installFolder: folder).standardizedFileURL,
+                       loadableURL.standardizedFileURL)
+
+        XCTAssertEqual(try contentScripts(in: loadableURL)[0]["js"] as? [String], [polyfillFilename, "orchestrator.js"])
+        XCTAssertEqual(try loadPolyfill(in: loadableURL), WebExtensionContentScriptPolyfill.source)
+        XCTAssertEqual(try backgroundSection(in: loadableURL)["page"] as? String, WebExtensionBackgroundPagePatcher.backgroundPageFilename)
+    }
+
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
     func testClassicBackgroundPageImportsScriptsAndConstructsAWebSocket() async throws {
@@ -539,6 +689,9 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
                        file: file,
                        line: line)
         XCTAssertFalse(FileManager.default.fileExists(atPath: importScriptsShimURL(in: extensionDirectory).path),
+                       file: file,
+                       line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: polyfillURL(in: extensionDirectory).path),
                        file: file,
                        line: line)
     }
@@ -636,6 +789,18 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
 
     private func loadImportScriptsShim(in directory: URL) throws -> String {
         try String(contentsOf: importScriptsShimURL(in: directory), encoding: .utf8)
+    }
+
+    private func contentScripts(in directory: URL) throws -> [[String: Any]] {
+        try XCTUnwrap(try loadManifest(in: directory)["content_scripts"] as? [[String: Any]])
+    }
+
+    private func polyfillURL(in directory: URL) -> URL {
+        directory.appendingPathComponent(WebExtensionContentScriptPolyfill.filename)
+    }
+
+    private func loadPolyfill(in directory: URL) throws -> String {
+        try String(contentsOf: polyfillURL(in: directory), encoding: .utf8)
     }
 }
 

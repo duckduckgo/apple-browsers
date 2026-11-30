@@ -58,6 +58,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
     private enum Keys {
         static let signOutWarningShowCount = "com.duckduckgo.fire.signOutWarningShowCount"
+        static let chatsNotDeletedHintShowCount = "com.duckduckgo.fire.chatsNotDeletedHintShowCount"
     }
 
     private enum AccessibilityIdentifiers {
@@ -66,6 +67,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     private static let maxSubtitleShowCount = 2
+    private static let maxChatsNotDeletedHintShowCount = 3
 
     // MARK: - Public Properties
 
@@ -96,6 +98,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          pixelFiring: PixelFiring? = PixelKit.shared,
          browsingMode: BrowsingMode,
+         hasDuckAIChats: Bool = false,
          onConfirm: @escaping (FireRequest) -> Void,
          onCancel: @escaping () -> Void,
          onOpenSettings: (() -> Void)? = nil) {
@@ -146,9 +149,15 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         } else {
             self.buttons = buttons
         }
+        let showsChatsNotDeletedNotice = featureFlagger.isFeatureOn(.fireSheetChatsNotDeletedNotice)
+            && hasDuckAIChats
+            && browsingMode == .normal
+            && !appSettings.autoClearAIChatHistory
         self.subtitle = Self.computeSubtitle(fireContext: fireContext,
                                              tabViewModel: tabViewModel,
+                                             source: source,
                                              browsingMode: browsingMode,
+                                             showsChatsNotDeletedNotice: showsChatsNotDeletedNotice,
                                              isSingleChatConfirmation: isSingleChatConfirmation,
                                              downloadManager: downloadManager,
                                              keyValueStore: keyValueStore,
@@ -382,15 +391,17 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// The logic follows this priority:
     /// 1. If showing Dax fire dialog (onboarding) → return nil (skip all subtitles)
     /// 2. If there are ongoing downloads → show downloads warning
-    /// 3. If no tab view model → return nil (tab switcher/settings)
+    /// 3. If no tab view model → chats-not-deleted notice in the tab switcher, otherwise nil (settings)
     /// 4. If tab doesn't support tab history → show new tabs info
     /// 4a. If in fire mode → return nil (skip explanatory subtitles)
     /// 5. For AI tabs → show AI-specific description (up to 2 times)
     /// 6. For normal web tabs → show sign out warning (up to 2 times)
-    /// 7. Otherwise → return nil
+    /// 7. Otherwise → chats-not-deleted notice, or nil
     private static func computeSubtitle(fireContext: FireContext,
                                         tabViewModel: TabViewModel?,
+                                        source: FireRequest.Source,
                                         browsingMode: BrowsingMode,
+                                        showsChatsNotDeletedNotice: Bool,
                                         isSingleChatConfirmation: Bool,
                                         downloadManager: DownloadManaging,
                                         keyValueStore: KeyValueStoring,
@@ -414,9 +425,10 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
             return UserText.scopedFireConfirmationDownloadsWarning
         }
 
-        // No subtitle for tab switcher and settings
         guard let tabViewModel else {
-            return nil
+            // Data Clearing's own sheet needn't point back to Data Clearing.
+            guard source == .tabSwitcher, showsChatsNotDeletedNotice else { return nil }
+            return chatsNotDeletedSubtitle(keyValueStore: keyValueStore)
         }
 
         // If tab doesn't support burning, show new tabs info
@@ -432,9 +444,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         // Check tab type and show count
         if tabViewModel.tab.isAITab {
             return aiTabSubtitle(isSingleChatConfirmation: isSingleChatConfirmation, appSettings: appSettings)
-        } else {
-            return webTabSubtitle(keyValueStore: keyValueStore)
         }
+        if let signOutWarning = webTabSubtitle(keyValueStore: keyValueStore) {
+            return signOutWarning
+        }
+        return showsChatsNotDeletedNotice ? chatsNotDeletedSubtitle(keyValueStore: keyValueStore) : nil
     }
 
     private static func hasOngoingDownloads(downloadManager: DownloadManaging) -> Bool {
@@ -451,6 +465,18 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
 
         keyValueStore.set(showCount + 1, forKey: Keys.signOutWarningShowCount)
         return UserText.scopedFireConfirmationSignOutWarning
+    }
+
+    /// The first few times also say where to change it; after that, the short notice.
+    private static func chatsNotDeletedSubtitle(keyValueStore: KeyValueStoring) -> String {
+        let showCount = keyValueStore.object(forKey: Keys.chatsNotDeletedHintShowCount) as? Int ?? 0
+
+        guard showCount < Self.maxChatsNotDeletedHintShowCount else {
+            return UserText.scopedFireConfirmationChatsNotDeleted
+        }
+
+        keyValueStore.set(showCount + 1, forKey: Keys.chatsNotDeletedHintShowCount)
+        return UserText.scopedFireConfirmationChatsNotDeletedSettingsHint
     }
 
     private static func aiTabSubtitle(isSingleChatConfirmation: Bool, appSettings: AppSettings) -> String? {

@@ -827,6 +827,62 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
 
+    // MARK: - subtitle Tests - Duck.ai Chats Not Deleted
+
+    func testWhenWebTabSignOutWarningsUsedUpThenChatsNoticeShowsHintThreeTimesThenShortCopy() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
+        let tabViewModel = createTabViewModel()
+
+        let subtitles = (0..<6).map { _ in makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle }
+
+        XCTAssertEqual(subtitles, [
+            UserText.scopedFireConfirmationSignOutWarning,
+            UserText.scopedFireConfirmationSignOutWarning,
+            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
+            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
+            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
+            UserText.scopedFireConfirmationChatsNotDeleted
+        ])
+    }
+
+    func testWhenChatsNoticeConditionsNotMetThenWebTabSubtitleIsNil() {
+        let tabViewModel = createTabViewModel()
+        mockKeyValueStore.set(2, forKey: "com.duckduckgo.fire.signOutWarningShowCount")
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertNil(makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle, "flag off")
+
+        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
+        XCTAssertNil(makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: false).subtitle, "no chats")
+        XCTAssertNil(makeSUT(tabViewModel: tabViewModel, browsingMode: .fire, hasDuckAIChats: true).subtitle, "fire mode")
+
+        mockAppSettings.autoClearAIChatHistory = true
+        XCTAssertNil(makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle, "Delete All already deletes chats")
+    }
+
+    func testWhenChatsNoticeEnabledThenOtherSubtitlesTakePriority() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
+
+        XCTAssertEqual(makeSUT(tabViewModel: createAITabViewModel(), hasDuckAIChats: true).subtitle,
+                       UserText.scopedFireConfirmationDeleteThisChatDescription)
+        XCTAssertEqual(makeSUT(tabViewModel: TabViewModel(tab: Tab(supportsTabHistory: false), historyManager: mockHistoryManager),
+                               hasDuckAIChats: true).subtitle,
+                       UserText.scopedFireConfirmationNewTabsInfo)
+
+        mockDownloadManager.downloadList = [createRunningDownload()]
+        XCTAssertEqual(makeSUT(tabViewModel: createTabViewModel(), hasDuckAIChats: true).subtitle,
+                       UserText.scopedFireConfirmationDownloadsWarning)
+    }
+
+    func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
+
+        XCTAssertEqual(makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true).subtitle,
+                       UserText.scopedFireConfirmationChatsNotDeletedSettingsHint)
+        XCTAssertNil(makeSUT(tabViewModel: nil, source: .settings, hasDuckAIChats: true).subtitle)
+        XCTAssertNil(makeSUT(tabViewModel: nil, source: .tabSwitcher, browsingMode: .fire, hasDuckAIChats: true).subtitle)
+    }
+
     // MARK: - Helpers
 
     private func makeSUT(tabViewModel: TabViewModel?,
@@ -834,6 +890,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                          fireContext: ScopedFireConfirmationViewModel.FireContext = .default(daxDialogsManager: MockDaxDialogsManager()),
                          isSingleTab: Bool = false,
                          browsingMode: BrowsingMode = .normal,
+                         hasDuckAIChats: Bool = false,
                          onConfirm: @escaping (FireRequest) -> Void = { _ in },
                          onCancel: @escaping () -> Void = { },
                          onOpenSettings: (() -> Void)? = nil) -> ScopedFireConfirmationViewModel {
@@ -848,6 +905,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                                                featureFlagger: mockFeatureFlagger,
                                                pixelFiring: pixelFiring,
                                                browsingMode: browsingMode,
+                                               hasDuckAIChats: hasDuckAIChats,
                                                onConfirm: onConfirm,
                                                onCancel: onCancel,
                                                onOpenSettings: onOpenSettings)

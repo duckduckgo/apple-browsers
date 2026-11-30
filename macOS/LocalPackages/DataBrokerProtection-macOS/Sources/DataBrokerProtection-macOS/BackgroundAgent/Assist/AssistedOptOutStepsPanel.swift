@@ -93,7 +93,7 @@ struct AssistedOptOutStepsPanel: View {
         HStack(spacing: 12) {
             AssistedOptOutBrokerLogo(broker: session.broker, size: 32, loadFavicon: loadFavicon)
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.phase == .submitted ? AssistedOptOutText.submittedTo(session.broker.name) : AssistedOptOutText.removingFrom(session.broker.name))
+                Text(title)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
@@ -103,6 +103,14 @@ struct AssistedOptOutStepsPanel: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var title: String {
+        switch session.phase {
+        case .submitted: return AssistedOptOutText.submittedTo(session.broker.name)
+        case .failed: return AssistedOptOutText.somethingWentWrong
+        case .ready, .queued, .agentInControl, .userTurn: return AssistedOptOutText.removingFrom(session.broker.name)
+        }
     }
 
     private var subtitle: String {
@@ -127,8 +135,8 @@ struct AssistedOptOutStepsPanel: View {
                 if session.phase == .userTurn, session.currentStepTitle == nil {
                     AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: AssistedOptOutText.userInstructionFallback)
                 }
-                if session.phase == .failed, session.currentStepTitle == nil {
-                    AssistedOptOutCalloutCard(title: AssistedOptOutText.somethingWentWrong, message: AssistedOptOutText.failedInstruction)
+                if session.phase == .failed {
+                    AssistedOptOutCalloutCard(title: AssistedOptOutText.pleaseTryAgain, message: AssistedOptOutText.failedInstruction, isError: true)
                 }
             }
             .padding(.horizontal, 12)
@@ -185,6 +193,9 @@ struct AssistedOptOutStepsPanel: View {
                     .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette)))
             case .failed:
+                Button(AssistedOptOutText.close, action: close)
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12,
+                                                         stateColors: .assistedOptOutDismiss(palette: palette)))
                 Button(AssistedOptOutText.tryAgain, action: session.begin)
                     .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette)))
@@ -283,9 +294,6 @@ private struct AssistedOptOutStepRow: View {
                 if state == .userTurn {
                     AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: userInstruction)
                 }
-                if state == .failed {
-                    AssistedOptOutCalloutCard(title: AssistedOptOutText.somethingWentWrong, message: AssistedOptOutText.failedInstruction)
-                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -297,6 +305,7 @@ private struct AssistedOptOutCalloutCard: View {
     @Environment(\.designSystemPalette) private var palette
     let title: String
     let message: String
+    var isError = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -312,7 +321,23 @@ private struct AssistedOptOutCalloutCard: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .assistedOptOutCallout(palette: palette)
+        .modifier(CalloutStyle(isError: isError, palette: palette))
+    }
+
+    private struct CalloutStyle: ViewModifier {
+        let isError: Bool
+        let palette: ColorPalette
+
+        func body(content: Content) -> some View {
+            if isError {
+                let red = Color(designSystemColor: .statusRed, palette: palette)
+                content
+                    .background(RoundedRectangle(cornerRadius: 14).fill(red.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(red.opacity(0.35), lineWidth: 1.5))
+            } else {
+                content.assistedOptOutCallout(palette: palette)
+            }
+        }
     }
 }
 
@@ -353,8 +378,13 @@ private struct AssistedOptOutStepMarker: View {
             ring(.statusYellowPrimary)
                 .overlay(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)).frame(width: 8, height: 8))
         case .failed:
-            ring(.statusRed)
-                .overlay(Circle().fill(Color(designSystemColor: .statusRed, palette: palette)).frame(width: 8, height: 8))
+            Circle()
+                .fill(Color(designSystemColor: .statusRed, palette: palette))
+                .overlay(
+                    Image(nsImage: DesignSystemImages.Glyphs.Size12.closeSmall)
+                        .renderingMode(.template)
+                        .foregroundColor(Color(designSystemColor: .accentContentPrimary, palette: palette))
+                )
         }
     }
 

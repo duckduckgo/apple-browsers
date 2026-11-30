@@ -868,6 +868,19 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                        UserText.scopedFireConfirmationDownloadsWarning)
     }
 
+    func testWhenSheetShowsSettingsButtonThenChatsNoticePointsToDataClearingSettings() {
+        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
+        mockKeyValueStore.set(2, forKey: "com.duckduckgo.fire.signOutWarningShowCount")
+
+        let withButton = makeSUT(tabViewModel: createTabViewModel(), hasDuckAIChats: true, onOpenSettings: { })
+        let withoutButton = makeSUT(tabViewModel: createTabViewModel(), hasDuckAIChats: true)
+
+        XCTAssertNotNil(withButton.onOpenSettings)
+        XCTAssertEqual(withButton.subtitle, UserText.scopedFireConfirmationChatsNotDeletedDataClearingHint)
+        XCTAssertNil(withoutButton.onOpenSettings)
+        XCTAssertEqual(withoutButton.subtitle, UserText.scopedFireConfirmationChatsNotDeletedSettingsHint)
+    }
+
     func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
 
         XCTAssertEqual(makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true).subtitle,

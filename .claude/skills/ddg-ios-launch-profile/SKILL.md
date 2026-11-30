@@ -54,6 +54,8 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
+| `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
+| `settings.syncNotifications.permissionCardDismissed` | Bool | Saved | Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false. |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |
 | `duckAI.addressBar`, `.searchInput`, `.browsingMenu`, `.voiceSearch`, `.tabSwitcher` | Bool | Saved | Duck.ai entry points; `searchInput` is the search and Duck.ai toggle in the address bar |
 | `duckAI.defaultOmnibarMode` | `search`, `duckAI`, `lastUsed` | Saved | Mode the address bar starts in (needs the `aiChatOmnibarDefaultPosition` flag) |

@@ -44,6 +44,11 @@ import Foundation
 /// `badgeColorMessageHandlerName`.
 /// Extension pages also expose the DuckDuckGo brand through `navigator.userAgentData`.
 ///
+/// The `chrome` and `browser` globals of an extension page keep WebKit's namespace when the page
+/// assigns them, since WebKit stops delivering runtime messages to a page whose globals were replaced.
+/// `tabs.getCurrent()` answers `undefined` in a top-level page shown outside a tab, like an action
+/// popup, as in Chrome.
+///
 /// A background page holds a keep-alive port when the app asks, so WebKit keeps the page loaded while
 /// the extension has a native messaging port open, as Chrome does (see `keepBackgroundAliveFunctionName`).
 ///
@@ -148,6 +153,47 @@ public enum WebExtensionAPIStubScript {
         } catch (error) {
             // A page that cannot read its manifest is treated like any other extension page.
         }
+
+        // WebKit delivers a runtime message to a frame by reading its `globalThis.browser`, then
+        // `globalThis.chrome`, when the message arrives, and skips the frame unless one of them is
+        // still WebKit's namespace object. Proton Pass replaces both globals with Proxy objects on
+        // every page right after it starts, so none of its pages heard a message: the popup's first
+        // message to the background page answered `undefined`, and Proton reported it could not
+        // activate. Chrome doesn't look at the globals, so the swap is harmless there. Here each
+        // global keeps answering WebKit's namespace, and an assignment is ignored rather than
+        // rejected, so code that assigns a polyfill to `browser`, strict mode included, keeps running.
+        var keptGlobalMarkerName = "__ddgKeptNamespaceGlobal";
+        ["browser", "chrome"].forEach(function(name) {
+            try {
+                // WebKit adds the globals as own properties, but one may also be inherited.
+                var owner = globalThis;
+                var descriptor;
+                while (owner !== null && (descriptor = Object.getOwnPropertyDescriptor(owner, name)) === undefined) {
+                    owner = Object.getPrototypeOf(owner);
+                }
+                if (descriptor === undefined || (descriptor.get && descriptor.get[keptGlobalMarkerName] === true)) {
+                    return;
+                }
+                if (owner === globalThis && !descriptor.configurable) {
+                    return;
+                }
+                var originalGetter = descriptor.get;
+                var namespace = originalGetter ? originalGetter.call(globalThis) : descriptor.value;
+                if (namespace === null || typeof namespace !== "object") {
+                    return;
+                }
+                var getter = originalGetter ? function() { return originalGetter.call(globalThis); } : function() { return namespace; };
+                Object.defineProperty(getter, keptGlobalMarkerName, { value: true });
+                Object.defineProperty(globalThis, name, {
+                    get: getter,
+                    set: function() {},
+                    enumerable: descriptor.enumerable,
+                    configurable: true
+                });
+            } catch (error) {
+                console.info("[DuckDuckGo] Could not keep globalThis." + name + ": " + error);
+            }
+        });
 
         // Match the DuckDuckGo client-hint brand extensions can detect on Windows. Keep native
         // values when available; WebKit versions without this API get its low-entropy surface.
@@ -311,7 +357,8 @@ public enum WebExtensionAPIStubScript {
             { path: "webNavigation.onCreatedNavigationTarget", kind: "event" },
             { path: "webNavigation.onHistoryStateUpdated", kind: "event" },
             { path: "webNavigation.onTabReplaced", kind: "event" },
-            { path: "runtime.onSuspend", kind: "event" }
+            { path: "runtime.onSuspend", kind: "event" },
+            { path: "runtime.onUpdateAvailable", kind: "event" }
         ];
 
         // The enum-like constants Chrome hangs off its namespaces, with Chrome's documented values.
@@ -1455,6 +1502,59 @@ public enum WebExtensionAPIStubScript {
             }
         } catch (error) {
             console.info("[DuckDuckGo] Could not wrap chrome.permissions: " + error);
+        }
+
+        // Chrome answers `tabs.getCurrent()` with `undefined` in a page shown outside a tab, like an
+        // action popup, but WebKit answers the tab the popup was opened over. Proton Pass's popup takes
+        // a tab as a sign it runs in a full tab and sizes itself to 100% instead of 600×430, so its
+        // popover shrinks to almost nothing. A top-level page whose tab shows another host is outside
+        // that tab and gets no tab. A tab showing the page itself, a frame inside a tab, and a tab
+        // without a URL keep WebKit's answer.
+        function isOutsideTab(tab) {
+            if (tab === null || typeof tab !== "object" || typeof tab.url !== "string" || tab.url === "") {
+                return false;
+            }
+            if (globalThis.top !== globalThis || globalThis.location === undefined
+                || typeof globalThis.location.host !== "string") {
+                return false;
+            }
+            return hostOf(tab.url) !== globalThis.location.host.toLowerCase();
+        }
+
+        // The lowercased host of `url`, or `""` for a URL without one, like `about:blank`.
+        function hostOf(url) {
+            var start = url.indexOf("://");
+            if (start === -1) {
+                return "";
+            }
+            var authority = url.slice(start + 3);
+            var end = authority.search(/[/?#]/);
+            if (end !== -1) {
+                authority = authority.slice(0, end);
+            }
+            return authority.slice(authority.lastIndexOf("@") + 1).toLowerCase();
+        }
+
+        try {
+            var tabs = api.tabs;
+            var originalGetCurrent = tabs ? tabs.getCurrent : undefined;
+            if (typeof originalGetCurrent === "function" && originalGetCurrent[wrappedMarkerName] !== true) {
+                var getCurrent = function() {
+                    var last = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
+                    var promise = new Promise(function(resolve) {
+                        resolve(originalGetCurrent.call(tabs));
+                    }).then(function(tab) {
+                        return isOutsideTab(tab) ? undefined : tab;
+                    });
+                    return answerBothStyles(promise, typeof last === "function" ? last : undefined);
+                };
+                Object.defineProperty(getCurrent, wrappedMarkerName, { value: true });
+                if (define(tabs, "getCurrent", getCurrent)) {
+                    wrappedNamespaces.push("tabs.getCurrent");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not wrap chrome.tabs.getCurrent: " + error);
         }
 
         // An extension page loaded in an iframe inside a website runs in that website's web

@@ -64,7 +64,6 @@ public final class ManagementDialogModel: ObservableObject {
     @Published public var isConnectingThisDeviceOnly: Bool = false
     @Published public var isConnectingAnotherDevice: Bool = false
     @Published public var isAuthenticating: Bool = false
-    @Published public var isImprovedPairingFlowEnabled: Bool = false
     @Published public var isSyncPairingUrlEnabled: Bool = false
     @Published public var authenticationCancelledPromptOffersRetry: Bool = false
 

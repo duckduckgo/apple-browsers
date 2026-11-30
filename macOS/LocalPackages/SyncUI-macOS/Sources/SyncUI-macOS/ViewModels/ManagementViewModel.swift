@@ -27,7 +27,6 @@ public protocol ManagementViewModel: ObservableObject {
     var isAccountRecoveryAvailable: Bool { get }
     var isAppVersionNotSupported: Bool { get }
     var isAIChatSyncEnabled: Bool { get }
-    var isImprovedPairingFlowEnabled: Bool { get }
     var deviceActivityAccountID: String? { get }
     var deviceActivityNavigationRequest: UUID? { get }
     var notificationSettings: SyncNotificationSettingsViewModel { get }

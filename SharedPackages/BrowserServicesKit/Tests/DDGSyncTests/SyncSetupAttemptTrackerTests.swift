@@ -268,6 +268,18 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("account_switch is false unless the attempt went through the account switch", .timeLimit(.minutes(1)), arguments: [false, true])
+    func accountSwitch(didSwitch: Bool) {
+        start()
+        if didSwitch {
+            tracker.recordAccountSwitch()
+        }
+        tracker.succeed(.successScreenShown)
+
+        #expect(sent.first?.parameters["feature.data.ext.account_switch"] == String(didSwitch))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A start without an entry point sends context.name unknown", .timeLimit(.minutes(1)))
     func missingEntryPoint() {
         start(entryPoint: nil)

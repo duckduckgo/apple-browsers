@@ -138,7 +138,11 @@ final class MockDDGSyncing: DDGSyncing {
         }
     }
 
+    var createAccountError: Error?
     func createAccount(deviceName: String, deviceType: String) async throws {
+        if let createAccountError {
+            throw createAccountError
+        }
     }
 
     var stubLogin: [RegisteredDevice] = []

@@ -142,6 +142,10 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
+    public func recordAccountSwitch() {
+        update { $0.accountSwitch = true }
+    }
+
     public func recordCameraPermission(_ permission: SyncSetupWideEventData.CameraPermission) {
         update { $0.cameraPermission = permission }
     }

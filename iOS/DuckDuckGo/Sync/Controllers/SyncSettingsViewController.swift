@@ -91,6 +91,10 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         syncService.account != nil
     }
 
+    var canShowDeviceAuthPrompt: Bool {
+        userAuthenticator.canAuthenticate()
+    }
+
     var shouldUsePreservedAccountForConnectionFlow: Bool {
         isSyncEnabled && !needsPreservedAccountCleanupBeforeServerOperation
     }
@@ -533,6 +537,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
     private func authenticateUserForDeepLink() async throws {
         let isPromptNeeded = isUserAuthenticationPromptNeeded
+        if isPromptNeeded {
+            syncSetupDeviceAuthWillAppear()
+        }
         do {
             try await authenticateUser()
             if isPromptNeeded {
@@ -625,6 +632,7 @@ extension SyncSettingsViewController: ScanOrPasteCodeViewModelDelegate {
         enableAutoRestoreByDefaultIfNeeded()
         refreshAutoRestoreDecisionState()
         viewModel.showSuccess(recoveryCode: recoveryCode, destination: destination)
+        succeedSyncSetupAttempt(showing: destination)
     }
 
     func captureStartingSyncAccount() {
@@ -668,8 +676,13 @@ extension SyncSettingsViewController: ScanOrPasteCodeViewModelDelegate {
 
     func codeCollectionCancelled(source: CodeCollectionSource) {
         assert(navigationController?.visibleViewController is UIHostingController<ScanQRCodeView>)
+        endCodeCollection(source: source)
+    }
+
+    func endCodeCollection(source: CodeCollectionSource) {
         needsPreservedAccountCleanupBeforeServerOperation = false
         autoRestorePromptSource = nil
+        syncSetupAttemptTracker.end(.userClosed)
         dismissPresentedViewController()
         endConnectMode()
         PixelKit.fire(Pixel.Event.syncSetupEndedAbandoned,
@@ -804,6 +817,7 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
     }
 
     func controllerDidCompletePairingWithAlreadyConnectedAccount(setupRole: SyncSetupRole) {
+        syncSetupAttemptTracker.end(.alreadyPaired)
         sendSetupEndedFailedPixel(setupRole: setupRole, reason: SyncSetupPixelValue.alreadyPaired)
         Task { @MainActor in
             await handleError(.alreadyPairedWithAccount, error: nil, event: nil)
@@ -811,6 +825,7 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
     }
     
     func controllerDidError(_ error: SyncConnectionError, underlyingError: (any Error)?, setupRole: SyncSetupRole) async {
+        syncSetupAttemptTracker.end(with: error, underlyingError: underlyingError)
         switch error {
         case .unableToRecognizeCode, .unreadablePairingMessage:
             sendCodeParsingFailedPixel(setupRole: setupRole, reason: error.syncSetupFailureReason)

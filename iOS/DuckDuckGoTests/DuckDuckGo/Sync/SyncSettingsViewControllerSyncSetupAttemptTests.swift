@@ -28,6 +28,8 @@ import FeatureFlags_iOS
 @_spi(Testing) import WideEvent
 import Common
 import SyncUI_iOS
+import AVFoundation
+import SwiftUI
 
 @Suite("Sync Settings sync-setup attempts", .serialized)
 @MainActor
@@ -41,6 +43,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     private let syncCreditCardsAdapter: SyncCreditCardsAdapter
     private let wideEvent = WideEventMock()
     private var isWideEventEnabled = true
+    private let cameraAuthorization = MockSyncCameraAuthorization()
+    private var now = Date(timeIntervalSince1970: 1_000_000)
 
     init() throws {
         let model = try #require(CoreDataDatabase.loadModel(from: DDGSync.bundle, named: "SyncMetadata"))
@@ -171,18 +175,350 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(ddgSyncing.connectionControllerAttemptTracker === tracker)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the choice prompt ends as CANCELLED user_closed with setup_mode single_device", .timeLimit(.minutes(1)))
+    func closingChoicePrompt() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "single_device")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,choice_screen")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Picking Sync with another device on the choice prompt switches to multi_device", .timeLimit(.minutes(1)))
+    func choosingAnotherDeviceSwitchesMode() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+
+        await vc.viewModel.syncAnotherDeviceFromConnectingSheet()
+
+        let attempt = try startedAttempt()
+        #expect(attempt.setupMode == .multiDevice)
+        #expect(attempt.initialSetupMode == .singleDevice)
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Syncing this device only ends as SUCCESS once the recovery code screen appears", .timeLimit(.minutes(1)))
+    func syncingThisDeviceOnly() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.anotherDevicePromptAppeared()
+
+        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .success)
+        #expect(event.parameters["feature.data.ext.steps"] == "started,choice_screen,preparing_sync,account_created,recovery_code_shown")
+        #expect(event.parameters["feature.data.ext.preparing_sync_latency_ms_bucketed"] != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Failing to create the account for this device ends as FAILURE account_creation_failed and closes the choice sheet",
+          .timeLimit(.minutes(1)))
+    func syncingThisDeviceOnlyFails() async throws {
+        ddgSyncing.createAccountError = NSError(domain: "TestDomain", code: 7)
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+
+        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "account_creation_failed")
+        #expect(event.parameters["feature.data.ext.last_step"] == "preparing_sync")
+        #expect(event.parameters["feature.data.ext.error.domain"] == "TestDomain")
+        #expect(vc.viewModel.connectingSheetPhase == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Cancelling device auth ends as CANCELLED device_auth_cancelled, timed from when the prompt appeared", .timeLimit(.minutes(1)))
+    func deviceAuthCancelled() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.syncSetupDeviceAuthWillAppear()
+        now = now.addingTimeInterval(4)
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+        #expect(event.parameters["feature.data.ext.device_auth_shown"] == "true")
+        #expect(event.parameters["feature.data.ext.last_step"] == "device_auth")
+        #expect(event.parameters["feature.data.ext.last_step_latency_ms_bucketed"] == "3000")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A device without a passcode ends as CANCELLED device_auth_unavailable without showing the prompt", .timeLimit(.minutes(1)))
+    func deviceAuthUnavailable() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.canShowDeviceAuthPromptValue = false
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(.unconfigured, source: .settingsNotSynced))
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_unavailable")
+        #expect(event.parameters["feature.data.ext.device_auth_shown"] == "false")
+        #expect(event.parameters["feature.data.ext.last_step"] == "started")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Passing device auth keeps the attempt open with device_auth in steps", .timeLimit(.minutes(1)))
+    func deviceAuthSucceeds() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .settingsNotSynced))
+
+        let attempt = try startedAttempt()
+        #expect(attempt.deviceAuthShown)
+        #expect(attempt.steps == [.started, .deviceAuth])
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Scanning, showing and entering a code record code_entry and code_screen in order", .timeLimit(.minutes(1)))
+    func codeScreens() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        vc.scanQRCodeScreenShown()
+        vc.barcodeScreenShown()
+        vc.syncCodeSheetDismissed()
+        vc.codeEntryScreenShown()
+
+        #expect(try startedAttempt().steps == [.started, .codeEntry, .codeScreen, .codeEntry])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Camera permission is the state when the attempt ends",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (true, SyncSetupWideEventData.CameraPermission.granted),
+            (false, .denied)
+          ])
+    func cameraPermission(granted: Bool, expectedPermission: SyncSetupWideEventData.CameraPermission) async throws {
+        cameraAuthorization.requestAccessResult = granted
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.scanQRCodeScreenShown()
+        #expect(try startedAttempt().cameraPermission == .notDetermined)
+
+        await vc.checkCameraPermission(model: ScanOrPasteCodeViewModel(codeForDisplayOrPasting: "", qrCodeString: "", source: .connect))
+
+        #expect(try startedAttempt().cameraPermission == expectedPermission)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the scanner ends as CANCELLED user_closed", .timeLimit(.minutes(1)))
+    func closingScanner() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        let navigationController = UINavigationController(rootViewController: vc)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = navigationController
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let scanModel = ScanOrPasteCodeViewModel(codeForDisplayOrPasting: "", qrCodeString: "", source: .connect)
+        await withCheckedContinuation { continuation in
+            navigationController.present(UIHostingController(rootView: ScanQRCodeView(model: scanModel)), animated: false) {
+                continuation.resume()
+            }
+        }
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.scanQRCodeScreenShown()
+
+        vc.codeCollectionCancelled(source: .connect)
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.last_step"] == "code_entry")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Swiping the scanner away on iPad ends as CANCELLED user_closed", .timeLimit(.minutes(1)))
+    func swipingScannerAway() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        let scanner = UINavigationController(rootViewController: UIViewController())
+        scanner.modalPresentationStyle = .formSheet
+        vc.scanCodeNavigationController = scanner
+        vc.scanSetupSource = .connect
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.scanQRCodeScreenShown()
+
+        vc.presentationControllerDidDismiss(try #require(scanner.presentationController))
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.last_step"] == "code_entry")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Dismissing another sheet leaves the attempt open", .timeLimit(.minutes(1)))
+    func dismissingOtherSheet() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        let scanner = UINavigationController(rootViewController: UIViewController())
+        let otherSheet = UIViewController()
+        vc.scanCodeNavigationController = scanner
+        vc.scanSetupSource = .connect
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        vc.presentationControllerDidDismiss(try #require(otherSheet.presentationController))
+
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the recover sheet ends as CANCELLED user_closed with setup_mode recovery", .timeLimit(.minutes(1)))
+    func closingRecoverSheet() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+
+        vc.recoverSyncedDataSheetClosed()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "recovery")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A connection error ends the attempt with its classified outcome",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (SyncConnectionError.unableToRecognizeCode, WideEventStatus.cancelled, "code_rejected"),
+            (.thirdPartyAccountAlreadyUpgraded, .cancelled, "already_upgraded"),
+            (.transportFailure, .failure, "transport_failure")
+          ])
+    func connectionErrorEndsAttempt(error: SyncConnectionError, expectedStatus: WideEventStatus, expectedReason: String) async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.scanQRCodeScreenShown()
+
+        await vc.controllerDidError(error, underlyingError: nil, setupRole: .receiver(.exchange, .qrCode))
+
+        let event = try sentEvent()
+        #expect(event.status == expectedStatus)
+        #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
+        #expect(event.parameters["feature.data.ext.last_step"] == "code_entry")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Pairing with a device already in the account ends as CANCELLED already_paired", .timeLimit(.minutes(1)))
+    func alreadyPaired() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        vc.controllerDidCompletePairingWithAlreadyConnectedAccount(setupRole: .receiver(.exchange, .qrCode))
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "already_paired")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Failing to prepare the code ends as FAILURE", .timeLimit(.minutes(1)))
+    func codePreparationFails() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        let connectionController = MockSyncConnectionControlling()
+        connectionController.startConnectModeError = NSError(domain: "TestDomain", code: 3)
+        vc.connectionController = connectionController
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        vc.showSyncWithAnotherDevice()
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "unexpected_failure")
+        #expect(event.parameters["feature.data.ext.error.domain"] == "TestDomain")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The success screen ends as SUCCESS with the step it shows",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
+            (.alreadySyncing, "success_screen_shown"),
+            (.recovery, "success_screen_shown")
+          ])
+    func successScreen(destination: SyncSettingsViewModel.SuccessDestination, expectedLastStep: String) throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+
+        vc.presentSuccessScreen(destination: destination)
+
+        let event = try sentEvent()
+        #expect(event.status == .success)
+        #expect(event.parameters["feature.data.ext.last_step"] == expectedLastStep)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Switching accounts records account_switch and ends with the login outcome",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (nil, WideEventStatus.success, nil),
+            (SyncError.unexpectedStatusCode(401), .failure, "invalid_credentials")
+          ] as [(SyncError?, WideEventStatus, String?)])
+    func switchingAccounts(loginError: SyncError?, expectedStatus: WideEventStatus, expectedReason: String?) async throws {
+        ddgSyncing.account = makeAccount()
+        ddgSyncing.spyLogin = { _, _, _ in
+            if let loginError { throw loginError }
+            return []
+        }
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+
+        await vc.switchAccounts(recoveryKey: SyncCode.RecoveryKey(userId: "other-user", primaryKey: Data()))
+
+        let event = try sentEvent()
+        #expect(event.status == expectedStatus)
+        #expect(event.parameters["feature.data.ext.account_switch"] == "true")
+        #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
+    }
+
+    private func sentEvent() throws -> (status: WideEventStatus, parameters: [String: String]) {
+        #expect(wideEvent.completions.count == 1)
+        let (data, status) = try #require(wideEvent.completions.last)
+        return (status, data.pixelParameters().merging(data.errorData?.pixelParameters() ?? [:]) { _, new in new })
+    }
+
+    private func nextSentEvent() async throws -> (status: WideEventStatus, parameters: [String: String]) {
+        while wideEvent.completions.isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return try sentEvent()
+    }
+
     private func startedAttempt() throws -> SyncSetupWideEventData {
         try #require(wideEvent.started.last as? SyncSetupWideEventData)
     }
 
     private func makeTracker() -> SyncSetupAttemptTracker {
-        SyncSetupAttemptTracker(wideEvent: wideEvent, isEnabled: { [unowned self] in isWideEventEnabled })
+        SyncSetupAttemptTracker(wideEvent: wideEvent,
+                                isEnabled: { [unowned self] in isWideEventEnabled },
+                                now: { [unowned self] in now })
     }
 
     private func makeViewController(source: String?,
                                     enabledFeatureFlags: [FeatureFlag] = [],
-                                    tracker: SyncSetupAttemptTracker? = nil) -> SyncSettingsViewController {
-        SyncSettingsViewController(syncService: ddgSyncing,
+                                    tracker: SyncSetupAttemptTracker? = nil) -> SpySyncSettingsViewController {
+        SpySyncSettingsViewController(syncService: ddgSyncing,
                                    syncBookmarksAdapter: syncBookmarksAdapter,
                                    syncCredentialsAdapter: syncCredentialsAdapter,
                                    syncCreditCardsAdapter: syncCreditCardsAdapter,
@@ -191,6 +527,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
                                    featureFlagger: MockFeatureFlagger(enabledFeatureFlags: enabledFeatureFlags),
                                    syncAutoRestoreHandler: MockSyncAutoRestoreHandler(),
                                    pixelFiring: PixelKitMock(),
+                                   cameraAuthorization: cameraAuthorization,
                                    syncPromoStorage: MockKeyValueStore().keyedStoring(),
                                    syncSetupAttemptTracker: tracker ?? makeTracker())
     }
@@ -204,5 +541,32 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
                     secretKey: Data(),
                     token: "token",
                     state: .active)
+    }
+}
+
+private final class SpySyncSettingsViewController: SyncSettingsViewController {
+
+    var canShowDeviceAuthPromptValue = true
+
+    override var canShowDeviceAuthPrompt: Bool {
+        canShowDeviceAuthPromptValue
+    }
+
+    override func dismissPresentedViewController(completion: (() -> Void)? = nil) {
+        completion?()
+    }
+
+    override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
+        completion?()
+    }
+}
+
+private final class MockSyncCameraAuthorization: SyncCameraAuthorizing {
+    var authorizationStatus: AVAuthorizationStatus = .notDetermined
+    var requestAccessResult = false
+
+    func requestAccess() async -> Bool {
+        authorizationStatus = requestAccessResult ? .authorized : .denied
+        return requestAccessResult
     }
 }

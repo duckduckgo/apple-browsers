@@ -930,6 +930,40 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showRecoveryCodeEntryCallCount, 0)
     }
 
+    func testWhenRecoverSheetIsDismissedWithoutContinuingThenDelegateIsToldItClosed() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        await beginRecoverFlowAndWaitForSheet(sut)
+
+        sut.recoverSyncedDataSheetDidDismiss()
+
+        XCTAssertEqual(delegate.recoverSyncedDataSheetClosedCallCount, 1)
+    }
+
+    func testWhenRecoverSheetIsDismissedForRecoveryCodeEntryThenDelegateIsNotToldItClosed() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        await beginRecoverFlowAndWaitForSheet(sut)
+
+        await sut.continueRecoverFlow()
+        sut.recoverSyncedDataSheetDidDismiss()
+
+        XCTAssertEqual(delegate.recoverSyncedDataSheetClosedCallCount, 0)
+    }
+
+    func testWhenRecoverSheetIsShownAgainAfterRecoveryCodeEntryAndDismissedThenDelegateIsToldItClosed() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        await beginRecoverFlowAndWaitForSheet(sut)
+        await sut.continueRecoverFlow()
+        sut.recoverSyncedDataSheetDidDismiss()
+
+        await beginRecoverFlowAndWaitForSheet(sut)
+        sut.recoverSyncedDataSheetDidDismiss()
+
+        XCTAssertEqual(delegate.recoverSyncedDataSheetClosedCallCount, 1)
+    }
+
     func testWhenImprovedPairingFlowOnAndBeginPairingFlowThenAuthenticatesUpFront() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
@@ -1366,6 +1400,36 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.firedAuthenticationResultEvents.isEmpty)
     }
 
+    func testWhenSetupAuthenticationNeedsThePromptThenDelegateIsToldBeforeItAppears() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = true
+        delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate(setupSource: .settingsNotSynced)
+
+        XCTAssertEqual(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear, [0])
+    }
+
+    func testWhenSetupAuthenticationNeedsNoPromptThenDelegateIsNotToldItAppears() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate(setupSource: .settingsNotSynced)
+
+        XCTAssertTrue(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear.isEmpty)
+    }
+
+    func testWhenNonSetupAuthenticationNeedsThePromptThenDelegateIsNotToldItAppears() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = true
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate()
+
+        XCTAssertTrue(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear.isEmpty)
+    }
+
     func testWhenNonSetupAuthenticationSucceedsThenAuthenticationResultIsNotFired() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
@@ -1468,6 +1532,7 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
     var authenticateUserCallCount = 0
     var authenticationError: Error?
     var isUserAuthenticationPromptNeeded = false
+    private(set) var authenticateUserCallCountsWhenDeviceAuthWillAppear: [Int] = []
     var isPreservedAccountPromptNeededValue = false
     var startedSyncSetupAttempts: [SyncSettingsViewModel.PreservedAccountContinuation] = []
     var authenticateUserCallCountAtLastAttemptStart: Int?
@@ -1476,6 +1541,7 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
     var showAutoRestoreReadyCallCount = 0
     var showRecoveringDataAutoRestoreCallCount = 0
     var showRecoveryCodeEntryCallCount = 0
+    var recoverSyncedDataSheetClosedCallCount = 0
     var showSyncWithAnotherDeviceCallCount = 0
     var simplifiedCreateAccountAndStartSyncingCallCount = 0
     var onShowAutoRestoreReady: (() -> Void)?
@@ -1514,6 +1580,10 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
         authenticateUserCallCountAtLastAttemptStart = authenticateUserCallCount
     }
 
+    func syncSetupDeviceAuthWillAppear() {
+        authenticateUserCallCountsWhenDeviceAuthWillAppear.append(authenticateUserCallCount)
+    }
+
     func authenticateUser() async throws {
         authenticateUserCallCount += 1
         defer { onAuthenticateUserFinished?() }
@@ -1540,6 +1610,10 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
     func showRecoveryCodeEntry() {
         showRecoveryCodeEntryCallCount += 1
         onShowRecoveryCodeEntry?()
+    }
+
+    func recoverSyncedDataSheetClosed() {
+        recoverSyncedDataSheetClosedCallCount += 1
     }
     func showSyncWithAnotherDevice() {
         showSyncWithAnotherDeviceCallCount += 1

@@ -45,6 +45,7 @@ public struct DuckAiUsageWarningResolver {
     }
 
     public func resolve(snapshot: DuckAiUsageSnapshot,
+                        selectedModelId: String?,
                         isTrialEligible: Bool,
                         allowsSubscriptionUpsell: Bool = true,
                         now: Date) -> Outcome {
@@ -61,7 +62,7 @@ public struct DuckAiUsageWarningResolver {
         }
 
         // Nothing to block: sending on this model still works.
-        if modelSuggester.isSelectedModelAllowedOverLimit(in: snapshot) {
+        if snapshot.allowsOverLimit(modelId: selectedModelId) {
             return .none(reason: .selectedModelAllowedOverLimit)
         }
 

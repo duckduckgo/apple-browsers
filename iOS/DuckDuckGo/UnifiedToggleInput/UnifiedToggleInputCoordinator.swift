@@ -1497,13 +1497,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     // MARK: - Usage Warnings
 
     private func setUpFooter(subscriptionManager: any SubscriptionManager, termsOfServiceStore: DuckAiTermsOfServiceStore?) {
+        // The persisted id, not the live one: before a chat starts it is what a prompt would use.
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.persistedModelId }
         let viewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: { [weak self] in self?.models ?? [] },
-                // The persisted id, not the live one: before a chat starts it is what a prompt would use.
-                currentModelIdProvider: { [weak self] in self?.persistedModelId },
+                currentModelIdProvider: selectedModelIdProvider,
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: { subscriptionManager.isUserEligibleForFreeTrial() },
             // Re-read per refresh: an isolated fire session has no usage worth warning about, and
             // must never surface the regular session's.

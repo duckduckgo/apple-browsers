@@ -2026,6 +2026,7 @@ final class UTIFooterControllerTests: XCTestCase {
             snapshotProvider: limitsProvider,
             dismissalStore: dismissalStore,
             modelSuggester: StubCheaperModelSuggester(),
+            selectedModelId: { nil },
             isTrialEligible: { [unowned self] in isTrialEligible },
             dateProvider: { [unowned self] in now }
         )
@@ -2116,7 +2117,6 @@ private struct StubCheaperModelSuggester: DuckAiModelSuggesting {
     func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome {
         .suggestion(DuckAiModelSuggestion(modelId: "gpt-5.4-mini", modelShortName: "5.4 mini"))
     }
-    func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool { false }
 }
 
 private final class RecordingUsageWarningPixelFiring: DuckAiUsageWarningPixelFiring {

@@ -234,6 +234,7 @@ final class DuckAiUsageWarningResolverTests: XCTestCase {
         let sut = DuckAiUsageWarningResolver(dismissalStore: dismissalStore,
                                             modelSuggester: StubModelSuggester(outcome: suggestion))
         guard case .warning(let warning, _) = sut.resolve(snapshot: snapshot,
+                                                          selectedModelId: nil,
                                                           isTrialEligible: isTrialEligible,
                                                           allowsSubscriptionUpsell: allowsSubscriptionUpsell,
                                                           now: now) else { return nil }
@@ -243,6 +244,7 @@ final class DuckAiUsageWarningResolverTests: XCTestCase {
     private func reason(_ snapshot: DuckAiUsageSnapshot) -> DuckAiUsageWarningResolver.NoWarningReason? {
         let sut = DuckAiUsageWarningResolver(dismissalStore: dismissalStore)
         guard case .none(let reason) = sut.resolve(snapshot: snapshot,
+                                                   selectedModelId: nil,
                                                    isTrialEligible: false,
                                                    now: now) else { return nil }
         return reason
@@ -277,5 +279,4 @@ struct StubModelSuggester: DuckAiModelSuggesting {
     let outcome: DuckAiModelSuggestionOutcome
 
     func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome { outcome }
-    func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool { false }
 }

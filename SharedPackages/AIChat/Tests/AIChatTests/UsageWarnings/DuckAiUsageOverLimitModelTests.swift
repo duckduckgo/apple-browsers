@@ -110,7 +110,7 @@ final class DuckAiUsageOverLimitModelTests: XCTestCase {
                                              requirementsProvider: { .plainText })
         let resolver = DuckAiUsageWarningResolver(dismissalStore: InMemoryDuckAiUsageWarningDismissalStore(),
                                                   modelSuggester: suggester)
-        return resolver.resolve(snapshot: snapshot, isTrialEligible: false, now: now)
+        return resolver.resolve(snapshot: snapshot, selectedModelId: selectedModelId, isTrialEligible: false, now: now)
     }
 
     private func warning(for snapshot: DuckAiUsageSnapshot, selectedModelId: String) -> DuckAiUsageWarning? {

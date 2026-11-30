@@ -41,8 +41,10 @@ final class AssistedOptOutPageModel: ObservableObject {
     private var observations: [NSKeyValueObservation] = []
 
     // A broker URL appears before the simulated blank page is replaced. Reveal only after a web load finishes.
+    // Try again runs on a new web view that starts on that blank page, so it hides the page again.
     func observe(_ webView: WKWebView) {
         stopObserving()
+        hasLoadedPage = false
         observations = [
             webView.observe(\.url, options: [.initial, .new]) { [weak self] webView, _ in
                 let url = webView.url.flatMap { Self.isWebURL($0) ? $0 : nil }
@@ -174,6 +176,8 @@ struct AssistedOptOutStatus: View {
                 label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette))
             case .submitted:
                 label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette))
+            case .failed:
+                label(AssistedOptOutText.couldNotFinish, dot: Color(designSystemColor: .statusRed, palette: palette))
             }
         }
         .font(.system(size: 13))

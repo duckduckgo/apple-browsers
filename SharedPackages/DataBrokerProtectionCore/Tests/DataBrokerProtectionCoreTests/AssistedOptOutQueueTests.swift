@@ -166,8 +166,14 @@ struct AssistedOptOutQueueTests {
         #expect(finishedResult == .completed)
         #expect(metrics.starts == 1)
         #expect(metrics.outcomes == [ending.outcome])
-        #expect(queue.activeSessions.map(\.phase) == (ending == .submitted ? [.submitted] : []))
-        if ending == .submitted {
+        let expectedPhases: [AssistedAttemptPhase]
+        switch ending {
+        case .submitted: expectedPhases = [.submitted]
+        case .failed, .timedOut: expectedPhases = [.failed]
+        case .cancelled, .flagOff, .revoked: expectedPhases = []
+        }
+        #expect(queue.activeSessions.map(\.phase) == expectedPhases)
+        if !expectedPhases.isEmpty {
             session.requestCancel()
             #expect(queue.activeSessions.isEmpty)
         }
@@ -178,6 +184,37 @@ struct AssistedOptOutQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func failedAttemptStaysOpenAndTryAgainRunsItAgain() async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        var runs = 0
+        var ended = XCTestExpectation(description: "First run ended")
+        metrics.onEnd = { ended.fulfill() }
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
+            runs += 1
+            if runs == 1 { throw DataBrokerProtectionError.unknown("failed") }
+        }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(session.phase == .failed)
+        #expect(presenter.dismissals.isEmpty)
+
+        ended = XCTestExpectation(description: "Second run ended")
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(runs == 2)
+        #expect(metrics.outcomes == [.failed, .submitted])
+        #expect(queue.activeSessions.map(\.phase) == [.submitted])
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func submittedRecordIsListedAgainOnlyWhenItIsDue() async throws {
         let fixture = Fixture()

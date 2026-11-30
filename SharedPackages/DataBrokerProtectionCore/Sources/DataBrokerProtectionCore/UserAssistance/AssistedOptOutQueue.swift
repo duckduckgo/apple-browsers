@@ -18,6 +18,7 @@
 
 import ConcurrencyExtensions
 import Foundation
+import os.log
 
 @MainActor
 /// Shows and closes the window where the user works through an assisted opt-out.
@@ -100,7 +101,7 @@ public final class AssistedOptOutQueue {
 
     public func start(id: AssistedOptOutID) async throws {
         guard let candidates = try await availableSnapshot()?.candidates else { return }
-        if let session, session.phase != .submitted || session.id == id {
+        if let session, !session.isFinished || session.id == id {
             presenter?.present(session)
             return
         }
@@ -159,7 +160,15 @@ public final class AssistedOptOutQueue {
             self.runningTask = nil
             self.runningCancellation = nil
             session.finish(outcome: outcome)
-            if outcome != .submitted {
+            Logger.dataBrokerProtection.log("Assisted opt-out ended: \(outcome.rawValue, privacy: .public)")
+            switch outcome {
+            case .submitted:
+                break
+            case .failed, .timedOut:
+                // Keep the window open on the error, so the user can try again from there.
+                session.markFailed()
+                self.presenter?.userTurnStarted(in: session)
+            case .cancelled:
                 self.session = nil
                 self.presenter?.dismiss(session)
             }
@@ -182,6 +191,7 @@ public final class AssistedOptOutQueue {
             if submitted { session.markSubmitted() }
             return submitted ? .submitted : .failed
         } catch {
+            Logger.dataBrokerProtection.error("Assisted opt-out error: \(error.localizedDescription, privacy: .public)")
             if cancellation.isCancelled || error is CancellationError { return .cancelled }
             if case DataBrokerProtectionError.jobTimeout = error { return .timedOut }
             if case DataBrokerProtectionError.cancelled = error { return .cancelled }

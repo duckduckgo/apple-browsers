@@ -1048,6 +1048,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self?.lastAttachmentError = nil
             self?.omnibarController.removeFileAttachmentFromActiveTab(id: id)
         }
+        attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
+            self?.omnibarController.removePastedTextFromActiveTab(id: id)
+        }
         containerView.addSubview(attachmentsCarouselView)
 
         // Single subscription drives the carousel for both restore-on-tab-switch and live

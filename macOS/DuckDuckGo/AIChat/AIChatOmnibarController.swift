@@ -332,6 +332,10 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatPasteImages)
     }
 
+    var isPasteTextEnabled: Bool {
+        featureFlagger.isFeatureOn(.aiChatPasteText)
+    }
+
     /// Fires when the active draft goes away: another tab is selected, or the active tab closes.
     var activeDraftChangesPublisher: AnyPublisher<Void, Never> {
         draftSource.currentDraftStorePublisher
@@ -426,6 +430,7 @@ final class AIChatOmnibarController {
         )
 
         subscribeToDraftSource()
+        subscribeToPasteTextFlagChanges()
         subscribeToTextChangesForSuggestions()
         subscribeToToolModeChangesForDraftStore()
         setUpUsageWarnings()
@@ -1243,6 +1248,39 @@ final class AIChatOmnibarController {
         persistFileAttachmentsToActiveTab(current)
     }
 
+    /// Pasted-text attachments on the current tab, in paste order. Empty when no tab is active.
+    var activePastedTexts: [AIChatPastedText] {
+        draftStore?.aiChatPastedTexts ?? []
+    }
+
+    /// Stages a long paste as a pasted-text attachment instead of inserting it inline.
+    /// - Returns: whether the text was attached; `false` means the caller should paste it inline.
+    func attachPastedTextIfLong(_ text: String) -> Bool {
+        guard isOmnibarToolsEnabled,
+              isPasteTextEnabled,
+              AIChatPromptLimits.current.convertsToPastedText(text),
+              let draftStore else { return false }
+        draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts + [AIChatPastedText(content: text)])
+        return true
+    }
+
+    func removePastedTextFromActiveTab(id: UUID) {
+        guard let draftStore else { return }
+        draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts.filter { $0.id != id })
+    }
+
+    private func clearPastedTextsIfDisabled() {
+        guard !isPasteTextEnabled, let draftStore, !draftStore.aiChatPastedTexts.isEmpty else { return }
+        draftStore.setAIChatPastedTexts([])
+    }
+
+    private func subscribeToPasteTextFlagChanges() {
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.clearPastedTextsIfDisabled() }
+            .store(in: &cancellables)
+    }
+
     /// UUID of the tab the omnibar is currently overlaid on, or `nil` when no tab is selected.
     /// Surfaced for tab pickers (both the "Attach Page Content" menu and the `@`-mention
     /// picker) so they can pin the current tab at the top and render its row with a
@@ -1378,6 +1416,7 @@ final class AIChatOmnibarController {
                 /// Cache the incoming store now so synchronous delegate chains driven off the same emission
                 /// (e.g. AddressBarVC → MainVC → onOmnibarActivated) read it rather than the outgoing tab's.
                 self.draftStore = store
+                self.clearPastedTextsIfDisabled()
                 self.notifySelectedModelChangedIfNeeded(since: previousSelection)
                 self.subscribeToDraftStoreText(store)
 
@@ -1466,6 +1505,7 @@ final class AIChatOmnibarController {
         (canSendImages && !activeImageAttachments.isEmpty)
             || (selectedModelSupportsFileUpload && !activeFileAttachments.isEmpty)
             || !activeTabAttachments.isEmpty
+            || !activePastedTexts.isEmpty
     }
 
     /// Each picker allows one pick past its limit as a visible cue, so submitting stays held there.
@@ -1559,6 +1599,7 @@ final class AIChatOmnibarController {
         let snapshotImageAttachments: [AIChatImageAttachment] = canSendImages ? activeImageAttachments : []
         let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments
         let snapshotFileAttachments: [AIChatFileAttachment] = selectedModelSupportsFileUpload ? activeFileAttachments : []
+        let snapshotPastedTexts = activePastedTexts
         let snapshotActiveTabUUID: String? = origin?.activeTabUUID
         // Capture the *per-tab* shared text state reference itself, not just a copy of its
         // current attachments. The resize task writes the finalized image back into the same
@@ -1629,7 +1670,9 @@ final class AIChatOmnibarController {
                 trimmedText,
                 autoSubmit: true,
                 toolChoice: toolChoice,
-                attachments: AIChatPromptAttachments(images: images, files: files),
+                attachments: AIChatPromptAttachments(images: images,
+                                                     files: files,
+                                                     textPasted: snapshotPastedTexts.isEmpty ? nil : snapshotPastedTexts.map(\.payload)),
                 modelId: modelId,
                 pageContext: pageContextPayload,
                 mode: mode,
@@ -1652,11 +1695,12 @@ final class AIChatOmnibarController {
             self.activeToolMode = nil
             // Cancel any in-flight image-resize tasks; the container VC owns those.
             onAttachmentsClearRequested?()
-            // All three attachment kinds live on shared state — clear each so the
+            // All attachment kinds live on shared state — clear each so the
             // `$aiChatPanelAttachments` publisher drives the carousel back to empty.
             self.persistAttachmentsToActiveTab([])
             self.persistTabAttachmentsToActiveTab([])
             self.persistFileAttachmentsToActiveTab([])
+            self.draftStore?.setAIChatPastedTexts([])
             self.clearModelPick(in: snapshotDraftStore)
             delegate?.aiChatOmnibarControllerDidSubmit(self)
         }

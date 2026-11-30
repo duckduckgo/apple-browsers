@@ -1,0 +1,6 @@
+{
+  "models": {
+    "arena": { "runners": ["claude:fable@high", "claude:opus@high"] },
+    "interrogate": { "reviewers": ["claude:fable@high", "claude:opus@high"] }
+  }
+}

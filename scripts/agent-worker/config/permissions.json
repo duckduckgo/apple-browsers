@@ -1,0 +1,190 @@
+{
+  "_about": "The Claude Code allow and deny rules for the agent. run_agent.sh fills in the $NAME placeholders (see permissions.py) and passes each list to claude with --allowedTools and --disallowedTools. A deny rule wins over an allow rule. Each entry's why says what its rules are for.",
+  "allow": [
+    {
+      "why": "File tools in the checkout, xc and read-only git, so the agent can check its change and fix it as it goes",
+      "rules": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit(./**)",
+        "Write(./**)",
+        "Bash(xc:*)",
+        "Bash(git log:*)",
+        "Bash(git show:*)",
+        "Bash(git blame:*)",
+        "Bash(git diff:*)",
+        "Bash(git status:*)",
+        "Bash(git grep:*)",
+        "Bash(git ls-files:*)"
+      ]
+    },
+    {
+      "why": "git -C on the checkout, which auto uses to read history. The path is exact, since a wildcard would also match options such as -c before the subcommand",
+      "rules": [
+        "Bash(git -C $CHECKOUT show:*)"
+      ]
+    },
+    {
+      "why": "auto's subagents, and its worktrees, scratch and evidence dirs. These are outside the checkout, so run_agent.sh also passes them with --add-dir",
+      "rules": [
+        "Agent",
+        "TodoWrite",
+        "Edit(/$WORKTREES/**)",
+        "Write(/$WORKTREES/**)",
+        "Edit(/$SCRATCH/**)",
+        "Write(/$SCRATCH/**)",
+        "Edit(~/.auto/**)",
+        "Write(~/.auto/**)",
+        "Bash(git worktree add $WORKTREES/:*)",
+        "Bash(git worktree list:*)",
+        "Bash(git worktree remove:*)"
+      ]
+    },
+    {
+      "why": "git branches, commits and pushes",
+      "rules": [
+        "Bash(git add:*)",
+        "Bash(git commit:*)",
+        "Bash(git cherry-pick:*)",
+        "Bash(git rev-parse:*)",
+        "Bash(git merge-base:*)",
+        "Bash(git switch:*)",
+        "Bash(git checkout:*)",
+        "Bash(git branch:*)",
+        "Bash(git rebase:*)",
+        "Bash(git merge:*)",
+        "Bash(git reset:*)",
+        "Bash(git restore:*)",
+        "Bash(git stash:*)",
+        "Bash(git rm:*)",
+        "Bash(git mv:*)",
+        "Bash(git fetch:*)",
+        "Bash(git pull:*)",
+        "Bash(git push:*)",
+        "Bash(git rev-list:*)",
+        "Bash(git for-each-ref:*)",
+        "Bash(git show-ref:*)",
+        "Bash(git ls-remote:*)"
+      ]
+    },
+    {
+      "why": "gh for the agent's own PRs and their CI",
+      "rules": [
+        "Bash(gh pr view:*)",
+        "Bash(gh pr list:*)",
+        "Bash(gh pr diff:*)",
+        "Bash(gh pr checks:*)",
+        "Bash(gh pr create:*)",
+        "Bash(gh pr edit:*)",
+        "Bash(gh pr ready:*)",
+        "Bash(gh run view:*)",
+        "Bash(gh run list:*)",
+        "Bash(gh run rerun:*)",
+        "Bash(gh api:*)"
+      ]
+    },
+    {
+      "why": "auto's PR, babysit and evidence scripts",
+      "rules": [
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/resolve-models.ts:*)",
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/check-pr-body.ts:*)",
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/publish-pr.ts:*)",
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/watch-pr.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/log.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/snapshot.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/new-evidence.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/evidence-url.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/resolve-decision-log.ts:*)",
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/upload-evidence.ts:*)"
+      ]
+    },
+    {
+      "why": "verify-ios, for checking iOS behavior in the simulator",
+      "rules": [
+        "Bash(.claude/skills/verify-ios/bin/verify-ios:*)"
+      ]
+    }
+  ],
+  "deny": [
+    {
+      "why": "No web access, and no reading credentials",
+      "rules": [
+        "WebFetch",
+        "WebSearch",
+        "Read(/$IDENTITY_DIR/**)",
+        "Read(~/.azure/**)",
+        "Read(//proc/**)",
+        "Read(/$GH_TOKEN_DIR/**)",
+        "Read(/$AZURE_TOKEN_DIR/**)"
+      ]
+    },
+    {
+      "why": "The checkout's .claude and .git hold scripts the agent runs, so it can't change them",
+      "rules": [
+        "Edit(./.claude/**)",
+        "Write(./.claude/**)",
+        "Edit(./.git/**)",
+        "Write(./.git/**)"
+      ]
+    },
+    {
+      "why": "auto's model config is written by run_agent.sh from config/auto.json, so the agent can't switch to another model",
+      "rules": [
+        "Edit(~/.auto/config.json)",
+        "Write(~/.auto/config.json)"
+      ]
+    },
+    {
+      "why": "No other model CLIs, and no git config or remote changes",
+      "rules": [
+        "Bash(claude:*)",
+        "Bash(codex:*)",
+        "Bash(git config:*)",
+        "Bash(git remote:*)"
+      ]
+    },
+    {
+      "why": "No merging, approving, closing, workflows, secrets or other gh admin",
+      "rules": [
+        "Bash(gh pr merge:*)",
+        "Bash(gh pr close:*)",
+        "Bash(gh pr review:*)",
+        "Bash(gh pr comment:*)",
+        "Bash(gh auth:*)",
+        "Bash(gh secret:*)",
+        "Bash(gh variable:*)",
+        "Bash(gh workflow:*)",
+        "Bash(gh release:*)",
+        "Bash(gh repo:*)",
+        "Bash(gh gist:*)",
+        "Bash(gh issue:*)",
+        "Bash(gh ssh-key:*)",
+        "Bash(gh gpg-key:*)",
+        "Bash(gh extension:*)",
+        "Bash(gh codespace:*)",
+        "Bash(gh cache:*)",
+        "Bash(gh ruleset:*)",
+        "Bash(gh org:*)"
+      ]
+    },
+    {
+      "why": "No auto script that needs Codex or dub, signs in interactively, or changes setup",
+      "rules": [
+        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/upload-evidence.ts --login:*)",
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/merge-strategy.ts:*)",
+        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/pstack-runner.ts:*)",
+        "Bash(node $AUTO_DIR/skills/reflect/scripts/issue.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-config.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-deps.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-evidence.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-labels.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-run.ts:*)",
+        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/verify-models.ts:*)",
+        "Bash(node $AUTO_DIR/skills/statechart/scripts/statechart.ts:*)",
+        "Bash(node $AUTO_DIR/skills/statechart/scripts/supervisor.ts:*)",
+        "Bash(node $AUTO_DIR/skills/statechart/scripts/worker.ts:*)"
+      ]
+    }
+  ]
+}

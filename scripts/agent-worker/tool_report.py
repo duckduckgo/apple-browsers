@@ -19,7 +19,7 @@ import re
 import shlex
 import sys
 
-WORKFLOW = "`scripts/agent-worker/run_agent.sh` (`allow` or `deny`) on the agent-worker branch"
+WORKFLOW = "`scripts/agent-worker/config/permissions.json` (`allow` or `deny`) on the agent-worker branch"
 CUT = 400
 
 # Why a rule is denied on purpose, by the start of the rule

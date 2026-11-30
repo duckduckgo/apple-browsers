@@ -97,6 +97,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     @MainActor func openAIChatSettings(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable?
+    @MainActor func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable?
     func closeAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativePrompt(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func openAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
@@ -238,6 +239,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     /// The attacher for the tab whose web view sent the message, or nil when that tab isn't its window's selected one.
     private let linkContextAttacherProvider: @MainActor (WKWebView) -> AIChatLinkContextAttaching?
+    private var screenshotProvider: AIChatScreenshotProviding?
 
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
@@ -297,11 +299,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         bonusMessageLog: AIChatBonusMessageLogging? = nil,
         isSparkleBuild: Bool = StandardApplicationBuildType().isSparkleBuild,
         aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
-        linkContextAttacherProvider: @escaping @MainActor (WKWebView) -> AIChatLinkContextAttaching? = AIChatUserScriptHandler.selectedTabLinkContextAttacher
+        linkContextAttacherProvider: @escaping @MainActor (WKWebView) -> AIChatLinkContextAttaching? = AIChatUserScriptHandler.selectedTabLinkContextAttacher,
+        screenshotProvider: AIChatScreenshotProviding? = nil
     ) {
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.linkContextAttacherProvider = linkContextAttacherProvider
         self.storage = storage
+        self.screenshotProvider = screenshotProvider
         self.localModelService = localModelService
         self.termsOfServiceStore = termsOfServiceStore
         self.bonusHandler = bonusHandler
@@ -374,6 +378,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         var config = messageHandling.getNativeConfigValues(isFireWindow: isFireWindow)
         config.localModel = localModelService?.config()
         config.supportsAskAboutPage = canAskAboutPage(from: message)
+        config.screenshotModes = resolvedScreenshotProvider().screenshotModes
         return config
     }
 
@@ -417,6 +422,26 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     @MainActor
     public func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable? {
         AttachmentPrivacyShouldDisplayResponse(show: attachmentPrivacyDisclosureProvider?().claim() ?? false)
+    }
+
+    // MARK: - Screenshot
+
+    @MainActor
+    public func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable? {
+        guard let request: AIChatCaptureScreenshotRequest = DecodableHelper.decode(from: params) else {
+            return AIChatCaptureScreenshotResponse.cancelled
+        }
+        return await resolvedScreenshotProvider().captureScreenshot(mode: request.mode,
+                                                                    requestingWebView: message.messageWebView,
+                                                                    source: isSidebarProvider?() == true ? .sidebar : .duckai)
+    }
+
+    @MainActor
+    private func resolvedScreenshotProvider() -> AIChatScreenshotProviding {
+        if let screenshotProvider { return screenshotProvider }
+        let provider = AIChatScreenshotProvider(featureFlagger: featureFlagger)
+        screenshotProvider = provider
+        return provider
     }
 
     // MARK: - Homepage chat suggestions

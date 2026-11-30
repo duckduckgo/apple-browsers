@@ -220,7 +220,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSyncSetupPromoManager(_ content: SyncPromoContent, contentCount: @escaping () -> Int) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: contentCount,
@@ -306,7 +305,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var duckAiLauncherPromo = DuckAiLauncherPromo(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
 
     @MainActor
-    private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager)
+    private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager,
+                                                                            translateOffers: aiChatBrowserToolsService.permissionPrompts)
 
     @MainActor
     private(set) lazy var aiChatScreenshotCaptureService = AIChatScreenshotCaptureService()

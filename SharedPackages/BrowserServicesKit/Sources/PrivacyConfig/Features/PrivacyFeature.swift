@@ -520,6 +520,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case ntpScreenshot
 
+    /// Enables "Add Screenshot" in the Duck.ai web app (`screenshotModes` and `captureScreenshot`).
+    case duckAiScreenshot
+
     /// Enables pasting images and copied image or PDF files into the Duck.ai omnibar prompt (address bar and prompt bar).
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case pasteImages
@@ -1087,12 +1090,6 @@ public enum DuckAiChatHistorySubfeature: String, PrivacySubfeature {
 
 public enum PromoQueueSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .promoQueue }
-
-    /// Kill switch for the "Sync your bookmarks" promo.
-    case syncSetupBookmarksPromo
-
-    /// Kill switch for the "Sync your autofill data" promo.
-    case syncSetupAutofillPromo
 
     /// Kill switch for the default browser win-back modal.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true

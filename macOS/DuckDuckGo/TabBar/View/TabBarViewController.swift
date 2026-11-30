@@ -217,6 +217,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var browserToolPermissionButtonWidth: NSLayoutConstraint?
     private var browserToolPermissionAction: ((NSView) -> Void)?
     private var browserToolPermissionIcon: NSImage?
+    private var browserToolPermissionHoverIcon: NSImage?
+    private var isBrowserToolPermissionButtonFilled = false
     private var browserToolPermissionHover: AnyCancellable?
     private var isShowingBrowserToolUse = false
     private var browserToolPermissionsPanel: NSPopover?
@@ -953,9 +955,23 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         cancelBrowserToolUseSlideOut()
         isShowingBrowserToolUse = false
         browserToolPermissionAction = action
-        revealBrowserToolButton(icon: icon, title: title) { [weak self] button in
+        revealBrowserToolButton(icon: icon, hoverIcon: browserToolPermissionCloseIcon, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: true)
             shown(button)
+        }
+    }
+
+    /// A button that runs `action` on click, with no popover; unfilled, since nothing waits on the user.
+    func showBrowserToolShortcut(icon: NSImage, title: String, action: @escaping () -> Void, shown: @escaping () -> Void) {
+        dismissBrowserToolPermissionsPanel()
+        cancelBrowserToolUseSlideOut()
+        isShowingBrowserToolUse = false
+        browserToolPermissionAction = { _ in action() }
+        revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
+            self?.styleBrowserToolPermissionButton(button, filled: false)
+            // A minimized or covered window never showed the icon.
+            guard button.window?.occlusionState.contains(.visible) == true else { return }
+            shown()
         }
     }
 
@@ -964,7 +980,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         cancelBrowserToolUseSlideOut()
         isShowingBrowserToolUse = true
         browserToolPermissionAction = nil
-        revealBrowserToolButton(icon: icon, title: title) { [weak self] button in
+        revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: false)
         }
     }
@@ -1020,12 +1036,13 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         })
     }
 
-    private func revealBrowserToolButton(icon: NSImage, title: String, revealed: @escaping (MouseOverButton) -> Void) {
+    private func revealBrowserToolButton(icon: NSImage, hoverIcon: NSImage?, title: String, revealed: @escaping (MouseOverButton) -> Void) {
         applyDuckAIChromeButtonVisibility()
         let button = browserToolPermissionButton ?? makeBrowserToolPermissionButton()
         icon.isTemplate = true
         browserToolPermissionIcon = icon
-        button.image = button.isMouseOver && browserToolPermissionAction != nil ? browserToolPermissionCloseIcon : icon
+        browserToolPermissionHoverIcon = hoverIcon
+        button.image = button.isMouseOver ? hoverIcon ?? icon : icon
         button.toolTip = title
         button.setAccessibilityTitle(title)
         guard button.isHidden || button.alphaValue == 0 || browserToolPermissionButtonWidth?.constant == 0 else {
@@ -1089,7 +1106,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         browserToolPermissionsPanelClose = NotificationCenter.default.publisher(for: NSPopover.didCloseNotification, object: popover)
             .sink { [weak self] _ in self?.hideBrowserToolPermissionButton() }
         browserToolPermissionAction = { [weak self] _ in self?.hideBrowserToolPermissionButton() }
-        revealBrowserToolButton(icon: DesignSystemImages.Glyphs.Size16.options, title: UserText.browserToolPanelClose) { [weak self, weak popover] button in
+        revealBrowserToolButton(icon: DesignSystemImages.Glyphs.Size16.options, hoverIcon: browserToolPermissionCloseIcon,
+                                title: UserText.browserToolPanelClose) { [weak self, weak popover] button in
             guard let self, let popover, popover === browserToolPermissionsPanel, !popover.isShown else { return }
             styleBrowserToolPermissionButton(button, filled: true)
             popover.show(positionedBelow: button.bounds.insetFromLineOfDeath(flipped: button.isFlipped), in: button)
@@ -1144,7 +1162,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         browserToolPermissionHover = button.publisher(for: \.isMouseOver)
             .sink { [weak self, weak button] isMouseOver in
                 guard let self, let button else { return }
-                button.image = isMouseOver && browserToolPermissionAction != nil ? browserToolPermissionCloseIcon : browserToolPermissionIcon
+                button.image = isMouseOver ? browserToolPermissionHoverIcon ?? browserToolPermissionIcon : browserToolPermissionIcon
             }
 
         browserToolPermissionButton = button
@@ -1153,6 +1171,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private func styleBrowserToolPermissionButton(_ button: MouseOverButton, filled: Bool) {
+        isBrowserToolPermissionButtonFilled = filled
         let palette = theme.palette
         button.setCornerRadius(theme.toolbarButtonsCornerRadius - 2)
         guard let layer = button.layer else { return }
@@ -2559,6 +2578,9 @@ extension TabBarViewController: ThemeUpdateListening {
         addTabButton.normalTintColor = colorsProvider.iconsColor
         addTabButton.mouseOverColor = colorsProvider.buttonMouseOverColor
         updateDuckAIChromeSegmentedControlAppearance()
+        if let button = browserToolPermissionButton, !button.isHidden {
+            styleBrowserToolPermissionButton(button, filled: isBrowserToolPermissionButtonFilled)
+        }
     }
 }
 

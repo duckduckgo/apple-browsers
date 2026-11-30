@@ -218,6 +218,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var browserToolPermissionAction: ((NSView) -> Void)?
     private var browserToolPermissionIcon: NSImage?
     private var browserToolPermissionHoverIcon: NSImage?
+    private var isBrowserToolPermissionButtonFilled = false
     private var browserToolPermissionHover: AnyCancellable?
     private var isShowingBrowserToolUse = false
     private var browserToolPermissionsPanel: NSPopover?
@@ -1167,6 +1168,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private func styleBrowserToolPermissionButton(_ button: MouseOverButton, filled: Bool) {
+        isBrowserToolPermissionButtonFilled = filled
         let palette = theme.palette
         button.setCornerRadius(theme.toolbarButtonsCornerRadius - 2)
         guard let layer = button.layer else { return }
@@ -2573,6 +2575,9 @@ extension TabBarViewController: ThemeUpdateListening {
         addTabButton.normalTintColor = colorsProvider.iconsColor
         addTabButton.mouseOverColor = colorsProvider.buttonMouseOverColor
         updateDuckAIChromeSegmentedControlAppearance()
+        if let button = browserToolPermissionButton, !button.isHidden {
+            styleBrowserToolPermissionButton(button, filled: isBrowserToolPermissionButtonFilled)
+        }
     }
 }
 

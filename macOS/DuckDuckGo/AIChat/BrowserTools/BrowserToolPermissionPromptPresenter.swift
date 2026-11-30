@@ -42,7 +42,7 @@ final class BrowserToolPermissionPromptPresenter {
             /// After a tab's first offer, its later pages get only the icon, which translates on click (R2, R3).
             case translateIcon(languageCode: String)
 
-            var isTranslateOffer: Bool {
+            var isTranslatePopover: Bool {
                 if case .translateOffer = self { return true }
                 return false
             }
@@ -104,8 +104,8 @@ final class BrowserToolPermissionPromptPresenter {
     private var requests: [Request] = []
     private var shown: [ObjectIdentifier: Shown] = [:]
     private var uses: [String: Use] = [:]
-    private var selectionChanges: [ObjectIdentifier: AnyCancellable] = [:]
-    /// Tabs that showed an offer; their later pages get the icon instead (R2).
+    private var collectionChanges: [ObjectIdentifier: AnyCancellable] = [:]
+    /// Tabs whose offer opened or was answered; their later pages get the icon instead (R2).
     private var translateOfferedTabIDs: Set<TabIdentifier> = []
     /// Tabs whose current page lost its offer to another prompt; the next page may offer again.
     private var translateOfferSuppressedTabIDs: Set<TabIdentifier> = []
@@ -135,7 +135,7 @@ final class BrowserToolPermissionPromptPresenter {
         suppressTranslateOffers(in: collection, alsoOn: ownerTabID, by: .browserTool)
         requests.append(Request(id: prompt.requestID, ownerTabID: ownerTabID, collection: collection,
                                 kind: .toolPrompt(.init(prompt: prompt, prompter: prompter, selection: BrowserToolAccessSelection()))))
-        observeSelection(of: collection)
+        observeChanges(of: collection)
         if collection.selectedTabViewModel?.tab.uuid != ownerTabID,
            let index = collection.indexInAllTabs(where: { $0.uuid == ownerTabID }) {
             collection.select(at: index)
@@ -201,10 +201,10 @@ final class BrowserToolPermissionPromptPresenter {
                 ? .translateIcon(languageCode: languageCode)
                 : .translateOffer(languageCode: languageCode, choice: TranslateOfferChoice())
             if let suppressor = promptHoldingDuckAIButton(of: collection, for: tabID) {
-                suppressTranslateOffer(on: tabID, by: suppressor, firesPixel: kind.isTranslateOffer)
+                suppressTranslateOffer(on: tabID, by: suppressor, firesPixel: kind.isTranslatePopover)
             } else {
                 requests.append(Request(id: UUID().uuidString, ownerTabID: tabID, collection: collection, kind: kind))
-                observeSelection(of: collection)
+                observeChanges(of: collection)
             }
         }
         refresh()
@@ -243,7 +243,7 @@ final class BrowserToolPermissionPromptPresenter {
         let isSuppressed: (Request) -> Bool = { $0.translateOfferLanguageCode != nil && ($0.id == shownID || $0.ownerTabID == tabID) }
         let suppressed = requests.filter(isSuppressed)
         requests.removeAll(where: isSuppressed)
-        suppressed.forEach { suppressTranslateOffer(on: $0.ownerTabID, by: suppressor, firesPixel: $0.kind.isTranslateOffer) }
+        suppressed.forEach { suppressTranslateOffer(on: $0.ownerTabID, by: suppressor, firesPixel: $0.kind.isTranslatePopover) }
     }
 
     private func suppressTranslateOffer(on tabID: TabIdentifier, by suppressor: TranslateOfferSuppressor, firesPixel: Bool) {
@@ -334,7 +334,7 @@ final class BrowserToolPermissionPromptPresenter {
             guard let request = oldestRequest(selectedIn: collection) else { continue }
             show(request, in: collection, key: key)
         }
-        selectionChanges = selectionChanges.filter { collections[$0.key] != nil }
+        collectionChanges = collectionChanges.filter { collections[$0.key] != nil }
     }
 
     private func oldestRequest(selectedIn collection: TabCollectionViewModel) -> Request? {
@@ -396,12 +396,10 @@ final class BrowserToolPermissionPromptPresenter {
             dismiss = { [weak self] in self?.answerTranslateOffer(for: tabID, .escape) }
             close = { [weak self] in self?.answerTranslateOffer(for: tabID, .close) }
             primary = { [weak self] in self?.answerTranslateOffer(for: tabID, .translate) }
-            // Before its popover opens: an answer or a navigation during the reveal still ends the tab's first offer.
-            translateOfferedTabIDs.insert(tabID)
         case .translateIcon(let languageCode):
             shown[key] = Shown(requestID: request.id, popover: nil, tabBar: tabBar, keyMonitor: nil)
             translatePages.recordOffered(languageCode: languageCode)
-            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translate, title: UserText.translateOfferTitle) { [weak self] in
+            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translate, title: UserText.aiChatTranslate) { [weak self] in
                 self?.translateWithIcon(for: tabID)
             }
             return
@@ -422,6 +420,7 @@ final class BrowserToolPermissionPromptPresenter {
             guard popover.isShown else { return }
             // Only an offer the user could see counts, and the reveal can be cut short by a tab switch.
             if let languageCode = request.translateOfferLanguageCode {
+                self?.translateOfferedTabIDs.insert(tabID)
                 self?.translatePages.recordOffered(languageCode: languageCode)
                 if self?.shownTranslateOfferIDs.insert(requestID).inserted == true {
                     self?.pixelFiring?.fire(TranslateOfferPixel.shown, frequency: .dailyAndCount)
@@ -455,13 +454,23 @@ final class BrowserToolPermissionPromptPresenter {
         }
     }
 
-    private func observeSelection(of collection: TabCollectionViewModel) {
+    private func observeChanges(of collection: TabCollectionViewModel) {
         let key = ObjectIdentifier(collection)
-        guard selectionChanges[key] == nil else { return }
-        selectionChanges[key] = collection.$selectedTabViewModel
-            .dropFirst()
-            .sink { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
+        guard collectionChanges[key] == nil else { return }
+        let selection = collection.$selectedTabViewModel.dropFirst().map { _ in TabIdentifier?.none }
+        // Docking a floating chat opens the sidebar on the same session, which nothing else reports.
+        let sidebarShown = (windowController(for: collection)?.mainViewController.aiChatCoordinator.sidebarPresenceDidChangePublisher
+                            ?? Empty().eraseToAnyPublisher())
+            .filter(\.isShown)
+            .map { Optional($0.tabID) }
+        collectionChanges[key] = selection.merge(with: sidebarShown)
+            .sink { [weak self] sidebarTabID in
+                Task { @MainActor in
+                    if let sidebarTabID {
+                        self?.requests.removeAll { $0.ownerTabID == sidebarTabID && $0.translateOfferLanguageCode != nil }
+                    }
+                    self?.refresh()
+                }
             }
     }
 

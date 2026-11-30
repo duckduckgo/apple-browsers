@@ -354,24 +354,22 @@ struct TranslateOfferPriorityTests {
         presenter.translateOfferLanguageCode(for: tab.uuid) != nil && presenter.translateOfferChoice(for: tab.uuid) == nil
     }
 
-    /// Shows the selected first tab's offer, then leaves it unanswered by loading another page.
+    /// Answers the first tab's offer, then loads another page.
     private func offerAndNavigateAway() {
         presenter.offerTranslation(languageCode: "es", tabID: tab(0).uuid)
+        presenter.answerTranslateOffer(for: tab(0).uuid, .close)
         presenter.offerTranslation(languageCode: nil, tabID: tab(0).uuid)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An offer left unanswered by navigating away turns the tab's later pages into the icon; a tab whose offer never showed keeps the popover",
+    @Test("An offer whose popover never opened, here in a hidden window, keeps the popover for the tab's next page",
           .timeLimit(.minutes(1)))
-    func unansweredOffer() {
-        offerAndNavigateAway()
+    func offerNeverOpened() {
+        presenter.offerTranslation(languageCode: "es", tabID: tab(0).uuid)
+        presenter.offerTranslation(languageCode: nil, tabID: tab(0).uuid)
         presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
-        #expect(offersIconOnly(tab(0)))
 
-        presenter.offerTranslation(languageCode: "es", tabID: tab(1).uuid)
-        presenter.offerTranslation(languageCode: nil, tabID: tab(1).uuid)
-        presenter.offerTranslation(languageCode: "fr", tabID: tab(1).uuid)
-        #expect(presenter.translateOfferChoice(for: tab(1).uuid) != nil)
+        #expect(presenter.translateOfferChoice(for: tab(0).uuid) != nil)
     }
 
     @available(iOS 16, macOS 13, *)

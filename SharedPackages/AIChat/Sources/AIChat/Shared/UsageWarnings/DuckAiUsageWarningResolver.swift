@@ -27,6 +27,7 @@ public struct DuckAiUsageWarningResolver {
         case noNotice
         case dismissedUntilReset
         case actedOnThisSnapshot
+        case selectedModelAllowedOverLimit
     }
 
     public enum Outcome {
@@ -57,6 +58,11 @@ public struct DuckAiUsageWarningResolver {
         // as the button having done nothing.
         if let acted = dismissalStore.actedSnapshot(), acted.applies(to: notice, signature: snapshot.signature) {
             return .none(reason: .actedOnThisSnapshot)
+        }
+
+        // Nothing to block: sending on this model still works.
+        if modelSuggester.isSelectedModelAllowedOverLimit(in: snapshot) {
+            return .none(reason: .selectedModelAllowedOverLimit)
         }
 
         let suggestion = snapshot.cta.map(modelSuggester.resolve) ?? .none(reason: .notApplicable)

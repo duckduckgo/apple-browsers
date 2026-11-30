@@ -277,4 +277,5 @@ struct StubModelSuggester: DuckAiModelSuggesting {
     let outcome: DuckAiModelSuggestionOutcome
 
     func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome { outcome }
+    func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool { false }
 }

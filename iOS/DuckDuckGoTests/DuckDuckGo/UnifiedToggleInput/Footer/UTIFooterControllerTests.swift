@@ -2116,6 +2116,7 @@ private struct StubCheaperModelSuggester: DuckAiModelSuggesting {
     func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome {
         .suggestion(DuckAiModelSuggestion(modelId: "gpt-5.4-mini", modelShortName: "5.4 mini"))
     }
+    func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool { false }
 }
 
 private final class RecordingUsageWarningPixelFiring: DuckAiUsageWarningPixelFiring {

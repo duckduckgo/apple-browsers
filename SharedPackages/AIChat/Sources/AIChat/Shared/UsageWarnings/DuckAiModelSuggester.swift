@@ -73,11 +73,14 @@ public enum DuckAiModelSuggestionOutcome: Equatable {
 public protocol DuckAiModelSuggesting {
     /// Resolves the model a switch CTA should offer, or why it can't offer one.
     func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome
+    /// Whether the model this picker is on can still be used over the limit `snapshot` reports.
+    func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool
 }
 
 public struct NullDuckAiModelSuggester: DuckAiModelSuggesting {
     public init() {}
     public func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome { .none(reason: .notApplicable) }
+    public func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool { false }
 }
 
 /// No ladder of its own: an earlier name-matched one stepped `gpt-5.4` down to `gpt-5.4-mini`, which
@@ -94,6 +97,10 @@ public struct DuckAiModelSuggester: DuckAiModelSuggesting {
         self.modelsProvider = modelsProvider
         self.currentModelIdProvider = currentModelIdProvider
         self.requirementsProvider = requirementsProvider
+    }
+
+    public func isSelectedModelAllowedOverLimit(in snapshot: DuckAiUsageSnapshot) -> Bool {
+        snapshot.allowsOverLimit(modelId: currentModelIdProvider())
     }
 
     public func resolve(_ cta: DuckAiUsageCta) -> DuckAiModelSuggestionOutcome {

@@ -117,6 +117,7 @@ struct DeviceDetailsView: View {
         .buttonStyle(DismissActionButtonStyle(textColor: Color(designSystemColor: .destructivePrimary),
                                               stateColors: .themedDismissButton))
         .disabled(isSaving)
+        .accessibilityIdentifier("SyncSettings.deviceDetails.destructiveButton")
     }
 
     private var dismissButton: some View {

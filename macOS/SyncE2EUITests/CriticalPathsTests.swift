@@ -28,6 +28,7 @@ final class CriticalPathsTests: XCTestCase {
         static let syncThisDeviceToggle = "SyncSettings.syncThisDeviceToggle"
         static let currentDeviceRow = "SyncSettings.deviceRow.current"
         static let mobileDeviceRow = "SyncSettings.deviceRow.mobile"
+        static let deviceDetailsDestructiveButton = "SyncSettings.deviceDetails.destructiveButton"
         static let successCopyCodeButton = "SyncSuccessCopyCodeButton"
         static let successDoneButton = "SyncSuccessDoneButton"
         static let turnOffSyncDeleteServerDataButton = "SyncSettings.turnOffSync.deleteServerDataButton"
@@ -46,7 +47,7 @@ final class CriticalPathsTests: XCTestCase {
         static let paste = "Paste"
         static let deviceDetails = "Details..."
         static let turnOffSync = "Turn Off Sync & Backup"
-        static let removeDevice = "Remove Device"
+        static let legacyDeviceDetailsRemoveButton = "Remove Device"
         static let remove = "Remove"
         static let deleteServerDataConfirmation = "You can’t undo this action."
         static let shareFavorites = "Share Favorites Across Devices"
@@ -306,7 +307,12 @@ final class CriticalPathsTests: XCTestCase {
         let sheetsQuery = settingsWindow.sheets
 
         openCurrentDeviceDetails()
-        sheetsQuery.buttons[Titles.removeDevice].assertExists().click()
+        // The Old Versions scheme can run against builds without the accessibility identifier.
+        let deviceDetailsAction = sheetsQuery.buttons.matching(
+            NSPredicate(format: "identifier == %@ OR label == %@",
+                        Identifiers.deviceDetailsDestructiveButton, Titles.legacyDeviceDetailsRemoveButton)
+        ).firstMatch
+        deviceDetailsAction.assertExists().click()
         sheetsQuery.buttons[Titles.remove].assertExists().click()
     }
 
@@ -337,8 +343,6 @@ final class CriticalPathsTests: XCTestCase {
                 .withOffset(CGVector(dx: -45.0, dy: 0.0))
                 .click()
         }
-
-        settingsWindow.sheets.buttons[Titles.removeDevice].assertExists()
     }
 
     private func assertSyncIsEnabled() {

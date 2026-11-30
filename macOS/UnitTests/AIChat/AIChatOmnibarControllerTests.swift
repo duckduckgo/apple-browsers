@@ -74,8 +74,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
             preferences: mockPreferences,
             modelsService: mockModelsService,
             subscriptionManager: mockSubscriptionManager,
-            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter,
-            windowControllersManager: WindowControllersManagerMock(tabCollectionViewModels: [tabCollectionViewModel])
+            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter
         )
         controller.delegate = mockDelegate
     }
@@ -1256,6 +1255,22 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(query?.attachments.textPasted?.map(\.content), [paste])
     }
 
+    func testWhenAPasteIsStagedAndTheTextIsAURL_ThenItIsSentToDuckAIInsteadOfNavigating() async {
+        enablePasteText()
+        let paste = String(repeating: "a", count: 4_000)
+        _ = controller.attachPastedTextIfLong(paste)
+        controller.updateText("example.com")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertFalse(mockDelegate.didRequestNavigationToURLCalled)
+        XCTAssertTrue(mockTabOpener.openAIChatTabCalled)
+        let query = submittedQuery()
+        XCTAssertEqual(query?.prompt, "example.com")
+        XCTAssertEqual(query?.attachments.textPasted?.map(\.content), [paste])
+    }
+
     func testWhenSwitchingTabsAndBack_ThenPastedTextStaysOnItsTab() {
         enablePasteText()
         let paste = String(repeating: "a", count: 4_000)
@@ -1292,25 +1307,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         tabCollectionViewModel.appendNewTab()
 
         featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
-        tabCollectionViewModel.select(at: .unpinned(0))
-
-        XCTAssertEqual(firstTabState?.aiChatPastedTexts, [])
-        XCTAssertEqual(controller.activePastedTexts, [])
-    }
-
-    func testWhenPasteTextFlagTurnsOffAndOnBeforeReturningToATab_ThenItsPastedTextsStayCleared() async {
-        enablePasteText()
-        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
-        let firstTabState = activeSharedState
-        tabCollectionViewModel.appendNewTab()
-
-        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
-        featureFlagger.triggerUpdate()
-        // The flag update is delivered on the main queue, so a block queued after it runs once it was handled.
-        let delivered = expectation(description: "Flag update delivered")
-        DispatchQueue.main.async { delivered.fulfill() }
-        await fulfillment(of: [delivered], timeout: 1)
-        enablePasteText()
         tabCollectionViewModel.select(at: .unpinned(0))
 
         XCTAssertEqual(firstTabState?.aiChatPastedTexts, [])

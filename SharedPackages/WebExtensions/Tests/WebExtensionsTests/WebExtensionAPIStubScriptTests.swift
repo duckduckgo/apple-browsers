@@ -1380,6 +1380,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("typeof chrome.webNavigation.onHistoryStateUpdated.addListener === 'function'")
         try assertTrue("typeof chrome.webNavigation.onTabReplaced.addListener === 'function'")
         try assertTrue("typeof chrome.runtime.onSuspend.addListener === 'function'")
+        try assertTrue("typeof chrome.runtime.onUpdateAvailable.addListener === 'function'")
 
         try assertTrue("chrome.webNavigation.onCommitted === originalOnCommitted")
     }
@@ -1416,6 +1417,145 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         try assertTrue("bytesResult === 0")
         try assertTrue("typeof chrome.storage.managed.onChanged.addListener === 'function'")
+    }
+
+    // MARK: - API Globals
+
+    func testWhenThePageReplacesTheAPIGlobals_ThenTheyKeepWebKitsNamespace() throws {
+        context.evaluateScript("""
+        globalThis.browser = chrome;
+        var nativeNamespace = chrome;
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        globalThis.browser = new Proxy({}, {});
+        globalThis.chrome = new Proxy({}, {});
+        (function() {
+            "use strict";
+            globalThis.browser = new Proxy({}, {});
+            chrome = new Proxy({}, {});
+        })();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("globalThis.browser === nativeNamespace")
+        try assertTrue("globalThis.chrome === nativeNamespace")
+        try assertTrue("Object.getOwnPropertyDescriptor(globalThis, 'chrome').configurable === true")
+    }
+
+    func testWhenTheAPIGlobalIsAnAccessor_ThenItsGetterStillAnswers() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        var current = nativeNamespace;
+        var getterCalls = 0;
+        Object.defineProperty(globalThis, "browser", {
+            get: function() { getterCalls += 1; return current; },
+            set: function(value) { current = value; },
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("var callsBefore = getterCalls; browser = {};")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+        try assertTrue("getterCalls > callsBefore")
+    }
+
+    func testWhenTheAPIGlobalIsInherited_ThenAssigningItDoesNotShadowIt() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        Object.defineProperty(Object.getPrototypeOf(globalThis), "browser", {
+            value: nativeNamespace,
+            writable: true,
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("browser = new Proxy({}, {});")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+    }
+
+    func testWhenTheScriptRunsTwice_ThenTheAPIGlobalsStillKeepWebKitsNamespace() throws {
+        context.evaluateScript("var nativeNamespace = chrome;")
+        try evaluateStubScript()
+        try evaluateStubScript()
+
+        context.evaluateScript("chrome = {};")
+        try assertNoExceptions()
+
+        try assertTrue("chrome === nativeNamespace")
+    }
+
+    // MARK: - Current Tab
+
+    func testWhenAnActionPopupAsksForItsTab_ThenItHasNone() throws {
+        try installFakeGetCurrent(answer: "{ id: 1, url: 'http://example.com/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackArguments = 'pending';
+        chrome.tabs.getCurrent(function() { callbackArguments = Array.prototype.slice.call(arguments); });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+        try assertTrue("callbackArguments.length === 1 && callbackArguments[0] === undefined")
+    }
+
+    func testWhenATabShowsTheExtensionPage_ThenGetCurrentAnswersThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 2, url: 'webkit-extension://ABC/popup.html#' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackResult = 'pending';
+        chrome.tabs.getCurrent(function(tab) { callbackResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 2")
+        try assertTrue("callbackResult.id === 2")
+    }
+
+    func testWhenWebKitAnswersNoTabOrATabWithoutURL_ThenGetCurrentPassesItOn() throws {
+        try installFakeGetCurrent(answer: "undefined", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var noTabResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { noTabResult = tab; });
+        nativeAnswer = { id: 3 };
+        var noURLResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { noURLResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("noTabResult === undefined")
+        try assertTrue("noURLResult.id === 3")
+    }
+
+    func testWhenAFrameInsideATabAsksForItsTab_ThenItGetsThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 4, url: 'https://example.com/' }", isTopFrame: false)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 4")
     }
 
     // MARK: - Offscreen Documents
@@ -1931,7 +2071,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             warn: function(message) { consoleMessages.push(message); },
             error: function(message) { consoleMessages.push(message); }
         };
-        var chrome = {
+        // WebKit adds its namespace as an ordinary property of the global object, not a `var` binding.
+        globalThis.chrome = {
             runtime: {},
             webNavigation: { onCommitted: { addListener: function() {} } },
             tabs: {},
@@ -2292,6 +2433,25 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// A frame inside a website, whose `runtime.sendMessage` collects what it sent in `sentMessages`
     /// and answers `reply`, a JavaScript expression. `nativeOpenPopupCalls` counts calls that reach
     /// WebKit's own `openPopup`.
+    /// An extension page at `webkit-extension://abc/` whose WebKit `tabs.getCurrent` answers `nativeAnswer`
+    /// through a promise or a callback, an expression evaluated now that a test can replace later. `isTopFrame` decides whether the page is
+    /// a top-level frame or a frame inside another page.
+    private func installFakeGetCurrent(answer: String, isTopFrame: Bool) throws {
+        context.evaluateScript("""
+        var location = { protocol: "webkit-extension:", host: "abc", pathname: "/popup.html" };
+        var top = \(isTopFrame ? "globalThis" : "{}");
+        var nativeAnswer = \(answer);
+        chrome.tabs.getCurrent = function(callback) {
+            if (typeof callback === "function") {
+                Promise.resolve().then(function() { callback(nativeAnswer); });
+                return undefined;
+            }
+            return Promise.resolve(nativeAnswer);
+        };
+        """)
+        try assertNoExceptions()
+    }
+
     private func installFakeRelaySender(reply: String) throws {
         context.evaluateScript("""
         var sentMessages = [];

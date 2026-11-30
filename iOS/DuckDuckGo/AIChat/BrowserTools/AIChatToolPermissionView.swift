@@ -55,6 +55,10 @@ struct AIChatToolPermissionView: View {
                 copy = Copy.bookmarks
                 icon = Icons.bookmarks
                 rowIcon = icon
+            case .searchDownloads:
+                copy = Copy.downloads
+                icon = Icons.downloads
+                rowIcon = icon
             case .listOpenTabs:
                 copy = Copy.openTabs
                 icon = Icons.windowsAndTabs
@@ -486,6 +490,14 @@ private extension AIChatToolPermissionView {
                 name: UserText.settingsBrowserAccessSearchBookmarks,
                 title: UserText.browserToolPermissionTitleSearchBookmarks,
                 detail: UserText.browserToolPermissionDetailSearchBookmarks
+            )
+        }
+
+        static var downloads: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessSearchDownloads,
+                title: UserText.browserToolPermissionTitleSearchDownloads,
+                detail: UserText.browserToolPermissionDetailSearchDownloads
             )
         }
 

@@ -45,6 +45,7 @@ final class AIChatToolPermissionPresenter: AIChatNativePermissionPresenting {
         case readTabContent
         case searchHistory
         case searchBookmarks
+        case searchDownloads
         case listOpenTabs
         case findInPage
         case switchToTab
@@ -57,6 +58,7 @@ final class AIChatToolPermissionPresenter: AIChatNativePermissionPresenting {
             case .readTabContent: self = .readTabContent
             case .searchHistory: self = .searchHistory
             case .searchBookmarks: self = .searchBookmarks
+            case .searchDownloads: self = .searchDownloads
             case .listOpenTabs: self = .listOpenTabs
             case .findInPage: self = .findInPage
             case .switchToTab: self = .switchToTab

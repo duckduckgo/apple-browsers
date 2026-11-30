@@ -67,6 +67,7 @@ final class AIChatBrowserToolsService {
         .searchHistory,
         .findInPage,
         .searchBookmarks,
+        .searchDownloads,
         .openTab,
         .closeTabs,
         .bookmarkTab
@@ -117,6 +118,10 @@ final class AIChatBrowserToolsService {
                 return self.scope(for: context)
             })
         }
+        tools.append(SearchDownloadsBrowserTool(scopeProvider: { [weak self] context in
+            guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchDownloads.name) else { return nil }
+            return self.scope(for: context)
+        }))
         tools.append(OpenTabBrowserTool(scopeProvider: scopeProvider))
         tools.append(CloseTabsBrowserTool(scopeProvider: scopeProvider))
         if let bookmarksDatabase {
@@ -501,14 +506,15 @@ private final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
             .aiChatBrowserToolFindInPage
         case .searchBookmarks:
             .aiChatBrowserToolSearchBookmarks
+        case .searchDownloads:
+            .aiChatBrowserToolSearchDownloads
         case .openTab:
             .aiChatBrowserToolOpenTab
         case .closeTabs:
             .aiChatBrowserToolCloseTabs
         case .bookmarkTab:
             .aiChatBrowserToolBookmarkTab
-        case .featureEnabled, .highlightInPage,
-             .pinTab, .searchDownloads, .requestAccess:
+        case .featureEnabled, .highlightInPage, .pinTab, .requestAccess:
             nil
         }
     }

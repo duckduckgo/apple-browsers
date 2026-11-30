@@ -242,7 +242,11 @@ private struct BrowserAccessTool {
         .init(capability: .searchBookmarks,
               title: UserText.settingsBrowserAccessSearchBookmarks,
               detail: UserText.settingsBrowserAccessSearchBookmarksDetail,
-              icon: Icons.bookmarks)
+              icon: Icons.bookmarks),
+        .init(capability: .searchDownloads,
+              title: UserText.settingsBrowserAccessSearchDownloads,
+              detail: UserText.settingsBrowserAccessSearchDownloadsDetail,
+              icon: Icons.downloads)
     ]
 
     static let canDo: [Self] = [

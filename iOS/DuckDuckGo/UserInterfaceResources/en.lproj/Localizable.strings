@@ -1552,6 +1552,9 @@
 /* Duck.ai browser tool permission prompt: what the tool will see */
 "browser-tool.permission.detail.search-bookmarks" = "It will see the titles, addresses and folders of your bookmarks.";
 
+/* Duck.ai browser tool permission prompt: what the tool will see */
+"browser-tool.permission.detail.search-downloads" = "It will see the names and creation dates of files in your Downloads folder.";
+
 /* Title of the prompt asking to let Duck.ai bookmark a tab */
 "browser-tool.permission.title.bookmark-tab" = "Allow Duck.ai to bookmark a tab?";
 
@@ -1563,6 +1566,9 @@
 
 /* Duck.ai browser tool permission prompt title */
 "browser-tool.permission.title.search-bookmarks" = "Allow Duck.ai to search your bookmarks?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Allow Duck.ai to search your downloads?";
 
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Allow Duck.ai to switch to another tab?";
@@ -1623,6 +1629,12 @@
 
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.search-bookmarks.title" = "Search Bookmarks";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Search the names of files in your Downloads folder.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Search Downloads";
 
 /* Description of Duck.ai's Search Browsing History browser tool */
 "browser-tool.settings.search-history.detail" = "Search the sites you’ve visited, including before this chat.";

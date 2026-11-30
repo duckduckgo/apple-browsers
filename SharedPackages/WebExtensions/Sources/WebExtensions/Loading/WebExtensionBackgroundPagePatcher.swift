@@ -20,7 +20,7 @@ import Foundation
 import os.log
 import ZIPFoundation
 
-/// Makes Chrome extensions start their background script in WebKit.
+/// Makes Chrome extensions start their background script and run their content scripts in WebKit.
 ///
 /// Chrome's Manifest V3 extensions run their background code in a service worker
 /// (`"background": { "service_worker": "background.js" }`). In WebKit, if that script throws
@@ -31,11 +31,16 @@ import ZIPFoundation
 /// So when a third-party extension loads, this rewrites the manifest of a copy of it to load the same
 /// script from a generated page, `ddg-background-page.html`.
 ///
+/// Content scripts in the isolated world get `WebExtensionContentScriptPolyfill` listed first, for
+/// the Chrome functions WebKit lacks there.
+///
 /// It leaves the manifest unchanged when:
 /// - the extension is one of ours (its manifest has `browser_specific_settings.duckduckgo`);
-/// - the background is not just a service worker (it already uses `scripts` or `page`).
+/// - the background is not just a service worker (it already uses `scripts` or `page`), and no
+///   content script loads scripts in the isolated world.
 ///
-/// Running it twice is harmless: after the first run there is no service worker left to rewrite.
+/// Running it twice is harmless: after the first run there is no service worker left to rewrite,
+/// and every content script that needs the polyfill already lists it.
 ///
 /// The installation itself is never changed: the rewrite applies to a copy that WebKit loads instead
 /// (see `loadableExtensionURL(for:installFolder:)`). That also covers extensions installed as a ZIP.
@@ -66,6 +71,10 @@ struct WebExtensionBackgroundPagePatcher {
         static let manifestVersion = "manifest_version"
         static let contentSecurityPolicy = "content_security_policy"
         static let extensionPages = "extension_pages"
+        static let contentScripts = "content_scripts"
+        static let js = "js"
+        static let world = "world"
+        static let mainWorld = "MAIN"
     }
 
     private let fileManager: FileManager
@@ -76,7 +85,7 @@ struct WebExtensionBackgroundPagePatcher {
 
     /// Returns the URL WebKit should load the installed extension from.
     ///
-    /// The installation itself is never changed. When a third-party extension's background must be
+    /// The installation itself is never changed. When a third-party extension's manifest must be
     /// rewritten, its files — from a ZIP or a folder — are copied into `loadableFolderName` inside
     /// `installFolder`, the copy is rewritten, and WebKit loads the copy. The copy is reused until the
     /// installation changes, removed when no rewrite is needed, and removed with the install folder on
@@ -91,7 +100,9 @@ struct WebExtensionBackgroundPagePatcher {
         do {
             guard let manifest = try isArchive ? Self.manifest(inArchiveAt: installedExtensionURL) : manifest(inDirectory: installedExtensionURL),
                   !declaresDuckDuckGoSettings(inManifest: manifest),
-                  Self.hasServiceWorkerOnlyBackground(manifest) || Self.patchedWasmPolicy(in: manifest) != nil else {
+                  Self.hasServiceWorkerOnlyBackground(manifest)
+                    || Self.patchedWasmPolicy(in: manifest) != nil
+                    || Self.hasContentScriptsNeedingPolyfill(manifest) else {
                 if fileManager.fileExists(atPath: loadableURL.path) {
                     try fileManager.removeItem(at: loadableURL)
                 }
@@ -108,7 +119,7 @@ struct WebExtensionBackgroundPagePatcher {
             patchIfNeeded(installedExtensionURL: extensionDirectory)
             return extensionDirectory
         } catch {
-            Logger.webExtensions.error("❌ Failed to prepare \(installedExtensionURL.path) for its background rewrite: \(error.localizedDescription)")
+            Logger.webExtensions.error("❌ Failed to prepare \(installedExtensionURL.path) for its manifest rewrite: \(error.localizedDescription)")
             return installedExtensionURL
         }
     }
@@ -179,6 +190,20 @@ struct WebExtensionBackgroundPagePatcher {
         return !serviceWorkerPath.isEmpty && background[ManifestKey.scripts] == nil && background[ManifestKey.page] == nil
     }
 
+    /// Whether a content script entry runs in the isolated world and loads scripts, which is where
+    /// `WebExtensionContentScriptPolyfill` goes.
+    private static func needsPolyfill(_ contentScript: [String: Any]) -> Bool {
+        guard let scripts = contentScript[ManifestKey.js] as? [String], !scripts.isEmpty else {
+            return false
+        }
+        let world = contentScript[ManifestKey.world] as? String
+        return world?.caseInsensitiveCompare(ManifestKey.mainWorld) != .orderedSame
+    }
+
+    private static func hasContentScriptsNeedingPolyfill(_ manifest: [String: Any]) -> Bool {
+        (manifest[ManifestKey.contentScripts] as? [[String: Any]])?.contains(where: needsPolyfill) ?? false
+    }
+
     /// The `extension_pages` policy rewritten for WebAssembly, when this WebKit needs it (see `WebExtensionWasmPolicyPatch`).
     private static func patchedWasmPolicy(in manifest: [String: Any]) -> String? {
         guard #unavailable(macOS 26, iOS 26),
@@ -204,8 +229,9 @@ struct WebExtensionBackgroundPagePatcher {
     }
 
     /// Patches the manifest of the extension installed at `installedExtensionURL`: rewrites a
-    /// service-worker-only background into a background page, and lets its pages use WebAssembly
-    /// before macOS 26 (see `WebExtensionWasmPolicyPatch`).
+    /// service-worker-only background into a background page, lists `WebExtensionContentScriptPolyfill`
+    /// first in isolated-world content scripts, and lets its pages use WebAssembly before macOS 26
+    /// (see `WebExtensionWasmPolicyPatch`).
     /// - Parameter installedExtensionURL: The installed extension directory, as
     ///   `WebExtensionStorageProviding.resolveInstalledExtension` resolved it — so the manifest sits
     ///   directly in it, and any top-level wrapper folder an archive carried is already unwrapped.
@@ -233,8 +259,9 @@ struct WebExtensionBackgroundPagePatcher {
             }
 
             let patchedBackground = try patchBackground(in: &manifest, manifestDirectory: manifestDirectory)
+            let patchedContentScripts = try patchContentScripts(in: &manifest, manifestDirectory: manifestDirectory)
             let patchedPolicy = Self.patchWasmPolicy(in: &manifest)
-            guard patchedBackground || patchedPolicy else {
+            guard patchedBackground || patchedContentScripts || patchedPolicy else {
                 return false
             }
 
@@ -285,6 +312,40 @@ struct WebExtensionBackgroundPagePatcher {
         rewritten as background page '\(Self.backgroundPageFilename)' (module: \(isModule)), \
         preloading \(chunkPaths.count) webpack chunk(s): [\(chunkPaths.joined(separator: ", "))]
         """)
+        return true
+    }
+
+    /// Writes `WebExtensionContentScriptPolyfill` next to the manifest and lists it first in every
+    /// content script that needs it and doesn't list it yet.
+    ///
+    /// The file is written whenever a content script needs it, so a copy keeps the current polyfill.
+    /// - Returns: `true` when `manifest` was changed.
+    private func patchContentScripts(in manifest: inout [String: Any], manifestDirectory: URL) throws -> Bool {
+        guard let contentScripts = manifest[ManifestKey.contentScripts] as? [[String: Any]],
+              contentScripts.contains(where: Self.needsPolyfill) else {
+            return false
+        }
+
+        let polyfillURL = manifestDirectory.appendingPathComponent(WebExtensionContentScriptPolyfill.filename)
+        try WebExtensionContentScriptPolyfill.source.write(to: polyfillURL, atomically: true, encoding: .utf8)
+
+        var patchedCount = 0
+        manifest[ManifestKey.contentScripts] = contentScripts.map { contentScript in
+            guard Self.needsPolyfill(contentScript),
+                  let scripts = contentScript[ManifestKey.js] as? [String],
+                  !scripts.contains(WebExtensionContentScriptPolyfill.filename) else {
+                return contentScript
+            }
+            var patched = contentScript
+            patched[ManifestKey.js] = [WebExtensionContentScriptPolyfill.filename] + scripts
+            patchedCount += 1
+            return patched
+        }
+
+        guard patchedCount > 0 else {
+            return false
+        }
+        Logger.webExtensions.info("🔧 Patched manifest in \(manifestDirectory.path): listed '\(WebExtensionContentScriptPolyfill.filename)' first in \(patchedCount) content script(s)")
         return true
     }
 

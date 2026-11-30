@@ -228,7 +228,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let bonusHandler: AIChatBonusHandling
     private let bonusMessageLog: AIChatBonusMessageLogging?
     private let isSparkleBuild: Bool
-    /// Resolved on first use, on the main actor; see `resolvedScreenshotProvider()`.
     private var screenshotProvider: AIChatScreenshotProviding?
 
     var isFireWindowProvider: (() -> Bool)?
@@ -383,7 +382,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
                                                                     source: isSidebarProvider?() == true ? .sidebar : .duckai)
     }
 
-    /// Created here rather than as a default argument, which would be evaluated off the main actor.
     @MainActor
     private func resolvedScreenshotProvider() -> AIChatScreenshotProviding {
         if let screenshotProvider { return screenshotProvider }

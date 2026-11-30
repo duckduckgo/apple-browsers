@@ -517,7 +517,7 @@ struct OnboardingIntroContentProviderTests {
         }
 
         @available(iOS 16, macOS 13, *)
-        @Test("The VPN reason's table reuses the ad-blocking rows without AI chat and trackers, then adds two subscription VPN rows", .timeLimit(.minutes(1)))
+        @Test("The VPN reason's table reuses the ad-blocking rows without AI chat and trackers, then adds one subscription VPN row", .timeLimit(.minutes(1)))
         func vpnFeaturesReuseAdBlockingRows() {
             // WHEN
             let features = RebrandedComparisonTableModel.browserFeatures(for: .vpn)
@@ -529,10 +529,9 @@ struct OnboardingIntroContentProviderTests {
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.cookiePopupsAndAds,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.duckplayer,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.privateSearch,
-                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.hideLocationWithVPN,
-                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.secureWiFiWithVPN
+                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.hideLocationWithVPN
             ])
-            #expect(features.map(\.ddgAvailability) == [.available, .available, .available, .subscription, .subscription])
+            #expect(features.map(\.ddgAvailability) == [.available, .available, .available, .subscription])
             #expect(features.allSatisfy { $0.competitorAvailability == .unavailable })
         }
 

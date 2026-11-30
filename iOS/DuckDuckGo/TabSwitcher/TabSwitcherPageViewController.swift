@@ -104,6 +104,8 @@ class TabSwitcherPageViewController: UIViewController {
     private let duckAIGridContentProvider: DuckAIGridContentProviding?
     private let duckAIVoiceSessionTracker: DuckAIVoiceSessionTracking?
     private var voiceSessionChangesCancellable: AnyCancellable?
+    private let pixelFiring: PixelFiring?
+    private var reorderDropOutcome: TabSwitcherReorderPixel.Outcome?
 
     var canUpdateCollection = true
 
@@ -119,7 +121,8 @@ class TabSwitcherPageViewController: UIViewController {
          isFireModeEnabled: Bool,
          isFloatingTabSwitcherEnabled: Bool = false,
          duckAIGridContentProvider: DuckAIGridContentProviding?,
-         duckAIVoiceSessionTracker: DuckAIVoiceSessionTracking?) {
+         duckAIVoiceSessionTracker: DuckAIVoiceSessionTracking?,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.browsingMode = browsingMode
         self.tabsModel = tabsModel
         self.previewsSource = previewsSource
@@ -130,6 +133,7 @@ class TabSwitcherPageViewController: UIViewController {
         self.currentSelection = tabsModel.currentIndex
         self.duckAIGridContentProvider = duckAIGridContentProvider
         self.duckAIVoiceSessionTracker = duckAIVoiceSessionTracker
+        self.pixelFiring = pixelFiring
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -626,19 +630,35 @@ extension TabSwitcherPageViewController: TabObserver {
 extension TabSwitcherPageViewController: UICollectionViewDragDelegate {
 
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
-        return (pageDelegate?.isEditing ?? false) ? [] : [UIDragItem(itemProvider: NSItemProvider())]
+        guard pageDelegate?.isEditing != true, let tab = tabsModel.get(tabAt: indexPath.row) else { return [] }
+        return [makeDragItem(for: tab)]
     }
 
     func collectionView(_ collectionView: UICollectionView, itemsForAddingTo session: any UIDragSession, at indexPath: IndexPath, point: CGPoint) -> [UIDragItem] {
-        return [UIDragItem(itemProvider: NSItemProvider())]
+        guard let tab = tabsModel.get(tabAt: indexPath.row) else { return [] }
+        return [makeDragItem(for: tab)]
     }
 
     func collectionView(_ collectionView: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
+        reorderDropOutcome = nil
         pageDelegate?.pageCellDidBeginDrag(self)
     }
 
     func collectionView(_ collectionView: UICollectionView, dragSessionDidEnd session: any UIDragSession) {
+        let outcome = reorderDropOutcome ?? .cancelled
+        reorderDropOutcome = nil
+        if outcome != .moved {
+            pixelFiring?.fire(TabSwitcherReorderPixel.unchanged(outcome: outcome), frequency: .dailyAndCount)
+        }
         pageDelegate?.pageCellDidEndDrag(self)
+    }
+
+    /// The tab rides along as `localObject`, so the drop moves the dragged tab even if the
+    /// collection view's index paths have drifted from the model.
+    private func makeDragItem(for tab: Tab) -> UIDragItem {
+        let item = UIDragItem(itemProvider: NSItemProvider())
+        item.localObject = tab
+        return item
     }
 }
 
@@ -651,32 +671,74 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath destinationIndexPath: IndexPath?) -> UICollectionViewDropProposal {
+        // Only tabs dragged from this page can be reordered here; anything else would be dropped and ignored.
+        guard collectionView.hasActiveDrag else { return .init(operation: .forbidden) }
         return .init(operation: .move, intent: .insertAtDestinationIndexPath)
     }
 
     func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        guard let destination = coordinator.destinationIndexPath,
-              let item = coordinator.items.first,
-              let source = item.sourceIndexPath
-        else { return }
+        guard let item = coordinator.items.first,
+              let tab = item.dragItem.localObject as? Tab,
+              let sourceRow = tabsModel.indexOf(tab: tab),
+              let destinationRow = Self.reorderDestinationRow(proposedRow: coordinator.destinationIndexPath?.row,
+                                                              tabCount: tabsModel.count)
+        else {
+            reorderDropOutcome = .failed
+            return
+        }
 
-        collectionView.performBatchUpdates {
-            guard let tab = tabsModel.get(tabAt: source.row) else { return }
-            tabsModel.move(tab: tab, to: destination.row)
-            currentSelection = tabsModel.currentIndex
-            collectionView.deleteItems(at: [source])
-            collectionView.insertItems(at: [destination])
-        } completion: { [weak self] _ in
-            guard let self else { return }
+        let source = IndexPath(row: sourceRow, section: 0)
+        let destination = IndexPath(row: destinationRow, section: 0)
+
+        guard sourceRow != destinationRow else {
+            reorderDropOutcome = .samePosition
+            coordinator.drop(item.dragItem, toItemAt: destination)
+            return
+        }
+
+        // The view can lag behind the model (updates are applied asynchronously); animating
+        // rows that no longer match the model would show the wrong order, so reload instead.
+        let isViewInSync = item.sourceIndexPath == source && collectionView.numberOfItems(inSection: 0) == tabsModel.count
+
+        let applyMove = {
+            self.tabsModel.move(tab: tab, to: destinationRow)
+            self.currentSelection = self.tabsModel.currentIndex
+        }
+        let finishMove = {
             if self.pageDelegate?.isEditing == true {
                 self.reloadData()
                 collectionView.selectItem(at: destination, animated: true, scrollPosition: [])
-            } else {
+            } else if isViewInSync {
                 collectionView.reloadItems(at: [IndexPath(row: self.currentSelection ?? 0, section: 0)])
             }
             self.pageDelegate?.page(self, didReorderTabs: ())
-            coordinator.drop(item.dragItem, toItemAt: destination)
         }
+
+        if isViewInSync {
+            collectionView.performBatchUpdates {
+                applyMove()
+                collectionView.deleteItems(at: [source])
+                collectionView.insertItems(at: [destination])
+            } completion: { _ in
+                finishMove()
+            }
+        } else {
+            applyMove()
+            reloadData()
+            finishMove()
+        }
+
+        reorderDropOutcome = tabsModel.indexOf(tab: tab) == destinationRow ? .moved : .failed
+        // Called right away rather than after the batch animation so UIKit animates the preview into
+        // the new slot instead of back to where the drag started.
+        coordinator.drop(item.dragItem, toItemAt: destination)
+    }
+
+    /// Row a dropped tab moves to. A drop on empty space (e.g. after the last tab) has no
+    /// proposed row, which used to discard the drop and snap the tab back; it goes to the end instead.
+    static func reorderDestinationRow(proposedRow: Int?, tabCount: Int) -> Int? {
+        guard tabCount > 0 else { return nil }
+        return min(max(proposedRow ?? tabCount - 1, 0), tabCount - 1)
     }
 }
 
@@ -709,4 +771,32 @@ private extension UITapGestureRecognizer {
     
         return false
     }
+}
+
+// MARK: - Reorder pixel
+
+enum TabSwitcherReorderPixel: PixelKit.Event {
+
+    enum Outcome: String {
+        /// The drag ended without a drop, so the tab returned to where it started.
+        case cancelled
+        /// The tab was dropped back in its original slot.
+        case samePosition = "same_position"
+        /// A drop happened but the move could not be applied.
+        case failed
+        case moved
+    }
+
+    /// A tab reorder drag ended without changing the tab order.
+    case unchanged(outcome: Outcome)
+
+    var name: String { "tab-switcher_reorder_unchanged" }
+
+    var parameters: [String: String]? {
+        switch self {
+        case .unchanged(let outcome): return ["outcome": outcome.rawValue]
+        }
+    }
+
+    var standardParameters: [PixelKitStandardParameter]? { nil }
 }

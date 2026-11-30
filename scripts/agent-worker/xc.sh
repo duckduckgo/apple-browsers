@@ -60,13 +60,35 @@ else
   build=(-scheme 'macOS Browser' -configuration CI -destination 'platform=macOS' ENABLE_TESTABILITY=true
     CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES)
 fi
-common=(-derivedDataPath "$XC_DERIVED/$platform" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution
+# The checkout keeps one derived data dir and set of logs. Each worktree (an arena candidate, say) gets its own, so
+# parallel builds don't share xcodebuild's build database and a test never runs another worktree's build
+derived=$XC_DERIVED status_dir=${XC_LOGS:-/tmp}
+logs=$status_dir
+root=$(pwd -P)
+if [[ -n ${XC_CHECKOUT:-} && $root != "$(cd "$XC_CHECKOUT" && pwd -P)" ]]; then
+  key=wt-$(printf '%s' "$root" | cksum | cut -d' ' -f1)
+  derived=$XC_DERIVED/$key logs=$status_dir/$key
+fi
+common=(-derivedDataPath "$derived/$platform" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution
   -skipPackagePluginValidation -skipMacroValidation)
-logs=${XC_LOGS:-/tmp}
 mkdir -p "$logs"
 
-# Keeps only the latest build= or tests= line, so the worker sees how the agent's last run ended
-record() { local f="$logs/status"; { grep -v "^$1=" "$f" 2>/dev/null; echo "$1=$2"; } > "$f.new" && mv "$f.new" "$f"; }
+# Tests share the simulator (or this Mac for macOS), so one test run at a time across the checkout and worktrees
+test_lock() {
+  local holder
+  lock="$status_dir/test-$platform.lock"
+  for _ in $(seq 3600); do
+    mkdir "$lock" 2> /dev/null && { echo $$ > "$lock/pid"; trap 'rm -rf "$lock"' EXIT; return 0; }
+    holder=$(cat "$lock/pid" 2> /dev/null || true)
+    [[ -n $holder ]] && ! kill -0 "$holder" 2> /dev/null && rm -rf "$lock" && continue
+    sleep 1
+  done
+  echo "Timed out waiting for another xc test to finish"; exit 1
+}
+
+# Keeps only the latest build= or tests= line, so the worker sees how the agent's last run ended, in the checkout or a
+# worktree
+record() { local f="$status_dir/status"; { grep -v "^$1=" "$f" 2>/dev/null; echo "$1=$2"; } > "$f.new" && mv "$f.new" "$f"; }
 
 errors() { grep -E ": (error|warning: unreachable)|^error:|BUILD FAILED|Testing failed|failed \(" "$1" | grep -v "^ *export " | cut -c1-400 | sort -u | head -40; }
 
@@ -85,6 +107,7 @@ case $cmd in
     [[ ${#tests[@]} -gt 0 ]] || { echo "Name the tests to run, like UnitTests/FooTests/testBar"; exit 2; }
     only=(); for t in "${tests[@]}"; do only+=("-only-testing:$t"); done
     log="$logs/test-$platform.log"
+    test_lock
     echo "Testing $platform: ${tests[*]} (full log: $log). Run build first after changing code"
     if xcodebuild test-without-building "${build[@]}" "${common[@]}" "${only[@]}" \
         -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 > "$log" 2>&1; then r=0; else r=1; fi

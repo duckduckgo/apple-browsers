@@ -70,9 +70,10 @@ fi
 # parallel builds don't share xcodebuild's build database and a test never runs another worktree's build
 derived=$XC_DERIVED status_dir=${XC_LOGS:-/tmp}
 logs=$status_dir
-root=$(pwd -P)
-if [[ -n ${XC_CHECKOUT:-} && $root != "$(cd "$XC_CHECKOUT" && pwd -P)" ]]; then
-  key=wt-$(printf '%s' "$root" | cksum | cut -d' ' -f1)
+# Keyed on the repo's top level, so a build from a subfolder (iOS/, say) and a test from the root share one dir
+top=$(cd "$(git rev-parse --show-toplevel 2> /dev/null || pwd)" && pwd -P)
+if [[ -n ${XC_CHECKOUT:-} && $top != "$(cd "$XC_CHECKOUT" && pwd -P)" ]]; then
+  key=wt-$(printf '%s' "$top" | cksum | cut -d' ' -f1)
   derived=$XC_DERIVED/$key logs=$status_dir/$key
 fi
 common=(-derivedDataPath "$derived/$platform" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution

@@ -123,14 +123,16 @@ struct WireGuardHandshake {
         var (chainingKey, hash) = Self.initialTranscript(responderPublicKey: publicKey)
         hash = WireGuardCrypto.hash(hash + ephemeral.rawRepresentation)
         chainingKey = WireGuardCrypto.kdf(key: chainingKey, input: ephemeral.rawRepresentation, count: 1)[0]
-        var derived = WireGuardCrypto.kdf(key: chainingKey, input: try Self.sharedSecret(localPrivateKey, ephemeral), count: 2)
-        chainingKey = derived[0]
-        let remoteStatic = try WireGuardCrypto.open(key: derived[1], counter: 0, ciphertext: encryptedStatic, authenticating: hash)
+
+        let identityKeys = WireGuardCrypto.kdf(key: chainingKey, input: try Self.sharedSecret(localPrivateKey, ephemeral), count: 2)
+        chainingKey = identityKeys[0]
+        let remoteStatic = try WireGuardCrypto.open(key: identityKeys[1], counter: 0, ciphertext: encryptedStatic, authenticating: hash)
         guard WireGuardCrypto.constantTimeEqual(remoteStatic, peerPublicKey) else { throw Failure.authenticationFailed }
         hash = WireGuardCrypto.hash(hash + encryptedStatic)
-        derived = WireGuardCrypto.kdf(key: chainingKey, input: try Self.sharedSecret(localPrivateKey, remotePublicKey), count: 2)
-        chainingKey = derived[0]
-        let timestamp = try WireGuardCrypto.open(key: derived[1], counter: 0, ciphertext: encryptedTimestamp, authenticating: hash)
+
+        let timestampKeys = WireGuardCrypto.kdf(key: chainingKey, input: try Self.sharedSecret(localPrivateKey, remotePublicKey), count: 2)
+        chainingKey = timestampKeys[0]
+        let timestamp = try WireGuardCrypto.open(key: timestampKeys[1], counter: 0, ciphertext: encryptedTimestamp, authenticating: hash)
         hash = WireGuardCrypto.hash(hash + encryptedTimestamp)
         return VerifiedInitiation(timestamp: timestamp, ephemeral: ephemeral, chainingKey: chainingKey, hash: hash)
     }

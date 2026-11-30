@@ -25,6 +25,7 @@ BASE_TREES = os.path.join(HOME, "base")
 AS_DECLARED, UNEXPECTED, NOT_SHOWN = "as declared", "unexpected", "not shown"
 BY_DESIGN = ["app under test", "output folder"]   # all that should differ between the two runs
 LOCAL_PORT = re.compile(r"(127\.0\.0\.1|localhost|\[::1\]):\d+")   # the fixture's port is new every run
+RESOLVED = "macOS/DuckDuckGo-macOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 STALE_DAYS = 3   # longer than any run, so a base worktree another run is using is never removed under it
 
 
@@ -201,6 +202,11 @@ def prove_base(path, ref, target, evidence_dir=None, video=True):
     if resolved.returncode:
         raise harness.Refused(f"--base {ref!r} is not a commit")
     sha = resolved.stdout.strip()
+    # The base build uses VERIFY_MACOS_PACKAGES with resolution off, and that dir only has this checkout's versions
+    if os.environ.get("VERIFY_MACOS_PACKAGES") and _git(ROOT, "diff", "--quiet", sha, "--", RESOLVED).returncode:
+        raise harness.Refused(f"--base {ref!r} pins different Swift packages than this checkout, and "
+                              "VERIFY_MACOS_PACKAGES only has this checkout's: compare against a base with the same "
+                              "Package.resolved")
     evidence, proof = harness.attempt_dir(path, root)
     shown_dir = root if evidence_dir else None
     topic = harness.topic_of(evidence)

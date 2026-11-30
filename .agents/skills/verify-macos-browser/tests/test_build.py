@@ -92,6 +92,42 @@ class BuildResolvesPackagesTests(unittest.TestCase):
         self.assertIn("Could not resolve package dependencies", p.stdout)
 
 
+class BuildWithPreResolvedPackagesTests(unittest.TestCase):
+    """With VERIFY_MACOS_PACKAGES, build uses that dir of already resolved packages and never resolves, so a machine
+    without access to the private packages can still build."""
+
+    def setUp(self):
+        BuildResolvesPackagesTests.setUp(self)
+        self.packages = os.path.join(self.home, "pkgs")
+        os.makedirs(self.packages)
+
+    def build(self, packages, mode="stale-cache", cwd=None):
+        p = subprocess.run([VERIFY, "build", "build-test", self.repo, "--no-launch"], cwd=cwd, capture_output=True,
+                           text=True, timeout=120,
+                           env={**self.env, "FAKE_XCODEBUILD": mode, "VERIFY_MACOS_PACKAGES": packages})
+        calls = open(self.calls).read().splitlines() if os.path.exists(self.calls) else []
+        return p, calls
+
+    def test_the_packages_dir_is_used_and_a_missing_pin_is_not_resolved(self):
+        p, calls = self.build(self.packages)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertIn(f"-clonedSourcePackagesDirPath {os.path.realpath(self.packages)} "
+                      "-disableAutomaticPackageResolution", calls[0])
+        self.assertNotIn("resolving packages", p.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".build-lock")), "the build lock is released")
+
+    def test_a_relative_packages_dir_is_made_absolute(self):
+        p, calls = self.build("pkgs", cwd=self.home)
+        self.assertIn(f"-clonedSourcePackagesDirPath {os.path.realpath(self.packages)} ", calls[0])
+
+    def test_a_packages_dir_that_does_not_exist_is_an_error(self):
+        p, calls = self.build(os.path.join(self.home, "missing"))
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("VERIFY_MACOS_PACKAGES is not a directory", p.stdout)
+        self.assertEqual(calls, [])
+
+
 class DoctorInAnyLocaleTests(unittest.TestCase):
     """doctor compares the app's start time with the build's end. ps prints that time in the session's locale, and
     ssh forwards LANG and LC_* to a VM."""

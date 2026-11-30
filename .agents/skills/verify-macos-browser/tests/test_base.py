@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts"))
@@ -235,6 +236,46 @@ class ConditionsTests(unittest.TestCase):
         details = self.report(self.SAME, self.side(appearance="light (system)"))
         self.assertIn("- Conditions: **differ: appearance**; before appearance dark (system) (declared)", details)
         self.assertIn("after appearance light (system) (declared)", details)
+
+
+class PreResolvedPackagesTests(unittest.TestCase):
+    """prove --base refuses a base whose Package.resolved differs when VERIFY_MACOS_PACKAGES is set, since that dir
+    only has this checkout's packages and the base build doesn't resolve."""
+
+    def prove(self, packages, differs):
+        def git(cwd, *args):
+            if args[0] == "diff":
+                return subprocess.CompletedProcess(args, 1 if differs else 0)
+            return subprocess.CompletedProcess(args, 0, "a" * 40 + "\n", "")
+
+        class Started(Exception):
+            pass
+
+        env = {"VERIFY_MACOS_PACKAGES": packages} if packages else {}
+        with mock.patch.dict(os.environ, env), mock.patch.object(base, "_git", side_effect=git), \
+                mock.patch.object(harness, "load", return_value=(object(), [])), \
+                mock.patch.object(harness, "evidence_root", return_value="/e"), \
+                mock.patch.object(harness, "attempt_dir", side_effect=Started) as attempt:
+            if not packages:
+                os.environ.pop("VERIFY_MACOS_PACKAGES", None)
+            try:
+                base.prove_base("p.py", "main", harness.TARGETS[0])
+            except Started:
+                return "started"
+            except harness.Refused as e:
+                return str(e)
+            finally:
+                self.attempt = attempt
+
+    def test_a_base_with_other_packages_is_refused(self):
+        self.assertIn("pins different Swift packages", self.prove("/pkgs", differs=True))
+        self.attempt.assert_not_called()
+
+    def test_a_base_with_the_same_packages_goes_ahead(self):
+        self.assertEqual(self.prove("/pkgs", differs=False), "started")
+
+    def test_without_pre_resolved_packages_any_base_goes_ahead(self):
+        self.assertEqual(self.prove("", differs=True), "started")
 
 
 class BaseWorktreeTests(unittest.TestCase):

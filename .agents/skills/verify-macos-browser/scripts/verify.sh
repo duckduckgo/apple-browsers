@@ -32,7 +32,16 @@
 #
 # Exit codes: 0 ok · 1 a check failed · 2 error / can't tell (stale build, not ready, dead stream).
 # Evidence: ~/.ddg-verify-macos/<topic>/ ($VERIFY_MACOS_HOME overrides the root, locks included; $VERIFY_RUN_DIR the folder)
+# Packages: $VERIFY_MACOS_PACKAGES names a dir of Swift packages already resolved, for machines that can't fetch the
+# private ones. build then uses it without resolving, and prove --base refuses a base with a different Package.resolved
 set -euo pipefail
+
+# Absolute, since build runs from the worktree it builds (a base worktree too)
+if [[ -n "${VERIFY_MACOS_PACKAGES:-}" ]]; then
+    VERIFY_MACOS_PACKAGES=$(cd "$VERIFY_MACOS_PACKAGES" 2>/dev/null && pwd) ||
+        { echo "VERIFY_MACOS_PACKAGES is not a directory"; exit 2; }
+    export VERIFY_MACOS_PACKAGES
+fi
 
 BUNDLE_ID="com.duckduckgo.macos.browser.debug"
 # CI, not Debug: it signs with Developer ID and a match profile, which has no device list, so the app runs on any Mac
@@ -297,12 +306,16 @@ build)
     # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
     build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation
                 -skipPackageUpdates DEPLOYMENT_LOCATION=NO "PRODUCT_NAME_PREFIX=$APP_NAME" build)
+    if [[ -n "${VERIFY_MACOS_PACKAGES:-}" ]]; then
+        build_args=(-clonedSourcePackagesDirPath "$VERIFY_MACOS_PACKAGES" -disableAutomaticPackageResolution "${build_args[@]}")
+    fi
     log="$RUN_DIR/build.log"
     if ! xcb "${build_args[@]}" > "$log" 2>&1; then
         ok=0
         # -skipPackageUpdates fetches nothing, so a pin the SwiftPM cache lacks (a new DerivedData, a bumped
         # dependency) fails until the packages are resolved once.
-        if grep -q "Could not resolve package dependencies" "$log"; then
+        # Not with pre-resolved packages: resolving would fetch, which is what they're there to avoid
+        if [[ -z "${VERIFY_MACOS_PACKAGES:-}" ]] && grep -q "Could not resolve package dependencies" "$log"; then
             echo "resolving packages"
             log="$RUN_DIR/resolve.log"
             if xcb -resolvePackageDependencies > "$log" 2>&1; then

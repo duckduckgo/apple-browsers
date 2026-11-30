@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CryptoKit
 import JavaScriptCore
 import XCTest
 @testable import WebExtensions
@@ -306,6 +307,131 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         try assertTrue("new URL('webkit-extension://abc/').protocol === 'webkit-extension:'")
+    }
+
+    // MARK: - Proton Pass Feature Flags
+
+    func testWhenProtonPassRequestsFeatureFlags_ThenTheRequestCarriesItsChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        // Proton passes a `URL` with the query already appended.
+        context.evaluateScript("""
+        var init = { method: 'get', headers: { accept: 'application/vnd.protonmail.v1+json' } };
+        var result;
+        fetch(new URL('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)'), init)
+            .then(function(value) { result = value; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("fetchCalls[0].init.method === 'get'")
+        try assertTrue("fetchCalls[0].init.headers.accept === 'application/vnd.protonmail.v1+json'")
+        try assertTrue("result === fakeResponse")
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithAString_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)&browserFamily=chrome');")
+        try assertNoExceptions()
+
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.protonPassIdentifier)&browserFamily=chrome'
+        """)
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithARequest_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        fetch(new Request('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)',
+                          { method: 'GET', headers: { 'x-pm-appversion': 'web-pass@1.0' } }));
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input instanceof Request")
+        try assertTrue("""
+        fetchCalls[0].input.url === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].input.method === 'GET'")
+        try assertTrue("fetchCalls[0].input.headers['x-pm-appversion'] === 'web-pass@1.0'")
+    }
+
+    func testWhenTheManifestKeyIsAnotherExtensions_ThenTheRequestCarriesTheIdentifierOfThatKey() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.bitwardenPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)');")
+        try assertNoExceptions()
+
+        try assertTrue("String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.bitwardenIdentifier)'")
+    }
+
+    func testWhenProtonPassRequestsAnotherPath_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = new URL('https://pass.proton.me/api/core/v4/events/latest?webExtensionId=\(Self.webKitIdentifier)');
+        var init = { method: 'get' };
+        var returned = fetch(input, init);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheFeatureFlagsRequestNamesAnotherExtension_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=someone-else';
+        var returned = fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheExtensionIsNotProtonPass_ThenFetchIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest("{ key: '\(Self.protonPassPublicKey)' }")
+        try evaluateStubScript()
+
+        try assertTrue("fetch === fakeFetch")
+    }
+
+    func testWhenProtonPassHasNoManifestKey_ThenTheFeatureFlagsRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: nil))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)';
+        fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
     }
 
     // MARK: - DuckDuckGo Extensions
@@ -2344,6 +2470,125 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             enumerable: true,
             configurable: true
         });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// The identifier WebKit gives the extension context, which `runtime.id` reports.
+    private static let webKitIdentifier = "8F0C2C6E-1B7A-4E1D-9C2B-3A4F5D6E7F80"
+
+    private static let featureFlagsURL = "https://pass.proton.me/api/feature/v2/frontend"
+
+    /// The Chrome Web Store identifier of Proton Pass, derived from the key below.
+    private static let protonPassIdentifier = "ghmbeldphafepmbegfdlkpapadhbakde"
+
+    private static let protonPassPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiZt8pKnvrDkvOuKzjfj1TtrPc0lwlUc/pvAOAoLmtQ9i5IdVisA7m4zqLKFONapyI3\
+        FWPsThpGRteYpLSgIf0LY8E2TGCHRDobYMLagS7OAbVySapvYCqj4LBQ7EOSYNVOEOUgyTAWqDB4udB6vgQXkRV6f2n2hAsAvrkutW1U4Unov\
+        g1zksp24bOTwyOxM5rJ6vbqGVzuhiblqaOpinmN+TQ53+8xCmVduWrQCMO3I+/hOPmw6S9nPMFj1Wsc+qIsNMCLT8kEGRGa51gw7ZK7TaYQ1MG\
+        B/O+lbUjcL5bjYYvcYXA7bL3Ol8vhSLN5yhhxox9w19O/+bwoyib4OAHQIDAQAB
+        """
+
+    /// The Chrome Web Store identifier of Bitwarden, derived from the key below.
+    private static let bitwardenIdentifier = "nngceckbapebfimnlniiiahkandclblb"
+
+    private static let bitwardenPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmqKbvreshyXRuN2gikeR1idqR6KL0Di89JZcMyD4bjJRZVmQO7aznSGSALIHzS\
+        AUGYocUYBNDOP5QAhImxXyQ1qG8+goXs93v9GzrNJETdVuCEhqBggC4/DFabryJZDiKvZ2Jl0DM7MsWdoybZPwrj70V3aJ/nVNOMkf868sc\
+        NTMliwitCqqjT5baTANsG0DkZWQExD4lSXzSZHH9MEO8q0iZ7RRlNuGRBAkZgNV8FwZRsPKm/rwQ9dy3VpgLcmLp5GiMt+kAEncqKAkuRYn\
+        hVXXBsKqIyYTMjHSLkLnpfFySyOPLBdS617i/PGNiP/MT6Xy6z//v5NozUgaAZ4gJQIDAQAB
+        """
+
+    /// A manifest literal recognized as Proton Pass, with the given `key` field.
+    private static func protonPassManifest(key: String?) -> String {
+        let keyField = key.map { ", key: '\($0)'" } ?? ""
+        return "{ externally_connectable: { matches: ['https://account.proton.me/*', 'https://pass.proton.me/*'] }\(keyField) }"
+    }
+
+    /// What an extension page has for making requests and a bare `JSContext` lacks: `fetch`, which
+    /// records its calls in `fetchCalls` and returns `fakeFetchReturnValue`, a promise of `fakeResponse`;
+    /// `URL` with `searchParams` and `Request`, enough for the URLs the tests use; `atob`; and
+    /// `crypto.subtle.digest`, which computes a real SHA-256. `runtime.id` reports `webKitIdentifier`.
+    private func installFakeFeatureFlagsNetwork() throws {
+        let sha256: @convention(block) ([Int]) -> [Int] = { bytes in
+            SHA256.hash(data: Data(bytes.map { UInt8($0) })).map { Int($0) }
+        }
+        let decodeBase64: @convention(block) (String) -> JSValue = { string in
+            let context = JSContext.current()!
+            guard let data = Data(base64Encoded: string) else {
+                context.exception = JSValue(newErrorFromMessage: "The string is not correctly encoded.", in: context)
+                return JSValue(undefinedIn: context)
+            }
+            return JSValue(object: String(data.map { Character(UnicodeScalar($0)) }), in: context)
+        }
+        context.setObject(sha256, forKeyedSubscript: "__sha256" as NSString)
+        context.setObject(decodeBase64, forKeyedSubscript: "atob" as NSString)
+
+        context.evaluateScript("""
+        chrome.runtime.id = '\(Self.webKitIdentifier)';
+
+        globalThis.crypto = {
+            subtle: {
+                digest: function(algorithm, data) {
+                    if (algorithm !== 'SHA-256') {
+                        return Promise.reject(new Error('Unsupported algorithm ' + algorithm));
+                    }
+                    var bytes = Array.prototype.slice.call(new Uint8Array(data.buffer || data));
+                    return Promise.resolve(new Uint8Array(__sha256(bytes)).buffer);
+                }
+            }
+        };
+
+        globalThis.URL = function(input, base) {
+            var href = String(input instanceof URL ? input.href : input);
+            if (href.indexOf('://') === -1) {
+                throw new TypeError('Invalid URL: ' + href);
+            }
+            var queryStart = href.indexOf('?');
+            var withoutQuery = queryStart === -1 ? href : href.slice(0, queryStart);
+            var pairs = queryStart === -1 ? [] : href.slice(queryStart + 1).split('&').map(function(pair) {
+                var separator = pair.indexOf('=');
+                return [decodeURIComponent(pair.slice(0, separator)), decodeURIComponent(pair.slice(separator + 1))];
+            });
+            var pathStart = withoutQuery.indexOf('/', withoutQuery.indexOf('://') + 3);
+            this.pathname = pathStart === -1 ? '/' : withoutQuery.slice(pathStart);
+            this.searchParams = {
+                get: function(name) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    return pair ? pair[1] : null;
+                },
+                set: function(name, value) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    if (pair) { pair[1] = String(value); } else { pairs.push([name, String(value)]); }
+                }
+            };
+            Object.defineProperty(this, 'href', {
+                get: function() {
+                    var query = pairs.map(function(pair) {
+                        return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]);
+                    }).join('&');
+                    return withoutQuery + (query ? '?' + query : '');
+                }
+            });
+        };
+        URL.prototype.toString = function() { return this.href; };
+
+        globalThis.Request = function(input, init) {
+            var source = input instanceof Request ? input : {};
+            init = init || {};
+            this.url = input instanceof Request ? input.url : String(input);
+            this.method = init.method || source.method || 'GET';
+            this.headers = init.headers || source.headers || {};
+        };
+
+        var fetchCalls = [];
+        var fakeResponse = { ok: true };
+        var fakeFetchReturnValue = Promise.resolve(fakeResponse);
+        var fakeFetch = function(input, init) {
+            fetchCalls.push({ input: input, init: init });
+            return fakeFetchReturnValue;
+        };
+        globalThis.fetch = fakeFetch;
         """)
         try assertNoExceptions()
     }

@@ -529,7 +529,7 @@ struct OnboardingIntroContentProviderTests {
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.cookiePopupsAndAds,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.duckplayer,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.privateSearch,
-                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.hideLocationWithVPN
+                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.secureWiFiWithVPN
             ])
             #expect(features.map(\.ddgAvailability) == [.available, .available, .available, .subscription])
             #expect(features.allSatisfy { $0.competitorAvailability == .unavailable })

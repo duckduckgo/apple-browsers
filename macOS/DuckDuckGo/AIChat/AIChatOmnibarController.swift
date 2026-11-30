@@ -111,6 +111,7 @@ final class AIChatOmnibarController {
     private let subscriptionManager: any SubscriptionManager
     private let subscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselling
     private let usageLimitsStore: DuckAiUsageLimitsStore?
+    private let windowControllersManager: WindowControllersManagerProtocol
     private lazy var attachedTabsTracker = AIChatAttachedTabsTracker(
         origin: origin,
         windowControllersManager: Application.appDelegate.windowControllersManager
@@ -402,7 +403,8 @@ final class AIChatOmnibarController {
         usageLimitsStore: DuckAiUsageLimitsStore? = nil,
         userDefaultModelStorage: DuckAiNativeStorageHandling? = nil,
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
-        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil
+        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil,
+        windowControllersManager: WindowControllersManagerProtocol? = nil
     ) {
         self.aiChatTabOpener = aiChatTabOpener
         self.surface = surface
@@ -425,6 +427,7 @@ final class AIChatOmnibarController {
         self.usageLimitsStore = usageLimitsStore
         self.termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore)
         self.inputOutcomePixelFiring = inputOutcomePixelFiring
+        self.windowControllersManager = windowControllersManager ?? Application.appDelegate.windowControllersManager
         self.suggestionsViewModel = AIChatSuggestionsViewModel(
             maxSuggestions: suggestionsReader?.maxHistoryCount ?? AIChatSuggestionsViewModel.defaultMaxSuggestions
         )
@@ -1277,8 +1280,19 @@ final class AIChatOmnibarController {
     private func subscribeToPasteTextFlagChanges() {
         featureFlagger.updatesPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.clearPastedTextsIfDisabled() }
+            .sink { [weak self] in self?.clearAllPastedTextsIfDisabled() }
             .store(in: &cancellables)
+    }
+
+    /// Tabs that aren't selected keep their drafts, so turning the flag back on would bring their chips back.
+    private func clearAllPastedTextsIfDisabled() {
+        guard !isPasteTextEnabled else { return }
+        draftStore?.setAIChatPastedTexts([])
+        for viewModel in windowControllersManager.allTabCollectionViewModels {
+            for tab in viewModel.tabCollection.loadedTabs + (viewModel.pinnedTabsCollection?.loadedTabs ?? []) {
+                tab.addressBarSharedTextState.setAIChatPastedTexts([])
+            }
+        }
     }
 
     /// UUID of the tab the omnibar is currently overlaid on, or `nil` when no tab is selected.
@@ -1700,7 +1714,9 @@ final class AIChatOmnibarController {
             self.persistAttachmentsToActiveTab([])
             self.persistTabAttachmentsToActiveTab([])
             self.persistFileAttachmentsToActiveTab([])
-            self.draftStore?.setAIChatPastedTexts([])
+            if let snapshotDraftStore {
+                snapshotDraftStore.setAIChatPastedTexts(snapshotDraftStore.aiChatPastedTexts.filter { !snapshotPastedTexts.contains($0) })
+            }
             self.clearModelPick(in: snapshotDraftStore)
             delegate?.aiChatOmnibarControllerDidSubmit(self)
         }

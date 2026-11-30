@@ -74,7 +74,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
             preferences: mockPreferences,
             modelsService: mockModelsService,
             subscriptionManager: mockSubscriptionManager,
-            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter
+            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter,
+            windowControllersManager: WindowControllersManagerMock(tabCollectionViewModels: [tabCollectionViewModel])
         )
         controller.delegate = mockDelegate
     }
@@ -1295,6 +1296,52 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
         XCTAssertEqual(firstTabState?.aiChatPastedTexts, [])
         XCTAssertEqual(controller.activePastedTexts, [])
+    }
+
+    func testWhenPasteTextFlagTurnsOffAndOnBeforeReturningToATab_ThenItsPastedTextsStayCleared() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let firstTabState = activeSharedState
+        tabCollectionViewModel.appendNewTab()
+
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
+        featureFlagger.triggerUpdate()
+        // The flag update is delivered on the main queue, so a block queued after it runs once it was handled.
+        let delivered = expectation(description: "Flag update delivered")
+        DispatchQueue.main.async { delivered.fulfill() }
+        await fulfillment(of: [delivered], timeout: 1)
+        enablePasteText()
+        tabCollectionViewModel.select(at: .unpinned(0))
+
+        XCTAssertEqual(firstTabState?.aiChatPastedTexts, [])
+        XCTAssertEqual(controller.activePastedTexts, [])
+    }
+
+    func testWhenTabChangesWhileSubmitting_ThenOnlyTheSubmittedPastesLeaveTheirTab() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let submittingTabState = activeSharedState
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+        tabCollectionViewModel.appendNewTab()
+        let unsent = String(repeating: "b", count: 4_000)
+        _ = controller.attachPastedTextIfLong(unsent)
+        let otherTabState = activeSharedState
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertEqual(submittingTabState?.aiChatPastedTexts, [])
+        XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
     }
 
     // MARK: - Submit-time file re-validation

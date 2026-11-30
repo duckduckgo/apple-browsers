@@ -111,7 +111,7 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
     }
 
     override func loadView() {
-        view = MouseOverView()
+        view = AIChatOmnibarRootView()
         view.wantsLayer = true
         view.layer?.masksToBounds = false
         view.setAccessibilityIdentifier("AIChatOmnibarTextContainerViewController.view")

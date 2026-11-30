@@ -124,6 +124,13 @@ private final class BottomEdgeStrokeView: NSView {
     }
 }
 
+/// Root view of the omnibar panels. `MouseOverView` is a cell-less `NSControl`, which AppKit exposes to accessibility without its subviews.
+final class AIChatOmnibarRootView: MouseOverView {
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: subviews.filter { !$0.isHidden })
+    }
+}
+
 final class AIChatOmnibarContainerViewController: NSViewController {
 
     private enum Constants {
@@ -496,7 +503,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     override func loadView() {
-        view = MouseOverView()
+        view = AIChatOmnibarRootView()
     }
 
     override func viewDidLoad() {

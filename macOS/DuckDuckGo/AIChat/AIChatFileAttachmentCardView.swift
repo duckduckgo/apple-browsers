@@ -132,6 +132,8 @@ final class AIChatFileAttachmentCardView: NSView {
 
         titleLabel.stringValue = title
         self.toolTip = toolTip
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
         setAccessibilityLabel(accessibilityLabel)
 
         removeButton.image = DesignSystemImages.Glyphs.Size16.clearSolid

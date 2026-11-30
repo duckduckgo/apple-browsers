@@ -125,6 +125,33 @@ enum AssistedOptOutText {
                                                  value: "Keep Going",
                                                  comment: "Dismisses the stop confirmation and continues the removal.")
 
+    static let couldNotFinish = NSLocalizedString("pir.assisted.status.failed", bundle: .module,
+                                                 value: "Couldn't finish",
+                                                 comment: "Status after an assisted removal stopped on an error.")
+
+    static func failedSubtitle(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.failed.subtitle", bundle: .module,
+                                      value: "We couldn't finish your request to %@.",
+                                      comment: "Panel detail after an assisted removal stopped on an error. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
+
+    static let somethingWentWrong = NSLocalizedString("pir.assisted.failed.title", bundle: .module,
+                                                 value: "Something went wrong",
+                                                 comment: "Heading of the card shown when an assisted removal stops on an error.")
+
+    static let failedInstruction = NSLocalizedString("pir.assisted.failed.instruction", bundle: .module,
+                                                 value: "The page didn't respond as expected. Try again to start the request from the beginning.",
+                                                 comment: "Explains an assisted removal error and how to recover from it.")
+
+    static let tryAgain = NSLocalizedString("pir.assisted.try-again", bundle: .module,
+                                                 value: "Try Again",
+                                                 comment: "Restarts an assisted removal that stopped on an error.")
+
+    static let failedStep = NSLocalizedString("pir.assisted.step.failed", bundle: .module,
+                                                 value: "Failed",
+                                                 comment: "Accessibility label for the step where an assisted removal stopped on an error.")
+
     static let yourTurn = NSLocalizedString("pir.assisted.user.title", bundle: .module,
                                                  value: "Your turn",
                                                  comment: "Heading above instructions for the current user step.")

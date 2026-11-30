@@ -116,6 +116,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     private var isClosed = false
     private var isConfirmingStop = false
     private weak var statusToolbarItem: NSToolbarItem?
+    private weak var embeddedWebView: WKWebView?
 
     init(session: AssistedOptOutSession, window: NSWindow,
          loadFavicon: @escaping @MainActor (AssistedOptOut.DataBroker) async -> Data?,
@@ -234,6 +235,9 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     private func embed(_ webView: WKWebView) {
         guard webView.superview !== pageView else { return }
+        // Try again runs on a new web view, so the failed run's page goes.
+        embeddedWebView?.removeFromSuperview()
+        embeddedWebView = webView
         webView.removeFromSuperview()
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageView.addSubview(webView, positioned: .below, relativeTo: coverView)
@@ -250,17 +254,17 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         coverView.isHidden = phase != .ready && showsPage
         styleStatusItem(for: phase)
         switch phase {
-        case .ready, .submitted, .queued, .agentInControl:
+        case .ready, .submitted, .failed, .queued, .agentInControl:
             edgeView.setEdge(.none)
         case .userTurn:
             edgeView.setEdge(.user)
             if let webView = session.webView { window?.makeFirstResponder(webView) }
         }
-        if let webView = session.webView { updatePageLockAndDim(of: webView, for: phase) }
+        if let webView = embeddedWebView { updatePageLockAndDim(of: webView, for: phase) }
     }
 
     private func updatePageLockAndDim(of webView: WKWebView, for phase: AssistedAttemptPhase) {
-        let ignoresInput = phase == .queued || phase == .agentInControl || phase == .submitted
+        let ignoresInput = phase == .queued || phase == .agentInControl || phase == .submitted || phase == .failed
         (webView as? UserInputIgnoring)?.ignoresUserInput = ignoresInput
         webView.animator().alphaValue = ignoresInput ? 0.85 : 1
     }
@@ -310,8 +314,8 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         switch session.phase {
         case .submitted:
             return true
-        case .ready:
-            // Nothing has started yet, so cancel without asking.
+        case .ready, .failed:
+            // Nothing is running, so cancel without asking.
             session.requestCancel()
             return false
         case .queued, .agentInControl, .userTurn:

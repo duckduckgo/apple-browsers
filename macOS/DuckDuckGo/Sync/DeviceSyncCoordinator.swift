@@ -179,7 +179,7 @@ extension DeviceSyncCoordinator {
     }
 
     @MainActor
-    static func openPairingFromAddressBarIfNeeded(for query: String, isSuggestionSelected: Bool) -> Bool {
+    static func openPairingFromAddressBarIfNeeded(for query: String, isSuggestionSelected: Bool, beforeOpeningPairing: () -> Void = {}) -> Bool {
         guard let syncService = NSApp.delegateTyped.syncService,
               SyncPairingURL(addressBarQuery: query,
                              isSuggestionSelected: isSuggestionSelected,
@@ -187,6 +187,7 @@ extension DeviceSyncCoordinator {
                              featureFlagger: Application.appDelegate.featureFlagger) != nil,
               let coordinator = DeviceSyncCoordinator() else { return false }
 
+        beforeOpeningPairing()
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .sync)
         Task { @MainActor in
             await coordinator.syncWithAnotherDevicePressed(source: nil)

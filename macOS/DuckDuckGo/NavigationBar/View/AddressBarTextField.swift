@@ -495,10 +495,14 @@ final class AddressBarTextField: NSTextField {
     }
 
     private func openSyncPairingIfNeeded(for query: String, isSuggestionSelected: Bool) -> Bool {
-        guard DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: query, isSuggestionSelected: isSuggestionSelected) else { return false }
-        hideSuggestionWindow()
-        window?.makeFirstResponder(nil)
-        return true
+        DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: query, isSuggestionSelected: isSuggestionSelected) {
+            suggestionContainerViewModel?.clearUserStringValue()
+            suggestionContainerViewModel?.clearSelection()
+            hideSuggestionWindow()
+            tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
+            updateValue(selectedTabViewModel: nil, addressBarString: nil)
+            window?.makeFirstResponder(nil)
+        }
     }
 
     /// Called from MainViewController when user presses Shift/Control + Enter (keyboard shortcut)

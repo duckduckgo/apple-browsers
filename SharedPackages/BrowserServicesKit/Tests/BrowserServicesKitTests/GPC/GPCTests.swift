@@ -120,7 +120,10 @@ final class GPCTests: XCTestCase {
         for config in configs {
             for url in urls {
                 for gpcEnabled in [true, false] {
-                    let request = GPCRequestFactory().requestForGPC(basedOn: URLRequest(url: url), config: config, gpcEnabled: gpcEnabled)
+                    // WebKit navigation requests always carry headers; requestForGPC only edits requests that have some.
+                    var incoming = URLRequest(url: url)
+                    incoming.setValue("text/html", forHTTPHeaderField: "Accept")
+                    let request = GPCRequestFactory().requestForGPC(basedOn: incoming, config: config, gpcEnabled: gpcEnabled)
                     let addsHeader = request?.value(forHTTPHeaderField: GPCRequestFactory.Constants.secGPCHeader) == "1"
                     XCTAssertEqual(GPCRequestFactory().shouldEnableGPCAPI(for: url, config: config, gpcEnabled: gpcEnabled),
                                    addsHeader,

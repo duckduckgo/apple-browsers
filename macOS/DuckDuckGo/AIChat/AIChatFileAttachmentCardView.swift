@@ -86,6 +86,42 @@ final class AIChatFileAttachmentCardView: NSView {
         return label
     }()
 
+    private let characterCountLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.font = .systemFont(ofSize: 11)
+        label.textColor = NSColor(designSystemColor: .destructivePrimary)
+        label.isHidden = true
+        return label
+    }()
+
+    /// Title over the count, centred as one block so the title stays centred while the count is hidden.
+    private lazy var textStackView: NSStackView = {
+        let stack = NSStackView(views: [titleLabel, characterCountLabel])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
+        return stack
+    }()
+
+    /// A pasted text's own length; `nil` for files, which never show a count.
+    private let characterCount: Int?
+    private let baseAccessibilityLabel: String
+
+    /// Shows a pasted text's own length while the prompt is over its limit.
+    var showsCharacterCount = false {
+        didSet {
+            guard let characterCount, showsCharacterCount != oldValue else { return }
+            characterCountLabel.isHidden = !showsCharacterCount
+            setAccessibilityLabel(showsCharacterCount
+                                  ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(characterCount))"
+                                  : baseAccessibilityLabel)
+        }
+    }
+
     private let removeButton: PointingHandButton = {
         let button = PointingHandButton()
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -105,7 +141,8 @@ final class AIChatFileAttachmentCardView: NSView {
                   thumbnailView: filePreviewView,
                   title: attachment.fileName,
                   toolTip: attachment.fileName, // the label truncates; the tooltip carries the full name
-                  accessibilityLabel: String(format: UserText.aiChatFileAttachmentAccessibilityFormat, attachment.fileName))
+                  accessibilityLabel: String(format: UserText.aiChatFileAttachmentAccessibilityFormat, attachment.fileName),
+                  characterCount: nil)
     }
 
     /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
@@ -116,24 +153,31 @@ final class AIChatFileAttachmentCardView: NSView {
                   thumbnailView: AIChatPastedTextThumbnailView(),
                   title: UserText.aiChatPastedTextAttachmentTitle,
                   toolTip: UserText.aiChatPastedTextAttachmentTooltip,
-                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit))))
+                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit))),
+                  characterCount: pastedText.length)
         removeButton.toolTip = UserText.aiChatRemovePastedTextButton
         removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
     }
 
-    private init(attachmentId: UUID, thumbnailView: AIChatAttachmentThumbnailTileView, title: String, toolTip: String, accessibilityLabel: String) {
+    private init(attachmentId: UUID, thumbnailView: AIChatAttachmentThumbnailTileView, title: String, toolTip: String, accessibilityLabel: String,
+                 characterCount: Int?) {
         self.attachmentId = attachmentId
         self.thumbnailView = thumbnailView
+        self.characterCount = characterCount
+        self.baseAccessibilityLabel = accessibilityLabel
         super.init(frame: .zero)
 
         translatesAutoresizingMaskIntoConstraints = false
         addSubview(shadowBackingView)
         addSubview(cardView)
         cardView.addSubview(thumbnailView)
-        cardView.addSubview(titleLabel)
+        cardView.addSubview(textStackView)
         addSubview(removeButton) // outside the card so its overflow can clip past the corner.
 
         titleLabel.stringValue = title
+        if let characterCount {
+            characterCountLabel.stringValue = UserText.aiChatCharacterCount(characterCount)
+        }
         self.toolTip = toolTip
         setAccessibilityElement(true)
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
@@ -166,9 +210,9 @@ final class AIChatFileAttachmentCardView: NSView {
             thumbnailView.widthAnchor.constraint(equalToConstant: Constants.thumbnailSize),
             thumbnailView.heightAnchor.constraint(equalToConstant: Constants.thumbnailSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: Constants.spacingAfterThumbnail),
-            titleLabel.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
-            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.trailingPadding),
+            textStackView.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: Constants.spacingAfterThumbnail),
+            textStackView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
+            textStackView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.trailingPadding),
 
             removeButton.centerXAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.removeButtonInset),
             removeButton.centerYAnchor.constraint(equalTo: cardView.topAnchor, constant: Constants.removeButtonInset),

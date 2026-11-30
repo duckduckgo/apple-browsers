@@ -586,24 +586,19 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
     func updateFullScreenSnapshotForCurrentTab() {
         guard let tab = tabsModel.currentTab else { return }
-        // Tab-switcher entry can dismiss editing synchronously in the same run loop.
-        // Capture the restored layout rather than the last rendered focused frame.
-        coordinator.superview.layoutIfNeeded()
-        storeFullScreenSnapshot(forTab: tab, afterScreenUpdates: true)
+        updateFullScreenSnapshot(forTab: tab)
     }
 
     /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
-    /// Draws the last rendered frame: callers are about to swap tabs, and forcing a render
-    /// mid-swap can hand back a screen surface that is no longer valid when it is read.
     func updateFullScreenSnapshot(forTab tab: Tab) {
-        storeFullScreenSnapshot(forTab: tab, afterScreenUpdates: false)
-    }
-
-    private func storeFullScreenSnapshot(forTab tab: Tab, afterScreenUpdates: Bool) {
-        guard !floatingUIManager.isFloatingUIEnabled,
-              let snapshot = makeFullScreenSnapshot(afterScreenUpdates: afterScreenUpdates) else { return }
+        guard !floatingUIManager.isFloatingUIEnabled else { return }
+        // Tab-switcher entry can dismiss editing synchronously in the same run loop.
+        // Capture the restored layout rather than the last rendered focused frame.
+        coordinator.superview.layoutIfNeeded()
+        guard let snapshot = makeFullScreenSnapshot(afterScreenUpdates: true) else { return }
         tabPreviewsSource.updateFullScreenSnapshot(snapshot, forTab: tab)
     }
+
 
     /// Renders the live `MainViewController.view` (`coordinator.superview`) into a `UIImage`,
     /// transiently zeroing the overlay's alpha so the overlay doesn't appear in its own

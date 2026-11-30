@@ -177,6 +177,23 @@ final class AuditLogNotificationTests: XCTestCase {
         XCTAssertTrue(errors.isEmpty)
     }
 
+    func testMissingFinalCursorDoesNotNotifyUntilSuccessfulRetry() async throws {
+        try seed()
+        let loginPage = AuditLogPage(entries: [entry("login")], after: "page", before: nil)
+        pages([loginPage, AuditLogPage(entries: [], after: nil, before: nil)])
+        let poller = makePoller()
+        let result = await poller.startPolling(for: account)?.result
+        XCTAssertThrowsError(try result?.get())
+        XCTAssertTrue(notifications.isEmpty)
+        XCTAssertEqual(try checkpoint().cursor, "start")
+        XCTAssertTrue(try checkpoint().pendingEvents.isEmpty)
+
+        pages([loginPage, AuditLogPage(entries: [], after: "end", before: nil)])
+        try await poller.startPolling(for: account)?.value
+        XCTAssertEqual(notifications.map { $0.events.map(\.id) }, [["login"]])
+        XCTAssertEqual(try checkpoint().cursor, "end")
+    }
+
     func testFetchFailureDoesNotNotifyOrPartiallyPersistEvents() async throws {
         try seed()
         var calls = 0

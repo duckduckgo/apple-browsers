@@ -191,11 +191,11 @@ final class AuditLogPoller {
             while true {
                 try checkCanPoll(account)
                 let page = try await accountManager.fetchAuditLog(for: account, cursor: .after(cursor), limit: Constants.pageSize)
+                let nextCursor = try afterCursor(in: page)
                 if page.entries.isEmpty {
-                    try await process(entries, startingCursor: startingCursor, finalPage: page, for: account)
+                    try await process(entries, startingCursor: startingCursor, finalCursor: nextCursor, for: account)
                     return
                 }
-                let nextCursor = try afterCursor(in: page)
                 guard nextCursor != cursor else { throw AuditLogError.nonAdvancingAfterCursor }
                 cursor = nextCursor
                 // Forward cursors advance toward newer events; prepend each newest-first page.
@@ -212,11 +212,11 @@ final class AuditLogPoller {
     private func initialize(for account: SyncAccount) async throws {
         try checkCanPoll(account)
         let page = try await accountManager.fetchAuditLog(for: account, cursor: nil, limit: Constants.pageSize)
-        try save(page, for: account, isInitialPage: true, processedIDs: page.entries.map(\.id))
+        try save(cursor: afterCursor(in: page), for: account, initialPage: page, processedIDs: page.entries.map(\.id))
     }
 
     private func process(_ entries: [AuditLogEntryDecodingResult], startingCursor: String,
-                         finalPage: AuditLogPage, for account: SyncAccount) async throws {
+                         finalCursor: String, for account: SyncAccount) async throws {
         try checkCanPoll(account)
         let recentIDs = try checkpointLock.withLock { Set(try checkpoint(for: account.userId).recentEventIDs) }
         let reviewDate = try reviewedThrough(account.userId)
@@ -234,16 +234,15 @@ final class AuditLogPoller {
             await notify(SyncLoginNotification(identifier: "sync-login-\(digest)", accountID: account.userId, events: events))
         }
         // Scheduling is best effort. An interruption after delivery but before this write can repeat the alert.
-        try save(finalPage, for: account, isInitialPage: false, newEvents: events, processedIDs: entries.map(\.id))
+        try save(cursor: finalCursor, for: account, newEvents: events, processedIDs: entries.map(\.id))
     }
 
-    private func save(_ page: AuditLogPage, for account: SyncAccount, isInitialPage: Bool,
+    private func save(cursor: String, for account: SyncAccount, initialPage: AuditLogPage? = nil,
                       newEvents: [SyncLoginEvent] = [], processedIDs: [String]) throws {
-        let cursor = try afterCursor(in: page)
         try checkCanPoll(account)
         try checkpointLock.withLock {
             try Task.checkCancellation()
-            if isInitialPage { try initializeReviewState(page, account) }
+            if let initialPage { try initializeReviewState(initialPage, account) }
             // Initialization may synchronously cancel polling or remove the account.
             try Task.checkCancellation()
             // Re-read under the same lock used by dismissal, so an in-flight poll cannot restore dismissed events.

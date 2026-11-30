@@ -293,8 +293,17 @@ final class BrowserToolPermissionPromptPresenter {
     /// The icon's click, which translates like the offer's Translate (R3).
     func translateWithIcon(for tabID: TabIdentifier) {
         guard let index = requests.firstIndex(where: { $0.ownerTabID == tabID && $0.kind.isTranslateIcon }) else { return }
+        pixelFiring?.fire(TranslateOfferPixel.iconClicked, frequency: .dailyAndCount)
         translate(requests.remove(at: index))
         refresh()
+    }
+
+    /// The icon finished revealing. Only the request on the button counts: a stale reveal can finish after another tab took it. A tab switch back to the same page reveals it again, which doesn't count.
+    func iconRevealed(for tabID: TabIdentifier) {
+        guard let request = requests.first(where: { $0.ownerTabID == tabID && $0.kind.isTranslateIcon }),
+              shown.values.contains(where: { $0.requestID == request.id }),
+              shownTranslateOfferIDs.insert(request.id).inserted else { return }
+        pixelFiring?.fire(TranslateOfferPixel.iconShown, frequency: .dailyAndCount)
     }
 
     private func translate(_ request: Request) {
@@ -401,9 +410,11 @@ final class BrowserToolPermissionPromptPresenter {
         case .translateIcon(let languageCode):
             shown[key] = Shown(requestID: request.id, popover: nil, tabBar: tabBar, keyMonitor: nil)
             translatePages.recordOffered(languageCode: languageCode)
-            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translateAi, title: UserText.aiChatTranslate) { [weak self] in
+            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translateAi, title: UserText.aiChatTranslate, action: { [weak self] in
                 self?.translateWithIcon(for: tabID)
-            }
+            }, shown: { [weak self] in
+                self?.iconRevealed(for: tabID)
+            })
             return
         }
         let popover = NSPopover()

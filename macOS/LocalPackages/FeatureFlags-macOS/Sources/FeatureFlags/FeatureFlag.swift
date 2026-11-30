@@ -475,6 +475,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215994572643392
     case aiChatNtpScreenshot
 
+    /// Duck.ai "Add Screenshot" in the Duck.ai web app's attach menu (sidebar and full tab).
+    case aiChatDuckAiScreenshot
+
     /// Duck.ai: pasting images and copied files into the address bar and prompt bar prompt.
     /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215994572643392
     case aiChatPasteImages
@@ -512,10 +515,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213489080183740
     case webViewLookUpAction
-
-    /// Enables the "Sync your bookmarks" promo (Bookmarks panel and Manage Bookmarks) in the promo queue.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219214632218734?focus=true
-    case promoQueueSyncSetupBookmarksPromo
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true
     case defaultBrowserWinBackPromo
@@ -1025,6 +1024,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarScreenshot), category: .duckAI)
         case .aiChatNtpScreenshot:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.ntpScreenshot), category: .duckAI)
+        case .aiChatDuckAiScreenshot:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.duckAiScreenshot), category: .duckAI)
         case .aiChatPasteImages:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pasteImages), category: .duckAI)
         case .aiChatNtpPasteImages:
@@ -1047,8 +1048,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.addressBarRecentChats), category: .duckAI)
         case .webViewLookUpAction:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.webViewLookUpAction))
-        case .promoQueueSyncSetupBookmarksPromo:
-            Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.syncSetupBookmarksPromo))
         case .defaultBrowserWinBackPromo:
             Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.defaultBrowserWinBackPromo))
         case .websitesHistoryFirstTimeQuitSurvey:

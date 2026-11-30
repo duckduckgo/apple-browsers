@@ -26,6 +26,12 @@ enum TranslateOfferPixel: PixelKit.Event {
     /// Event Trigger: The offer showed for a page. Not fired again when the user returns to the tab.
     case shown
 
+    /// Event Trigger: The icon-only button revealed for a page. Not fired again when the user returns to the tab.
+    case iconShown
+
+    /// Event Trigger: The user clicked the icon-only button, which translates the page.
+    case iconClicked
+
     /// Event Trigger: The user closed the offer. `dontAskAgain` is the checkbox, whatever the answer.
     case answered(TranslateOfferAnswer, dontAskAgain: Bool)
 
@@ -44,15 +50,25 @@ enum TranslateOfferPixel: PixelKit.Event {
     var name: String {
         switch self {
         case .shown: "aichat_translate_offer_shown"
+        case .iconShown: "aichat_translate_offer_icon_shown_macos"
+        case .iconClicked: "aichat_translate_offer_icon_clicked_macos"
         case .answered: "aichat_translate_offer_answered"
         case .settingChanged: "aichat_translate_pages_setting_changed"
         case .suppressed: "aichat_translate_offer_suppressed"
         }
     }
 
+    /// The icon pixels follow the current naming rule; the older offer pixels keep their shipped `m_mac_` names.
+    var namePrefix: PixelKitNamePrefix {
+        switch self {
+        case .iconShown, .iconClicked: .none
+        default: .platformDefault
+        }
+    }
+
     var parameters: [String: String]? {
         switch self {
-        case .shown:
+        case .shown, .iconShown, .iconClicked:
             return nil
         case .answered(let answer, let dontAskAgain):
             return ["answer": answer.rawValue, "dont_ask_again": String(dontAskAgain)]

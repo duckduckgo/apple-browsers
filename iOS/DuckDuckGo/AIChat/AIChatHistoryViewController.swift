@@ -759,10 +759,9 @@ extension AIChatHistoryViewController: UITableViewDataSource {
         chatCell.titleLabel.text = viewModel.title(forRowAt: indexPath)
         chatCell.iconImageView.image = viewModel.icon(forRowAt: indexPath)
         let chatId = viewModel.chatId(forRowAt: indexPath)
-        let chatTitle = viewModel.title(forRowAt: indexPath) ?? ""
         chatCell.onFireTapped = { [weak self] fireButton in
             guard let self, let chatId, !self.isEditingChats else { return }
-            self.confirmDelete(chatId: chatId, title: chatTitle, from: fireButton)
+            self.confirmDelete(chatId: chatId, from: fireButton)
         }
         if isSidebar {
             chatCell.applySidebarAppearance(isCurrentChat: chatId != nil && chatId == currentChatId)
@@ -899,13 +898,13 @@ extension AIChatHistoryViewController: UITableViewDelegate {
 
     /// Asks before deleting a single chat from the row's always-visible Fire Button, so a stray tap can't burn it.
     /// Uses the same "Delete this chat?" confirmation as recent-chat suggestions; deletes once it dismisses.
-    private func confirmDelete(chatId: String, title: String, from source: UIView) {
+    private func confirmDelete(chatId: String, from source: UIView) {
         FireConfirmationPresenter().presentFireConfirmation(
             on: self,
             attachPopoverTo: source,
             tabViewModel: nil,
             pixelSource: .browsing,
-            fireContext: FireConfirmationPresenter.deleteChatFireContext(chatTitle: title),
+            fireContext: FireConfirmationPresenter.deleteChatFireContext,
             browsingMode: .normal,
             onConfirm: { [weak self] _ in self?.performDelete(chatId: chatId) },
             onCancel: {}

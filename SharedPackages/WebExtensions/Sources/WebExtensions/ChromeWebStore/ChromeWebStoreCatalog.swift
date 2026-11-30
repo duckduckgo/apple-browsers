@@ -28,7 +28,8 @@ public enum ChromeWebStoreID: String {
 
     /// Password managers that take over DuckDuckGo autofill while they are loaded, because they never
     /// turn `chrome.privacy.services.passwordSavingEnabled` off to become the default password manager.
-    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass]
+    /// Proton Pass can, but only after the user grants its optional `privacy` permission.
+    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass, .protonPass]
 }
 
 public struct ChromeWebStoreListing: Equatable, Identifiable {

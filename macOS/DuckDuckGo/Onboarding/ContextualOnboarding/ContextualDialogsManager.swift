@@ -19,7 +19,7 @@
 import Foundation
 import Combine
 import Persistence
-import PrivacyDashboard
+import Subscription
 
 /// Represents the current state of onboarding.
 enum ContextualOnboardingState: String {
@@ -36,13 +36,15 @@ enum ContextualDialogType: Equatable {
     case trackers(message: NSAttributedString, shouldFollowUp: Bool)
     case tryFireButton
     case highFive
+    case tryDuckAI
     case subscriptionUpsell
+    case thatsDuckAI
 }
 
 /// Protocol for providing the appropriate dialog type based on a Tab.
 protocol ContextualOnboardingDialogTypeProviding {
     /// Returns a dialog type for the provided tab and  privacy information.
-    func dialogTypeForTab(_ tab: Tab, privacyInfo: PrivacyInfo?) -> ContextualDialogType?
+    func dialogTypeForTab(_ tab: Tab) -> ContextualDialogType?
 
     /// Returns the last dialog shown if it was shown for the given tab.
     func lastDialogForTab(_ tab: Tab) -> ContextualDialogType?
@@ -55,9 +57,21 @@ protocol ContextualOnboardingDialogTypeProviding {
 protocol ContextualOnboardingStateUpdater: AnyObject {
     var state: ContextualOnboardingState { get set }
     var isContextualOnboardingCompletedPublisher: Published<Bool>.Publisher { get }
+    /// Whether the Duck.ai path is waiting for the user to delete their chat with Fire.
+    var isWaitingForDuckAIChatDeletion: Bool { get }
     func gotItPressed()
     func fireButtonUsed()
     func turnOffFeature()
+}
+
+/// Starts the contextual onboarding path the user picked on the junction.
+protocol ContextualOnboardingPathStarting: AnyObject {
+    func startPath(_ kind: ContextualOnboardingPathKind, query: String)
+}
+
+/// Locks the browser UI while contextual onboarding needs the user to stay on one tab.
+protocol ContextualOnboardingUILocking: AnyObject {
+    @MainActor func setUILock(_ lock: UserInteractionLock)
 }
 
 /// Protocol for storing onboarding state data.
@@ -85,10 +99,13 @@ public class ContextualOnboardingStateStorage: ContextualOnboardingStateStoring 
 }
 
 /// Main manager responsible for deciding which onboarding dialog to display based on the current state and tab.
-public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDialogTypeProviding, ContextualOnboardingStateUpdater {
+public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDialogTypeProviding, ContextualOnboardingStateUpdater, ContextualOnboardingPathStarting {
 
     private let progress: ContextualOnboardingProgress
     private let makePath: (ContextualOnboardingPathKind) -> ContextualOnboardingPath
+    private weak var uiLocker: ContextualOnboardingUILocking?
+    /// The lock last sent to `uiLocker`, so it's only told about changes.
+    private var appliedUILock = UserInteractionLock.unlocked
 
     /// The path chosen at the junction. No saved path means search.
     /// Built on first use, so a finished onboarding never builds one.
@@ -116,6 +133,9 @@ public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDia
             if isContextualOnboardingCompleted != isCompleted {
                 isContextualOnboardingCompleted = isCompleted
             }
+            if isCompleted {
+                progress.duckAIPrompt = nil
+            }
 
             // If onboarding is restarted, clear all stored dialogs and flags.
             if newValue == .notStarted {
@@ -123,27 +143,36 @@ public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDia
                 progress.reset()
                 activePath = makePath(.search)
             }
+            updateUILock()
         }
     }
 
     init(trackerMessageProvider: TrackerMessageProviding,
-         subscriptionUpsellExperiment: OnboardingSubscriptionUpsellEnrolling,
+         subscriptionManager: any SubscriptionManager,
          stateStorage: ContextualOnboardingStateStoring = ContextualOnboardingStateStorage(),
          settings: any ThrowingKeyedStoring<ContextualOnboardingSettings> = Application.appDelegate.keyValueStore.throwingKeyedStoring(),
+         uiLocker: ContextualOnboardingUILocking? = nil,
+         aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          makePath: ((ContextualOnboardingPathKind, ContextualOnboardingProgressReading) -> ContextualOnboardingPath)? = nil) {
         let progress = ContextualOnboardingProgress(storage: stateStorage, settings: settings)
         self.progress = progress
+        self.uiLocker = uiLocker
         self.makePath = { kind in
             if let makePath { return makePath(kind, progress) }
             switch kind {
             case .search:
                 return SearchOnboardingPath(progress: progress,
-                                            subscriptionUpsellExperiment: subscriptionUpsellExperiment,
-                                            trackerMessageProvider: trackerMessageProvider)
+                                            subscriptionManager: subscriptionManager,
+                                            trackerMessageProvider: trackerMessageProvider,
+                                            aiChatMenuConfig: aiChatMenuConfig)
+            case .duckAI:
+                return DuckAIOnboardingPath(progress: progress, subscriptionManager: subscriptionManager)
             }
         }
         // Compares the raw value, as before: an unreadable saved value counts as not completed here.
         self.isContextualOnboardingCompleted = stateStorage.stateString == ContextualOnboardingState.onboardingCompleted.rawValue
+        // After a relaunch, restores the lock of a path that was still running.
+        updateUILock()
     }
 
     // Returns the last dialog shown if it was shown for the given tab.
@@ -170,25 +199,65 @@ public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDia
         }
     }
 
+    var isWaitingForDuckAIChatDeletion: Bool {
+        state != .onboardingCompleted && progress.pathKind == .duckAI && !progress.fireButtonUsedOnce
+    }
+
     // Called when the user uses the fire button
     func fireButtonUsed() {
         progress.fireButtonUsedOnce = true
+        progress.duckAIPrompt = nil
+        // Fire can be used before a reopened chat shows "That's Duck.ai!"; the ending must still follow.
+        if progress.pathKind == .duckAI {
+            progress.markSeen(.thatsDuckAI)
+        }
+        updateUILock()
     }
 
-    /// Whether the active path keeps the browser UI locked. Always false on the search path.
-    var isUILocked: Bool {
-        activePath.isUILocked
+    /// The lock the active path keeps on the browser UI. None on the search path and once onboarding ends.
+    var uiLock: UserInteractionLock {
+        state == .onboardingCompleted ? .unlocked : activePath.uiLock
     }
 
-    /// Called from the junction with the path the user picked.
-    func startPath(_ kind: ContextualOnboardingPathKind) {
+    private func updateUILock() {
+        let lock = uiLock
+        // Only send changes, so an unlocked path doesn't lift the welcome onboarding's lock.
+        guard lock != appliedUILock else { return }
+        appliedUILock = lock
+        DispatchQueue.main.async { [weak uiLocker] in uiLocker?.setUILock(lock) }
+    }
+
+    /// Called from the junction with the path the user picked and the text they sent.
+    func startPath(_ kind: ContextualOnboardingPathKind, query: String) {
         progress.pathKind = kind
         activePath = makePath(kind)
         switch kind {
         case .search:
             // The user has just searched from the junction, so Try a search is skipped.
             progress.markSeen(.tryASearch)
+        case .duckAI:
+            // Only Fire used on this path unlocks it, not Delete All History during the welcome flow.
+            progress.fireButtonUsedOnce = false
+            progress.duckAIPrompt = query
         }
+        updateUILock()
+    }
+
+    /// Shows "That's Duck.ai!" again for the chat reopened in a new window.
+    func restartDuckAIChat() {
+        progress.markUnseen(.thatsDuckAI)
+    }
+
+    /// Moves to the search path, from Try a search, when the Duck.ai chat can't be reopened.
+    func fallBackToSearchPath() {
+        progress.pathKind = .search
+        progress.duckAIPrompt = nil
+        activePath = makePath(.search)
+        updateUILock()
+    }
+
+    var duckAIPrompt: String? {
+        progress.duckAIPrompt
     }
 
     // Called to turn off the contextual onboarding.
@@ -197,13 +266,13 @@ public class ContextualDialogsManager: ObservableObject, ContextualOnboardingDia
     }
 
     // Determines and returns which dialog should be shown for a given tab and privacy info.
-    func dialogTypeForTab(_ tab: Tab, privacyInfo: PrivacyInfo? = nil) -> ContextualDialogType? {
+    func dialogTypeForTab(_ tab: Tab) -> ContextualDialogType? {
         // If onboarding is complete, return nil.
         guard state != .onboardingCompleted else { return nil }
         // If onboarding hasn't started, mark it as ongoing.
         if state == .notStarted { state = .ongoing }
 
-        switch activePath.dialog(for: tab, privacyInfo: privacyInfo) {
+        switch activePath.dialog(for: tab) {
         case .next(let dialog):
             progress.markSeen(dialog)
             lastDialog = dialog
@@ -237,8 +306,12 @@ extension ContextualDialogType {
             return "tryFireButton"
         case .highFive:
             return "highFive"
+        case .tryDuckAI:
+            return "tryDuckAI"
         case .subscriptionUpsell:
             return "subscriptionUpsell"
+        case .thatsDuckAI:
+            return "thatsDuckAI"
         }
     }
 

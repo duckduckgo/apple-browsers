@@ -113,6 +113,10 @@ class MainViewCoordinator {
     private var isFloatingUIEnabled = false
     private var isDuckAIAndInputLiquidGlassEnabled = false
     var isAITabCollapsedBarFloatingOffsetEnabled: () -> Bool = { false }
+    /// Views pinned to the input that must drop with the collapsed bar's floating offset, which moves the input by transform.
+    var viewsFollowingAITabCollapsedBar: [UIView] = [] {
+        didSet { applyAITabCollapsedBarFloatingOffset() }
+    }
     private(set) var isWebInputEditing = false
     private(set) var isInMinimalChromeLayout = false
 
@@ -670,6 +674,7 @@ class MainViewCoordinator {
         // Only the vertical part, so a swipe's horizontal shift of the same views survives.
         unifiedToggleInputContainer?.transform.ty = offset
         aiTabCollapsedTopSeparator?.transform.ty = offset
+        viewsFollowingAITabCollapsedBar.forEach { $0.transform.ty = offset }
     }
 
     /// Enforces the invariant: the separator can only be visible above a visible chrome. The
@@ -719,7 +724,9 @@ class MainViewCoordinator {
             case .omnibar:
                 self?.animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: reattachingOmnibar)
             case .inlineInput:
-                self?.unifiedToggleInputContainer.alpha = 0
+                UIView.animateOnOwnTiming(duration: NewTabPageInputPresentation.inlineInputCardSwapDuration, options: .curveEaseOut) {
+                    self?.unifiedToggleInputContainer.alpha = 0
+                }
                 if self?.isFloatingUIEnabled == true {
                     self?.focusedStateBackground.alpha = 0
                 }
@@ -938,8 +945,9 @@ class MainViewCoordinator {
     /// Hides the bottom `navigationBarContainer` (the flanked UTI on AI tabs) and re-anchors the
     /// content container to the safe area, giving voice mode the full height between the AI
     /// header and the home indicator. Idempotent.
-    func setAITabBottomChromeHidden(_ hidden: Bool) {
-        guard navigationBarContainer.isHidden != hidden else { return }
+    @discardableResult
+    func setAITabBottomChromeHidden(_ hidden: Bool) -> Bool {
+        guard navigationBarContainer.isHidden != hidden else { return false }
         setNavigationBarContainerHidden(hidden, updatesAlpha: false)
         applyAITabCollapsedTopSeparatorVisibility()
         if hidden {
@@ -949,6 +957,7 @@ class MainViewCoordinator {
         } else {
             setContentContainerBottomAnchorMode(requesting: .toolbar)
         }
+        return true
     }
 
     func showAIChatTabChatHeader() {

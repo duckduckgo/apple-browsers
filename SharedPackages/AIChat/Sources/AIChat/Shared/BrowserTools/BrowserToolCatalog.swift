@@ -46,7 +46,21 @@ public final class BrowserToolCatalog {
     }
 
     public var enabledClientToolCapabilities: [ClientToolCapability] {
-        enabledTools.compactMap { clientToolCapabilitiesByName[$0.name] }
+        let tools = enabledTools.compactMap { clientToolCapabilitiesByName[$0.name] }
+        return offersRequestAccess ? tools + [.requestAccess] : tools
+    }
+
+    public var clientToolsConfiguration: ClientToolsConfiguration? {
+        let capabilities = enabledClientToolCapabilities
+        guard !capabilities.isEmpty,
+              let configuration = try? ClientToolsConfiguration(capabilities: capabilities),
+              ClientToolPayloadLimits.fits(configuration, within: ClientToolPayloadLimits.configBytes) else { return nil }
+        return configuration
+    }
+
+    /// `requestAccess` is offered only alongside at least one tool.
+    public var offersRequestAccess: Bool {
+        configuration.isRequestAccessEnabled && !enabledTools.isEmpty
     }
 
     public func tool(for capability: ClientToolCapability) -> (any BrowserTool)? {

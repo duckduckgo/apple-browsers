@@ -80,7 +80,6 @@ extension TabViewController {
 
     func buildSheetBrowsingMenu(context: BrowsingMenuContext,
                                 with bookmarksInterface: MenuBookmarksInteracting,
-                                mobileCustomization: MobileCustomization,
                                 browsingMenuSheetCapability: BrowsingMenuSheetCapable,
                                 clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
         
@@ -90,13 +89,11 @@ extension TabViewController {
         return builder.buildMenu(
             context: context,
             bookmarksInterface: bookmarksInterface,
-            mobileCustomization: mobileCustomization,
             clearTabsAndData: clearTabsAndData
         )
     }
 
     func buildBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                           mobileCustomization: MobileCustomization,
                            clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         
         var entries = [BrowsingMenuEntry]()
@@ -118,10 +115,8 @@ extension TabViewController {
         }
 
         if link != nil {
-            if mobileCustomization.isEnabled && !mobileCustomization.hasFireButton {
-                entries.append(.separator)
-                entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
-            }
+            entries.append(.separator)
+            entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
         }
 
         // Do not add separator if there are no entries so far
@@ -1091,10 +1086,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         buildBrowsingMenu(with: bookmarksInterface,
-                         mobileCustomization: mobileCustomization,
                          clearTabsAndData: clearTabsAndData)
     }
     
@@ -1175,9 +1168,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildOpenBookmarksEntry(useSmallIcon: false)
     }
 
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? {
-        guard mobileCustomization.isEnabled && !mobileCustomization.hasFireButton else { return nil }
-        return buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry {
+        buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
     }
     
     

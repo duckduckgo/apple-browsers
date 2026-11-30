@@ -34,7 +34,6 @@ protocol BrowsingMenuEntryBuilding: AnyObject {
     func makeAITabMenu() -> [BrowsingMenuEntry]
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry]
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry]
     func makeBrowsingMenuHeaderContent() -> [BrowsingMenuEntry]
 
@@ -58,7 +57,7 @@ protocol BrowsingMenuEntryBuilding: AnyObject {
     func makeReloadEntry() -> BrowsingMenuEntry?
     func makeToggleProtectionEntry() -> BrowsingMenuEntry?
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry?
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry?
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry?
     func makeKeepSignInEntry() -> BrowsingMenuEntry?
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry?
@@ -71,7 +70,6 @@ protocol BrowsingMenuBuilding: AnyObject {
     func buildMenu(
         context: BrowsingMenuContext,
         bookmarksInterface: MenuBookmarksInteracting,
-        mobileCustomization: MobileCustomization,
         clearTabsAndData: @escaping () -> Void
     ) -> BrowsingMenuModel?
 }

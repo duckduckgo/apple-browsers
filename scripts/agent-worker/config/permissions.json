@@ -20,13 +20,24 @@
       ]
     },
     {
-      "why": "git -C on the checkout, which auto uses to read history. The path is exact, since a wildcard would also match options such as -c before the subcommand",
+      "why": "Read-only git with -C <path>, which auto often uses. The * also matches options before the subcommand, so the deny list blocks the options and subcommands that run commands or change config",
       "rules": [
-        "Bash(git -C $CHECKOUT show:*)"
+        "Bash(git -C * log *)",
+        "Bash(git -C * show *)",
+        "Bash(git -C * blame *)",
+        "Bash(git -C * diff *)",
+        "Bash(git -C * status *)",
+        "Bash(git -C * grep *)",
+        "Bash(git -C * ls-files *)",
+        "Bash(git -C * rev-parse *)",
+        "Bash(git -C * merge-base *)",
+        "Bash(git -C * rev-list *)",
+        "Bash(git -C * for-each-ref *)",
+        "Bash(git -C * show-ref *)"
       ]
     },
     {
-      "why": "auto's subagents, and its worktrees, scratch and evidence dirs. These are outside the checkout, so run_agent.sh also passes them with --add-dir",
+      "why": "auto's subagents, and its worktrees, scratch and evidence dirs (including making folders there). These are outside the checkout, so run_agent.sh also passes them with --add-dir",
       "rules": [
         "Agent",
         "TodoWrite",
@@ -38,7 +49,9 @@
         "Write(~/.auto/**)",
         "Bash(git worktree add $WORKTREES/:*)",
         "Bash(git worktree list:*)",
-        "Bash(git worktree remove:*)"
+        "Bash(git worktree remove:*)",
+        "Bash(mkdir -p $WORKTREES/:*)",
+        "Bash(mkdir -p $SCRATCH/:*)"
       ]
     },
     {
@@ -148,6 +161,27 @@
         "Bash(codex:*)",
         "Bash(git config:*)",
         "Bash(git remote:*)"
+      ]
+    },
+    {
+      "why": "git options and subcommands that run a command or change config, with or without -C: -c and --config-env set config such as core.fsmonitor, --exec-path, --upload-pack and --receive-pack name programs, rebase -x and --exec run shell, and git -C on the scratch dir could use a repo the agent made there",
+      "rules": [
+        "Bash(git -c *)",
+        "Bash(git * -c *)",
+        "Bash(git *--config-env*)",
+        "Bash(git *--exec-path*)",
+        "Bash(git *--upload-pack*)",
+        "Bash(git *--receive-pack*)",
+        "Bash(git *--exec*)",
+        "Bash(git * -x *)",
+        "Bash(git -C * config *)",
+        "Bash(git -C * remote *)",
+        "Bash(git -C * submodule *)",
+        "Bash(git -C * bisect *)",
+        "Bash(git -C * filter-branch *)",
+        "Bash(git -C * difftool *)",
+        "Bash(git -C * mergetool *)",
+        "Bash(git -C $SCRATCH*)"
       ]
     },
     {

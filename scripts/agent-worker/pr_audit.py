@@ -53,7 +53,10 @@ def allowed_links(template, task, repo):
     return lambda url: (url.rstrip(".,") in known or url.startswith(ok)
                         or url.startswith(f"https://github.com/{repo}/")
                         or url.startswith(tuple(f"https://artifacts.go.duckduckgo.com/view/{c}/" for c in CONTAINERS))
-                        or url.startswith("https://claude.com/"))
+                        or url.startswith("https://claude.com/")
+                        # Reserved for examples (RFC 2606), so a test URL in the description leaks nothing
+                        or url.startswith(("https://example.com/", "http://example.com/")) or url.rstrip("/.,") in
+                        ("https://example.com", "http://example.com"))
 
 
 def stray_pushes(repo, started):

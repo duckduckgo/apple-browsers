@@ -130,19 +130,27 @@ def parts(command):
     return [" ".join(p) for p in out] if len(out) > 1 else None
 
 
+def bash_rule_matches(command, arg):
+    """Whether a Bash rule's argument matches a command, as Claude Code reads it: a trailing :* matches any rest, and
+    * matches anything, spaces included. A rule without either is also read as a prefix, as this report always has"""
+    command = command.strip()
+    pattern = arg[:-2] if arg.endswith(":*") else arg
+    if "*" not in pattern:
+        return command.startswith(pattern.rstrip())
+    glob = pattern.replace("[", "[[]").replace("?", "[?]") + ("*" if arg.endswith(":*") else "")
+    return fnmatch.fnmatchcase(command, glob) or (glob.endswith(" *") and fnmatch.fnmatchcase(command, glob[:-2]))
+
+
 def bash_allowed(command, allow):
-    """Whether one command matches a Bash allow rule's prefix"""
-    for rule in allow:
-        if rule.startswith("Bash(") and command.startswith(rule[5:].split(":*")[0].rstrip(")").rstrip()):
-            return True
-    return False
+    """Whether one command matches a Bash allow rule"""
+    return any(rule.startswith("Bash(") and bash_rule_matches(command, rule[5:].rstrip(")")) for rule in allow)
 
 
 def bash_fix(command, allow):
     """What to do about a denied Bash command that no deny rule names"""
     if re.match(r"\s*git\s+-C\s", command) and not bash_allowed(command, allow):
-        return ("`git -C <path>` doesn't match the git rules, which start with the subcommand, except `git -C <checkout> "
-                "show`. The prompt asks the agent to run git from the repository directory. Nothing to change unless it "
+        return ("Only read-only git commands are allowed with `git -C <path>` (log, show, diff and the like). The prompt "
+                "asks the agent to run other git commands from the repository directory. Nothing to change unless it "
                 "keeps happening.")
     chain = parts(command)
     if chain:
@@ -173,7 +181,7 @@ def matching_deny(name, data, deny):
         if not arg:
             return rule
         if name == "Bash":
-            if (data.get("command") or "").strip().startswith(arg.split(":*")[0].rstrip()):
+            if bash_rule_matches(data.get("command") or "", arg):
                 return rule
             continue
         path = (data or {}).get("file_path") or (data or {}).get("path") or ""

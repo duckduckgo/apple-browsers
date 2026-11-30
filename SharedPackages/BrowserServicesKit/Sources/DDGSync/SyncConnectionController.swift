@@ -965,6 +965,7 @@ public class SyncConnectionController: SyncConnectionControlling {
             return false
         }
         await state.prepareForNewFlow()
+        await attemptTracker?.recordStep(.preparingSync)
         return await handleRecoveryKey(recoveryKey, isRecovery: true, setupRole: setupRole)
     }
 

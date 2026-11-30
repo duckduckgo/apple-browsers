@@ -2435,6 +2435,7 @@ final class SyncConnectionControllerTests: XCTestCase {
         XCTAssertEqual(attempt.pixelParameters()["feature.data.ext.flow_version"], "v2.1")
         XCTAssertEqual(attempt.pixelParameters()["feature.data.ext.setup_mode"], "recovery")
         XCTAssertEqual(attempt.pixelParameters()["feature.data.ext.initial_setup_mode"], "multi_device")
+        XCTAssertEqual(attempt.steps.last, .preparingSync)
     }
 
     @MainActor

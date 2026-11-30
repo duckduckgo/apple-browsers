@@ -473,14 +473,13 @@ final class BrowserToolbarViewTests: XCTestCase {
 
         let frame = sut.restingCapsuleFrame(in: container)
 
+        // The inset depends on the display's corners (16pt rounded, 8pt square), so compare against
+        // the inset picked for this host rather than a fixed value.
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: container)
+        XCTAssertEqual(frame.minX, expectedInset, accuracy: 0.01)
+        XCTAssertEqual(container.bounds.width - frame.maxX, expectedInset, accuracy: 0.01)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(frame.minX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.maxY - frame.maxY, BrowserToolbarView.floatingEmbeddedBottomMargin, accuracy: 0.01)
-        } else {
-            XCTAssertEqual(BrowserToolbarView.floatingEmbeddedHorizontalInset, 16)
-            XCTAssertEqual(frame.minX, 16, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, 16, accuracy: 0.01)
+            XCTAssertEqual(container.bounds.maxY - frame.maxY, expectedInset, accuracy: 0.01)
         }
     }
 
@@ -613,14 +612,16 @@ final class BrowserToolbarViewTests: XCTestCase {
     func testWhenEmbeddedFloatingThenBottomMarginMatchesPlatformGeometry() {
         let sut = makeSUT(embeddedOmnibar: true)
 
-        // Even on every edge: the bottom margin matches the horizontal inset.
+        // Even on every edge: the bottom margin matches the horizontal inset. The live inset also
+        // depends on the display's corners, so compare against the one picked for this bar.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomMargin, 16)
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: nil)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         } else {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         }

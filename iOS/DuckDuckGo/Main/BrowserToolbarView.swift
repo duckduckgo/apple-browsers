@@ -469,12 +469,20 @@ final class BrowserToolbarView: UIView {
 
     /// Outer inset (sides and bottom) of the combined bottom chrome in `host`.
     /// Reads the window's safe area, which reserves the home indicator only on displays with rounded
-    /// corners. Copies laid out off-window fall back to the key window, so they match the live bar.
+    /// corners. A host laid out off-window uses its own safe area or the key window's, whichever is
+    /// larger, so copies match the live bar.
     static func floatingEmbeddedOuterInset(in host: UIView?) -> CGFloat {
-        let window = host?.window ?? UIApplication.shared.connectedScenes
+        if let window = host?.window {
+            return floatingEmbeddedOuterInset(windowSafeAreaBottom: window.safeAreaInsets.bottom)
+        }
+        let keyWindowBottom = UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-            .first
-        return floatingEmbeddedOuterInset(windowSafeAreaBottom: window?.safeAreaInsets.bottom)
+            .first?.safeAreaInsets.bottom
+        let hostBottom = host?.safeAreaInsets.bottom ?? 0
+        guard keyWindowBottom != nil || hostBottom > 0 else {
+            return floatingEmbeddedOuterInset(windowSafeAreaBottom: nil)
+        }
+        return floatingEmbeddedOuterInset(windowSafeAreaBottom: max(hostBottom, keyWindowBottom ?? 0))
     }
 
     /// Square corners leave no home-indicator inset; nil (no window yet) assumes rounded corners.
@@ -1058,7 +1066,8 @@ final class BrowserToolbarView: UIView {
         }
         if usesRedesignedNewTabPageLayout, let host = layoutHost, host.bounds.width > host.bounds.height {
             // The cutout widens the horizontal guide in landscape; it should not lift the toolbar.
-            return embeddedOuterInset
+            // Only the combined chrome uses the tighter square-corner inset.
+            return usesEmbeddedBottomChromeMetrics ? embeddedOuterInset : Self.floatingEmbeddedBottomMargin
         }
         if #available(iOS 26.0, *) {
             return usesEmbeddedBottomChromeMetrics ? embeddedOuterInset : floatingHorizontalInset

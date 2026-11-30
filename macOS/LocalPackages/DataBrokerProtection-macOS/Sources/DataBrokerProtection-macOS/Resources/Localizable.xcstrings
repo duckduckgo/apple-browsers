@@ -260,7 +260,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn't finish removing you from %@. Nothing was submitted."
+            "value": "We couldn't finish removing you from %@."
           }
         }
       }

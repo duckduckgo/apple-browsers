@@ -118,7 +118,7 @@ struct AssistedOptOutQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)), arguments: [Ending.cancelled, .flagOff, .revoked, .timedOut, .failed, .submitted])
+    @Test(.timeLimit(.minutes(1)), arguments: [Ending.cancelled, .flagOff, .revoked, .timedOut, .failed, .runnerCancelled, .submitted])
     func outcomeIsRecordedAfterCancellationAndTeardown(ending: Ending) async throws {
         let fixture = Fixture()
         let metrics = Metrics()
@@ -133,6 +133,7 @@ struct AssistedOptOutQueueTests {
             entered.fulfill()
             switch ending {
             case .failed: throw DataBrokerProtectionError.unknown("failed")
+            case .runnerCancelled: throw DataBrokerProtectionError.cancelled
             case .submitted: return
             case .cancelled, .flagOff, .revoked, .timedOut:
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch {
@@ -169,8 +170,8 @@ struct AssistedOptOutQueueTests {
         let expectedPhases: [AssistedAttemptPhase]
         switch ending {
         case .submitted: expectedPhases = [.submitted]
-        case .failed, .timedOut: expectedPhases = [.failed]
-        case .cancelled, .flagOff, .revoked: expectedPhases = []
+        case .failed, .timedOut, .flagOff, .revoked, .runnerCancelled: expectedPhases = [.failed]
+        case .cancelled: expectedPhases = []
         }
         #expect(queue.activeSessions.map(\.phase) == expectedPhases)
         if !expectedPhases.isEmpty {
@@ -242,7 +243,7 @@ struct AssistedOptOutQueueTests {
         let session = try #require(queue.activeSessions.first)
         fixture.manager.setRevokedBundleSigningKeyIDs(PrivacyConfigurationManagingMock.builtInBundleSigningKeyIDs)
         session.begin()
-        #expect(queue.activeSessions.isEmpty)
+        #expect(session.phase == .failed)
         #expect(!fixture.dependencies.mockAssistedOptOutRunner.wasOptOutCalled)
     }
 
@@ -398,13 +399,13 @@ struct AssistedOptOutQueueTests {
     enum SnapshotRead: Sendable { case list, start }
 
     enum Ending: Sendable {
-        case cancelled, flagOff, revoked, timedOut, failed, submitted
+        case cancelled, flagOff, revoked, timedOut, failed, runnerCancelled, submitted
 
         var outcome: AssistedOptOutOutcome {
             switch self {
-            case .cancelled, .flagOff, .revoked: return .cancelled
+            case .cancelled: return .cancelled
             case .timedOut: return .timedOut
-            case .failed: return .failed
+            case .failed, .flagOff, .revoked, .runnerCancelled: return .failed
             case .submitted: return .submitted
             }
         }

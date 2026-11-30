@@ -1,13 +1,13 @@
 {
-  "originHash" : "ecb47fb976a548b67b84581831aaad2da2568e5d82011c53b57fd21a7231d53d",
+  "originHash" : "8010339c52c35cefbe22c641034cdbc6ebfc35b9223658adf7722dd7fc627786",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "35e7e916258fe89a179a743c71a67d33cbf8e4c4",
-        "version" : "23.4.0"
+        "branch" : "pr-releases/bartosz/ios-site-permissions-features",
+        "revision" : "92de2ae2b56c242e19c361b306dcb630de89ff09"
       }
     },
     {

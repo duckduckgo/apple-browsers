@@ -1,0 +1,69 @@
+//
+//  SearchCountMonitor.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AttributedMetric
+import Combine
+import FeatureFlags_iOS
+import Foundation
+import PrivacyConfig
+
+final class SearchCountMonitor {
+
+    private let store: SearchCountStore
+    private let featureFlagger: FeatureFlagger
+    private let dateProvider: () -> Date
+    private var cancellables = Set<AnyCancellable>()
+
+    private var isEnabled: Bool {
+        featureFlagger.isFeatureOn(.atRiskSearchCount)
+    }
+
+    init(store: SearchCountStore,
+         featureFlagger: FeatureFlagger,
+         notificationCenter: NotificationCenter = .default,
+         dateProvider: @escaping () -> Date = Date.init) {
+        self.store = store
+        self.featureFlagger = featureFlagger
+        self.dateProvider = dateProvider
+
+        deleteIfDisabled()
+
+        notificationCenter.publisher(for: .userDidPerformDDGSearch)
+            .sink { [weak self] _ in self?.handleSearch() }
+            .store(in: &cancellables)
+
+        featureFlagger.updatesPublisher
+            .sink { [weak self] in self?.deleteIfDisabled() }
+            .store(in: &cancellables)
+    }
+
+    private func handleSearch() {
+        guard isEnabled else {
+            store.deleteAll()
+            return
+        }
+        store.recordSearch(at: dateProvider())
+    }
+
+    private func deleteIfDisabled() {
+        if !isEnabled {
+            store.deleteAll()
+        }
+    }
+}

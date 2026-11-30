@@ -638,6 +638,11 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case aiChatTabHandoffImprovements
 
+    /// iPhone: a home button in the Duck.ai tab header, where the close button was, that opens a new Search tab.
+    /// Takes effect only with `aiChatTabHandoffImprovements` on.
+    /// https://app.asana.com/1/137249556945/task/1220945602610504
+    case aiChatTabHomeButton
+
     /// Pulling up past the bottom of a Duck.ai chat opens a new chat in a new tab.
     /// https://app.asana.com/1/137249556945/project/1206488453854252/task/1220098815607998
     case aiChatSwipeUpNewChat
@@ -1203,6 +1208,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabSwitcherRichCard))
         case .aiChatTabHandoffImprovements:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabHandoffImprovements))
+        case .aiChatTabHomeButton:
+            Config(source: .remoteReleasable(AIChatSubfeature.tabHomeButton))
         case .aiChatSwipeUpNewChat:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeUpNewChat))
         case .aiChatSwipeChromeRefinements:

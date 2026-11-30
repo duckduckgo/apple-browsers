@@ -1941,9 +1941,19 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
         newTab(reuseExisting: false, allowingKeyboard: true)
     }
 
-    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
     func aiChatTabChatHeaderDidTapNewSearch() {
         fireHeaderPlusMenuPixel(.newSearch)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    func aiChatTabChatHeaderDidTapHome() {
+        pixelFiring?.fire(AIChatHeaderHomeButtonPixel.tapped(simplifiedPromptBox: SimplifiedPromptBoxFeature(featureFlagger: featureFlagger).isAvailable),
+                          frequency: .dailyAndCount)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
+    private func openNewSearchTabFromAIChatTabHeader() {
         recordUserOpenedTab()
         recordDuckAISessionPendingExit(.searchStarted)
         newTabTransitions.open {

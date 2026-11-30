@@ -421,13 +421,13 @@ final class BrowserToolbarViewTests: XCTestCase {
     }
 
     func testWhenFloatingThenCombinedChromeHeightMatchesTheSpacingSpec() {
-        // 14 top + 48 field + 6 gap + 44 buttons + 12 bottom.
+        // 14 top + 48 field + 6 gap + 44 buttons + 8 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedButtonsHeight, 44)
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedTopContentPadding, 14)
-        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 12)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 8)
         XCTAssertEqual(
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
-            124,
+            120,
             accuracy: 0.01)
     }
 
@@ -636,7 +636,7 @@ final class BrowserToolbarViewTests: XCTestCase {
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: nil), 16)
     }
 
-    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() {
+    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() throws {
         let sut = makeSUT(embeddedOmnibar: true)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         sut.translatesAutoresizingMaskIntoConstraints = false
@@ -664,11 +664,16 @@ final class BrowserToolbarViewTests: XCTestCase {
         // the capsule's edges rather than the toolbar view's.
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Both rows carry 44pt controls, so aligned centres mean the same distance from the glass
-        // edge as the address field's icons: its 16pt text-area padding plus half a control.
+        // Aligned centres mean the same distance from the glass edge as the address field's outer
+        // icons: its 16pt text-area padding, 2pt content inset and half a 44pt control.
         let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        XCTAssertEqual(expectedInset, 40)
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
+
+        let fire = try XCTUnwrap(sut.arrangedToolbarButtonViews.first { $0.accessibilityIdentifier == "Browser.Toolbar.Button.Fire" })
+        let fireCenter = window.convert(fire.center, from: fire.superview).x
+        XCTAssertEqual(fireCenter, capsule.midX, accuracy: 0.5)
     }
 
     func testWhenStandaloneFloatingThenOuterButtonsSitWhereTheCombinedChromeIconsDo() throws {
@@ -701,8 +706,8 @@ final class BrowserToolbarViewTests: XCTestCase {
         let last = try XCTUnwrap(centers.last)
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Outer buttons land where the combined chrome's icons do.
-        let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        // The buttons-only pill keeps its own inset; only the combined chrome follows the field's icons.
+        let expectedInset = BrowserToolbarView.floatingStandaloneButtonIconInset
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
     }

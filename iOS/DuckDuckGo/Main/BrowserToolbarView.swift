@@ -160,14 +160,24 @@ final class BrowserToolbarView: UIView {
     private static let embeddedAddressBarTextAreaPadding: CGFloat = 16
 
     /// Distance from the glass edge to the centre of the outermost icon in either row of the
-    /// combined bottom chrome.
+    /// combined bottom chrome: the address field's padding plus its leading icon's centre.
     static let floatingEmbeddedAddressBarIconInset =
-        embeddedAddressBarTextAreaPadding + BrowserChromeButton.toolbarButtonSize / 2
+        embeddedAddressBarTextAreaPadding + OmniBarMetrics.leadingItemCenterFromFieldEdge
 
-    /// Inset for the combined (bottom) floating button row, so its outer buttons' centres land on
-    /// `floatingEmbeddedAddressBarIconInset` alongside the embedded omnibar's icons.
+    /// Inset for the combined (bottom) floating button row, so its outer buttons' centres line up
+    /// with the address field's outer icons. Fire stays centred: the row is symmetric and its
+    /// buttons are spaced by their centres.
     static let floatingEmbeddedButtonRowHorizontalPadding =
         floatingEmbeddedAddressBarIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
+
+    /// Distance from the glass edge to the centre of the outer buttons of the buttons-only pill.
+    static let floatingStandaloneButtonIconInset =
+        embeddedAddressBarTextAreaPadding + BrowserChromeButton.toolbarButtonSize / 2
+
+    /// Inset for the buttons-only pill's row on iOS 26+, putting its outer buttons on
+    /// `floatingStandaloneButtonIconInset`.
+    static let floatingStandaloneConcentricButtonRowHorizontalPadding =
+        floatingStandaloneButtonIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
     /// Inner side inset of the standalone (top address bar) floating toolbar.
     static let floatingStandaloneButtonRowHorizontalPadding: CGFloat = 16
     // This is only used in floating UI
@@ -238,7 +248,7 @@ final class BrowserToolbarView: UIView {
     /// Inner padding of the combined bottom floating chrome (address field + buttons). The standalone
     /// floating toolbar used in top-address-bar mode keeps the original 2pt padding.
     static let floatingEmbeddedTopContentPadding: CGFloat = 14
-    static let floatingEmbeddedBottomContentPadding: CGFloat = 12
+    static let floatingEmbeddedBottomContentPadding: CGFloat = 8
     private static let floatingEmbeddedOmnibarToButtonsSpacing: CGFloat = 6
     private static let defaultVerticalContentPadding: CGFloat = 2
     private static let defaultOmnibarToButtonsSpacing: CGFloat = 2
@@ -489,8 +499,9 @@ final class BrowserToolbarView: UIView {
     private var currentButtonRowHorizontalPadding: CGFloat {
         guard isFloatingStyleEnabled else { return Self.legacyButtonRowHorizontalPadding }
         if #available(iOS 26.0, *) {
-            // Standalone and combined pills share one button row geometry.
-            return Self.floatingEmbeddedButtonRowHorizontalPadding
+            return usesEmbeddedBottomChromeMetrics
+                ? Self.floatingEmbeddedButtonRowHorizontalPadding
+                : Self.floatingStandaloneConcentricButtonRowHorizontalPadding
         }
         return usesEmbeddedBottomChromeMetrics
             ? Self.floatingEmbeddedButtonRowHorizontalPadding

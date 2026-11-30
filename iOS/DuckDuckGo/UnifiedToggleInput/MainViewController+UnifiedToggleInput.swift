@@ -150,7 +150,7 @@ extension MainViewController {
         installDuckAIKeyboardEdgeSweep()
         installSwipeTabsGesturesForUnifiedInput()
         viewCoordinator.isAITabCollapsedBarFloatingOffsetEnabled = { [weak self] in
-            self?.featureFlagger.isAIChatSwipeChromeRefinementsEnabled == true
+            self?.isDuckAIAndInputLiquidGlassEnabled == true
         }
 
         subscribeToIntentPublisher(coordinator)
@@ -586,6 +586,7 @@ extension MainViewController {
             inputVC.view.bottomAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.bottomAnchor),
         ])
         inputVC.didMove(toParent: self)
+        viewCoordinator.unifiedToggleInputViewController = inputVC
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {

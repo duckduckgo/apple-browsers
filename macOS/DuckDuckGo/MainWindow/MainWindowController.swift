@@ -20,6 +20,7 @@ import Cocoa
 import Combine
 import Common
 import ConcurrencyExtensions
+import FeatureFlags_macOS
 import FoundationExtensions
 import os.log
 import PixelKit
@@ -57,7 +58,8 @@ final class MainWindowController: NSWindowController {
          fireWindowOpenTrigger: FireWindowOpenTrigger? = nil,
          fireViewModel: FireViewModel,
          themeManager: ThemeManaging,
-         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager) {
+         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager,
+         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger) {
 
         // Compute initial window frame
         let frame = InitialWindowFrameProvider.initialFrame()
@@ -79,6 +81,7 @@ final class MainWindowController: NSWindowController {
 
         self.themeManager = themeManager
         self.windowControllersManager = windowControllersManager
+        self.featureFlagger = featureFlagger
 
         super.init(window: window)
 
@@ -260,13 +263,34 @@ final class MainWindowController: NSWindowController {
         moveTabBarView(toTitlebarView: true)
     }
 
+    private let featureFlagger: FeatureFlagger
     private var trafficLightAlphaObserver: TrafficLightAlphaObserver?
+    private var trafficLightsAlphaCancellables = [AnyCancellable]()
     private func subscribeToTrafficLightsAlpha() {
         guard let window else {
             return
         }
 
-        trafficLightAlphaObserver = TrafficLightAlphaObserver(window: window)
+        if featureFlagger.isFeatureOn(.trafficLightObserver) {
+            trafficLightAlphaObserver = TrafficLightAlphaObserver(window: window)
+            return
+        }
+
+        let semaphoreButtonTypes: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        let semaphoreButtons = semaphoreButtonTypes.compactMap { type in
+            window.standardWindowButton(type)
+        }
+
+        for button in semaphoreButtons {
+            button
+                .publisher(for: \.alphaValue)
+                .sink { [weak button] alphaValue in
+                    if let button, alphaValue != .activeViewAlpha {
+                        button.alphaValue = .activeViewAlpha
+                    }
+                }
+                .store(in: &trafficLightsAlphaCancellables)
+        }
     }
 
     private var burningDataCancellable: AnyCancellable?

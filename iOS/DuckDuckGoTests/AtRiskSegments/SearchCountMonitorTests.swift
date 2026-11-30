@@ -22,6 +22,30 @@ import Foundation
 import Testing
 @testable import DuckDuckGo
 
+private final class ThreadRecordingSearchCountStore: SearchCountStoring {
+    private let lock = NSLock()
+    private var calls: [(name: String, isMainThread: Bool)] = []
+    var onCall: (() -> Void)?
+
+    var recordedCalls: [(name: String, isMainThread: Bool)] {
+        lock.withLock { calls }
+    }
+
+    func recordSearch(at date: Date) {
+        record("recordSearch")
+    }
+
+    func deleteAll() {
+        record("deleteAll")
+    }
+
+    private func record(_ name: String) {
+        lock.withLock { calls.append((name, Thread.isMainThread)) }
+        onCall?()
+    }
+}
+
+@MainActor
 struct SearchCountMonitorTests {
 
     private let now = Date(timeIntervalSince1970: 1_775_000_000)
@@ -125,6 +149,45 @@ struct SearchCountMonitorTests {
         featureFlagger.enabledFeatureFlags = []
         featureFlagger.triggerUpdate()
         #expect(total == 0)
+        withExtendedLifetime(monitor) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A flag update from a background thread is handled on the main thread", .timeLimit(.minutes(1)))
+    func flagUpdateFromBackgroundIsHandledOnMain() async {
+        let spy = ThreadRecordingSearchCountStore()
+        featureFlagger.enabledFeatureFlags = [.atRiskSearchCount]
+        let monitor = SearchCountMonitor(store: spy, featureFlagger: featureFlagger, notificationCenter: notificationCenter)
+        featureFlagger.enabledFeatureFlags = []
+
+        await withCheckedContinuation { continuation in
+            spy.onCall = { continuation.resume() }
+            let featureFlagger = self.featureFlagger
+            DispatchQueue.global().async { featureFlagger.triggerUpdate() }
+        }
+
+        #expect(spy.recordedCalls.map { $0.name } == ["deleteAll"])
+        #expect(spy.recordedCalls.allSatisfy { $0.isMainThread })
+        withExtendedLifetime(monitor) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A search posted from a background thread is handled on the main thread", .timeLimit(.minutes(1)))
+    func searchFromBackgroundIsHandledOnMain() async {
+        let spy = ThreadRecordingSearchCountStore()
+        featureFlagger.enabledFeatureFlags = [.atRiskSearchCount]
+        let monitor = SearchCountMonitor(store: spy, featureFlagger: featureFlagger, notificationCenter: notificationCenter)
+
+        await withCheckedContinuation { continuation in
+            spy.onCall = { continuation.resume() }
+            let notificationCenter = self.notificationCenter
+            DispatchQueue.global().async {
+                notificationCenter.post(name: Notification.Name("com.duckduckgo.attributedMetric.userDidPerformDDGSearch"), object: nil)
+            }
+        }
+
+        #expect(spy.recordedCalls.map { $0.name } == ["recordSearch"])
+        #expect(spy.recordedCalls.allSatisfy { $0.isMainThread })
         withExtendedLifetime(monitor) {}
     }
 }

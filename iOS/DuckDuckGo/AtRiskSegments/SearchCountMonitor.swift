@@ -19,13 +19,14 @@
 
 import AttributedMetric
 import Combine
+import ConcurrencyExtensions
 import FeatureFlags_iOS
 import Foundation
 import PrivacyConfig
 
 final class SearchCountMonitor {
 
-    private let store: SearchCountStore
+    private let store: SearchCountStoring
     private let featureFlagger: FeatureFlagger
     private let dateProvider: () -> Date
     private var cancellables = Set<AnyCancellable>()
@@ -34,7 +35,7 @@ final class SearchCountMonitor {
         featureFlagger.isFeatureOn(.atRiskSearchCount)
     }
 
-    init(store: SearchCountStore,
+    init(store: SearchCountStoring,
          featureFlagger: FeatureFlagger,
          notificationCenter: NotificationCenter = .default,
          dateProvider: @escaping () -> Date = Date.init) {
@@ -45,11 +46,11 @@ final class SearchCountMonitor {
         deleteIfDisabled()
 
         notificationCenter.publisher(for: .userDidPerformDDGSearch)
-            .sink { [weak self] _ in self?.handleSearch() }
+            .sink { [weak self] _ in DispatchQueue.main.asyncOrNow { self?.handleSearch() } }
             .store(in: &cancellables)
 
         featureFlagger.updatesPublisher
-            .sink { [weak self] in self?.deleteIfDisabled() }
+            .sink { [weak self] in DispatchQueue.main.asyncOrNow { self?.deleteIfDisabled() } }
             .store(in: &cancellables)
     }
 

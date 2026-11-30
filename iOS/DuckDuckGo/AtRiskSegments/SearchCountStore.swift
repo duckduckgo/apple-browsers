@@ -24,7 +24,12 @@ protocol DailySearchCountsProviding {
     func dailySearchCounts(endingOn date: Date) -> [Int]
 }
 
-final class SearchCountStore: DailySearchCountsProviding {
+protocol SearchCountStoring {
+    func recordSearch(at date: Date)
+    func deleteAll()
+}
+
+final class SearchCountStore: DailySearchCountsProviding, SearchCountStoring {
 
     static let numberOfDays = 30
 

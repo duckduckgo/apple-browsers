@@ -24,6 +24,7 @@ import PrivacyConfig
 import WebKit
 import Core
 import WKAbstractions
+import Persistence
 
 final class SubscriptionService {
 
@@ -34,6 +35,7 @@ final class SubscriptionService {
 
     init(application: UIApplication = UIApplication.shared,
          privacyConfigurationManager: PrivacyConfigurationManaging,
+         keyValueStore: ThrowingKeyValueStoring,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          onboardingVPNExperimentMetrics: OnboardingVPNDownloadReasonExperimentMetrics,
          notificationCenter: NotificationCenter) {
@@ -42,9 +44,16 @@ final class SubscriptionService {
                     purchasePlatform: .appStore,
                     featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
                 )
+        let debugSettings = SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore)
+        let intervals = SubscriptionTokenRefreshIntervals(debugSettings: debugSettings,
+                                                          isInternalUser: { featureFlagger.internalUserDecider.isInternalUser })
         let keepAlive = SubscriptionTokenKeepAlive(tokenProvider: subscriptionManager,
-                                                   isEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) })
-        tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive)
+                                                   isEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
+                                                   maxRefreshTokenAge: intervals.maxRefreshTokenAge,
+                                                   retryInterval: intervals.retryInterval)
+        tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,
+                                                        debugSettings: debugSettings,
+                                                        retryInterval: intervals.retryInterval)
         tokenRefreshTask.register()
 
         Task {

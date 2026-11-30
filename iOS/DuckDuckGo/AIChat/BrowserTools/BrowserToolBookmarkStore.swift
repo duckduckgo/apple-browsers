@@ -31,7 +31,8 @@ extension BookmarkTabBrowserTool {
             switch BrowserToolTargetTab.resolve(tabIDArgument: tabIDArgument, context: context, scope: scope) {
             case .failure(let failure): return .failure(failure)
             case .resolved(let tab):
-                guard !tab.isAITab, let link = tab.link, link.url.scheme?.lowercased() == "https",
+                guard !tab.isAITab, let link = tab.link,
+                      ["http", "https"].contains(link.url.scheme?.lowercased() ?? ""),
                       link.url.host?.isEmpty == false else { return .failure(.unavailable) }
                 return .success(TabSnapshot(id: tab.uid, url: link.url) { [weak scope, weak tab] in
                     guard let scope, let tab, scopeProvider(context) === scope, scope.accepts(context),

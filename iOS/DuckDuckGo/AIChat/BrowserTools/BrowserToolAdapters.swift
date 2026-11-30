@@ -42,7 +42,8 @@ extension SwitchToTabBrowserTool {
         self.init { targetTabID, context in
             guard let scope = scopeProvider(context), scope.accepts(context) else { return .failure(.unavailable) }
             guard let tab = scope.source.tabsProvider().first(where: { $0.mode == .normal && $0.uid == targetTabID }),
-                  tab.link?.url.isDuckAIURL != true else {
+                  let url = tab.link?.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !url.isDuckAIURL else {
                 return .failure(.notFound)
             }
             guard scope.contains(tab), scope.selectTab(tab) else { return .failure(.unavailable) }
@@ -171,7 +172,8 @@ private enum BrowserToolBookmarkSearch {
             guard entity.isFolder else { return nil }
             return (entity.title ?? "", { entity.childrenArray })
         } bookmark: { entity in
-            guard let url = entity.urlObject, url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+            guard let url = entity.urlObject, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  let host = url.host, !host.isEmpty,
                   !url.isDuckAIURL else { return nil }
             return (entity.title ?? host, url)
         }

@@ -42,7 +42,7 @@ final class BookmarkTabBrowserToolTests: XCTestCase {
     }
 
     func testSavesFullURLInMissingNestedFolders() async throws {
-        let url = try XCTUnwrap(URL(string: "https://en.wikipedia.org/wiki/Kyoto?test=manual%20test#History"))
+        let url = try XCTUnwrap(URL(string: "http://en.wikipedia.org/wiki/Kyoto?test=manual%20test#History"))
         let target = Tab(uid: "kyoto", link: Link(title: "Kyoto", url: url), fireTab: false)
         let (tool, context) = makeTool(for: target)
 

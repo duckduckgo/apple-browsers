@@ -19,8 +19,7 @@
 import Foundation
 import XCTest
 import GRDB
-import SecureStorage
-import SecureStorageTestsUtils
+@_spi(Testing) import SecureStorage
 
 // MARK: - Tests
 

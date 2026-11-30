@@ -166,6 +166,7 @@ struct Connected: ConnectedHandling {
     private func show(_ window: UIWindow) {
         sceneDependencies.authenticationService.suspend()
         window.makeKeyAndVisible()
+        appDependencies.mainCoordinator.controller.reconcileStagedNewTabPageFocusAfterWindowAttach()
         window.accessibilityIdentifier = "Browser.Window.Main"
     }
 
@@ -176,9 +177,11 @@ struct Connected: ConnectedHandling {
         // always waits for the first foreground.
         let defersUntilForeground = !isReattachingWindow
             && appDependencies.featureFlagger.isFeatureOn(.deferInitialViewUntilForeground)
+        var hasPendingLaunchAction = false
         return InitialViewLoader(
             defersUntilForeground: defersUntilForeground,
             drawsIdleReturnNewTabPage: { hasLaunchAction in
+                hasPendingLaunchAction = hasLaunchAction
                 guard !isReattachingWindow else { return false }
                 return appDependencies.idleReturnEvaluator.evaluateReturn()
                     .drawsNewTabPageAtLaunch(isFeatureOn: appDependencies.featureFlagger.isFeatureOn(.idleReturnNewTabPageAtLaunch),
@@ -186,7 +189,7 @@ struct Connected: ConnectedHandling {
                                              isAppLockEnabled: PrivacyUserDefaults().authenticationEnabled,
                                              hasPageToReplace: mainCoordinator.tabManager.currentTabsModel.currentTab?.link != nil)
             },
-            start: { mainCoordinator.start(drawsIdleReturnNewTabPage: $0) })
+            start: { mainCoordinator.start(drawsIdleReturnNewTabPage: $0, hasLaunchAction: hasPendingLaunchAction) })
     }
 
 }

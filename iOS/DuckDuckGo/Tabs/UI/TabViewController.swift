@@ -4138,9 +4138,11 @@ extension TabViewController: WKNavigationDelegate {
                  preferences: WKWebpagePreferences,
                  decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
 
+        // Read once per navigation, so a flag change during the waits below can't apply both GPC paths or neither.
+        let usesNativeGPC = gpcNativeAPIDecider.shouldUseNativeGPCAPI()
         if navigationAction.isTargetingMainFrame,
            let url = navigationAction.request.url,
-           gpcNativeAPIDecider.shouldUseNativeGPCAPI(),
+           usesNativeGPC,
            #available(iOS 27.0, *) {
             preferences.globalPrivacyControlEnabled = gpcNativeAPIDecider.isGPCEnabled(for: url)
         }
@@ -4210,6 +4212,7 @@ extension TabViewController: WKNavigationDelegate {
                 decidePolicyAfterWebExtensionInitialLoad(webView,
                                                          navigationAction: navigationAction,
                                                          setupWaitID: setupWaitID,
+                                                         usesNativeGPC: usesNativeGPC,
                                                          decisionHandler: wrappedHandler)
             }
             return
@@ -4218,6 +4221,7 @@ extension TabViewController: WKNavigationDelegate {
         decidePolicyAfterWebExtensionInitialLoad(webView,
                                                  navigationAction: navigationAction,
                                                  setupWaitID: setupWaitID,
+                                                 usesNativeGPC: usesNativeGPC,
                                                  decisionHandler: wrappedHandler)
     }
 
@@ -4239,6 +4243,7 @@ extension TabViewController: WKNavigationDelegate {
     private func decidePolicyAfterWebExtensionInitialLoad(_ webView: WKWebView,
                                                           navigationAction: WKNavigationAction,
                                                           setupWaitID: UUID?,
+                                                          usesNativeGPC: Bool,
                                                           decisionHandler wrappedHandler: @escaping (TabNavigationDecision) -> Void) {
 
         var isUserInitiated = false
@@ -4275,6 +4280,7 @@ extension TabViewController: WKNavigationDelegate {
                self.decidePolicyAfterWebExtensionInitialLoad(webView,
                                                              navigationAction: navigationAction,
                                                              setupWaitID: setupWaitID,
+                                                             usesNativeGPC: usesNativeGPC,
                                                              decisionHandler: wrappedHandler)
            }, for: url, isMainFrame: navigationAction.isTargetingMainFrame, setupWaitID: setupWaitID) {
             // will wait for Content Blocking to load and re-call on completion
@@ -4402,7 +4408,7 @@ extension TabViewController: WKNavigationDelegate {
            !navigationAction.shouldDownload,
            !(navigationAction.request.url?.isCustomURLScheme() ?? false),
            navigationAction.navigationType != .backForward,
-           !gpcNativeAPIDecider.shouldUseNativeGPCAPI(),
+           !usesNativeGPC,
            let gpcRequest = requestForDoNotSell(basedOn: modifiedRequest) {
             modifiedRequest = gpcRequest
             didModifyRequest = true

@@ -586,33 +586,46 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
     func updateFullScreenSnapshotForCurrentTab() {
         guard let tab = tabsModel.currentTab else { return }
-        updateFullScreenSnapshot(forTab: tab)
-    }
-
-    /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
-    func updateFullScreenSnapshot(forTab tab: Tab) {
-        guard !floatingUIManager.isFloatingUIEnabled else { return }
         // Tab-switcher entry can dismiss editing synchronously in the same run loop.
         // Capture the restored layout rather than the last rendered focused frame.
         coordinator.superview.layoutIfNeeded()
-        guard let snapshot = makeFullScreenSnapshot(afterScreenUpdates: true) else { return }
-        tabPreviewsSource.updateFullScreenSnapshot(snapshot, forTab: tab)
+        storeFullScreenSnapshot(forTab: tab, afterScreenUpdates: true)
     }
 
+    /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
+    /// Draws the last rendered frame: callers are about to swap tabs, and forcing a render
+    /// mid-swap can hand back a screen surface that is no longer valid when it is read.
+    func updateFullScreenSnapshot(forTab tab: Tab) {
+        storeFullScreenSnapshot(forTab: tab, afterScreenUpdates: false)
+    }
+
+    private func storeFullScreenSnapshot(forTab tab: Tab, afterScreenUpdates: Bool) {
+        guard !floatingUIManager.isFloatingUIEnabled,
+              let snapshot = makeFullScreenSnapshot(afterScreenUpdates: afterScreenUpdates) else { return }
+        tabPreviewsSource.updateFullScreenSnapshot(snapshot, forTab: tab)
+    }
 
     /// Renders the live `MainViewController.view` (`coordinator.superview`) into a `UIImage`,
     /// transiently zeroing the overlay's alpha so the overlay doesn't appear in its own
     /// snapshot. The alpha flip happens entirely within a single synchronous block, so UIKit
     /// only paints once — no visible flash.
+    ///
+    /// Returns nil unless the view is on screen in a foreground-active scene: during launch,
+    /// foregrounding, or with no window there is no reliable rendered frame to draw.
     private func makeFullScreenSnapshot(afterScreenUpdates: Bool = false) -> UIImage? {
         let superview = coordinator.superview
-        guard superview.bounds.width > 0, superview.bounds.height > 0 else { return nil }
+        guard superview.bounds.width > 0, superview.bounds.height > 0,
+              superview.window?.windowScene?.activationState == .foregroundActive else { return nil }
 
         let priorAlpha = swipeOverlayView?.alpha ?? 0
         swipeOverlayView?.alpha = 0
         defer { swipeOverlayView?.alpha = priorAlpha }
 
-        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size)
+        // Swipe previews don't need extended range; keep the snapshot a plain standard-range
+        // bitmap whatever the display supports.
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.preferredRange = .standard
+        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size, format: format)
         return renderer.image { _ in
             superview.drawHierarchy(in: superview.bounds, afterScreenUpdates: afterScreenUpdates)
         }

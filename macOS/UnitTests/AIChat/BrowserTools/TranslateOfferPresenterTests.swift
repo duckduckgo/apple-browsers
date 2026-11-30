@@ -394,6 +394,7 @@ struct TranslateOfferPriorityTests {
 
         presenter.iconRevealed(for: tab(0).uuid)
         presenter.iconRevealed(for: tab(0).uuid)
+        presenter.iconRevealed(for: tab(1).uuid)
         #expect(shown().count == 1)
         #expect(shown().first?.frequency == .dailyAndCount)
 

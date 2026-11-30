@@ -969,6 +969,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         browserToolPermissionAction = { _ in action() }
         revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: false)
+            // A minimized or covered window never showed the icon.
+            guard button.window?.occlusionState.contains(.visible) == true else { return }
             shown()
         }
     }

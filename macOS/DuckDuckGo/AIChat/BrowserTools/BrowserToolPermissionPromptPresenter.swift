@@ -298,9 +298,10 @@ final class BrowserToolPermissionPromptPresenter {
         refresh()
     }
 
-    /// The icon finished revealing. A tab switch back to the same page reveals it again, which doesn't count.
+    /// The icon finished revealing. Only the request on the button counts: a stale reveal can finish after another tab took it. A tab switch back to the same page reveals it again, which doesn't count.
     func iconRevealed(for tabID: TabIdentifier) {
         guard let request = requests.first(where: { $0.ownerTabID == tabID && $0.kind.isTranslateIcon }),
+              shown.values.contains(where: { $0.requestID == request.id }),
               shownTranslateOfferIDs.insert(request.id).inserted else { return }
         pixelFiring?.fire(TranslateOfferPixel.iconShown, frequency: .dailyAndCount)
     }

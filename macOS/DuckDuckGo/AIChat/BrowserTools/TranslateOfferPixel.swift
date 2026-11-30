@@ -50,11 +50,19 @@ enum TranslateOfferPixel: PixelKit.Event {
     var name: String {
         switch self {
         case .shown: "aichat_translate_offer_shown"
-        case .iconShown: "aichat_translate_offer_icon_shown"
-        case .iconClicked: "aichat_translate_offer_icon_clicked"
+        case .iconShown: "aichat_translate_offer_icon_shown_macos"
+        case .iconClicked: "aichat_translate_offer_icon_clicked_macos"
         case .answered: "aichat_translate_offer_answered"
         case .settingChanged: "aichat_translate_pages_setting_changed"
         case .suppressed: "aichat_translate_offer_suppressed"
+        }
+    }
+
+    /// The icon pixels follow the current naming rule; the older offer pixels keep their shipped `m_mac_` names.
+    var namePrefix: PixelKitNamePrefix {
+        switch self {
+        case .iconShown, .iconClicked: .none
+        default: .platformDefault
         }
     }
 

@@ -24,6 +24,7 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Common
 import ConcurrencyExtensions
+import FeatureFlags_iOS
 import Core
 import PrivacyConfig
 import SubscriptionTestingUtilities
@@ -1283,7 +1284,7 @@ final class TabManagerTests: XCTestCase {
     }
 
     func testWhenTerminationThresholdIsReachedThenCurrentTabShowsErrorPage() throws {
-        let detector = MockTabTerminationErrorPageDetector(shouldShowErrorPage: true)
+        let detector = MockTabTerminationErrorPageDetector(action: .errorPage)
         let tabsModel = TabsModel(desktop: false)
         tabsModel.insert(
             tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
@@ -1338,8 +1339,300 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(delegate.reportBrokenSiteEntryPoints, [.errorPage])
     }
 
+    func testWhenDetectorAsksForReducedReloadThenSubframeUserScriptsAreReducedUntilTheUserLoadsAnotherPage() throws {
+        let detector = MockTabTerminationErrorPageDetector(action: .reducedReload)
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let manager = try makeManager(
+            tabsModel,
+            tabTerminationErrorPageDetector: detector)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertTrue(controller.error.isHidden)
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+
+        controller.load(url: URL(string: "https://example.com/other")!)
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenReloadIsSelectedOnTheErrorPageAfterAReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
+        let detector = MockTabTerminationErrorPageDetector(action: .reducedReload)
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let manager = try makeManager(
+            tabsModel,
+            tabTerminationErrorPageDetector: detector)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        detector.action = .errorPage
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertFalse(controller.error.isHidden)
+
+        controller.onErrorPagePrimaryAction()
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenNormalReloadFollowsAReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
+        let detector = MockTabTerminationErrorPageDetector(action: .reducedReload)
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let manager = try makeManager(
+            tabsModel,
+            tabTerminationErrorPageDetector: detector)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        detector.action = .reload
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenDetectorAsksForNormalReloadThenTheReloadIsReportedAsNormalWithTheTerminationCount() throws {
+        let detector = MockTabTerminationErrorPageDetector(action: .reload)
+        detector.terminationCount = 3
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let manager = try makeManager(
+            tabsModel,
+            tabTerminationErrorPageDetector: detector)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt,
+                       .init(recovery: .immediate, mode: .normal, termination: .thirdOrLater))
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenDetectorAsksForReducedReloadThenTheReloadIsReportedAsReducedWithTheTerminationCount() throws {
+        let detector = MockTabTerminationErrorPageDetector(action: .reducedReload)
+        detector.terminationCount = 2
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let manager = try makeManager(
+            tabsModel,
+            tabTerminationErrorPageDetector: detector)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt,
+                       .init(recovery: .immediate, mode: .reduced, termination: .second))
+    }
+
+    func testWhenReducedReloadIsOffThenTheSecondTerminationShowsTheErrorPage() throws {
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: MockFeatureFlagger(), settings: thresholdTwo)
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertTrue(controller.error.isHidden)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertFalse(controller.error.isHidden)
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenUserIsEnrolledInAnExcludedExperimentBetweenTerminationsThenTheSecondTerminationDoesNotReduceSubframeUserScripts() throws {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        let settings = #"{"terminationCount": 2, "excludedExperiments": ["excludedExperiment"]}"#
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: settings)
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        featureFlagger.allActiveExperiments = [
+            "excludedExperiment": ExperimentData(parentID: "contentScopeScripts", cohortID: "control", enrollmentDate: Date())
+        ]
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+
+        XCTAssertFalse(controller.error.isHidden)
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenTheUserReloadsAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: thresholdTwo)
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+
+        controller.refresh()
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenTheTabGetsTheReducedReloadThenTheErrorPageWaitsForTheNextTermination() throws {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: thresholdTwo)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertTrue(controller.error.isHidden)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertFalse(controller.error.isHidden)
+    }
+
+    func testWhenTheUserReloadsFromTheMenuAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let appSettings = try XCTUnwrap(controller.appSettings as? AppSettingsMock)
+        appSettings.currentRefreshButtonPosition = .menu
+        let entry = try XCTUnwrap(controller.makeReloadEntry())
+        guard case .regular(_, _, _, _, _, _, _, _, _, let action) = entry else { return XCTFail("Not a regular entry") }
+
+        action()
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenTheMainFrameNavigatesToAnotherPageAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenASubframeNavigatesOrTheSiteRedirectsAfterTheReducedReloadThenSubframeUserScriptsStayReduced() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        try await allowNavigation(in: controller, to: "https://ads.other.com/frame", type: .linkActivated, isMainFrame: false)
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        try await allowNavigation(in: controller, to: "https://www.example.com/next", type: .other, isMainFrame: true)
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenALinkIsReissuedWithAModifiedRequestAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "https://example.com/other")))
+        // a GPC header for a site without GPC headers makes the tab cancel the link and load it again without the header
+        request.setValue("1", forHTTPHeaderField: GPCRequestFactory.Constants.secGPCHeader)
+
+        let policy = try await decidePolicy(in: controller, for: request, type: .linkActivated, isMainFrame: true)
+
+        XCTAssertEqual(policy?.rawValue, WKNavigationActionPolicy.cancel.rawValue)
+        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+    }
+
+    func testWhenAReducedTerminationReloadRunsThenOnlyTheContentScopeScriptStaysInSubframes() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts as? UserScripts)
+        let installed = userContentController.userScripts.map(\.isForMainFrameOnly)
+        XCTAssertEqual(installed.count, userScripts.userScripts.count)
+
+        let inSubframes = zip(userScripts.userScripts, installed).filter { !$1 }.map(\.0)
+
+        XCTAssertEqual(inSubframes.count, 1)
+        XCTAssertTrue(inSubframes.first === userScripts.contentScopeUserScript)
+    }
+
+    private let thresholdTwo = #"{"terminationCount": 2}"#
+
+    /// A tab on https://example.com/page with content blocking assets installed, right after a reduced termination reload.
+    private func makeReducedReloadTabViewController() async throws -> (TabViewController, UserContentController) {
+        let assets = PassthroughSubject<ContentBlockingUpdating.NewContent, Never>()
+        let link = Link(title: "example", url: try XCTUnwrap(URL(string: "https://example.com/page")))
+        let controller = TabViewController.fake(customWebView: { MockWebView(frame: .zero, configuration: $0) },
+                                                contentBlockingAssetsPublisher: assets.eraseToAnyPublisher(),
+                                                link: link)
+        controller.specialErrorPageNavigationHandler.delegate = nil
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        try await installContentBlockingAssets(assets, in: userContentController)
+        // The mock web view loads nothing, so set the page the reduced reload is for.
+        controller.url = link.url
+        controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        return (controller, userContentController)
+    }
+
+    private func installContentBlockingAssets(_ assets: PassthroughSubject<ContentBlockingUpdating.NewContent, Never>,
+                                              in userContentController: UserContentController) async throws {
+        let installed = expectation(description: "Content blocking assets installed")
+        let subscription = userContentController.$contentBlockingAssets.compactMap { $0 }.first().sink { _ in installed.fulfill() }
+        defer { subscription.cancel() }
+        assets.send(.init(rulesUpdate: .init(rules: [], changes: [:], completionTokens: []),
+                          sourceProvider: DefaultScriptSourceProvider(dependencies: .makeMock()),
+                          duckAiNativeStorageHandler: nil,
+                          segmentSkipPreferences: SegmentSkipPreferences(store: InMemoryKeyValueStore())))
+        await fulfillment(of: [installed], timeout: 10)
+    }
+
+    private func allowNavigation(in controller: TabViewController,
+                                 to urlString: String,
+                                 type: WKNavigationType,
+                                 isMainFrame: Bool) async throws {
+        let request = URLRequest(url: try XCTUnwrap(URL(string: urlString)))
+        let policy = try await decidePolicy(in: controller, for: request, type: type, isMainFrame: isMainFrame)
+        XCTAssertEqual(policy?.rawValue, WKNavigationActionPolicy.allow.rawValue, urlString)
+    }
+
+    private func decidePolicy(in controller: TabViewController,
+                              for request: URLRequest,
+                              type: WKNavigationType,
+                              isMainFrame: Bool) async throws -> WKNavigationActionPolicy? {
+        let host = try XCTUnwrap(request.url?.host)
+        let frame = WKFrameInfo.mock(isMainFrame: isMainFrame, securityOriginHost: host, request: request)
+        let action = MockNavigationAction(request: request, navigationType: type, targetFrame: frame)
+        let decided = expectation(description: "Navigation policy decided")
+        var policy: WKNavigationActionPolicy?
+        controller.webView(controller.webView, decidePolicyFor: action) {
+            policy = $0
+            decided.fulfill()
+        }
+        await fulfillment(of: [decided], timeout: 5)
+        return policy
+    }
+
+    private func makeManagerForTerminations(featureFlagger: MockFeatureFlagger,
+                                            settings: String) throws -> (TabManager, TabViewController) {
+        let tabsModel = TabsModel(desktop: false)
+        tabsModel.insert(
+            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
+            placement: .atEnd,
+            selectNewTab: true)
+        let config = MockPrivacyConfiguration()
+        config.subfeatureSettings = settings
+        let privacyConfigurationManager = MockPrivacyConfigurationManager()
+        privacyConfigurationManager.privacyConfig = config
+        let manager = try makeManager(tabsModel,
+                                      featureFlagger: featureFlagger,
+                                      privacyConfigurationManager: privacyConfigurationManager)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        return (manager, controller)
+    }
+
     func testWhenCurrentTabTerminatesInBackgroundThenItReloadsOnceAfterBecomingActive() throws {
-        let detector = MockTabTerminationErrorPageDetector(shouldShowErrorPage: false)
+        let detector = MockTabTerminationErrorPageDetector(action: .reload)
         let tabsModel = TabsModel(desktop: false)
         tabsModel.insert(
             tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
@@ -1379,7 +1672,7 @@ final class TabManagerTests: XCTestCase {
     }
 
     func testWhenControllerPendingTerminationRecoveryIsRemovedThenItDoesNotReloadAfterBecomingActive() throws {
-        let detector = MockTabTerminationErrorPageDetector(shouldShowErrorPage: false)
+        let detector = MockTabTerminationErrorPageDetector(action: .reload)
         let tab = Tab(link: Link(title: "example", url: URL(string: "https://example.com")!))
         let tabsModel = TabsModel(tabs: [tab], desktop: false)
         let manager = try makeManager(
@@ -1395,7 +1688,7 @@ final class TabManagerTests: XCTestCase {
     }
 
     func testWhenCurrentTabTerminatesInBackgroundThenTerminationThresholdIsCheckedAfterBecomingActive() throws {
-        let detector = MockTabTerminationErrorPageDetector(shouldShowErrorPage: true)
+        let detector = MockTabTerminationErrorPageDetector(action: .errorPage)
         let tabsModel = TabsModel(desktop: false)
         tabsModel.insert(
             tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
@@ -1633,17 +1926,22 @@ private final class MockTabControllerCacheDelegate: TabControllerCacheDelegate {
 @MainActor
 private final class MockTabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
 
-    private let shouldShowErrorPage: Bool
+    var action: TabTerminationRecoveryAction
+    var terminationCount = 1
     private(set) var checkedTabIDs: [String] = []
     private(set) var removedTabIDs: [String] = []
 
-    init(shouldShowErrorPage: Bool) {
-        self.shouldShowErrorPage = shouldShowErrorPage
+    init(action: TabTerminationRecoveryAction) {
+        self.action = action
     }
 
-    func shouldShowErrorPage(forTabID tabID: String) -> Bool {
+    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction {
         checkedTabIDs.append(tabID)
-        return shouldShowErrorPage
+        return action
+    }
+
+    func terminationCount(forTabID tabID: String) -> Int {
+        terminationCount
     }
 
     func removeHistory(forTabID tabID: String) {

@@ -82,6 +82,6 @@ final class MockFeatureFlagger: FeatureFlagger {
         return nil
     }
 
-    var allActiveExperiments: Experiments { [:] }
+    var allActiveExperiments: Experiments = [:]
 
 }

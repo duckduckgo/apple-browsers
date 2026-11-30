@@ -37,7 +37,7 @@ final class WebContentHealthPixelTests: XCTestCase {
         tracker.didFinish()
         XCTAssertTrue(pixelFiring.calls.isEmpty, "Navigations without a termination reload are not reported")
 
-        tracker.begin(.deferred)
+        tracker.begin(.init(recovery: .deferred, mode: .normal, termination: .first))
         tracker.didFail(with: NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled))
         tracker.didFail(with: NSError(domain: WKError.WebKitErrorDomain, code: WKError.Code.frameLoadInterruptedByPolicyChange.rawValue))
         XCTAssertTrue(pixelFiring.calls.isEmpty, "Cancellations keep waiting for the real result")
@@ -46,7 +46,7 @@ final class WebContentHealthPixelTests: XCTestCase {
         tracker.didFinish()
 
         let call = try XCTUnwrap(pixelFiring.call(named: "web-content_termination-reload-result"))
-        XCTAssertEqual(call.event.parameters, ["outcome": "finished", "recovery": "deferred"])
+        XCTAssertEqual(call.event.parameters, ["outcome": "finished", "recovery": "deferred", "mode": "normal", "termination": "1"])
         XCTAssertEqual(call.frequency, .dailyAndCount)
         XCTAssertEqual(pixelFiring.calls.count, 1)
     }
@@ -55,13 +55,34 @@ final class WebContentHealthPixelTests: XCTestCase {
         let pixelFiring = MockWebContentHealthPixelFiring()
         var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring)
 
-        tracker.begin(.immediate)
+        tracker.begin(.init(recovery: .immediate, mode: .normal, termination: .first))
         tracker.didFail(with: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
-        tracker.begin(.immediate)
+        tracker.begin(.init(recovery: .immediate, mode: .normal, termination: .second))
         tracker.didTerminate()
 
         XCTAssertEqual(pixelFiring.calls.map { $0.event.parameters?["outcome"] }, ["failed", "terminated"])
-        XCTAssertNil(tracker.pendingRecovery)
+        XCTAssertNil(tracker.pendingAttempt)
+    }
+
+    func testTerminationReloadResultReportsTheAttempt() {
+        let pixelFiring = MockWebContentHealthPixelFiring()
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring)
+
+        tracker.begin(.init(recovery: .deferred, mode: .reduced, termination: .second))
+        tracker.didFinish()
+
+        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["outcome": "finished",
+                                                                   "recovery": "deferred",
+                                                                   "mode": "reduced",
+                                                                   "termination": "2"])
+    }
+
+    func testTerminationIsBucketedFromTheCount() {
+        XCTAssertEqual(TerminationReloadMonitor.Termination(count: 0), .first)
+        XCTAssertEqual(TerminationReloadMonitor.Termination(count: 1), .first)
+        XCTAssertEqual(TerminationReloadMonitor.Termination(count: 2), .second)
+        XCTAssertEqual(TerminationReloadMonitor.Termination(count: 3), .thirdOrLater)
+        XCTAssertEqual(TerminationReloadMonitor.Termination(count: 7), .thirdOrLater)
     }
 
     func testUnresponsivePixelNameAndParameters() {

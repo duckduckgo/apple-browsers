@@ -248,7 +248,7 @@ final class BrowserToolbarView: UIView {
     /// Inner padding of the combined bottom floating chrome (address field + buttons). The standalone
     /// floating toolbar used in top-address-bar mode keeps the original 2pt padding.
     static let floatingEmbeddedTopContentPadding: CGFloat = 14
-    static let floatingEmbeddedBottomContentPadding: CGFloat = 8
+    static let floatingEmbeddedBottomContentPadding: CGFloat = 12
     private static let floatingEmbeddedOmnibarToButtonsSpacing: CGFloat = 6
     private static let defaultVerticalContentPadding: CGFloat = 2
     private static let defaultOmnibarToButtonsSpacing: CGFloat = 2

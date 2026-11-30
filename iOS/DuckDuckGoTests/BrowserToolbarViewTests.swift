@@ -421,13 +421,13 @@ final class BrowserToolbarViewTests: XCTestCase {
     }
 
     func testWhenFloatingThenCombinedChromeHeightMatchesTheSpacingSpec() {
-        // 14 top + 48 field + 6 gap + 44 buttons + 8 bottom.
+        // 14 top + 48 field + 6 gap + 44 buttons + 12 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedButtonsHeight, 44)
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedTopContentPadding, 14)
-        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 8)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 12)
         XCTAssertEqual(
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
-            120,
+            124,
             accuracy: 0.01)
     }
 

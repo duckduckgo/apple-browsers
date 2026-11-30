@@ -564,6 +564,25 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The account switch prompt is a confirmation_screen step that stops preparing sync time", .timeLimit(.minutes(1)))
+    func accountSwitchPrompt() throws {
+        ddgSyncing.account = makeAccount()
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+        vc.syncSetupAttemptTracker.recordStep(.preparingSync)
+        now = now.addingTimeInterval(1)
+
+        vc.promptToSwitchAccounts(recoveryKey: SyncCode.RecoveryKey(userId: "other-user", primaryKey: Data()))
+        now = now.addingTimeInterval(60)
+        vc.syncSetupAttemptTracker.end(.accountSwitchDeclined)
+
+        let event = try sentEvent()
+        #expect(event.parameters["feature.data.ext.steps"] == "started,preparing_sync,confirmation_screen")
+        #expect(event.parameters["feature.data.ext.preparing_sync_latency_ms_bucketed"] == "1000")
+        #expect(event.parameters["feature.data.ext.status_reason"] == "account_switch_declined")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Switching accounts records account_switch and ends with the login outcome",
           .timeLimit(.minutes(1)),
           arguments: [

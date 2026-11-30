@@ -265,6 +265,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             message: UserText.syncAlertSwitchAccountMessage,
             preferredStyle: .alert)
         alertController.addAction(title: UserText.syncAlertSwitchAccountButton, style: .default) { [weak self] in
+            self?.syncSetupAttemptTracker.recordStep(.syncConfirmation)
             Task {
                 self?.pixelFiring?.fire(Pixel.Event.syncUserAcceptedSwitchingAccount)
                 await self?.switchAccounts(recoveryKey: recoveryKey)
@@ -278,12 +279,14 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
         let viewControllerToPresentFrom = navigationController?.presentedViewController ?? self
         viewControllerToPresentFrom.present(alertController, animated: true, completion: nil)
+        syncSetupAttemptTracker.recordStep(.confirmationScreen)
         pixelFiring?.fire(Pixel.Event.syncAskUserToSwitchAccount)
     }
 
     @discardableResult
     func switchAccounts(recoveryKey: SyncCode.RecoveryKey, loginFailureFallback: SyncConnectionError = .failedToLogIn) async -> Bool {
         syncSetupAttemptTracker.recordAccountSwitch()
+        syncSetupAttemptTracker.recordStep(.preparingSync)
         defer {
             pixelFiring?.fire(Pixel.Event.syncUserSwitchedAccount)
         }

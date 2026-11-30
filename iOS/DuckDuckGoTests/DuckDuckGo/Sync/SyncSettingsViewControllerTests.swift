@@ -170,7 +170,7 @@ final class SyncSettingsViewControllerTests: XCTestCase {
         await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Dave’s iPhone")])
         XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
         XCTAssertEqual(vc.viewModel.newDevicesCardTitle, "New synced device")
-        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Dave’s iPhone has been added to Sync & Backup.")
+        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Dave’s iPhone has been added to Sync & Backup.")
         await setPendingLoginEvents([
             .init(id: "first", occurredAt: Date(), deviceName: "Dave’s iPhone"),
             .init(id: "second", occurredAt: Date(), deviceName: "MacBook Pro"),
@@ -179,7 +179,7 @@ final class SyncSettingsViewControllerTests: XCTestCase {
         for name in ["Dave’s iPhone", "MacBook Pro", "iPad"] {
             XCTAssertTrue(vc.viewModel.newDevicesCardMessage.contains(name))
         }
-        XCTAssertTrue(vc.viewModel.newDevicesCardMessage.hasSuffix("have been added to Sync & Backup."))
+        XCTAssertTrue(vc.viewModel.newDevicesCardMessage.hasSuffix("have been added to Sync & Backup."))
     }
 
     @MainActor
@@ -188,7 +188,7 @@ final class SyncSettingsViewControllerTests: XCTestCase {
         vc = makeNotificationDestinationController()
         await setPendingLoginEvents((0..<2).map { .init(id: "duplicate-\($0)", occurredAt: Date(), deviceName: "Phone") })
         XCTAssertEqual(vc.viewModel.newDevicesCardTitle, "New synced device")
-        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Phone has been added to Sync & Backup.")
+        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Phone has been added to Sync & Backup.")
         let events = (0..<10).map { SyncLoginEvent(id: "event-\($0)", occurredAt: Date(), deviceName: "Device \($0)") }
         await setPendingLoginEvents(Array(events.prefix(8)))
         XCTAssertFalse(vc.viewModel.newDevicesCardMessage.contains("more"))

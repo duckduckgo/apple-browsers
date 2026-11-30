@@ -43,6 +43,9 @@ extension Tab: OnboardingNavigationDelegate {
         } else {
             URL.makeSearchUrl(from: query)
         }
+        if url != nil {
+            Task { @MainActor in UsageActivity.search.record() }
+        }
         setUrl(url, source: .userEntered(query, downloadRequested: false))
     }
 

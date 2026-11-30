@@ -367,7 +367,7 @@ final class BrowserToolPermissionPromptPresenter {
             ) { [weak self] translate in
                 self?.answerTranslateOffer(for: tabID, translate ? .translate : .noThanks)
             })
-            icon = DesignSystemImages.Glyphs.Size16.translate
+            icon = DesignSystemImages.Glyphs.Size16.translateAi
             title = UserText.translateOfferTitle
             dismiss = { [weak self] in self?.answerTranslateOffer(for: tabID, .escape) }
             close = { [weak self] in self?.answerTranslateOffer(for: tabID, .close) }

@@ -379,6 +379,7 @@ public extension DesignSystemImages {
             public static var timer: DesignSystemImage { .init(resource: .timer16) }
             public static var thumbsUp: DesignSystemImage { .init(resource: .thumbsUp16) }
             public static var translate: DesignSystemImage { .init(resource: .translate16) }
+            public static var translateAi: DesignSystemImage { .init(resource: .translateAi16) }
             public static var trash: DesignSystemImage { .init(resource: .trash16) }
             public static var typeSize: DesignSystemImage { .init(resource: .typeSize16) }
             public static var permissionCamera: DesignSystemImage { .init(resource: .video16) }

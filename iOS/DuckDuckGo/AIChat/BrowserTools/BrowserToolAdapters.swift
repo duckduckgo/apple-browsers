@@ -123,12 +123,13 @@ private func pageLoader(scopeProvider: @escaping BrowserToolScopeProvider, reade
 }
 
 extension SearchDownloadsBrowserTool {
-    convenience init(scopeProvider: @escaping BrowserToolScopeProvider) {
+    convenience init(readFiles: @escaping @Sendable () throws -> [URL] = { try DownloadsDirectoryHandler().downloadsDirectoryFiles },
+                     scopeProvider: @escaping BrowserToolScopeProvider) {
         self.init { search, context in
             guard !Task.isCancelled, let scope = scopeProvider(context), scope.accepts(context) else { return nil }
             let read = Task.detached(priority: .userInitiated) { () -> [Search.Match]? in
                 guard !Task.isCancelled,
-                      let files = try? DownloadsDirectoryHandler().downloadsDirectoryFiles else { return nil }
+                      let files = try? readFiles() else { return nil }
                 let entries: [Entry] = files.compactMap { file in
                     guard !Task.isCancelled, let creationDate = file.creation else { return nil }
                     return Entry(fileName: file.lastPathComponent, sourceURL: nil, downloadedAt: creationDate)

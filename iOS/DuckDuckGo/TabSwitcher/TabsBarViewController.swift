@@ -37,6 +37,8 @@ protocol TabsBarDelegate: NSObjectProtocol {
     func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int)
     func tabsBarDidRequestNewTab(_ controller: TabsBarViewController)
     func tabsBarDidRequestForgetAll(_ controller: TabsBarViewController, fireRequest: FireRequest)
+    /// Returns true when the delegate handled the Fire tap itself (Duck.ai Fire onboarding owns the Fire sheet).
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController)
     func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController)
     func tabsBarDidRequestNewFireTab(_ controller: TabsBarViewController)
@@ -374,7 +376,8 @@ class TabsBarViewController: UIViewController {
     }
 
     @objc private func onFireButtonPressed() {
-        
+        if delegate?.tabsBarDidPressFireButton(self) == true { return }
+
         func showClearDataAlert() {
             guard let tabManager, let daxDialogsManager else {
                 assertionFailure("TabsBarViewController is not configured properly. Check MainViewController.loadTabsBarIfNeeded()")
@@ -1233,6 +1236,12 @@ extension MainViewController: TabsBarDelegate {
         forgetAllWithAnimation(request: fireRequest)
     }
     
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool {
+        guard duckAIFireOnboardingFlow.isRunning else { return false }
+        performFirePressed(prefersSheet: false)
+        return true
+    }
+
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) {
         currentTab?.dismissContextualDaxFireDialog()
         ViewHighlighter.hideAll()

@@ -1541,6 +1541,9 @@
 "broken.site.report.success.toast" = "Your report helps make DuckDuckGo better for everyone!";
 
 /* Duck.ai browser tool permission prompt: what the tool will do */
+"browser-tool.permission.detail.bookmark-tab" = "It will bookmark this page and may add bookmark folders.";
+
+/* Duck.ai browser tool permission prompt: what the tool will do */
 "browser-tool.permission.detail.close-tabs" = "It will close tabs in this window.";
 
 /* Duck.ai browser tool permission prompt: what the tool will do */
@@ -1548,6 +1551,9 @@
 
 /* Duck.ai browser tool permission prompt: what the tool will see */
 "browser-tool.permission.detail.search-bookmarks" = "It will see the titles, addresses and folders of your bookmarks.";
+
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Allow Duck.ai to bookmark a tab?";
 
 /* Title of the prompt asking to let Duck.ai close tabs */
 "browser-tool.permission.title.close-tabs" = "Allow Duck.ai to close tabs?";
@@ -1560,6 +1566,12 @@
 
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Allow Duck.ai to switch to another tab?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Bookmark pages and add bookmark folders.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Bookmark Page";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "What Duck.ai Can Do";

@@ -50,6 +50,7 @@ final class AIChatToolPermissionPresenter: AIChatNativePermissionPresenting {
         case switchToTab
         case openTab
         case closeTabs
+        case bookmarkTab
 
         init?(name: String) {
             switch AIChatBrowserToolsSubfeature(rawValue: name) {
@@ -61,6 +62,7 @@ final class AIChatToolPermissionPresenter: AIChatNativePermissionPresenting {
             case .switchToTab: self = .switchToTab
             case .openTab: self = .openTab
             case .closeTabs: self = .closeTabs
+            case .bookmarkTab: self = .bookmarkTab
             default: return nil
             }
         }

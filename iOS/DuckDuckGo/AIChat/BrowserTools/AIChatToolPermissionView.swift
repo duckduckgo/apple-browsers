@@ -39,7 +39,7 @@ struct AIChatToolPermissionView: View {
         init?(name: String, targetsOtherTab: Bool = false, offersAllowForChat: Bool = false, target: String? = nil) {
             typealias Icons = DesignSystemImages.Glyphs.Size16
             guard let kind = AIChatToolPermissionPresenter.ToolKind(name: name),
-                  kind == .openTab || target == nil else { return nil }
+                  kind == .openTab || kind == .bookmarkTab || target == nil else { return nil }
             id = name
             let copy: Copy.ToolText
             switch kind {
@@ -75,6 +75,11 @@ struct AIChatToolPermissionView: View {
             case .closeTabs:
                 copy = Copy.closeTabs
                 icon = Icons.tabCloseAlt
+                rowIcon = icon
+            case .bookmarkTab:
+                guard let target, !target.isEmpty, !offersAllowForChat else { return nil }
+                copy = Copy.bookmarkTab
+                icon = Icons.bookmarkAdd
                 rowIcon = icon
             }
             self.name = copy.name
@@ -513,6 +518,14 @@ private extension AIChatToolPermissionView {
                 name: UserText.settingsBrowserAccessCloseTabs,
                 title: UserText.browserToolPermissionTitleCloseTabs,
                 detail: UserText.browserToolPermissionDetailCloseTabs
+            )
+        }
+
+        static var bookmarkTab: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessBookmarkTab,
+                title: UserText.browserToolPermissionTitleBookmarkTab,
+                detail: UserText.browserToolPermissionDetailBookmarkTab
             )
         }
 

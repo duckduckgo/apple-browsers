@@ -246,14 +246,18 @@ private struct BrowserAccessTool {
     ]
 
     static let canDo: [Self] = [
-        .init(capability: .switchToTab,
-              title: UserText.settingsBrowserAccessSwitchToTab,
-              detail: UserText.settingsBrowserAccessSwitchToTabDetail,
-              icon: Icons.arrowCircleRight),
         .init(capability: .openTab,
               title: UserText.settingsBrowserAccessOpenTab,
               detail: UserText.settingsBrowserAccessOpenTabDetail,
               icon: DesignSystemImages.Glyphs.Size24.tabNew),
+        .init(capability: .switchToTab,
+              title: UserText.settingsBrowserAccessSwitchToTab,
+              detail: UserText.settingsBrowserAccessSwitchToTabDetail,
+              icon: Icons.arrowCircleRight),
+        .init(capability: .bookmarkTab,
+              title: UserText.settingsBrowserAccessBookmarkTab,
+              detail: UserText.settingsBrowserAccessBookmarkTabDetail,
+              icon: Icons.bookmarkAdd),
         .init(capability: .closeTabs,
               title: UserText.settingsBrowserAccessCloseTabs,
               detail: UserText.settingsBrowserAccessCloseTabsDetail,

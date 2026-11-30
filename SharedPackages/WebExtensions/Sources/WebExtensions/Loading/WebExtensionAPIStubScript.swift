@@ -54,7 +54,8 @@ import Foundation
 /// the extension has a native messaging port open, as Chrome does (see `keepBackgroundAliveFunctionName`).
 ///
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
-/// solves, for Chrome-only code no generic stub can cover.
+/// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
+/// one, carries its Chrome identifier instead of WebKit's, so Proton's server turns on biometric unlock.
 ///
 /// Chrome's enum-like constants WebKit lacks (`scripting.ExecutionWorld`, `tabs.TAB_ID_NONE`,
 /// `windows.WINDOW_ID_*`) are defined with Chrome's values. `Symbol.dispose` and `Symbol.asyncDispose`
@@ -250,6 +251,20 @@ public enum WebExtensionAPIStubScript {
                     return manifest.homepage_url === "https://bitwarden.com";
                 },
                 apply: reportChromeExtensionProtocol
+            },
+            {
+                // Proton's server turns on desktop features such as biometric unlock (`PassDesktopUnlock`)
+                // only for the extension identifiers it knows, and Proton Pass names itself with
+                // `runtime.id`. Ours is WebKit's identifier, which stays private, so `runtime.id` can't
+                // report a stable Chrome identifier. Only the feature flags request carries the Chrome
+                // identifier instead; no web page sees it.
+                name: "Proton Pass",
+                matches: function(manifest) {
+                    var connectable = manifest.externally_connectable;
+                    return Boolean(connectable) && Array.isArray(connectable.matches)
+                        && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
+                },
+                apply: sendChromeIdentifierWithFeatureFlagsRequest
             }
         ];
 
@@ -275,6 +290,102 @@ public enum WebExtensionAPIStubScript {
             });
         }
 
+        // Proton Pass fetches `<API URL>/feature/v2/frontend` with a `webExtensionId` query parameter set
+        // to the first word of `runtime.id`. That request goes out with the parameter set to the Chrome
+        // identifier of the manifest `key` instead, derived as `WKWebExtension.chromeExtensionIdentifier`
+        // derives it. Every other request, and this one when there is no identifier, goes through as is.
+        function sendChromeIdentifierWithFeatureFlagsRequest(manifest) {
+            var featureFlagsPath = "/feature/v2/frontend";
+            var originalFetch = globalThis.fetch;
+            var publicKey = decodedManifestKey(manifest);
+            if (typeof originalFetch !== "function" || publicKey === null) {
+                return;
+            }
+            var chromeIdentifier = null;
+
+            function isRequest(input) {
+                return typeof globalThis.Request === "function" && input instanceof globalThis.Request;
+            }
+
+            // The request's URL when it asks for the feature flags as `runtime.id`, or `null`.
+            function featureFlagsRequestURL(input) {
+                try {
+                    var href = typeof input === "string" ? input
+                        : isRequest(input) ? input.url
+                        : typeof globalThis.URL === "function" && input instanceof globalThis.URL ? input.href
+                        : null;
+                    if (href === null || href.indexOf(featureFlagsPath) === -1) {
+                        return null;
+                    }
+                    var url = globalThis.location ? new URL(href, globalThis.location.href) : new URL(href);
+                    var runtimeIdentifier = typeof api.runtime.id === "string" ? api.runtime.id.split(" ")[0] : "";
+                    if (!url.pathname.endsWith(featureFlagsPath) || runtimeIdentifier === ""
+                        || url.searchParams.get("webExtensionId") !== runtimeIdentifier) {
+                        return null;
+                    }
+                    return url;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            globalThis.fetch = function(input) {
+                var url = featureFlagsRequestURL(input);
+                if (url === null) {
+                    return originalFetch.apply(this, arguments);
+                }
+                var target = this;
+                var args = Array.prototype.slice.call(arguments);
+                chromeIdentifier = chromeIdentifier || chromeIdentifierOfKey(publicKey);
+                return chromeIdentifier.then(function(identifier) {
+                    if (identifier !== null) {
+                        try {
+                            url.searchParams.set("webExtensionId", identifier);
+                            args[0] = isRequest(input) ? new Request(url.href, input) : url.href;
+                        } catch (error) {
+                            args[0] = input;
+                        }
+                    }
+                    return originalFetch.apply(target, args);
+                });
+            };
+        }
+
+        // The bytes of the manifest `key` (base64-encoded DER), or `null` when there is none.
+        function decodedManifestKey(manifest) {
+            if (typeof manifest.key !== "string" || manifest.key === "" || typeof globalThis.atob !== "function") {
+                return null;
+            }
+            var binary;
+            try {
+                binary = globalThis.atob(manifest.key);
+            } catch (error) {
+                return null;
+            }
+            var bytes = new Uint8Array(binary.length);
+            for (var index = 0; index < binary.length; index++) {
+                bytes[index] = binary.charCodeAt(index);
+            }
+            return bytes.length > 0 ? bytes : null;
+        }
+
+        // Chrome's identifier for a public key: the first 16 bytes of its SHA-256 digest in hex, with the
+        // digits 0-f written as the letters a-p. Resolves `null` when the digest can't be computed.
+        function chromeIdentifierOfKey(publicKey) {
+            var letters = "abcdefghijklmnop";
+            return Promise.resolve()
+                .then(function() { return globalThis.crypto.subtle.digest("SHA-256", publicKey); })
+                .then(function(digest) {
+                    var hash = new Uint8Array(digest);
+                    var identifier = "";
+                    for (var index = 0; index < 16; index++) {
+                        identifier += letters[hash[index] >> 4] + letters[hash[index] & 15];
+                    }
+                    return identifier;
+                })
+                .catch(function() { return null; });
+        }
+
         (function applyExtensionFixes() {
             var manifest = null;
             try {
@@ -288,7 +399,7 @@ public enum WebExtensionAPIStubScript {
             extensionFixes.forEach(function(fix) {
                 try {
                     if (fix.matches(manifest)) {
-                        fix.apply();
+                        fix.apply(manifest);
                     }
                 } catch (error) {
                     console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);

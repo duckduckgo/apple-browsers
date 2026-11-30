@@ -20,8 +20,7 @@ import Foundation
 import XCTest
 import WebKit
 import JavaScriptCore
-import BrowserServicesKitTestsUtils
-@testable import UserScript
+@_spi(Testing) @testable import UserScript
 
 class UserScriptMessagingTests: XCTestCase {
 

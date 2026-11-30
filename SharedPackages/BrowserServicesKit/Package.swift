@@ -19,7 +19,6 @@ let package = Package(
         .library(name: "SecureStorageTestsUtils", targets: ["SecureStorageTestsUtils"]),
         .library(name: "Bookmarks", targets: ["Bookmarks"]),
         .library(name: "BloomFilterWrapper", targets: ["BloomFilterWrapper"]),
-        .library(name: "UserScript", targets: ["UserScript"]),
         .library(name: "Crashes", targets: ["Crashes"]),
         .library(name: "CxxCrashHandler", targets: ["CxxCrashHandler"]),
         .library(name: "ContentBlocking", targets: ["ContentBlocking"]),
@@ -63,6 +62,7 @@ let package = Package(
         .package(path: "../Persistence"),
         .package(path: "../PixelKit"),
         .package(path: "../Networking"),
+        .package(path: "../UserScript"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
     ],
     targets: [
@@ -91,7 +91,7 @@ let package = Package(
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                "UserScript",
+                .product(name: "UserScript", package: "UserScript"),
                 "ContentBlocking",
                 "SecureStorage",
                 "Subscription",
@@ -323,18 +323,6 @@ let package = Package(
             ]
         ),
         .target(
-            name: "UserScript",
-            dependencies: [
-                .product(name: "Common", package: "Common"),
-                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-            ],
-            swiftSettings: [
-                .define("DEBUG", .when(configuration: .debug))
-            ]
-        ),
-        .target(
             name: "PrivacyDashboard",
             dependencies: [
                 .product(name: "Common", package: "Common"),
@@ -342,7 +330,7 @@ let package = Package(
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 "TrackerRadarKit",
-                "UserScript",
+                .product(name: "UserScript", package: "UserScript"),
                 "ContentBlocking",
                 .product(name: "Persistence", package: "Persistence"),
                 "PrivacyConfig",
@@ -448,7 +436,7 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "JWTKit", package: "jwt-kit"),
-                "UserScript",
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "Persistence", package: "Persistence"),
                 "SecureStorage"
@@ -477,7 +465,7 @@ let package = Package(
                 .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                "UserScript",
+                .product(name: "UserScript", package: "UserScript"),
                 "BrowserServicesKit",
                 "MaliciousSiteProtection",
                 .product(name: "ContentScopeScripts", package: "content-scope-scripts"),
@@ -732,19 +720,6 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "UserScriptTests",
-            dependencies: [
-                "BrowserServicesKitTestsUtils",
-                "SharedObjCTestsUtils",
-                "UserScript",
-            ],
-            resources: [
-                .process("testUserScript.js"),
-                .process("testLoadJSReplacements.js")
-            ],
-            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
-        ),
-        .testTarget(
             name: "DuckAiDataStoreTests",
             dependencies: [
                 "DuckAiDataStore",
@@ -887,7 +862,7 @@ let package = Package(
                 "DDGNavigation",
                 "SecureStorage",
                 "Subscription",
-                "UserScript",
+                .product(name: "UserScript", package: "UserScript"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),

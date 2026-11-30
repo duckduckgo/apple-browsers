@@ -635,7 +635,13 @@ class TabViewController: UIViewController {
                          contentBlockingManager: ContentBlocking.shared.contentBlockingManager,
                          tld: AppDependencyProvider.shared.storageCache.tld)
     }()
-        
+
+    private var gpcNativeAPIDecider: GPCNativeAPIDecider {
+        GPCNativeAPIDecider(featureFlagger: featureFlagger,
+                            privacyConfigurationManager: privacyConfigurationManager,
+                            appSettings: appSettings)
+    }
+
     private var canDisplayJavaScriptAlert: Bool {
         return presentedViewController == nil
             && delegate?.tabCheckIfItsBeingCurrentlyPresented(self) ?? false
@@ -4129,7 +4135,15 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                 preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+
+        if navigationAction.isTargetingMainFrame,
+           let url = navigationAction.request.url,
+           gpcNativeAPIDecider.shouldUseNativeGPCAPI(),
+           #available(iOS 27.0, *) {
+            preferences.globalPrivacyControlEnabled = gpcNativeAPIDecider.isGPCEnabled(for: url)
+        }
 
         let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
             && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
@@ -4169,7 +4183,7 @@ extension TabViewController: WKNavigationDelegate {
             if case .allow = decision {
                 self?.navigationPixelResponder.willStart(navigationAction)
             }
-            decisionHandler(decision.webKitPolicy)
+            decisionHandler(decision.webKitPolicy, preferences)
         }
 
         // Wait on the shared startup gate. The post-gate helper is also used by the
@@ -4388,6 +4402,7 @@ extension TabViewController: WKNavigationDelegate {
            !navigationAction.shouldDownload,
            !(navigationAction.request.url?.isCustomURLScheme() ?? false),
            navigationAction.navigationType != .backForward,
+           !gpcNativeAPIDecider.shouldUseNativeGPCAPI(),
            let gpcRequest = requestForDoNotSell(basedOn: modifiedRequest) {
             modifiedRequest = gpcRequest
             didModifyRequest = true

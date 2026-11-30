@@ -65,7 +65,7 @@ final class SpecialErrorPageNavigationHandlerTests {
         let navigationAction = MockNavigationAction(request: request, navigationType: navigationType, targetFrame: frame)
         var decisions = [WKNavigationActionPolicy]()
 
-        tab.webView(tab.webView, decidePolicyFor: navigationAction) { policy in
+        tab.webView(tab.webView, decidePolicyFor: navigationAction, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
         }
 
@@ -87,7 +87,7 @@ final class SpecialErrorPageNavigationHandlerTests {
         let navigationAction = makeMainFrameNavigationAction(url: url)
         var decisions = [WKNavigationActionPolicy]()
 
-        tab.webView(tab.webView, decidePolicyFor: navigationAction) { policy in
+        tab.webView(tab.webView, decidePolicyFor: navigationAction, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
         }
 
@@ -108,7 +108,7 @@ final class SpecialErrorPageNavigationHandlerTests {
         let navigationAction = makeMainFrameNavigationAction(url: url)
         var decisions = [WKNavigationActionPolicy]()
 
-        tab.webView(tab.webView, decidePolicyFor: navigationAction) { policy in
+        tab.webView(tab.webView, decidePolicyFor: navigationAction, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
         }
 
@@ -130,7 +130,7 @@ final class SpecialErrorPageNavigationHandlerTests {
         let navigationAction = makeMainFrameNavigationAction(url: url)
         var decisions = [WKNavigationActionPolicy]()
 
-        tab.webView(tab.webView, decidePolicyFor: navigationAction) { policy in
+        tab.webView(tab.webView, decidePolicyFor: navigationAction, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
         }
 

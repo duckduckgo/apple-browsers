@@ -20,13 +20,24 @@
       ]
     },
     {
-      "why": "git -C on the checkout, which auto uses to read history. The path is exact, since a wildcard would also match options such as -c before the subcommand",
+      "why": "Read-only git with -C on the checkout, which auto often uses. The path is exact and the subcommand follows it, since a wildcard there would also match other subcommands and options, and other repos whose config the agent could write",
       "rules": [
-        "Bash(git -C $CHECKOUT show:*)"
+        "Bash(git -C $CHECKOUT log:*)",
+        "Bash(git -C $CHECKOUT show:*)",
+        "Bash(git -C $CHECKOUT blame:*)",
+        "Bash(git -C $CHECKOUT diff:*)",
+        "Bash(git -C $CHECKOUT status:*)",
+        "Bash(git -C $CHECKOUT grep:*)",
+        "Bash(git -C $CHECKOUT ls-files:*)",
+        "Bash(git -C $CHECKOUT rev-parse:*)",
+        "Bash(git -C $CHECKOUT merge-base:*)",
+        "Bash(git -C $CHECKOUT rev-list:*)",
+        "Bash(git -C $CHECKOUT for-each-ref:*)",
+        "Bash(git -C $CHECKOUT show-ref:*)"
       ]
     },
     {
-      "why": "auto's subagents, and its worktrees, scratch and evidence dirs. These are outside the checkout, so run_agent.sh also passes them with --add-dir",
+      "why": "auto's subagents, and its worktrees, scratch and evidence dirs (including making folders there). These are outside the checkout, so run_agent.sh also passes them with --add-dir",
       "rules": [
         "Agent",
         "TodoWrite",
@@ -36,9 +47,11 @@
         "Write(/$SCRATCH/**)",
         "Edit(~/.auto/**)",
         "Write(~/.auto/**)",
-        "Bash(git worktree add $WORKTREES/:*)",
+        "Bash(git worktree add $WORKTREES/*)",
         "Bash(git worktree list:*)",
-        "Bash(git worktree remove:*)"
+        "Bash(git worktree remove:*)",
+        "Bash(mkdir -p $WORKTREES/*)",
+        "Bash(mkdir -p $SCRATCH/*)"
       ]
     },
     {
@@ -120,7 +133,7 @@
       ]
     },
     {
-      "why": "The .claude, .agents and .git dirs hold scripts the agent runs (.claude/skills links into .agents) and git config, so it can't change them, in the checkout or its worktrees",
+      "why": "The .claude, .agents and .git dirs hold scripts the agent runs (.claude/skills links into .agents) and git config, so it can't change them, in the checkout or its worktrees. It can't write a .git anywhere else it can write either, since git reads that repo's config, which can name commands such as core.fsmonitor, and a worktree's .git file says which repo that is",
       "rules": [
         "Edit(./.claude/**)",
         "Write(./.claude/**)",
@@ -131,7 +144,19 @@
         "Edit(/$WORKTREES/**/.claude/**)",
         "Write(/$WORKTREES/**/.claude/**)",
         "Edit(/$WORKTREES/**/.agents/**)",
-        "Write(/$WORKTREES/**/.agents/**)"
+        "Write(/$WORKTREES/**/.agents/**)",
+        "Edit(/$WORKTREES/**/.git)",
+        "Write(/$WORKTREES/**/.git)",
+        "Edit(/$WORKTREES/**/.git/**)",
+        "Write(/$WORKTREES/**/.git/**)",
+        "Edit(/$SCRATCH/**/.git)",
+        "Write(/$SCRATCH/**/.git)",
+        "Edit(/$SCRATCH/**/.git/**)",
+        "Write(/$SCRATCH/**/.git/**)",
+        "Edit(~/.auto/**/.git)",
+        "Write(~/.auto/**/.git)",
+        "Edit(~/.auto/**/.git/**)",
+        "Write(~/.auto/**/.git/**)"
       ]
     },
     {
@@ -148,6 +173,36 @@
         "Bash(codex:*)",
         "Bash(git config:*)",
         "Bash(git remote:*)"
+      ]
+    },
+    {
+      "why": "git options that run a command or write files. The allow rules put the subcommand first, so the global options -c, --config-env and --exec-path can't reach an allowed command, and these rules are a backstop. The rest are subcommand options the allow rules would let through: --upload-pack (fetch, pull, ls-remote -u), --receive-pack and --exec (push) name programs, rebase -x and --exec run shell, grep -O opens matches in a program, and --output (log, show, diff) writes a file, such as .git/config. git takes any unambiguous prefix of a long option, so the rules match the shortest one, e.g. --upl",
+      "rules": [
+        "Bash(git -c *)",
+        "Bash(git --config-env*)",
+        "Bash(git --exec-path*)",
+        "Bash(git *--upl*)",
+        "Bash(git *--rece*)",
+        "Bash(git *--exe*)",
+        "Bash(git push *--ex*)",
+        "Bash(git rebase *--ex*)",
+        "Bash(git ls-remote -u*)",
+        "Bash(git ls-remote * -u*)",
+        "Bash(git rebase -x*)",
+        "Bash(git rebase * -x*)",
+        "Bash(git grep -O*)",
+        "Bash(git grep * -O*)",
+        "Bash(git -C $CHECKOUT grep -O*)",
+        "Bash(git -C $CHECKOUT grep * -O*)",
+        "Bash(git *grep*--op*)",
+        "Bash(git *--out*)"
+      ]
+    },
+    {
+      "why": "No .. in the path rules that end in *, so worktree add and mkdir stay inside the worktrees and scratch dirs",
+      "rules": [
+        "Bash(git worktree add *..*)",
+        "Bash(mkdir *..*)"
       ]
     },
     {

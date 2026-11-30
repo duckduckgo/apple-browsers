@@ -33,13 +33,14 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/UserScript"),
         .package(path: "../AppKitExtensions")
     ],
     targets: [
         .target(
             name: "WebKitExtensions",
             dependencies: [
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 "AppKitExtensions"
             ],
             swiftSettings: [

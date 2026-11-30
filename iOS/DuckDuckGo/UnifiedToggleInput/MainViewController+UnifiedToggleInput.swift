@@ -124,6 +124,16 @@ extension MainViewController {
         }
 
         installUnifiedToggleInputViewController(coordinator.viewController)
+        coordinator.viewController.shouldBeginTextInput = { [weak self] in
+            self?.refuseRestingFocusAndActivate() != true
+        }
+        coordinator.onWillActivateFromOmnibar = { [weak self] in
+            // Reparents before the session state the placement resolver reads exists, since focus follows at once.
+            self?.placeUnifiedToggleInputInChrome()
+        }
+        coordinator.onNewTabPageRestingModePicked = { [weak self] in
+            self?.scheduleRestingNewTabPageActivation()
+        }
 
         if let omniBarVC = viewCoordinator.omniBar as? DefaultOmniBarViewController {
             omniBarVC.unifiedToggleInputOmnibarActivating = self
@@ -165,6 +175,7 @@ extension MainViewController {
         if let currentTab {
             refreshUnifiedToggleInput(for: currentTab)
         }
+        refreshUnifiedToggleInputPlacement()
     }
 
     func updateUnifiedToggleInputKeyboardVisibility(_ keyboardVisible: Bool) {
@@ -395,8 +406,9 @@ extension MainViewController {
     }
 
     func recomputeNavigationBarContainerHeightIfNeeded() {
+        // A staged session is measured before the window exists and re-measures transiently once it does; confirming reconciles.
         guard let coordinator = unifiedToggleInputCoordinator,
-              coordinator.isInputEditing else {
+              coordinator.isInputEditing, !hasStagedNewTabPageFocus else {
             return
         }
         if isIPadFullTabChatInput {
@@ -636,6 +648,9 @@ extension MainViewController {
                     // Attachments grow the card, so re-cap before sizing or it overflows in landscape.
                     updateLandscapeEditingCap()
                     adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
+                } else if coordinator.isParkedOnNewTabPage, !coordinator.isRestoringAttachments,
+                          !coordinator.viewController.currentAttachments.isEmpty {
+                    scheduleRestingNewTabPageActivation()
                 }
                 updateFloatingReturnKeyVisibility()
             }
@@ -688,8 +703,14 @@ extension MainViewController {
         }
         postIdleSessionInstrumentation.toggleUsed()
         recordNewTabPageSessionToggleSwitch(to: mode)
+        if coordinator.isOmnibarSession, let page = redesignedNewTabPage {
+            page.selectedInputMode = mode
+        }
 
-        if coordinator.isOmnibarSession {
+        if coordinator.isParkedOnNewTabPage {
+            redesignedNewTabPage?.selectedInputMode = mode
+            coordinator.refreshNewTabPageRestingCard()
+        } else if coordinator.isOmnibarSession {
             handleOmnibarModeChange(mode, coordinator: coordinator)
         } else if coordinator.isAITabExpanded {
             handleAITabModeChange(mode, coordinator: coordinator)
@@ -707,6 +728,13 @@ extension MainViewController {
         adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
         unifiedToggleInputCoordinator?.syncContentInputMode(mode)
         updateFloatingReturnKeyVisibility()
+        guard viewCoordinator.newTabPageInputPresentation.transition == .inlineInput else { return }
+        // The card can report its new height before the toolbar change has laid out; measure again once it has.
+        DispatchQueue.main.async { [weak self] in
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) {
+                self?.recomputeNavigationBarContainerHeightIfNeeded()
+            }
+        }
     }
 
     func handleAITabModeChange(_ mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
@@ -1087,6 +1115,7 @@ private extension MainViewController {
         // Snap chrome revealed — prior chat-scroll could have hidden bars under the AI header, so without this the omnibar flies in on return.
         chromeManager.reset(animated: false)
         updateScrollInteractionIfNeeded()
+        refreshUnifiedToggleInputPlacement()
     }
 
     func setUpAIChatTabChatHeader() {
@@ -1247,7 +1276,9 @@ extension MainViewController {
         contentViewController?.redesignedFocusedSurface =
             surface == .webPage && !isWebPageSurfaceAvailable ? nil : surface
         let usesRedesignedLayout = contentViewController?.usesRedesignedNewTabPageLayout == true
-        unifiedToggleInputCoordinator?.viewController.setUsesNewTabPageCardBackground(usesRedesignedLayout)
+        // The resting card on the New Tab Page is the same card, so it takes the same surface, glass included.
+        let restsOnNewTabPage = presentation == .resting(usesUnifiedInput: true)
+        unifiedToggleInputCoordinator?.viewController.setUsesNewTabPageCardBackground(usesRedesignedLayout || restsOnNewTabPage)
         viewCoordinator.focusedStateBackground.backgroundColor = usesRedesignedLayout ? .clear : UIColor(designSystemColor: .panel)
         let contentContainer = viewCoordinator.unifiedInputContentContainer as? MainViewFactory.UnifiedInputContentContainer
         contentContainer?.passesTouchThrough = usesRedesignedLayout ? { [weak self, weak contentContainer] point in
@@ -1480,10 +1511,11 @@ extension MainViewController {
         hideSuggestionTray()
         coordinator.viewController.setTextHorizontalShift(0)
         coordinator.completeOmnibarDeactivation(resetView: false)
-        coordinator.viewController.finalizeOmnibarEditingDismiss()
+        coordinator.viewController.finalizeOmnibarEditingDismiss(restingOnNewTabPage: coordinator.restingSurface == .returningToNewTabPage)
         coordinator.clearText()
         reconcileToolbarVisibilityForCurrentTab()
         reconcileFloatingLayoutAfterUTIExit()
+        refreshUnifiedToggleInputPlacement()
         // The unified input dismisses on its own path, apart from `dismissOmniBar`.
         updateAddressBarSuppressionForNewTabPage()
         completion?()
@@ -1574,6 +1606,28 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         isPresentingNewTabInputDirectly = wasPresentingDirectly
             || (hasInlineNewTabPageInput && tabManager.currentTabsModel.currentTab?.openedAfterIdle == true)
         defer { isPresentingNewTabInputDirectly = wasPresentingDirectly }
+        beginOmnibarInputSession(coordinator: coordinator, currentText: currentText,
+                                          isFocusRequestValid: isRequestValid, onFocus: completion)
+        return .intercept
+    }
+
+    /// Stages the focused layout without asking for the keyboard; the app-open keyboard flow focuses later.
+    func stageFocusedNewTabPageInputBeforeAppOpen(coordinator: UnifiedToggleInputCoordinator) {
+        // Bound to this tab first, as the app-open path does: binding to another tab later would end the staged session.
+        if coordinator.isTabAttachmentFeatureAvailable, let tab = tabManager.currentTabsModel.currentTab {
+            activateUnifiedToggleInput(for: tab)
+        }
+        let wasPresentingDirectly = isPresentingNewTabInputDirectly
+        isPresentingNewTabInputDirectly = true
+        defer { isPresentingNewTabInputDirectly = wasPresentingDirectly }
+        beginOmnibarInputSession(coordinator: coordinator, currentText: nil,
+                                          isFocusRequestValid: { false }, onFocus: { _ in })
+    }
+
+    private func beginOmnibarInputSession(coordinator: UnifiedToggleInputCoordinator,
+                                          currentText: String?,
+                                          isFocusRequestValid: @escaping () -> Bool,
+                                          onFocus: @escaping (Bool) -> Void) {
         revealAddressBarForEditing()
         defer { finishNewTabPageInputHandoff() }
         let position: UnifiedToggleInputCardPosition = appSettings.currentAddressBarPosition == .bottom ? .bottom : .top
@@ -1585,9 +1639,8 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
                                         inputMode: inputMode,
                                         cardPosition: position,
                                         allowsInactiveFocus: true,
-                                        isFocusRequestValid: isRequestValid,
-                                        onFocus: completion)
-        return .intercept
+                                        isFocusRequestValid: isFocusRequestValid,
+                                        onFocus: onFocus)
     }
 
     func activateFromOmnibarIfNeeded(currentText: String?, tapped: Bool, textEntryMode: TextEntryMode?,
@@ -1731,6 +1784,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidChangeHeight() {
+        resizeParkedNewTabPageInputSlot()
         recomputeNavigationBarContainerHeightIfNeeded()
         refreshFocusedNewTabPagePose()
     }
@@ -1760,17 +1814,21 @@ extension MainViewController: UnifiedToggleInputDelegate {
         loadUrlInNewTab(url, inheritedAttribution: nil)
     }
 
-    func unifiedToggleInputDismissSnapshot() -> UTIDismissSnapshot {
+    func unifiedToggleInputDismissDestination() -> UTIDismissDestination {
+        // The same predicate the dismiss animation picks its inline path on, so the two stay in step.
+        if !isIPadFullTabChatInput, newTabPageInputPresentation.transition == .inlineInput {
+            return .newTabPageRestingCard
+        }
         let tab = tabManager.currentTabsModel.currentTab
         // AI tab reuses the same textView for the flanked input — populating it with the URL
         // would bleed past the collapse, so match the AI chrome (empty + aiChat placeholder).
         if tab?.isAITab == true {
-            return UTIDismissSnapshot(text: "", placeholderMode: .aiChat)
+            return .omnibar(UTIDismissSnapshot(text: "", placeholderMode: .aiChat))
         }
-        return UTIDismissSnapshot(
+        return .omnibar(UTIDismissSnapshot(
             text: AddressDisplayHelper.plainDisplayString(for: tab?.link?.url),
             placeholderMode: preferredTextEntryModeForCurrentTab() ?? .search
-        )
+        ))
     }
 }
 

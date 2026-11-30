@@ -58,6 +58,10 @@ struct TranslateOfferPresenterTests {
 
     private func tabID(_ index: Int) -> TabIdentifier { collection.tabCollection.tabs[index].uuid }
 
+    private func offersIconOnly(_ tabID: TabIdentifier) -> Bool {
+        presenter.translateOfferLanguageCode(for: tabID) != nil && presenter.translateOfferChoice(for: tabID) == nil
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("A later load replaces the tab's offer, and a load in the user's language withdraws it", .timeLimit(.minutes(1)))
     func laterLoads() {
@@ -72,27 +76,107 @@ struct TranslateOfferPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Dismissing keeps that tab from offering again, while other tabs still offer", .timeLimit(.minutes(1)))
-    func dismissal() {
+    @Test("A tab's first foreign page offers the popover", .timeLimit(.minutes(1)))
+    func firstOffer() {
         presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
-        presenter.answerTranslateOffer(for: tabID(0), .noThanks)
+
+        #expect(presenter.translateOfferChoice(for: tabID(0)) != nil)
+        #expect(!offersIconOnly(tabID(0)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("After any answer, later foreign pages in that tab show only the icon, while other tabs still get the popover",
+          .timeLimit(.minutes(1)), arguments: [TranslateOfferAnswer.translate, .noThanks, .escape, .close])
+    func laterPagesShowIcon(answer: TranslateOfferAnswer) {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), answer)
         #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
 
         presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
         presenter.offerTranslation(languageCode: "es", tabID: tabID(1))
-        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
-        #expect(presenter.translateOfferLanguageCode(for: tabID(1)) == "es")
+        #expect(offersIconOnly(tabID(0)))
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == "fr")
+        #expect(presenter.translateOfferChoice(for: tabID(1)) != nil)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Translating closes the offer without keeping the tab from offering again", .timeLimit(.minutes(1)))
-    func translate() {
+    @Test("Clicking the icon removes it, fires no answer pixel and excludes nothing, and the next foreign page shows it again",
+          .timeLimit(.minutes(1)))
+    func iconClick() {
         presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
-        presenter.answerTranslateOffer(for: tabID(0), .translate)
+        presenter.answerTranslateOffer(for: tabID(0), .noThanks)
+        presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
+        let firedBefore = pixels.actualFireCalls.count
+
+        presenter.translateWithIcon(for: tabID(0))
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
+        #expect(pixels.actualFireCalls.count == firedBefore)
+        #expect(setting.excludedLanguageCodes.isEmpty)
+
+        presenter.offerTranslation(languageCode: nil, tabID: tabID(0))
+        presenter.offerTranslation(languageCode: "de", tabID: tabID(0))
+        #expect(offersIconOnly(tabID(0)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The icon is no offer to answer: answering on its tab does nothing", .timeLimit(.minutes(1)))
+    func answerOnIcon() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), .noThanks)
+        presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
+        let firedBefore = pixels.actualFireCalls.count
+
+        presenter.answerTranslateOffer(for: tabID(0), .close)
+        #expect(offersIconOnly(tabID(0)))
+        #expect(pixels.actualFireCalls.count == firedBefore)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The icon follows the page: a page in the user's language hides it and the next foreign page shows it", .timeLimit(.minutes(1)))
+    func iconFollowsPage() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), .escape)
+        presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
+
+        presenter.offerTranslation(languageCode: nil, tabID: tabID(0))
         #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
 
+        presenter.offerTranslation(languageCode: "it", tabID: tabID(0))
+        #expect(offersIconOnly(tabID(0)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An opted-out language and Never Ask show no icon, and withdraw one already waiting", .timeLimit(.minutes(1)))
+    func iconSettingGates() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), .noThanks)
+
+        setting.exclude(languageCode: "fr")
         presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
-        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == "fr")
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
+
+        presenter.offerTranslation(languageCode: "de", tabID: tabID(0))
+        #expect(offersIconOnly(tabID(0)))
+        setting.exclude(languageCode: "de")
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
+
+        presenter.offerTranslation(languageCode: "it", tabID: tabID(0))
+        setting.mode = .neverAsk
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
+        presenter.offerTranslation(languageCode: "ja", tabID: tabID(0))
+        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A new tab starts fresh with the popover", .timeLimit(.minutes(1)))
+    func newTabStartsFresh() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), .noThanks)
+
+        collection.appendNewTab(with: .url(URL(string: "https://c.example")!, credential: nil, source: .ui))
+        let newTabID = tabID(2)
+        presenter.offerTranslation(languageCode: "fr", tabID: newTabID)
+        #expect(presenter.translateOfferChoice(for: newTabID) != nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -264,6 +348,72 @@ struct TranslateOfferPriorityTests {
     private func select(_ index: Int) async {
         collection.select(at: .unpinned(index))
         for _ in 0..<20 { await Task.yield() }
+    }
+
+    private func offersIconOnly(_ tab: Tab) -> Bool {
+        presenter.translateOfferLanguageCode(for: tab.uuid) != nil && presenter.translateOfferChoice(for: tab.uuid) == nil
+    }
+
+    /// Shows the selected first tab's offer, then leaves it unanswered by loading another page.
+    private func offerAndNavigateAway() {
+        presenter.offerTranslation(languageCode: "es", tabID: tab(0).uuid)
+        presenter.offerTranslation(languageCode: nil, tabID: tab(0).uuid)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An offer left unanswered by navigating away turns the tab's later pages into the icon; a tab whose offer never showed keeps the popover",
+          .timeLimit(.minutes(1)))
+    func unansweredOffer() {
+        offerAndNavigateAway()
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
+        #expect(offersIconOnly(tab(0)))
+
+        presenter.offerTranslation(languageCode: "es", tabID: tab(1).uuid)
+        presenter.offerTranslation(languageCode: nil, tabID: tab(1).uuid)
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(1).uuid)
+        #expect(presenter.translateOfferChoice(for: tab(1).uuid) != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The icon waits on its tab across a tab switch", .timeLimit(.minutes(1)))
+    func iconAcrossTabSwitch() async {
+        offerAndNavigateAway()
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
+
+        await select(1)
+        await select(0)
+        #expect(offersIconOnly(tab(0)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tool prompt keeps the button from the icon without reporting a suppressed offer", .timeLimit(.minutes(1)))
+    func toolPromptHoldsIcon() async throws {
+        offerAndNavigateAway()
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
+
+        let prompt = try await showToolPrompt(for: tab(0))
+        #expect(presenter.translateOfferLanguageCode(for: tab(0).uuid) == nil)
+        presenter.offerTranslation(languageCode: nil, tabID: tab(0).uuid)
+        presenter.offerTranslation(languageCode: "de", tabID: tab(0).uuid)
+        #expect(presenter.translateOfferLanguageCode(for: tab(0).uuid) == nil)
+        #expect(suppressions.values.isEmpty)
+        closeToolPrompt(prompt)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The local-model prompt keeps the button from the icon without reporting a suppressed offer", .timeLimit(.minutes(1)))
+    func localModelPromptHoldsIcon() {
+        offerAndNavigateAway()
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
+
+        presenter.localModelPromptWillShow(in: windowController.window)
+        #expect(presenter.translateOfferLanguageCode(for: tab(0).uuid) == nil)
+        #expect(suppressions.values.isEmpty)
+
+        presenter.localModelPromptDidClose()
+        presenter.offerTranslation(languageCode: nil, tabID: tab(0).uuid)
+        presenter.offerTranslation(languageCode: "de", tabID: tab(0).uuid)
+        #expect(offersIconOnly(tab(0)))
     }
 
     @available(iOS 16, macOS 13, *)

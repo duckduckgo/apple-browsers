@@ -39,6 +39,18 @@ final class BrowserToolPermissionPromptPresenter {
         enum Kind {
             case toolPrompt(ToolPrompt)
             case translateOffer(languageCode: String, choice: TranslateOfferChoice)
+            /// After a tab's first offer, its later pages get only the icon, which translates on click (R2, R3).
+            case translateIcon(languageCode: String)
+
+            var isTranslateOffer: Bool {
+                if case .translateOffer = self { return true }
+                return false
+            }
+
+            var isTranslateIcon: Bool {
+                if case .translateIcon = self { return true }
+                return false
+            }
         }
 
         struct ToolPrompt {
@@ -57,13 +69,15 @@ final class BrowserToolPermissionPromptPresenter {
             guard let collection else { return false }
             switch kind {
             case .toolPrompt(let tool): return tool.prompter != nil
-            case .translateOffer: return collection.indexInAllTabs(where: { $0.uuid == ownerTabID }) != nil
+            case .translateOffer, .translateIcon: return collection.indexInAllTabs(where: { $0.uuid == ownerTabID }) != nil
             }
         }
 
         var translateOfferLanguageCode: String? {
-            guard case .translateOffer(let languageCode, _) = kind else { return nil }
-            return languageCode
+            switch kind {
+            case .translateOffer(let languageCode, _), .translateIcon(let languageCode): return languageCode
+            case .toolPrompt: return nil
+            }
         }
 
         var translateOfferChoice: TranslateOfferChoice? {
@@ -74,7 +88,7 @@ final class BrowserToolPermissionPromptPresenter {
 
     private struct Shown {
         let requestID: String
-        let popover: NSPopover
+        let popover: NSPopover?
         weak var tabBar: TabBarViewController?
         let keyMonitor: Any?
     }
@@ -91,7 +105,8 @@ final class BrowserToolPermissionPromptPresenter {
     private var shown: [ObjectIdentifier: Shown] = [:]
     private var uses: [String: Use] = [:]
     private var selectionChanges: [ObjectIdentifier: AnyCancellable] = [:]
-    private var translateOfferDismissedTabIDs: Set<TabIdentifier> = []
+    /// Tabs that showed an offer; their later pages get the icon instead (R2).
+    private var translateOfferedTabIDs: Set<TabIdentifier> = []
     /// Tabs whose current page lost its offer to another prompt; the next page may offer again.
     private var translateOfferSuppressedTabIDs: Set<TabIdentifier> = []
     private weak var localModelPromptWindow: NSWindow?
@@ -177,16 +192,18 @@ final class BrowserToolPermissionPromptPresenter {
         if languageCode == nil { translateOfferSuppressedTabIDs.remove(tabID) }
         guard translateOfferLanguageCode(for: tabID) != languageCode else { return }
         requests.removeAll { $0.ownerTabID == tabID && $0.translateOfferLanguageCode != nil }
-        if let languageCode, !translateOfferDismissedTabIDs.contains(tabID), !translateOfferSuppressedTabIDs.contains(tabID),
+        if let languageCode, !translateOfferSuppressedTabIDs.contains(tabID),
            isAllowedByTranslatePages(languageCode),
            let collection = ownerCollection(ofTabID: tabID, shownIn: window),
            !collection.isBurner,
            windowController(for: collection)?.mainViewController.aiChatCoordinator.isSidebarOpen(for: tabID) != true {
+            let kind: Request.Kind = translateOfferedTabIDs.contains(tabID)
+                ? .translateIcon(languageCode: languageCode)
+                : .translateOffer(languageCode: languageCode, choice: TranslateOfferChoice())
             if let suppressor = promptHoldingDuckAIButton(of: collection, for: tabID) {
-                suppressTranslateOffer(on: tabID, by: suppressor)
+                suppressTranslateOffer(on: tabID, by: suppressor, firesPixel: kind.isTranslateOffer)
             } else {
-                requests.append(Request(id: UUID().uuidString, ownerTabID: tabID, collection: collection,
-                                        kind: .translateOffer(languageCode: languageCode, choice: TranslateOfferChoice())))
+                requests.append(Request(id: UUID().uuidString, ownerTabID: tabID, collection: collection, kind: kind))
                 observeSelection(of: collection)
             }
         }
@@ -224,13 +241,13 @@ final class BrowserToolPermissionPromptPresenter {
                                          by suppressor: TranslateOfferSuppressor) {
         let shownID = shown[ObjectIdentifier(collection)]?.requestID
         let isSuppressed: (Request) -> Bool = { $0.translateOfferLanguageCode != nil && ($0.id == shownID || $0.ownerTabID == tabID) }
-        let tabIDs = requests.filter(isSuppressed).map(\.ownerTabID)
+        let suppressed = requests.filter(isSuppressed)
         requests.removeAll(where: isSuppressed)
-        tabIDs.forEach { suppressTranslateOffer(on: $0, by: suppressor) }
+        suppressed.forEach { suppressTranslateOffer(on: $0.ownerTabID, by: suppressor, firesPixel: $0.kind.isTranslateOffer) }
     }
 
-    private func suppressTranslateOffer(on tabID: TabIdentifier, by suppressor: TranslateOfferSuppressor) {
-        guard translateOfferSuppressedTabIDs.insert(tabID).inserted else { return }
+    private func suppressTranslateOffer(on tabID: TabIdentifier, by suppressor: TranslateOfferSuppressor, firesPixel: Bool) {
+        guard translateOfferSuppressedTabIDs.insert(tabID).inserted, firesPixel else { return }
         pixelFiring?.fire(TranslateOfferPixel.suppressed(by: suppressor), frequency: .dailyAndCount)
     }
 
@@ -259,24 +276,33 @@ final class BrowserToolPermissionPromptPresenter {
         requests.lazy.compactMap { $0.ownerTabID == tabID ? $0.translateOfferLanguageCode : nil }.first
     }
 
-    /// Anything but Translate keeps the tab from offering again (R6).
     func answerTranslateOffer(for tabID: TabIdentifier, _ answer: TranslateOfferAnswer) {
-        guard let index = requests.firstIndex(where: { $0.ownerTabID == tabID && $0.translateOfferLanguageCode != nil }) else { return }
+        guard let index = requests.firstIndex(where: { $0.ownerTabID == tabID && $0.translateOfferChoice != nil }) else { return }
         let request = requests.remove(at: index)
         shownTranslateOfferIDs.remove(request.id)
+        translateOfferedTabIDs.insert(tabID)
         let dontAskAgain = request.translateOfferChoice?.dontAskAgain == true
         pixelFiring?.fire(TranslateOfferPixel.answered(answer, dontAskAgain: dontAskAgain), frequency: .dailyAndCount)
         if dontAskAgain, let languageCode = request.translateOfferLanguageCode {
             translatePages.exclude(languageCode: languageCode)
         }
         if answer == .translate {
-            // The owner tab is the selected one while its offer shows.
-            let translator = request.collection.flatMap(windowController(for:))?.mainViewController.aiChatTranslator
-            Task { await translator?.translateCurrentPage() }
-        } else {
-            translateOfferDismissedTabIDs.insert(tabID)
+            translate(request)
         }
         refresh()
+    }
+
+    /// The icon's click, which translates like the offer's Translate (R3).
+    func translateWithIcon(for tabID: TabIdentifier) {
+        guard let index = requests.firstIndex(where: { $0.ownerTabID == tabID && $0.kind.isTranslateIcon }) else { return }
+        translate(requests.remove(at: index))
+        refresh()
+    }
+
+    private func translate(_ request: Request) {
+        // The owner tab is the selected one while its offer shows.
+        let translator = request.collection.flatMap(windowController(for:))?.mainViewController.aiChatTranslator
+        Task { await translator?.translateCurrentPage() }
     }
 
     private var isRefreshing = false
@@ -295,7 +321,7 @@ final class BrowserToolPermissionPromptPresenter {
             let next = collections[key].flatMap(oldestRequest(selectedIn:))
             guard next?.id != current.requestID else { continue }
             shown[key] = nil
-            current.popover.close()
+            current.popover?.close()
             current.keyMonitor.map(NSEvent.removeMonitor)
             guard next == nil, let tabBar = current.tabBar else { continue }
             if let use = uses.values.first(where: { $0.key == key }) {
@@ -324,8 +350,7 @@ final class BrowserToolPermissionPromptPresenter {
 
     private func show(_ request: Request, in collection: TabCollectionViewModel, key: ObjectIdentifier) {
         guard let tabBar = windowController(for: collection)?.mainViewController.tabBarViewController else { return }
-        let popover = NSPopover()
-        popover.behavior = .applicationDefined
+        let tabID = request.ownerTabID
         let content: NSViewController
         let icon: NSImage
         let title: String
@@ -359,7 +384,6 @@ final class BrowserToolPermissionPromptPresenter {
                 self?.answer(prompt.requestID, with: decision)
             }
         case .translateOffer(let languageCode, let choice):
-            let tabID = request.ownerTabID
             content = NSHostingController(rootView: TranslateOfferPromptView(
                 pageLanguageName: TranslateOfferLanguage.name(of: languageCode) ?? languageCode,
                 userLanguageName: TranslateOfferLanguage.name(of: Locale.preferredLanguages.first) ?? "",
@@ -372,7 +396,18 @@ final class BrowserToolPermissionPromptPresenter {
             dismiss = { [weak self] in self?.answerTranslateOffer(for: tabID, .escape) }
             close = { [weak self] in self?.answerTranslateOffer(for: tabID, .close) }
             primary = { [weak self] in self?.answerTranslateOffer(for: tabID, .translate) }
+            // Before its popover opens: an answer or a navigation during the reveal still ends the tab's first offer.
+            translateOfferedTabIDs.insert(tabID)
+        case .translateIcon(let languageCode):
+            shown[key] = Shown(requestID: request.id, popover: nil, tabBar: tabBar, keyMonitor: nil)
+            translatePages.recordOffered(languageCode: languageCode)
+            tabBar.showBrowserToolShortcut(icon: DesignSystemImages.Glyphs.Size16.translate, title: UserText.translateOfferTitle) { [weak self] in
+                self?.translateWithIcon(for: tabID)
+            }
+            return
         }
+        let popover = NSPopover()
+        popover.behavior = .applicationDefined
         popover.contentViewController = content
         // Resized after showing, a popover drifts off its anchor.
         popover.contentSize = content.view.fittingSize

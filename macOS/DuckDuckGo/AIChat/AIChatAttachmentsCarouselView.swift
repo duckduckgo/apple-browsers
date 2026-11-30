@@ -122,6 +122,13 @@ final class AIChatAttachmentsCarouselView: NSView {
         }
     }
 
+    /// A theme switch changes the palette without an AppKit appearance change, so the cards don't repaint on their own.
+    func applyThemeStyle() {
+        for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
+            card.updateAppearance()
+        }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setupView()

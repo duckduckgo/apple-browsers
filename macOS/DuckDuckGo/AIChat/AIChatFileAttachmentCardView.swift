@@ -288,7 +288,7 @@ final class AIChatFileAttachmentCardView: NSView {
 
     // MARK: - Appearance
 
-    private func updateAppearance() {
+    func updateAppearance() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let surfaceColor = NSColor(designSystemColor: .surfaceSecondary)
             let removeButtonBackgroundColor = NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white

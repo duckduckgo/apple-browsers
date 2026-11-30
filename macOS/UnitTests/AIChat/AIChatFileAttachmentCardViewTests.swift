@@ -112,13 +112,15 @@ struct AIChatFileAttachmentCardViewTests {
         let palette = DesignSystemPalette.current
         DesignSystemPalette.current = .default
         defer { DesignSystemPalette.current = palette }
-        let card = AIChatFileAttachmentCardView(pastedText: AIChatPastedText(content: String(repeating: "a", count: 8_000)))
-        card.showsCharacterCount = true
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.isPastedTextOverLimit = true
+        carousel.setAttachments([.pastedText(AIChatPastedText(content: String(repeating: "a", count: 8_000)))])
 
+        // A theme switch keeps the AppKit appearance, so it reaches the cards only through the container's theme update.
         DesignSystemPalette.current = .rose
-        card.viewDidChangeEffectiveAppearance()
+        carousel.applyThemeStyle()
 
-        let count = try #require(subviews(of: card).compactMap { $0 as? NSTextField }.first { $0.stringValue.hasSuffix("characters") })
+        let count = try #require(subviews(of: carousel).compactMap { $0 as? NSTextField }.first { $0.stringValue.hasSuffix("characters") })
         let expected = resolved(NSColor(designSystemColor: .destructivePrimary, palette: .rose))
         #expect(expected != resolved(NSColor(designSystemColor: .destructivePrimary, palette: .default)))
         #expect(resolved(count.textColor) == expected)

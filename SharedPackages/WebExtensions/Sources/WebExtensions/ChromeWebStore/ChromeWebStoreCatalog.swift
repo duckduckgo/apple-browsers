@@ -24,6 +24,7 @@ public enum ChromeWebStoreID: String {
     case onePassword = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
     case iCloudPasswords = "pejdijmoenmkgeppbflobdenhhabjlaj"
     case lastPass = "hdokiejnpimakedhajhdlcegeplioahd"
+    case protonPass = "ghmbeldphafepmbegfdlkpapadhbakde"
 
     /// Password managers that take over DuckDuckGo autofill while they are loaded, because they never
     /// turn `chrome.privacy.services.passwordSavingEnabled` off to become the default password manager.

@@ -2778,6 +2778,21 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertNil(manager.autofillManagingIdentifier)
     }
 
+    /// Proton Pass asks for `privacy` only as an optional permission, so by default it never turns
+    /// password saving off. Being loaded makes it the password manager, as with LastPass.
+    @MainActor
+    func testWhenProtonPassIsLoadedAndUnloaded_ThenItTakesOverAutofillAndHandsItBack() async throws {
+        let manager = makeAutofillTakeoverManager()
+        install("protonpass", from: .protonPass)
+        XCTAssertNil(manager.autofillManagingIdentifier)
+
+        let context = try await loadRealContext(identifier: "protonpass", into: manager.controller)
+        XCTAssertEqual(manager.autofillManagingIdentifier, "protonpass")
+
+        try manager.controller.unload(context)
+        XCTAssertNil(manager.autofillManagingIdentifier)
+    }
+
     @MainActor
     func testWhenAnUnlistedPasswordManagerIsLoaded_ThenItDoesNotTakeOverAutofill() async throws {
         let manager = makeAutofillTakeoverManager()

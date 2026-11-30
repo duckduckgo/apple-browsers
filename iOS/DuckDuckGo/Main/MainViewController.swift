@@ -6260,7 +6260,13 @@ extension MainViewController: BrowserChromeDelegate {
         let slotHeight = toolbarHeight + view.safeAreaInsets.bottom
         let capsuleFrame = viewCoordinator.toolbar.restingCapsuleFrame(in: view)
         guard !capsuleFrame.isEmpty else { return slotHeight }
-        return max(slotHeight, view.bounds.maxY - capsuleFrame.minY)
+        let capsuleObscuredHeight = view.bounds.maxY - capsuleFrame.minY
+        // The combined bottom chrome is shifted down into the home-indicator area, so its layout slot
+        // reaches above the glass. Measure from the glass instead, or the page stops short of it.
+        if viewCoordinator.isOmnibarInToolbar {
+            return max(view.safeAreaInsets.bottom, capsuleObscuredHeight + FloatingDomainCapsuleController.fixedElementClearance)
+        }
+        return max(slotHeight, capsuleObscuredHeight)
     }
 
     private func floatingChromeOnScreenFraction(for percent: CGFloat) -> CGFloat {

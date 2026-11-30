@@ -421,13 +421,13 @@ final class BrowserToolbarViewTests: XCTestCase {
     }
 
     func testWhenFloatingThenCombinedChromeHeightMatchesTheSpacingSpec() {
-        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
+        // 14 top + 48 field + 6 gap + 44 buttons + 12 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedButtonsHeight, 44)
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedTopContentPadding, 14)
-        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 12)
         XCTAssertEqual(
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
-            134,
+            124,
             accuracy: 0.01)
     }
 
@@ -624,6 +624,16 @@ final class BrowserToolbarViewTests: XCTestCase {
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         }
+    }
+
+    func testWhenDisplayHasSquareCornersThenEmbeddedOuterInsetIsTighter() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 8)
+    }
+
+    func testWhenDisplayHasRoundedCornersThenEmbeddedOuterInsetIsUnchanged() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 34), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 21), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: nil), 16)
     }
 
     func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() {

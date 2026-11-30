@@ -21,7 +21,8 @@ import XCTest
 @testable import WebExtensions
 
 /// Exercises `WebExtensionContentScriptPolyfill.source` in a bare `JSContext` standing in for a
-/// content-script world without `requestIdleCallback`.
+/// content-script world without `requestIdleCallback`. Tests of the `chrome` and `browser` globals
+/// put plain objects there standing in for WebKit's namespace.
 ///
 /// `JSContext` has no timers, so the fixture supplies a `setTimeout` that queues callbacks until
 /// the test runs them with `runTimers()`.
@@ -131,7 +132,73 @@ final class WebExtensionContentScriptPolyfillTests: XCTestCase {
         try assertTrue("cancelIdleCallback === nativeCancelIdleCallback")
     }
 
+    // MARK: - API Globals
+
+    func testWhenAScriptReplacesTheAPIGlobals_ThenTheyKeepWebKitsNamespace() throws {
+        installNamespaceGlobals()
+        try evaluatePolyfill()
+
+        context.evaluateScript("""
+        globalThis.browser = new Proxy({}, {});
+        globalThis.chrome = new Proxy({}, {});
+        (function() {
+            "use strict";
+            globalThis.browser = new Proxy({}, {});
+            chrome = new Proxy({}, {});
+        })();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("globalThis.browser === nativeBrowser")
+        try assertTrue("globalThis.chrome === nativeChrome")
+    }
+
+    func testWhenThePolyfillRunsTwice_ThenTheAPIGlobalsStillKeepWebKitsNamespace() throws {
+        installNamespaceGlobals()
+        try evaluatePolyfill()
+        try evaluatePolyfill()
+
+        context.evaluateScript("browser = {}; chrome = {};")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeBrowser")
+        try assertTrue("chrome === nativeChrome")
+        try assertTrue("typeof requestIdleCallback === 'function'")
+    }
+
+    func testWhenAnAssignmentToAnAPIGlobalIsIgnored_ThenItIsLoggedOnce() throws {
+        installNamespaceGlobals()
+        context.evaluateScript("""
+        var consoleMessages = [];
+        globalThis.console = { info: function(message) { consoleMessages.push(message); } };
+        """)
+        try evaluatePolyfill()
+
+        context.evaluateScript("browser = {}; chrome = {}; browser = {};")
+        try assertNoExceptions()
+
+        try assertTrue("consoleMessages.length === 1")
+        try assertTrue("consoleMessages[0].indexOf('browser') !== -1")
+    }
+
+    func testWhenThereAreNoAPIGlobals_ThenThePolyfillStillDefinesTheIdleCallbacks() throws {
+        try evaluatePolyfill()
+
+        try assertTrue("typeof requestIdleCallback === 'function'")
+        try assertTrue("typeof chrome === 'undefined' && typeof browser === 'undefined'")
+    }
+
     // MARK: - Helpers
+
+    /// Puts plain objects where WebKit puts its namespace objects in a content-script world.
+    private func installNamespaceGlobals() {
+        context.evaluateScript("""
+        globalThis.nativeBrowser = { runtime: {} };
+        globalThis.nativeChrome = { runtime: {} };
+        globalThis.browser = nativeBrowser;
+        globalThis.chrome = nativeChrome;
+        """)
+    }
 
     private func evaluatePolyfill(file: StaticString = #filePath, line: UInt = #line) throws {
         context.evaluateScript(WebExtensionContentScriptPolyfill.source)

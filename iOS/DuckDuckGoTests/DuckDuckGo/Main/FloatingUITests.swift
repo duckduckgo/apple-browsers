@@ -3668,3 +3668,128 @@ final class SwipeTabsNewTabDestinationTests: XCTestCase {
         return (sut, collection)
     }
 }
+
+final class SwipeTabsFullScreenSnapshotTests: XCTestCase {
+
+    // The coordinator holds these weakly.
+    private var mainViewCoordinator: MainViewCoordinator!
+    private var previewsSource: MockTabPreviewsSource!
+    private var tabsModel: TabsModel!
+    private var window: UIWindow?
+    private let tab = Tab(link: Link(title: "Example", url: URL(string: "https://example.com")!))
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        mainViewCoordinator = nil
+        previewsSource = nil
+        tabsModel = nil
+        super.tearDown()
+    }
+
+    func testWhenViewIsInForegroundActiveSceneThenSnapshotIsStored() throws {
+        let scene = try XCTUnwrap(foregroundActiveScene())
+        let sut = makeSUT()
+        attachToWindow(UIWindow(windowScene: scene))
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertEqual(previewsSource.fullScreenSnapshotUpdates.count, 1)
+        XCTAssertTrue(previewsSource.fullScreenSnapshotUpdates.first?.tab === tab)
+        XCTAssertEqual(previewsSource.fullScreenSnapshotUpdates.first?.snapshot.size, mainViewCoordinator.superview.bounds.size)
+    }
+
+    func testWhenSnapshotIsStoredThenItIsNotExtendedRange() throws {
+        let scene = try XCTUnwrap(foregroundActiveScene())
+        let sut = makeSUT()
+        attachToWindow(UIWindow(windowScene: scene))
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        let snapshot = try XCTUnwrap(previewsSource.fullScreenSnapshotUpdates.first?.snapshot)
+        XCTAssertNotEqual(snapshot.imageRendererFormat.preferredRange, .extended)
+        XCTAssertEqual(snapshot.cgImage?.bitsPerComponent, 8)
+    }
+
+    func testWhenViewHasNoWindowThenNoSnapshotIsStored() {
+        let sut = makeSUT()
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+        sut.updateFullScreenSnapshotForCurrentTab()
+
+        XCTAssertTrue(previewsSource.fullScreenSnapshotUpdates.isEmpty)
+    }
+
+    func testWhenWindowHasNoSceneThenNoSnapshotIsStored() {
+        let sut = makeSUT()
+        attachToWindow(UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)))
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+        sut.updateFullScreenSnapshotForCurrentTab()
+
+        XCTAssertTrue(previewsSource.fullScreenSnapshotUpdates.isEmpty)
+    }
+
+    func testWhenViewHasZeroBoundsThenNoSnapshotIsStored() throws {
+        let scene = try XCTUnwrap(foregroundActiveScene())
+        let sut = makeSUT()
+        attachToWindow(UIWindow(windowScene: scene))
+        mainViewCoordinator.superview.frame = .zero
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+        sut.updateFullScreenSnapshotForCurrentTab()
+
+        XCTAssertTrue(previewsSource.fullScreenSnapshotUpdates.isEmpty)
+    }
+
+    private func foregroundActiveScene() -> UIWindowScene? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+    }
+
+    private func attachToWindow(_ window: UIWindow) {
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.isHidden = false
+        window.addSubview(mainViewCoordinator.superview)
+        self.window = window
+    }
+
+    private func makeSUT() -> SwipeTabsCoordinator {
+        let parentController = UIViewController()
+        parentController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let coordinator = MainViewCoordinator(parentController: parentController)
+        mainViewCoordinator = coordinator
+        coordinator.navigationBarCollectionView = MainViewFactory.NavigationBarCollectionView(
+            frame: CGRect(x: 0, y: 0, width: 390, height: DefaultOmniBarView.expectedHeight),
+            collectionViewLayout: UICollectionViewFlowLayout()
+        )
+        coordinator.omniBar = MockOmniBar()
+        coordinator.toolbar = BrowserToolbarView(frame: .zero)
+        previewsSource = MockTabPreviewsSource()
+        let sut = SwipeTabsCoordinator(
+            coordinator: coordinator,
+            tabPreviewsSource: previewsSource,
+            appSettings: AppSettingsMock(),
+            omnibarDependencies: MockOmnibarDependency(),
+            floatingUIManager: FloatingUIManager(
+                isFloatingUIFeatureEnabled: false,
+                isPadProvider: { false },
+                isSupportedOSProvider: { true },
+                unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+            ),
+            liveTabControllerProvider: { _ in nil },
+            inputStateProvider: { _ in TabInputState() },
+            placeholderStateProvider: { _ in .newChat },
+            isPaidAIChatEnabledProvider: { false },
+            allowsSubscriptionUpsellProvider: { false },
+            pixelFiring: nil,
+            selectTab: { _ in },
+            newTab: {},
+            onSwipeStarted: {}
+        )
+        tabsModel = TabsModel(tabs: [tab], desktop: false)
+        sut.tabsModel = tabsModel
+        return sut
+    }
+}

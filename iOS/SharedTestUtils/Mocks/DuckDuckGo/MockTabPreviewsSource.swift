@@ -64,7 +64,10 @@ class MockTabPreviewsSource: TabPreviewsSource {
         return nil
     }
 
+    private(set) var fullScreenSnapshotUpdates = [(snapshot: UIImage, tab: DuckDuckGo.Tab)]()
+
     func updateFullScreenSnapshot(_ snapshot: UIImage, forTab tab: DuckDuckGo.Tab) {
+        fullScreenSnapshotUpdates.append((snapshot, tab))
     }
 
 }

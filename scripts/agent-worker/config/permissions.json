@@ -87,10 +87,10 @@
     {
       "why": "auto's PR, babysit and evidence scripts",
       "rules": [
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/resolve-models.ts:*)",
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/check-pr-body.ts:*)",
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/publish-pr.ts:*)",
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/watch-pr.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/resolve-models.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/check-pr-body.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/publish-pr.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/watch-pr.ts:*)",
         "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/log.ts:*)",
         "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/snapshot.ts:*)",
         "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/new-evidence.ts:*)",
@@ -172,8 +172,8 @@
       "why": "No auto script that needs Codex or dub, signs in interactively, or changes setup",
       "rules": [
         "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/upload-evidence.ts --login:*)",
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/merge-strategy.ts:*)",
-        "Bash(node $AUTO_DIR/skills$AUTO_DIR/scripts/pstack-runner.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/merge-strategy.ts:*)",
+        "Bash(node $AUTO_DIR/skills/auto/scripts/pstack-runner.ts:*)",
         "Bash(node $AUTO_DIR/skills/reflect/scripts/issue.ts:*)",
         "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-config.ts:*)",
         "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-deps.ts:*)",

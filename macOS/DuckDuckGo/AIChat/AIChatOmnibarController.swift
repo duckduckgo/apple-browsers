@@ -1508,6 +1508,22 @@ final class AIChatOmnibarController {
             || !activePastedTexts.isEmpty
     }
 
+    /// Typed and pasted text measured against the prompt limit; `nil` while the paste-text flag is off,
+    /// which leaves prompts unlimited.
+    var promptLength: AIChatPromptLength? {
+        guard isPasteTextEnabled else { return nil }
+        return AIChatPromptLimits.current.evaluate(prompt: currentText,
+                                                   pastedTexts: activePastedTexts,
+                                                   hasImage: canSendImages && !activeImageAttachments.isEmpty,
+                                                   maxCharactersWithImage: attachmentLimits?.images.maxInputCharsWithAttachments)
+    }
+
+    /// Characters over the prompt limit, or `nil` when the prompt fits.
+    var promptOverLimitExcess: Int? {
+        guard let promptLength, promptLength.isOverLimit else { return nil }
+        return promptLength.count - promptLength.limit
+    }
+
     /// Each picker allows one pick past its limit as a visible cue, so submitting stays held there.
     private var hasSubmitBlockingAttachmentExcess: Bool {
         if canSendImages && activeImageAttachments.count > maxImageAttachments {
@@ -1546,7 +1562,7 @@ final class AIChatOmnibarController {
             return
         }
 
-        guard !hasSubmitBlockingAttachmentExcess else {
+        guard promptOverLimitExcess == nil, !hasSubmitBlockingAttachmentExcess else {
             return
         }
 

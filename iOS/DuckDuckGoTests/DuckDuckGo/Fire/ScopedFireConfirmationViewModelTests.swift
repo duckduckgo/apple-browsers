@@ -830,7 +830,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     // MARK: - subtitle Tests - Duck.ai Chats Not Deleted
 
     func testWhenWebTabSignOutWarningsUsedUpThenChatsNoticeShowsHintThreeTimesThenShortCopy() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
         let tabViewModel = createTabViewModel()
 
         let subtitles = (0..<6).map { _ in makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle }
@@ -849,10 +848,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         let tabViewModel = createTabViewModel()
         mockKeyValueStore.set(2, forKey: "com.duckduckgo.fire.signOutWarningShowCount")
 
-        mockFeatureFlagger.enabledFeatureFlags = []
-        XCTAssertNil(makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle, "flag off")
-
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
         XCTAssertNil(makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: false).subtitle, "no chats")
         XCTAssertNil(makeSUT(tabViewModel: tabViewModel, browsingMode: .fire, hasDuckAIChats: true).subtitle, "fire mode")
 
@@ -861,7 +856,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testWhenChatsNoticeEnabledThenOtherSubtitlesTakePriority() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
 
         XCTAssertEqual(makeSUT(tabViewModel: createAITabViewModel(), hasDuckAIChats: true).subtitle,
                        UserText.scopedFireConfirmationDeleteThisChatDescription)
@@ -875,7 +869,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetChatsNotDeletedNotice]
 
         XCTAssertEqual(makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true).subtitle,
                        UserText.scopedFireConfirmationChatsNotDeletedSettingsHint)

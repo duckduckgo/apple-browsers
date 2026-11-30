@@ -149,8 +149,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         } else {
             self.buttons = buttons
         }
-        let showsChatsNotDeletedNotice = featureFlagger.isFeatureOn(.fireSheetChatsNotDeletedNotice)
-            && hasDuckAIChats
+        let showsChatsNotDeletedNotice = hasDuckAIChats
             && browsingMode == .normal
             && !appSettings.autoClearAIChatHistory
         self.subtitle = Self.computeSubtitle(fireContext: fireContext,

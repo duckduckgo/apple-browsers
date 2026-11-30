@@ -107,6 +107,11 @@ struct FireConfirmationPresenter {
                                                                     onOpenSettings()
                                                                 }
                                                             }
+                                                        },
+                                                        onSlideConfirm: { [weak viewController] fireRequest in
+                                                            guard let viewController else { return }
+                                                            onConfirm(fireRequest)
+                                                            viewController.dismiss(animated: false)
                                                         })
 
         // Capture the presenting context's true size class; it's reset to `.compact` inside the popover container.

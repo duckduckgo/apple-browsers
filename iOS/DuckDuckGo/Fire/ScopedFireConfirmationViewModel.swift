@@ -98,7 +98,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          browsingMode: BrowsingMode,
          onConfirm: @escaping (FireRequest) -> Void,
          onCancel: @escaping () -> Void,
-         onOpenSettings: (() -> Void)? = nil) {
+         onOpenSettings: (() -> Void)? = nil,
+         onSlideConfirm: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
         if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
@@ -140,7 +141,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                 guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
                 return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,
                                               style: .slide,
-                                              action: button.action,
+                                              action: { Self.burnAll(browsingMode: browsingMode, source: source, onConfirm: onSlideConfirm ?? onConfirm) },
                                               accessibilityIdentifier: button.accessibilityIdentifier)
             }
         } else {

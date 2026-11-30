@@ -40,7 +40,7 @@
         ]
     },
     "m_mac_aichat_translate_text": {
-        "description": "Fired when the AI Chat translation action was triggered",
+        "description": "Fired when the AI Chat translation action was triggered, on selected text or on the whole page",
         "owners": ["miasma13"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
@@ -50,9 +50,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "How the user triggered translation",
+                "description": "How the user triggered translation: on selected text via the context menu or keyboard shortcut, or on the whole page via a translation offer",
                 "type": "string",
-                "enum": ["context-menu", "keyboard-shortcut"]
+                "enum": ["context-menu", "keyboard-shortcut", "translate-offer"]
             }
         ]
     },
@@ -651,5 +651,51 @@
         "owners": ["jotaemepereira"],
         "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "m_mac_aichat_duckai_screenshot_taken": {
+        "description": "Fired when Duck.ai's captureScreenshot bridge request returns a screenshot",
+        "owners": ["moon0326"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "kind",
+                "type": "string",
+                "description": "What was captured: a dragged region, a whole display, or a window",
+                "enum": ["selection", "screen", "window"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the Duck.ai page that asked is shown: the sidebar, or Duck.ai in a tab",
+                "enum": ["sidebar", "duckai"]
+            }
+        ]
+    },
+    "m_mac_aichat_duckai_screenshot_failed": {
+        "description": "Fired when Duck.ai's captureScreenshot bridge request fails. Not fired when the user cancels or Screen Recording is off, which aichat_screenshot_permission_needed_macos_u reports",
+        "owners": ["moon0326"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "unavailable: capture could not start; failed: the capture or its processing failed",
+                "enum": ["unavailable", "failed"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the Duck.ai page that asked is shown: the sidebar, or Duck.ai in a tab",
+                "enum": ["sidebar", "duckai"]
+            }
+        ]
     }
 }

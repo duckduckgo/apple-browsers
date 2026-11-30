@@ -1,7 +1,10 @@
 {
   "name": "InfoTracer",
   "url": "infotracer.com",
-  "version": "0.7.1",
+  "version": "0.9.0",
+  "userAgent": {
+    "iOS": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1"
+  },
   "addedDatetime": 1770227618445,
   "optOutUrl": "https://members.infotracer.com/removeMyData",
   "steps": [

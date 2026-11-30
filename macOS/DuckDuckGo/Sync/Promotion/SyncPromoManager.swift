@@ -20,7 +20,6 @@ import AppKit
 import Combine
 import ConcurrencyExtensions
 import DDGSync
-import FeatureFlags_macOS
 import Foundation
 import Persistence
 import PrivacyConfig
@@ -40,13 +39,6 @@ enum SyncPromoContent {
         switch self {
         case .bookmarks: PromoServiceFactory.syncSetupBookmarksPromoID
         case .autofill: PromoServiceFactory.syncSetupAutofillPromoID
-        }
-    }
-
-    var promoFlag: FeatureFlag {
-        switch self {
-        case .bookmarks: .promoQueueSyncSetupBookmarksPromo
-        case .autofill: .promoQueueSyncSetupAutofillPromo
         }
     }
 
@@ -97,7 +89,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     }
 
     private let content: SyncPromoContent
-    private let featureFlagger: FeatureFlagger
     private let syncService: DDGSyncing?
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentCountProvider: () -> Int
@@ -122,7 +113,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     ///
     /// Eligibility isn't computed until `refreshEligibility()` is first called, which `PromoService` does before reading it.
     init(content: SyncPromoContent,
-         featureFlagger: FeatureFlagger,
          privacyConfigurationManager: PrivacyConfigurationManaging,
          syncService: DDGSyncing?,
          contentCountProvider: @escaping () -> Int,
@@ -131,7 +121,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
          openSyncSettings: @escaping @MainActor () -> Void,
          recordResult: @escaping @MainActor (_ promoID: String, PromoResult) -> Void) {
         self.content = content
-        self.featureFlagger = featureFlagger
         self.privacyConfigurationManager = privacyConfigurationManager
         self.syncService = syncService
         self.contentCountProvider = contentCountProvider
@@ -180,8 +169,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
             }
             .store(in: &cancellables)
 
-        featureFlagger.updatesPublisher
-            .merge(with: privacyConfigurationManager.updatesPublisher)
+        privacyConfigurationManager.updatesPublisher
             .receive(on: eligibilityQueue)
             .sink { [weak self] in
                 self?.refreshEligibility()
@@ -202,8 +190,6 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     }
 
     private func computeEligibility(authState: SyncAuthState?) -> Bool {
-        guard featureFlagger.isFeatureOn(content.promoFlag) else { return false }
-
         let privacyConfig = privacyConfigurationManager.privacyConfig
         guard authState == .inactive,
               privacyConfig.isSubfeatureEnabled(content.promotionSubfeature),

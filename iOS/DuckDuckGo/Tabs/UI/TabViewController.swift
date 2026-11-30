@@ -654,6 +654,7 @@ class TabViewController: UIViewController {
     }
 
     var rulesCompilationMonitor = RulesCompilationMonitor.shared
+    private var navigationSetupWaitID: UUID?
     
     private var lastRenderedURL: URL?
 
@@ -1405,16 +1406,54 @@ class TabViewController: UIViewController {
     /// page-fixed content continuously while the obscured insets change mid-scroll.
     private func updateWebViewViewportInsetRange() {
         guard #available(iOS 15.5, *), let webView, let chromeDelegate else { return }
-        let hidden = chromeDelegate.floatingWebViewObscuredInsets(for: 0)
-        let shown = chromeDelegate.floatingWebViewObscuredInsets(for: 1)
-        // WebKit rejects a range whose minimum exceeds its maximum on any edge.
-        let minimum = UIEdgeInsets(top: min(hidden.top, shown.top), left: min(hidden.left, shown.left),
-                                   bottom: min(hidden.bottom, shown.bottom), right: min(hidden.right, shown.right))
-        let maximum = UIEdgeInsets(top: max(hidden.top, shown.top), left: max(hidden.left, shown.left),
-                                   bottom: max(hidden.bottom, shown.bottom), right: max(hidden.right, shown.right))
+        let (minimum, maximum) = Self.edgewiseRange(chromeDelegate.floatingWebViewObscuredInsets(for: 0),
+                                                    chromeDelegate.floatingWebViewObscuredInsets(for: 1))
         if let applied = appliedViewportInsetRange, applied.minimum == minimum, applied.maximum == maximum { return }
         appliedViewportInsetRange = (minimum, maximum)
         webView.setMinimumViewportInset(minimum, maximumViewportInset: maximum)
+    }
+
+    /// WebKit rejects a range whose minimum exceeds its maximum on any edge.
+    private static func edgewiseRange(_ first: UIEdgeInsets, _ second: UIEdgeInsets) -> (minimum: UIEdgeInsets, maximum: UIEdgeInsets) {
+        (UIEdgeInsets(top: min(first.top, second.top), left: min(first.left, second.left),
+                      bottom: min(first.bottom, second.bottom), right: min(first.right, second.right)),
+         UIEdgeInsets(top: max(first.top, second.top), left: max(first.left, second.left),
+                      bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
+    }
+
+    /// Sized from the bars alone, so the keyboard doesn't change `vh`, and only once the chrome settles, so the
+    /// page isn't relaid out on every frame of a collapse.
+    @available(iOS 26, *)
+    private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
+                                                    contextualOnboardingTopInset: CGFloat,
+                                                    barsVisibilityPercent: CGFloat,
+                                                    tracksChrome: Bool) {
+        guard let webView = webView as? WebView, barsVisibilityPercent == 0 || barsVisibilityPercent == 1 else { return }
+        guard tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
+              webView.fullscreenState == .notInFullscreen,
+              UIDevice.current.userInterfaceIdiom == .phone,
+              featureFlagger.isFeatureOn(.floatingUIWebViewportInset),
+              let chromeDelegate else {
+            webView.floatingChromeInsets = nil
+            return
+        }
+        let range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)
+        if let hidden = chromeDelegate.floatingChromeObscuredInsets(for: 0),
+           let shown = chromeDelegate.floatingChromeObscuredInsets(for: 1) {
+            // The onboarding dialog moves the web view down, so the bars cover that much less of it.
+            let onboardingOffset = UIEdgeInsets(top: contextualOnboardingTopInset, left: 0, bottom: 0, right: 0)
+            range = Self.edgewiseRange(Self.inset(hidden, by: onboardingOffset), Self.inset(shown, by: onboardingOffset))
+        } else if let previous = webView.floatingChromeInsets {
+            range = (previous.minimum, previous.maximum)
+        } else {
+            return
+        }
+        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: obscuredInsets)
+    }
+
+    private static func inset(_ insets: UIEdgeInsets, by offset: UIEdgeInsets) -> UIEdgeInsets {
+        UIEdgeInsets(top: max(0, insets.top - offset.top), left: max(0, insets.left - offset.left),
+                     bottom: max(0, insets.bottom - offset.bottom), right: max(0, insets.right - offset.right))
     }
 
     private func updateWebViewLayoutForFloatingUI(for barsVisibilityPercent: CGFloat, forceInsets: Bool = false) {
@@ -1486,6 +1525,10 @@ class TabViewController: UIViewController {
         updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
                                                    barsVisibilityPercent: barsVisibilityPercent,
                                                    tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
+                                           contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
+                                           barsVisibilityPercent: barsVisibilityPercent,
+                                           tracksChrome: !isUnifiedToggleInputAffectingLayout)
         if shouldUpdateScrollInsets {
             WebViewScrollViewInsetUpdater.update(webView.scrollView, insets: obscuredInsets,
                                                isFloatingUIEnabled: true, animated: animateTopAlignment)
@@ -1600,6 +1643,7 @@ class TabViewController: UIViewController {
         WebViewScrollViewInsetUpdater.endManaging(webView.scrollView, restoring: behavior)
         scrollViewAdjustmentBehaviorBeforeFloatingUI = nil
         setInteractiveObscuredInsetsChange(active: false)
+        (webView as? WebView)?.floatingChromeInsets = nil
         if #available(iOS 15.5, *), appliedViewportInsetRange != nil {
             appliedViewportInsetRange = nil
             webView.setMinimumViewportInset(.zero, maximumViewportInset: .zero)
@@ -1993,7 +2037,7 @@ class TabViewController: UIViewController {
                 userScripts?.aiChatUserScript.cancelPendingTabContextSubmission()
             }
         }
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         wasLoadingStoppedExternally = false
         addressBarURLFilter.beginUserNavigation()
@@ -2007,7 +2051,7 @@ class TabViewController: UIViewController {
     
     public func load(backForwardListItem: WKBackForwardListItem) {
         cancelPendingAIChatTabAttachmentPrompt()
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         addressBarURLFilter.beginUserNavigation()
         webView.stopLoading()
@@ -2078,7 +2122,7 @@ class TabViewController: UIViewController {
     }
     
     private func load(urlRequest: URLRequest) {
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         loadViewIfNeeded()
 
         if let url = urlRequest.url, !shouldReissueSearch(for: url) {
@@ -2280,8 +2324,11 @@ class TabViewController: UIViewController {
     }
 
     public func reload() {
+        // A first load still held at the setup gates has nothing to reload. Cancelling it would leave the tab blank.
+        let isHeldAtSetupGates = webExtensionNavigationTask != nil || !sitePermissionsState.contentBlockingWaitTasks.isEmpty
+        if isHeldAtSetupGates, webView.backForwardList.currentItem == nil { return }
         closeDelegateSessionFindInPage()
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         safariRedirectHandler.reset()
         wasLoadingStoppedExternally = false
@@ -2308,7 +2355,7 @@ class TabViewController: UIViewController {
 
     func goBack() {
         freezeMonitor.didAttemptNavigation()
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         addressBarURLFilter.beginUserNavigation()
         dismissJSAlertIfNeeded()
@@ -2383,7 +2430,7 @@ class TabViewController: UIViewController {
 
     func goForward() {
         freezeMonitor.didAttemptNavigation()
-        cancelWebExtensionNavigationWait()
+        replaceWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         addressBarURLFilter.beginUserNavigation()
         dismissJSAlertIfNeeded()
@@ -2752,6 +2799,7 @@ class TabViewController: UIViewController {
     /// WebKit sizes the web view by setting its frame while it owns it in the fullscreen window.
     /// Auto Layout would zero that frame back out, leaving the fullscreen surface blank.
     private func handOverWebViewLayoutToWebKit() {
+        (webView as? WebView)?.floatingChromeInsets = nil
         NSLayoutConstraint.deactivate(webViewLayoutConstraints)
         webView.translatesAutoresizingMaskIntoConstraints = true
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -2808,6 +2856,8 @@ class TabViewController: UIViewController {
         restoreWebViewBackgroundAfterFullscreen()
         updateBorderViewForFloatingUIIfNeeded()
         pullToRefreshViewAdapter?.setPullSuspended(false)
+        // Entering fullscreen cleared the viewport sizes override; restore it without waiting for the next scroll.
+        applyWebViewLayout(for: chromeDelegate?.currentBarsVisibility ?? lastAppliedBarsVisibilityPercent, forceFloatingUIInsets: true)
     }
 
     private func removeObservers() {
@@ -2929,11 +2979,11 @@ class TabViewController: UIViewController {
             }
         }
         // Tab removal closes synchronously; this also covers controllers released outside the tab cache.
-        Task { @MainActor [sitePermissionsState, freezeMonitor] in
+        Task { @MainActor [sitePermissionsState, freezeMonitor, rulesCompilationMonitor, navigationSetupWaitID] in
+            rulesCompilationMonitor.finish(navigationSetupWaitID, outcome: .tabClosed)
             sitePermissionsState.close()
             freezeMonitor.end(.closed)
         }
-        rulesCompilationMonitor.tabWillClose(tabModel.uid)
         eventHub.onTabClosed(tabID: eventHubTabID)
         removeObservers()
         temporaryDownloadForPreviewedFile?.cancel()
@@ -4081,10 +4131,26 @@ extension TabViewController: WKNavigationDelegate {
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
 
+        let isSetupWaitCandidate = webView === self.webView && navigationAction.isTargetingMainFrame
+            && [.http, .https].contains(navigationAction.request.url?.navigationalScheme)
         if webView === self.webView, navigationAction.isTargetingMainFrame {
-            cancelWebExtensionNavigationWait()
+            // A non-web navigation replacing a waiting one ends the sample; a web one continues it below.
+            if isSetupWaitCandidate {
+                replaceWebExtensionNavigationWait()
+            } else {
+                cancelWebExtensionNavigationWait()
+            }
             sitePermissionsState.cancelContentBlockingWaits()
             firstPaintCover.willDecidePolicy()
+        }
+
+        let setupWaitID: UUID?
+        if isSetupWaitCandidate {
+            setupWaitID = rulesCompilationMonitor.begin(isSerp: navigationAction.request.url?.isDuckDuckGoSearch == true,
+                                                        continuing: navigationSetupWaitID)
+            navigationSetupWaitID = setupWaitID
+        } else {
+            setupWaitID = nil
         }
 
         // Capture the site-loading navigation type only at the moment the navigation is actually allowed.
@@ -4112,21 +4178,24 @@ extension TabViewController: WKNavigationDelegate {
            navigationAction.isTargetingMainFrame,
            [.http, .https].contains(navigationAction.request.url?.navigationalScheme),
            let initialLoadWaiter = webExtensionInitialLoadWaiterProvider() {
+            rulesCompilationMonitor.beginStage(.webExtensions, for: setupWaitID)
             webExtensionNavigationTask = Task { @MainActor [weak self, webView, webExtensionNavigationGate] in
                 guard !Task.isCancelled else {
                     wrappedHandler(.cancel)
                     return
                 }
-                await webExtensionNavigationGate.waitIfNeeded(isMainFrame: navigationAction.isTargetingMainFrame,
-                                                              url: navigationAction.request.url,
-                                                              initialLoadWaiter: initialLoadWaiter)
+                let gateResult = await webExtensionNavigationGate.waitIfNeeded(isMainFrame: navigationAction.isTargetingMainFrame,
+                                                                               url: navigationAction.request.url,
+                                                                               initialLoadWaiter: initialLoadWaiter)
                 guard !Task.isCancelled, let self, webView === self.webView else {
                     wrappedHandler(.cancel)
                     return
                 }
                 webExtensionNavigationTask = nil
+                rulesCompilationMonitor.endStage(for: setupWaitID, extensionGateTimedOut: gateResult == .timedOut)
                 decidePolicyAfterWebExtensionInitialLoad(webView,
                                                          navigationAction: navigationAction,
+                                                         setupWaitID: setupWaitID,
                                                          decisionHandler: wrappedHandler)
             }
             return
@@ -4134,16 +4203,28 @@ extension TabViewController: WKNavigationDelegate {
 
         decidePolicyAfterWebExtensionInitialLoad(webView,
                                                  navigationAction: navigationAction,
+                                                 setupWaitID: setupWaitID,
                                                  decisionHandler: wrappedHandler)
     }
 
-    func cancelWebExtensionNavigationWait() {
+    /// For an explicit load that replaces a waiting navigation: stops its waits but keeps the setup-wait sample
+    /// open for the replacing navigation, so the wait the user still sees is measured.
+    func replaceWebExtensionNavigationWait() {
+        navigationSetupWaitID = rulesCompilationMonitor.handOver(navigationSetupWaitID)
+        webExtensionNavigationTask?.cancel()
+        webExtensionNavigationTask = nil
+    }
+
+    func cancelWebExtensionNavigationWait(outcome: RulesCompilationMonitor.Outcome = .cancelled) {
+        rulesCompilationMonitor.finish(navigationSetupWaitID, outcome: outcome)
+        navigationSetupWaitID = nil
         webExtensionNavigationTask?.cancel()
         webExtensionNavigationTask = nil
     }
 
     private func decidePolicyAfterWebExtensionInitialLoad(_ webView: WKWebView,
                                                           navigationAction: WKNavigationAction,
+                                                          setupWaitID: UUID?,
                                                           decisionHandler wrappedHandler: @escaping (TabNavigationDecision) -> Void) {
 
         var isUserInitiated = false
@@ -4154,6 +4235,7 @@ extension TabViewController: WKNavigationDelegate {
 
         if let url = navigationAction.request.url {
             if !tabURLInterceptor.allowsNavigatingTo(url: url) {
+                rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
                 wrappedHandler(.cancel)
                 // If there is history or a page loaded keep the tab open
                 if self.currentlyLoadedURL == nil {
@@ -4164,6 +4246,7 @@ extension TabViewController: WKNavigationDelegate {
         }
         
         if duckPlayerNavigationHandler.handleDelegateNavigation(navigationAction: navigationAction, webView: webView) {
+            rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
             wrappedHandler(.cancel)
             return
         }
@@ -4171,17 +4254,26 @@ extension TabViewController: WKNavigationDelegate {
         if let url = navigationAction.request.url,
            true == shouldWaitUntilContentBlockingIsLoaded({ [weak self, webView /* decision handler must be called */] shouldContinue in
                guard shouldContinue, let self = self else {
+                   self?.rulesCompilationMonitor.finish(setupWaitID, outcome: .cancelled)
                    wrappedHandler(.cancel)
                    return
                }
                self.decidePolicyAfterWebExtensionInitialLoad(webView,
                                                              navigationAction: navigationAction,
+                                                             setupWaitID: setupWaitID,
                                                              decisionHandler: wrappedHandler)
-           }, for: url, isMainFrame: navigationAction.isTargetingMainFrame) {
+           }, for: url, isMainFrame: navigationAction.isTargetingMainFrame, setupWaitID: setupWaitID) {
             // will wait for Content Blocking to load and re-call on completion
             return
         }
         
+
+        // Success means the setup gates released navigation, including an extension-gate timeout.
+        // Page loading and CPM responses are outside this metric.
+        rulesCompilationMonitor.finish(setupWaitID, outcome: .success)
+        if navigationSetupWaitID == setupWaitID {
+            navigationSetupWaitID = nil
+        }
 
         didGoBackForward = (navigationAction.navigationType == .backForward)
 
@@ -4367,7 +4459,8 @@ extension TabViewController: WKNavigationDelegate {
 
     func shouldWaitUntilContentBlockingIsLoaded(_ completion: @Sendable @escaping @MainActor (Bool) -> Void,
                                                 for url: URL,
-                                                isMainFrame: Bool = true) -> Bool {
+                                                isMainFrame: Bool = true,
+                                                setupWaitID: UUID? = nil) -> Bool {
         // Ensure Content Blocking Assets (WKContentRuleList&UserScripts) are installed
         let shouldWait = Self.shouldWaitForContentBlockingAssets(
             assetsInstalled: userContentController.contentBlockingAssetsInstalled,
@@ -4377,11 +4470,10 @@ extension TabViewController: WKNavigationDelegate {
             isDuckDuckGoSearch: url.isDuckDuckGoSearch
         )
         if !shouldWait {
-
-            rulesCompilationMonitor.reportNavigationDidNotWaitForRules()
             return false
         }
 
+        rulesCompilationMonitor.beginStage(.contentBlocking, for: setupWaitID)
         guard isSitePermissionsEnabled else {
             // iOS 15 has no site permissions, so it keeps the existing content-blocking wait.
             if isMainFrame {
@@ -4389,10 +4481,9 @@ extension TabViewController: WKNavigationDelegate {
             }
             // Retains the tab until assets install: tab deinit stops asset delivery and would strand WebKit's decision.
             Task {
-                rulesCompilationMonitor.tabWillWaitForRulesCompilation(tabModel.uid)
                 showProgressIndicator()
                 await userContentController.awaitContentBlockingAssetsInstalled()
-                rulesCompilationMonitor.reportTabFinishedWaitingForRules(tabModel.uid)
+                rulesCompilationMonitor.endStage(for: setupWaitID)
                 completion(true)
             }
             return true
@@ -4401,7 +4492,6 @@ extension TabViewController: WKNavigationDelegate {
         // Geolocation must be installed before the first document, including SERP and content-blocking-off loads.
         // Like the legacy wait, this has no deadline: a slow rules compile means a slow load, not an error page.
         // Stop, a replacing navigation and tab teardown cancel these tasks, which resolves WebKit's pending decisions.
-        rulesCompilationMonitor.tabWillWaitForRulesCompilation(tabModel.uid)
         showProgressIndicator()
         let waitID = UUID()
         let geolocationInstalled = userContentController.$contentBlockingAssets
@@ -4409,20 +4499,19 @@ extension TabViewController: WKNavigationDelegate {
         if isMainFrame {
             startContentBlockingWaitTimeoutPixel(until: geolocationInstalled)
         }
-        sitePermissionsState.contentBlockingWaitTasks[waitID] = Task { [weak state = sitePermissionsState, rulesCompilationMonitor, tabID = tabModel.uid] in
+        sitePermissionsState.contentBlockingWaitTasks[waitID] = Task { [weak state = sitePermissionsState, rulesCompilationMonitor] in
             // The assets publisher never finishes, so this returns nil only when the wait is cancelled.
             let isReady = await geolocationInstalled.values.first { _ in true } != nil
             let isCurrentWait = state?.contentBlockingWaitTasks.removeValue(forKey: waitID) != nil
             guard isReady, !Task.isCancelled, isCurrentWait else {
-                // Rules are not ready, so this is not a finished wait. Keep the tab's waiter: a replacing wait shares it.
+                // Cancelled, or replaced by a newer wait that owns the stage; the navigation's outcome is reported elsewhere.
                 completion(false)
                 return
             }
             if isMainFrame {
                 state?.contentBlockingWaitTimeoutPixel = nil
             }
-            // Resuming navigation re-enters policy and can record a zero-second wait.
-            rulesCompilationMonitor.reportTabFinishedWaitingForRules(tabID)
+            rulesCompilationMonitor.endStage(for: setupWaitID)
             completion(true)
         }
         return true

@@ -962,13 +962,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     /// A button that runs `action` on click, with no popover; unfilled, since nothing waits on the user.
-    func showBrowserToolShortcut(icon: NSImage, title: String, action: @escaping () -> Void) {
+    func showBrowserToolShortcut(icon: NSImage, title: String, action: @escaping () -> Void, shown: @escaping () -> Void) {
         dismissBrowserToolPermissionsPanel()
         cancelBrowserToolUseSlideOut()
         isShowingBrowserToolUse = false
         browserToolPermissionAction = { _ in action() }
         revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: false)
+            shown()
         }
     }
 

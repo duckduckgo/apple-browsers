@@ -6,6 +6,20 @@
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "channel"]
     },
+    "m_mac_aichat_translate_offer_icon_shown": {
+        "description": "The icon-only Duck.ai translate button showed for a page, after the tab's first offer. Fired once per page, not when the user returns to its tab.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "m_mac_aichat_translate_offer_icon_clicked": {
+        "description": "The user clicked the icon-only Duck.ai translate button, which translates the page. Also sends m_mac_aichat_translate_text.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
     "m_mac_aichat_translate_offer_answered": {
         "description": "The translate offer closed. Translate also starts the translation, which sends m_mac_aichat_translate_text.",
         "owners": ["jotaemepereira"],

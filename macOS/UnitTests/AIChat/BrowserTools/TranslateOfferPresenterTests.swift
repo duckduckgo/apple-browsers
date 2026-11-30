@@ -76,6 +76,15 @@ struct TranslateOfferPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The popover's Translate does not fire the icon clicked pixel", .timeLimit(.minutes(1)))
+    func popoverTranslateIsNotIconClick() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.answerTranslateOffer(for: tabID(0), .translate)
+
+        #expect(!pixels.actualFireCalls.contains { $0.pixel.name == TranslateOfferPixel.iconClicked.name })
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A tab's first foreign page offers the popover", .timeLimit(.minutes(1)))
     func firstOffer() {
         presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
@@ -100,7 +109,7 @@ struct TranslateOfferPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Clicking the icon removes it, fires no answer pixel and excludes nothing, and the next foreign page shows it again",
+    @Test("Clicking the icon removes it, fires only the icon clicked pixel, once, and excludes nothing, and the next foreign page shows it again",
           .timeLimit(.minutes(1)))
     func iconClick() {
         presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
@@ -109,8 +118,11 @@ struct TranslateOfferPresenterTests {
         let firedBefore = pixels.actualFireCalls.count
 
         presenter.translateWithIcon(for: tabID(0))
+        presenter.translateWithIcon(for: tabID(0))
         #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == nil)
-        #expect(pixels.actualFireCalls.count == firedBefore)
+        let fired = pixels.actualFireCalls.dropFirst(firedBefore)
+        #expect(fired.map(\.pixel.name) == [TranslateOfferPixel.iconClicked.name])
+        #expect(fired.first?.frequency == .dailyAndCount)
         #expect(setting.excludedLanguageCodes.isEmpty)
 
         presenter.offerTranslation(languageCode: nil, tabID: tabID(0))
@@ -370,6 +382,24 @@ struct TranslateOfferPriorityTests {
         presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
 
         #expect(presenter.translateOfferChoice(for: tab(0).uuid) != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The icon shown pixel fires once per page, daily and count, however often the icon is revealed again", .timeLimit(.minutes(1)))
+    func iconShownOncePerPage() {
+        func shown() -> [ExpectedFireCall] { suppressions.pixels.actualFireCalls.filter { $0.pixel.name == TranslateOfferPixel.iconShown.name } }
+        offerAndNavigateAway()
+        presenter.offerTranslation(languageCode: "fr", tabID: tab(0).uuid)
+        #expect(shown().isEmpty)
+
+        presenter.iconRevealed(for: tab(0).uuid)
+        presenter.iconRevealed(for: tab(0).uuid)
+        #expect(shown().count == 1)
+        #expect(shown().first?.frequency == .dailyAndCount)
+
+        presenter.offerTranslation(languageCode: "de", tabID: tab(0).uuid)
+        presenter.iconRevealed(for: tab(0).uuid)
+        #expect(shown().count == 2)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -58,6 +58,9 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         self.now = now
     }
 
+    /// The run is over and nothing is running, whether it submitted or failed.
+    public var isFinished: Bool { phase == .submitted || phase == .failed }
+
     public var currentStepTitle: String? {
         steps.titles.indices.contains(currentStepIndex) ? steps.titles[currentStepIndex] : nil
     }
@@ -73,9 +76,15 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
                               step: step)
     }
 
-    /// Called when the user presses start in the window.
+    /// Called when the user presses start in the window, or Try again after the run failed.
     public func begin() {
-        guard phase == .ready, !isCancelled else { return }
+        guard phase == .ready || phase == .failed, !isCancelled else { return }
+        if phase == .failed {
+            ended = false
+            firstUserTurnRecorded = false
+            userTurnDuration = 0
+            currentStepIndex = 0
+        }
         startedAt = now()
         instrumentation?.started()
         phase = .queued
@@ -110,6 +119,12 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         }
     }
 
+    public func markFailed() {
+        endUserTurn()
+        userTurnActionID = nil
+        phase = .failed
+    }
+
     public func markSubmitted() {
         endUserTurn()
         phase = .submitted
@@ -125,7 +140,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     }
 
     public func attemptWillRun(_ action: Action) {
-        guard !ended, !isCancelled, phase != .submitted else { return }
+        guard !ended, !isCancelled, phase != .submitted, phase != .failed else { return }
         if let index = steps.index(of: action) {
             currentStepIndex = index
         }
@@ -137,7 +152,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     }
 
     public func attemptNeedsUser(actionID: String) {
-        guard !ended, !isCancelled, phase != .submitted, userTurnActionID != actionID else { return }
+        guard !ended, !isCancelled, phase != .submitted, phase != .failed, userTurnActionID != actionID else { return }
         endUserTurn()
         userTurnStartedAt = now()
         if !firstUserTurnRecorded, let startedAt {

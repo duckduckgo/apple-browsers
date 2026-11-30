@@ -27,6 +27,8 @@ enum AssistedOptOutStepState: Equatable {
     case running
     /// A step only the user can do on the page, such as a CAPTCHA.
     case userTurn
+    /// The step where the run stopped on an error.
+    case failed
     case upcoming
 
     var accessibilityLabel: String {
@@ -34,6 +36,7 @@ enum AssistedOptOutStepState: Equatable {
         case .done: return AssistedOptOutText.completedStep
         case .running: return AssistedOptOutText.runningStep
         case .userTurn: return AssistedOptOutText.yourTurn
+        case .failed: return AssistedOptOutText.failedStep
         case .upcoming: return AssistedOptOutText.upcomingStep
         }
     }
@@ -45,14 +48,18 @@ extension AssistedOptOutSession {
         steps.titles.indices.map { index in
             if phase == .submitted || index < currentStepIndex { return .done }
             if index > currentStepIndex || phase == .queued || phase == .ready { return .upcoming }
-            return phase == .userTurn ? .userTurn : .running
+            switch phase {
+            case .userTurn: return .userTurn
+            case .failed: return .failed
+            default: return .running
+            }
         }
     }
 
     var isAttemptRunning: Bool {
         switch phase {
         case .queued, .agentInControl, .userTurn: return true
-        case .ready, .submitted: return false
+        case .ready, .submitted, .failed: return false
         }
     }
 }
@@ -105,6 +112,7 @@ struct AssistedOptOutStepsPanel: View {
         case .userTurn: return AssistedOptOutText.userSubtitle(session.broker.name)
         case .queued: return AssistedOptOutText.openingBroker(session.broker.name)
         case .agentInControl: return session.currentStepTitle ?? AssistedOptOutText.fillingDetails
+        case .failed: return AssistedOptOutText.failedSubtitle(session.broker.name)
         }
     }
 
@@ -117,7 +125,10 @@ struct AssistedOptOutStepsPanel: View {
                                          userInstruction: session.currentStepTitle.map(AssistedOptOutText.userInstruction) ?? AssistedOptOutText.userInstructionFallback)
                 }
                 if session.phase == .userTurn, session.currentStepTitle == nil {
-                    AssistedOptOutUserTurnCard(instruction: AssistedOptOutText.userInstructionFallback)
+                    AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: AssistedOptOutText.userInstructionFallback)
+                }
+                if session.phase == .failed, session.currentStepTitle == nil {
+                    AssistedOptOutCalloutCard(title: AssistedOptOutText.somethingWentWrong, message: AssistedOptOutText.failedInstruction)
                 }
             }
             .padding(.horizontal, 12)
@@ -171,6 +182,10 @@ struct AssistedOptOutStepsPanel: View {
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             case .submitted:
                 Button(AssistedOptOutText.backToDashboard, action: close)
+                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
+                                                          stateColors: .assistedOptOutAction(palette: palette)))
+            case .failed:
+                Button(AssistedOptOutText.tryAgain, action: session.begin)
                     .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette)))
             case .queued, .agentInControl, .userTurn:
@@ -262,11 +277,14 @@ private struct AssistedOptOutStepRow: View {
             .frame(maxHeight: .infinity, alignment: .top)
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
-                    .font(.system(size: 14, weight: state == .running || state == .userTurn ? .medium : .regular))
+                    .font(.system(size: 14, weight: state == .upcoming || state == .done ? .regular : .medium))
                     .foregroundColor(Color(designSystemColor: state == .upcoming ? .textSecondary : .textPrimary, palette: palette))
                     .frame(minHeight: Self.markerSize)
                 if state == .userTurn {
-                    AssistedOptOutUserTurnCard(instruction: userInstruction)
+                    AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: userInstruction)
+                }
+                if state == .failed {
+                    AssistedOptOutCalloutCard(title: AssistedOptOutText.somethingWentWrong, message: AssistedOptOutText.failedInstruction)
                 }
             }
         }
@@ -275,16 +293,17 @@ private struct AssistedOptOutStepRow: View {
 }
 
 @MainActor
-private struct AssistedOptOutUserTurnCard: View {
+private struct AssistedOptOutCalloutCard: View {
     @Environment(\.designSystemPalette) private var palette
-    let instruction: String
+    let title: String
+    let message: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(AssistedOptOutText.yourTurn)
+            Text(title)
                 .font(.system(size: 16))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-            Text(instruction)
+            Text(message)
                 .font(.system(size: 13))
                 .lineSpacing(2)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
@@ -333,6 +352,9 @@ private struct AssistedOptOutStepMarker: View {
         case .userTurn:
             ring(.statusYellowPrimary)
                 .overlay(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)).frame(width: 8, height: 8))
+        case .failed:
+            ring(.statusRed)
+                .overlay(Circle().fill(Color(designSystemColor: .statusRed, palette: palette)).frame(width: 8, height: 8))
         }
     }
 

@@ -241,6 +241,78 @@
         }
       }
     },
+    "pir.assisted.status.failed": {
+      "comment": "Status after an assisted removal stopped on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't finish"
+          }
+        }
+      }
+    },
+    "pir.assisted.failed.subtitle": {
+      "comment": "Panel detail after an assisted removal stopped on an error. %@ is the data broker name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't finish your request to %@."
+          }
+        }
+      }
+    },
+    "pir.assisted.failed.title": {
+      "comment": "Heading of the card shown when an assisted removal stops on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong"
+          }
+        }
+      }
+    },
+    "pir.assisted.failed.instruction": {
+      "comment": "Explains an assisted removal error and how to recover from it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The page didn't respond as expected. Try again to start the request from the beginning."
+          }
+        }
+      }
+    },
+    "pir.assisted.try-again": {
+      "comment": "Restarts an assisted removal that stopped on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        }
+      }
+    },
+    "pir.assisted.step.failed": {
+      "comment": "Accessibility label for the step where an assisted removal stopped on an error.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
     "pir.assisted.user.title": {
       "comment": "Heading above instructions for the current user step.",
       "extractionState": "manual",

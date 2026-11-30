@@ -109,14 +109,16 @@ public enum AssistedAttemptPhase: Equatable, Sendable {
     case userTurn
     /// The run finished and sent the opt-out request.
     case submitted
+    /// The run stopped on an error it can't recover from. The window stays open so the user can try again.
+    case failed
 }
 
 public extension AssistedOptOut.State {
-    /// `ready` and `userTurn` both wait on the user. If the window is in front they are already on it (`userInControl`),
+    /// `ready`, `userTurn` and `failed` all wait on the user. If the window is in front they are already on it (`userInControl`),
     /// otherwise the dashboard has to bring them back (`needsUser`).
     init(phase: AssistedAttemptPhase, isWindowKey: Bool) {
         switch phase {
-        case .ready, .userTurn: self = isWindowKey ? .userInControl : .needsUser
+        case .ready, .userTurn, .failed: self = isWindowKey ? .userInControl : .needsUser
         case .queued: self = .waiting
         case .agentInControl: self = .agentInControl
         case .submitted: self = .submitted

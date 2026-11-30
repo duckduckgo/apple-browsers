@@ -105,7 +105,8 @@ class TabSwitcherPageViewController: UIViewController {
     private let duckAIVoiceSessionTracker: DuckAIVoiceSessionTracking?
     private var voiceSessionChangesCancellable: AnyCancellable?
     private let pixelFiring: PixelFiring?
-    private var reorderDropOutcome: TabSwitcherReorderPixel.Outcome?
+    /// Why the current reorder drag hasn't changed the order yet; `nil` once a drop moved the tab.
+    private var unchangedReorderOutcome: TabSwitcherReorderPixel.Outcome?
 
     var canUpdateCollection = true
 
@@ -640,16 +641,15 @@ extension TabSwitcherPageViewController: UICollectionViewDragDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
-        reorderDropOutcome = nil
+        unchangedReorderOutcome = .cancelled
         pageDelegate?.pageCellDidBeginDrag(self)
     }
 
     func collectionView(_ collectionView: UICollectionView, dragSessionDidEnd session: any UIDragSession) {
-        let outcome = reorderDropOutcome ?? .cancelled
-        reorderDropOutcome = nil
-        if outcome != .moved {
+        if let outcome = unchangedReorderOutcome {
             pixelFiring?.fire(TabSwitcherReorderPixel.unchanged(outcome: outcome), frequency: .dailyAndCount)
         }
+        unchangedReorderOutcome = nil
         pageDelegate?.pageCellDidEndDrag(self)
     }
 
@@ -681,9 +681,10 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
               let tab = item.dragItem.localObject as? Tab,
               let sourceRow = tabsModel.indexOf(tab: tab),
               let destinationRow = Self.reorderDestinationRow(proposedRow: coordinator.destinationIndexPath?.row,
+                                                              isAboveFirstTab: isAboveFirstTab(coordinator.session.location(in: collectionView)),
                                                               tabCount: tabsModel.count)
         else {
-            reorderDropOutcome = .failed
+            unchangedReorderOutcome = .failed
             return
         }
 
@@ -691,7 +692,7 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         let destination = IndexPath(row: destinationRow, section: 0)
 
         guard sourceRow != destinationRow else {
-            reorderDropOutcome = .samePosition
+            unchangedReorderOutcome = .samePosition
             coordinator.drop(item.dragItem, toItemAt: destination)
             return
         }
@@ -728,17 +729,24 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
             finishMove()
         }
 
-        reorderDropOutcome = tabsModel.indexOf(tab: tab) == destinationRow ? .moved : .failed
+        unchangedReorderOutcome = tabsModel.indexOf(tab: tab) == destinationRow ? nil : .failed
         // Called right away rather than after the batch animation so UIKit animates the preview into
         // the new slot instead of back to where the drag started.
         coordinator.drop(item.dragItem, toItemAt: destination)
     }
 
-    /// Row a dropped tab moves to. A drop on empty space (e.g. after the last tab) has no
-    /// proposed row, which used to discard the drop and snap the tab back; it goes to the end instead.
-    static func reorderDestinationRow(proposedRow: Int?, tabCount: Int) -> Int? {
+    /// Row a dropped tab moves to. A drop on empty space has no proposed row, which used to discard
+    /// the drop and snap the tab back. It goes to the start above the first tab (e.g. over the
+    /// tracker count header) and to the end anywhere else (e.g. next to the last tab).
+    static func reorderDestinationRow(proposedRow: Int?, isAboveFirstTab: Bool, tabCount: Int) -> Int? {
         guard tabCount > 0 else { return nil }
-        return min(max(proposedRow ?? tabCount - 1, 0), tabCount - 1)
+        let fallbackRow = isAboveFirstTab ? 0 : tabCount - 1
+        return min(max(proposedRow ?? fallbackRow, 0), tabCount - 1)
+    }
+
+    private func isAboveFirstTab(_ location: CGPoint) -> Bool {
+        guard let firstTabFrame = collectionView.layoutAttributesForItem(at: IndexPath(row: 0, section: 0))?.frame else { return false }
+        return location.y < firstTabFrame.minY
     }
 }
 
@@ -771,32 +779,4 @@ private extension UITapGestureRecognizer {
     
         return false
     }
-}
-
-// MARK: - Reorder pixel
-
-enum TabSwitcherReorderPixel: PixelKit.Event {
-
-    enum Outcome: String {
-        /// The drag ended without a drop, so the tab returned to where it started.
-        case cancelled
-        /// The tab was dropped back in its original slot.
-        case samePosition = "same_position"
-        /// A drop happened but the move could not be applied.
-        case failed
-        case moved
-    }
-
-    /// A tab reorder drag ended without changing the tab order.
-    case unchanged(outcome: Outcome)
-
-    var name: String { "tab-switcher_reorder_unchanged" }
-
-    var parameters: [String: String]? {
-        switch self {
-        case .unchanged(let outcome): return ["outcome": outcome.rawValue]
-        }
-    }
-
-    var standardParameters: [PixelKitStandardParameter]? { nil }
 }

@@ -1631,7 +1631,7 @@
 "browser-tool.settings.search-bookmarks.title" = "Search Bookmarks";
 
 /* What a browser tool lets Duck.ai do, in settings */
-"browser-tool.settings.search-downloads.detail" = "Search the names of files in your Downloads folder.";
+"browser-tool.settings.search-downloads.detail" = "Search the names of files you’ve downloaded.";
 
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.search-downloads.title" = "Search Downloads";

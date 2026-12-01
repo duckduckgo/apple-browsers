@@ -32,7 +32,7 @@ struct SelectionContextMenu: Equatable {
 
 extension SelectionSkillActions {
 
-    /// Without a report (a frame, or a page the tools don't run on), the submenu offers what the separate items did.
+    /// Without a report (a frame, or a page the tools don't run on), the submenu offers the separate items' actions, within each skill's length limits.
     private static let unreportedActions = [
         SelectionAction(id: SelectionAction.askID, options: nil),
         SelectionAction(id: AIChatBundledSkills.summarizeSelection, options: nil),
@@ -114,7 +114,7 @@ struct SelectionMenuReportPairing {
     mutating func menuOpened(selectedText: String, at time: TimeInterval) {
         let paired = latest.flatMap { Self.pairs($0.report, with: selectedText) && Self.isRecent($0.at, time) ? $0 : nil }
         menu = Menu(selectedText: selectedText, openedAt: time, report: paired?.report, reportIsOwn: paired.map { !$0.joinedMenu } ?? false)
-        // A report serves one menu only.
+        // A waiting report goes to the next menu only.
         latest = nil
     }
 

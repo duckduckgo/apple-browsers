@@ -38,12 +38,15 @@ final class UTIFooterController {
     var onTermsOfServiceVisibilityChanged: ((Bool) -> Void)?
     var onAttachmentPrivacyEvent: ((AttachmentPrivacyPixel.Action, UTIAttachmentPrivacyKind) -> Void)?
     var onMessagesChanged: (() -> Void)?
+    /// The nudge's Settings link, already retired by the time this runs.
+    var onOpenDefaultModelSettings: (() -> Void)?
 
     private let termsOfServiceStore: DuckAiTermsOfServiceStore?
     private let viewModel: DuckAiUsageWarningViewModel?
     private let highUsageNotice: UTIFooterHighUsageNoticeSource?
     private let attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource?
     private let multiTabPromotion: UTIFooterMultiTabPromotionSource?
+    private let defaultModelNudge: UTIFooterDefaultModelNudgeSource?
     private let mapper: UTIFooterMessageMapper
     private let measurement: DuckAiUsageWarningMeasurement
     private let highUsageMeasurement: DuckAiUsageWarningMeasurement
@@ -84,6 +87,7 @@ final class UTIFooterController {
          highUsageNotice: UTIFooterHighUsageNoticeSource? = nil,
          attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource? = nil,
          multiTabPromotion: UTIFooterMultiTabPromotionSource? = nil,
+         defaultModelNudge: UTIFooterDefaultModelNudgeSource? = nil,
          mapper: UTIFooterMessageMapper = UTIFooterMessageMapper(),
          measurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
@@ -95,6 +99,7 @@ final class UTIFooterController {
         self.highUsageNotice = highUsageNotice
         self.attachmentPrivacyNotice = attachmentPrivacyNotice
         self.multiTabPromotion = multiTabPromotion
+        self.defaultModelNudge = defaultModelNudge
         self.mapper = mapper
         self.measurement = measurement
         self.highUsageMeasurement = highUsageMeasurement
@@ -111,6 +116,12 @@ final class UTIFooterController {
 
     func refreshMultiTabPromotion() {
         guard multiTabPromotion?.isPresented == true || applicableIDs.contains(.multiTabPromotion) else { return }
+        applyCurrentState()
+    }
+
+    /// Whether the nudge applies follows chat state the footer isn't told about, such as the first prompt landing.
+    func refreshDefaultModelNudge() {
+        guard defaultModelNudge != nil else { return }
         applyCurrentState()
     }
 
@@ -198,6 +209,8 @@ final class UTIFooterController {
             viewModel?.dismiss()
         case .multiTabPromotion:
             multiTabPromotion?.dismiss()
+        case .defaultModelNudge:
+            defaultModelNudge?.retire()
         case .highUsage:
             highUsageMeasurement.warningDismissed()
             highUsageNotice?.dismissCurrent()
@@ -211,6 +224,11 @@ final class UTIFooterController {
         visibleIDs = next
         if entered.contains(.multiTabPromotion) {
             multiTabPromotion?.recordDisplay()
+        }
+        if entered.contains(.defaultModelNudge) {
+            defaultModelNudge?.displayBegan()
+        } else if !next.contains(.defaultModelNudge) {
+            defaultModelNudge?.displayEnded()
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -243,6 +261,7 @@ final class UTIFooterController {
 
     func recordPromptSubmitted() {
         multiTabPromotion?.recordPromptSubmitted()
+        defaultModelNudge?.recordPromptSubmitted()
         measurement.promptSubmitted()
         highUsageMeasurement.promptSubmitted()
         modelSwitchNotice = nil
@@ -253,10 +272,19 @@ final class UTIFooterController {
         measurement.modelSwitched()
         highUsageMeasurement.modelSwitched()
         viewModel?.userSwitchedModel(from: previousModelId, to: modelId)
+        defaultModelNudge?.recordPick(of: modelId)
         highUsageNotice?.refresh()
         applyCurrentState()
     }
 
+
+    func openDefaultModelSettings() {
+        guard visibleIDs.contains(.defaultModelNudge) else { return }
+        beginDismissal()
+        defer { finishDismissal() }
+        defaultModelNudge?.retire()
+        onOpenDefaultModelSettings?()
+    }
 
     func performPrimaryAction(_ id: UTIFooterItem.ID) {
         if case .tryForFree = viewModel?.warning?.action, !allowsSubscriptionUpsell() {
@@ -322,6 +350,9 @@ final class UTIFooterController {
         applicableWarning = warning
         let eligible = retainedMessageIDs.map { retained in applicable.filter { retained.contains($0.id) } } ?? applicable
         let messages = isSuppressed ? [] : UTIFooterItem.visible(from: eligible, isEditing: isEditing)
+        if !messages.contains(where: { $0.id == .defaultModelNudge }) {
+            defaultModelNudge?.displayEnded()
+        }
         guard messages != currentMessages else { return }
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))
@@ -368,6 +399,9 @@ final class UTIFooterController {
             }
         }
         if let notice = highUsageNotice?.notice { items.append(.init(id: .highUsage, message: mapper.message(for: notice))) }
+        if defaultModelNudge?.isPresented == true {
+            items.append(.init(id: .defaultModelNudge, message: mapper.defaultModelNudgeMessage()))
+        }
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }

@@ -52,12 +52,11 @@ final class SelectionToolsTabExtension {
             .store(in: &cancellables)
 
         // Subscribed once for the tab, not once per subfeature: a rebuild swapping the subfeature in mid-change would
-        // otherwise skip the change as the new subscription's first value. Changes can come from any thread.
+        // otherwise skip the change as the new subscription's first value.
         subfeaturePublisher
             .compactMap { $0?.availabilityChanges }
             .first()
             .switchToLatest()
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.availabilityDidChange() }
             .store(in: &cancellables)
     }

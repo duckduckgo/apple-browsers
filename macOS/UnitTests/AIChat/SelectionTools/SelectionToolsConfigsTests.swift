@@ -90,27 +90,59 @@ final class SelectionToolsConfigsTests {
         #expect(configs.availability(for: nil) == .toolbar)
     }
 
+    /// Lets main-queue deliveries queued so far run.
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
     // Changes while the app runs reach the pages and the script rebuild, once each.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func publishesTheAvailabilityAndEachChange() {
+    @MainActor
+    func publishesTheAvailabilityAndEachChange() async {
         let configs = makeConfigs()
         var published: [SelectionToolsAvailability] = []
         configs.availabilityPublisher.sink { published.append($0) }.store(in: &cancellables)
 
-        preferences.showSelectionTools = false
-        featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = false
-        featureFlagger.triggerUpdate()
-        featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = true
-        featureFlagger.triggerUpdate()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = false
-        aiChatConfig.valuesChangedPublisher.send()
-        aiChatConfig.shouldDisplayAnyAIChatFeature = true
-        aiChatConfig.valuesChangedPublisher.send()
-        aiChatConfig.valuesChangedPublisher.send()
-        preferences.showSelectionTools = true
+        let changes: [() -> Void] = [
+            { self.preferences.showSelectionTools = false },
+            { self.featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = false; self.featureFlagger.triggerUpdate() },
+            { self.featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = true; self.featureFlagger.triggerUpdate() },
+            { self.aiChatConfig.shouldDisplayAnyAIChatFeature = false; self.aiChatConfig.valuesChangedPublisher.send() },
+            { self.aiChatConfig.shouldDisplayAnyAIChatFeature = true; self.aiChatConfig.valuesChangedPublisher.send() },
+            { self.aiChatConfig.valuesChangedPublisher.send() },
+            { self.preferences.showSelectionTools = true },
+        ]
+        for change in changes {
+            change()
+            await drainMainQueue()
+        }
 
         #expect(published == [.toolbar, .contextMenuOnly, .unavailable, .contextMenuOnly, .unavailable, .contextMenuOnly, .toolbar])
+    }
+
+    // Flag updates come from other threads. The value is read and sent on main, in order with the user's toggles, so a
+    // late read can't undo the toggle that followed it.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func publishesOnTheMainQueue_WhateverThreadTheChangeCameFrom() async {
+        let configs = makeConfigs()
+        var deliveries: [(availability: SelectionToolsAvailability, onMain: Bool)] = []
+        configs.availabilityPublisher.sink { deliveries.append(($0, Thread.isMainThread)) }.store(in: &cancellables)
+        let featureFlagger = featureFlagger
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = false
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                featureFlagger.triggerUpdate()
+                continuation.resume()
+            }
+        }
+        await drainMainQueue()
+
+        #expect(deliveries.map(\.availability) == [.toolbar, .unavailable])
+        #expect(deliveries.allSatisfy(\.onMain))
     }
 
     struct MaxVisibleCase: CustomTestStringConvertible {

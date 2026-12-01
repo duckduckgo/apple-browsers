@@ -44,8 +44,9 @@ final class SelectionToolsConfigs {
     static let defaultMaxVisibleActions = 5
     private static let maxVisibleActionsRange = 1...10
 
-    /// The availability now, then each change. Pages already open hear of a change through a push; pages loaded
-    /// later get it in their injected config, so it also rebuilds the user scripts.
+    /// The availability now, then each change on the main queue. A change rebuilds the user scripts, so pages loaded
+    /// later get it in their injected config. Open pages hear of it through a push, which can hide or show the
+    /// toolbar or turn the feature off, but not on: a page that loaded with the feature off needs a reload.
     let availabilityPublisher: AnyPublisher<SelectionToolsAvailability, Never>
 
     private let featureFlagger: FeatureFlagger
@@ -69,12 +70,15 @@ final class SelectionToolsConfigs {
         let availabilitySubject = CurrentValueSubject<SelectionToolsAvailability, Never>(.unavailable)
         availabilityPublisher = availabilitySubject.removeDuplicates().eraseToAnyPublisher()
         availabilitySubject.send(availability)
-        // Flag updates include remote config updates, which can also turn Duck.ai off.
+        // Flag updates include remote config updates, which can also turn Duck.ai off. They arrive off the main
+        // queue while setting changes arrive on it, so each value is read on main: a late, stale read would
+        // otherwise follow the user's next toggle and be the last value sent.
         cancellable = Publishers.Merge3(
             featureFlagger.updatesPublisher,
             aiChatMenuConfiguration.valuesChangedPublisher,
             preferences.showSelectionToolsPublisher.map { _ in () }
         )
+        .receive(on: DispatchQueue.main)
         .sink { [weak self] in
             guard let self else { return }
             availabilitySubject.send(availability)

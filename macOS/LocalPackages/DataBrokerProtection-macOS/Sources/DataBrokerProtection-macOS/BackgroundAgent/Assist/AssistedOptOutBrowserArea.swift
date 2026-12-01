@@ -212,6 +212,46 @@ struct AssistedOptOutStatus: View {
     }
 }
 
+/// Sits over the broker page while DuckDuckGo holds it and shows the not-allowed cursor. The locked web view ignores events, so it can't set a cursor of its own.
+@MainActor
+final class AssistedOptOutPageLockView: NSView {
+    var isLocked = false {
+        didSet {
+            guard isLocked != oldValue else { return }
+            isHidden = !isLocked
+            guard isMouseInside else { return }
+            (isLocked ? NSCursor.operationNotAllowed : NSCursor.arrow).set()
+        }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isHidden = true
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private var isMouseInside: Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        guard isLocked else { return }
+        NSCursor.operationNotAllowed.set()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard isLocked else { return }
+        NSCursor.operationNotAllowed.set()
+    }
+}
+
 /// Draws a pulsing yellow glow around the page edge while the user has a step to do.
 @MainActor
 final class AssistedOptOutEdgeOverlayView: NSView {

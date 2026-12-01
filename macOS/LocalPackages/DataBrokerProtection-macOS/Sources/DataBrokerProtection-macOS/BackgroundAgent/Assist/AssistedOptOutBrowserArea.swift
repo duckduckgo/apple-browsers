@@ -165,40 +165,27 @@ struct AssistedOptOutStatus: View {
     @ObservedObject var session: AssistedOptOutSession
 
     var body: some View {
-        Group {
-            switch session.phase {
-            case .ready:
-                Text(AssistedOptOutText.notStarted)
-                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-            case .queued, .agentInControl:
-                agentInControlLabel
-            case .userTurn:
-                label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette))
-            case .submitted:
-                label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette))
-            case .failed:
-                label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette))
-            }
+        switch session.phase {
+        case .ready:
+            plain(Text(AssistedOptOutText.notStarted)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette)))
+        case .queued, .agentInControl:
+            AssistedOptOutAgentPill()
+        case .userTurn:
+            plain(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+        case .submitted:
+            plain(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+        case .failed:
+            plain(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
         }
-        .font(.system(size: 13))
-        .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-        .padding(.horizontal, 12)
-        .fixedSize()
     }
 
-    @ViewBuilder
-    private var agentInControlLabel: some View {
-        let label = label(AssistedOptOutText.agentInControl, dot: Color(designSystemColor: .accentFirePrimary, palette: palette))
-            .foregroundColor(.white)
-        if #available(macOS 26.0, *) {
-            // The window tints the toolbar item's own background black, so drawing a capsule here would sit inset inside it.
-            label
-        } else {
-            label
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Color.black.opacity(0.85)))
-        }
+    private func plain(_ status: some View) -> some View {
+        status
+            .font(.system(size: 13))
+            .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+            .padding(.horizontal, 12)
+            .fixedSize()
     }
 
     private func label(_ title: String, dot: Color) -> some View {
@@ -208,6 +195,62 @@ struct AssistedOptOutStatus: View {
                 .frame(width: 8, height: 8)
             Text(title)
                 .fontWeight(.medium)
+        }
+    }
+}
+
+/// The light blue capsule shown while DuckDuckGo works on the page, with a ring that keeps pulsing out of its edge.
+@MainActor
+private struct AssistedOptOutAgentPill: View {
+    private static let pulseSpread: CGFloat = 6
+    private static let pulseCycle: TimeInterval = 2.4
+    private static let pulseActiveFraction = 0.7
+
+    @Environment(\.designSystemPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let accent = Color(designSystemColor: .accentPrimary, palette: palette)
+        HStack(spacing: 6) {
+            Image(nsImage: DesignSystemImages.Color.Size24.duckDuckGo)
+                .resizable()
+                .frame(width: 18, height: 18)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            Text(AssistedOptOutText.agentInControl)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(Color(designSystemColor: .accentTextSecondary, palette: palette))
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(accent.opacity(0.1)))
+        .overlay(Capsule().strokeBorder(accent.opacity(0.25), lineWidth: 1))
+        .background(pulse(accent))
+        .padding(Self.pulseSpread)
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func pulse(_ accent: Color) -> some View {
+        if !reduceMotion {
+            TimelineView(.animation) { context in
+                let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.pulseCycle) / Self.pulseCycle
+                let linear = min(cycle / Self.pulseActiveFraction, 1)
+                let progress = 1 - (1 - linear) * (1 - linear)
+                CapsuleRing(spread: Self.pulseSpread * progress)
+                    .fill(accent.opacity(0.22 * (1 - progress)), style: FillStyle(eoFill: true))
+            }
+        }
+    }
+
+    private struct CapsuleRing: Shape {
+        let spread: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            var path = Capsule().path(in: rect.insetBy(dx: -spread, dy: -spread))
+            path.addPath(Capsule().path(in: rect))
+            return path
         }
     }
 }

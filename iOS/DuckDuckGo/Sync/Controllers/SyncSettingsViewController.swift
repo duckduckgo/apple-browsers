@@ -54,6 +54,8 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             passwordsImportPromotion, settingsPage, remoteMessage, aiChat, aiChatHistory
         ]
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
+        static let pairingFromDuckCom = "typed_url_duck_com"
+        static let pairingFromDuckAI = "typed_url_duck_ai"
     }
 
     enum AutoRestorePromptSource: String {
@@ -397,7 +399,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
         if !hasHandledFirstAppearance {
             hasHandledFirstAppearance = true
-            startSyncWithAnotherDeviceFromPromoIfNecessary()
+            startPairingFromSourceIfNecessary()
         }
     }
 
@@ -518,12 +520,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         }
     }
 
-    private func startSyncWithAnotherDeviceFromPromoIfNecessary() {
-        let anotherDevicePromotionSources = [SourceConstants.bookmarksAnotherDevicePromotion, SourceConstants.passwordsAnotherDevicePromotion]
-        guard let source, anotherDevicePromotionSources.contains(source), syncService.authState != .inactive else {
-            return
+    private func startPairingFromSourceIfNecessary() {
+        guard let source else { return }
+        switch source {
+        case SourceConstants.pairingFromDuckCom, SourceConstants.pairingFromDuckAI:
+            viewModel.beginPairingFlow()
+        case SourceConstants.bookmarksAnotherDevicePromotion, SourceConstants.passwordsAnotherDevicePromotion:
+            guard syncService.authState != .inactive else { return }
+            viewModel.beginPairingFlow()
+        default:
+            break
         }
-        viewModel.beginPairingFlow()
     }
 
     private func askForAuthThenStartPairing() {

@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import PrivacyConfig
 
 /// The notifications the content-scope-scripts `selectionTools` feature sends.
 /// See `injected/docs/selection-tools.md` in content-scope-scripts.
@@ -26,33 +27,9 @@ public enum SelectionToolsMessage: String, CaseIterable {
     case selectionCleared
     case contextMenuOpened
 
-    public static let featureName = "selectionTools"
-    /// The subscription native pushes a `SelectionToolsPageConfig` to.
+    public static let featureName = PrivacyFeature.selectionTools.rawValue
+    /// The subscription native pushes BrowserServicesKit's `SelectionToolsPageConfig` to.
     public static let configChanged = "selectionToolsConfigChanged"
-}
-
-/// What the selection tools may do, everywhere or on one page.
-public enum SelectionToolsAvailability: Equatable, Sendable {
-    /// The flag or Duck.ai is off, or the page is one of DuckDuckGo's own.
-    case unavailable
-    /// The user hid the toolbar; the context menu's Duck.ai items still use the page's reports.
-    case contextMenuOnly
-    case toolbar
-
-    public var pageConfig: SelectionToolsPageConfig {
-        SelectionToolsPageConfig(self)
-    }
-}
-
-/// What a page hears of the availability. The actions stay native's.
-public struct SelectionToolsPageConfig: Encodable, Equatable, Sendable {
-    public let enabled: Bool
-    public let showToolbar: Bool
-
-    init(_ availability: SelectionToolsAvailability) {
-        enabled = availability != .unavailable
-        showToolbar = availability == .toolbar
-    }
 }
 
 /// A rectangle in CSS pixels of the page's viewport.
@@ -77,7 +54,8 @@ public struct SelectionRect: Decodable, Equatable, Sendable {
 
 /// The page's report of a selection, for `selectionChanged` and `contextMenuOpened`.
 ///
-/// The page script shares the page's world, so every field is checked here: anything malformed reads as missing.
+/// The script reads a DOM the page controls, so every field is checked here. A value that fails its check reads as
+/// missing; a field of the wrong type rejects the whole report.
 public struct SelectionReport: Decodable, Equatable, Sendable {
     /// Empty when a context menu opened without a selection.
     public let text: String

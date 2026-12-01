@@ -120,18 +120,4 @@ struct SelectionToolsMessagesTests {
         #expect(!SelectionRect(left: .nan, top: 0, right: 10, bottom: 10).isValid)
         #expect(SelectionRect(left: 0, top: 0, right: 0, bottom: 0).isValid)
     }
-
-    // The page only hears whether it reports at all and whether it reports for the toolbar.
-    @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)), arguments: [
-        (SelectionToolsAvailability.unavailable, #"{"enabled":false,"showToolbar":false}"#),
-        (.contextMenuOnly, #"{"enabled":true,"showToolbar":false}"#),
-        (.toolbar, #"{"enabled":true,"showToolbar":true}"#),
-    ])
-    func tellsThePageOnlyWhetherItRunsAndShowsTheToolbar(_ availability: SelectionToolsAvailability, _ expected: String) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-
-        #expect(String(decoding: try encoder.encode(availability.pageConfig), as: UTF8.self) == expected)
-    }
 }

@@ -69,7 +69,7 @@ struct SelectionActionRankingTests {
         #expect(Self.ids([try #require(Self.skills[fit.skill])], facts).count == (fit.fits ? 1 : 0))
     }
 
-    // Summarize and Key Points between them cover every length, and never both fit.
+    // Both limits are inclusive, as the page applies them.
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [(149, false), (150, true), (1499, true), (1500, false)])
     func fitsWithinInclusiveLengthLimits(_ length: Int, _ fits: Bool) {

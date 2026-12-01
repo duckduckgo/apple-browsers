@@ -116,6 +116,7 @@ final class UserContentUpdating {
          dockCustomization: DockCustomization,
          reinstallUserDetection: ReinstallingUserDetecting,
          installDateProvider: @escaping () -> Date,
+         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
          selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         func onNotificationWithInitial(_ name: Notification.Name) -> AnyPublisher<Notification, Never> {
@@ -166,7 +167,8 @@ final class UserContentUpdating {
                                                           webExtensionAvailability: webExtensionAvailability,
                                                           dockCustomization: dockCustomization,
                                                           reinstallUserDetection: reinstallUserDetection,
-                                                          installDateProvider: installDateProvider)
+                                                          installDateProvider: installDateProvider,
+                                                          topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
                 return NewContent(rulesUpdate: rulesUpdate, sourceProvider: sourceProvider, contentScopePreferences: contentScopePreferences)
             }
             return await newContentTask.value

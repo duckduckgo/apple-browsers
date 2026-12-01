@@ -30,7 +30,7 @@ public enum AIChatBundledSkills {
     public static let translateSelection = "translate-selection"
 
     /// Read once, on first use, in no particular order.
-    public static let selectionSkills: [AIChatSkill] = load(from: Bundle.module.url(forResource: "Bundled", withExtension: nil))
+    public static let selectionSkills: [AIChatSkill] = load(from: Bundle.aiChat.url(forResource: "Bundled", withExtension: nil))
 
     static func load(from folder: URL?) -> [AIChatSkill] {
         guard let folder,

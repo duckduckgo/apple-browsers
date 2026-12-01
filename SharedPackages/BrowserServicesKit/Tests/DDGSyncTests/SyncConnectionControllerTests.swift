@@ -70,6 +70,7 @@ final class MockSyncConnectionControllerDelegate: SyncConnectionControllerDelega
     var shouldAllowPairingV2PeerToJoin = true
     var allowPairingV2PeerToJoinHandler: (() async -> Bool)?
     var dismissPairingV2ConfirmationCalled = { }
+    var dismissPairingV2ConfirmationHandler: (() async -> Void)?
     var shouldJoinPairingV2Peer = true
     var willPerformServerSyncOperationCallCount = 0
 
@@ -105,6 +106,7 @@ final class MockSyncConnectionControllerDelegate: SyncConnectionControllerDelega
 
     func controllerDismissPairingV2Confirmation() async {
         dismissPairingV2ConfirmationCalled()
+        await dismissPairingV2ConfirmationHandler?()
     }
 
     func controllerShouldJoinPairingV2Peer(peerName _: String?, peerKind _: PairingV2DeviceKind) async -> Bool {
@@ -615,6 +617,57 @@ final class SyncConnectionControllerTests: XCTestCase {
     }
 
     @MainActor
+    func test_startExchangeMode_whenCancelledWhilePairingV2ErrorIsClosingSession_doesNotReportLateError() async throws {
+        dependencies.isPairingV2CodeEnabled = { true }
+        dependencies.canUseExchangeV2Point1 = { true }
+        try dependencies.secureStore.persistAccount(SyncAccount.mock)
+        let messageExchanger = PairingV2MessageExchangingMock()
+        dependencies.createPairingV2MessageExchangerStub = messageExchanger
+        let peerKeyPair = try makePeerKeyPair()
+        let confirmationPresented = expectation(description: "confirmation presented")
+        let cancelledDuringErrorHandling = expectation(description: "flow cancelled while the error is handled")
+        var confirmationContinuation: CheckedContinuation<Bool, Never>?
+        defer { confirmationContinuation?.resume(returning: false) }
+        delegate.allowPairingV2PeerToJoinHandler = {
+            await withCheckedContinuation { continuation in
+                confirmationContinuation = continuation
+                confirmationPresented.fulfill()
+            }
+        }
+        delegate.dismissPairingV2ConfirmationHandler = { [controller] in
+            confirmationContinuation?.resume(returning: false)
+            confirmationContinuation = nil
+            await controller?.cancel()
+            cancelledDuringErrorHandling.fulfill()
+        }
+        let didError = expectation(description: "stale error is not reported")
+        didError.isInverted = true
+        delegate.didErrorCalled = {
+            didError.fulfill()
+        }
+
+        var payload: PairingV2QRCodePayload?
+        messageExchanger.fetchMessagesHandler = { _, sequence in
+            guard let payload else { return [] }
+            if sequence == 0 {
+                return try Self.encryptedPresenterPeerMessages(messages: [
+                    .hello(.init(channelId: peerKeyPair.channelID, publicKey: peerKeyPair.publicKey, version: "2.1")),
+                    .recoveryCodeRequest(.init(type: PairingV2ApplicationMessage.MessageType.recoveryCodeRequest,
+                                               name: "Peer", kind: .ddg))
+                ], presenterPayload: payload, peerKeyPair: peerKeyPair)
+            }
+            await self.fulfillment(of: [confirmationPresented], timeout: 5)
+            throw PairingV2RelayRequestError(kind: .httpError, underlyingError: SyncError.unexpectedStatusCode(500))
+        }
+
+        let pairingInfo = try await controller.startExchangeMode()
+        payload = try XCTUnwrap(PairingV2QRCodePayload(url: try XCTUnwrap(URL(string: pairingInfo.base64Code))))
+
+        await fulfillment(of: [cancelledDuringErrorHandling], timeout: 5)
+        await fulfillment(of: [didError], timeout: 0.5)
+    }
+
+    @MainActor
     func test_startExchangeMode_whenV21PresenterCompletes_doesNotWaitForDeviceListChange() async throws {
         dependencies.isPairingV2CodeEnabled = { true }
         dependencies.canUseExchangeV2Point1 = { true }
@@ -923,6 +976,32 @@ final class SyncConnectionControllerTests: XCTestCase {
         XCTAssertEqual(remoteExchanger.stopPollingCalled, 1)
     }
 
+    @MainActor
+    func test_startExchangeMode_whenCancelledWhileTransmittingRecoveryKey_doesNotReportLateError() async throws {
+        givenExchangerPollForPublicKeySucceeds()
+        let exchangeRecoveryKeyTransmitter = MockExchangeRecoveryKeyTransmitting()
+        exchangeRecoveryKeyTransmitter.sendError = SyncError.unableToDecodeResponse("")
+        let transmitStarted = expectation(description: "transmit started")
+        let releaseTransmit = expectation(description: "release transmit")
+        exchangeRecoveryKeyTransmitter.sendHandler = {
+            transmitStarted.fulfill()
+            await self.fulfillment(of: [releaseTransmit], timeout: 5)
+        }
+        dependencies.createExchangeRecoveryKeyTransmitterStub = exchangeRecoveryKeyTransmitter
+        let didError = expectation(description: "stale error is not reported")
+        didError.isInverted = true
+        delegate.didErrorCalled = {
+            didError.fulfill()
+        }
+
+        _ = try await controller.startExchangeMode()
+        await fulfillment(of: [transmitStarted], timeout: 5)
+        await controller.cancel()
+        releaseTransmit.fulfill()
+
+        await fulfillment(of: [didError], timeout: 0.5)
+    }
+
     private func givenExchangerPollForPublicKeySucceeds(_ exchanger: MockRemoteKeyExchanging = MockRemoteKeyExchanging()) {
         let expectedMessage = ExchangeMessage(keyId: "keyID", publicKey: .init(), deviceName: "")
         exchanger.pollForPublicKeyResult = expectedMessage
@@ -1057,6 +1136,36 @@ final class SyncConnectionControllerTests: XCTestCase {
         }
 
         XCTAssertEqual(error, SyncConnectionError.failedToLogIn)
+    }
+
+    @MainActor
+    func test_startConnectMode_whenNewFlowStartsWhileLoggingIn_doesNotReportLateError() async throws {
+        let remoteConnector = MockRemoteConnecting()
+        remoteConnector.pollForRecoveryKeyStub = SyncCode.RecoveryKey(userId: "", primaryKey: Data())
+        dependencies.createRemoteConnectorStub = remoteConnector
+        let mockAccountManager = AccountManagingMock()
+        mockAccountManager.loginError = SyncError.failedToDecryptValue("")
+        let loginStarted = expectation(description: "login started")
+        let releaseLogin = expectation(description: "release login")
+        mockAccountManager.loginHandler = {
+            loginStarted.fulfill()
+            await self.fulfillment(of: [releaseLogin], timeout: 5)
+        }
+        dependencies.account = mockAccountManager
+        let didError = expectation(description: "stale error is not reported")
+        didError.isInverted = true
+        delegate.didErrorCalled = {
+            didError.fulfill()
+        }
+
+        _ = try await controller.startConnectMode()
+        await fulfillment(of: [loginStarted], timeout: 5)
+        dependencies.createRemoteKeyExchangerStub = MockRemoteKeyExchanging()
+        _ = try await controller.startExchangeMode()
+        releaseLogin.fulfill()
+
+        await fulfillment(of: [didError], timeout: 0.5)
+        XCTAssertTrue(mockAccountManager.loginCalled)
     }
 
     // MARK: - Helper Functions

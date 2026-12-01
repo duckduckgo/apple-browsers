@@ -734,15 +734,15 @@ private extension ContextMenuManager {
         }
         // Without a page report the menu knows no source language, so Translate asks the web view, as the old item did.
         guard action.sourceLanguage == nil, action.actionID == AIChatBundledSkills.translateSelection else {
-            runSelectionAction(action, sourceLanguage: action.sourceLanguage)
+            performSelectionAction(action, sourceLanguage: action.sourceLanguage)
             return
         }
         Task { @MainActor in
-            runSelectionAction(action, sourceLanguage: await webView?.currentSelectionLanguage)
+            performSelectionAction(action, sourceLanguage: await webView?.currentSelectionLanguage)
         }
     }
 
-    private func runSelectionAction(_ action: SelectionMenuItemAction, sourceLanguage: String?) {
+    @nonobjc private func performSelectionAction(_ action: SelectionMenuItemAction, sourceLanguage: String?) {
         // A setting turned off while the menu was open refuses the request.
         guard let request = selectionSkillActions.request(for: action.actionID, parameter: action.parameter, text: action.text,
                                                           sourceLanguage: sourceLanguage) else {

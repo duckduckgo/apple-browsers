@@ -148,7 +148,7 @@ protocol TerminatingHandling {
 @MainActor
 protocol TerminatingStateFactory {
 
-    func makeTerminatingState(error: Error) -> any TerminatingHandling
+    func makeTerminatingState(error: Error, onFailure: (_ requiresAlert: Bool) -> Void) -> any TerminatingHandling
 
 }
 
@@ -158,8 +158,8 @@ struct DefaultTerminatingStateFactory: TerminatingStateFactory {
     // swiftlint:disable:next unneeded_synthesized_initializer
     nonisolated init() {}
 
-    func makeTerminatingState(error: Error) -> any TerminatingHandling {
-        Terminating(error: error)
+    func makeTerminatingState(error: Error, onFailure: (_ requiresAlert: Bool) -> Void) -> any TerminatingHandling {
+        Terminating(error: error, pixelFiring: PixelKit.shared, onFailure: onFailure)
     }
 
 }
@@ -248,12 +248,13 @@ final class AppStateMachine {
                 launchBreadcrumb.mark(.launched)
                 currentState = .launching(launching)
             } catch {
-                if applicationStateProvider() != .background {
-                    startupFailureInstrumentation.recordUserReturnedToApp()
-                    startupFailureInstrumentation.recordFailure()
-                }
                 launchBreadcrumb.mark(.terminating)
-                currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error))
+                currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error) { requiresAlert in
+                    if requiresAlert || applicationStateProvider() != .background {
+                        startupFailureInstrumentation.recordUserReturnedToApp()
+                        startupFailureInstrumentation.recordFailure()
+                    }
+                })
             }
         }
     }

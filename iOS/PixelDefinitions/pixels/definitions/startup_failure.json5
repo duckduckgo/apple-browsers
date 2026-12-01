@@ -1,13 +1,13 @@
 {
     "startup_failure": {
-        "description": "A known startup failure prevents the app from becoming usable. Sent once per failure episode; further failures are suppressed until a successful startup.",
+        "description": "A known startup failure prevents the app from becoming usable. Failures count when they require an alert or occur outside the background. Sent once per failure episode; further failures are suppressed until a successful startup.",
         "owners": ["diegoreymendez"],
         "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "originalPixelTimestamp", "retriedPixel"]
     },
     "startup_failure_returned": {
-        "description": "The first observed foreground return attempt after a recorded startup failure, even if startup fails again. Sent once per failure episode. Successful startup is recorded separately.",
+        "description": "The first observed return attempt after a recorded startup failure, even if startup fails again. Failed attempts count when they require an alert or occur outside the background. Sent once per failure episode. Successful startup is recorded separately.",
         "owners": ["diegoreymendez"],
         "triggers": ["startup"],
         "suffixes": ["platform", "form_factor"],

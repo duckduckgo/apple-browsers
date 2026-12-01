@@ -65,7 +65,7 @@ struct Terminating: TerminatingHandling {
         self.init(error: error, pixelFiring: PixelKit.shared)
     }
 
-    init(error: Error, pixelFiring: (any PixelKitFiring)?) {
+    init(error: Error, pixelFiring: (any PixelKitFiring)?, onFailure: (_ requiresAlert: Bool) -> Void = { _ in }) {
         Logger.lifecycle.info("Terminating: \(#function)")
         self.pixelFiring = pixelFiring
 
@@ -74,6 +74,7 @@ struct Terminating: TerminatingHandling {
         var additionalParams: [String: String] = [:]
 
         guard let error = error as? TerminationError else {
+            onFailure(false)
             PixelKit.fire(Pixel.Event.appDidTerminateWithUnhandledError.withError(error), frequency: .dailyAndCount)
             Thread.sleep(forTimeInterval: 1)
             fatalError("Unhandled error: \(error)")
@@ -174,15 +175,16 @@ struct Terminating: TerminatingHandling {
 
         switch mode {
         case .immediately(let debugMessage):
+            onFailure(false)
             Thread.sleep(forTimeInterval: 1)
             fatalError(debugMessage)
         case .afterAlert:
-            /// We do nothing here because the app jumps into the `Terminating` state
+            onFailure(true)
+            /// Defer termination because the app jumps into the `Terminating` state
             /// directly from `Launching` (something threw there). At this point
             /// there is no window available. We need to wait for `scene(_:willConnectTo:)`
             /// to be called - that's where `alertAndTerminate(window:)` will actually run.
             /// See: `func respond(to event: AppEvent, in terminating: TerminatingHandling)` in `AppStateMachine`.
-            break
         }
     }
 

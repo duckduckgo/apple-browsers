@@ -1266,6 +1266,19 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(pixelHandler.events.filter { $0 == .pastedTextEdited }.count, 1)
     }
 
+    func testWhenChipIsGoneBeforeSave_ThenEditedDoesNotFire() throws {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let id = try XCTUnwrap(controller.activePastedTexts.first?.id)
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: id))
+        controller.removePastedTextFromActiveTab(id: id)
+
+        viewModel.text = String(repeating: "b", count: 4_000)
+        viewModel.save()
+
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextEdited))
+    }
+
     func testWhenSubmittedWithPastes_ThenSubmitWithPastedTextCarriesTheCount() async {
         enablePasteText()
         _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))

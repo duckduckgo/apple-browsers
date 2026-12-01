@@ -1279,7 +1279,10 @@ final class AIChatOmnibarController {
             guard let self, self.draftStore === draftStore else { return openingLength?.limit }
             return self.promptLength?.limit
         }) { [weak self] content in
-            if content != pastedText.content { self?.pixelHandler.fire(.pastedTextEdited) }
+            // Only a save that lands on a chip still in the draft counts as an edit.
+            if let current = draftStore.aiChatPastedTexts.first(where: { $0.id == id }), current.content != content {
+                self?.pixelHandler.fire(.pastedTextEdited)
+            }
             Self.replacePastedTextContent(id: id, with: content, in: draftStore)
         }
     }

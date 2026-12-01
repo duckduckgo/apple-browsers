@@ -45,6 +45,13 @@ final class ContextMenuManager: NSObject {
     private let aiChatLinkContextAttacher: AIChatLinkContextAttaching?
     private let tld: TLD
 
+    private let selectionSkillActions: SelectionSkillActions
+    private let selectionSkillPerformer: SelectionSkillPerforming?
+    private var selectionToolsAvailability = SelectionToolsAvailability.unavailable
+    private var selectionReportPairing = SelectionMenuReportPairing()
+    /// The open menu's Duck.ai item, which a report landing while the menu is open can leave with nothing to offer.
+    private weak var duckAIItem: NSMenuItem?
+
     private var isEmailAddress: Bool {
         guard let linkURL, let url = URL(string: linkURL) else {
             return false
@@ -72,7 +79,11 @@ final class ContextMenuManager: NSObject {
          internalUserDecider: InternalUserDecider,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatLinkContextAttacher: AIChatLinkContextAttaching? = nil,
-         tld: TLD
+         tld: TLD,
+         selectionToolsAvailabilityPublisher: AnyPublisher<SelectionToolsAvailability, Never> = Just(.unavailable).eraseToAnyPublisher(),
+         selectionToolsEventPublisher: AnyPublisher<SelectionToolsEvent, Never> = Empty().eraseToAnyPublisher(),
+         selectionSkillActions: SelectionSkillActions? = nil,
+         selectionSkillPerformer: SelectionSkillPerforming? = nil
     ) {
         self.tabsPreferences = tabsPreferences
         self.isLoadedInSidebar = isLoadedInSidebar
@@ -80,6 +91,8 @@ final class ContextMenuManager: NSObject {
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.aiChatLinkContextAttacher = aiChatLinkContextAttacher
         self.tld = tld
+        self.selectionSkillActions = selectionSkillActions ?? NSApp.delegateTyped.selectionSkillActions
+        self.selectionSkillPerformer = selectionSkillPerformer
         super.init()
 
         contextMenuSubfeaturePublisher
@@ -91,6 +104,17 @@ final class ContextMenuManager: NSObject {
         contentPublisher
             .sink { [weak self] tabContent in
                 self?.tabContent = tabContent
+            }
+            .store(in: &cancellables)
+
+        selectionToolsAvailabilityPublisher
+            .sink { [weak self] in self?.selectionToolsAvailability = $0 }
+            .store(in: &cancellables)
+
+        selectionToolsEventPublisher
+            .sink { [weak self] event in
+                guard case .menuActionsReported(let report) = event else { return }
+                self?.selectionMenuReportReceived(report)
             }
             .store(in: &cancellables)
     }
@@ -244,6 +268,11 @@ extension ContextMenuManager {
     }
 
     private func handleSearchWebItem(_ item: NSMenuItem, at index: Int, in menu: NSMenu) {
+        guard selectionToolsAvailability == .unavailable else {
+            handleSearchWebItemWithSelectionTools(at: index, in: menu)
+            return
+        }
+
         let isSummarizationAvailable = shouldShowTextSummarization
         let isAttachSelectionAvailable = shouldShowAttachSelection
         let isTranslationAvailable = shouldShowTextTranslation
@@ -265,6 +294,37 @@ extension ContextMenuManager {
         if isTranslationAvailable {
             menu.insertItem(translateMenuItem(), at: currentIndex + 1)
         }
+    }
+
+    /// With the selection tools on, every Duck.ai action on the selection is in one submenu, the toolbar's actions.
+    private func handleSearchWebItemWithSelectionTools(at index: Int, in menu: NSMenu) {
+        guard !selectionContextMenu.items.isEmpty else {
+            menu.replaceItem(at: index, with: searchMenuItem(makeBurner: isCurrentWindowBurner))
+            return
+        }
+
+        let duckAIItem = duckAISubmenuItem()
+        menu.insertItem(.separator(), at: index)
+        menu.replaceItem(at: index + 1, with: searchMenuItem(makeBurner: isCurrentWindowBurner))
+        menu.insertItem(duckAIItem, at: index + 2)
+        self.duckAIItem = duckAIItem
+    }
+
+    /// The submenu for the open menu's selection, with the page's report for it if one paired with the menu.
+    private var selectionContextMenu: SelectionContextMenu {
+        selectionSkillActions.contextMenu(selectedText: selectedText, isOnDuckAI: isOnDuckAI, report: selectionReportPairing.report)
+    }
+
+    private var isOnDuckAI: Bool {
+        if case .aiChat = tabContent {
+            return true
+        }
+        return isLoadedInSidebar
+    }
+
+    private func selectionMenuReportReceived(_ report: SelectionMenuActionsReport) {
+        selectionReportPairing.received(report, at: ProcessInfo.processInfo.systemUptime)
+        duckAIItem?.isHidden = selectionContextMenu.items.isEmpty
     }
 
     private func handleReloadItem(_ item: NSMenuItem, at index: Int, in menu: NSMenu) {
@@ -362,9 +422,30 @@ extension ContextMenuManager: WebViewContextMenuDelegate {
     }
 }
 
+// MARK: - Duck.ai submenu
+extension ContextMenuManager: NSMenuDelegate {
+
+    /// Filled again as it opens, so a report that landed after the context menu opened is used.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let selection = selectionContextMenu
+        menu.items = selection.items.map { selectionActionMenuItem($0, in: selection) }
+    }
+}
+
+/// What a Duck.ai submenu item runs. The menu's selected text is gone by the time the item is clicked.
+private struct SelectionMenuItemAction {
+    let actionID: String
+    let parameter: String?
+    let text: String
+    let sourceLanguage: String?
+}
+
 private extension ContextMenuManager {
 
     func refreshMenuItems(menu: NSMenu) {
+        selectionReportPairing.menuOpened(selectedText: selectedText ?? "", at: ProcessInfo.processInfo.systemUptime)
+        duckAIItem = nil
+
         // While onboarding locks the window, the page menu only offers items that stay on the page.
         if mainViewController?.allowsUserInteraction == false {
             menu.items
@@ -497,6 +578,38 @@ private extension ContextMenuManager {
             .withAccessibilityIdentifier("ContextMenuManager.askAboutLinkMenuItem")
     }
 
+    func duckAISubmenuItem() -> NSMenuItem {
+        let submenu = NSMenu(title: UserText.aiChatTitle)
+        submenu.delegate = self
+        menuNeedsUpdate(submenu)
+        return NSMenuItem(title: UserText.aiChatTitle)
+            .withImage(DesignSystemImages.Glyphs.Size12.aiChat, visibleOnMacOS27: true)
+            .withSubmenu(submenu)
+    }
+
+    /// The shortcuts the separate items showed. The main menu still runs them.
+    private static let selectionActionKeyEquivalents: [String: NSEvent.KeyEquivalent] = [
+        SelectionAction.askID: [.option, .command, "k"],
+        AIChatBundledSkills.summarizeSelection: [.command, .shift, "\r"],
+        AIChatBundledSkills.translateSelection: [.option, .command, "t"],
+    ]
+
+    /// An action with choices opens them beside it. Choices have no icon or shortcut.
+    func selectionActionMenuItem(_ item: SelectionActionItem, in selection: SelectionContextMenu) -> NSMenuItem {
+        let menuItem = item.choices.isEmpty
+            ? selectionActionRunItem(item, in: selection, keyEquivalent: Self.selectionActionKeyEquivalents[item.actionID] ?? [])
+            : NSMenuItem(title: item.title, items: item.choices.map { selectionActionRunItem($0, in: selection, keyEquivalent: []) })
+        let icon = item.actionID == SelectionAction.askID
+            ? DesignSystemImages.Glyphs.Size12.textSelectedRight
+            : SelectionSkillIcons.menuImage(named: item.iconName)
+        return menuItem.withImage(icon, visibleOnMacOS27: true)
+    }
+
+    func selectionActionRunItem(_ item: SelectionActionItem, in selection: SelectionContextMenu, keyEquivalent: NSEvent.KeyEquivalent) -> NSMenuItem {
+        let action = SelectionMenuItemAction(actionID: item.actionID, parameter: item.parameter, text: selection.text, sourceLanguage: selection.sourceLanguage)
+        return NSMenuItem(title: item.title, action: #selector(runSelectionAction), target: self, keyEquivalent: keyEquivalent, representedObject: action)
+    }
+
     private func makeMenuItem(withTitle title: String, action: Selector, from item: NSMenuItem, with identifier: WKMenuItemIdentifier, keyEquivalent: String? = nil) -> NSMenuItem {
         return makeMenuItem(withTitle: title, action: action, from: item, withIdentifierIn: [identifier], keyEquivalent: keyEquivalent)
     }
@@ -591,6 +704,20 @@ private extension ContextMenuManager {
             let request = await AIChatTextTranslationRequest.make(text: selectedText, in: webView, tld: tld, source: .contextMenu)
             mainViewController?.aiChatTranslator.translate(request)
         }
+    }
+
+    func runSelectionAction(_ sender: NSMenuItem) {
+        guard let action = sender.representedObject as? SelectionMenuItemAction else {
+            assertionFailure("Duck.ai item without its action")
+            return
+        }
+        // A setting turned off while the menu was open refuses the request.
+        guard let request = selectionSkillActions.request(for: action.actionID, parameter: action.parameter, text: action.text,
+                                                          sourceLanguage: action.sourceLanguage) else {
+            return
+        }
+        (selectionSkillPerformer ?? mainViewController?.selectionSkillExecutor)?
+            .perform(request, text: action.text, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu)
     }
 
     func openLinkInNewTab(_ sender: NSMenuItem) {

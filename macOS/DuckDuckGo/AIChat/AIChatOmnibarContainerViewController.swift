@@ -1690,6 +1690,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         modelPickerButton.modelName = persistedModelShortName
 
         omnibarController.cleanup()
+        // Clearing the text re-fires the sinks next turn; without this they would re-resolve the card,
+        // and show the launcher promo, on a hidden panel. Activation re-resolves it anyway.
+        renderedPromptOverLimitExcess = omnibarController.promptOverLimitExcess
 
         // Reset cached height state so the next open doesn't reuse stale values from the previous session.
         // Without this, switching tabs after suggestions loaded leaves `lastKnownSuggestionsHeight` > 0,

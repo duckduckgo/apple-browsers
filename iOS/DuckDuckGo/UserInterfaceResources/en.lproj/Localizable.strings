@@ -1589,7 +1589,7 @@
 "browser-tool.settings.caption" = "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.";
 
 /* What a browser tool lets Duck.ai do, in settings */
-"browser-tool.settings.close-tabs.detail" = "Close tabs you ask it to.";
+"browser-tool.settings.close-tabs.detail" = "Close tabs when asked.";
 
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.close-tabs.title" = "Close Tabs";
@@ -1615,8 +1615,11 @@
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Read Tab Content";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Reset";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "This restores the default permission for every browser tool.";
+"browser-tool.settings.reset-alert.message" = "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Reset Browser Access?";
@@ -1637,7 +1640,7 @@
 "browser-tool.settings.search-downloads.title" = "Search Downloads";
 
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Search the sites you’ve visited, including before this chat.";
+"browser-tool.settings.search-history.detail" = "Search your entire browsing history.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Search Browsing History";

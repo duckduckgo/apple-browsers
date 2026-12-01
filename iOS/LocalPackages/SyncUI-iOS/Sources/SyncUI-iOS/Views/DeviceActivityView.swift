@@ -25,6 +25,7 @@ import SwiftUI
 struct DeviceActivityView: View {
 
     @ObservedObject var model: DeviceActivityViewModel
+    var isOnlyThisDeviceSynced = false
     private static let relativeDateFormatter = RelativeDateTimeFormatter()
 
     private enum RelativeTime {
@@ -54,7 +55,7 @@ struct DeviceActivityView: View {
                 }
             } else if model.entries.isEmpty && model.hasLoaded && model.error == nil {
                 Section {
-                    Text(model.isOnlyThisDeviceSynced ? UserText.deviceActivityOnlyThisDevice : UserText.deviceActivityEmpty)
+                    Text(isOnlyThisDeviceSynced ? UserText.deviceActivityOnlyThisDevice : UserText.deviceActivityEmpty)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .daxBodyRegular()
@@ -161,13 +162,12 @@ struct DeviceActivityView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 0) {
-                    Text("\(entry.action == .synced ? UserText.deviceActivitySynced : UserText.deviceActivityRemoved) - ")
-                        .fixedSize(horizontal: true, vertical: false)
-                    Text(entry.deviceName)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+                Text(UserText.deviceActivityRowTitle(
+                    action: entry.action == .synced ? UserText.deviceActivitySynced : UserText.deviceActivityRemoved,
+                    deviceName: entry.deviceName
+                ))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .daxBodyRegular()
                 .foregroundColor(Color(designSystemColor: .textPrimary))
                 Text(Self.relativeDateString(for: entry.date, relativeTo: Date()))

@@ -30,11 +30,11 @@ struct DeviceActivityViewTests {
     func emptyActivitySnapshots(onlyThisDevice: Bool) async {
         let model = DeviceActivityViewModel(accountIdentifier: { "snapshot-account" }, makePageFetcher: {
             { DeviceActivityPage(entries: [], hasMore: false) }
-        }, checkOnlyThisDeviceSynced: { onlyThisDevice })
+        })
         await model.loadIfNeeded()
         assertImageSnapshot(
             matching: NavigationStack {
-                DeviceActivityView(model: model)
+                DeviceActivityView(model: model, isOnlyThisDeviceSynced: onlyThisDevice)
             },
             size: .screen,
             testName: "emptyActivitySnapshots\(onlyThisDevice ? "-OnlyThisDevice" : "-Generic")"

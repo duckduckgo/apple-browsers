@@ -388,7 +388,7 @@ final class PairingV2Coordinator {
             if message.reason == .success {
                 switch stateBeforeMessage {
                 case .hostWaitingForJoinStatus, .hostJoinOutcomeUnknown:
-                    // Do not delay pairing completion while checking the joiner's new login.
+                    // Check after pairing without blocking completion. If a poll is already running, normal Sync checks again.
                     Task { [syncService] in
                         do {
                             _ = try await syncService.pollAuditLog()

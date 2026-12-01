@@ -84,6 +84,11 @@ public struct UserText {
     static let deviceActivityJustNow = NotLocalizedString("sync.device.activity.just.now", bundle: Bundle.module, value: "Just now", comment: "Activity timestamp for events less than a minute old")
     static let deviceActivitySynced = NotLocalizedString("sync.device.activity.synced", bundle: Bundle.module, value: "Synced", comment: "Activity label for a device that synced")
     static let deviceActivityRemoved = NotLocalizedString("sync.device.activity.removed", bundle: Bundle.module, value: "Removed", comment: "Activity label for a removed device")
+    static func deviceActivityRowTitle(action: String, deviceName: String) -> String {
+        let format = NSLocalizedString("sync.device.activity.row.title", bundle: Bundle.module,
+                                       value: "%1$@ - %2$@", comment: "Device Activity row title. First placeholder is the action and second is the device name.")
+        return String.localizedStringWithFormat(format, action, deviceName)
+    }
     static let deviceActivityLoadError = NotLocalizedString("sync.device.activity.load.error", bundle: Bundle.module, value: "Device activity is temporarily unavailable", comment: "Error shown when device activity could not be loaded")
 
     // Auto-Restore

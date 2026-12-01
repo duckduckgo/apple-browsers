@@ -19,7 +19,7 @@
 import Foundation
 
 /// What the page reported about a selection, which decides the actions that fit it.
-public struct SelectionFacts: Equatable {
+public struct SelectionFacts: Equatable, Sendable {
     /// The selection, without the text the user can't see.
     public let text: String
     /// Whether the selection is in text the user is editing.
@@ -37,7 +37,7 @@ public struct SelectionFacts: Equatable {
 }
 
 /// A selection skill to offer: with the choices it offers, or the one parameter it runs with straight away.
-public struct SelectionAction: Equatable {
+public struct SelectionAction: Equatable, Sendable {
     /// Ask attaches the selection without a prompt. It's the toolbar's own button rather than a skill.
     public static let askID = "ask"
 
@@ -53,15 +53,15 @@ public struct SelectionAction: Equatable {
 }
 
 /// The choices a skill's prompt takes.
-public struct SelectionSkillParameter: Equatable {
+public struct SelectionSkillParameter: Equatable, Sendable {
 
-    public enum Kind: Equatable {
+    public enum Kind: Equatable, Sendable {
         /// BCP 47 tags, the user's own first.
         case language
         case choice
     }
 
-    public struct Option: Equatable {
+    public struct Option: Equatable, Sendable {
         /// Goes into the prompt, so it stays in English.
         public let value: String
         public let label: String

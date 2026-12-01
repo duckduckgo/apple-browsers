@@ -19,15 +19,15 @@
 import Foundation
 
 /// A Duck.ai skill: a labeled prompt read from a `SKILL.md` file. The same files ship in the Windows browser.
-public struct AIChatSkill: Equatable {
+public struct AIChatSkill: Equatable, Sendable {
 
-    public enum Scope: String, Equatable {
+    public enum Scope: String, Equatable, Sendable {
         case page
         case selection
         case menu
     }
 
-    public enum Condition: Equatable {
+    public enum Condition: Equatable, Sendable {
         case differentLanguage
         /// A condition this build doesn't know. It never holds, so the skill stays hidden.
         case unrecognized(String)

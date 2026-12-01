@@ -19,7 +19,7 @@
 import Foundation
 
 /// The kind of text selected, as the page classifies it.
-public enum SelectionType: String, CaseIterable, Equatable {
+public enum SelectionType: String, CaseIterable, Equatable, Sendable {
     case word
     case code
     case question

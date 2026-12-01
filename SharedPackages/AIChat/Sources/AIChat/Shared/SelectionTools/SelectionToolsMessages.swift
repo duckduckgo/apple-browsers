@@ -32,7 +32,7 @@ public enum SelectionToolsMessage: String, CaseIterable {
 }
 
 /// What the selection tools may do, everywhere or on one page.
-public enum SelectionToolsAvailability: Equatable {
+public enum SelectionToolsAvailability: Equatable, Sendable {
     /// The flag or Duck.ai is off, or the page is one of DuckDuckGo's own.
     case unavailable
     /// The user hid the toolbar; the context menu's Duck.ai items still use the page's reports.
@@ -45,7 +45,7 @@ public enum SelectionToolsAvailability: Equatable {
 }
 
 /// What a page hears of the availability. The actions stay native's.
-public struct SelectionToolsPageConfig: Encodable, Equatable {
+public struct SelectionToolsPageConfig: Encodable, Equatable, Sendable {
     public let enabled: Bool
     public let showToolbar: Bool
 
@@ -56,7 +56,7 @@ public struct SelectionToolsPageConfig: Encodable, Equatable {
 }
 
 /// A rectangle in CSS pixels of the page's viewport.
-public struct SelectionRect: Decodable, Equatable {
+public struct SelectionRect: Decodable, Equatable, Sendable {
     public let left: Double
     public let top: Double
     public let right: Double
@@ -78,7 +78,7 @@ public struct SelectionRect: Decodable, Equatable {
 /// The page's report of a selection, for `selectionChanged` and `contextMenuOpened`.
 ///
 /// The page script shares the page's world, so every field is checked here: anything malformed reads as missing.
-public struct SelectionReport: Decodable, Equatable {
+public struct SelectionReport: Decodable, Equatable, Sendable {
     /// Empty when a context menu opened without a selection.
     public let text: String
     public let editable: Bool
@@ -113,7 +113,7 @@ public struct SelectionReport: Decodable, Equatable {
 }
 
 /// The reported selection's new place after the page scrolled or resized. Decoding fails for one that can't be placed.
-public struct SelectionMovedReport: Decodable, Equatable {
+public struct SelectionMovedReport: Decodable, Equatable, Sendable {
     public let rect: SelectionRect
     public let devicePixelRatio: Double
     /// The page covers the selection with something of its own, such as a sticky header.

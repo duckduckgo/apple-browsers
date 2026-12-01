@@ -7387,6 +7387,54 @@
         }
       }
     },
+    "aichat.pasted-text-attachment.accessibility-format" : {
+      "comment" : "Accessibility label for a long paste added as an attachment in the AI chat omnibar — %@ is replaced with the first line of the pasted text",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit pasted text, %@"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.remove" : {
+      "comment" : "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove pasted text"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.title" : {
+      "comment" : "Title of the card shown in the AI chat omnibar when a long paste is added as an attachment instead of inline text",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pasted text"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.tooltip" : {
+      "comment" : "Tooltip for the card shown in the AI chat omnibar for a long paste added as an attachment",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View/edit pasted text"
+          }
+        }
+      }
+    },
     "aichat.file-attachment.accessibility-format" : {
       "comment" : "Accessibility label for a file added to the AI chat omnibar — %@ is replaced with the filename",
       "extractionState" : "extracted_with_value",

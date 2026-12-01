@@ -247,9 +247,11 @@ public struct CrashLogMessageExtractor {
     /// is the PID of the crashed process (or of the app launched before the report was processed, if any).
     ///
     /// Only diagnostics written no later than the end of the report minute are considered:
-    /// 1. written in the report minute or up to `crashTimestampTolerance` before it: the one written by `pid`,
-    ///    otherwise the oldest one,
-    /// 2. otherwise (report processed later than that): the one written by `pid`.
+    /// 1. the one written by `pid` in the report minute or up to `crashTimestampTolerance` before it,
+    /// 2. the latest one written by `pid` (the report was processed later than that),
+    /// 3. the oldest one written in the report minute or up to `crashTimestampTolerance` before it. This is the only
+    ///    step used when `pid` is unknown, and when `pid` is the PID of an app launched before the report was
+    ///    processed, which wrote no diagnostic of its own.
     /// - Parameters:
     ///   - reportTimestamp: `MXDiagnosticPayload.timeStampBegin`.
     ///   - pid: `MXCrashDiagnostic.metaData.pid`, if known.
@@ -261,8 +263,8 @@ public struct CrashLogMessageExtractor {
         let inReportMinute = crashLogs.filter { $0.timestamp.timeIntervalSince(reportTimestamp) >= earliest }
 
         let crashLog = inReportMinute.first { $0.pid == pid }
-            ?? inReportMinute.first
             ?? crashLogs.last { $0.pid == pid }
+            ?? inReportMinute.first
         return logLookupResult(crashLog, timestamp: reportTimestamp, pid: pid)
     }
 

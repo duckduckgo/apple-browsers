@@ -407,10 +407,28 @@ class CrashCollectionTests: XCTestCase {
 
     // MARK: - Attaching crash log messages to MetricKit payloads (whole chain)
 
-    /// Runs `MXDiagnosticPayload`s through `startAttachingCrashLogMessages` with the given diagnostics files in the
-    /// diagnostics directory and returns the `composedMessage` attached to each reported crash.
-    private func attachedMessages(diagnosticFiles: [(written: String, pid: pid_t, message: String)],
-                                  crashes: [(report: String, signal: Int, pid: pid_t?)]) throws -> [String?] {
+    private typealias DiagnosticsFile = (name: String, content: String)
+    private typealias ReportedPayload = (report: String, crashes: [[String: Any]])
+
+    private func diagnosticsFile(written: String, pid: pid_t, message: String, stackTrace: [String] = ["0 throw site"]) throws -> DiagnosticsFile {
+        let data = try JSONEncoder().encode(CrashLogMessageExtractor.CrashDiagnostic.DiagnosticData(message: message, stackTrace: stackTrace))
+        return ("\(written)-\(pid).log", try XCTUnwrap(String(bytes: data, encoding: .utf8)))
+    }
+
+    /// `diagnosticMetaData` of an `MXCrashDiagnostic` JSON representation.
+    private func metaData(signal: Any? = Int(SIGABRT), pid: Any? = nil, existingMessage: String? = nil) -> [String: Any] {
+        var metaData = [String: Any]()
+        metaData["signal"] = signal
+        metaData["pid"] = pid
+        metaData["objectiveCexceptionReason"] = existingMessage.map { ["composedMessage": $0] }
+        return metaData
+    }
+
+    /// Runs `MXDiagnosticPayload`s through `startAttachingCrashLogMessages` with the given files in the diagnostics
+    /// directory and returns the JSON of each reported payload.
+    private func attach(files: [DiagnosticsFile],
+                        payloads: [ReportedPayload],
+                        platform: CrashCollectionPlatform = .iOS) throws -> [[String: Any]] {
         let fileManager = FileManager.default
         let directory = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -420,36 +438,46 @@ class CrashCollectionTests: XCTestCase {
             CrashLogMessageExtractor.diagnosticsDirectory = savedDirectory
             try? fileManager.removeItem(at: directory)
         }
-        let formatter = ISO8601DateFormatter()
-        for file in diagnosticFiles {
-            let data = try JSONEncoder().encode(CrashLogMessageExtractor.CrashDiagnostic.DiagnosticData(message: file.message,
-                                                                                                          stackTrace: ["0 throw site"]))
-            try data.write(to: directory.appendingPathComponent("\(file.written)-\(file.pid).log"))
+        for file in files {
+            try file.content.write(to: directory.appendingPathComponent(file.name), atomically: true, encoding: .utf8)
         }
 
-        let crashCollection = CrashCollection(crashReportSender: MockCrashReportSender(platform: .iOS, pixelEvents: nil),
+        let crashCollection = CrashCollection(crashReportSender: MockCrashReportSender(platform: platform, pixelEvents: nil),
                                               crashCollectionStorage: MockKeyValueStore())
         var reportedPayloads = [Data]()
         crashCollection.startAttachingCrashLogMessages { _, payloads, _ in
             reportedPayloads = payloads
         }
-        let payloads = crashes.map { crash -> MockPayload in
-            var metaData: [String: Any] = ["signal": crash.signal]
-            metaData["pid"] = crash.pid.map { Int($0) }
-            let dictionary: [AnyHashable: Any] = ["crashDiagnostics": [["diagnosticMetaData": metaData]],
-                                                  "timeStampBegin": crash.report]
-            return MockPayload(mockCrashes: [MXCrashDiagnostic()],
-                               timeStampBegin: formatter.date(from: crash.report)!,
-                               mockDictionary: dictionary)
-        }
-        crashCollection.crashHandler.didReceive(payloads)
+        let formatter = ISO8601DateFormatter()
+        crashCollection.crashHandler.didReceive(payloads.map { payload in
+            MockPayload(mockCrashes: payload.crashes.map { _ in MXCrashDiagnostic() },
+                        timeStampBegin: formatter.date(from: payload.report)!,
+                        mockDictionary: ["crashDiagnostics": payload.crashes, "timeStampBegin": payload.report])
+        })
 
         return try reportedPayloads.map { data in
-            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let crash = try XCTUnwrap((json["crashDiagnostics"] as? [[String: Any]])?.first)
-            let metaData = crash["diagnosticMetaData"] as? [String: Any]
-            return (metaData?["objectiveCexceptionReason"] as? [String: Any])?["composedMessage"] as? String
+            try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         }
+    }
+
+    private func composedMessage(of crash: [String: Any]?) -> String? {
+        let metaData = crash?["diagnosticMetaData"] as? [String: Any]
+        return (metaData?["objectiveCexceptionReason"] as? [String: Any])?["composedMessage"] as? String
+    }
+
+    private func stackTrace(of crash: [String: Any]?) -> [String]? {
+        let metaData = crash?["diagnosticMetaData"] as? [String: Any]
+        return (metaData?["objectiveCexceptionReason"] as? [String: Any])?["stackTrace"] as? [String]
+    }
+
+    /// The `composedMessage` attached to the first crash of each reported payload.
+    private func attachedMessages(diagnosticFiles: [(written: String, pid: pid_t, message: String)],
+                                  crashes: [(report: String, signal: Int, pid: pid_t?)]) throws -> [String?] {
+        let files = try diagnosticFiles.map { try diagnosticsFile(written: $0.written, pid: $0.pid, message: $0.message) }
+        let payloads = crashes.map { crash -> ReportedPayload in
+            (crash.report, [["diagnosticMetaData": metaData(signal: crash.signal, pid: crash.pid.map { Int($0) })]])
+        }
+        return try attach(files: files, payloads: payloads).map { composedMessage(of: ($0["crashDiagnostics"] as? [[String: Any]])?.first) }
     }
 
     func testAttachingCrashLogMessages_whenExceptionCrashIsReportedWithItsPid_messageIsAttached() throws {
@@ -498,6 +526,149 @@ class CrashCollectionTests: XCTestCase {
         )
 
         XCTAssertEqual(messages, [nil])
+    }
+
+    // The review case through the whole chain: the diagnostic of the third crash is the only one in the report minute.
+    func testAttachingCrashLogMessages_whenAnotherPidIsInTheReportMinute_lateReportsStillGetTheirOwnMessage() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-10-20T13:59:09Z", 74951, "first"),
+                              ("2026-10-20T14:00:26Z", 78270, "second"),
+                              ("2026-10-20T14:03:10Z", 80001, "third")],
+            crashes: [("2026-10-20T14:03:00Z", Int(SIGABRT), 74951),
+                      ("2026-10-20T14:03:00Z", Int(SIGABRT), 78270),
+                      ("2026-10-20T14:03:00Z", Int(SIGABRT), 80001)]
+        )
+
+        XCTAssertEqual(messages, ["first", "second", "third"])
+    }
+
+    // The reported pid is the one of the app launched before the report was processed and has no diagnostic.
+    func testAttachingCrashLogMessages_whenReportedPidHasNoDiagnostic_diagnosticOfTheReportMinuteIsAttached() throws {
+        let messages = try attachedMessages(
+            diagnosticFiles: [("2026-10-19T11:20:39Z", 519, "boom")],
+            crashes: [("2026-10-19T11:20:00Z", Int(SIGABRT), 546)]
+        )
+
+        XCTAssertEqual(messages, ["boom"])
+    }
+
+    func testAttachingCrashLogMessages_whenThereAreNoDiagnostics_noMessageIsAttached() throws {
+        let messages = try attachedMessages(diagnosticFiles: [], crashes: [("2026-11-30T12:48:00Z", Int(SIGABRT), 2055)])
+
+        XCTAssertEqual(messages, [nil])
+    }
+
+    func testAttachingCrashLogMessages_onlyAbortAndUnknownSignalsGetAMessage() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+        let signals: [(name: String, signal: Any?, attached: Bool)] = [
+            ("SIGABRT", Int(SIGABRT), true),
+            ("missing", nil, true),
+            ("invalid type", "6", true),     // not an Int: the signal is unknown, the crash is not rejected
+            ("SIGSEGV", Int(SIGSEGV), false),
+            ("SIGBUS", Int(SIGBUS), false),
+            ("SIGILL", Int(SIGILL), false),
+            ("SIGFPE", Int(SIGFPE), false),
+            ("SIGTRAP", Int(SIGTRAP), false),
+            ("SIGKILL", Int(SIGKILL), false),
+            ("SIGTERM", Int(SIGTERM), false),
+            ("zero", 0, false),
+            ("negative", -6, false),
+        ]
+
+        for (name, signal, attached) in signals {
+            let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(signal: signal)]])])
+            let crash = (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first
+            XCTAssertEqual(composedMessage(of: crash), attached ? "boom" : nil, "signal: \(name)")
+        }
+    }
+
+    func testAttachingCrashLogMessages_whenPidIsInvalid_itIsTreatedAsUnknown() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+        let pids: [(name: String, pid: Any?)] = [("string", "2055"), ("array", [2055]), ("null", NSNull()), ("negative", -1), ("zero", 0)]
+
+        for (name, pid) in pids {
+            let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(pid: pid)]])])
+            let crash = (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first
+            // no pid matches, the diagnostic of the report minute is attached
+            XCTAssertEqual(composedMessage(of: crash), "boom", "pid: \(name)")
+        }
+    }
+
+    func testAttachingCrashLogMessages_whenMetaDataIsMissing_messageIsAttachedByTime() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+
+        let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [[:]])])
+
+        XCTAssertEqual(composedMessage(of: (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first), "boom")
+    }
+
+    func testAttachingCrashLogMessages_whenReportAlreadyHasAMessage_savedMessageIsAppendedAndStackTraceReplaced() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "saved message", stackTrace: ["0 saved"])
+
+        let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(pid: 2055, existingMessage: "reported message")]])])
+
+        let crash = (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first
+        XCTAssertEqual(composedMessage(of: crash), "reported message\n\n---\n\nsaved message")
+        XCTAssertEqual(stackTrace(of: crash), ["0 saved"])
+    }
+
+    func testAttachingCrashLogMessages_whenReportAlreadyHasAMessage_andNoDiagnosticExists_reportedMessageIsKept() throws {
+        let reported = try attach(files: [], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(existingMessage: "reported message")]])])
+
+        let crash = (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first
+        XCTAssertEqual(composedMessage(of: crash), "reported message")
+        XCTAssertNil(stackTrace(of: crash))
+    }
+
+    func testAttachingCrashLogMessages_whenReportedMessageContainsAnEmail_itIsSanitized() throws {
+        let reported = try attach(files: [], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(existingMessage: "failed for user@example.com")]])])
+
+        let message = composedMessage(of: (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first)
+        XCTAssertEqual(message, "failed for <removed>")
+    }
+
+    // Deliberately invalid diagnostics files must not crash the processing or attach anything.
+    func testAttachingCrashLogMessages_whenDiagnosticsFileIsInvalid_noMessageIsAttached() throws {
+        let invalidContents = ["not json", "", "{}", "[]", #"{"message": 1, "stackTrace": "x"}"#, #"{"message":"","stackTrace":[]}"#, #"{"message":"   ","stackTrace":[]}"#]
+
+        for content in invalidContents {
+            let reported = try attach(files: [("2026-11-30T12:48:10Z-2055.log", content)],
+                                      payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(pid: 2055)]])])
+            XCTAssertEqual(reported.count, 1, "content: \(content)")
+            XCTAssertNil(composedMessage(of: (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first), "content: \(content)")
+        }
+    }
+
+    // Only the first crash of a payload is processed (a payload carries one crash in practice).
+    func testAttachingCrashLogMessages_whenPayloadHasSeveralCrashes_onlyTheFirstGetsAMessage() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+
+        let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(pid: 2055)],
+                                                                                      ["diagnosticMetaData": metaData(pid: 2055)]])])
+
+        let crashes = reported.first?["crashDiagnostics"] as? [[String: Any]]
+        XCTAssertEqual(crashes?.count, 2)
+        XCTAssertEqual(composedMessage(of: crashes?.first), "boom")
+        XCTAssertNil(composedMessage(of: crashes?.last))
+    }
+
+    // Payloads without crashes (hangs, CPU exceptions) are not reported at all.
+    func testAttachingCrashLogMessages_whenPayloadHasNoCrashes_itIsNotReported() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+
+        let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [])])
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    // The attach logic does not depend on the platform of the app (iOS, macOS DMG, macOS App Store).
+    func testAttachingCrashLogMessages_isTheSameOnAllPlatforms() throws {
+        let file = try diagnosticsFile(written: "2026-11-30T12:48:10Z", pid: 2055, message: "boom")
+
+        for platform in [CrashCollectionPlatform.iOS, .macOS, .macOSAppStore] {
+            let reported = try attach(files: [file], payloads: [("2026-11-30T12:48:00Z", [["diagnosticMetaData": metaData(pid: 2055)]])], platform: platform)
+            XCTAssertEqual(composedMessage(of: (reported.first?["crashDiagnostics"] as? [[String: Any]])?.first), "boom", "\(platform)")
+        }
     }
 
     func testLimitCallStackTreeDepth_withZeroMaxDepth_returnsEmptyDictionary() {

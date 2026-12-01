@@ -60,6 +60,7 @@ jobs:
       tool_issues: ${{ steps.tools.outputs.issues }}
       ok: ${{ steps.result.outputs.ok }}
       failure: ${{ steps.result.outputs.failure }}
+      bg_stopped: ${{ steps.agent.outputs.bg_stopped }}
     steps:
       - name: Kill switch
         if: vars.AGENTS_ENABLED != 'true'
@@ -219,6 +220,7 @@ jobs:
       # change and fix it as it goes. Building and testing runs code the agent wrote, which is why the worker
       # runs from the agent-worker branch
       - name: Run coding agent
+        id: agent
         working-directory: target
         env:
           IDENTITY_DIR: ${{ steps.anthropic.outputs.identity-dir }}
@@ -353,5 +355,6 @@ jobs:
           PR_URLS: ${{ needs.agent.outputs.pr_urls }}
           AUDIT_FLAGS: ${{ needs.agent.outputs.audit_flags }}
           TOOL_ISSUES: ${{ needs.agent.outputs.tool_issues }}
+          BG_STOPPED: ${{ needs.agent.outputs.bg_stopped }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 -I worker/scripts/agent-worker/set_agent_status.py

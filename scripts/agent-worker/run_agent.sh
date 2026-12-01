@@ -6,7 +6,8 @@
 # Usage: run_agent.sh   (from the checkout)
 # Env: RUNNER_TEMP, GITHUB_WORKSPACE, GITHUB_ENV, AUTO_DIR, GH_TOKEN_DIR, IDENTITY_DIR, AZURE_TOKEN_DIR and the other
 # AZURE_* settings for auto's evidence upload, AGENT_GIT_NAME, AGENT_GIT_EMAIL, MAX_TURNS, MAX_BUDGET_USD, and DEST for xc
-# Writes BASE_SHA, RUN_STARTED and rc to GITHUB_ENV, and the lists to evidence for the tool report
+# Writes BASE_SHA, RUN_STARTED and rc to GITHUB_ENV, bg_stopped to GITHUB_OUTPUT, and the lists to evidence for the
+# tool report
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,7 +31,7 @@ rc=0
 env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u SSH_AUTH_SOCK \
   PATH="$GH_TOKEN_DIR/bin:$RUNNER_TEMP/bin:$PATH" PACKAGES="$RUNNER_TEMP/packages" VERIFY_IOS_PACKAGES="$RUNNER_TEMP/packages" \
   XC_DERIVED="$RUNNER_TEMP/derived" XC_LOGS="$RUNNER_TEMP/xc-logs" XC_CHECKOUT="$PWD" XC_WORKTREES="$W" \
-  BASH_DEFAULT_TIMEOUT_MS=2700000 BASH_MAX_TIMEOUT_MS=2700000 \
+  BASH_DEFAULT_TIMEOUT_MS=2700000 BASH_MAX_TIMEOUT_MS=2700000 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=2700000 \
   GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" \
   GIT_TERMINAL_PROMPT=0 \
   claude -p "$(cat "$RUNNER_TEMP/prompt.md")" --plugin-dir "$A" \
@@ -45,3 +46,10 @@ env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u SSH_AUT
 python3 -I "$here/transcript_md.py" "$ev/result.json" "$HOME/.claude/projects" "$ev" || true
 python3 -I "$here/summary_md.py" "$ev/result.json" "$ev" "$rc" || true
 echo "rc=$rc" >> "$GITHUB_ENV"
+# claude -p waits CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS after the agent's last turn for background subagents, then
+# stops them and exits, so the agent may not have finished. The status comment says so. Only the fact goes to the
+# log, never claude.err itself
+if grep -q "Background tasks still running" "$ev/claude.err" 2> /dev/null; then
+  echo "bg_stopped=true" >> "$GITHUB_OUTPUT"
+  echo "::warning::The worker stopped a background subagent the agent was still waiting for"
+fi

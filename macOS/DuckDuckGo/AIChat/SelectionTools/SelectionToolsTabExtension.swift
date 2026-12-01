@@ -29,6 +29,7 @@ import WebKit
 final class SelectionToolsTabExtension {
 
     private(set) var selection: SelectionToolbarSelection?
+    var toolbarHiddenForTab: Bool?
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
     private weak var webView: WKWebView?
     private weak var subfeature: SelectionToolsSubfeature?
@@ -78,6 +79,7 @@ final class SelectionToolsTabExtension {
             selection = selection?.moved(to: rect, devicePixelRatio: devicePixelRatio)
         case .cleared:
             selection = nil
+            toolbarHiddenForTab = nil
         case .menuActionsReported:
             break
         }
@@ -94,6 +96,7 @@ final class SelectionToolsTabExtension {
     }
 
     private func clearSelection() {
+        toolbarHiddenForTab = nil
         guard selection != nil else { return }
         selection = nil
         eventSubject.send(.cleared)
@@ -112,6 +115,9 @@ extension SelectionToolsTabExtension: NavigationResponder {
 protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
     /// The selection the page last reported, where it last was.
     var selection: SelectionToolbarSelection? { get }
+    /// The toolbar the tab hid when another tab took over: whether it was collapsed, to come back as it was. `nil` when
+    /// none was showing.
+    var toolbarHiddenForTab: Bool? { get set }
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
 }
 
@@ -127,12 +133,5 @@ extension SelectionToolsTabExtension: SelectionToolsTabExtensionProtocol, TabExt
 extension TabExtensions {
     var selectionTools: SelectionToolsTabExtensionProtocol? {
         resolve(SelectionToolsTabExtension.self)
-    }
-}
-
-private extension SelectionToolbarSelection {
-    func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
-        SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
-                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
     }
 }

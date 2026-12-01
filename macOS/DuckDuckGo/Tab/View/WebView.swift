@@ -52,6 +52,12 @@ final class WebView: WKWebView {
     weak var zoomLevelDelegate: WebViewZoomLevelDelegate?
 
     let interactionEventsPublisher = PassthroughSubject<WebViewInteractionEvent, Never>()
+    /// Whether the page's context menu is open. `contextMenuDelegate` has only one place, which the tab's context menu
+    /// manager takes.
+    @Published private(set) var isContextMenuOpen = false
+    /// The pinch zoom may have changed: gestures and `setMagnification(_:centeredAt:)` change `magnification` without
+    /// key-value observing.
+    let magnificationChangePublisher = PassthroughSubject<Void, Never>()
     private let featureFlagger: FeatureFlagger
     private let privacyConfig: PrivacyConfiguration
     /// Whether the web view shares its user content controller, and so its user scripts, with other web
@@ -248,11 +254,34 @@ final class WebView: WKWebView {
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
         contextMenuDelegate?.webView(self, willOpenContextMenu: menu, with: event)
+        isContextMenuOpen = true
     }
 
     override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
         super.didCloseMenu(menu, with: event)
         contextMenuDelegate?.webView(self, didCloseContextMenu: menu, with: event)
+        isContextMenuOpen = false
+    }
+
+    // MARK: - Magnification
+
+    override var magnification: CGFloat {
+        didSet { magnificationChangePublisher.send() }
+    }
+
+    override func setMagnification(_ magnification: CGFloat, centeredAt point: CGPoint) {
+        super.setMagnification(magnification, centeredAt: point)
+        magnificationChangePublisher.send()
+    }
+
+    override func magnify(with event: NSEvent) {
+        super.magnify(with: event)
+        magnificationChangePublisher.send()
+    }
+
+    override func smartMagnify(with event: NSEvent) {
+        super.smartMagnify(with: event)
+        magnificationChangePublisher.send()
     }
 
     // MARK: - Events

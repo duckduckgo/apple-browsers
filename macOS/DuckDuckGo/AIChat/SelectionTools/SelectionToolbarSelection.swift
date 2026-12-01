@@ -35,6 +35,12 @@ struct SelectionToolbarSelection: Equatable, Sendable {
     let maxVisibleActions: Int
     let selectionType: SelectionType?
 
+    /// The same selection where the page moved it.
+    func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
+        SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
+                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
+    }
+
     /// Whether `other` would show the same toolbar, wherever it is.
     func offersSame(as other: SelectionToolbarSelection) -> Bool {
         text == other.text

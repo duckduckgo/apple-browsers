@@ -53,6 +53,25 @@ final class BrowserTabViewController: NSViewController {
     /// Created on the first hovered link: most tab view controllers never need a tooltip window.
     private var hoveredLinkTooltip: HoveredLinkTooltipPresenter?
     private var hoveredLinkMouseMonitor: AnyCancellable?
+    /// Runs the selection toolbar's actions. Set by the main view controller, which makes it after this.
+    weak var selectionSkillExecutor: SelectionSkillExecutor?
+    private lazy var selectionToolbar: SelectionToolbarPresenter = {
+        let configs = NSApp.delegateTyped.selectionToolsConfigs
+        return SelectionToolbarPresenter(
+            config: { configs.config(for: $0) },
+            skillActions: NSApp.delegateTyped.selectionSkillActions,
+            perform: { [weak self] request, text, page in
+                self?.selectionSkillExecutor?.perform(request, text: text, websiteURL: page.url, websiteTitle: page.title, source: .selectionToolbar)
+            },
+            hideToolsEverywhere: { [weak self] in
+                self?.aiChatPreferences.showSelectionTools = false
+            },
+            openSettings: {
+                Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .aiChat))
+            },
+            hostWindow: { [weak self] in self?.view.window }
+        )
+    }()
 
     private let activeRemoteMessageModel: ActiveRemoteMessageModel
     private let newTabPageActionsManager: () -> NewTabPageActionsManager
@@ -327,6 +346,7 @@ final class BrowserTabViewController: NSViewController {
     override func viewWillDisappear() {
         super.viewWillDisappear()
         hoveredLinkTooltip?.reset()
+        selectionToolbar.bind(selectionTools: nil, webView: nil, page: { (nil, nil) })
 
         remoteMessageWindowStateCancellable?.cancel()
         remoteMessageWindowStateCancellable = nil
@@ -1134,6 +1154,15 @@ final class BrowserTabViewController: NSViewController {
                                            isWindowAccessible: isWindowAccessible, trailingInset: sidebarWidth)
     }
 
+    /// The toolbar follows the tab whose own web view the window shows: not the New Tab Page's, nor another window's.
+    private func bindSelectionToolbar() {
+        guard let tab = tabViewModel?.tab, let webView, webView === tab.webView else {
+            selectionToolbar.bind(selectionTools: nil, webView: nil, page: { (nil, nil) })
+            return
+        }
+        selectionToolbar.bind(selectionTools: tab.selectionTools, webView: webView, page: { [weak tab] in (tab?.url, tab?.title) })
+    }
+
     func subscribeToHoveredLink(of tabViewModel: TabViewModel?) {
         tabViewModel?.tab.hoveredLinkPublisher.sink { [weak self] in
             self?.updateHoveredLinkTooltip(url: $0)
@@ -1293,6 +1322,7 @@ final class BrowserTabViewController: NSViewController {
         defer {
             adjustFirstResponderAfterAddingContentViewIfNeeded()
             restoreHoveredLinkTooltipIfPointerIsOverPage()
+            bindSelectionToolbar()
         }
 
         if let tabID = tabViewModel?.tab.uuid {

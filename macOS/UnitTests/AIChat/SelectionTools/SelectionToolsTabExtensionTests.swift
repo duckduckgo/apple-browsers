@@ -185,6 +185,22 @@ final class SelectionToolsTabExtensionTests {
         #expect(events.last == .cleared)
     }
 
+    // A toolbar a tab switch hid comes back only for the selection it was showing.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func forgetsTheToolbarATabSwitchHid_WhenTheSelectionGoes(byNavigating: Bool) async throws {
+        try await selectText()
+        tabExtension.toolbarHiddenForTab = true
+
+        if byNavigating {
+            tabExtension.didCommit(Self.navigation(committed: true))
+        } else {
+            try await send("selectionCleared", "{}")
+        }
+
+        #expect(tabExtension.toolbarHiddenForTab == nil)
+    }
+
     // A download, a 204 or a stopped load leaves the page, and the selection on it, where they were.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))

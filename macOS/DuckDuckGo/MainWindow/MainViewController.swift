@@ -324,6 +324,7 @@ final class MainViewController: NSViewController {
             ),
             tld: Application.appDelegate.tld
         )
+        browserTabViewController.selectionSkillExecutor = selectionSkillExecutor
 
         navigationBarViewController = NavigationBarViewController.create(tabCollectionViewModel: tabCollectionViewModel,
                                                                          downloadListCoordinator: downloadListCoordinator,

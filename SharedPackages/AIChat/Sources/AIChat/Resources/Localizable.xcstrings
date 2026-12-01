@@ -973,6 +973,66 @@
         }
       }
     },
+    "aichat.skill.tone.casual" : {
+      "comment" : "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Casual"
+          }
+        }
+      }
+    },
+    "aichat.skill.tone.confident" : {
+      "comment" : "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Confident"
+          }
+        }
+      }
+    },
+    "aichat.skill.tone.direct" : {
+      "comment" : "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Direct"
+          }
+        }
+      }
+    },
+    "aichat.skill.tone.friendly" : {
+      "comment" : "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Friendly"
+          }
+        }
+      }
+    },
+    "aichat.skill.tone.professional" : {
+      "comment" : "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Professional"
+          }
+        }
+      }
+    },
     "duckai.contextual.ask.about.page" : {
       "comment" : "Title for the button that re-attaches the current page's content after the user removed it",
       "extractionState" : "extracted_with_value",

@@ -105,6 +105,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        dockCustomization: DockCustomizerMock(),
                                        reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: MockKeyValueStore()),
                                        installDateProvider: { Date() },
+                                       topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
                                        selectionToolsAvailability: selectionToolsAvailability.eraseToAnyPublisher())
         /// Set it to any value to trigger `didSet` that unblocks updates stream
         updating.userScriptDependenciesProvider = nil

@@ -96,15 +96,15 @@ public struct SelectionSkillParameter: Equatable, Sendable {
     /// English values, since they go into the English prompt, shown with the app's translations.
     public static var tones: SelectionSkillParameter {
         SelectionSkillParameter(kind: .choice, options: [
-            Option(value: "Professional", label: NSLocalizedString("aichat.skill.tone.professional", bundle: Bundle.module, value: "Professional",
+            Option(value: "Professional", label: NSLocalizedString("aichat.skill.tone.professional", bundle: Bundle.aiChat, value: "Professional",
                                                           comment: "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone")),
-            Option(value: "Casual", label: NSLocalizedString("aichat.skill.tone.casual", bundle: Bundle.module, value: "Casual",
+            Option(value: "Casual", label: NSLocalizedString("aichat.skill.tone.casual", bundle: Bundle.aiChat, value: "Casual",
                                                           comment: "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone")),
-            Option(value: "Friendly", label: NSLocalizedString("aichat.skill.tone.friendly", bundle: Bundle.module, value: "Friendly",
+            Option(value: "Friendly", label: NSLocalizedString("aichat.skill.tone.friendly", bundle: Bundle.aiChat, value: "Friendly",
                                                           comment: "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone")),
-            Option(value: "Confident", label: NSLocalizedString("aichat.skill.tone.confident", bundle: Bundle.module, value: "Confident",
+            Option(value: "Confident", label: NSLocalizedString("aichat.skill.tone.confident", bundle: Bundle.aiChat, value: "Confident",
                                                           comment: "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone")),
-            Option(value: "Direct", label: NSLocalizedString("aichat.skill.tone.direct", bundle: Bundle.module, value: "Direct",
+            Option(value: "Direct", label: NSLocalizedString("aichat.skill.tone.direct", bundle: Bundle.aiChat, value: "Direct",
                                                           comment: "A tone of voice the user can pick for the Duck.ai \"Tone\" action, which rewrites selected text in that tone")),
         ])
     }

@@ -89,7 +89,7 @@ struct AIChatAttachmentPillViewTests {
             #expect(pill.fittingSize == NSSize(width: 174, height: 40))
         }
         let label = try #require(subviews(of: long).compactMap { $0 as? NSTextField }.first)
-        let titleFrame = label.alignmentRect(forFrame: label.frame)
+        let titleFrame = long.convert(label.alignmentRect(forFrame: label.bounds), from: label)
         #expect(titleFrame.maxX <= 174 - 12 - 16 - 4 + 0.5, "the title ends before the remove button, at \(titleFrame.maxX)")
         #expect(titleFrame.height < 20, "one line")
         #expect(label.lineBreakMode == .byTruncatingTail)

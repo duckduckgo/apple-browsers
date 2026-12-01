@@ -242,7 +242,8 @@ struct Launching: LaunchingHandling {
 
         reportingService.syncService = syncService
         autofillService.syncService = syncService
-        let searchCountMonitor = SearchCountMonitor(store: SearchCountStore(), featureFlagger: featureFlagger)
+        let searchCountStore = SearchCountStore()
+        let searchCountMonitor = SearchCountMonitor(store: searchCountStore, featureFlagger: featureFlagger)
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
@@ -424,7 +425,9 @@ struct Launching: LaunchingHandling {
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
-                                              translationModels: translationModels
+                                              translationModels: translationModels,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                                                                                   featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
 

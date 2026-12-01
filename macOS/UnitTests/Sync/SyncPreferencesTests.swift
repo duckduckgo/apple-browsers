@@ -470,6 +470,39 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertEqual(fireCall?.pixel.parameters?["is_enabled"], "1")
     }
 
+    @MainActor
+    func testSettingsOpenPixelReportsBoundedLaunchSources() {
+        let cases: [(SyncDeviceButtonTouchpoint?, String)] = [
+            (nil, "other"), (.moreMenu, "other"),
+            (.typedURLDuckCom, "typed_url_duck_com"), (.typedURLDuckAI, "typed_url_duck_ai")
+        ]
+        for (source, expected) in cases {
+            let preferences = SyncPreferences(syncService: ddgSyncing, syncBookmarksAdapter: syncBookmarksAdapter,
+                                              syncCredentialsAdapter: syncCredentialsAdapter, syncCreditCardsAdapter: syncCreditCardsAdapter,
+                                              syncIdentitiesAdapter: syncIdentitiesAdapter, appearancePreferences: appearancePreferences,
+                                              userAuthenticator: MockUserAuthenticator(), syncPausedStateManager: pausedStateManager,
+                                              featureFlagger: featureFlagger, pixelFiring: pixelKitMock, source: source.map { SyncSettingsLaunch(source: $0) })
+            preferences.settingsScreenDidAppear()
+            XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.parameters?["source"], expected)
+            preferences.settingsScreenDidAppear()
+            XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.parameters?["source"], "other")
+        }
+    }
+
+    @MainActor
+    func testTypedLaunchesInAlreadyOpenSettingsAreCountedOncePerSubmission() {
+        syncPreferences.settingsScreenDidAppear()
+        for source in [SyncDeviceButtonTouchpoint.typedURLDuckCom, .typedURLDuckCom, .typedURLDuckAI] {
+            let launch = SyncSettingsLaunch(source: source)
+            syncPreferences.settingsLaunchDidChange(to: launch)
+            syncPreferences.settingsLaunchDidChange(to: launch)
+        }
+        syncPreferences.settingsLaunchDidChange(to: nil)
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls.compactMap { $0.pixel.parameters?["source"] },
+                       ["other", "typed_url_duck_com", "typed_url_duck_com", "typed_url_duck_ai"])
+    }
+
     // MARK: - RegisteredDevice → SyncDevice.Kind
 
     func testWhenMappingRegisteredDeviceThenKindFollowsTypeAndCredential() {

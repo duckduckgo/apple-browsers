@@ -19,9 +19,9 @@
 import Foundation
 
 /// A typed pairing URL destination. Query and fragment data never become part of the destination.
-public enum SyncPairingURL: Equatable, Sendable {
-    case duckCom
-    case duckAI
+public enum SyncPairingURL: String, Equatable, Sendable {
+    case duckCom = "typed_url_duck_com"
+    case duckAI = "typed_url_duck_ai"
 
     public init?(url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),

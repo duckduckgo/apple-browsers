@@ -168,6 +168,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         return parameters
     }
 
+    var settingsLaunchSource: String {
+        guard let source else { return "other" }
+        let knownSources = [SourceConstants.startSyncFlow, SourceConstants.startBackupFlow,
+                            SourceConstants.dataImportSummary, SourceConstants.dataImportSummarySyncPromotion,
+                            SourceConstants.bookmarksPromotion, SourceConstants.passwordsPromotion,
+                            SourceConstants.aiChatPromotion, SourceConstants.bookmarksAnotherDevicePromotion,
+                            SourceConstants.passwordsAnotherDevicePromotion,
+                            SourceConstants.pairingFromDuckCom, SourceConstants.pairingFromDuckAI]
+        return knownSources.contains(source) ? source : "other"
+    }
+
     // For some reason, on iOS 14, the viewDidLoad wasn't getting called so do some setup here
     init(
         syncService: DDGSyncing,
@@ -390,9 +401,10 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        PixelKit.fire(Pixel.Event.settingsSyncOpen, options: .parameters([
+        pixelFiring?.fire(Pixel.Event.settingsSyncOpen, options: .parameters([
             "is_enabled": isSyncEnabled ? "1" : "0",
-            PixelParameters.uiVersion: syncUIVersion
+            PixelParameters.uiVersion: syncUIVersion,
+            PixelParameters.source: hasHandledFirstAppearance ? "other" : settingsLaunchSource
         ]))
 
         startPairingIfNecessary()

@@ -59,6 +59,13 @@ final class SearchCountStore: DailySearchCountsProviding, SearchCountStoring {
         }
 
         let daysSinceLastDay = days(from: stored.lastDay, to: today)
+        guard daysSinceLastDay >= 0 else {
+            let counts = RollingArray<Int>(capacity: Self.numberOfDays)
+            dailySearchCounts(endingOn: today).forEach { counts.append($0) }
+            counts[counts.lastIndex] = (counts.last ?? 0) + 1
+            save(StoredCounts(counts: counts, lastDay: today))
+            return
+        }
         guard daysSinceLastDay > 0 else {
             stored.counts[stored.counts.lastIndex] = (stored.counts.last ?? 0) + 1
             save(stored)

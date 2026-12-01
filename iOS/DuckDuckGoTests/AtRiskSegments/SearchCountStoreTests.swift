@@ -144,16 +144,20 @@ struct SearchCountStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A search with the clock set back still counts", .timeLimit(.minutes(1)))
-    func clockGoingBackwardsStillCounts() {
+    @Test("A search after the clock is set back counts on the corrected day", .timeLimit(.minutes(1)))
+    func clockSetBackCountsOnCorrectedDay() {
         let store = makeStore()
 
-        store.recordSearch(at: easternDate(day: 3))
-        store.recordSearch(at: easternDate(day: 2))
+        store.recordSearch(at: easternDate(day: 1))
+        store.recordSearch(at: easternDate(day: 10))
+        store.recordSearch(at: easternDate(day: 5))
+        store.recordSearch(at: easternDate(day: 6))
 
-        let counts = store.dailySearchCounts(endingOn: easternDate(day: 3))
-        #expect(counts.last == 2)
-        #expect(counts.reduce(0, +) == 2)
+        let counts = store.dailySearchCounts(endingOn: easternDate(day: 6))
+        #expect(counts[29] == 1)
+        #expect(counts[28] == 1)
+        #expect(counts[24] == 1)
+        #expect(counts.reduce(0, +) == 3)
     }
 
     @available(iOS 16, macOS 13, *)

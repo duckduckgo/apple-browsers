@@ -36,7 +36,8 @@ struct SelectionToolbarSelectionTests {
                                       maxVisibleActions: Int = 5,
                                       selectionType: SelectionType? = .text) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
-                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
+                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType,
+                                  pageURL: URL(string: "https://example.com/"))
     }
 
     @available(macOS 13, *)

@@ -82,7 +82,8 @@ final class SelectionToolsSubfeatureTests {
 
         #expect(events == [.toolbarRequested(SelectionToolbarSelection(
             text: "Some text", editable: true, sourceLanguage: "es", actions: [SelectionAction(id: "explain-selection", options: nil)],
-            rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1.5, maxVisibleActions: 4, selectionType: .text
+            rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1.5, maxVisibleActions: 4, selectionType: .text,
+            pageURL: URL(string: "https://example.com/article")
         ), forContextMenu: false)])
     }
 
@@ -150,7 +151,8 @@ final class SelectionToolsSubfeatureTests {
             .menuActionsReported(SelectionMenuActionsReport(text: "Some text", sourceLanguage: "es", actions: actions, selectionType: .code, selectedTextKey: "0123abcd")),
             .toolbarRequested(SelectionToolbarSelection(text: "Some text", editable: false, sourceLanguage: "es", actions: actions,
                                                         rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1,
-                                                        maxVisibleActions: 4, selectionType: .code), forContextMenu: true),
+                                                        maxVisibleActions: 4, selectionType: .code,
+                                                        pageURL: URL(string: "https://example.com/article")), forContextMenu: true),
         ])
     }
 

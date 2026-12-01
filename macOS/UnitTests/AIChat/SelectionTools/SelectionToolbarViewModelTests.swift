@@ -41,6 +41,7 @@ final class SelectionToolbarViewModelTests {
     private lazy var clickGuard = SelectionToolbarClickGuard(now: { [unowned self] in now })
     private var ran: [String] = []
     private var hidden = 0
+    private var settingsOpened = 0
     private var scheduled: [(delay: TimeInterval, action: @MainActor () -> Void)] = []
 
     init() {
@@ -133,15 +134,19 @@ final class SelectionToolbarViewModelTests {
         viewModel.ask()
         viewModel.run(viewModel.visibleActions[0])
         viewModel.hideTools()
+        viewModel.openSettings()
         #expect(ran.isEmpty)
         #expect(hidden == 0)
+        #expect(settingsOpened == 0)
         #expect(!viewModel.isSentShown)
 
         now += SelectionToolbarClickGuard.delay
         viewModel.run(viewModel.visibleActions[0])
         viewModel.hideTools()
+        viewModel.openSettings()
         #expect(ran == ["explain-selection"])
         #expect(hidden == 1)
+        #expect(settingsOpened == 1)
     }
 
     @available(macOS 13, *)
@@ -219,7 +224,7 @@ final class SelectionToolbarViewModelTests {
                                actions: [SelectionAction] = SelectionToolbarViewModelTests.reported) -> SelectionToolbarViewModel {
         let selection = SelectionToolbarSelection(text: "Some text", editable: false, sourceLanguage: nil, actions: actions,
                                                   rect: SelectionRect(left: 0, top: 0, right: 10, bottom: 10), devicePixelRatio: 1,
-                                                  maxVisibleActions: maxVisibleActions, selectionType: .text)
+                                                  maxVisibleActions: maxVisibleActions, selectionType: .text, pageURL: nil)
         return SelectionToolbarViewModel(selection: selection,
                                          askAvailable: askAvailable,
                                          collapsed: collapsed,
@@ -233,7 +238,7 @@ final class SelectionToolbarViewModelTests {
                                              ran.append(parameter.map { "\(action):\($0)" } ?? action)
                                          },
                                          hideTools: { [unowned self] in hidden += 1 },
-                                         openSettings: {})
+                                         openSettings: { [unowned self] in settingsOpened += 1 })
     }
 
     private static func skill(_ name: String, label: String, prompt: String) -> AIChatSkill {

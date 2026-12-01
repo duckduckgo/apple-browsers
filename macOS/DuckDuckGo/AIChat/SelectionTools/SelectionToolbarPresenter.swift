@@ -33,9 +33,6 @@ final class SelectionToolbarPresenter {
         case waitingForMenu
     }
 
-    /// The page's URL and title, for the actions to cite.
-    typealias Page = (url: URL?, title: String?)
-
     /// The smart-magnify animation outlasts the event that starts it.
     static let magnificationSettleDelay: TimeInterval = 0.5
 
@@ -51,16 +48,16 @@ final class SelectionToolbarPresenter {
     }
     private let config: (URL?) -> SelectionToolsConfig
     private let skillActions: SelectionSkillActions
-    private let perform: (SelectionSkillRequest, _ text: String, Page) -> Void
+    private let perform: (SelectionSkillRequest, _ text: String, _ pageURL: URL?, _ pageTitle: String?) -> Void
     private let hideToolsEverywhere: () -> Void
     private let openSettings: () -> Void
     private let hostWindow: () -> NSWindow?
     private let schedule: SelectionToolbarViewModel.Schedule
     private let clickGuard: SelectionToolbarClickGuard
 
-    private var selectionTools: SelectionToolsTabExtensionProtocol?
+    private weak var selectionTools: SelectionToolsTabExtensionProtocol?
     private weak var webView: WebView?
-    private var page: () -> Page = { (nil, nil) }
+    private var pageTitle: () -> String? = { nil }
     private var tabCancellables = Set<AnyCancellable>()
     private var magnificationRecheck: AnyCancellable?
 
@@ -74,14 +71,14 @@ final class SelectionToolbarPresenter {
     private var isContextMenuOpen = false
 
     /// - Parameters:
-    ///   - perform: Runs a request on the selected text, from the bound tab's page.
+    ///   - perform: Runs a request on the selected text, from the page that reported it.
     ///   - hideToolsEverywhere: Turns the toolbar setting off.
     ///   - hostWindow: The window the presenter shows the toolbar in. A pinned tab's web view can move to another
-    ///     window, which shows its own toolbar for it.
+    ///     window, where the toolbar doesn't follow it.
     init(makeHost: @escaping @MainActor () -> SelectionToolbarHosting = { SelectionToolbarPanelHost() },
          config: @escaping (URL?) -> SelectionToolsConfig,
          skillActions: SelectionSkillActions,
-         perform: @escaping (SelectionSkillRequest, _ text: String, Page) -> Void,
+         perform: @escaping (SelectionSkillRequest, _ text: String, _ pageURL: URL?, _ pageTitle: String?) -> Void,
          hideToolsEverywhere: @escaping () -> Void,
          openSettings: @escaping () -> Void,
          hostWindow: @escaping () -> NSWindow?,
@@ -100,14 +97,14 @@ final class SelectionToolbarPresenter {
 
     /// Follows the tab whose web view the window shows, or none. The tab that loses it keeps its toolbar's state, so
     /// the toolbar comes back as it was when the tab does.
-    func bind(selectionTools: SelectionToolsTabExtensionProtocol?, webView: WebView?, page: @escaping () -> Page) {
+    func bind(selectionTools: SelectionToolsTabExtensionProtocol?, webView: WebView?, pageTitle: @escaping () -> String?) {
         guard selectionTools !== self.selectionTools || webView !== self.webView else { return }
         hideForTab()
         tabCancellables.removeAll()
         magnificationRecheck = nil
         self.selectionTools = selectionTools
         self.webView = webView
-        self.page = page
+        self.pageTitle = pageTitle
         isContextMenuOpen = false
         guard let selectionTools, let webView else { return }
 
@@ -148,13 +145,13 @@ final class SelectionToolbarPresenter {
     }
 
     private func show(_ reported: SelectionToolbarSelection, forContextMenu: Bool) {
-        let config = config(page().url)
+        let config = config(reported.pageURL)
         guard config.availability == .toolbar else {
             clear()
             return
         }
 
-        // The selection a context menu opened on waits for the menu to close, toolbar or not before it.
+        // The context menu offers the same actions, so the toolbar waits for it to close.
         if forContextMenu || isContextMenuOpen {
             hideForMenu(reported)
             return
@@ -165,7 +162,7 @@ final class SelectionToolbarPresenter {
         switch phase {
         case .waitingForMenu: afterMenu = selection?.text == reported.text
         case .shown:
-            // The same selection reported again (a Shift key-up, say) keeps the toolbar as it is.
+            // A Shift key-up, say, reports the same selection again.
             if let shown = selection, shown.offersSame(as: reported) {
                 selection = reported
                 resetPlacement()
@@ -200,7 +197,7 @@ final class SelectionToolbarPresenter {
     private func contextMenuDidClose() {
         isContextMenuOpen = false
         guard case .waitingForMenu = phase, let selection else { return }
-        let config = config(page().url)
+        let config = config(selection.pageURL)
         guard config.availability == .toolbar else {
             clear()
             return
@@ -217,7 +214,7 @@ final class SelectionToolbarPresenter {
     // MARK: - Showing
 
     private func present(_ reported: SelectionToolbarSelection, collapsed: Bool) {
-        let config = config(page().url)
+        let config = config(reported.pageURL)
         guard config.availability == .toolbar else {
             clear()
             return
@@ -313,7 +310,7 @@ final class SelectionToolbarPresenter {
         guard let request = skillActions.request(for: actionID, parameter: parameter, text: reported.text, sourceLanguage: reported.sourceLanguage) else {
             return
         }
-        perform(request, reported.text, page())
+        perform(request, reported.text, reported.pageURL, pageTitle())
     }
 
     /// The AI Settings toggle itself, so the tools stay off everywhere until turned back on there.

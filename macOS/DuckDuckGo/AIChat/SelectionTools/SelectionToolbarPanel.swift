@@ -49,11 +49,10 @@ final class SelectionToolbarPanel: NSPanel {
             setFrame(frame, display: true)
             invalidateShadow()
         }
+        // A panel already attached comes and goes with its parent, as when the app is hidden.
         if self.parent !== parent {
             self.parent?.removeChildWindow(self)
             parent.addChildWindow(self, ordered: .above)
-        } else if !isVisible {
-            orderFront(nil)
         }
     }
 

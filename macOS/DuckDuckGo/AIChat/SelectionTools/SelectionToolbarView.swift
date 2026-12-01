@@ -149,7 +149,6 @@ struct SelectionToolbarView: View {
                                           }
                                       }) {
             HStack(spacing: 6) {
-                // An action with choices shows a chevron instead of its icon while they're open.
                 glyph(isActive && !item.choices.isEmpty ? DesignSystemImages.Glyphs.Size16.chevronDownMedium
                                                         : SelectionSkillIcons.image(named: item.iconName))
                 label(item.title)
@@ -284,14 +283,11 @@ final class SelectionToolbarPanelHost: SelectionToolbarHosting {
     }
 
     func place(at topLeft: CGPoint?, in webView: NSView) {
-        guard let topLeft, let window = webView.window else {
+        guard let topLeft, let window = webView.window,
+              let frame = Self.screenFrame(topLeft: topLeft, size: toolbarSize, in: webView) else {
             hide()
             return
         }
-        let size = toolbarSize
-        let inWebView = NSPoint(x: topLeft.x, y: webView.isFlipped ? topLeft.y : webView.bounds.height - topLeft.y)
-        let onScreen = window.convertPoint(toScreen: webView.convert(inWebView, to: nil))
-        let frame = NSRect(x: onScreen.x, y: onScreen.y - size.height, width: size.width, height: size.height)
         // An open menu is placed once against its button, so it would be left behind.
         if panel.frame.origin != frame.origin {
             menus.closeAll()
@@ -302,6 +298,14 @@ final class SelectionToolbarPanelHost: SelectionToolbarHosting {
     func hide() {
         menus.closeAll()
         panel.hide()
+    }
+
+    /// A toolbar of `size` with its top-left at `topLeft`, in points from `view`'s top-left, on screen (y up).
+    static func screenFrame(topLeft: CGPoint, size: CGSize, in view: NSView) -> NSRect? {
+        guard let window = view.window else { return nil }
+        let inView = NSPoint(x: topLeft.x, y: view.isFlipped ? topLeft.y : view.bounds.height - topLeft.y)
+        let onScreen = window.convertPoint(toScreen: view.convert(inView, to: nil))
+        return NSRect(x: onScreen.x, y: onScreen.y - size.height, width: size.width, height: size.height)
     }
 
     deinit {

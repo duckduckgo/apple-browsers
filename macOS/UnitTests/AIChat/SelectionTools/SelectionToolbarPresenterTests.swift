@@ -241,21 +241,23 @@ final class SelectionToolbarPresenterTests {
     // MARK: - Tabs
 
     @available(macOS 13, *)
-    @Test(.timeLimit(.minutes(1)))
-    func hidesOnTabSwitch_AndComesBackAsItWas() throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func hidesOnTabSwitch_AndComesBackAsItWas(collapsed: Bool) throws {
         bind()
         report(selection(text: "Kept"))
-        try #require(host.shown.last).run(try #require(host.shown.last?.visibleActions.first))
-        #expect(try #require(host.shown.last).isCollapsed)
+        if collapsed {
+            try #require(host.shown.last).run(try #require(host.shown.last?.visibleActions.first))
+        }
+        #expect(try #require(host.shown.last).isCollapsed == collapsed)
         tab.selection = selection(text: "Kept")
 
-        presenter.bind(selectionTools: otherTab, webView: webView, page: { (Self.page, "Other") })
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
         #expect(host.isHidden)
 
         bind()
         let model = try #require(host.shown.last)
         #expect(model.text == "Kept")
-        #expect(model.isCollapsed)
+        #expect(model.isCollapsed == collapsed)
         #expect(!host.isHidden)
     }
 
@@ -263,11 +265,11 @@ final class SelectionToolbarPresenterTests {
     @Test(.timeLimit(.minutes(1)))
     func staysHidden_ForATabThatHadNoToolbar() {
         bind()
-        presenter.bind(selectionTools: otherTab, webView: webView, page: { (Self.page, "Other") })
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
         otherTab.selection = selection()
 
         bind()
-        presenter.bind(selectionTools: otherTab, webView: webView, page: { (Self.page, "Other") })
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
 
         #expect(host.shown.isEmpty)
     }
@@ -276,7 +278,7 @@ final class SelectionToolbarPresenterTests {
     @Test(.timeLimit(.minutes(1)))
     func ignoresATabsReports_AfterAnotherTabTakesOver() {
         bind()
-        presenter.bind(selectionTools: otherTab, webView: webView, page: { (Self.page, "Other") })
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
 
         report(selection())
 
@@ -301,6 +303,19 @@ final class SelectionToolbarPresenterTests {
         #expect(performed.first?.title == "Example")
         #expect(model.isCollapsed)
         #expect(model.isSentShown)
+    }
+
+    // The tab's URL moves on as soon as a navigation starts, before the selection goes with the page.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func citesThePageThatReportedTheSelection() throws {
+        bind()
+        let reportingPage = URL(string: "https://reporting.example/page")!
+        report(selection(page: reportingPage))
+
+        try #require(host.shown.last).ask()
+
+        #expect(performed.map { $0.url } == [reportingPage])
     }
 
     @available(macOS 13, *)
@@ -360,7 +375,7 @@ final class SelectionToolbarPresenterTests {
         return SelectionToolbarPresenter(makeHost: { [host] in host },
                                          config: { [unowned self] _ in config },
                                          skillActions: skillActions,
-                                         perform: { [unowned self] request, text, page in performed.append((request, text, page.url, page.title)) },
+                                         perform: { [unowned self] request, text, url, title in performed.append((request, text, url, title)) },
                                          hideToolsEverywhere: { [unowned self] in hiddenEverywhere += 1 },
                                          openSettings: { [unowned self] in settingsOpened += 1 },
                                          hostWindow: { [window] in window },
@@ -369,7 +384,7 @@ final class SelectionToolbarPresenterTests {
     }
 
     private func bind() {
-        presenter.bind(selectionTools: tab, webView: webView, page: { (Self.page, "Example") })
+        presenter.bind(selectionTools: tab, webView: webView, pageTitle: { "Example" })
     }
 
     private func report(_ selection: SelectionToolbarSelection, forContextMenu: Bool = false, advancingPastClickGuard: Bool = true) {
@@ -392,10 +407,11 @@ final class SelectionToolbarPresenterTests {
     /// A selection at `top` CSS pixels on a 2x display without zoom, so CSS pixels are points.
     private func selection(text: String = "Some text",
                            top: Double = 300,
-                           actions: [SelectionAction] = [SelectionAction(id: "explain-selection", options: nil)]) -> SelectionToolbarSelection {
+                           actions: [SelectionAction] = [SelectionAction(id: "explain-selection", options: nil)],
+                           page: URL = SelectionToolbarPresenterTests.page) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: actions,
                                   rect: SelectionRect(left: 100, top: top, right: 200, bottom: top + 20),
-                                  devicePixelRatio: window.backingScaleFactor, maxVisibleActions: 5, selectionType: .text)
+                                  devicePixelRatio: window.backingScaleFactor, maxVisibleActions: 5, selectionType: .text, pageURL: page)
     }
 }
 
@@ -433,5 +449,30 @@ private final class SelectionToolsTabExtensionMock: SelectionToolsTabExtensionPr
 
     func send(_ event: SelectionToolsEvent) {
         subject.send(event)
+    }
+}
+
+/// The panel host's conversion to screen coordinates, in a window it never orders front.
+@MainActor
+@Suite("Selection toolbar screen frame")
+struct SelectionToolbarScreenFrameTests {
+
+    private final class FlippedView: NSView {
+        override var isFlipped: Bool { true }
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func placesTheToolbarFromTheViewsTopLeft(flipped: Bool) throws {
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: 800, height: 600), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let view = flipped ? FlippedView(frame: NSRect(x: 0, y: 0, width: 800, height: 600)) : NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        window.contentView?.addSubview(view)
+
+        let frame = try #require(SelectionToolbarPanelHost.screenFrame(topLeft: CGPoint(x: 10, y: 20), size: CGSize(width: 200, height: 36), in: view))
+
+        // y up: the window's top is at 800, the toolbar's top 20 below it.
+        #expect(frame == NSRect(x: 110, y: 800 - 20 - 36, width: 200, height: 36))
+        withExtendedLifetime(window) {}
     }
 }

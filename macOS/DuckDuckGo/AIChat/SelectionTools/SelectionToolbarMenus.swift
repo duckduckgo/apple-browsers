@@ -117,7 +117,7 @@ final class SelectionToolbarMenus: ObservableObject {
     }
 
     func hideSubmenu() {
-        submenu?.hide()
+        release(submenu)
         submenu = nil
         submenuRow = nil
     }
@@ -136,11 +136,18 @@ final class SelectionToolbarMenus: ObservableObject {
     func closeAll() {
         closeTimer = nil
         hideSubmenu()
-        menu?.hide()
+        release(menu)
         menu = nil
         if activeButton != nil {
             activeButton = nil
         }
+    }
+
+    /// A row's click can close its own menu, so the panel goes once that click is done.
+    private func release(_ panel: SelectionToolbarPanel?) {
+        guard let panel else { return }
+        panel.hide()
+        DispatchQueue.main.async { withExtendedLifetime(panel) {} }
     }
 
     private func present(_ entries: [SelectionToolbarMenuEntry],

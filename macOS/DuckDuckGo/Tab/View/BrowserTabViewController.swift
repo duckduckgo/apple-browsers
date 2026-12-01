@@ -60,8 +60,8 @@ final class BrowserTabViewController: NSViewController {
         return SelectionToolbarPresenter(
             config: { configs.config(for: $0) },
             skillActions: NSApp.delegateTyped.selectionSkillActions,
-            perform: { [weak self] request, text, page in
-                self?.selectionSkillExecutor?.perform(request, text: text, websiteURL: page.url, websiteTitle: page.title, source: .selectionToolbar)
+            perform: { [weak self] request, text, pageURL, pageTitle in
+                self?.selectionSkillExecutor?.perform(request, text: text, websiteURL: pageURL, websiteTitle: pageTitle, source: .selectionToolbar)
             },
             hideToolsEverywhere: { [weak self] in
                 self?.aiChatPreferences.showSelectionTools = false
@@ -346,7 +346,7 @@ final class BrowserTabViewController: NSViewController {
     override func viewWillDisappear() {
         super.viewWillDisappear()
         hoveredLinkTooltip?.reset()
-        selectionToolbar.bind(selectionTools: nil, webView: nil, page: { (nil, nil) })
+        selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
 
         remoteMessageWindowStateCancellable?.cancel()
         remoteMessageWindowStateCancellable = nil
@@ -1157,10 +1157,10 @@ final class BrowserTabViewController: NSViewController {
     /// The toolbar follows the tab whose own web view the window shows: not the New Tab Page's, nor another window's.
     private func bindSelectionToolbar() {
         guard let tab = tabViewModel?.tab, let webView, webView === tab.webView else {
-            selectionToolbar.bind(selectionTools: nil, webView: nil, page: { (nil, nil) })
+            selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
             return
         }
-        selectionToolbar.bind(selectionTools: tab.selectionTools, webView: webView, page: { [weak tab] in (tab?.url, tab?.title) })
+        selectionToolbar.bind(selectionTools: tab.selectionTools, webView: webView, pageTitle: { [weak tab] in tab?.title })
     }
 
     func subscribeToHoveredLink(of tabViewModel: TabViewModel?) {

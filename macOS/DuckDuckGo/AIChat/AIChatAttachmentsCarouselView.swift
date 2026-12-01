@@ -77,6 +77,7 @@ final class AIChatAttachmentsCarouselView: NSView {
             let current = attachments
             attachments = []
             setAttachments(current)
+            lastAddedAttachmentId = nil // same attachments, only redrawn
         }
     }
 
@@ -330,9 +331,6 @@ final class AIChatAttachmentsCarouselView: NSView {
     }
 
     private func makeView(for entry: AIChatPanelAttachment) -> NSView {
-        if usesPills, let pill = makePill(for: entry) {
-            return pill
-        }
         switch entry {
         case .image(let imageAttachment):
             let view = AIChatImageAttachmentThumbnailView(attachment: imageAttachment)
@@ -341,48 +339,39 @@ final class AIChatAttachmentsCarouselView: NSView {
             }
             return view
         case .tab(let tabAttachment):
-            let view = AIChatTabAttachmentCardView(attachment: tabAttachment)
-            view.onRemove = { [weak self] id in
-                self?.onTabAttachmentRemoveRequested?(id)
+            let remove: () -> Void = { [weak self] in self?.onTabAttachmentRemoveRequested?(tabAttachment.id) }
+            if usesPills {
+                let pill = AIChatAttachmentPillView(tab: tabAttachment)
+                pill.onRemove = remove
+                return pill
             }
+            let view = AIChatTabAttachmentCardView(attachment: tabAttachment)
+            view.onRemove = { _ in remove() }
             return view
         case .file(let fileAttachment):
-            let view = AIChatFileAttachmentCardView(attachment: fileAttachment)
-            view.onRemove = { [weak self] id in
-                self?.onFileAttachmentRemoveRequested?(id)
+            let remove: () -> Void = { [weak self] in self?.onFileAttachmentRemoveRequested?(fileAttachment.id) }
+            if usesPills {
+                let pill = AIChatAttachmentPillView(file: fileAttachment)
+                pill.onRemove = remove
+                return pill
             }
+            let view = AIChatFileAttachmentCardView(attachment: fileAttachment)
+            view.onRemove = { _ in remove() }
             return view
         case .pastedText(let pastedText):
+            let remove: () -> Void = { [weak self] in self?.onPastedTextRemoveRequested?(pastedText.id) }
+            let edit: () -> Void = { [weak self] in self?.onPastedTextEditRequested?(pastedText.id) }
+            if usesPills {
+                let pill = AIChatAttachmentPillView(pastedText: pastedText)
+                pill.onRemove = remove
+                pill.onEdit = edit
+                return pill
+            }
             let view = AIChatFileAttachmentCardView(pastedText: pastedText)
             view.showsCharacterCount = isPastedTextOverLimit
-            view.onRemove = { [weak self] id in
-                self?.onPastedTextRemoveRequested?(id)
-            }
-            view.onEdit = { [weak self] id in
-                self?.onPastedTextEditRequested?(id)
-            }
+            view.onRemove = { _ in remove() }
+            view.onEdit = { _ in edit() }
             return view
-        }
-    }
-
-    /// `nil` for images, which keep their thumbnail.
-    private func makePill(for entry: AIChatPanelAttachment) -> AIChatAttachmentPillView? {
-        switch entry {
-        case .image:
-            return nil
-        case .tab(let tab):
-            let pill = AIChatAttachmentPillView(tab: tab)
-            pill.onRemove = { [weak self] in self?.onTabAttachmentRemoveRequested?(tab.id) }
-            return pill
-        case .file(let file):
-            let pill = AIChatAttachmentPillView(file: file)
-            pill.onRemove = { [weak self] in self?.onFileAttachmentRemoveRequested?(file.id) }
-            return pill
-        case .pastedText(let pastedText):
-            let pill = AIChatAttachmentPillView(pastedText: pastedText)
-            pill.onRemove = { [weak self] in self?.onPastedTextRemoveRequested?(pastedText.id) }
-            pill.onEdit = { [weak self] in self?.onPastedTextEditRequested?(pastedText.id) }
-            return pill
         }
     }
 }

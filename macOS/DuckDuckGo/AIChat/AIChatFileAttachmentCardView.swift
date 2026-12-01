@@ -144,15 +144,12 @@ final class AIChatFileAttachmentCardView: NSView {
                   characterCount: nil)
     }
 
-    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
-    private static let spokenTitleLimit = 100
-
     convenience init(pastedText: AIChatPastedText) {
         self.init(attachmentId: pastedText.id,
                   thumbnailView: AIChatPastedTextThumbnailView(),
                   title: UserText.aiChatPastedTextAttachmentTitle,
                   toolTip: UserText.aiChatPastedTextAttachmentTooltip,
-                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit))),
+                  accessibilityLabel: pastedText.spokenAccessibilityLabel,
                   characterCount: pastedText.length)
         removeButton.toolTip = UserText.aiChatRemovePastedTextButton
         removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
@@ -161,7 +158,7 @@ final class AIChatFileAttachmentCardView: NSView {
     /// An edited paste keeps its card, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
         characterCount = pastedText.length
-        baseAccessibilityLabel = String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit)))
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
         characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
         setAccessibilityLabel(showsCharacterCount
                               ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(pastedText.length))"

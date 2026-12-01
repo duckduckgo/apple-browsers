@@ -38,9 +38,6 @@ final class AIChatAttachmentPillView: NSView {
 
     static let totalHeight: CGFloat = Constants.height
 
-    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
-    private static let spokenTitleLimit = 100
-
     var onRemove: (() -> Void)?
 
     /// Set on pasted-text pills only: a click on the pill, or its VoiceOver press, opens the editor.
@@ -88,7 +85,8 @@ final class AIChatAttachmentPillView: NSView {
 
     convenience init(file: AIChatFileAttachment) {
         self.init()
-        iconView.image = DesignSystemImages.Color.Size16.document
+        // No 16-point PDF icon in the design system; the 24-point one is a vector and scales down cleanly.
+        iconView.image = file.mimeType.lowercased().contains("pdf") ? DesignSystemImages.Color.Size24.filePDF : DesignSystemImages.Color.Size16.document
         titleLabel.stringValue = file.fileName
         toolTip = file.fileName
         setAccessibilityLabel(String(format: UserText.aiChatFileAttachmentAccessibilityFormat, file.fileName))
@@ -156,8 +154,7 @@ final class AIChatAttachmentPillView: NSView {
 
     /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
-        setAccessibilityLabel(String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat,
-                                     String(pastedText.title.prefix(Self.spokenTitleLimit))))
+        setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
     }
 
     @objc private func removeButtonClicked() {
@@ -229,5 +226,13 @@ final class AIChatAttachmentPillView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         updateAppearance()
+    }
+}
+
+extension AIChatPastedText {
+
+    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
+    var spokenAccessibilityLabel: String {
+        String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(title.prefix(100)))
     }
 }

@@ -1,0 +1,121 @@
+{
+    "aichat_selection-tools_shown_macos": {
+        "description": "Fired when the browser shows its Duck.ai selection toolbar for a new selection of page text that the page script reported: once per selection, not again when the same selection is reported again, when the collapsed chip expands on hover, or when the toolbar comes back after a right-click menu closes or its tab is selected again. At most once a second in each tab, since the page script shares the page's world and a page could report selections in a loop. Gated by the aiChat selectionTools flag, the Duck.ai setting and 'Show text selection tools' in Settings > AI Features. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["impression"],
+        "suffixes": [
+            {
+                "type": "string",
+                "description": "Pixel schedule type. 'daily' is not sampled and dedupes on the pixel name alone, so it carries the day's first counted showing. 'sample1' is sampled: PixelKit sends it for 1 in 100 counted showings, chosen at random, so multiply its counts by 100.",
+                "enum": ["daily", "sample1"]
+            }
+        ],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "aiChatSelectionToolsState",
+            "aiChatSelectionToolsSelectionType",
+            "aiChatSelectionToolsEditable"
+        ]
+    },
+    "aichat_selection-tools_action_macos": {
+        "description": "Fired when the user runs a Duck.ai selection action from the selection toolbar or from the Duck.ai submenu of the web view's right-click menu, once the browser has accepted it (an action whose setting is off, or a choice the browser didn't offer, fires nothing). Summarize, Translate and Ask also fire their own m_mac_aichat_summarize_text, m_mac_aichat_translate_text and m_mac_aichat_attach_selection pixels. state is sent for toolbar actions only: how the toolbar looked when the user reached the action, 'collapsed' if they came through the Duck.ai chip, which expands on hover and which the toolbar shrinks back to after each action. selection_type and editable come from the page's report, so a right-click menu action the page sent no report for, such as one in a frame or on a page the selection tools don't run on, has neither. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "surface",
+                "type": "string",
+                "description": "Where the action was picked: the selection toolbar, or the right-click menu's Duck.ai submenu.",
+                "enum": ["toolbar", "context-menu"]
+            },
+            {
+                "key": "placement",
+                "type": "string",
+                "description": "Where the action sat: 'toolbar' for a toolbar button (or a choice under one), 'overflow' for the toolbar's More menu, 'submenu' for the right-click menu's Duck.ai submenu, which holds every action there.",
+                "enum": ["toolbar", "overflow", "submenu"]
+            },
+            {
+                "key": "action",
+                "type": "string",
+                "description": "The action: 'ask' attaches the selection to Duck.ai, the others are the bundled selection skills by name. macOS runs no skills of the user's own, so 'custom' only guards against a name other than these.",
+                "enum": [
+                    "ask",
+                    "add-comments-selection",
+                    "answer-selection",
+                    "change-tone-selection",
+                    "define-selection",
+                    "explain-code-selection",
+                    "explain-selection",
+                    "find-bugs-selection",
+                    "fix-grammar-selection",
+                    "key-points-selection",
+                    "reword-selection",
+                    "shorten-selection",
+                    "summarize-selection",
+                    "translate-selection",
+                    "custom"
+                ]
+            },
+            "aiChatSelectionToolsState",
+            "aiChatSelectionToolsSelectionType",
+            "aiChatSelectionToolsEditable",
+            {
+                "key": "target_language",
+                "type": "string",
+                "description": "translate-selection only: 'user-language' for a translation into the user's language, the first choice offered, 'other' for any of the other choices (en, es, fr, de, it, pt, ja, zh and ko). Not the language itself, so speakers of less common languages aren't put in small groups.",
+                "enum": ["user-language", "other"]
+            }
+        ]
+    },
+    "aichat_selection-tools_context-menu_opened_macos": {
+        "description": "Fired when the user opens the web view's right-click menu on selected text and it offers the Duck.ai submenu of selection actions, once per menu even when the page's report of the fitting actions arrives after the menu opened. Not fired with the aiChat selectionTools flag off, where the menu keeps its separate Summarize, Ask and Translate items, nor with Duck.ai turned off, on Duck.ai itself or in the Duck.ai sidebar. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "aichat_selection-tools_overflow_item_macos": {
+        "description": "Fired when the user picks one of the selection toolbar's own items in its More menu: 'Hide selection tools' (which turns off 'Show text selection tools' everywhere, so it also fires aichat_selection-tools_setting_changed_macos with setting=show and enabled=false) or 'Open AI Settings'. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "item",
+                "type": "string",
+                "description": "The item picked: 'hide' for Hide selection tools, 'settings' for Open AI Settings.",
+                "enum": ["hide", "settings"]
+            }
+        ]
+    },
+    "aichat_selection-tools_setting_changed_macos": {
+        "description": "Fired every time the user turns a selection tools toggle on or off in Settings > AI Features. Also fired with setting=show and enabled=false when the user picks 'Hide selection tools' in the toolbar's More menu, which turns 'Show text selection tools' off too; aichat_selection-tools_overflow_item_macos with item=hide tells those apart. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "setting",
+                "type": "string",
+                "description": "The toggle: 'show' for Show text selection tools, 'expanded' for Show text selection tools expanded, which opens the toolbar with all its actions rather than as the collapsed Duck.ai chip.",
+                "enum": ["show", "expanded"]
+            },
+            {
+                "key": "enabled",
+                "type": "boolean",
+                "description": "Whether the toggle was turned on."
+            }
+        ]
+    }
+}

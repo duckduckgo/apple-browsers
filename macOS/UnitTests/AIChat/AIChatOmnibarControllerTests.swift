@@ -1164,6 +1164,23 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(controller.currentText, "summarize this")
     }
 
+    func testWhenPastedTextIsEdited_ThenItsContentIsReplacedInPlaceAndTheFooterMeasuresThePrompt() throws {
+        enablePasteText()
+        controller.updateText(String(repeating: "t", count: 12_000))
+        XCTAssertTrue(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
+        XCTAssertTrue(controller.attachPastedTextIfLong(String(repeating: "b", count: 4_000)))
+        let first = try XCTUnwrap(controller.activePastedTexts.first)
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: first.id))
+
+        viewModel.text = String(repeating: "c", count: 4_500)
+        XCTAssertEqual(viewModel.excess, 4_500)
+        XCTAssertEqual(controller.activePastedTexts.map(\.content), [first.content, String(repeating: "b", count: 4_000)], "editing alone keeps the paste")
+
+        viewModel.save()
+        XCTAssertEqual(controller.activePastedTexts.map(\.content), [String(repeating: "c", count: 4_500), String(repeating: "b", count: 4_000)])
+        XCTAssertEqual(controller.activePastedTexts.first?.id, first.id, "the chip keeps its place")
+    }
+
     func testWhenPasteIsBelowThreshold_ThenItIsLeftForInlinePaste() {
         enablePasteText()
 

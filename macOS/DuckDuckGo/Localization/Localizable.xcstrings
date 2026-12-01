@@ -7099,6 +7099,42 @@
         }
       }
     },
+    "aichat.pasted-text-editor.over-limit" : {
+      "comment" : "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ over the limit"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.save" : {
+      "comment" : "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save Changes"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.subtitle" : {
+      "comment" : "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Formatting may be inconsistent from source."
+          }
+        }
+      }
+    },
     "aichat.character-count" : {
       "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
       "extractionState" : "extracted_with_value",

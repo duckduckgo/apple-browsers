@@ -107,8 +107,8 @@ final class AIChatFileAttachmentCardView: NSView {
     }()
 
     /// A pasted text's own length; `nil` for files, which never show a count.
-    private let characterCount: Int?
-    private let baseAccessibilityLabel: String
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String
 
     /// Shows a pasted text's own length while the prompt is over its limit.
     var showsCharacterCount = false {
@@ -156,6 +156,16 @@ final class AIChatFileAttachmentCardView: NSView {
                   characterCount: pastedText.length)
         removeButton.toolTip = UserText.aiChatRemovePastedTextButton
         removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
+    }
+
+    /// An edited paste keeps its card, and so its place among the siblings VoiceOver walks.
+    func update(with pastedText: AIChatPastedText) {
+        characterCount = pastedText.length
+        baseAccessibilityLabel = String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit)))
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(pastedText.length))"
+                              : baseAccessibilityLabel)
     }
 
     private init(attachmentId: UUID, thumbnailView: AIChatAttachmentThumbnailTileView, title: String, toolTip: String, accessibilityLabel: String,
@@ -226,6 +236,22 @@ final class AIChatFileAttachmentCardView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    /// Set on pasted-text cards only: a click on the card, or its VoiceOver press, opens the editor.
+    var onEdit: ((UUID) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onEdit else { return super.mouseDown(with: event) }
+        // In a draggable prompt bar a press may be a window drag, so open the editor only on a click.
+        guard let window, window.isMovableByWindowBackground else { return onEdit(attachmentId) }
+        window.dragOrClick { onEdit(attachmentId) }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onEdit else { return false }
+        onEdit(attachmentId)
+        return true
     }
 
     @objc private func removeButtonClicked() {

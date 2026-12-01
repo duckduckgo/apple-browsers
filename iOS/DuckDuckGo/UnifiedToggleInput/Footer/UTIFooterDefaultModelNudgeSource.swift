@@ -30,11 +30,14 @@ struct UTIDefaultModelNudgeContext: Equatable {
     let selectedModelId: String?
     /// No prompt sent in this chat yet. The nudge is about new chats, so it only shows before the first one.
     let isNewChat: Bool
+    /// A Duck.ai page is bound to the input and can open its settings. The contextual sheet binds its
+    /// page only once the first prompt is sent, so until then it has nowhere to open them.
+    let hasLivePage: Bool
 
     /// Settings open inside the Duck.ai page, which the address bar has none of. A user who already
     /// set a default has nothing to learn from the nudge, and Fire mode keeps no history to nudge from.
     var isEligible: Bool {
-        guard isFeatureOn, !isFireMode, surface != .addressBar, let newChatDefault else { return false }
+        guard isFeatureOn, !isFireMode, surface != .addressBar, hasLivePage, let newChatDefault else { return false }
         return newChatDefault.origin != .user && newChatDefault.origin != .userDefaultUnavailable
     }
 

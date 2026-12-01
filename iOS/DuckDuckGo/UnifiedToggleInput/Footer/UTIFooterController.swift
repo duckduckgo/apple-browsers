@@ -278,8 +278,9 @@ final class UTIFooterController {
     }
 
 
+    /// Re-checks the nudge, so a tap that lands after the page went away neither retires it nor opens anything.
     func openDefaultModelSettings() {
-        guard visibleIDs.contains(.defaultModelNudge) else { return }
+        guard visibleIDs.contains(.defaultModelNudge), defaultModelNudge?.isPresented == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         defaultModelNudge?.retire()

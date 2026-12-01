@@ -825,6 +825,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Last: until here the session state still mixes the outgoing chat with this page.
         boundUserScriptTabUID = currentTabUID
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     func unbind() {
@@ -836,6 +837,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isAIChatPromoVisible = nil
         resetSessionState()
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     /// Subscribes to bridge-side chat-update events so the UTI's model/tools reflect any
@@ -1565,9 +1567,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
         }
         footerController?.onOpenDefaultModelSettings = { [weak self] in
-            guard let self else { return }
+            guard let self, let boundUserScript else { return }
             pixelReporter.reportDefaultModelNudgeSettingsTapped()
-            boundUserScript?.submitOpenSettingsAction(params: .defaultModelPicker)
+            boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
         }
         footerController?.presenter = viewController
         // The "type @" tip hides the new chat hints while it shows.
@@ -1600,7 +1602,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                                surface: pixelSurface,
                                                newChatDefault: modelStore.newChatDefaultSelection,
                                                selectedModelId: persistedModelId,
-                                               isNewChat: !hasSubmittedPrompt)
+                                               isNewChat: !hasSubmittedPrompt,
+                                               hasLivePage: boundUserScript != nil)
         })
     }
 

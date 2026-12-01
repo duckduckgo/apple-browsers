@@ -40,6 +40,7 @@ final class UTIDefaultModelNudgeTests {
     private var defaultOrigin: AIChatNewChatSelection.Origin = .server
     private var selectedModelId: String? = defaultModel
     private var isNewChat = true
+    private var hasLivePage = true
 
     private var scheduled: [DispatchWorkItem] = []
     private var openedSettings = 0
@@ -57,7 +58,8 @@ final class UTIDefaultModelNudgeTests {
                                                                                reasoningEffort: nil,
                                                                                origin: defaultOrigin),
                                         selectedModelId: selectedModelId,
-                                        isNewChat: isNewChat)
+                                        isNewChat: isNewChat,
+                                        hasLivePage: hasLivePage)
         }, schedule: { [unowned self] _, work in scheduled.append(work) })
         controller = UTIFooterController(viewModel: nil, defaultModelNudge: source,
                                          createImagePixelFiring: MockCreateImagePixelFiring(), animator: { $0() })
@@ -172,6 +174,52 @@ final class UTIDefaultModelNudgeTests {
         controller.refreshDefaultModelNudge()
 
         #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Without a Duck.ai page to open settings in, picks neither count nor show it", .timeLimit(.minutes(1)))
+    func noLivePageNeitherCountsNorShows() {
+        surface = .contextualChat
+        hasLivePage = false
+
+        pick(Self.otherModel)
+        pick(Self.thirdModel)
+
+        #expect(store.state.nonDefaultPicks == 0)
+        #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A due nudge hides while the page is gone and shows again once one binds", .timeLimit(.minutes(1)))
+    func dueNudgeFollowsLivePage() {
+        pick(Self.otherModel)
+        pick(Self.thirdModel)
+        #expect(isNudgeShown)
+
+        hasLivePage = false
+        controller.refreshDefaultModelNudge()
+        reportVisible()
+        #expect(!isNudgeShown)
+        elapseSeenDelay()
+        #expect(!store.state.shown)
+
+        hasLivePage = true
+        controller.refreshDefaultModelNudge()
+        #expect(isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Settings tap that lands after the page went away neither retires it nor opens anything",
+          .timeLimit(.minutes(1)))
+    func settingsTapWithoutLivePageDoesNothing() {
+        pick(Self.otherModel)
+        pick(Self.thirdModel)
+
+        hasLivePage = false
+        controller.openDefaultModelSettings()
+
+        #expect(!store.state.shown)
+        #expect(openedSettings == 0)
     }
 
     // MARK: - Seen, submit, retire

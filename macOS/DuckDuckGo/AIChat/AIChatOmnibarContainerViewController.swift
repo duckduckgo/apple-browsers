@@ -625,7 +625,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
-                // The label and the notice swap places with the flag, so both repaint.
+                guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
+                // A shown rejection swaps between the label and the notice with the flag, so both repaint.
                 self.scheduleAttachmentErrorExpiry()
                 self.updateAttachmentsLayout()
             }
@@ -1453,14 +1454,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
         }
-        if warning?.blocksInput != true, !omnibarController.termsOfServiceDisclaimer.isRequired,
-           !shouldShowAttachmentPrivacyDisclosure,
-           omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
-            usageWarningCardView.updateForError(rejection)
-            currentUsageWarningExposure = nil
-            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
-            return
-        }
 
         if let launcherIntroductionShortcut, !omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForLauncherIntroduction(shortcut: launcherIntroductionShortcut)
@@ -1488,6 +1481,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
         if shouldShowAttachmentPrivacyDisclosure {
             usageWarningCardView.updateForAttachmentPrivacy()
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+        // After both required disclosures, so a rejection never hides one. Checked here because asking
+        // the attachment privacy gate to show claims its one display.
+        if omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
+            usageWarningCardView.updateForError(rejection)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1754,6 +1755,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The pick-time rejection error is transient panel UI, so drop it on teardown rather than
         // letting it resurface when the panel is reopened.
         lastAttachmentError = nil
+        // Teardown renders nothing, so a later update must not re-render the closed panel for it.
+        renderedAttachmentNotice = attachmentNotice
         createImageModelSwitchNotice = nil
 
         // Restore model picker to persisted value

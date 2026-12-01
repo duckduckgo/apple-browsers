@@ -42,14 +42,14 @@ enum SelectionToolbarPlacement {
     /// Further off the bottom edge than the margin when floating over a selection, clear of the hovered-link tooltip.
     static let pinnedLift: CGFloat = 30
 
-    /// The selection in the web view's points. CSS pixels times the page's device pixel ratio are device pixels, which
-    /// the window's backing scale turns into points; together that's the page's zoom.
-    static func rectInPoints(_ selection: SelectionRect, devicePixelRatio: Double, backingScaleFactor: CGFloat) -> CGRect {
-        let scale = devicePixelRatio / backingScaleFactor
-        return CGRect(x: selection.left * scale,
-                      y: selection.top * scale,
-                      width: (selection.right - selection.left) * scale,
-                      height: (selection.bottom - selection.top) * scale)
+    /// The selection in the web view's points. The page's own device pixel ratio over the window's backing scale gives
+    /// the same zoom, but only as of the page's last report, and moving the window to a display of another scale
+    /// doesn't make the page report.
+    static func rectInPoints(_ selection: SelectionRect, pageZoom: CGFloat) -> CGRect {
+        CGRect(x: selection.left * pageZoom,
+               y: selection.top * pageZoom,
+               width: (selection.right - selection.left) * pageZoom,
+               height: (selection.bottom - selection.top) * pageZoom)
     }
 
     /// Just above the selection, left-aligned with it. A selection at the top of the viewport gets the toolbar below

@@ -264,8 +264,7 @@ final class SelectionToolbarPresenter {
             return
         }
 
-        let selectionRect = SelectionToolbarPlacement.rectInPoints(selection.rect, devicePixelRatio: selection.devicePixelRatio,
-                                                                   backingScaleFactor: window.backingScaleFactor)
+        let selectionRect = SelectionToolbarPlacement.rectInPoints(selection.rect, pageZoom: webView.pageZoom)
         let position = SelectionToolbarPlacement.position(of: selectionRect, toolbar: host.toolbarSize, viewport: webView.bounds.size, keeping: side)
         side = position.side
         let isVisible = position.isVisible && !occluded

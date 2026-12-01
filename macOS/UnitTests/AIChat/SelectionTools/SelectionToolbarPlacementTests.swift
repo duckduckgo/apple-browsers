@@ -27,18 +27,16 @@ struct SelectionToolbarPlacementTests {
     private static let toolbar = CGSize(width: 200, height: 40)
     private static let viewport = CGSize(width: 800, height: 600)
 
-    // Device pixels per CSS pixel over device pixels per point: the page's zoom.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
-        (devicePixelRatio: 1.0, backingScaleFactor: 1.0, zoom: 1.0),
-        (devicePixelRatio: 2.0, backingScaleFactor: 2.0, zoom: 1.0),
-        (devicePixelRatio: 3.0, backingScaleFactor: 2.0, zoom: 1.5),
+        (pageZoom: 1.0, expected: CGRect(x: 10, y: 20, width: 100, height: 20)),
+        (pageZoom: 1.5, expected: CGRect(x: 15, y: 30, width: 150, height: 30)),
+        (pageZoom: 0.5, expected: CGRect(x: 5, y: 10, width: 50, height: 10)),
     ])
-    func convertsCSSPixelsToPoints(devicePixelRatio: Double, backingScaleFactor: Double, zoom: Double) {
-        let points = SelectionToolbarPlacement.rectInPoints(SelectionRect(left: 10, top: 20, right: 110, bottom: 40),
-                                                            devicePixelRatio: devicePixelRatio, backingScaleFactor: backingScaleFactor)
+    func convertsCSSPixelsToPoints(pageZoom: Double, expected: CGRect) {
+        let points = SelectionToolbarPlacement.rectInPoints(SelectionRect(left: 10, top: 20, right: 110, bottom: 40), pageZoom: pageZoom)
 
-        #expect(points == CGRect(x: 10 * zoom, y: 20 * zoom, width: 100 * zoom, height: 20 * zoom))
+        #expect(points == expected)
     }
 
     @available(macOS 13, *)

@@ -39,7 +39,8 @@ final class SelectionToolbarPresenterTests {
     private let host = SelectionToolbarHostMock()
     private let tab = SelectionToolsTabExtensionMock()
     private let otherTab = SelectionToolsTabExtensionMock()
-    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
+    private let window = DisplayScaleWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered,
+                                            defer: true)
     private let webView = WebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), featureFlagger: MockFeatureFlagger(),
                                   privacyConfig: MockPrivacyConfiguration())
     private let aiChatConfig = MockAIChatConfig()
@@ -191,6 +192,32 @@ final class SelectionToolbarPresenterTests {
         #expect(host.placements.last == .some(nil))
 
         webView.magnification = 1
+        #expect(host.placements.last == .some(CGPoint(x: 100, y: 300 - 8 - 36)))
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func scalesTheSelectionByThePageZoom() {
+        webView.pageZoom = 1.5
+        bind()
+
+        report(selection(top: 200))
+
+        #expect(host.placements.last == .some(CGPoint(x: 150, y: 300 - 8 - 36)))
+    }
+
+    // The page reports where its selection is only when it scrolls or resizes, and moving the window to a display of
+    // another scale does neither. The chip growing on hover places the toolbar again before the page says anything.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func staysOverTheSelection_WhenTheWindowMovesToADisplayOfAnotherScale() {
+        bind()
+        report(selection(top: 300))
+        #expect(host.placements.last == .some(CGPoint(x: 100, y: 300 - 8 - 36)))
+
+        window.scale = 1
+        host.onSizeChange?()
+
         #expect(host.placements.last == .some(CGPoint(x: 100, y: 300 - 8 - 36)))
     }
 
@@ -404,15 +431,22 @@ final class SelectionToolbarPresenterTests {
         webView.didCloseMenu(NSMenu(), with: nil)
     }
 
-    /// A selection at `top` CSS pixels on a 2x display without zoom, so CSS pixels are points.
+    /// A selection at `top` CSS pixels, with the device pixel ratio the page reports for the window's display and zoom.
     private func selection(text: String = "Some text",
                            top: Double = 300,
                            actions: [SelectionAction] = [SelectionAction(id: "explain-selection", options: nil)],
                            page: URL = SelectionToolbarPresenterTests.page) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: actions,
                                   rect: SelectionRect(left: 100, top: top, right: 200, bottom: top + 20),
-                                  devicePixelRatio: window.backingScaleFactor, maxVisibleActions: 5, selectionType: .text, pageURL: page)
+                                  devicePixelRatio: window.backingScaleFactor * webView.pageZoom, maxVisibleActions: 5, selectionType: .text,
+                                  pageURL: page)
     }
+}
+
+/// Stands in for moving the window between displays, which a test can't do.
+private final class DisplayScaleWindow: NSWindow {
+    var scale: CGFloat = 2
+    override var backingScaleFactor: CGFloat { scale }
 }
 
 @MainActor

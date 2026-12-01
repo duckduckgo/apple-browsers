@@ -530,3 +530,52 @@ struct SelectionToolbarScreenFrameTests {
         withExtendedLifetime(window) {}
     }
 }
+
+/// The view that reports the pointer over the toolbar, its buttons and its menu rows, in a window it never orders front.
+@MainActor
+@Suite("Selection toolbar hover area")
+final class SelectionToolbarHoverAreaTests {
+
+    private let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: 400, height: 36), styleMask: [.borderless], backing: .buffered, defer: true)
+    private let view = SelectionToolbarHoverArea.HoverView(frame: NSRect(x: 0, y: 0, width: 366, height: 36))
+    private var reports: [Bool] = []
+
+    init() {
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(view)
+        view.onHover = { [unowned self] in reports.append($0) }
+    }
+
+    // After an action the toolbar shrinks to the chip around the still pointer, and AppKit reports the pointer
+    // entering the area it rebuilt for the new size. That isn't the pointer coming back, so the chip stays the chip.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func reportsAnEntry_OnlyAfterThePointerLeft() {
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+        view.setFrameSize(NSSize(width: 152.5, height: 36))
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        #expect(reports == [true])
+
+        view.mouseExited(with: Self.event(.mouseExited, at: NSPoint(x: 200, y: 18)))
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        #expect(reports == [true, false, true])
+    }
+
+    // AppKit also reports the pointer leaving and coming back when the panel resizes under it.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func ignoresALeaveWhileThePointerIsStillOver() {
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+        view.mouseExited(with: Self.event(.mouseExited, at: NSPoint(x: 60, y: 18)))
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        #expect(reports == [true])
+    }
+
+    private static func event(_ type: NSEvent.EventType, at locationInWindow: NSPoint) -> NSEvent {
+        NSEvent.enterExitEvent(with: type, location: locationInWindow, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                               eventNumber: 0, trackingNumber: 0, userData: nil)!
+    }
+}

@@ -26,7 +26,7 @@ final class ExcludedDomainsViewController: NSViewController {
         static let preferredContentSize = CGSize(width: 475, height: 307)
         static let horizontalInset: CGFloat = 20
         static let searchFieldWidth: CGFloat = 155
-        static let scrollViewMinSize = CGSize(width: 435, height: 195)
+        static let scrollViewMinSize = CGSize(width: 435, height: 145)
         static let rowHeight: CGFloat = 24
         static let faviconSize: CGFloat = 16
         static let titleBottomSpacing: CGFloat = 16

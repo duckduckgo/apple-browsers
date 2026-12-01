@@ -17,15 +17,20 @@
 //  limitations under the License.
 //
 
+import Bookmarks
 import BrowserServicesKit
+import CoreData
 import BrowserServicesKitTestsUtils
+import Core
 import DataBrokerProtection_iOS
 import DDGSync
 import Foundation
+import Persistence
+import Subscription
 import Testing
 @testable import DuckDuckGo
 
-struct FeatureUsageProviderTests {
+final class FeatureUsageProviderTests {
 
     private struct StubFreemiumUserStateManager: FreemiumDBPUserStateManaging {
         var didActivate = false
@@ -38,30 +43,64 @@ struct FeatureUsageProviderTests {
         func resetAllState() {}
     }
 
+    private final class StubAuthenticationState: SubscriptionAuthenticationStateProvider {
+        var isUserAuthenticated = false
+    }
+
     private struct VaultError: Error {}
 
-    private let userDefaults = UserDefaults(suiteName: UUID().uuidString)!
+    private struct FailingKeyValueStore: ThrowingKeyValueStoring {
+        struct ReadError: Error {}
+        func object(forKey defaultName: String) throws -> Any? { throw ReadError() }
+        func set(_ value: Any?, forKey defaultName: String) throws {}
+        func removeObject(forKey defaultName: String) throws {}
+    }
+
+    private let suiteName = UUID().uuidString
+    private let userDefaults: UserDefaults
+    private let bookmarksDatabase = MockBookmarksDatabase.make()
+    private let subscriptionAuthenticationState = StubAuthenticationState()
     private let syncService = MockDDGSyncing(authState: .inactive, isSyncInProgress: false)
-    private let duckPlayerStorage = MockDuckPlayerStorage()
     private let emailStorage = MockEmailManagerStorage()
 
-    private func makeProvider(bookmarks: Int = 0,
-                              favorites: Int = 0,
-                              isSubscriber: Bool = false,
-                              isAutofillFirstTimeUser: Bool = true,
-                              passwordsCount: @escaping () throws -> Int = { 0 },
-                              didActivateFreemiumPIR: Bool = false) -> FeatureUsageProvider {
-        FeatureUsageProvider(bookmarksCounts: { (bookmarks, favorites) },
-                             isSubscriber: { isSubscriber },
-                             isAutofillFirstTimeUser: { isAutofillFirstTimeUser },
+    init() {
+        userDefaults = UserDefaults(suiteName: suiteName)!
+    }
+
+    deinit {
+        userDefaults.removePersistentDomain(forName: suiteName)
+        try? bookmarksDatabase.tearDown(deleteStores: true)
+    }
+
+    private func addBookmarks(_ count: Int, favoritedIn displayMode: FavoritesDisplayMode? = nil) throws {
+        let context = bookmarksDatabase.makeContext(concurrencyType: .privateQueueConcurrencyType)
+        try context.performAndWait {
+            let root = try #require(BookmarkUtils.fetchRootFolder(context))
+            for index in 0..<count {
+                let bookmark = BookmarkEntity.makeBookmark(title: "Bookmark \(index)", url: "https://example.com/\(index)",
+                                                           parent: root, context: context)
+                if let displayMode {
+                    bookmark.addToFavorites(with: displayMode, in: context)
+                }
+            }
+            try context.save()
+        }
+    }
+
+    private func makeProvider(passwordsCount: @escaping () throws -> Int = { 0 },
+                              didActivateFreemiumPIR: Bool = false,
+                              keyValueStore: ThrowingKeyValueStoring? = nil) -> FeatureUsageProvider {
+        FeatureUsageProvider(bookmarksDatabase: bookmarksDatabase,
+                             subscriptionAuthenticationState: subscriptionAuthenticationState,
+                             userDefaults: userDefaults,
                              passwordsCount: passwordsCount,
                              syncService: syncService,
-                             duckPlayerStorage: duckPlayerStorage,
+                             featureDiscovery: DefaultFeatureDiscovery(wasUsedBeforeStorage: userDefaults),
                              freemiumDBPUserStateManager: StubFreemiumUserStateManager(didActivate: didActivateFreemiumPIR),
                              usageSegmentationStorage: UsageSegmentationStorage(keyValueStore: userDefaults),
                              autofillUsageStore: AutofillUsageStore(standardUserDefaults: userDefaults, appGroupUserDefaults: nil),
                              emailManager: EmailManager(storage: emailStorage),
-                             keyValueStore: userDefaults)
+                             keyValueStore: keyValueStore ?? userDefaults)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -70,10 +109,9 @@ struct FeatureUsageProviderTests {
         let provider = makeProvider()
 
         #expect(provider.bookmarksCount == 0)
-        #expect(provider.favoritesCount == 0)
         #expect(provider.isSyncEnabled == false)
         #expect(provider.isSubscriber == false)
-        #expect(provider.isDuckPlayerOnboarded == false)
+        #expect(provider.hasUsedDuckPlayer == false)
         #expect(provider.didActivateFreemiumPIR == false)
         #expect(provider.hasUsedDuckAI == false)
         #expect(provider.hasUsedPasswords == false)
@@ -82,18 +120,19 @@ struct FeatureUsageProviderTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Bookmark and favorite counts come from the bookmarks lookup", .timeLimit(.minutes(1)))
-    func bookmarkCounts() {
-        let provider = makeProvider(bookmarks: 5, favorites: 2)
+    @Test("Bookmarks, including favorites, are counted from the bookmarks database", .timeLimit(.minutes(1)))
+    func bookmarkCounts() throws {
+        try addBookmarks(3)
+        try addBookmarks(2, favoritedIn: .displayNative(.mobile))
 
-        #expect(provider.bookmarksCount == 5)
-        #expect(provider.favoritesCount == 2)
+        #expect(makeProvider().bookmarksCount == 5)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Sync counts as used while it's set up", .timeLimit(.minutes(1)))
-    func syncEnabled() {
-        syncService.authState = .active
+    @Test("Sync counts as used unless it's inactive", .timeLimit(.minutes(1)),
+          arguments: [SyncAuthState.initializing, .addingNewDevice, .active])
+    func syncEnabled(authState: SyncAuthState) {
+        syncService.authState = authState
 
         #expect(makeProvider().isSyncEnabled)
     }
@@ -101,15 +140,17 @@ struct FeatureUsageProviderTests {
     @available(iOS 16, macOS 13, *)
     @Test("A signed-in subscriber counts as a subscriber", .timeLimit(.minutes(1)))
     func subscriber() {
-        #expect(makeProvider(isSubscriber: true).isSubscriber)
+        subscriptionAuthenticationState.isUserAuthenticated = true
+
+        #expect(makeProvider().isSubscriber)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Interacting with Duck Player counts as onboarded", .timeLimit(.minutes(1)))
-    func duckPlayerOnboarded() {
-        duckPlayerStorage.userInteractedWithDuckPlayer = true
+    @Test("Watching a video in Duck Player counts as used", .timeLimit(.minutes(1)))
+    func duckPlayerWatched() {
+        DefaultFeatureDiscovery(wasUsedBeforeStorage: userDefaults).setWasUsedBefore(.duckPlayer)
 
-        #expect(makeProvider().isDuckPlayerOnboarded)
+        #expect(makeProvider().hasUsedDuckPlayer)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -130,13 +171,15 @@ struct FeatureUsageProviderTests {
     @available(iOS 16, macOS 13, *)
     @Test("Saving a password counts as using passwords", .timeLimit(.minutes(1)))
     func passwordSaved() {
-        #expect(makeProvider(isAutofillFirstTimeUser: false).hasUsedPasswords == true)
+        userDefaults.set(false, forKey: UserDefaultsWrapper<Bool>.Key.autofillFirstTimeUser.rawValue)
+
+        #expect(makeProvider().hasUsedPasswords == true)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Filling a password counts as using passwords", .timeLimit(.minutes(1)))
     func passwordFilled() {
-        userDefaults.set(Date(), forKey: "com.duckduckgo.app.autofill.FillDate")
+        userDefaults.set(Date(), forKey: AutofillUsageStore.Keys.autofillFillDateKey)
 
         #expect(makeProvider().hasUsedPasswords == true)
     }
@@ -159,7 +202,17 @@ struct FeatureUsageProviderTests {
         emailStorage.mockUsername = "dax"
         emailStorage.mockToken = "token"
 
-        #expect(makeProvider().isEmailProtectionSignedIn)
+        #expect(makeProvider().isEmailProtectionSignedIn == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed Email Protection read leaves Email Protection unknown", .timeLimit(.minutes(1)))
+    func emailProtectionReadErrorIsUnknown() {
+        emailStorage.mockUsername = "dax"
+        emailStorage.mockToken = "token"
+        emailStorage.mockError = .keychainLookupFailure(errSecInteractionNotAllowed)
+
+        #expect(makeProvider().isEmailProtectionSignedIn == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -167,6 +220,12 @@ struct FeatureUsageProviderTests {
     func addToDockTapped() {
         userDefaults.set(Date().timeIntervalSinceReferenceDate, forKey: SettingsViewModel.Constants.didTapAddToDockNextStepKey)
 
-        #expect(makeProvider().hasTappedAddToDock)
+        #expect(makeProvider().hasTappedAddToDock == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed Add to Dock read leaves Dock usage unknown", .timeLimit(.minutes(1)))
+    func addToDockReadErrorIsUnknown() {
+        #expect(makeProvider(keyValueStore: FailingKeyValueStore()).hasTappedAddToDock == nil)
     }
 }

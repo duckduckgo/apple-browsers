@@ -17,56 +17,59 @@
 //  limitations under the License.
 //
 
+import Bookmarks
 import BrowserServicesKit
+import Core
+import CoreData
 import DataBrokerProtection_iOS
 import DDGSync
 import Foundation
 import Persistence
+import Subscription
 
 protocol FeatureUsageProviding {
     var bookmarksCount: Int { get }
-    var favoritesCount: Int { get }
     var isSyncEnabled: Bool { get }
     var isSubscriber: Bool { get }
-    var isDuckPlayerOnboarded: Bool { get }
+    var hasUsedDuckPlayer: Bool { get }
     var didActivateFreemiumPIR: Bool { get }
     var hasUsedDuckAI: Bool { get }
     var hasUsedPasswords: Bool? { get }
-    var isEmailProtectionSignedIn: Bool { get }
-    var hasTappedAddToDock: Bool { get }
+    var isEmailProtectionSignedIn: Bool? { get }
+    var hasTappedAddToDock: Bool? { get }
 }
 
 final class FeatureUsageProvider: FeatureUsageProviding {
 
-    private let bookmarksCounts: () -> (bookmarks: Int, favorites: Int)
-    private let isSubscriberProvider: () -> Bool
-    private let isAutofillFirstTimeUser: () -> Bool
+    private let bookmarksDatabase: CoreDataStoring
+    private let subscriptionAuthenticationState: SubscriptionAuthenticationStateProvider
+    private let userDefaults: UserDefaults
     private let passwordsCount: () throws -> Int
     private let syncService: DDGSyncing
-    private let duckPlayerStorage: DuckPlayerStorage
+    private let featureDiscovery: FeatureDiscovery
     private let freemiumDBPUserStateManager: FreemiumDBPUserStateManaging
     private let usageSegmentationStorage: UsageSegmentationStoring
     private let autofillUsageStore: AutofillUsageStore
     private let emailManager: EmailManager
     private let keyValueStore: ThrowingKeyValueStoring
 
-    init(bookmarksCounts: @escaping () -> (bookmarks: Int, favorites: Int),
-         isSubscriber: @escaping () -> Bool,
-         isAutofillFirstTimeUser: @escaping () -> Bool,
+    init(bookmarksDatabase: CoreDataStoring,
+         subscriptionAuthenticationState: SubscriptionAuthenticationStateProvider,
+         userDefaults: UserDefaults,
          passwordsCount: @escaping () throws -> Int,
          syncService: DDGSyncing,
-         duckPlayerStorage: DuckPlayerStorage,
+         featureDiscovery: FeatureDiscovery,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
          usageSegmentationStorage: UsageSegmentationStoring,
          autofillUsageStore: AutofillUsageStore,
          emailManager: EmailManager,
          keyValueStore: ThrowingKeyValueStoring) {
-        self.bookmarksCounts = bookmarksCounts
-        self.isSubscriberProvider = isSubscriber
-        self.isAutofillFirstTimeUser = isAutofillFirstTimeUser
+        self.bookmarksDatabase = bookmarksDatabase
+        self.subscriptionAuthenticationState = subscriptionAuthenticationState
+        self.userDefaults = userDefaults
         self.passwordsCount = passwordsCount
         self.syncService = syncService
-        self.duckPlayerStorage = duckPlayerStorage
+        self.featureDiscovery = featureDiscovery
         self.freemiumDBPUserStateManager = freemiumDBPUserStateManager
         self.usageSegmentationStorage = usageSegmentationStorage
         self.autofillUsageStore = autofillUsageStore
@@ -75,11 +78,8 @@ final class FeatureUsageProvider: FeatureUsageProviding {
     }
 
     var bookmarksCount: Int {
-        bookmarksCounts().bookmarks
-    }
-
-    var favoritesCount: Int {
-        bookmarksCounts().favorites
+        let context = bookmarksDatabase.makeContext(concurrencyType: .privateQueueConcurrencyType)
+        return context.performAndWait { BookmarkUtils.numberOfBookmarks(in: context) }
     }
 
     var isSyncEnabled: Bool {
@@ -87,11 +87,11 @@ final class FeatureUsageProvider: FeatureUsageProviding {
     }
 
     var isSubscriber: Bool {
-        isSubscriberProvider()
+        subscriptionAuthenticationState.isUserAuthenticated
     }
 
-    var isDuckPlayerOnboarded: Bool {
-        duckPlayerStorage.userInteractedWithDuckPlayer
+    var hasUsedDuckPlayer: Bool {
+        featureDiscovery.wasUsedBefore(.duckPlayer)
     }
 
     var didActivateFreemiumPIR: Bool {
@@ -102,19 +102,33 @@ final class FeatureUsageProvider: FeatureUsageProviding {
         !usageSegmentationStorage.duckAIAtbs.isEmpty
     }
 
+    private var isAutofillFirstTimeUser: Bool {
+        UserDefaultsWrapper(key: .autofillFirstTimeUser, defaultValue: true, container: userDefaults).wrappedValue
+    }
+
     var hasUsedPasswords: Bool? {
-        if !isAutofillFirstTimeUser() || autofillUsageStore.fillDate != .distantPast {
+        if !isAutofillFirstTimeUser || autofillUsageStore.fillDate != .distantPast {
             return true
         }
         guard let count = try? passwordsCount() else { return nil }
         return count > 0
     }
 
-    var isEmailProtectionSignedIn: Bool {
-        emailManager.isSignedIn
+    var isEmailProtectionSignedIn: Bool? {
+        do {
+            let token = try emailManager.getToken()
+            let username = try emailManager.getUsername()
+            return token != nil && username != nil
+        } catch {
+            return nil
+        }
     }
 
-    var hasTappedAddToDock: Bool {
-        (try? keyValueStore.object(forKey: SettingsViewModel.Constants.didTapAddToDockNextStepKey)) != nil
+    var hasTappedAddToDock: Bool? {
+        do {
+            return try keyValueStore.object(forKey: SettingsViewModel.Constants.didTapAddToDockNextStepKey) != nil
+        } catch {
+            return nil
+        }
     }
 }

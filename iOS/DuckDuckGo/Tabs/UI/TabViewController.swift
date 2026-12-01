@@ -2899,12 +2899,10 @@ class TabViewController: UIViewController {
         var loadedWebExtensions: String?
         var adBlockingScriptletsVersion: String?
         var cpmExtensionLoaded = false
-        var cpmExtensionDroppedCallbacks = 0
         if #available(iOS 18.4, *), let webExtensionManager {
             loadedWebExtensions = webExtensionManager.loadedWebExtensionsString()
             adBlockingScriptletsVersion = webExtensionManager.adBlockingScriptletsVersion()
             cpmExtensionLoaded = webExtensionManager.isAutoconsentExtensionLoaded
-            cpmExtensionDroppedCallbacks = webExtensionManager.eventsListener.droppedCallbacksCount
         }
 
         return PrivacyDashboardViewController.BreakageAdditionalInfo(currentURL: currentURL,
@@ -2926,7 +2924,6 @@ class TabViewController: UIViewController {
                                                                      loadedWebExtensions: loadedWebExtensions,
                                                                      adBlockingExtensionScriptletsVersion: adBlockingScriptletsVersion,
                                                                      cpmExtensionLoaded: cpmExtensionLoaded,
-                                                                     cpmExtensionDroppedCallbacks: cpmExtensionDroppedCallbacks,
                                                                      pageSignals: pageSignalsMonitor.pageSignals)
     }
 
@@ -6007,10 +6004,7 @@ extension ConsentStatusInfo {
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmDashboardState: .applied,
             cpmStage: cpmStage.flatMap(CookieConsentCPMStage.init(rawValue:)),
-            cpmErrors: cpmErrors,
-            cpmQueueSize: cpmQueueSize,
             cpmConfigVersion: cpmConfigVersion
         )
     }

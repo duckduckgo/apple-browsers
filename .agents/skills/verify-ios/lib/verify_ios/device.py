@@ -528,10 +528,17 @@ def fixture(stop=False, user=None):
     port = env.fixture_port()
     url = f"http://127.0.0.1:{port}/index.html?token="
     with _fixture_lock():
-        fx = env.load_state().get("fixture")
+        fx, carried = env.load_state().get("fixture"), []
         if stop:
             _stop_fixture(fx)
             return dict(stopped=bool(fx))
+        if fx and env.still_ours(fx) and "fixture_server.py" not in fx.get("command", ""):
+            _stop_fixture(fx)   # a server from before /served/ existed; start the current one in its place
+            carried, fx = fx.get("users", []), None
+            for _ in range(50):
+                if not env.port_listening(port):
+                    break
+                time.sleep(0.1)
         if fx and env.still_ours(fx) and env.port_listening(port):
             if user and user not in fx.get("users", []):
                 env.update_state(lambda st: st["fixture"].setdefault("users", []).append(user))
@@ -553,7 +560,8 @@ def fixture(stop=False, user=None):
             p.terminate()   # never leave an unrecorded server behind that would later block the port
             p.wait(5)
             raise Failed("fixture server did not start (see logs/fixture.log)")
-        ident = dict(env.process_identity(p.pid), users=[user] if user else [])
+        users = sorted(set(carried) | ({user} if user else set()))
+        ident = dict(env.process_identity(p.pid), users=users)
         env.update_state(lambda st: st.__setitem__("fixture", ident))
         return dict(url=url, port=port, pid=p.pid, started=True)
 

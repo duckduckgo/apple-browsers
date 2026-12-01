@@ -319,6 +319,43 @@ class ServeTests(unittest.TestCase):
         with open(os.path.join(env.served_dir(), *a.split("/served/")[1].split("/"))) as f:
             self.assertEqual(json.load(f), {"v": 1})
 
+    def test_a_served_name_is_one_quoted_path_segment(self):
+        url = steps.serve("privacy config.json", "x")
+        self.assertTrue(url.endswith("/privacy%20config.json"), url)
+        for bad in ("../x.json", "a/b.json", "..", "."):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                steps.serve(bad, "x")
+
+    def test_serving_the_same_content_again_never_rewrites_the_file(self):
+        url = steps.serve("same.json", {"v": 3})
+        path = os.path.join(env.served_dir(), *url.split("/served/")[1].split("/"))
+        before = os.stat(path).st_ino
+        self.assertEqual(steps.serve("same.json", {"v": 3}), url)
+        self.assertEqual(os.stat(path).st_ino, before, "a server may be reading it")
+
+    def test_a_fixture_server_from_before_served_files_is_replaced(self):
+        import socket
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        old = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory",
+                                os.path.join(env.SKILL, "fixture")], stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               start_new_session=True)
+        self.addCleanup(lambda: old.poll() is None and (old.kill(), old.wait(5)))
+        with mock.patch.object(env, "fixture_port", lambda: port):
+            for _ in range(100):
+                if env.port_listening(port):
+                    break
+                time.sleep(0.05)
+            env.update_state(lambda st: st.__setitem__("fixture", dict(env.process_identity(old.pid), users=["cli"])))
+            out = device.fixture(user="iphone")
+            self.addCleanup(lambda: device.fixture(stop=True))
+            self.assertTrue(out["started"], out)
+            self.assertNotEqual(out["pid"], old.pid)
+            fx = env.load_state()["fixture"]
+            self.assertIn("fixture_server.py", fx["command"])
+            self.assertEqual(fx["users"], ["cli", "iphone"], "whoever needed the old server still needs this one")
+
     def test_the_fixture_server_serves_pages_and_served_files(self):
         import socket, urllib.request
         url = steps.serve("hello.txt", "hi")

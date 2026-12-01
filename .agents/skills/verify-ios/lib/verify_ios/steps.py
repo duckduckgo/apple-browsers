@@ -12,6 +12,7 @@ import json
 import os
 import re
 import time
+import urllib.parse
 
 from . import env
 from .env import Failed
@@ -58,12 +59,18 @@ def serve(name, body):
     Setup, not a user action: call it at the top of the proof file to build PROFILE, e.g.
     `PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("config.json", config)}`. The file sits under a
     folder named by its content, so two proofs serving different files under one name never collide."""
+    if os.path.basename(name) != name or name in (".", ".."):
+        raise ValueError(f"serve: name must be a plain file name, not {name!r}")
     data = json.dumps(body, indent=1).encode() if isinstance(body, dict) else body.encode() if isinstance(body, str) else body
     folder = os.path.join(env.served_dir(), hashlib.sha256(data).hexdigest()[:16])
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, name), "wb") as f:
-        f.write(data)
-    return f"http://127.0.0.1:{env.fixture_port()}/served/{os.path.basename(folder)}/{name}"
+    path = os.path.join(folder, name)
+    if not os.path.exists(path):   # same content, same path: never rewrite a file the server may be reading
+        os.makedirs(folder, exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    return f"http://127.0.0.1:{env.fixture_port()}/served/{os.path.basename(folder)}/{urllib.parse.quote(name)}"
 
 
 def embedded_privacy_config():

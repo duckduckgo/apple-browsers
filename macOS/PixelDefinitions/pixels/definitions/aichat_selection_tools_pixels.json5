@@ -4,11 +4,14 @@
         "owners": ["tomasstrba"],
         "triggers": ["impression"],
         "suffixes": [
-            {
-                "type": "string",
-                "description": "Pixel schedule type. 'daily' is not sampled and dedupes on the pixel name alone, so it carries the day's first counted showing. 'sample1' is sampled: PixelKit sends it for 1 in 100 counted showings, chosen at random, so multiply its counts by 100.",
-                "enum": ["daily", "sample1"]
-            }
+            ["daily"],
+            [
+                {
+                    "type": "string",
+                    "description": "The count copy, sampled: PixelKit sends it for 1 in 100 counted showings, chosen at random, so multiply its counts by 100. The daily copy is not sampled and dedupes on the pixel name alone, so it carries the day's first counted showing.",
+                    "enum": ["sample1"]
+                }
+            ]
         ],
         "parameters": [
             "appVersion",

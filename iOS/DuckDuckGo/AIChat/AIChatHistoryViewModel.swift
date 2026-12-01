@@ -176,7 +176,7 @@ final class AIChatHistoryViewModel: ObservableObject {
 
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
         guard let chat = chat(at: indexPath) else { return nil }
-        return Self.icon(for: chat, showsVoiceGlyph: !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat))
+        return Self.icon(for: chat, showsTypeGlyph: !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat))
     }
 
     // MARK: - Row identity
@@ -395,8 +395,9 @@ final class AIChatHistoryViewModel: ObservableObject {
         return pool[indexPath.row]
     }
 
-    /// Once voice can continue any chat, a voice chat is just a chat, so `showsVoiceGlyph` is off with that flag.
-    private static func icon(for chat: DuckAiChat, showsVoiceGlyph: Bool) -> UIImage {
+    /// Once voice can continue any chat, the chat type no longer says how the user can carry on, so every unpinned row
+    /// shows the chat glyph with that flag (`showsTypeGlyph` off), close to Duck.ai on the web, which shows no type icons.
+    private static func icon(for chat: DuckAiChat, showsTypeGlyph: Bool) -> UIImage {
         let image: UIImage
         // Pinned rows show the standard pin regardless of chat type; non-pinned rows use their
         // type glyph. Switch on `chat.chatType` rather than `AIChatSuggestion.kind(forModel:)` so
@@ -404,12 +405,14 @@ final class AIChatHistoryViewModel: ObservableObject {
         // the image glyph — same precedence the exporter uses.
         if chat.pinned {
             image = DesignSystemImages.Glyphs.Size24.pin
+        } else if !showsTypeGlyph {
+            image = DesignSystemImages.Glyphs.Size24.chat
         } else {
             switch chat.chatType {
             case .discussion:
                 image = DesignSystemImages.Glyphs.Size24.chat
             case .voice:
-                image = showsVoiceGlyph ? DesignSystemImages.Glyphs.Size24.voice : DesignSystemImages.Glyphs.Size24.chat
+                image = DesignSystemImages.Glyphs.Size24.voice
             case .imageGeneration:
                 image = DesignSystemImages.Glyphs.Size24.images
             }

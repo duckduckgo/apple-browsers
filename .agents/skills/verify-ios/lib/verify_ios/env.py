@@ -85,6 +85,11 @@ def fixture_port():
     return BASE_PORT + FIXTURE_OFFSET
 
 
+def served_dir():
+    """Where steps.serve puts the files the fixture server serves at /served/ (this worktree's state, not the repo)."""
+    return os.path.join(HOME, "served")
+
+
 # ---------------------------------------------------------------- state
 @contextlib.contextmanager
 def _state_lock(home):

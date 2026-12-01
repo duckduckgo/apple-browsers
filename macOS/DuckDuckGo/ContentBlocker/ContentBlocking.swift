@@ -100,6 +100,7 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         let buildType = StandardApplicationBuildType()
@@ -147,6 +148,7 @@ final class AppContentBlocking {
             dockCustomization: dockCustomization,
             reinstallUserDetection: reinstallUserDetection,
             installDateProvider: installDateProvider,
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
             selectionToolsAvailability: selectionToolsAvailability
         )
     }
@@ -181,6 +183,7 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -235,6 +238,7 @@ final class AppContentBlocking {
                                                   dockCustomization: dockCustomization,
                                                   reinstallUserDetection: reinstallUserDetection,
                                                   installDateProvider: installDateProvider,
+                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
                                                   selectionToolsAvailability: selectionToolsAvailability)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,

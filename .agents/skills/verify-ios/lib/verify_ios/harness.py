@@ -4,7 +4,8 @@ A proof is a short Python file written for one change, saved with its evidence, 
 and may set `DEVICES = ["iphone", "ipad"]`, `LIVE = ["duck.ai"]` (live services it depends on),
 `FLAGS = {"flagName": True}` (remote feature flags to pin, on top of env.PINNED_FLAGS),
 `PROFILE = {"settings": {"theme": "dark"}}` (launch profile keys other than flags, applied by `ios.reset()` and
-again by `ios.launch()`) and `LANGUAGE = {"language": "fr", "locale": "fr_FR"}` (only to test localization: the default, env.LANGUAGE, is en-US).
+again by `ios.launch()`; "internalUser" only with a key that needs it, see profile_problem) and
+`LANGUAGE = {"language": "fr", "locale": "fr_FR"}` (only to test localization: the default, env.LANGUAGE, is en-US).
 Checks made inside `with ios.on_base("fail"):` (or "pass") declare what the base build should do; `prove --base`
 judges each check against a run on the base build (compare.py). Elsewhere a check should be unchanged on base.
 
@@ -14,7 +15,7 @@ still in the foreground at the end. Anything that goes wrong before the proof's 
 import contextlib, importlib.util, inspect, json, os, re, shlex, shutil, signal, sys, time, traceback, urllib.parse, uuid
 
 from . import env
-from .device import Device, fixture, fixture_release
+from .device import Device, fixture, fixture_release, flat_profile, internal_user_keys
 from .env import APP, EVIDENCE, ROOT, SKILL, Busy, DeviceLock, Failed, Missed, SetupFailed, Unsupported, run
 from . import gallery, page
 from .telemetry import Pixels, WideEvents
@@ -612,8 +613,12 @@ def profile_problem(profile):
         return 'must be a dict of launch profile keys, e.g. {"settings": {"theme": "dark"}}'
     if any(k == "featureFlags" or k.startswith("featureFlags.") for k in profile):
         return "pin flags with FLAGS, not featureFlags"
-    if "internalUser" in profile:
-        return "leave out internalUser: proofs run in UI-test mode, not as an internal user"
+    flat, needs = flat_profile(profile), internal_user_keys(profile)
+    if needs and flat.get("internalUser") is not True:
+        return f'{", ".join(needs)} needs "internalUser": true in the same profile; the app rejects it otherwise'
+    if "internalUser" in flat and not needs:
+        return ("set internalUser only with a key that needs it (privacyConfigURL or debug.configURLs.<name>): proofs "
+                "run in UI-test mode, which covers flags without making the user internal")
     return None
 
 
@@ -674,6 +679,7 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
     try:
         try:
             ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
+            fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
             ios.launch()
             if video:   # a recording that fails is an evidence problem, never a proof failure
                 try:
@@ -681,7 +687,6 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
                 except Exception as e:
                     problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
             ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it
-            fixture(user=device)
             ios.pixels = Pixels(ios.d.udid, f"{evidence}/pixels.ndjson")
             ios.pixels.start()
             ios.wide_events = WideEvents(ios.d.data_container)
@@ -835,6 +840,8 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
         launched={r["device"]: ((r.get("launched") or {}).get("build") or {}).get("runningSha") for r in results if r.get("device") != "-"},
         flags={**env.PINNED_FLAGS, **flags},
         profile=profile or {},
+        # a launch condition: internal-only behaviour is on for the whole run, not only for the keys that needed it
+        internalUser=flat_profile(profile).get("internalUser") is True,
         capture={r["device"]: r.get("capture") for r in results if r.get("device") != "-"},
         appLogs={r["device"]: f"{r['device']}/app.log" if r.get("appLog") else None for r in results if r.get("device") != "-"},
         skillSha256=_skill_hash(), xcode=" ".join(xcode[:4]),
@@ -923,6 +930,9 @@ def _report(mod, m, results, attempt):
               f"- Pinned flags: {', '.join(f'{k}={v}' for k, v in m['flags'].items()) or '(none)'}"]
     if m.get("profile"):
         lines.append(f"- Launch profile: `{json.dumps(m['profile'], sort_keys=True)}`")
+    if m.get("internalUser"):
+        lines.append(f"- Internal user: on, for {', '.join(internal_user_keys(m['profile']))}. Internal-only behaviour "
+                     "was on for this run")
     lines += [f"- Capture conditions, {r['device']}: " + ", ".join(f"{k} {v}" for k, v in r["capture"].items() if k != "window")
               for r in runs if r.get("capture")]
     lines += [f"- Rerun: `{m['rerun']}`", "", "## Unverified", ""]

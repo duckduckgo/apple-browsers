@@ -38,6 +38,7 @@ enum OnboardingSteps: String, CaseIterable {
     case systemSettings
     case duckPlayerSingle
     case customize
+    case topSitesPicker
     case addressBarMode
     case searchOrChat
 }
@@ -103,6 +104,12 @@ protocol OnboardingActionsManaging {
 
     /// At the end of the onboarding the user submits a search or a Duck.ai prompt
     func submitQuery(_ query: OnboardingUserScript.SubmitQuery)
+
+    /// Right before the top sites picker step, whether to show it and which favorites the user already has
+    func topSitesPickerAnswer() -> TopSitesPickerAnswer
+
+    /// At user input adds the sites picked on the top sites picker step as favorites, in the order the page sends them
+    func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite])
 }
 
 protocol OnboardingNavigating: AnyObject {
@@ -122,12 +129,17 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let appearancePreferences: AppearancePreferences
     private let startupPreferences: StartupPreferences
     private let dataImportProvider: DataImportStatusProviding
+    private let bookmarkManager: BookmarkManager
     private var aiChatPreferencesStorage: AIChatPreferencesStorage
     /// Read on submit: the remote settings aren't ready when the onboarding scripts are created.
     private let aiChatURL: () -> URL
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
     private let chromeExtensionExperiment: OnboardingChromeExtensionExperiment
+    private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+    /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
+    private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private var cancellables = Set<AnyCancellable>()
@@ -179,7 +191,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
 
         let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
-        // `exclude` only lists steps the v4 page knows.
+        // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
@@ -188,6 +200,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        order: "v4",
                                        env: env,
                                        locale: preferredLocale,
+                                       region: regionCode(),
                                        platform: platform)
     }
 
@@ -196,6 +209,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         switch step {
         case .welcome, .getStarted, .makeDefaultSingle, .systemSettings, .customize, .addressBarMode:
             return true
+        case .topSitesPicker:
+            return topSitesPickerExperiment.isStepOffered
         case .duckPlayerSingle:
             return false
         case .searchOrChat:
@@ -229,7 +244,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         pinningManager: PinningManager,
         featureFlagger: FeatureFlagger,
         reinstallUserDetection: ReinstallingUserDetecting,
-        installDateProvider: @escaping () -> Date
+        installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) {
         let chromeExtensionInstaller = ChromeExtensionInstaller(
             buildType: StandardApplicationBuildType(),
@@ -246,15 +262,18 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: BookmarksAndPasswordsImportStatusProvider(bookmarkManager: bookmarkManager, pinningManager: pinningManager),
+            bookmarkManager: bookmarkManager,
             aiChatPreferencesStorage: DefaultAIChatPreferencesStorage(),
             featureFlagger: featureFlagger,
-            onboardingSharedPixelHandler: OnboardingSharedPixelHandler(
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+            onboardingSharedPixelHandler: OnboardingVariantPixelHandler(handler: OnboardingSharedPixelHandler(
                 platform: .macOS,
                 installTypeProvider: {
                     reinstallUserDetection.isReinstallingUser ? .reinstall : .newInstall
                 },
                 installDateProvider: installDateProvider
-             ),
+             )),
             chromeExtensionInstaller: chromeExtensionInstaller
         )
     }
@@ -267,10 +286,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         appearancePreferences: AppearancePreferences,
         startupPreferences: StartupPreferences,
         dataImportProvider: DataImportStatusProviding,
+        bookmarkManager: BookmarkManager,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         aiChatURL: @escaping () -> URL = { AIChatRemoteSettings().aiChatURL },
         homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(),
         featureFlagger: FeatureFlagger,
+        topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     ) {
@@ -281,11 +304,15 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.appearancePreferences = appearancePreferences
         self.startupPreferences = startupPreferences
         self.dataImportProvider = dataImportProvider
+        self.bookmarkManager = bookmarkManager
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
         self.aiChatURL = aiChatURL
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
         self.chromeExtensionExperiment = OnboardingChromeExtensionExperiment(featureFlagger: featureFlagger)
+        self.topSitesPickerExperiment = topSitesPickerExperiment
+        self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
+        self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
     }
@@ -323,7 +350,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             goToAddressBar()
             return
         }
-        // To do: pixel (path chosen, from mode and source)
+        onboardingSharedPixelHandler.fire(.searchChatToggle(.clicked(.init(query))))
         switch query.mode {
         case .search:
             // Before the tab changes, so the results page already gets the search path's dialogs.
@@ -364,6 +391,34 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 }
                 continuation.resume(returning: self.dataImportProvider.didImport)
             })
+        }
+    }
+
+    func topSitesPickerAnswer() -> TopSitesPickerAnswer {
+        guard isStepActive(.topSitesPicker), topSitesPickerExperiment.shouldShowStep() else {
+            return TopSitesPickerAnswer(show: false, existingFavorites: nil)
+        }
+        let existingFavorites = bookmarkManager.list?.favoriteBookmarks.map(\.url) ?? []
+        return TopSitesPickerAnswer(show: true, existingFavorites: existingFavorites)
+    }
+
+    /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
+    /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
+    /// Each site without a favicon then gets the icon the page showed for it.
+    func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        var newFavorites: [WebsiteInfo] = []
+        for site in sites {
+            if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
+                guard !bookmark.isFavorite else { continue }
+                bookmark.isFavorite = true
+                bookmarkManager.update(bookmark: bookmark)
+            } else {
+                newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
+            }
+        }
+        bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
+        Task { @MainActor [topSitesPickerFaviconSeeder] in
+            await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
     }
 
@@ -433,6 +488,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             // No pixel for addressBarMode as it's the last step before final
             pixel = nil
+        case .topSitesPicker:
+            // POC: no pixels yet
+            pixel = nil
         case .searchOrChat:
             // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
             pixel = nil
@@ -473,8 +531,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
+        case .topSitesPicker:
+            // POC: no pixels yet
+            pixel = nil
         case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+            // Measured on submit, from the query's mode and source.
             pixel = nil
         }
         if let pixel {
@@ -502,9 +563,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .customization(.shown)
         case .addressBarMode:
             pixel = .searchExperience(.shown)
-        case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+        case .topSitesPicker:
+            // POC: no pixels yet
             pixel = nil
+        case .searchOrChat:
+            pixel = .searchChatToggle(.shown)
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
@@ -566,7 +629,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private func fireOnboardingFinishedPixels() {
         PixelKit.fire(GeneralPixel.onboardingFinalStepComplete, frequency: .dailyAndCount)
-        fireSharedPixelOnStepCompletion(for: .addressBarMode)
+        // The page reports the address bar step itself when the search or chat step follows it.
+        if !isStepActive(.searchOrChat) {
+            fireSharedPixelOnStepCompletion(for: .addressBarMode)
+        }
         chromeExtensionExperiment.fireMetric(.onboardingCompleted)
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
@@ -575,4 +641,15 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         PixelKit.fire(togglePixel, frequency: .dailyAndCount, includeAppVersionParameter: true)
     }
 
+}
+
+private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value {
+    init(_ query: OnboardingUserScript.SubmitQuery) {
+        switch (query.mode, query.source) {
+        case (.duckAi, .typed): self = .customChat
+        case (.duckAi, .suggestion): self = .suggestedChat
+        case (.search, .typed): self = .customSearch
+        case (.search, .suggestion): self = .suggestedSearch
+        }
+    }
 }

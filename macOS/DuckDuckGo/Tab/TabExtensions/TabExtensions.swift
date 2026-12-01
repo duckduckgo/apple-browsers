@@ -90,6 +90,7 @@ protocol TabExtensionDependencies {
     var contentScopeExperimentsManager: ContentScopeExperimentsManaging { get }
     var aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable { get }
     var aiChatSessionStore: AIChatSessionStoring { get }
+    var selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never> { get }
     var tabCrashAggregator: TabCrashAggregator { get }
     var tabsPreferences: TabsPreferences { get }
     var autoplayPreferences: AutoplayPreferences { get }
@@ -264,6 +265,7 @@ extension TabExtensionsBuilder {
         }
         add {
             SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
+                                       availabilityPublisher: dependencies.selectionToolsAvailability,
                                        webViewPublisher: args.webViewFuture)
         }
         add {

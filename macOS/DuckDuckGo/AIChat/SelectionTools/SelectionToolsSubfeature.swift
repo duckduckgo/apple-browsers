@@ -42,11 +42,6 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
         eventSubject.eraseToAnyPublisher()
     }
 
-    /// The page starts with the availability its injected config gave it, so only later changes are news to it.
-    var availabilityChanges: AnyPublisher<SelectionToolsAvailability, Never> {
-        configs.availabilityPublisher.dropFirst().eraseToAnyPublisher()
-    }
-
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
     private let configs: SelectionToolsConfigs
     private let skillActions: SelectionSkillActions
@@ -67,11 +62,9 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
 
     /// Tells the page at the web view's URL what the tools may do there now.
     @MainActor
-    @discardableResult
-    func pushConfig(into webView: WKWebView) -> SelectionToolsPageConfig {
-        let config = configs.availability(for: webView.url).pageConfig
-        broker?.push(method: SelectionToolsMessage.configChanged, params: config, for: self, into: webView)
-        return config
+    func pushConfig(into webView: WKWebView) {
+        broker?.push(method: SelectionToolsMessage.configChanged, params: configs.availability(for: webView.url).pageConfig,
+                     for: self, into: webView)
     }
 
     @MainActor

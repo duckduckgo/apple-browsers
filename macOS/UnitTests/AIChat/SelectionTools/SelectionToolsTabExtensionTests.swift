@@ -53,7 +53,9 @@ final class SelectionToolsTabExtensionTests {
                                         privacyConfigurationManager: MockPrivacyConfigurationManager(),
                                         skillActions: skillActions)
         subfeatureSubject = CurrentValueSubject(SelectionToolsSubfeature(configs: configs, skillActions: skillActions))
-        tabExtension = SelectionToolsTabExtension(subfeaturePublisher: subfeatureSubject, webViewPublisher: Just(webView))
+        tabExtension = SelectionToolsTabExtension(subfeaturePublisher: subfeatureSubject,
+                                                  availabilityPublisher: configs.availabilityPublisher,
+                                                  webViewPublisher: Just(webView))
         cancellable = tabExtension.eventPublisher.sink { [unowned self] in events.append($0) }
     }
 
@@ -120,6 +122,19 @@ final class SelectionToolsTabExtensionTests {
 
         #expect(tabExtension.selection == nil)
         #expect(events.last == .cleared)
+    }
+
+    // Only the push to the page needs its user scripts; the tab drops the selection either way.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func clearsTheSelection_WhenTheToolbarIsTurnedOff_EvenWithoutUserScripts() async throws {
+        try await selectText()
+        subfeatureSubject.send(nil)
+
+        preferences.showSelectionTools = false
+        await drainMainQueue()
+
+        #expect(tabExtension.selection == nil)
     }
 
     // Turning the toolbar off rebuilds the user scripts; a change after a rebuild still reaches the tab.

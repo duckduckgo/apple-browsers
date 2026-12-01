@@ -35,6 +35,7 @@ final class SelectionToolsTabExtension {
     private var cancellables = Set<AnyCancellable>()
 
     init(subfeaturePublisher: some Publisher<SelectionToolsSubfeature?, Never>,
+         availabilityPublisher: some Publisher<SelectionToolsAvailability, Never>,
          webViewPublisher: some Publisher<WKWebView, Never>) {
         webViewPublisher
             .sink { [weak self] in self?.webView = $0 }
@@ -51,13 +52,12 @@ final class SelectionToolsTabExtension {
             .sink { [weak self] in self?.handle($0) }
             .store(in: &cancellables)
 
+        // The page starts with the availability its injected config gave it, so only later changes are news to it.
         // Subscribed once for the tab, not once per subfeature: a rebuild swapping the subfeature in mid-change would
         // otherwise skip the change as the new subscription's first value.
-        subfeaturePublisher
-            .compactMap { $0?.availabilityChanges }
-            .first()
-            .switchToLatest()
-            .sink { [weak self] _ in self?.availabilityDidChange() }
+        availabilityPublisher
+            .dropFirst()
+            .sink { [weak self] in self?.availabilityDidChange(to: $0) }
             .store(in: &cancellables)
     }
 
@@ -75,9 +75,11 @@ final class SelectionToolsTabExtension {
         eventSubject.send(event)
     }
 
-    private func availabilityDidChange() {
-        guard let webView, let subfeature else { return }
-        if !subfeature.pushConfig(into: webView).showToolbar {
+    private func availabilityDidChange(to availability: SelectionToolsAvailability) {
+        if let webView, let subfeature {
+            subfeature.pushConfig(into: webView)
+        }
+        if availability != .toolbar {
             clearSelection()
         }
     }

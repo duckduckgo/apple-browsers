@@ -390,12 +390,12 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// The logic follows this priority:
     /// 1. If showing Dax fire dialog (onboarding) → return nil (skip all subtitles)
     /// 2. If there are ongoing downloads → show downloads warning
-    /// 3. If no tab view model → chats-not-deleted notice in the tab switcher, otherwise nil (settings)
+    /// 3. If no tab view model → chats-not-deleted notice in the tab switcher (up to 3 times), otherwise nil
     /// 4. If tab doesn't support tab history → show new tabs info
     /// 4a. If in fire mode → return nil (skip explanatory subtitles)
     /// 5. For AI tabs → show AI-specific description (up to 2 times)
     /// 6. For normal web tabs → show sign out warning (up to 2 times)
-    /// 7. Otherwise → chats-not-deleted notice, or nil
+    /// 7. Otherwise → chats-not-deleted notice (up to 3 times), or nil
     private static func computeSubtitle(fireContext: FireContext,
                                         tabViewModel: TabViewModel?,
                                         source: FireRequest.Source,
@@ -466,12 +466,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         return UserText.scopedFireConfirmationSignOutWarning
     }
 
-    /// The first few times also say where to change it; after that, the short notice.
-    private static func chatsNotDeletedSubtitle(keyValueStore: KeyValueStoring) -> String {
+    private static func chatsNotDeletedSubtitle(keyValueStore: KeyValueStoring) -> String? {
         let showCount = keyValueStore.object(forKey: Keys.chatsNotDeletedHintShowCount) as? Int ?? 0
 
         guard showCount < Self.maxChatsNotDeletedHintShowCount else {
-            return UserText.scopedFireConfirmationChatsNotDeleted
+            return nil
         }
 
         keyValueStore.set(showCount + 1, forKey: Keys.chatsNotDeletedHintShowCount)

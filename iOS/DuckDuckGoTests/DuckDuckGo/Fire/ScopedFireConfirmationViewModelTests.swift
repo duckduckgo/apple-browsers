@@ -829,7 +829,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     // MARK: - subtitle Tests - Duck.ai Chats Not Deleted
 
-    func testWhenWebTabSignOutWarningsUsedUpThenChatsNoticeShowsHintThreeTimesThenShortCopy() {
+    func testWhenWebTabSignOutWarningsUsedUpThenChatsNoticeShowsThreeTimesThenNothing() {
         let tabViewModel = createTabViewModel()
 
         let subtitles = (0..<6).map { _ in makeSUT(tabViewModel: tabViewModel, hasDuckAIChats: true).subtitle }
@@ -840,7 +840,7 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
             UserText.scopedFireConfirmationChatsNotDeletedHint,
             UserText.scopedFireConfirmationChatsNotDeletedHint,
             UserText.scopedFireConfirmationChatsNotDeletedHint,
-            UserText.scopedFireConfirmationChatsNotDeleted
+            nil
         ])
     }
 

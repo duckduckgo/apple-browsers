@@ -98,6 +98,8 @@ class MainViewCoordinator {
     var aiChatTabChatHeaderContainer: UIView!
     weak var aiChatTabChatHeaderView: AIChatTabChatHeaderView?
     var unifiedToggleInputContainer: UIView!
+    /// The input inside `unifiedToggleInputContainer`, nested into the display corners while it rests collapsed.
+    weak var unifiedToggleInputViewController: UnifiedToggleInputViewController?
     var aiTabCollapsedTopSeparator: UIView!
     private var aiTabCollapsedTopSeparatorLogicallyVisible = false
     var unifiedInputContentContainer: UIView!
@@ -684,20 +686,29 @@ class MainViewCoordinator {
         applyAITabCollapsedBarFloatingOffset()
     }
 
-    /// The collapsed Duck.ai bar sits as low as the buttons-only floating toolbar's glass, but never above its safe area slot,
-    /// which the toolbar's glass rises to in landscape to match the wide side insets.
+    /// The collapsed Duck.ai bar's pill sits as low as the buttons-only floating toolbar's glass, but never above its
+    /// safe area slot, which the toolbar's glass rises to in landscape to match the wide side insets. The pill sits
+    /// `restingCardBottomMargin` above the container's bottom, so the container moves that much further.
     var aiTabCollapsedBarFloatingOffset: CGFloat {
-        guard isFloatingUIEnabled, isAITabCollapsedBarFloatingOffsetEnabled(), #available(iOS 26.0, *) else { return 0 }
-        return max(0, BrowserToolbarView.standaloneFloatingBottomOffset(in: superview))
+        guard #available(iOS 26.0, *), let host = aiTabCollapsedBarConcentricHost else { return 0 }
+        return max(0, BrowserToolbarView.standaloneFloatingBottomOffset(in: host) + UnifiedToggleInputView.restingCardBottomMargin)
     }
 
-    /// Applied even with the flag off, so a flag turned off mid-session drops the offset it left behind.
+    /// The view whose display corners the collapsed Duck.ai row nests into; nil while that pose is off.
+    var aiTabCollapsedBarConcentricHost: UIView? {
+        guard isFloatingUIEnabled, isAITabCollapsedBarFloatingOffsetEnabled(), #available(iOS 26.0, *) else { return nil }
+        return superview
+    }
+
+    /// Applied even with the flag off, so a flag turned off mid-session drops the offset and margins it left behind.
     func applyAITabCollapsedBarFloatingOffset() {
-        let offset = aiTabCollapsedTopSeparatorLogicallyVisible ? aiTabCollapsedBarFloatingOffset : 0
+        let isResting = aiTabCollapsedTopSeparatorLogicallyVisible
+        let offset = isResting ? aiTabCollapsedBarFloatingOffset : 0
         // Only the vertical part, so a swipe's horizontal shift of the same views survives.
         unifiedToggleInputContainer?.transform.ty = offset
         aiTabCollapsedTopSeparator?.transform.ty = offset
         viewsFollowingAITabCollapsedBar.forEach { $0.transform.ty = offset }
+        unifiedToggleInputViewController?.concentricHost = isResting ? aiTabCollapsedBarConcentricHost : nil
     }
 
     /// Enforces the invariant: the separator can only be visible above a visible chrome. The

@@ -124,6 +124,13 @@ private final class BottomEdgeStrokeView: NSView {
     }
 }
 
+/// Root view of the omnibar panels. `MouseOverView` is a cell-less `NSControl`, which AppKit exposes to accessibility without its subviews.
+final class AIChatOmnibarRootView: MouseOverView {
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: subviews.filter { !$0.isHidden })
+    }
+}
+
 final class AIChatOmnibarContainerViewController: NSViewController {
 
     private enum Constants {
@@ -496,7 +503,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     override func loadView() {
-        view = MouseOverView()
+        view = AIChatOmnibarRootView()
     }
 
     override func viewDidLoad() {
@@ -1047,6 +1054,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self?.omnibarController.pixelHandler.fire(.fileRemoved)
             self?.lastAttachmentError = nil
             self?.omnibarController.removeFileAttachmentFromActiveTab(id: id)
+        }
+        attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
+            self?.omnibarController.removePastedTextFromActiveTab(id: id)
         }
         containerView.addSubview(attachmentsCarouselView)
 
@@ -2554,7 +2564,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 return omnibarController.selectedModelSupportsImageUpload || omnibarController.isImageGenerationMode
             case .file:
                 return omnibarController.selectedModelSupportsFileUpload
-            case .tab:
+            case .tab, .pastedText:
                 // Tab attachments are page content, not model-typed payloads — always renderable.
                 return true
             }

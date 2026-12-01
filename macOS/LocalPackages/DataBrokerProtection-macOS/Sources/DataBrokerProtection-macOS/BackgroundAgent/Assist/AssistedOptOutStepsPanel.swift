@@ -55,13 +55,6 @@ extension AssistedOptOutSession {
             }
         }
     }
-
-    var isAttemptRunning: Bool {
-        switch phase {
-        case .queued, .agentInControl, .userTurn: return true
-        case .ready, .submitted, .failed: return false
-        }
-    }
 }
 
 /// The side panel of the attempt window. It lists the broker's steps with their progress and holds the Stop and close buttons.
@@ -88,7 +81,6 @@ struct AssistedOptOutStepsPanel: View {
             } else {
                 Spacer(minLength: 0)
             }
-            feedbackNote
             footer
         }
         .padding(16)
@@ -190,35 +182,39 @@ struct AssistedOptOutStepsPanel: View {
             .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             .tint(Color(designSystemColor: .textLink, palette: palette))
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 12)
     }
 
+    @ViewBuilder
     private var footer: some View {
-        HStack(spacing: 12) {
-            if session.isAttemptRunning {
-                Text(AssistedOptOutText.closingStops)
-                    .font(.system(size: 13))
-                    .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            switch session.phase {
-            case .ready:
+        switch session.phase {
+        case .ready:
+            footerRow {
                 Button(AssistedOptOutText.cancel, action: close)
                     .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
-            case .submitted:
+            }
+        case .submitted:
+            footerRow {
                 Button(AssistedOptOutText.backToDashboard, action: close)
                     .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette)))
-            case .failed:
+            }
+        case .failed:
+            footerRow {
                 Button(AssistedOptOutText.close, action: close)
                     .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
                 Button(AssistedOptOutText.tryAgain, action: session.begin)
                     .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette)))
-            case .queued, .agentInControl, .userTurn:
+            }
+        case .queued, .agentInControl, .userTurn:
+            VStack(alignment: .leading, spacing: 12) {
+                feedbackNote
+                Text(AssistedOptOutText.closingStops)
+                    .font(.system(size: 13))
+                    .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(action: session.requestCancel) {
                     HStack(spacing: 8) {
                         Image(nsImage: DesignSystemImages.Glyphs.Size16.stopSquare)
@@ -230,6 +226,15 @@ struct AssistedOptOutStepsPanel: View {
                 .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12,
                                                      stateColors: .assistedOptOutDismiss(palette: palette)))
             }
+        }
+    }
+
+    private func footerRow<Buttons: View>(@ViewBuilder buttons: () -> Buttons) -> some View {
+        HStack(spacing: 12) {
+            feedbackNote
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12, content: buttons)
+                .fixedSize()
         }
     }
 }

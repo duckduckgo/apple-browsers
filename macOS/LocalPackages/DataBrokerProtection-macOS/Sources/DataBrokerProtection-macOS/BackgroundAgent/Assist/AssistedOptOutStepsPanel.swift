@@ -133,7 +133,7 @@ struct AssistedOptOutStepsPanel: View {
                                          userInstruction: session.currentStepTitle.map(AssistedOptOutText.userInstruction) ?? AssistedOptOutText.userInstructionFallback)
                 }
                 if session.phase == .userTurn, session.currentStepTitle == nil {
-                    AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: AssistedOptOutText.userInstructionFallback)
+                    AssistedOptOutYourTurnCard(message: AssistedOptOutText.userInstructionFallback)
                 }
                 if session.phase == .failed {
                     AssistedOptOutCalloutCard(title: AssistedOptOutText.pleaseTryAgain, message: AssistedOptOutText.failedInstruction, isError: true)
@@ -292,11 +292,22 @@ private struct AssistedOptOutStepRow: View {
                     .foregroundColor(Color(designSystemColor: state == .upcoming ? .textSecondary : .textPrimary, palette: palette))
                     .frame(minHeight: Self.markerSize)
                 if state == .userTurn {
-                    AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: userInstruction)
+                    AssistedOptOutYourTurnCard(message: userInstruction)
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+@MainActor
+private struct AssistedOptOutYourTurnCard: View {
+    let message: String
+    @State private var hasEntered = false
+
+    var body: some View {
+        AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: message)
+            .assistedOptOutEntrance(.init(offsetY: 6, animation: .easeOut(duration: 0.4)), hasEntered: $hasEntered)
     }
 }
 
@@ -405,5 +416,43 @@ private struct AssistedOptOutStepMarker: View {
         Circle()
             .fill(Color(designSystemColor: .surfaceTertiary, palette: palette))
             .overlay(Circle().strokeBorder(Color(designSystemColor: color, palette: palette), lineWidth: 2))
+    }
+}
+
+/// Where a view starts before it settles into place the first time it appears.
+private struct AssistedOptOutEntrance {
+    var offsetY: CGFloat = 0
+    var scale: CGFloat = 1
+    var rotation: Double = 0
+    var blur: CGFloat = 0
+    var anchor: UnitPoint = .center
+    let animation: Animation
+
+    static func overshoot(duration: TimeInterval, delay: TimeInterval) -> Animation {
+        .timingCurve(0.34, 1.56, 0.64, 1, duration: duration).delay(delay)
+    }
+}
+
+private struct AssistedOptOutEntranceModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let entrance: AssistedOptOutEntrance
+    @Binding var hasEntered: Bool
+
+    func body(content: Content) -> some View {
+        let isAtStart = !hasEntered && !reduceMotion
+        content
+            .opacity(isAtStart ? 0 : 1)
+            .blur(radius: isAtStart ? entrance.blur : 0)
+            .scaleEffect(isAtStart ? entrance.scale : 1, anchor: entrance.anchor)
+            .rotationEffect(.degrees(isAtStart ? entrance.rotation : 0), anchor: entrance.anchor)
+            .offset(y: isAtStart ? entrance.offsetY : 0)
+            .animation(reduceMotion ? nil : entrance.animation, value: hasEntered)
+            .onAppear { hasEntered = true }
+    }
+}
+
+private extension View {
+    func assistedOptOutEntrance(_ entrance: AssistedOptOutEntrance, hasEntered: Binding<Bool>) -> some View {
+        modifier(AssistedOptOutEntranceModifier(entrance: entrance, hasEntered: hasEntered))
     }
 }

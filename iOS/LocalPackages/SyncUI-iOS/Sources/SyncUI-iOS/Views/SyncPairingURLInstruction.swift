@@ -46,7 +46,7 @@ struct SyncPairingURLInstruction: View {
         let size = CGSize(width: ceil(text.size().width) + 12, height: ceil(font.lineHeight) + 8)
         return UIGraphicsImageRenderer(size: size).image { _ in
             UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light).performAsCurrent {
-                UIColor(designSystemColor: .decorationTertiary).setFill()
+                UIColor(white: 0.5, alpha: 0.8).setFill()
                 UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8).fill()
                 text.draw(at: CGPoint(x: 6, y: 4))
             }

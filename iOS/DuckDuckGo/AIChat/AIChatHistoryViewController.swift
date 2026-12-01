@@ -62,7 +62,7 @@ final class AIChatHistoryViewController: UIViewController {
     /// Set while a swipe-driven animation is in flight to suppress reactive reloads that
     /// would otherwise cancel the slide.
     private var isApplyingLocalUpdate = false
-    /// Chats whose single-chat delete has started; a repeat Fire or Delete on the same row is ignored.
+    /// Chats whose single-chat burn is in flight; a repeat Fire or Delete on the same row is ignored until it ends.
     private var pendingDeleteChatIds = Set<String>()
 
     private var isEditingChats = false
@@ -913,9 +913,12 @@ extension AIChatHistoryViewController: UITableViewDelegate {
 
     /// Deletes a single chat (confirmed Fire Button, or long-press Delete), animating the row out like the swipe action.
     private func performDelete(chatId: String) {
-        // The last visible row stays tappable until the async burn reloads the list; delete each chat once.
+        // The last visible row stays tappable until the async burn reloads the list; ignore repeats while the burn
+        // runs, and allow a retry once it ends (a failed burn leaves the chat listed).
         guard pendingDeleteChatIds.insert(chatId).inserted else { return }
-        viewModel.deleteChat(chatId: chatId)
+        viewModel.deleteChat(chatId: chatId) { [weak self] in
+            self?.pendingDeleteChatIds.remove(chatId)
+        }
         // Animate only when a row remains afterwards. Removing the last visible chat flips the
         // table to the empty-state / no-search-results layout (different section+row structure),
         // which `deleteRows` can't express — let the reactive reload handle that case.

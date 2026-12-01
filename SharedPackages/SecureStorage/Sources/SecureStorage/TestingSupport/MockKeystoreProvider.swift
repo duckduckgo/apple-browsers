@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import SecureStorage
 
+@_spi(Testing)
 public final class MockKeychainService: KeychainService {
 
     public enum Mode {
@@ -110,6 +110,7 @@ public final class MockKeychainService: KeychainService {
     }
 }
 
+@_spi(Testing)
 public class MockKeystoreProvider: SecureStorageKeyStoreProvider {
 
     public init() {}

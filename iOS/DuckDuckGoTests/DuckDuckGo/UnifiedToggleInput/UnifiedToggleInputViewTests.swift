@@ -1507,6 +1507,106 @@ final class UnifiedToggleInputViewTests: XCTestCase {
         wait(for: [expectation], timeout: 1)
     }
 
+    // MARK: - Resting side margin
+
+    /// A 402pt-wide Duck.ai row at rest: fire and Chats leading, menu trailing. Buttons are 48pt with 8pt to the card.
+    /// In a window, so changed constants reach the next layout pass.
+    private func makeRestingRow(_ layout: UnifiedToggleInputCardLayout = .flanked(.all)) -> UnifiedToggleInputView {
+        let sut = UnifiedToggleInputView(handler: UnifiedToggleInputHandler(isVoiceSearchEnabled: false))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.addSubview(sut)
+        addTeardownBlock { sut.removeFromSuperview() }
+        sut.isAITab = true
+        sut.frame = CGRect(x: 0, y: 0, width: 402, height: UnifiedToggleInputView.aiTabCollapsedFooterHeight)
+        sut.applyCardLayout(layout, animated: false)
+        sut.setFlankingAccessoriesVisible(layout.flankingAccessories)
+        sut.layoutIfNeeded()
+        return sut
+    }
+
+    private func menuButton(in view: UnifiedToggleInputView) throws -> UIButton {
+        try XCTUnwrap(allDescendants(of: UIButton.self, in: view).first { $0.accessibilityLabel == UserText.menuButtonHint })
+    }
+
+    func testWhenRestingSideMarginIsSetThenFlankedRowSitsThatFarFromEachEdge() throws {
+        let sut = makeRestingRow()
+
+        sut.restingSideMargin = 28
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.aiTabFireButton.frame.minX, 28)
+        XCTAssertEqual(sut.aiTabChatsButton.frame.minX, 28)
+        XCTAssertEqual(try menuButton(in: sut).frame.maxX, 402 - 28)
+        XCTAssertEqual(sut.cardFrame(in: sut).minX, 28 + 48 + 8)
+        XCTAssertEqual(sut.cardFrame(in: sut).maxX, 402 - 28 - 48 - 8)
+    }
+
+    func testWhenRestingSideMarginIsClearedThenFlankedRowReturnsToSixteenPoints() throws {
+        let sut = makeRestingRow()
+        sut.restingSideMargin = 28
+        sut.layoutIfNeeded()
+
+        sut.restingSideMargin = nil
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.aiTabFireButton.frame.minX, 16)
+        XCTAssertEqual(try menuButton(in: sut).frame.maxX, 402 - 16)
+        XCTAssertEqual(sut.cardFrame(in: sut).minX, 16 + 48 + 8)
+        XCTAssertEqual(sut.cardFrame(in: sut).maxX, 402 - 16 - 48 - 8)
+    }
+
+    func testWhenRestingSideMarginIsSetBeforeFlankingThenFlankedRowUsesIt() throws {
+        let sut = makeRestingRow(.collapsed)
+        sut.restingSideMargin = 24
+
+        sut.applyCardLayout(.flanked(.all), animated: false)
+        sut.setFlankingAccessoriesVisible(.all)
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.aiTabFireButton.frame.minX, 24)
+        XCTAssertEqual(try menuButton(in: sut).frame.maxX, 402 - 24)
+    }
+
+    func testWhenOnlyFireFlanksThenTheOtherSideOfTheCardUsesRestingSideMargin() {
+        let sut = makeRestingRow(.flanked(.fire))
+
+        sut.restingSideMargin = 28
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.cardFrame(in: sut).minX, 28 + 48 + 8)
+        XCTAssertEqual(sut.cardFrame(in: sut).maxX, 402 - 28)
+    }
+
+    func testWhenCollapsedThenCardUsesRestingSideMargin() {
+        let sut = makeRestingRow(.collapsed)
+
+        sut.restingSideMargin = 28
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.cardFrame(in: sut).minX, 28)
+        XCTAssertEqual(sut.cardFrame(in: sut).maxX, 402 - 28)
+    }
+
+    func testWhenExpandedThenRestingSideMarginDoesNotMoveTheCard() {
+        let sut = makeRestingRow()
+        sut.applyCardLayout(.expanded(showsToggle: false, showsToolbar: false), animated: false)
+        applyFittingHeight(to: sut, width: 402)
+        let expandedCard = sut.cardFrame(in: sut)
+
+        sut.restingSideMargin = 28
+        applyFittingHeight(to: sut, width: 402)
+
+        XCTAssertEqual(sut.cardFrame(in: sut).minX, expandedCard.minX)
+        XCTAssertEqual(sut.cardFrame(in: sut).maxX, expandedCard.maxX)
+    }
+
+    func testRestingCardSitsRestingCardBottomMarginAboveTheViewBottomInBothRestingLayouts() {
+        for layout in [UnifiedToggleInputCardLayout.collapsed, .flanked(.all), .flanked(.fire)] {
+            let sut = makeRestingRow(layout)
+            XCTAssertEqual(sut.bounds.maxY - sut.cardFrame(in: sut).maxY, UnifiedToggleInputView.restingCardBottomMargin, "\(layout)")
+        }
+    }
+
     private func activeCardHorizontalInset(in view: UnifiedToggleInputView) -> CGFloat? {
         view.constraints.first { constraint in
             constraint.isActive

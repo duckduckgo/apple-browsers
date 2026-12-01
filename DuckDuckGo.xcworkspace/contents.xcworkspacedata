@@ -35,6 +35,9 @@
          location = "group:DDGError">
       </FileRef>
       <FileRef
+         location = "group:DuckWireGuard">
+      </FileRef>
+      <FileRef
          location = "group:EventHub">
       </FileRef>
       <FileSystemSynchronizedGroup
@@ -64,6 +67,9 @@
       </FileRef>
       <FileRef
          location = "group:ScreenTimeDataCleaner">
+      </FileRef>
+      <FileRef
+         location = "group:SecureStorage">
       </FileRef>
       <FileRef
          location = "group:SERPInstallOrigin">

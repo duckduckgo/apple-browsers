@@ -51,6 +51,7 @@ final class AIChatContextualUTIHostTests: XCTestCase {
         attachMoreTabsFeature: AIChatContextualAttachMoreTabsFeatureProviding = AIChatContextualAttachMoreTabsFeature(),
         tabAttachmentSource: MultiTabAttachmentSource? = nil,
         start: ContextualInputStart = .expandedOnExistingChat,
+        floatingUIManager: FloatingUIManaging = FloatingUIManager(isFloatingUIFeatureEnabled: false),
         isCurrentPageAttachInProgress: @escaping () -> Bool = { false }
     ) {
         sut = AIChatContextualUTIHost(
@@ -62,6 +63,7 @@ final class AIChatContextualUTIHostTests: XCTestCase {
             isFireTab: false,
             attachMoreTabsFeature: attachMoreTabsFeature,
             start: start,
+            floatingUIManager: floatingUIManager,
             tabAttachmentSource: tabAttachmentSource,
             isCurrentPageAttachInProgress: isCurrentPageAttachInProgress
         )
@@ -428,6 +430,88 @@ final class AIChatContextualUTIHostTests: XCTestCase {
 
         XCTAssertTrue(inputView.isDescendant(of: second.view))
         XCTAssertEqual(inputView.frame.maxY, second.view.keyboardLayoutGuide.layoutFrame.minY)
+    }
+
+    // MARK: - Liquid Glass resting pose
+
+    private struct LiquidGlassFloatingUI: FloatingUIManaging {
+        let isFloatingUIEnabled: Bool
+        let isDuckAIAndInputLiquidGlassEnabled: Bool
+        let isFloatingTabSwitcherEnabled = false
+    }
+
+    /// A sheet with no keyboard up and the input resting as the plain pill.
+    private func mountRestingPill(liquidGlass: Bool) -> (parent: UIViewController, input: UIView) {
+        makeSUT(start: .collapsedOnExistingChat,
+                floatingUIManager: LiquidGlassFloatingUI(isFloatingUIEnabled: liquidGlass, isDuckAIAndInputLiquidGlassEnabled: liquidGlass))
+        let parent = UIViewController()
+        parent.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let input = sut.mount(in: parent)
+        parent.view.layoutIfNeeded()
+        return (parent, input)
+    }
+
+    private func pillFrame(in parent: UIViewController, input: UIView) throws -> CGRect {
+        let inputController = try XCTUnwrap(input.next as? UnifiedToggleInputViewController)
+        return inputController.inputCardFrame(in: parent.view)
+    }
+
+    @available(iOS 26, *)
+    func test_liquidGlass_restingPillSitsAtTheToolbarsGapFromTheBottomAndSides() throws {
+        let (parent, input) = mountRestingPill(liquidGlass: true)
+
+        let pill = try pillFrame(in: parent, input: input)
+        let physicalInset = BrowserToolbarView.floatingPhysicalInset(in: parent.view)
+        let outerInsets = BrowserToolbarView.floatingStandaloneOuterInsets(in: parent.view)
+        XCTAssertEqual(parent.view.bounds.maxY - pill.maxY, physicalInset, accuracy: 0.5)
+        XCTAssertEqual(pill.minX, outerInsets.left, accuracy: 0.5)
+        XCTAssertEqual(parent.view.bounds.maxX - pill.maxX, outerInsets.right, accuracy: 0.5)
+    }
+
+    func test_withoutLiquidGlass_restingPillStaysOnTheKeyboardGuideWithSixteenPointSides() throws {
+        let (parent, input) = mountRestingPill(liquidGlass: false)
+
+        let pill = try pillFrame(in: parent, input: input)
+        XCTAssertEqual(input.frame.maxY, parent.view.keyboardLayoutGuide.layoutFrame.minY)
+        XCTAssertEqual(pill.minX, 16, accuracy: 0.5)
+        XCTAssertEqual(parent.view.bounds.maxX - pill.maxX, 16, accuracy: 0.5)
+    }
+
+    @available(iOS 26, *)
+    func test_liquidGlass_expandedInputStaysAtTheSafeAreaBottom() {
+        let (parent, input) = mountRestingPill(liquidGlass: true)
+
+        sut.activateInput()
+        parent.view.layoutIfNeeded()
+
+        XCTAssertEqual(input.frame.maxY, parent.view.bounds.maxY - parent.view.safeAreaInsets.bottom, accuracy: 0.5)
+    }
+
+    @available(iOS 26, *)
+    func test_liquidGlass_freezeInputPosition_leavesTheRestingPillExactlyWhereItWas() {
+        let (parent, input) = mountRestingPill(liquidGlass: true)
+        let before = input.frame
+
+        sut.freezeInputPosition()
+        parent.view.layoutIfNeeded()
+
+        XCTAssertEqual(input.frame, before)
+    }
+
+    @available(iOS 26, *)
+    func test_liquidGlass_remountElsewhere_nestsIntoTheNewParent() throws {
+        let (first, _) = mountRestingPill(liquidGlass: true)
+        sut.freezeInputPosition()
+        sut.unmount(from: first)
+
+        let second = UIViewController()
+        second.view.frame = CGRect(x: 0, y: 0, width: 320, height: 568)
+        let input = sut.mount(in: second)
+        second.view.layoutIfNeeded()
+
+        let pill = try pillFrame(in: second, input: input)
+        XCTAssertEqual(second.view.bounds.maxY - pill.maxY, BrowserToolbarView.floatingPhysicalInset(in: second.view), accuracy: 0.5)
+        XCTAssertEqual(pill.minX, BrowserToolbarView.floatingStandaloneOuterInsets(in: second.view).left, accuracy: 0.5)
     }
 
     func testTabMenuSharesCurrentPagePendingAndDeliveredState() throws {

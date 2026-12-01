@@ -2180,3 +2180,69 @@ private extension UTIFooterController {
         performPrimaryAction(id)
     }
 }
+
+@MainActor
+final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
+
+    private var scheduledHides: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+    private var sut: UTIFooterController!
+
+    override func setUp() {
+        super.setUp()
+        scheduledHides = []
+        sut = UTIFooterController(viewModel: nil,
+                                  createImagePixelFiring: MockCreateImagePixelFiring(),
+                                  animator: { $0() },
+                                  scheduleVoiceUnavailableHide: { [unowned self] in scheduledHides.append(($0, $1)) })
+    }
+
+    override func tearDown() {
+        sut = nil
+        scheduledHides = []
+        super.tearDown()
+    }
+
+    private var shownIDs: [UTIFooterItem.ID] { sut.currentMessages.map(\.id) }
+
+    func testAShownReasonHidesOnItsOwnAfterFourSeconds() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+
+        XCTAssertEqual(shownIDs, [.voiceUnavailable])
+        XCTAssertEqual(scheduledHides.map(\.delay), [4])
+
+        scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testAnotherTapWhileShownKeepsItUpForTheFullTimeAgain() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+
+        XCTAssertEqual(scheduledHides.count, 2)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled, "The first hide no longer applies")
+        XCTAssertEqual(shownIDs, [.voiceUnavailable])
+
+        scheduledHides[1].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testHidingEarlyCancelsThePendingHide() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+
+        sut.syncVoiceUnavailable(nil)
+
+        XCTAssertTrue(shownIDs.isEmpty)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled)
+    }
+
+    func testATapAfterItHidRestoresIt() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+        scheduledHides[0].work.perform()
+
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+
+        XCTAssertEqual(shownIDs, [.voiceUnavailable])
+    }
+}

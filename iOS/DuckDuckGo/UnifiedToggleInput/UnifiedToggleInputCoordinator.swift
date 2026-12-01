@@ -601,6 +601,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             onTextChanged: { [weak self] in
                 self?.promptLengthGate?.refresh()
                 self?.refreshNewChatState()
+                // Typing turns the voice button into send, so its reason no longer applies.
+                self?.footerController?.syncVoiceUnavailable(nil)
             }
         ))
         keyboardMonitor = UTIKeyboardMonitor(environment: .init(

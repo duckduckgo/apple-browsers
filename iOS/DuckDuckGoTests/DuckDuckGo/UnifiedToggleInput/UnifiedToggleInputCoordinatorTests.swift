@@ -5186,6 +5186,16 @@ extension UnifiedToggleInputCoordinatorTests {
         XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount + mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
     }
 
+    func testTypingHidesTheShownReason() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage])
+
+        coordinator.setText("h")
+
+        XCTAssertTrue(shownVoiceReasons(in: coordinator).isEmpty)
+    }
+
     func testShownReasonFollowsTheVoiceButton() {
         let coordinator = makeFilesChatCoordinator()
         coordinator.viewController.handler.aiVoiceChatButtonTapped()

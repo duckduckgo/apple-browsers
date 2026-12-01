@@ -130,6 +130,24 @@
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Install the DuckDuckGo browser on your devices to start securely syncing your bookmarks and autofill data:";
 
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ has been added to Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d more";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ have been added to Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "New synced devices";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Review Activity";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "New synced device";
+
 /* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
 "sync.pairing-url.enter-code.instruction" = "go to %@ and Copy Text Code.";
 

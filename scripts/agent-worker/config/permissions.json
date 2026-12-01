@@ -20,7 +20,7 @@
       ]
     },
     {
-      "why": "Read-only git with -C on the checkout, which auto often uses. The path is exact and the subcommand follows it, since a wildcard there would also match other subcommands and options, and other repos whose config the agent could write",
+      "why": "Read-only git with -C on the checkout, which dstack often uses. The path is exact and the subcommand follows it, since a wildcard there would also match other subcommands and options, and other repos whose config the agent could write",
       "rules": [
         "Bash(git -C $CHECKOUT log:*)",
         "Bash(git -C $CHECKOUT show:*)",
@@ -37,7 +37,7 @@
       ]
     },
     {
-      "why": "auto's subagents, and its worktrees, scratch and evidence dirs (including making folders there). These are outside the checkout, so run_agent.sh also passes them with --add-dir",
+      "why": "dstack's subagents, and its worktrees, scratch and evidence dirs (including making folders there). These are outside the checkout, so run_agent.sh also passes them with --add-dir",
       "rules": [
         "Agent",
         "TodoWrite",
@@ -45,8 +45,8 @@
         "Write(/$WORKTREES/**)",
         "Edit(/$SCRATCH/**)",
         "Write(/$SCRATCH/**)",
-        "Edit(~/.auto/**)",
-        "Write(~/.auto/**)",
+        "Edit(~/.dstack/**)",
+        "Write(~/.dstack/**)",
         "Bash(git worktree add $WORKTREES/*)",
         "Bash(git worktree list:*)",
         "Bash(git worktree remove:*)",
@@ -98,18 +98,18 @@
       ]
     },
     {
-      "why": "auto's PR, babysit and evidence scripts",
+      "why": "dstack's PR, babysit and evidence scripts",
       "rules": [
-        "Bash(node $AUTO_DIR/skills/auto/scripts/resolve-models.ts:*)",
-        "Bash(node $AUTO_DIR/skills/auto/scripts/check-pr-body.ts:*)",
-        "Bash(node $AUTO_DIR/skills/auto/scripts/publish-pr.ts:*)",
-        "Bash(node $AUTO_DIR/skills/auto/scripts/watch-pr.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/log.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/snapshot.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/new-evidence.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/evidence-url.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/resolve-decision-log.ts:*)",
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/upload-evidence.ts:*)"
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/resolve-models.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/check-pr-body.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/publish-pr.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/watch-pr.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/log.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/snapshot.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/new-evidence.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/evidence-url.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/resolve-decision-log.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/upload-evidence.ts:*)"
       ]
     },
     {
@@ -153,17 +153,17 @@
         "Write(/$SCRATCH/**/.git)",
         "Edit(/$SCRATCH/**/.git/**)",
         "Write(/$SCRATCH/**/.git/**)",
-        "Edit(~/.auto/**/.git)",
-        "Write(~/.auto/**/.git)",
-        "Edit(~/.auto/**/.git/**)",
-        "Write(~/.auto/**/.git/**)"
+        "Edit(~/.dstack/**/.git)",
+        "Write(~/.dstack/**/.git)",
+        "Edit(~/.dstack/**/.git/**)",
+        "Write(~/.dstack/**/.git/**)"
       ]
     },
     {
-      "why": "auto's model config is written by run_agent.sh from config/auto.json, so the agent can't switch to another model",
+      "why": "dstack's model config is written by run_agent.sh from config/dstack.json, so the agent can't switch to another model",
       "rules": [
-        "Edit(~/.auto/config.json)",
-        "Write(~/.auto/config.json)"
+        "Edit(~/.dstack/config.json)",
+        "Write(~/.dstack/config.json)"
       ]
     },
     {
@@ -230,21 +230,21 @@
       ]
     },
     {
-      "why": "No auto script that needs Codex or dub, signs in interactively, or changes setup",
+      "why": "No dstack script that needs Codex or dub, signs in interactively, or changes setup",
       "rules": [
-        "Bash(node $AUTO_DIR/skills/show-me-your-work/scripts/upload-evidence.ts --login:*)",
-        "Bash(node $AUTO_DIR/skills/auto/scripts/merge-strategy.ts:*)",
-        "Bash(node $AUTO_DIR/skills/auto/scripts/pstack-runner.ts:*)",
-        "Bash(node $AUTO_DIR/skills/reflect/scripts/issue.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-config.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-deps.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-evidence.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-labels.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/setup-run.ts:*)",
-        "Bash(node $AUTO_DIR/skills/setup-auto/scripts/verify-models.ts:*)",
-        "Bash(node $AUTO_DIR/skills/statechart/scripts/statechart.ts:*)",
-        "Bash(node $AUTO_DIR/skills/statechart/scripts/supervisor.ts:*)",
-        "Bash(node $AUTO_DIR/skills/statechart/scripts/worker.ts:*)"
+        "Bash(node $DSTACK_DIR/skills/show-me-your-work/scripts/upload-evidence.ts --login:*)",
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/merge-strategy.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/auto/scripts/dstack-runner.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/reflect/scripts/issue.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/setup-config.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/setup-deps.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/setup-evidence.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/setup-labels.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/setup-run.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/setup-dstack/scripts/verify-models.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/statechart/scripts/statechart.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/statechart/scripts/supervisor.ts:*)",
+        "Bash(node $DSTACK_DIR/skills/statechart/scripts/worker.ts:*)"
       ]
     }
   ]

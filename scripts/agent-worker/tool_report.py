@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Write tool-report.md: every tool call the agent was denied, and every GitHub, git network or auto script call that
+"""Write tool-report.md: every tool call the agent was denied, and every GitHub, git network or dstack script call that
 failed, each with what to change to fix it.
 
 Usage: tool_report.py <result.json> <claude projects dir> <evidence dir>
 Env: CHECKOUT_DIR, the checkout the agent ran in, for rules written with ./
 
 Denials come from result.json's permission_denials. Failures are tool results marked as errors for gh, git push,
-fetch and pull, and auto's node scripts. A failure the agent retried successfully (a later call to the same
+fetch and pull, and dstack's node scripts. A failure the agent retried successfully (a later call to the same
 script or subcommand worked) goes under Recovered and isn't counted. A failed xc build or test isn't listed:
 fixing those is the agent's job.
 allowed-tools.txt and denied-tools.txt in the evidence dir say whether a denial was on purpose. The report goes to
@@ -35,7 +35,7 @@ WHY_DENIED = [
     ("Bash(git remote", "The agent pushes only to this repo's origin."),
     ("Bash(claude", "No nested Claude sessions."),
     ("Bash(codex", "Other models aren't available in the worker."),
-    ("Bash(node", "This auto script needs credentials or network the worker doesn't give (Codex, dub), signs in "
+    ("Bash(node", "This dstack script needs credentials or network the worker doesn't give (Codex, dub), signs in "
                   "interactively, or would change setup."),
     ("Edit(./.claude", "The checkout's .claude holds scripts the agent runs."),
     ("Write(./.claude", "The checkout's .claude holds scripts the agent runs."),
@@ -54,14 +54,14 @@ HINTS = [
     (r"refusing to allow a GitHub App to create or update workflow",
      "The change touches `.github/workflows/`, and the app has no Workflows permission on purpose. The agent "
      "shouldn't change workflows."),
-    (r"AUTO_DEPENDENCIES_UNPREPARED|dependencies are not prepared",
-     "auto's npm dependencies weren't prepared. Check that the `Set up auto plugin` step ran setup-deps without "
+    (r"DSTACK_DEPENDENCIES_UNPREPARED|dependencies are not prepared",
+     "dstack's npm dependencies weren't prepared. Check that the `Set up dstack plugin` step ran setup-deps without "
      "errors."),
     (r"Azure evidence|AADSTS|AuthorizationPermissionMismatch|ManagedIdentityCredential|WorkloadIdentityCredential",
-     "auto's upload-evidence couldn't sign in to or write to auto's artifact storage. Check that the `Azure identity "
-     "for auto` step ran and its refresher was still running (`azure_identity.sh`), that ARTIFACTS_CLIENT_ID's "
+     "dstack's upload-evidence couldn't sign in to or write to dstack's artifact storage. Check that the `Azure identity "
+     "for dstack` step ran and its refresher was still running (`azure_identity.sh`), that ARTIFACTS_CLIENT_ID's "
      "identity has a federated credential for the agent-worker environment, and that it can create blobs in the "
-     "`auto` container."),
+     "`apple` container."),
     (r"Resource not accessible by integration|HTTP 403",
      "The ddg-apple-agent-publish app is missing a permission for this call. Compare the call with the app's "
      "permissions (contents and pull requests write, checks, statuses read, actions write) and the `permissions` "
@@ -226,7 +226,7 @@ GH_VALUE_OPTIONS = {"-R", "--repo", "-X", "--method", "-H", "--header", "-f", "-
 
 
 def command_key(command):
-    """What counts as the same command when telling whether a failure was retried: the script for auto's node
+    """What counts as the same command when telling whether a failure was retried: the script for dstack's node
     scripts, the subcommand for git, and for gh its first two words that aren't options or their values, such as
     "pr view" or "api <endpoint>", so a retry only counts against the same subcommand or endpoint"""
     words = command.split()
@@ -311,7 +311,7 @@ def main():
             (recovered if retried else failures).append(failure)
 
     md = ["# Tool report", "",
-          "Tool calls the agent was denied, and GitHub, git network and auto script calls that failed. Each says how to "
+          "Tool calls the agent was denied, and GitHub, git network and dstack script calls that failed. Each says how to "
           f"fix it. The allow and deny lists are in {WORKFLOW}.", "",
           "The agent often works around these, for example by using Glob instead of `ls` or by retrying with the right "
           "arguments, so not every entry needs a change. Fix the ones that cost the run several turns or kept it from "

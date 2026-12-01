@@ -10,15 +10,15 @@ on:
         required: true
         type: string
       handoff:
-        description: "Handoff ID (a UUID, the handoff's prefix in the auto artifacts container)"
+        description: "Handoff ID (a UUID, the handoff's prefix in the apple artifacts container)"
         required: true
         type: string
       sha256:
         description: "SHA-256 of the plan"
         required: true
         type: string
-      auto_sha256:
-        description: "SHA-256 of the auto plugin zip in the handoff"
+      dstack_sha256:
+        description: "SHA-256 of the dstack plugin zip in the handoff"
         required: true
         type: string
 
@@ -31,12 +31,12 @@ concurrency:
 
 env:
   ARTIFACTS_ACCOUNT: ddgartifactsuse
-  DDG_AUTO_EVIDENCE_CONTAINER: apple
+  DDG_DSTACK_EVIDENCE_CONTAINER: apple
   # Inputs are checked in the agent job's first step before any of these paths are used. Storage is
   # create-only, so each run gets its own prefix
   PLAN_BLOB: ${{ inputs.handoff }}/plan.md
-  AUTO_BLOB: ${{ inputs.handoff }}/auto-claude.zip
-  AUTO_SHA256: ${{ inputs.auto_sha256 }}
+  DSTACK_BLOB: ${{ inputs.handoff }}/dstack-claude.zip
+  DSTACK_SHA256: ${{ inputs.dstack_sha256 }}
   EVIDENCE_PREFIX: ${{ inputs.handoff }}/${{ github.repository }}/${{ github.run_id }}-${{ github.run_attempt }}
   DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
   # Agent Status field and its option gids in the agent project
@@ -78,7 +78,7 @@ jobs:
           [[ "$TASK_GID" =~ ^[0-9]{1,20}$ ]] || { echo "::error::bad task_gid"; exit 1; }
           [[ "$HANDOFF" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || { echo "::error::bad handoff"; exit 1; }
           [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad sha256"; exit 1; }
-          [[ "$AUTO_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad auto_sha256"; exit 1; }
+          [[ "$DSTACK_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad dstack_sha256"; exit 1; }
           [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]] ||
             { echo "::error::dispatch on the agent-worker branch, not $DEFAULT_BRANCH"; exit 1; }
 
@@ -112,15 +112,15 @@ jobs:
           allow-no-subscriptions: true
 
       # The plan goes to a file and is never printed. The az login is removed before the agent runs, so the
-      # agent reaches storage only through auto's upload-evidence
+      # agent reaches storage only through dstack's upload-evidence
       - name: Download plan from artifacts.go
         env:
           SHA256: ${{ inputs.sha256 }}
         run: worker/scripts/agent-worker/blobs.sh plan "$RUNNER_TEMP/plan.md" "$SHA256"
 
-      # The orchestrator copies the pinned auto release here, since this runner can't reach where auto is released
-      - name: Download auto plugin from artifacts.go
-        run: worker/scripts/agent-worker/blobs.sh auto "$RUNNER_TEMP/auto-claude.zip" "$AUTO_SHA256"
+      # The orchestrator copies the pinned dstack release here, since this runner can't reach where dstack is released
+      - name: Download dstack plugin from artifacts.go
+        run: worker/scripts/agent-worker/blobs.sh dstack "$RUNNER_TEMP/dstack-claude.zip" "$DSTACK_SHA256"
 
       - name: Azure logout
         if: always()
@@ -157,23 +157,23 @@ jobs:
         continue-on-error: true
         run: command -v swiftlint > /dev/null || brew install swiftlint > /dev/null
 
-      # Unpacked outside the checkout and the agent's writable paths, so it can run auto's scripts but not change
-      # them. auto's setup-deps installs its npm packages here, without install scripts, and marks them prepared,
-      # which auto's evidence upload checks for
-      - name: Set up auto plugin
+      # Unpacked outside the checkout and the agent's writable paths, so it can run dstack's scripts but not change
+      # them. dstack's setup-deps installs its npm packages here, without install scripts, and marks them prepared,
+      # which dstack's evidence upload checks for
+      - name: Set up dstack plugin
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           set -euo pipefail
           node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
           [[ "$node_major" -ge 24 ]] || brew install node > /dev/null
-          auto="$RUNNER_TEMP/auto"
-          mkdir -p "$auto" "$RUNNER_TEMP/worktrees"
-          unzip -q "$RUNNER_TEMP/auto-claude.zip" -d "$auto"
-          node "$auto/skills/setup-auto/scripts/setup-deps.ts" --apply > /dev/null 2>&1 ||
-            { echo "::error::auto's setup-deps failed"; exit 1; }
-          echo "AUTO_DIR=$auto" >> "$GITHUB_ENV"
-          echo "auto $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$auto/.claude-plugin/plugin.json") ready"
+          dstack="$RUNNER_TEMP/dstack"
+          mkdir -p "$dstack" "$RUNNER_TEMP/worktrees"
+          unzip -q "$RUNNER_TEMP/dstack-claude.zip" -d "$dstack"
+          node "$dstack/skills/setup-dstack/scripts/setup-deps.ts" --apply > /dev/null 2>&1 ||
+            { echo "::error::dstack's setup-deps failed"; exit 1; }
+          echo "DSTACK_DIR=$dstack" >> "$GITHUB_ENV"
+          echo "dstack $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$dstack/.claude-plugin/plugin.json") ready"
 
       - name: Write prompt
         env:
@@ -209,8 +209,8 @@ jobs:
           command -v gh > /dev/null || brew install gh > /dev/null
           worker/scripts/agent-worker/github_token.sh "$RUNNER_TEMP/gh"
 
-      # For auto's upload-evidence, which writes the agent's evidence to auto's artifact storage as it publishes PRs
-      - name: Azure identity for auto
+      # For dstack's upload-evidence, which writes the agent's evidence to dstack's artifact storage as it publishes PRs
+      - name: Azure identity for dstack
         env:
           CLIENT_ID: ${{ vars.ARTIFACTS_CLIENT_ID }}
           TENANT_ID: ${{ vars.ARTIFACTS_TENANT_ID }}
@@ -254,7 +254,7 @@ jobs:
             "${build:-not run}" "${tests:-not run}" "${ran:+ (\`${ran// /\`, \`}\`)}" >> "$RUNNER_TEMP/evidence/summary.md"
           { echo "ok=$([[ -z $failure ]] && echo true || echo false)"; echo "failure=$failure"; } | tee -a "$GITHUB_OUTPUT"
 
-      # Denied tool calls and failed GitHub, git and auto script calls, each with how to fix it, for the Asana comment
+      # Denied tool calls and failed GitHub, git and dstack script calls, each with how to fix it, for the Asana comment
       - name: Tool report
         id: tools
         if: always() && steps.anthropic.outcome == 'success'
@@ -273,7 +273,7 @@ jobs:
           TASK_GID: ${{ inputs.task_gid }}
         run: |
           GH="$GH_TOKEN_DIR/bin/gh" \
-          LEAK_CORPUS="$GITHUB_WORKSPACE/worker/scripts/agent-worker/prompts:$AUTO_DIR" \
+          LEAK_CORPUS="$GITHUB_WORKSPACE/worker/scripts/agent-worker/prompts:$DSTACK_DIR" \
             python3 -I worker/scripts/agent-worker/pr_audit.py "$RUNNER_TEMP/evidence" target/.github/PULL_REQUEST_TEMPLATE.md
 
       - name: Stop the GitHub token refresher
@@ -302,12 +302,12 @@ jobs:
           echo "Evidence (SSO): $url/"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "- Agent (SSO): [summary.md]($url/summary.md), [changes.patch]($url/changes.patch), [result.json]($url/result.json), [transcript.md]($url/transcript.md)" >> "$GITHUB_STEP_SUMMARY"
-          # Whatever the agent didn't upload of auto's evidence (decision log, proofs, screenshots), with auto's
+          # Whatever the agent didn't upload of dstack's evidence (decision log, proofs, screenshots), with dstack's
           # own upload, and the final decision log's link for the task
-          log=$(worker/scripts/agent-worker/auto_evidence.sh "$HOME/.auto/evidence") || true
+          log=$(worker/scripts/agent-worker/dstack_evidence.sh "$HOME/.dstack/evidence") || true
           if [[ -n $log ]]; then
             echo "decision_log_url=$log" >> "$GITHUB_OUTPUT"
-            echo "- auto (SSO): [decision log]($log)" >> "$GITHUB_STEP_SUMMARY"
+            echo "- dstack (SSO): [decision log]($log)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Stop the Azure token refresher

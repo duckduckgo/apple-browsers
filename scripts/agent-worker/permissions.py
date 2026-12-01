@@ -3,7 +3,7 @@
 --allowedTools or --disallowedTools, with each $NAME placeholder filled from the environment variable of that name
 
 Usage: permissions.py allow|deny
-Env: CHECKOUT, WORKTREES, SCRATCH, AUTO_DIR, IDENTITY_DIR, GH_TOKEN_DIR, AZURE_TOKEN_DIR
+Env: CHECKOUT, WORKTREES, SCRATCH, DSTACK_DIR, IDENTITY_DIR, GH_TOKEN_DIR, AZURE_TOKEN_DIR
 """
 
 import json, os, string, sys

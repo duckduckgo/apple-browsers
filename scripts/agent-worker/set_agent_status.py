@@ -7,7 +7,7 @@ When the run ends:
 - Needs attention otherwise, with what to look at and how to try again
 
 Env: ASANA_APP_CLIENT_ID, ASANA_APP_CLIENT_SECRET, ASANA_APP_REFRESH_TOKEN, TASK_GID, RUN_URL,
-EVIDENCE_URL, DECISION_LOG_URL (auto's, when it kept one), STATUS_FIELD (Agent Status field gid), STATUS_OPTIONS
+EVIDENCE_URL, DECISION_LOG_URL (dstack's, when it kept one), STATUS_FIELD (Agent Status field gid), STATUS_OPTIONS
 (JSON map of status to option gid), and at the end AGENT (job result), CANCELLED, BUILD_OK, FAILURE, PR_URLS (the
 agent's own PRs, bottom of the stack first), AUDIT_FLAGS and TOOL_ISSUES (counts), and BG_STOPPED (true when the
 worker stopped a subagent the agent was still waiting for)
@@ -39,7 +39,7 @@ def evidence(e):
 
 
 def how(e):
-    """Where to see how the agent worked: auto's decision log and the full session, behind SSO"""
+    """Where to see how the agent worked: dstack's decision log and the full session, behind SSO"""
     ev, log = e.get("EVIDENCE_URL", "").rstrip("/"), e.get("DECISION_LOG_URL", "")
     links = []
     if re.fullmatch(r"https://artifacts\.go\.duckduckgo\.com/view/[^\s\"<>]+", log):

@@ -284,7 +284,19 @@ public class TabsModel: NSObject, NSCoding, TabsModelManaging {
         }
         _currentIndex = 0
     }
-    
+
+    func removeTabsShowingMissingLocalFiles() {
+        let tabsShowingMissingFiles = tabs.filter { tab in
+            guard let url = tab.link?.url, url.isFileURL else { return false }
+            return !FileManager.default.fileExists(atPath: url.path)
+        }
+        guard !tabsShowingMissingFiles.isEmpty else { return }
+        removeTabs(tabsShowingMissingFiles)
+        if tabs.isEmpty && !allowsEmpty {
+            tabs.append(Tab(fireTab: shouldCreateFireTabs))
+        }
+    }
+
     func tabExists(withHost host: String) -> Bool {
         return tabs.contains { $0.link?.url.host == host }
     }

@@ -677,6 +677,9 @@ final class MainCoordinator {
                 ?? TabsModel(desktop: isPadDevice, mode: .normal)
             fireModel = try tabsPersistence.getTabsModel(for: .fire)
                 ?? TabsModel(desktop: isPadDevice, mode: .fire)
+            // Documents opened from other apps are copies in the temporary directory, which is emptied on launch.
+            normalModel.removeTabsShowingMissingLocalFiles()
+            fireModel.removeTabsShowingMissingLocalFiles()
         }
         return TabsModelProvider(normalTabsModel: normalModel,
                                  fireModeTabsModel: fireModel,
@@ -858,8 +861,36 @@ extension MainCoordinator: URLHandling {
     }
 
     func handleURL(_ url: URL) {
+        var url = url
+        if url.isFileURL {
+            guard let copy = copyOpenedDocumentToTemporaryDirectory(url) else { return }
+            url = copy
+        }
         guard !handleAppDeepLink(url: url) else { return }
         controller.loadExternalLinkInNewTab(url)
+    }
+
+    /// Documents arrive from "Open With" in place, readable only while their security scope is held,
+    /// so the tab loads a copy. The temporary directory is emptied on every launch.
+    private func copyOpenedDocumentToTemporaryDirectory(_ documentURL: URL) -> URL? {
+        let isAccessingSecurityScope = documentURL.startAccessingSecurityScopedResource()
+        defer {
+            if isAccessingSecurityScope {
+                documentURL.stopAccessingSecurityScopedResource()
+            }
+        }
+        let copyDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenedDocuments", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let copyURL = copyDirectory.appendingPathComponent(documentURL.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: copyDirectory, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: documentURL, to: copyURL)
+            return copyURL
+        } catch {
+            Logger.general.error("Failed to copy opened document: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     private func handleEmailSignUpDeepLink(_ url: URL) -> Bool {

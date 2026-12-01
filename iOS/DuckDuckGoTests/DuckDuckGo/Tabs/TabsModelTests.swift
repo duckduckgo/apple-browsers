@@ -61,6 +61,36 @@ class TabsModelTests: XCTestCase {
         XCTAssertEqual(model.currentIndex, 0)
     }
 
+    func testWhenLocalFileIsMissingThenTabShowingItIsRemovedAndSelectionKept() throws {
+        let existingFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        try Data().write(to: existingFileURL)
+        defer { try? FileManager.default.removeItem(at: existingFileURL) }
+        let missingFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        let missingFileTab = Tab(link: Link(title: nil, url: missingFileURL))
+        let existingFileTab = Tab(link: Link(title: nil, url: existingFileURL))
+        let webTab = Tab(link: exampleLink)
+        let model = TabsModel(tabs: [missingFileTab, existingFileTab, webTab], desktop: false)
+        model.select(tab: webTab)
+
+        model.removeTabsShowingMissingLocalFiles()
+
+        XCTAssertEqual(model.tabs, [existingFileTab, webTab])
+        XCTAssertEqual(model.currentTab, webTab)
+    }
+
+    func testWhenOnlyTabShowsMissingLocalFileThenItIsReplacedWithNewTab() {
+        let missingFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        let missingFileTab = Tab(link: Link(title: nil, url: missingFileURL))
+        let model = TabsModel(tabs: [missingFileTab], desktop: false)
+
+        model.removeTabsShowingMissingLocalFiles()
+
+        XCTAssertEqual(model.count, 1)
+        XCTAssertNotEqual(model.tabs.first, missingFileTab)
+        XCTAssertNil(model.tabs.first?.link)
+        XCTAssertEqual(model.currentIndex, 0)
+    }
+
     func testWhenAtLeastOneTabIsNotViewedThenHasUnreadIsTrue() {
         let tab = Tab(link: exampleLink, viewed: false)
         

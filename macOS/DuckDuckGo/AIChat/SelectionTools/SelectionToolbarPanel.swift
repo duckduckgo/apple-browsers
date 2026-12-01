@@ -141,24 +141,36 @@ struct SelectionToolbarHoverArea: NSViewRepresentable {
 
     final class HoverView: NSView {
         var onHover: ((Bool) -> Void)?
-        private var trackingArea: NSTrackingArea?
+        private var isPointerInside = false
 
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            if let trackingArea {
-                removeTrackingArea(trackingArea)
-            }
-            let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
-            addTrackingArea(area)
-            trackingArea = area
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            // Kept for the view's life: AppKit fits it to the visible rect, and reports the pointer leaving when the view
+            // shrinks away from it. A new area added under the pointer reports the pointer entering.
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
         }
 
         override func mouseEntered(with event: NSEvent) {
-            onHover?(true)
+            pointerMoved(to: event.locationInWindow)
         }
 
         override func mouseExited(with event: NSEvent) {
-            onHover?(false)
+            pointerMoved(to: event.locationInWindow)
+        }
+
+        /// When an action shrinks the toolbar to the chip around the pointer that clicked, AppKit reports the pointer
+        /// leaving and entering though it didn't move. Only a crossing of the view's edge counts, so the chip expands
+        /// when the pointer comes back to it.
+        private func pointerMoved(to locationInWindow: NSPoint) {
+            // Not visibleRect: AppKit can still have the larger size cached for it while the toolbar shrinks.
+            let isInside = isMousePoint(convert(locationInWindow, from: nil), in: bounds)
+            guard isInside != isPointerInside else { return }
+            isPointerInside = isInside
+            onHover?(isInside)
         }
 
         /// Clicks go to the button above it.

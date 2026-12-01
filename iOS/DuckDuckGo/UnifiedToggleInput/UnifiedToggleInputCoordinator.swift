@@ -1554,6 +1554,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               highUsageNotice: viewModel == nil ? nil : makeHighUsageNoticeSource(),
                                               attachmentPrivacyNotice: attachmentPrivacyNoticeSource,
                                               multiTabPromotion: multiTabPromotionSource,
+                                              defaultModelNudge: makeDefaultModelNudgeSource(),
                                               measurement: makeUsageWarningMeasurement(),
                                               highUsageMeasurement: makeUsageWarningMeasurement(),
                                               createImagePixelFiring: createImagePixelFiring,
@@ -1562,6 +1563,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               })
         footerController?.onAttachmentPrivacyEvent = { [weak self] action, kind in
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
+        }
+        footerController?.onOpenDefaultModelSettings = { [weak self] in
+            guard let self else { return }
+            pixelReporter.reportDefaultModelNudgeSettingsTapped()
+            boundUserScript?.submitOpenSettingsAction(params: .defaultModelPicker)
         }
         footerController?.presenter = viewController
         // The "type @" tip hides the new chat hints while it shows.
@@ -1584,6 +1590,18 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.footerController?.refresh() }
             .store(in: &cancellables)
+    }
+
+    private func makeDefaultModelNudgeSource() -> UTIFooterDefaultModelNudgeSource {
+        UTIFooterDefaultModelNudgeSource(context: { [weak self] in
+            guard let self, !isApplyingState else { return nil }
+            return UTIDefaultModelNudgeContext(isFeatureOn: featureFlagger.isFeatureOn(.aiChatDefaultModelNudge),
+                                               isFireMode: viewController.handler.isFireTab,
+                                               surface: pixelSurface,
+                                               newChatDefault: modelStore.newChatDefaultSelection,
+                                               selectedModelId: persistedModelId,
+                                               isNewChat: !hasSubmittedPrompt)
+        })
     }
 
     /// Stops the cheaper-model CTA suggesting something that can't handle the current draft.
@@ -2311,6 +2329,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             guard oldValue != hasSubmittedPrompt else { return }
             Logger.unifiedInputState.debug("hasSubmittedPrompt \(oldValue, privacy: .public) → \(self.hasSubmittedPrompt, privacy: .public) [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
             refreshNewChatState()
+            footerController?.refreshDefaultModelNudge()
         }
     }
 
@@ -3141,6 +3160,11 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didTapFooterLink url: URL, messageID: UTIFooterItem.ID) {
+        // The nudge only shows on inputs over a Duck.ai page, so its settings open in that page.
+        if messageID == .defaultModelNudge {
+            footerController?.openDefaultModelSettings()
+            return
+        }
         footerController?.recordLinkTapped(messageID)
         delegate?.unifiedToggleInputDidRequestOpenInNewTab(url)
     }

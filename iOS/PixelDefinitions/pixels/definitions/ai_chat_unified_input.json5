@@ -745,5 +745,12 @@
         "triggers": ["other"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
+    },
+    "aichat_unified_input_default_model_nudge_settings_tapped": {
+        "description": "Fires when the user taps the Settings link on the default model nudge in the Unified Toggle Input footer, which opens Duck.ai settings at the default model picker. The nudge shows on the Duck.ai tab and the contextual chat sheet after a second pick of a model other than the new-chat default.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "unified_input_surface"]
     }
 }

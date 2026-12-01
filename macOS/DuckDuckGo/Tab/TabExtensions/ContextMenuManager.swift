@@ -49,7 +49,8 @@ final class ContextMenuManager: NSObject {
     private let selectionSkillPerformer: SelectionSkillPerforming?
     private var selectionToolsAvailability = SelectionToolsAvailability.unavailable
     private var selectionReportPairing = SelectionMenuReportPairing()
-    /// The open menu's Duck.ai item, which a report landing while the menu is open can leave with nothing to offer.
+    /// The open menu's separator above Search and its Duck.ai item, which a report landing while the menu is open can show or hide.
+    private weak var duckAISeparator: NSMenuItem?
     private weak var duckAIItem: NSMenuItem?
 
     private var isEmailAddress: Bool {
@@ -298,16 +299,22 @@ extension ContextMenuManager {
 
     /// With the selection tools on, every Duck.ai action on the selection is in one submenu, the toolbar's actions.
     private func handleSearchWebItemWithSelectionTools(at index: Int, in menu: NSMenu) {
-        guard !selectionContextMenu.items.isEmpty else {
-            menu.replaceItem(at: index, with: searchMenuItem(makeBurner: isCurrentWindowBurner))
-            return
-        }
-
+        let separator = NSMenuItem.separator()
         let duckAIItem = duckAISubmenuItem()
-        menu.insertItem(.separator(), at: index)
+        menu.insertItem(separator, at: index)
         menu.replaceItem(at: index + 1, with: searchMenuItem(makeBurner: isCurrentWindowBurner))
         menu.insertItem(duckAIItem, at: index + 2)
+        duckAISeparator = separator
         self.duckAIItem = duckAIItem
+        updateDuckAIItemVisibility()
+    }
+
+    /// The separator and the item stay in the menu with the tools on, since the page's report can land after the menu
+    /// opened and change whether the submenu offers anything.
+    private func updateDuckAIItemVisibility() {
+        let isHidden = selectionContextMenu.items.isEmpty
+        duckAISeparator?.isHidden = isHidden
+        duckAIItem?.isHidden = isHidden
     }
 
     /// The submenu for the open menu's selection, with the page's report for it if one paired with the menu.
@@ -324,7 +331,7 @@ extension ContextMenuManager {
 
     private func selectionMenuReportReceived(_ report: SelectionMenuActionsReport) {
         selectionReportPairing.received(report, at: ProcessInfo.processInfo.systemUptime)
-        duckAIItem?.isHidden = selectionContextMenu.items.isEmpty
+        updateDuckAIItemVisibility()
     }
 
     private func handleReloadItem(_ item: NSMenuItem, at index: Int, in menu: NSMenu) {
@@ -444,6 +451,7 @@ private extension ContextMenuManager {
 
     func refreshMenuItems(menu: NSMenu) {
         selectionReportPairing.menuOpened(selectedText: selectedText ?? "", at: ProcessInfo.processInfo.systemUptime)
+        duckAISeparator = nil
         duckAIItem = nil
 
         // While onboarding locks the window, the page menu only offers items that stay on the page.

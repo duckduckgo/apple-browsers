@@ -214,6 +214,26 @@ struct SelectionContextMenuManagerTests {
         events.send(report("", key: SelectedTextKey.of("Some text"), actions: []))
 
         #expect(item.isHidden)
+        #expect(titles(menu) == [WKMenuItemIdentifier.lookUp.rawValue, UserText.searchWithDuckDuckGo, WKMenuItemIdentifier.copy.rawValue])
+    }
+
+    // With Ask, Summarize and Translate off, only a skill the page reports fills the submenu, and the report can land
+    // after the menu opened.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func showsTheDuckAIItem_WhenALateReportOffersSomething() throws {
+        config.shouldDisplaySelectionContextMenuItem = false
+        config.shouldDisplaySummarizationMenuItem = false
+        config.shouldDisplayTranslationMenuItem = false
+        let manager = makeManager()
+        let menu = openMenu(manager, selectedText: "Some text")
+        #expect(titles(menu) == [WKMenuItemIdentifier.lookUp.rawValue, UserText.searchWithDuckDuckGo, WKMenuItemIdentifier.copy.rawValue])
+
+        events.send(report(actions: [SelectionAction(id: "explain-selection", options: nil)]))
+
+        #expect(titles(menu) == [WKMenuItemIdentifier.lookUp.rawValue, Self.separator, UserText.searchWithDuckDuckGo, UserText.aiChatTitle,
+                                 WKMenuItemIdentifier.copy.rawValue])
+        #expect(titles(try openSubmenu(of: menu)) == ["Explain"])
     }
 
     // The page's text leaves out what the user can't see, so the action runs on it, cited with the tab's page.

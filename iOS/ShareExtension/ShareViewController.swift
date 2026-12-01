@@ -22,7 +22,7 @@ import FoundationExtensions
 import UIKit
 import Social
 import Core
-import os.log
+import UniformTypeIdentifiers
 
 class ShareViewController: SLComposeServiceViewController {
 
@@ -35,14 +35,20 @@ class ShareViewController: SLComposeServiceViewController {
         static let openURLSelector = "openURL:"
     }
 
+    private var hasStartedHandoff = false
+
     override func configurationItems() -> [Any]! {
-        if let urlProvider = getItemProvider(identifier: Identifier.url) {
+        guard !hasStartedHandoff else { return [] }
+        hasStartedHandoff = true
+
+        if let pdfProvider = getItemProvider(identifier: UTType.pdf.identifier) {
+            loadPDF(from: pdfProvider)
+        } else if let urlProvider = getItemProvider(identifier: Identifier.url) {
             loadUrl(fromUrlProvider: urlProvider)
         } else if let textProvider = getItemProvider(identifier: Identifier.text) {
             loadText(fromTextProvider: textProvider)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            self.cancel()
+        } else {
+            cancel()
         }
         return []
     }
@@ -61,42 +67,88 @@ class ShareViewController: SLComposeServiceViewController {
         return nil
     }
 
-    private func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
+    private nonisolated func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            if let url = item as? URL {
-                self?.open(url: url)
+            guard let url = item as? URL else {
+                self?.finish(with: nil)
+                return
             }
+            if url.isFileURL {
+                self?.stagePDF(at: url)
+            } else {
+                self?.finish(with: Self.quickLink(to: url))
+            }
+        }
+    }
+
+    private func loadPDF(from provider: NSItemProvider) {
+        let suggestedName = provider.suggestedName
+        provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { [weak self] url, _ in
+            if let url {
+                self?.stagePDF(at: url, suggestedName: suggestedName, isPDFRepresentation: true)
+            } else if provider.hasItemConformingToTypeIdentifier(Identifier.url) {
+                self?.loadUrl(fromUrlProvider: provider)
+            } else {
+                self?.finish(with: nil, fileReadFailed: true)
+            }
+        }
+    }
+
+    private nonisolated func stagePDF(at url: URL, suggestedName: String? = nil, isPDFRepresentation: Bool = false) {
+        do {
+            let handoff = try SharedPDFHandoff.stage(from: url, suggestedName: suggestedName, isPDFRepresentation: isPDFRepresentation)
+            finish(with: handoff?.launchURL ?? Self.quickLink(to: url))
+        } catch {
+            finish(with: nil, fileReadFailed: true)
         }
     }
 
     private func loadText(fromTextProvider textProvider: NSItemProvider) {
         textProvider.loadItem(forTypeIdentifier: Identifier.text, options: nil) { [weak self] (item, _) in
-            guard let query = item as? String else { return }
-            guard let url = URL.makeSearchURL(query: query) else {
-                Logger.lifecycle.error("Couldn‘t form URL for query “\(query, privacy: .public)”")
+            guard let query = item as? String, let url = URL.makeSearchURL(query: query) else {
+                self?.finish(with: nil)
                 return
             }
-            self?.open(url: url)
+            self?.finish(with: Self.quickLink(to: url))
         }
     }
 
-    private func open(url: URL) {
+    private nonisolated static func quickLink(to url: URL) -> URL? {
+        URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))
+    }
+
+    private nonisolated func finish(with launchURL: URL?, fileReadFailed: Bool = false) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let launchURL {
+                open(launchURL)
+            } else if fileReadFailed {
+                extensionContext?.cancelRequest(withError: CocoaError(.fileReadUnknown))
+            } else {
+                cancel()
+            }
+        }
+    }
+
+    private func open(_ deepLink: URL) {
         let selector = sel_registerName(Constants.openURLSelector)
-        let deepLink = URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))!
         var responder = self as UIResponder?
-        while responder != nil {
+        while let current = responder {
             if #available(iOS 18.0, *) {
-                if let application = responder as? UIApplication {
-                    application.open(deepLink, options: [:], completionHandler: nil)
-                    break
+                if let application = current as? UIApplication {
+                    application.open(deepLink, options: [:]) { [weak self] _ in
+                        self?.extensionContext?.completeRequest(returningItems: [])
+                    }
+                    return
                 }
             } else {
-                if responder!.responds(to: selector) {
-                    _ = responder?.perform(selector, with: deepLink, with: {})
+                if current.responds(to: selector) {
+                    _ = current.perform(selector, with: deepLink, with: {})
                     break
                 }
             }
-            responder = responder!.next
+            responder = current.next
         }
+        extensionContext?.completeRequest(returningItems: [])
     }
 }

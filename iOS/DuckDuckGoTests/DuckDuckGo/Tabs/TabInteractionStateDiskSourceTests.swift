@@ -55,7 +55,7 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
 
     func testInteractionStateWithExternalPDFIsNotWrittenToDisk() throws {
         let tab = Tab.mock()
-        tab.externalPDF = try XCTUnwrap(ExternalPDF(url: URL(fileURLWithPath: "/Documents/External.pdf")))
+        tab.externalPDF = try XCTUnwrap(ExternalPDF(copying: makeExternalPDFSource()))
 
         sut.saveState(Data.random(), for: tab)
 

@@ -3272,9 +3272,12 @@ class MainViewController: UIViewController {
 
     /// A link another app asked the browser to open.
     func loadExternalLinkInNewTab(_ url: URL) {
+        if url.isFileURL {
+            loadExternalFileInNewTab(url)
+            return
+        }
         guard url.isDuckAIURL else {
-            loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp,
-                            externalPDF: ExternalPDF(url: url))
+            loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp)
             return
         }
         // Mirrors the reuse order in `loadUrlInNewTab`: a tab already on the URL is only selected, nothing loads.
@@ -3283,6 +3286,30 @@ class MainViewController: UIViewController {
         let entrySource = reportDuckAIDirectNavigation(to: url, via: .external, opensNewTab: opensNewTab)
         loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp,
                         completion: reusesOpenTab ? nil : stampingDuckAIEntrySource(entrySource, then: nil))
+    }
+
+    private func loadExternalFileInNewTab(_ url: URL) {
+        importExternalPDF(fallbackURL: url) { try ExternalPDF(copying: url) }
+    }
+
+    func loadSharedPDFInNewTab(_ handoff: SharedPDFHandoff) {
+        importExternalPDF { try ExternalPDF(claiming: handoff) }
+    }
+
+    private func importExternalPDF(fallbackURL: URL? = nil, read: @escaping @Sendable () throws -> ExternalPDF?) {
+        Task { [weak self] in
+            do {
+                let pdf = try await Task.detached(priority: .userInitiated, operation: read).value
+                guard let url = pdf?.url ?? fallbackURL else { return }
+                self?.loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil,
+                                      fromExternalLink: true, entrance: .fromOutsideTheApp, externalPDF: pdf)
+            } catch {
+                guard let self else { return }
+                let alert = UIAlertController(title: nil, message: UserText.externalPDFReadError, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: UserText.actionOK, style: .default))
+                (presentedViewController ?? self).present(alert, animated: true)
+            }
+        }
     }
 
     /// Load URL in a new tab, with option to reuse an existing tab.
@@ -3296,7 +3323,7 @@ class MainViewController: UIViewController {
     ///   - fromExternalLink: A flag indicating if the URL is from an external link. Defaults to `false`.
     ///   - voiceMode: When true, marks the new tab as opened from voice search.
     ///   - entrance: How a new tab comes into view; it grows in unless the caller names why not.
-    ///   - externalPDF: Access to a PDF handed off by another app.
+    ///   - externalPDF: Temporary copy of a PDF handed off by another app.
     ///   - completion: Optional closure run once the new/selected tab is in place. When `clearInProgress`
     ///     is true at call time, this fires only after the data clear completes (via `postClear`).
     ///     Timing relative to UI refresh differs by exit path: the URL-reuse branch fires this before
@@ -3345,17 +3372,8 @@ class MainViewController: UIViewController {
         if case .tabWithId(let id) = request.reuseExisting, let existing = tabManager.first(withId: id) {
             selectTab(existing)
             finishShowingTab(existing, completion: request.completion)
-        } else if request.reuseExisting != .none, let existing = tabManager.first(withUrl: request.url),
-                  request.externalPDF == nil || existing.externalPDF?.url == request.url {
-            let existingController = tabManager.controller(for: existing)
-            let shouldRetryPDF = request.externalPDF != nil && existingController?.isError == true
-            if let externalPDF = request.externalPDF, existingController == nil || shouldRetryPDF {
-                existing.externalPDF = externalPDF
-            }
+        } else if request.reuseExisting != .none, let existing = tabManager.first(withUrl: request.url) {
             selectTab(existing)
-            if shouldRetryPDF {
-                loadUrl(request.url, fromExternalLink: request.fromExternalLink)
-            }
             request.completion?(existing)
         } else {
             present { [weak self] in self?.buildTab(for: request) }

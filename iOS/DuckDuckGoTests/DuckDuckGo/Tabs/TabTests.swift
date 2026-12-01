@@ -26,6 +26,19 @@ import WebExtensions
 @testable import Core
 @testable import DuckDuckGo
 
+extension XCTestCase {
+    func makeExternalPDFSource() throws -> URL {
+        let fileManager = FileManager.default
+        let directory = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
+        addTeardownBlock { try fileManager.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("External.PDF")
+        try Data("%PDF-1.4".utf8).write(to: url)
+        return url
+    }
+}
+
 class TabTests: XCTestCase {
 
     struct Constants {
@@ -74,16 +87,58 @@ class TabTests: XCTestCase {
     }
 
     func testExternalPDFStaysInTheOpenTabButIsNotRestored() throws {
-        let url = URL(fileURLWithPath: "/Documents/External.PDF")
-        let tab = Tab(link: Link(title: "External", url: url))
-        tab.externalPDF = try XCTUnwrap(ExternalPDF(url: url))
+        let source = try makeExternalPDFSource()
+        let pdf = try XCTUnwrap(ExternalPDF(copying: source))
+        let tab = Tab(link: Link(title: "External", url: pdf.url))
+        tab.externalPDF = pdf
 
         let data = try NSKeyedArchiver.archivedData(withRootObject: tab.archivalSnapshot(), requiringSecureCoding: false)
-        let restoredTab = try XCTUnwrap(NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data) as? Tab)
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
+        unarchiver.requiresSecureCoding = false
+        let restoredTab = try XCTUnwrap(unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey) as? Tab)
 
-        XCTAssertEqual(tab.link?.url, url)
+        XCTAssertEqual(tab.link?.url, pdf.url)
         XCTAssertTrue(restoredTab.isHomeTab)
         XCTAssertNil(restoredTab.externalPDF)
+    }
+
+    func testExternalPDFCopiesBytesIntoTemporaryStorageAndRemovesOnlyTheCopy() throws {
+        let source = try makeExternalPDFSource()
+        var pdf = try ExternalPDF(copying: source)
+        let copy = try XCTUnwrap(pdf?.url)
+        let originalData = try Data(contentsOf: source)
+
+        XCTAssertEqual(copy.deletingLastPathComponent().deletingLastPathComponent(), FileManager.default.temporaryDirectory)
+        XCTAssertEqual(copy.lastPathComponent, source.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: copy), originalData)
+
+        pdf = nil
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.deletingLastPathComponent().path))
+        XCTAssertEqual(try Data(contentsOf: source), originalData)
+    }
+
+    func testExternalPDFRejectsPDFNamedDirectoryAndMissingFile() throws {
+        let source = try makeExternalPDFSource()
+        let directory = source.deletingLastPathComponent().appendingPathComponent("Directory.pdf", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+
+        XCTAssertThrowsError(try ExternalPDF(copying: directory))
+        XCTAssertThrowsError(try ExternalPDF(copying: source.deletingLastPathComponent().appendingPathComponent("Missing.pdf")))
+    }
+
+    func testSharedPDFHandoffTransfersTheDocumentOnlyOnce() throws {
+        let source = try makeExternalPDFSource()
+        let staged = try XCTUnwrap(SharedPDFHandoff.stage(from: source))
+        let query = AppDeepLinkSchemes.query(fromQuickLink: staged.launchURL)
+        let handoff = try XCTUnwrap(SharedPDFHandoff(query: query))
+        let pdf = try ExternalPDF(claiming: handoff)
+
+        XCTAssertFalse(staged.launchURL.absoluteString.contains(source.lastPathComponent))
+        XCTAssertEqual(try Data(contentsOf: pdf.url), try Data(contentsOf: source))
+        XCTAssertEqual(pdf.url.lastPathComponent, source.lastPathComponent)
+        XCTAssertThrowsError(try ExternalPDF(claiming: handoff))
+        XCTAssertNil(SharedPDFHandoff(query: SharedPDFHandoff.queryPrefix + "../External.PDF"))
     }
 
     func testTabsArchivedWithoutLinkPreviewDomainsRestoreWithEmptySet() throws {

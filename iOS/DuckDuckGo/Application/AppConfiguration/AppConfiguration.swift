@@ -63,6 +63,7 @@ struct AppConfiguration {
         onboardingConfiguration.migrateToNewOnboarding()
         OnboardingSharedPixelsVariantMigration.migrateLegacyVariantIfNeeded(in: onboardingSharedPixelsStorage)
         clearTemporaryDirectory()
+        SharedPDFHandoff.removeExpiredFiles()
         try persistentStoresConfiguration.configure(syncKeyValueStore: appKeyValueStore, isBookmarksDBFilePresent: isBookmarksDBFilePresent)
         migrateAIChatSettings()
         setDefaultOmnibarModeIfNeeded()

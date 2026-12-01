@@ -33,20 +33,29 @@ protocol TabObserver: AnyObject {
     
 }
 
-final class ExternalPDF {
+final class ExternalPDF: Sendable {
     let url: URL
-    private let hasSecurityScope: Bool
+    private let directory: URL
 
-    init?(url: URL) {
-        guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return nil }
+    init?(copying source: URL) throws {
+        let directory = Self.makeDirectoryURL()
+        guard let url = try SharedPDFHandoff.copyPDF(from: source, to: directory) else { return nil }
+        self.directory = directory
         self.url = url
-        hasSecurityScope = url.startAccessingSecurityScopedResource()
+    }
+
+    init(claiming handoff: SharedPDFHandoff) throws {
+        let directory = Self.makeDirectoryURL()
+        url = try handoff.claim(into: directory)
+        self.directory = directory
+    }
+
+    private static func makeDirectoryURL() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("ExternalPDF-\(UUID().uuidString)", isDirectory: true)
     }
 
     deinit {
-        if hasSecurityScope {
-            url.stopAccessingSecurityScopedResource()
-        }
+        try? FileManager.default.removeItem(at: directory)
     }
 }
 

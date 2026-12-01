@@ -837,9 +837,9 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertEqual(subtitles, [
             UserText.scopedFireConfirmationSignOutWarning,
             UserText.scopedFireConfirmationSignOutWarning,
-            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
-            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
-            UserText.scopedFireConfirmationChatsNotDeletedSettingsHint,
+            UserText.scopedFireConfirmationChatsNotDeletedHint,
+            UserText.scopedFireConfirmationChatsNotDeletedHint,
+            UserText.scopedFireConfirmationChatsNotDeletedHint,
             UserText.scopedFireConfirmationChatsNotDeleted
         ])
     }
@@ -868,23 +868,10 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                        UserText.scopedFireConfirmationDownloadsWarning)
     }
 
-    func testWhenSheetShowsSettingsButtonThenChatsNoticePointsToDataClearingSettings() {
-        mockFeatureFlagger.enabledFeatureFlags = [.fireSheetSettingsButton]
-        mockKeyValueStore.set(2, forKey: "com.duckduckgo.fire.signOutWarningShowCount")
-
-        let withButton = makeSUT(tabViewModel: createTabViewModel(), hasDuckAIChats: true, onOpenSettings: { })
-        let withoutButton = makeSUT(tabViewModel: createTabViewModel(), hasDuckAIChats: true)
-
-        XCTAssertNotNil(withButton.onOpenSettings)
-        XCTAssertEqual(withButton.subtitle, UserText.scopedFireConfirmationChatsNotDeletedDataClearingHint)
-        XCTAssertNil(withoutButton.onOpenSettings)
-        XCTAssertEqual(withoutButton.subtitle, UserText.scopedFireConfirmationChatsNotDeletedSettingsHint)
-    }
-
     func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
 
         XCTAssertEqual(makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true).subtitle,
-                       UserText.scopedFireConfirmationChatsNotDeletedSettingsHint)
+                       UserText.scopedFireConfirmationChatsNotDeletedHint)
         XCTAssertNil(makeSUT(tabViewModel: nil, source: .settings, hasDuckAIChats: true).subtitle)
         XCTAssertNil(makeSUT(tabViewModel: nil, source: .tabSwitcher, browsingMode: .fire, hasDuckAIChats: true).subtitle)
     }

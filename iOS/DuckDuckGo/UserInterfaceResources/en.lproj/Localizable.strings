@@ -4624,11 +4624,8 @@ https://duckduckgo.com/mac";
 /* Message in the fire confirmation dialog explaining that Duck.ai chats are kept */
 "scoped.fire.confirmation.chats.not.deleted" = "Duck.ai chats won’t be deleted.";
 
-/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept, shown when the dialog has a button to Data Clearing settings */
-"scoped.fire.confirmation.chats.not.deleted.data.clearing.hint" = "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.";
-
-/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept, and where to change that */
-"scoped.fire.confirmation.chats.not.deleted.settings.hint" = "Duck.ai chats won’t be deleted. Change this in Settings > Data Clearing.";
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.";
 
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Delete All";

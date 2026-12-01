@@ -104,17 +104,15 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          onOpenSettings: (() -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
-        let openSettings: (() -> Void)?
         if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
            featureFlagger.isFeatureOn(.fireSheetSettingsButton), let onOpenSettings {
-            openSettings = {
+            self.onOpenSettings = {
                 pixelFiring?.fire(DataClearingPixels.confirmationSettingsTapped(source: settingsPixelSource), frequency: .dailyAndCount)
                 onOpenSettings()
             }
         } else {
-            openSettings = nil
+            self.onOpenSettings = nil
         }
-        self.onOpenSettings = openSettings
 
         let isRefinementsEnabled = dataClearingCapability.isFireButtonRefinementsEnabled
         let isSingleChatConfirmation = Self.isSingleChatConfirmation(fireContext: fireContext,
@@ -159,7 +157,6 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                              source: source,
                                              browsingMode: browsingMode,
                                              showsChatsNotDeletedNotice: showsChatsNotDeletedNotice,
-                                             hasSettingsButton: openSettings != nil,
                                              isSingleChatConfirmation: isSingleChatConfirmation,
                                              downloadManager: downloadManager,
                                              keyValueStore: keyValueStore,
@@ -404,7 +401,6 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         source: FireRequest.Source,
                                         browsingMode: BrowsingMode,
                                         showsChatsNotDeletedNotice: Bool,
-                                        hasSettingsButton: Bool,
                                         isSingleChatConfirmation: Bool,
                                         downloadManager: DownloadManaging,
                                         keyValueStore: KeyValueStoring,
@@ -431,7 +427,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         guard let tabViewModel else {
             // Data Clearing's own sheet needn't point back to Data Clearing.
             guard source == .tabSwitcher, showsChatsNotDeletedNotice else { return nil }
-            return chatsNotDeletedSubtitle(hasSettingsButton: hasSettingsButton, keyValueStore: keyValueStore)
+            return chatsNotDeletedSubtitle(keyValueStore: keyValueStore)
         }
 
         // If tab doesn't support burning, show new tabs info
@@ -451,7 +447,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         if let signOutWarning = webTabSubtitle(keyValueStore: keyValueStore) {
             return signOutWarning
         }
-        return showsChatsNotDeletedNotice ? chatsNotDeletedSubtitle(hasSettingsButton: hasSettingsButton, keyValueStore: keyValueStore) : nil
+        return showsChatsNotDeletedNotice ? chatsNotDeletedSubtitle(keyValueStore: keyValueStore) : nil
     }
 
     private static func hasOngoingDownloads(downloadManager: DownloadManaging) -> Bool {
@@ -471,7 +467,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     /// The first few times also say where to change it; after that, the short notice.
-    private static func chatsNotDeletedSubtitle(hasSettingsButton: Bool, keyValueStore: KeyValueStoring) -> String {
+    private static func chatsNotDeletedSubtitle(keyValueStore: KeyValueStoring) -> String {
         let showCount = keyValueStore.object(forKey: Keys.chatsNotDeletedHintShowCount) as? Int ?? 0
 
         guard showCount < Self.maxChatsNotDeletedHintShowCount else {
@@ -479,10 +475,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         }
 
         keyValueStore.set(showCount + 1, forKey: Keys.chatsNotDeletedHintShowCount)
-        // The sheet's settings button opens Data Clearing directly, so the hint needn't spell out the path.
-        return hasSettingsButton
-            ? UserText.scopedFireConfirmationChatsNotDeletedDataClearingHint
-            : UserText.scopedFireConfirmationChatsNotDeletedSettingsHint
+        return UserText.scopedFireConfirmationChatsNotDeletedHint
     }
 
     private static func aiTabSubtitle(isSingleChatConfirmation: Bool, appSettings: AppSettings) -> String? {

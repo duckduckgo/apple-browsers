@@ -75,6 +75,31 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
 
     private let contentScopePreferences: ContentScopePreferences
 
+    /// The page-world and isolated content scope scripts. C-S-S runs selectionTools in the isolated world, so only that
+    /// script's config carries the user's availability; the page-world one gets every web view's default, off.
+    @MainActor
+    static func makeContentScopeUserScripts(sourceProvider: ScriptSourceProviding,
+                                            properties: ContentScopeProperties,
+                                            selectionToolsConfigs: SelectionToolsConfigs) throws -> (pageWorld: ContentScopeUserScript, isolated: ContentScopeUserScript) {
+        // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
+        // Windows found injecting it broke the aiChat message bridge, which is shared code.
+        let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
+        let disableScriptSurrogateInjection = sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
+        let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(
+            featureFlagger: sourceProvider.featureFlagger,
+            privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+            excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures)
+        let isolatedConfigGenerator = SelectionToolsConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(
+                featureFlagger: sourceProvider.featureFlagger,
+                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures),
+            availability: { selectionToolsConfigs.availability })
+        let pageWorld = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: properties, scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData, disableScriptSurrogateInjection: disableScriptSurrogateInjection), allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue], privacyConfigurationJSONGenerator: configGenerator)
+        let isolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: properties, scriptContext: .contentScopeIsolated, privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+        return (pageWorld, isolated)
+    }
+
     // swiftlint:disable:next cyclomatic_complexity
     init(with sourceProvider: ScriptSourceProviding,
          contentScopePreferences: ContentScopePreferences,
@@ -185,22 +210,8 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
                                            currentCohorts: currentCohorts,
                                            themeVariant: themeVariant)
         do {
-            // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
-            // Windows found injecting it broke the aiChat message bridge, which is shared code.
-            let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
-            let disableScriptSurrogateInjection = sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-            let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(
-                featureFlagger: sourceProvider.featureFlagger,
-                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures)
-            let isolatedConfigGenerator = SelectionToolsConfigPatch(
-                base: ContentScopePrivacyConfigurationJSONGenerator(
-                    featureFlagger: sourceProvider.featureFlagger,
-                    privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                    excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures),
-                availability: { selectionToolsConfigs.availability })
-            contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: prefs, scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData, disableScriptSurrogateInjection: disableScriptSurrogateInjection), allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue], privacyConfigurationJSONGenerator: configGenerator)
-            contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: prefs, scriptContext: .contentScopeIsolated, privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+            (contentScopeUserScript, contentScopeUserScriptIsolated) = try Self.makeContentScopeUserScripts(
+                sourceProvider: sourceProvider, properties: prefs, selectionToolsConfigs: selectionToolsConfigs)
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()

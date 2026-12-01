@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKit
 import Foundation
 import AIChat
 import PixelKit
@@ -370,10 +371,17 @@ extension WindowControllersManager: AIChatTabManaging {
 
     @discardableResult
     func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
-        guard let tabCollectionViewModel = lastKeyMainWindowController?.mainViewController.tabCollectionViewModel else { return nil }
-        let newAIChatTab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: tabCollectionViewModel.burnerMode)
+        // Duck.ai settings belong to the regular session, never a Fire window's isolated one.
+        // Callers outside a browser window (the prompt bar) also need the app brought forward.
+        let newAIChatTab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
         newAIChatTab.aiChat?.requestOpenSettings(params: params)
-        tabCollectionViewModel.insertOrAppend(tab: newAIChatTab, selected: true)
+        NSApp.activate(ignoringOtherApps: true)
+        guard let windowController = lastKeyMainWindowController(where: { !$0.mainViewController.isBurner }) else {
+            WindowsManager.openNewWindow(with: newAIChatTab)
+            return .newWindow
+        }
+        windowController.mainViewController.tabCollectionViewModel.insertOrAppend(tab: newAIChatTab, selected: true)
+        windowController.window?.makeKeyAndOrderFront(nil)
         return .newTab
     }
 

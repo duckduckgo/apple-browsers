@@ -1361,8 +1361,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .aiChat)
         }
         usageWarningCardView.onOpenDefaultModelSettings = { [weak self] in
-            self?.omnibarController.defaultModelNudge.openSettings()
+            // Opening the tab can close this panel, so take the nudge off the card first.
+            let nudge = self?.omnibarController.defaultModelNudge
+            nudge?.dismiss()
             self?.refreshUsageCard()
+            nudge?.openSettings()
         }
         usageWarningCardView.onDismiss = { [weak self] in
             guard let self else { return }

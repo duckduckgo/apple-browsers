@@ -43,6 +43,10 @@ public final class StartupFailureMetrics: StartupFailureInstrumentation {
 
     private let storageURLProvider: () -> URL?
     private let pixelFiringProvider: () -> (any PixelFiring)?
+    // Cache only the feature flag in UserDefaults so reporting does not depend on
+    // the app key-value store, whose initialization may be the failure being measured.
+    // If the cached flag cannot be read, we accept missed measurements by defaulting to off.
+    // Failure episodes are persisted separately in an atomic JSON file.
     private let defaults: UserDefaults
     private let dateProvider: () -> Date
     private let lock = NSLock()

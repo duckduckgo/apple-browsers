@@ -216,8 +216,9 @@ struct StartupFailureInstrumentationInjectionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A startup error is reported before termination starts", .timeLimit(.minutes(1)))
-    func recordsStartupFailureBeforeTermination() {
+    @Test("A foreground startup error is reported before termination starts", .timeLimit(.minutes(1)),
+          arguments: [UIApplication.State.active, .inactive])
+    func recordsStartupFailureBeforeTermination(applicationState: UIApplication.State) {
         let initializing = MockInitializing()
         initializing.shouldThrowOnLaunching = true
         let instrumentation = TestStartupFailureInstrumentation()
@@ -227,11 +228,33 @@ struct StartupFailureInstrumentationInjectionTests {
         }
         let stateMachine = AppStateMachine(initialState: .initializing(initializing),
                                           terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
-                                          startupFailureInstrumentation: instrumentation)
+                                          startupFailureInstrumentation: instrumentation,
+                                          applicationStateProvider: { applicationState })
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
         #expect(instrumentation.failureCount == 1)
+        #expect(stateMachine.currentState.name == "terminating")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A background startup error terminates without recording a failure", .timeLimit(.minutes(1)))
+    func skipsBackgroundStartupFailure() {
+        let initializing = MockInitializing()
+        initializing.shouldThrowOnLaunching = true
+        let instrumentation = TestStartupFailureInstrumentation()
+        let terminatingStateFactory = MockTerminatingStateFactory()
+        terminatingStateFactory.onMakeTerminatingState = {
+            #expect(instrumentation.failureCount == 0)
+        }
+        let stateMachine = AppStateMachine(initialState: .initializing(initializing),
+                                          terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
+                                          startupFailureInstrumentation: instrumentation,
+                                          applicationStateProvider: { .background })
+
+        stateMachine.handle(.didFinishLaunching(isTesting: false))
+
+        #expect(instrumentation.failureCount == 0)
         #expect(stateMachine.currentState.name == "terminating")
     }
 }

@@ -192,15 +192,18 @@ final class AppStateMachine {
     private let terminatingStateFactory: TerminatingStateFactory
     private let launchBreadcrumb: LaunchBreadcrumb
     private let startupFailureInstrumentation: any StartupFailureInstrumentation
+    private let applicationStateProvider: @MainActor () -> UIApplication.State
 
     init(initialState: AppState,
          terminatingStateFactory: TerminatingStateFactory = DefaultTerminatingStateFactory(),
          launchBreadcrumb: LaunchBreadcrumb = LaunchBreadcrumb(),
-         startupFailureInstrumentation: any StartupFailureInstrumentation = StartupFailureMetrics()) {
+         startupFailureInstrumentation: any StartupFailureInstrumentation = StartupFailureMetrics(),
+         applicationStateProvider: @escaping @MainActor () -> UIApplication.State = { UIApplication.shared.applicationState }) {
         self.currentState = initialState
         self.terminatingStateFactory = terminatingStateFactory
         self.launchBreadcrumb = launchBreadcrumb
         self.startupFailureInstrumentation = startupFailureInstrumentation
+        self.applicationStateProvider = applicationStateProvider
     }
 
     func handle(_ event: AppEvent) {
@@ -245,7 +248,9 @@ final class AppStateMachine {
                 launchBreadcrumb.mark(.launched)
                 currentState = .launching(launching)
             } catch {
-                startupFailureInstrumentation.recordFailure()
+                if applicationStateProvider() != .background {
+                    startupFailureInstrumentation.recordFailure()
+                }
                 launchBreadcrumb.mark(.terminating)
                 currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error))
             }

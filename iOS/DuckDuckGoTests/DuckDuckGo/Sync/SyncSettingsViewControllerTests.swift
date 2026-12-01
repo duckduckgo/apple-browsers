@@ -148,7 +148,9 @@ final class SyncSettingsViewControllerTests: XCTestCase {
         SyncSettingsViewController(syncService: ddgSyncing, syncBookmarksAdapter: syncBookmarksAdapter,
                                    syncCredentialsAdapter: syncCredentialsAdapter, syncCreditCardsAdapter: syncCreditCardsAdapter,
                                    syncPausedStateManager: errorHandler, featureFlagger: featureFlagger,
-                                   syncAutoRestoreHandler: syncAutoRestoreHandler, syncPromoStorage: MockKeyValueStore().keyedStoring())
+                                   syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                   syncPromoStorage: MockKeyValueStore().keyedStoring(),
+                                   syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }))
     }
 
     @MainActor

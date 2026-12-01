@@ -297,13 +297,7 @@ extension UserText {
 
     static let vpnExcludedDomainsTitle = NSLocalizedString("vpn.excluded.domains.title", value: "Excluded Websites", comment: "Title for the excluded sites view")
 
-    static let vpnExcludedDomainsReconnectTitle = NSLocalizedString("vpn.excluded.domains.reconnect.title", value: "Reconnect VPN to apply changes?", comment: "Title of the alert asking to reconnect the VPN after changing excluded websites")
-
-    static let vpnExcludedDomainsReconnectMessage = NSLocalizedString("vpn.excluded.domains.reconnect.message", value: "Websites you added or removed will use the new setting after the VPN reconnects. VPN protection pauses for a few seconds while reconnecting.", comment: "Message of the alert asking to reconnect the VPN after changing excluded websites")
-
-    static let vpnExcludedDomainsReconnectButtonTitle = NSLocalizedString("vpn.excluded.domains.reconnect.button.title", value: "Reconnect", comment: "Button that reconnects the VPN to apply excluded website changes")
-
-    static let vpnExcludedDomainsNotNowButtonTitle = NSLocalizedString("vpn.excluded.domains.not.now.button.title", value: "Not Now", comment: "Button that dismisses the alert asking to reconnect the VPN")
+    static let vpnExcludedDomainsReconnectNotice = NSLocalizedString("vpn.excluded.domains.reconnect.notice", value: "Websites that are already open keep their previous setting until you reconnect the VPN.", comment: "Note in the excluded websites view explaining that changes apply to already open websites only after the VPN reconnects")
 
     // MARK: - Add Excluded Domain
 

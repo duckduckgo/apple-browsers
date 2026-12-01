@@ -43,6 +43,7 @@ final class ExcludedDomainsViewController: NSViewController {
     private(set) var excludedDomainsLabel: NSTextField!
     private(set) var searchField: NSSearchField!
     private(set) var scrollView: NSScrollView!
+    private(set) var reconnectNoticeLabel: NSTextField!
 
     private let faviconManagement: FaviconManagement = NSApp.delegateTyped.faviconManager
 
@@ -125,6 +126,19 @@ final class ExcludedDomainsViewController: NSViewController {
         clipView.autoresizingMask = [.width, .height]
         scrollView.contentView = clipView
 
+        reconnectNoticeLabel = NSTextField(wrappingLabelWithString: UserText.vpnExcludedDomainsReconnectNotice)
+        reconnectNoticeLabel.translatesAutoresizingMaskIntoConstraints = false
+        reconnectNoticeLabel.font = .systemFont(ofSize: 11)
+        reconnectNoticeLabel.textColor = .secondaryLabelColor
+        reconnectNoticeLabel.isHidden = true
+
+        let domainsStackView = NSStackView(views: [scrollView, reconnectNoticeLabel])
+        domainsStackView.translatesAutoresizingMaskIntoConstraints = false
+        domainsStackView.orientation = .vertical
+        domainsStackView.alignment = .leading
+        domainsStackView.distribution = .fill
+        domainsStackView.spacing = 8
+
         addDomainButton = makeToolbarButton(title: UserText.vpnExcludedDomainsAddDomain, action: #selector(addDomain(_:) as (NSButton) -> Void))
         removeDomainButton = makeToolbarButton(title: UserText.remove, action: #selector(removeSelectedDomain(_:)))
         removeDomainButton.isEnabled = false
@@ -133,7 +147,7 @@ final class ExcludedDomainsViewController: NSViewController {
 
         view.addSubview(excludedDomainsLabel)
         view.addSubview(searchField)
-        view.addSubview(scrollView)
+        view.addSubview(domainsStackView)
         view.addSubview(addDomainButton)
         view.addSubview(removeDomainButton)
         view.addSubview(doneButton)
@@ -146,13 +160,15 @@ final class ExcludedDomainsViewController: NSViewController {
             searchField.centerYAnchor.constraint(equalTo: excludedDomainsLabel.centerYAnchor),
             view.trailingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: Constants.horizontalInset),
 
-            scrollView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: 16),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
-            view.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: Constants.horizontalInset),
+            domainsStackView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: 16),
+            domainsStackView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
+            view.trailingAnchor.constraint(equalTo: domainsStackView.trailingAnchor, constant: Constants.horizontalInset),
+            scrollView.widthAnchor.constraint(equalTo: domainsStackView.widthAnchor),
             scrollView.widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.scrollViewMinSize.width),
             scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: Constants.scrollViewMinSize.height),
+            reconnectNoticeLabel.widthAnchor.constraint(equalTo: domainsStackView.widthAnchor),
 
-            addDomainButton.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: Constants.horizontalInset),
+            addDomainButton.topAnchor.constraint(equalTo: domainsStackView.bottomAnchor, constant: Constants.horizontalInset),
             addDomainButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
             view.bottomAnchor.constraint(equalTo: addDomainButton.bottomAnchor, constant: Constants.horizontalInset),
 
@@ -172,12 +188,16 @@ final class ExcludedDomainsViewController: NSViewController {
 
         applyModalWindowStyleIfNeeded()
         subscribeToFaviconUpdates()
+        model.needsReconnectToApplyChangesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.reconnectNoticeLabel.isHidden = !$0 }
+            .store(in: &cancellables)
 
         // Esc closes the sheet. Handled as a key equivalent rather than a button
         // `keyEquivalent` so it also works while the search field has focus.
         addKeyEquivalent(.escape, modifierFlags: []) { [weak self] _ in
             guard let self else { return false }
-            promptReconnectIfNeededAndDismiss()
+            dismiss()
             return true
         }
         reloadData()
@@ -189,6 +209,7 @@ final class ExcludedDomainsViewController: NSViewController {
         removeDomainButton.title = UserText.remove
         doneButton.title = UserText.done
         excludedDomainsLabel.stringValue = UserText.vpnExcludedDomainsTitle
+        reconnectNoticeLabel.stringValue = UserText.vpnExcludedDomainsReconnectNotice
     }
 
     private func updateRemoveButtonState() {
@@ -269,26 +290,7 @@ final class ExcludedDomainsViewController: NSViewController {
     }
 
     @objc func doneButtonClicked(_ sender: NSButton) {
-        promptReconnectIfNeededAndDismiss()
-    }
-
-    private func promptReconnectIfNeededAndDismiss() {
-        guard model.needsReconnectToApplyChanges, let window = view.window else {
-            dismiss()
-            return
-        }
-
-        let alert = NSAlert()
-        alert.messageText = UserText.vpnExcludedDomainsReconnectTitle
-        alert.informativeText = UserText.vpnExcludedDomainsReconnectMessage
-        alert.addButton(withTitle: UserText.vpnExcludedDomainsReconnectButtonTitle)
-        alert.addButton(withTitle: UserText.vpnExcludedDomainsNotNowButtonTitle, response: .cancel, keyEquivalent: .escape)
-        alert.beginSheetModal(for: window) { [weak self] response in
-            if response == .alertFirstButtonReturn {
-                self?.model.reconnectVPN()
-            }
-            self?.dismiss()
-        }
+        dismiss()
     }
 
     @objc func addDomain(_ sender: NSButton) {

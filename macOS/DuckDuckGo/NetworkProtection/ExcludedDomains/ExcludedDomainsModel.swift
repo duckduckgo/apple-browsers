@@ -18,7 +18,6 @@
 
 import AppKit
 import Combine
-import Foundation
 import NetworkProtectionIPC
 import NetworkProtectionProxy
 import NetworkProtectionUI
@@ -27,11 +26,10 @@ import VPN
 
 protocol ExcludedDomainsViewModel {
     var domains: [String] { get }
-    var needsReconnectToApplyChanges: Bool { get }
+    var needsReconnectToApplyChangesPublisher: AnyPublisher<Bool, Never> { get }
 
     func add(domain: String)
     func remove(domain: String)
-    func reconnectVPN()
 
     @MainActor
     func askUserToReportIssues(withDomain domain: String, in window: NSWindow?) async
@@ -40,17 +38,34 @@ protocol ExcludedDomainsViewModel {
 final class DefaultExcludedDomainsViewModel {
     let proxySettings = TransparentProxySettings(defaults: .netP)
     private let pixelKit: PixelFiring?
-    private let tunnelController: TunnelController
     private let connectionStatusObserver: ConnectionStatusObserver
-    private let initialDomainsHash: Int
+    private var appliedDomains: Set<String> = []
+    private var isConnected = false
+    private let needsReconnectToApplyChanges = CurrentValueSubject<Bool, Never>(false)
+    private var connectionStatusCancellable: AnyCancellable?
 
-    init(tunnelController: TunnelController = TunnelControllerProvider.shared.tunnelController,
-         connectionStatusObserver: ConnectionStatusObserver = VPNControllerXPCClient.shared.connectionStatusObserver,
+    init(connectionStatusObserver: ConnectionStatusObserver = VPNControllerXPCClient.shared.connectionStatusObserver,
          pixelKit: PixelFiring? = PixelKit.shared) {
         self.pixelKit = pixelKit
-        self.tunnelController = tunnelController
         self.connectionStatusObserver = connectionStatusObserver
-        self.initialDomainsHash = Set(proxySettings.excludedDomains).hashValue
+
+        connectionStatusCancellable = self.connectionStatusObserver.publisher.sink { [weak self] status in
+            guard let self else { return }
+
+            if case .connected = status {
+                if !isConnected {
+                    appliedDomains = Set(domains)
+                }
+                isConnected = true
+            } else {
+                isConnected = false
+            }
+            updateReconnectNotice()
+        }
+    }
+
+    private func updateReconnectNotice() {
+        needsReconnectToApplyChanges.send(isConnected && Set(domains) != appliedDomains)
     }
 }
 
@@ -60,12 +75,8 @@ extension DefaultExcludedDomainsViewModel: ExcludedDomainsViewModel {
     }
 
     /// Connections opened before a change keep their old routing until the VPN reconnects.
-    var needsReconnectToApplyChanges: Bool {
-        guard Set(domains).hashValue != initialDomainsHash, case .connected = connectionStatusObserver.recentValue else {
-            return false
-        }
-
-        return true
+    var needsReconnectToApplyChangesPublisher: AnyPublisher<Bool, Never> {
+        needsReconnectToApplyChanges.removeDuplicates().eraseToAnyPublisher()
     }
 
     func add(domain: String) {
@@ -74,31 +85,14 @@ extension DefaultExcludedDomainsViewModel: ExcludedDomainsViewModel {
         }
 
         proxySettings.excludedDomains.append(domain)
+        updateReconnectNotice()
     }
 
     func remove(domain: String) {
         proxySettings.excludedDomains.removeAll { cursor in
             domain == cursor
         }
-    }
-
-    func reconnectVPN() {
-        Task {
-            await tunnelController.stop()
-
-            // `stop()` returns before the tunnel is down, and starting while still connected stops the VPN instead
-            // The timeout restarts on every status change, so a slow stop gets a fresh window once `.disconnecting`
-            let disconnected = connectionStatusObserver.publisher
-                .timeout(.seconds(10), scheduler: DispatchQueue.main)
-                .first { $0 == .disconnected }
-
-            // If `stop()` failed, an unbounded wait would restart the VPN on the user's next manual disconnect
-            guard await disconnected.values.first(where: { _ in true }) != nil else {
-                return
-            }
-
-            await tunnelController.start()
-        }
+        updateReconnectNotice()
     }
 
     @MainActor

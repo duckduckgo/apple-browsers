@@ -154,6 +154,40 @@ final class WebExtensionManagerExternallyConnectableTests: XCTestCase {
         XCTAssertFalse(manager.isExternallyConnectable(frameURL: Self.listedURL))
     }
 
+    // MARK: - Broad patterns
+
+    /// Chrome rejects these in `externally_connectable.matches`. Accepting them would let every website
+    /// read the extension's unique identifier and get a `chrome` global.
+    private static let broadMatches = ["<all_urls>", "*://*/*", "https://*/*", "https://*.com/*", "https://*.co.uk/*"]
+
+    @MainActor
+    func testWhenExtensionListsOnlyBroadPatterns_ThenNoWebsiteGetsItsIdentifier() async throws {
+        try await load("proton", key: Self.publicKey, matches: Self.broadMatches)
+
+        for url in [Self.unlistedURL, URL(string: "https://news.example.co.uk/")!] {
+            XCTAssertNil(manager.externallyConnectableExtensionIdentifier(chromeExtensionIdentifier: Self.keyIdentifier,
+                                                                          frameURL: url), url.absoluteString)
+        }
+    }
+
+    @MainActor
+    func testWhenExtensionListsOnlyBroadPatterns_ThenNoWebsiteIsExternallyConnectable() async throws {
+        try await load("proton", key: nil, matches: Self.broadMatches)
+
+        XCTAssertFalse(manager.isExternallyConnectable(frameURL: Self.unlistedURL))
+        XCTAssertFalse(manager.isExternallyConnectable(frameURL: URL(string: "https://news.example.co.uk/")!))
+    }
+
+    @MainActor
+    func testWhenExtensionListsBroadAndNarrowPatterns_ThenOnlyTheNarrowOnesCount() async throws {
+        try await load("proton", key: Self.publicKey, matches: Self.broadMatches + ["https://*.proton.me/*"])
+
+        XCTAssertEqual(manager.externallyConnectableExtensionIdentifier(chromeExtensionIdentifier: Self.keyIdentifier,
+                                                                        frameURL: Self.listedURL), "proton")
+        XCTAssertTrue(manager.isExternallyConnectable(frameURL: Self.listedURL))
+        XCTAssertFalse(manager.isExternallyConnectable(frameURL: Self.unlistedURL))
+    }
+
     // MARK: - Helpers
 
     @MainActor

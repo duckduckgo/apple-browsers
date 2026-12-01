@@ -682,6 +682,7 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Duck.ai actions for selected text: a toolbar over the selection and a Duck.ai submenu in the context menu.
     /// Same name as on Windows.
+    /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
     case selectionTools
 }
 

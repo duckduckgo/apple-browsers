@@ -1243,6 +1243,52 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(activeSharedState?.aiChatPanelAttachments, [])
     }
 
+    func testWhenPastesAreAttached_ThenEachFiresTheAttachedPixel() {
+        enablePasteText()
+
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        _ = controller.attachPastedTextIfLong("short")
+
+        XCTAssertEqual(pixelHandler.events.filter { $0 == .pastedTextAttached }.count, 1)
+    }
+
+    func testWhenPastedTextIsSaved_ThenEditedFiresOnlyIfContentChanged() throws {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let id = try XCTUnwrap(controller.activePastedTexts.first?.id)
+
+        try XCTUnwrap(controller.pastedTextEditorViewModel(id: id)).save()
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextEdited))
+
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: id))
+        viewModel.text = String(repeating: "b", count: 4_000)
+        viewModel.save()
+        XCTAssertEqual(pixelHandler.events.filter { $0 == .pastedTextEdited }.count, 1)
+    }
+
+    func testWhenSubmittedWithPastes_ThenSubmitWithPastedTextCarriesTheCount() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        _ = controller.attachPastedTextIfLong(String(repeating: "b", count: 4_000))
+        controller.updateText("compare these")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertTrue(pixelHandler.events.contains(.submittedWithPastedText(count: 2)))
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextRemoved), "a submit is not a removal")
+    }
+
+    func testWhenSubmittedWithoutPastes_ThenNoSubmitWithPastedTextPixel() async {
+        enablePasteText()
+        controller.updateText("what is a duck")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertFalse(pixelHandler.events.contains { if case .submittedWithPastedText = $0 { true } else { false } })
+    }
+
     func testWhenSubmittedWithoutPastes_ThenQueryJSONHasNoTextPastedKey() async throws {
         enablePasteText()
         controller.updateText("what is a duck")

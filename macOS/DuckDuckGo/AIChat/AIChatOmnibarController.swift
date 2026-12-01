@@ -1262,6 +1262,7 @@ final class AIChatOmnibarController {
               AIChatPromptLimits.current.convertsToPastedText(text),
               let draftStore else { return false }
         draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts + [AIChatPastedText(content: text)])
+        pixelHandler.fire(.pastedTextAttached)
         return true
     }
 
@@ -1277,7 +1278,8 @@ final class AIChatOmnibarController {
             // Another tab's limit says nothing about this draft.
             guard let self, self.draftStore === draftStore else { return openingLength?.limit }
             return self.promptLength?.limit
-        }) { content in
+        }) { [weak self] content in
+            if content != pastedText.content { self?.pixelHandler.fire(.pastedTextEdited) }
             Self.replacePastedTextContent(id: id, with: content, in: draftStore)
         }
     }
@@ -1705,6 +1707,7 @@ final class AIChatOmnibarController {
             if !snapshotFileAttachments.isEmpty {
                 pixelHandler.fire(.submittedWithFiles(count: snapshotFileAttachments.count))
             }
+            firePastedTextSubmitPixel(count: snapshotPastedTexts.count)
 
             let prompt = AIChatNativePrompt.queryPrompt(
                 trimmedText,
@@ -1748,6 +1751,11 @@ final class AIChatOmnibarController {
         }
 
         currentText = ""
+    }
+
+    private func firePastedTextSubmitPixel(count: Int) {
+        guard count > 0 else { return }
+        pixelHandler.fire(.submittedWithPastedText(count: count))
     }
 
     private func firePromptSubmissionPixels() {

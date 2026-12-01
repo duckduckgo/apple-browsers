@@ -1076,10 +1076,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self?.omnibarController.removeFileAttachmentFromActiveTab(id: id)
         }
         attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
+            self?.omnibarController.pixelHandler.fire(.pastedTextRemoved)
             self?.omnibarController.removePastedTextFromActiveTab(id: id)
         }
         attachmentsCarouselView.onPastedTextEditRequested = { [weak self] id in
             guard let self, let viewModel = omnibarController.pastedTextEditorViewModel(id: id) else { return }
+            omnibarController.pixelHandler.fire(.pastedTextDialogOpened)
             AIChatPastedTextEditorModal(viewModel: viewModel).show(in: view.window)
         }
         containerView.addSubview(attachmentsCarouselView)

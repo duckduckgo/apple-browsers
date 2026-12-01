@@ -426,9 +426,9 @@ extension PrivacyDashboardViewController {
                                 pageSignalsEntryLimit: pageSignalsEntryLimit)
     }
 
-    /// `nil` when page signals are disabled or the URL has no host.
+    /// `nil` when the URL has no host.
     private func resolveDNS(siteURL: URL) async -> DNSResolution? {
-        guard featureFlagger.isFeatureOn(.pageSignals), let host = siteURL.host else {
+        guard let host = siteURL.host else {
             return nil
         }
 

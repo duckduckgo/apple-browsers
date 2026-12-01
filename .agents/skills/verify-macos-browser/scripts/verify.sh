@@ -36,9 +36,9 @@
 # private ones. build then uses it without resolving, and prove --base refuses a base with a different Package.resolved
 set -euo pipefail
 
-# Absolute, since build runs from the worktree it builds (a base worktree too)
+# Absolute and with symlinks resolved, since build runs from the worktree it builds (a base worktree too)
 if [[ -n "${VERIFY_MACOS_PACKAGES:-}" ]]; then
-    VERIFY_MACOS_PACKAGES=$(cd "$VERIFY_MACOS_PACKAGES" 2>/dev/null && pwd) ||
+    VERIFY_MACOS_PACKAGES=$(cd "$VERIFY_MACOS_PACKAGES" 2>/dev/null && pwd -P) ||
         { echo "VERIFY_MACOS_PACKAGES is not a directory"; exit 2; }
     export VERIFY_MACOS_PACKAGES
 fi

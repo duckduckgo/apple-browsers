@@ -3606,6 +3606,35 @@ final class SwipeTabsEdgeResistanceTests: XCTestCase {
 }
 
 @MainActor
+final class SwipeTabsSnapshotRendererFormatTests: XCTestCase {
+
+    func testSnapshotFormatUsesStandardRange() {
+        XCTAssertEqual(SwipeTabsCoordinator.makeSnapshotRendererFormat().preferredRange, .standard)
+    }
+
+    func testSnapshotFormatKeepsPreferredScaleAndOpacity() {
+        let preferred = UIGraphicsImageRendererFormat.preferred()
+        let format = SwipeTabsCoordinator.makeSnapshotRendererFormat()
+
+        XCTAssertEqual(format.scale, preferred.scale)
+        XCTAssertEqual(format.opaque, preferred.opaque)
+    }
+
+    func testSnapshotOfViewHierarchyHasViewSizeAndPreferredScale() {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 120, height: 80))
+        view.backgroundColor = .red
+        let renderer = UIGraphicsImageRenderer(size: view.bounds.size, format: SwipeTabsCoordinator.makeSnapshotRendererFormat())
+
+        let image = renderer.image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+
+        XCTAssertEqual(image.size, view.bounds.size)
+        XCTAssertEqual(image.scale, UIGraphicsImageRendererFormat.preferred().scale)
+    }
+}
+
+@MainActor
 final class SwipeTabsNewTabDestinationTests: XCTestCase {
 
     // The coordinator holds these weakly.

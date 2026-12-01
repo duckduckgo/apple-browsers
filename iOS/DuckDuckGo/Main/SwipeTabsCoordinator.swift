@@ -612,10 +612,20 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         swipeOverlayView?.alpha = 0
         defer { swipeOverlayView?.alpha = priorAlpha }
 
-        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size)
+        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size, format: Self.makeSnapshotRendererFormat())
         return renderer.image { _ in
             superview.drawHierarchy(in: superview.bounds, afterScreenUpdates: afterScreenUpdates)
         }
+    }
+
+    /// Format for swipe snapshots. With the default automatic range, UIKit records the drawing
+    /// and rasterizes it later, reading IOSurface-backed layer content (e.g. web views) that may
+    /// no longer be valid by then. The standard range draws straight into an 8-bit sRGB bitmap,
+    /// which is all a swipe placeholder needs.
+    static func makeSnapshotRendererFormat() -> UIGraphicsImageRendererFormat {
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.preferredRange = .standard
+        return format
     }
 
     /// Snapshots each visible auxiliary chrome view into a flat `UIImageView`, parks it in the
@@ -671,7 +681,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         accumulateVisibleBounds(of: view, relativeTo: view, into: &captureRect)
         captureRect = captureRect.insetBy(dx: -12, dy: -12)
 
-        let renderer = UIGraphicsImageRenderer(size: captureRect.size)
+        let renderer = UIGraphicsImageRenderer(size: captureRect.size, format: Self.makeSnapshotRendererFormat())
         let image = renderer.image { _ in
             view.drawHierarchy(
                 in: view.bounds.offsetBy(dx: -captureRect.minX, dy: -captureRect.minY),

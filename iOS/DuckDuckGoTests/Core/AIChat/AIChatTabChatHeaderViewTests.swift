@@ -351,6 +351,9 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
 @Suite("Duck.ai tab header home button")
 struct AIChatTabChatHeaderViewHomeButtonTests {
 
+    private enum IPhone: DevicePlatformProviding { static let isIphone = true }
+    private enum IPad: DevicePlatformProviding { static let isIphone = false }
+
     struct LayoutCase: CustomTestStringConvertible {
         let homeButtonOn: Bool
         let handoffOn: Bool
@@ -378,7 +381,10 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
         if testCase.homeButtonOn { flags.append(.aiChatTabHomeButton) }
         if testCase.handoffOn { flags.append(.aiChatTabHandoffImprovements) }
 
-        let layout = AIChatTabChatHeaderView.Layout(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flags), isPhone: testCase.isPhone)
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: flags)
+        let homeButton = AIChatTabHomeButtonFeature(featureFlagger: featureFlagger, devicePlatform: testCase.isPhone ? IPhone.self : IPad.self)
+
+        let layout = AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger, homeButton: homeButton)
 
         #expect(layout == testCase.expected)
     }

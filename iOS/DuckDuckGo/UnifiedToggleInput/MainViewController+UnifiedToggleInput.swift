@@ -1093,7 +1093,8 @@ private extension MainViewController {
         let headerView = AIChatTabChatHeaderView(isFireModeEnabled: fireModeCapability.isFireModeEnabled,
                                                  shouldShowImageGeneration: featureFlagger.isFeatureOn(.aiChatNativeSidebar),
                                                  usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled,
-                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger))
+                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger,
+                                                                                        homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
         headerView.delegate = self
         headerView.newTabOpening = newTabTransitions
         headerView.translatesAutoresizingMaskIntoConstraints = false

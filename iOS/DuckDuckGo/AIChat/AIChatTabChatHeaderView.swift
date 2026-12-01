@@ -56,12 +56,13 @@ final class AIChatTabChatHeaderView: UIView {
         /// `newTabActions` with a home button where the close button was. iPhone only.
         case newTabActionsWithHomeButton
 
-        init(featureFlagger: FeatureFlagger, isPhone: Bool = UIDevice.current.userInterfaceIdiom == .phone) {
+        init(featureFlagger: FeatureFlagger, homeButton: AIChatTabHomeButtonFeature) {
+            // When `aiChatTabHandoffImprovements` is retired, treat it as on: delete this guard and `.standard`, keep the home check.
             guard featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) else {
                 self = .standard
                 return
             }
-            self = isPhone && featureFlagger.isFeatureOn(.aiChatTabHomeButton) ? .newTabActionsWithHomeButton : .newTabActions
+            self = homeButton.isAvailable ? .newTabActionsWithHomeButton : .newTabActions
         }
     }
 

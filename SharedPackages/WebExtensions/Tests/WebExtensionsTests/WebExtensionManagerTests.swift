@@ -1270,6 +1270,30 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertEqual(pixels.events, ["uninstalled bitwarden"])
     }
 
+    /// Internal users install Proton Pass through the Web Store's override, so the remote catalog may not
+    /// list it. Pixels still name it.
+    @MainActor
+    func testWhenProtonPassIsNotInTheCatalog_ThenItIsReportedByName() throws {
+        let pixels = EventCapturingPixelFiring()
+        let manager = makeManagementPixelManager(pixels: pixels)
+        installedExtensionStoringMock.installedExtensions = [storeRecord("proton", ChromeWebStoreID.protonPass.rawValue)]
+
+        try manager.uninstallExtension(identifier: "proton")
+
+        XCTAssertEqual(pixels.events, ["uninstalled protonPass"])
+    }
+
+    @MainActor
+    func testWhenAWebStoreExtensionIsNeitherInTheCatalogNorKnown_ThenItIsReportedAsOther() throws {
+        let pixels = EventCapturingPixelFiring()
+        let manager = makeManagementPixelManager(pixels: pixels)
+        installedExtensionStoringMock.installedExtensions = [storeRecord("unknown", "abcdefghijklmnopabcdefghijklmnop")]
+
+        try manager.uninstallExtension(identifier: "unknown")
+
+        XCTAssertEqual(pixels.events, ["uninstalled other"])
+    }
+
     @MainActor
     func testWhenAnExtensionFromOutsideTheStoreIsDisabled_ThenItIsReportedAsOther() async throws {
         let pixels = EventCapturingPixelFiring()

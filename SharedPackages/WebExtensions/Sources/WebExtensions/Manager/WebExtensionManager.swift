@@ -1679,7 +1679,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     func pixelExtension(for storeIdentity: WebExtensionStoreIdentity?) -> WebExtensionPixelExtension {
         guard let storeIdentity, storeIdentity.store == .chromeWebStore,
-              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id) else {
+              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id)
+                ?? ChromeWebStoreID.pixelEntriesOutsideTheCatalog[storeIdentity.id] else {
             return .other
         }
         return .catalog(entry)

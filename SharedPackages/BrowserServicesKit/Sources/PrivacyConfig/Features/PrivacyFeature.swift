@@ -1172,4 +1172,5 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case lastPass
     case iCloudPasswords
     case darkReader
+    case protonPass
 }

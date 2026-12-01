@@ -630,7 +630,7 @@
         "key": "extension",
         "type": "string",
         "description": "The extension's name in the Chrome Web Store catalog, or other for an extension the catalog doesn't list. Keep in sync with ExtensionsCatalogSubfeature.",
-        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "other"]
+        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "protonPass", "other"]
     },
     "web_extension_count": {
         "key": "count",

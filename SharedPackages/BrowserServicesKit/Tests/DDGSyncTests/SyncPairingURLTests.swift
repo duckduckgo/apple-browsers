@@ -21,6 +21,15 @@ import XCTest
 
 final class SyncPairingURLTests: XCTestCase {
 
+    func testLaunchSourceContainsOnlyTheMatchedDestination() throws {
+        for (host, expectedSource) in [("duck.com", "typed_url_duck_com"), ("duck.ai", "typed_url_duck_ai")] {
+            let url = try XCTUnwrap(URL(string: "https://" + host + "/pair?ref=untrusted#code2=untrusted"))
+            let destination = try XCTUnwrap(SyncPairingURL(url: url))
+            XCTAssertEqual(destination.rawValue, expectedSource)
+        }
+        XCTAssertNil(SyncPairingURL(rawValue: "https://duck.com/pair#code2=untrusted"))
+    }
+
     func testAcceptedPairingURLsIdentifyTheHost() throws {
         let destinations: [(String, SyncPairingURL)] = [
             ("duck.com", .duckCom),

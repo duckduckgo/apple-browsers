@@ -18,6 +18,7 @@
 
 import AIChat
 import BrowserServicesKit
+import Combine
 import Common
 import FoundationExtensions
 import History
@@ -101,7 +102,8 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        webExtensionAvailability: nil,
                                        dockCustomization: DockCustomizerMock(),
                                        reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: MockKeyValueStore()),
-                                       installDateProvider: { Date() })
+                                       installDateProvider: { Date() },
+                                       selectionToolsAvailability: Just(.unavailable).eraseToAnyPublisher())
         /// Set it to any value to trigger `didSet` that unblocks updates stream
         updating.userScriptDependenciesProvider = nil
     }

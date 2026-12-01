@@ -311,7 +311,9 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
                                       config: WebkitMessagingConfig,
                                       privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?
     ) throws -> String {
-        let privacyConfigJsonData = privacyConfigurationJSONGenerator?.privacyConfiguration ?? privacyConfigurationManager.currentConfig
+        // Here rather than in a generator, so it holds for every web view and for the fallback config.
+        let privacyConfigJsonData = NativeGatedFeatures.disableMissing(
+            in: privacyConfigurationJSONGenerator?.privacyConfiguration ?? privacyConfigurationManager.currentConfig)
         guard let privacyConfigJson = String(data: privacyConfigJsonData, encoding: .utf8),
               let userUnprotectedDomains = try? JSONEncoder().encode(userUnprotectedDomains(from: privacyConfigurationManager, for: scriptContext)),
               let userUnprotectedDomainsString = String(data: userUnprotectedDomains, encoding: .utf8),

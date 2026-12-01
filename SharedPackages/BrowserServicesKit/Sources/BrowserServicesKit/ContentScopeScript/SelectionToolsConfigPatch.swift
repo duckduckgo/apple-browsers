@@ -77,7 +77,13 @@ public struct SelectionToolsConfigPatch: CustomisedPrivacyConfigurationJSONGener
         guard var root = (try? JSONSerialization.jsonObject(with: config)) as? [String: Any] else { return nil }
         let featureName = PrivacyFeature.selectionTools.rawValue
         var features = root["features"] as? [String: Any] ?? [:]
-        var entry = features[featureName] as? [String: Any] ?? [:]
+        features[featureName] = entry(patching: features[featureName] as? [String: Any] ?? [:], availability: availability)
+        root["features"] = features
+        return try? JSONSerialization.data(withJSONObject: root)
+    }
+
+    static func entry(patching remote: [String: Any], availability: SelectionToolsAvailability) -> [String: Any] {
+        var entry = remote
         let pageConfig = availability.pageConfig
 
         entry["state"] = pageConfig.enabled ? (entry["state"] ?? "enabled") : "disabled"
@@ -93,10 +99,7 @@ public struct SelectionToolsConfigPatch: CustomisedPrivacyConfigurationJSONGener
         var settings = entry["settings"] as? [String: Any] ?? [:]
         settings["showToolbar"] = pageConfig.showToolbar
         entry["settings"] = settings
-
-        features[featureName] = entry
-        root["features"] = features
-        return try? JSONSerialization.data(withJSONObject: root)
+        return entry
     }
 
     /// Every tab builds its own user scripts from the same config. Patching the full config takes about 10 ms, so it's

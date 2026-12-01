@@ -199,6 +199,32 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(visibleTexts(in: card), ["Too big"])
     }
 
+    func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 0.05
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        let overLimitTexts = visibleTexts(in: card)
+        XCTAssertFalse(overLimitTexts.isEmpty)
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+
+        let expired = expectation(description: "lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { expired.fulfill() }
+        wait(for: [expired], timeout: 5)
+        XCTAssertEqual(visibleTexts(in: card), overLimitTexts)
+
+        let tosContainer = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let tosCard = try XCTUnwrap(usageWarningCard(in: tosContainer.view))
+        tosContainer.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        tosContainer.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertNotEqual(visibleTexts(in: tosCard), ["Too big"])
+    }
+
     private func pasteTextFlagger() -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true

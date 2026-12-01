@@ -1440,7 +1440,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         attachmentsCarouselView.isPastedTextOverLimit = promptOverLimitExcess != nil
         // Below out of usage, which disables Send for its own reason, and above everything else.
         if let promptOverLimitExcess, warning?.blocksInput != true {
-            usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            // A rejection covers the prompt error for its few seconds, but never the ToS.
+            if omnibarController.isPasteTextEnabled, !omnibarController.termsOfServiceDisclaimer.isRequired, let rejection = lastAttachmentError {
+                usageWarningCardView.updateForError(rejection)
+            } else {
+                usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            }
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return

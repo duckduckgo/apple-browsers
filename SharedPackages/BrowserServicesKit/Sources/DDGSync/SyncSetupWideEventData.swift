@@ -58,7 +58,11 @@ public final class SyncSetupWideEventData: WideEventData {
     public var uiVersion: UIVersion
     public var deviceAuthShown = false
     public var cameraPermission: CameraPermission?
-    public var syncThisDeviceFallback = false
+#if os(macOS)
+    public var syncThisDeviceFallback: Bool? = false
+#else
+    public var syncThisDeviceFallback: Bool?
+#endif
     public var statusReason: String?
     public var timeoutStage: String?
 

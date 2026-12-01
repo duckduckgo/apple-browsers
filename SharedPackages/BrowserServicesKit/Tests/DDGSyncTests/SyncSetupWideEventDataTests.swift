@@ -155,7 +155,11 @@ struct SyncSetupWideEventDataTests {
         #expect(parameters["feature.data.ext.existing_account"] == "false")
         #expect(parameters["feature.data.ext.account_switch"] == "false")
         #expect(parameters["feature.data.ext.device_auth_shown"] == "false")
+#if os(macOS)
         #expect(parameters["feature.data.ext.sync_this_device_fallback"] == "false")
+#else
+        #expect(parameters["feature.data.ext.sync_this_device_fallback"] == nil)
+#endif
         #expect(parameters["feature.data.ext.flow_version"] == "v2.1")
         #expect(parameters["feature.data.ext.ui_version"] == "v2")
         #expect(parameters["feature.data.ext.steps"] == "started")
@@ -172,7 +176,11 @@ struct SyncSetupWideEventDataTests {
         #expect(json["feature.data.ext.existing_account"] as? Bool == false)
         #expect(json["feature.data.ext.account_switch"] as? Bool == true)
         #expect(json["feature.data.ext.device_auth_shown"] as? Bool == false)
+#if os(macOS)
         #expect(json["feature.data.ext.sync_this_device_fallback"] as? Bool == false)
+#else
+        #expect(json["feature.data.ext.sync_this_device_fallback"] == nil)
+#endif
     }
 
     @available(iOS 16, macOS 13, *)

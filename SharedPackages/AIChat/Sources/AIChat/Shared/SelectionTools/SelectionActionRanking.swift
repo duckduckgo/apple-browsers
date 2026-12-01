@@ -100,7 +100,7 @@ public enum SelectionActionRanking {
 
     /// What `minLength` and `maxLength` are measured against: UTF-16 units less ECMAScript whitespace at either end,
     /// as the page measured them when it picked the actions.
-    static func trimmedLength(_ text: String) -> Int {
+    public static func trimmedLength(_ text: String) -> Int {
         let units = Array(text.utf16)
         guard let first = units.firstIndex(where: { !SelectedTextKey.isECMAScriptWhitespace($0) }),
               let last = units.lastIndex(where: { !SelectedTextKey.isECMAScriptWhitespace($0) }) else {

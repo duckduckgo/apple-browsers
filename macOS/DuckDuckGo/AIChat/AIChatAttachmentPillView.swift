@@ -93,13 +93,11 @@ final class AIChatAttachmentPillView: NSView {
         iconView.isHidden = true
         titleLabel.isHidden = true
         layer?.masksToBounds = true
+        layer?.cornerCurve = .continuous
         imageLayer.contentsGravity = .resizeAspectFill
         imageLayer.masksToBounds = true
         layer?.insertSublayer(imageLayer, at: 0)
-        if let cgImage = attachment.image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            imageLayer.contents = cgImage
-            imageLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
-        }
+        update(with: attachment.image)
         removeButtonTrailingConstraint?.constant = -Constants.imageRemoveButtonInset
         setAccessibilityLabel(attachment.fileName)
     }
@@ -129,7 +127,6 @@ final class AIChatAttachmentPillView: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.cornerRadius = Constants.height / 2
-        layer?.cornerCurve = .continuous
         setAccessibilityElement(true)
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
 
@@ -166,6 +163,12 @@ final class AIChatAttachmentPillView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    /// Swaps in the resized image that replaces a placeholder with the same id.
+    func update(with image: NSImage) {
+        imageLayer.contents = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        imageLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
     }
 
     /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.

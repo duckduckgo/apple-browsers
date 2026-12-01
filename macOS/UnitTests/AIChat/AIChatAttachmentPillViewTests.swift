@@ -80,7 +80,11 @@ struct AIChatAttachmentPillViewTests {
     @available(iOS 16, macOS 13, *)
     @Test("Image pill: photo fills the pill, remove circle sits inside the trailing edge and removes on click", .timeLimit(.minutes(1)))
     func imagePill() throws {
-        let pill = AIChatAttachmentPillView(image: image)
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let photo = NSImage(size: NSSize(width: 4, height: 4))
+        photo.addRepresentation(bitmap)
+        let pill = AIChatAttachmentPillView(image: AIChatImageAttachment(image: photo, fileName: "p.png", skipResize: true))
         var removed = 0
         pill.onRemove = { removed += 1 }
         pill.layoutSubtreeIfNeeded()
@@ -89,6 +93,7 @@ struct AIChatAttachmentPillViewTests {
         #expect(pill.layer?.masksToBounds == true)
         #expect(pill.layer?.sublayers?.first?.frame == pill.bounds)
         #expect(pill.layer?.sublayers?.first?.contentsGravity == .resizeAspectFill)
+        #expect(pill.layer?.sublayers?.first?.contents != nil)
         #expect(pill.bounds.contains(button.frame))
         #expect(pill.bounds.maxX - button.frame.maxX == 10)
         #expect(pill.hitTest(NSPoint(x: button.frame.midX, y: button.frame.midY)) === button)

@@ -288,6 +288,26 @@ final class SelectionToolbarPresenterTests {
         #expect(!host.isHidden)
     }
 
+    // Another tab can take over while the menu is open, and the presenter then never hears that menu close.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func comesBackAsTheChip_AfterATabSwitchWhileWaitingForTheMenu() throws {
+        bind()
+        report(selection(text: "Kept"))
+        tab.selection = selection(text: "Kept")
+        openContextMenu()
+
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
+        closeContextMenu()
+        #expect(host.isHidden)
+
+        bind()
+        let model = try #require(host.shown.last)
+        #expect(model.text == "Kept")
+        #expect(model.isCollapsed)
+        #expect(!host.isHidden)
+    }
+
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func staysHidden_ForATabThatHadNoToolbar() {

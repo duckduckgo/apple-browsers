@@ -33,8 +33,10 @@ enum SelectionSkillRequest: Equatable {
 /// offer the same actions and send the same requests.
 final class SelectionSkillActions {
 
-    /// Read on first use, so the skill files aren't read at launch for users who never select text with the tools on.
-    private(set) lazy var skills: [AIChatSkill] = skillsProvider().filter { $0.scope == .selection }
+    /// Not read at init, so the skill files aren't read at launch for users who never select text with the tools on.
+    var skills: [AIChatSkill] {
+        skillsProvider().filter { $0.scope == .selection }
+    }
     private let skillsProvider: () -> [AIChatSkill]
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let userLanguage: () -> String

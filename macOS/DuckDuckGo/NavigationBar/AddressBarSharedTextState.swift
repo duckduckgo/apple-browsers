@@ -66,6 +66,9 @@ final class AddressBarSharedTextState: ObservableObject {
     /// The duck.ai file attachments (PDFs etc.) for this tab. Persists across tab switches.
     @Published private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
 
+    /// The duck.ai pasted-text attachments for this tab, in paste order. Persists across tab switches.
+    @Published private(set) var aiChatPastedTexts: [AIChatPastedText] = []
+
     /// Unified, insertion-ordered list of duck.ai panel attachments — both image uploads and
     /// page-content tabs. The omnibar carousel renders directly from this list to preserve the
     /// chronological order in which the user attached items (e.g. tab, image, tab, tab); the
@@ -102,6 +105,9 @@ final class AddressBarSharedTextState: ObservableObject {
         }
         if !aiChatFileAttachments.isEmpty {
             aiChatFileAttachments = []
+        }
+        if !aiChatPastedTexts.isEmpty {
+            aiChatPastedTexts = []
         }
         if !aiChatPanelAttachments.isEmpty {
             aiChatPanelAttachments = []
@@ -158,6 +164,12 @@ final class AddressBarSharedTextState: ObservableObject {
         guard attachments != aiChatFileAttachments else { return }
         aiChatFileAttachments = attachments
         aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingFilesWith: attachments)
+    }
+
+    func setAIChatPastedTexts(_ pastedTexts: [AIChatPastedText]) {
+        guard pastedTexts != aiChatPastedTexts else { return }
+        aiChatPastedTexts = pastedTexts
+        aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingPastedTextsWith: pastedTexts)
     }
 
     func setAIChatModelPick(_ pick: DuckAIModelPick) {

@@ -18,8 +18,7 @@
 
 import BrowserServicesKit
 import Foundation
-import SecureStorage
-import SecureStorageTestsUtils
+@_spi(Testing) import SecureStorage
 
 extension AutofillVaultFactory {
     static func testFactory(databaseProvider: DefaultAutofillDatabaseProvider) -> AutofillVaultFactory {

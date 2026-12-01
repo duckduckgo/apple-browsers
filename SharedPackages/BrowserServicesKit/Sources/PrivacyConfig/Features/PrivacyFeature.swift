@@ -520,6 +520,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case ntpScreenshot
 
+    /// Enables "Add Screenshot" in the Duck.ai web app (`screenshotModes` and `captureScreenshot`).
+    case duckAiScreenshot
+
     /// Enables pasting images and copied image or PDF files into the Duck.ai omnibar prompt (address bar and prompt bar).
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case pasteImages
@@ -532,6 +535,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Settings: `pasteConversionThreshold` and `maxCharacters` override `AIChatPromptLimits.current`.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187?focus=true
     case ntpPastedText
+
+    /// Turns long pastes in the Duck.ai omnibar prompt (address bar and prompt bar) into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case pasteText
 
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit

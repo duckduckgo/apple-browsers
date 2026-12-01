@@ -3630,7 +3630,7 @@ private extension UnifiedToggleInputCoordinator {
         switch (hasSubmittedPrompt, toolbarVoiceButton) {
         case (true, .unavailable(let message)):
             footerController?.showVoiceUnavailable(message)
-            if case .unavailable(let reason, _) = voiceInChatAvailability {
+            if case .unavailable(let reason) = voiceInChatAvailability {
                 pixelReporter.reportVoiceInChatUnavailableTapped(reason: reason)
             }
         case (true, .available):
@@ -3779,10 +3779,23 @@ extension UnifiedToggleInputVoiceButton {
         switch availability {
         case .available:
             self = .available
-        case .unavailable(let reason, let message?) where reason != .unavailable && !message.isEmpty:
-            self = .unavailable(message: message)
-        case .unavailable, nil:
+        case .unavailable(let reason):
+            self = reason.unavailableVoiceMessage.map { .unavailable(message: $0) } ?? .hidden
+        case nil:
             self = .hidden
+        }
+    }
+}
+
+extension AIChatVoiceInChatAvailability.Reason {
+
+    /// The app's own text for why voice can't continue the chat; `nil` hides the button instead.
+    var unavailableVoiceMessage: String? {
+        switch self {
+        case .files: return UserText.aiChatVoiceUnavailableFiles
+        case .encryptedModel: return UserText.aiChatVoiceUnavailableEncryptedModel
+        case .unsupportedContent: return UserText.aiChatVoiceUnavailableUnsupportedContent
+        case .unavailable: return nil
         }
     }
 }

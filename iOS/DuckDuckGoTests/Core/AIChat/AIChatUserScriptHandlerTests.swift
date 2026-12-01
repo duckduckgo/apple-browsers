@@ -1838,12 +1838,13 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         let cases: [([String: Any], AIChatVoiceInChatAvailability)] = [
             (["isAvailable": true], .available),
             (["isAvailable": false, "reason": "files", "message": "Unavailable in chats with files"],
-             .unavailable(reason: .files, message: "Unavailable in chats with files")),
-            (["isAvailable": false, "reason": "encryptedModel", "message": "m"], .unavailable(reason: .encryptedModel, message: "m")),
-            (["isAvailable": false, "reason": "unsupportedContent", "message": "m"], .unavailable(reason: .unsupportedContent, message: "m")),
-            (["isAvailable": false, "reason": "unavailable"], .unavailable(reason: .unavailable, message: nil)),
-            (["isAvailable": false, "reason": "somethingNew", "message": "m"], .unavailable(reason: .unavailable, message: "m")),
-            (["isAvailable": false, "reason": "files"], .unavailable(reason: .files, message: nil))
+             .unavailable(.files)),
+            (["isAvailable": false, "reason": "encryptedModel", "message": "m"], .unavailable(.encryptedModel)),
+            (["isAvailable": false, "reason": "unsupportedContent", "message": "m"], .unavailable(.unsupportedContent)),
+            (["isAvailable": false, "reason": "unavailable"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "somethingNew", "message": "m"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "files"], .unavailable(.files)),
+            (["isAvailable": false], .unavailable(.unavailable))
         ]
         for (params, expected) in cases {
             let inputBox = MockAIChatInputBox()

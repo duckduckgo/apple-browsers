@@ -4892,7 +4892,7 @@ private final class MockUnifiedToggleInputDelegate: UnifiedToggleInputDelegate {
 @MainActor
 extension UnifiedToggleInputCoordinatorTests {
 
-    private static let filesMessage = "Unavailable in chats with files"
+    private static let filesMessage = UserText.aiChatVoiceUnavailableFiles
 
     private func makeVoiceInChatCoordinator(flagOn: Bool = true,
                                             host: UnifiedToggleInputHost = .omnibar,
@@ -4931,12 +4931,10 @@ extension UnifiedToggleInputCoordinatorTests {
         let cases: [(AIChatVoiceInChatAvailability?, UnifiedToggleInputVoiceButton)] = [
             (nil, .hidden),
             (.available, .available),
-            (.unavailable(reason: .files, message: Self.filesMessage), .unavailable(message: Self.filesMessage)),
-            (.unavailable(reason: .encryptedModel, message: "encrypted"), .unavailable(message: "encrypted")),
-            (.unavailable(reason: .unsupportedContent, message: "page"), .unavailable(message: "page")),
-            (.unavailable(reason: .unavailable, message: "anything"), .hidden),
-            (.unavailable(reason: .files, message: nil), .hidden),
-            (.unavailable(reason: .files, message: ""), .hidden)
+            (.unavailable(.files), .unavailable(message: UserText.aiChatVoiceUnavailableFiles)),
+            (.unavailable(.encryptedModel), .unavailable(message: UserText.aiChatVoiceUnavailableEncryptedModel)),
+            (.unavailable(.unsupportedContent), .unavailable(message: UserText.aiChatVoiceUnavailableUnsupportedContent)),
+            (.unavailable(.unavailable), .hidden)
         ]
         for (availability, expected) in cases {
             let coordinator = makeVoiceInChatCoordinator()
@@ -4980,7 +4978,7 @@ extension UnifiedToggleInputCoordinatorTests {
 
         XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount, 1)
         XCTAssertEqual(mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
         XCTAssertEqual(voiceButton(in: coordinator), .hidden)
 
         flagger.enabledFeatureFlags = [.aiChatVoiceInExistingChat]
@@ -5005,7 +5003,7 @@ extension UnifiedToggleInputCoordinatorTests {
             let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn)
             coordinator.showExpanded(inputMode: .aiChat)
 
-            coordinator.voiceInChatAvailability = .unavailable(reason: .unavailable, message: nil)
+            coordinator.voiceInChatAvailability = .unavailable(.unavailable)
 
             XCTAssertEqual(voiceButton(in: coordinator), .available, "flag on: \(flagOn)")
         }
@@ -5041,7 +5039,7 @@ extension UnifiedToggleInputCoordinatorTests {
         coordinator.voiceInChatAvailability = .available
         showChat(filesChat, tab: "tab-B", in: coordinator)
         XCTAssertEqual(voiceButton(in: coordinator), .hidden, "A tab the page hasn't spoken for yet doesn't borrow another tab's state")
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
 
         for _ in 0..<3 {
             showChat(availableChat, tab: "tab-A", in: coordinator)
@@ -5057,7 +5055,7 @@ extension UnifiedToggleInputCoordinatorTests {
         showChat(script, tab: "tab-A", in: coordinator)
         coordinator.voiceInChatAvailability = .available
 
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
         XCTAssertEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage))
 
         coordinator.voiceInChatAvailability = .available
@@ -5131,7 +5129,7 @@ extension UnifiedToggleInputCoordinatorTests {
         let webView = VoicePushRecordingWebView()
         let script = makeVoicePushScript(webView: webView)
         showChat(script, tab: "tab-A", in: coordinator)
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
 
         coordinator.viewController.handler.aiVoiceChatButtonTapped()
         coordinator.startVoiceSessionInCurrentChat()
@@ -5163,7 +5161,7 @@ extension UnifiedToggleInputCoordinatorTests {
         let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn, host: host, pixelKit: pixelKit)
         showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-A", in: coordinator)
         coordinator.showExpanded(inputMode: .aiChat, activatesInput: false)
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
         return coordinator
     }
 
@@ -5192,13 +5190,13 @@ extension UnifiedToggleInputCoordinatorTests {
         let coordinator = makeFilesChatCoordinator()
         coordinator.viewController.handler.aiVoiceChatButtonTapped()
 
-        coordinator.voiceInChatAvailability = .unavailable(reason: .encryptedModel, message: "encrypted")
-        XCTAssertEqual(shownVoiceReasons(in: coordinator), ["encrypted"], "A new reason replaces the shown one")
+        coordinator.voiceInChatAvailability = .unavailable(.encryptedModel)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [UserText.aiChatVoiceUnavailableEncryptedModel], "A new reason replaces the shown one")
 
         coordinator.voiceInChatAvailability = .available
         XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Gone once voice can continue the chat")
 
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
         XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Comes back only on another tap")
 
         coordinator.viewController.handler.aiVoiceChatButtonTapped()
@@ -5211,7 +5209,7 @@ extension UnifiedToggleInputCoordinatorTests {
         coordinator.viewController.handler.aiVoiceChatButtonTapped()
 
         showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-B", in: coordinator)
-        coordinator.voiceInChatAvailability = .unavailable(reason: .files, message: Self.filesMessage)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
         XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Another tab's chat, even with the same reason")
 
         coordinator.activateForTab("tab-A")
@@ -5237,7 +5235,7 @@ extension UnifiedToggleInputCoordinatorTests {
     }
 
     func testAvailableOrHiddenVoiceNeverShowsAReason() {
-        let cases: [AIChatVoiceInChatAvailability?] = [nil, .available, .unavailable(reason: .unavailable, message: "anything")]
+        let cases: [AIChatVoiceInChatAvailability?] = [nil, .available, .unavailable(.unavailable)]
         for availability in cases {
             let pixelKit = PixelKitMock()
             let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit)
@@ -5280,7 +5278,7 @@ extension UnifiedToggleInputCoordinatorTests {
     }
 
     func testVoiceIsNotPushedOnceThePageStopsAllowingIt() {
-        for availability: AIChatVoiceInChatAvailability? in [nil, .unavailable(reason: .unavailable, message: nil)] {
+        for availability: AIChatVoiceInChatAvailability? in [nil, .unavailable(.unavailable)] {
             let coordinator = makeVoiceInChatCoordinator()
             let webView = VoicePushRecordingWebView()
             let script = makeVoicePushScript(webView: webView)

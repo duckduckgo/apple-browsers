@@ -84,8 +84,8 @@ public enum AIChatInputBoxVisibility: String, Codable {
 /// Whether the page lets voice continue the chat that's open, from its `voiceInChatAvailability` message.
 public enum AIChatVoiceInChatAvailability: Equatable {
     case available
-    /// `message` is the page's own, already localized explanation, when it sends one.
-    case unavailable(reason: Reason, message: String?)
+    /// The app shows its own text for the reason; the page's `message` is ignored.
+    case unavailable(Reason)
 
     public enum Reason: String {
         case files
@@ -95,14 +95,14 @@ public enum AIChatVoiceInChatAvailability: Equatable {
         case unavailable
     }
 
-    /// Reads `{ isAvailable, reason?, message? }`; `nil` when `isAvailable` is missing.
+    /// Reads `{ isAvailable, reason? }`; `nil` when `isAvailable` is missing.
     public init?(params: Any) {
         guard let params = params as? [String: Any], let isAvailable = params["isAvailable"] as? Bool else { return nil }
         if isAvailable {
             self = .available
         } else {
             let reason = (params["reason"] as? String).flatMap(Reason.init(rawValue:)) ?? .unavailable
-            self = .unavailable(reason: reason, message: params["message"] as? String)
+            self = .unavailable(reason)
         }
     }
 }

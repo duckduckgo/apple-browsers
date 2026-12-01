@@ -116,7 +116,7 @@ private extension TabInputState {
         switch voiceInChatAvailability {
         case nil: return "unknown"
         case .available: return "available"
-        case .unavailable(let reason, _): return "unavailable(\(reason.rawValue))"
+        case .unavailable(let reason): return "unavailable(\(reason.rawValue))"
         }
     }
 }

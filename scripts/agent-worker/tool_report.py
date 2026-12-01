@@ -6,7 +6,9 @@ Usage: tool_report.py <result.json> <claude projects dir> <evidence dir>
 Env: CHECKOUT_DIR, the checkout the agent ran in, for rules written with ./
 
 Denials come from result.json's permission_denials. Failures are tool results marked as errors for gh, git push,
-fetch and pull, and auto's node scripts. A failed xc build or test isn't listed: fixing those is the agent's job.
+fetch and pull, and auto's node scripts. A failure the agent retried successfully (a later call to the same
+script or subcommand worked) goes under Recovered and isn't counted. A failed xc build or test isn't listed:
+fixing those is the agent's job.
 allowed-tools.txt and denied-tools.txt in the evidence dir say whether a denial was on purpose. The report goes to
 evidence behind SSO; the log and GITHUB_OUTPUT get the count only
 """
@@ -217,6 +219,36 @@ def network_call(name, data):
     return bool(re.match(r"\s*(gh\s|git\s+(push|fetch|pull)\b|node\s+\S*/skills/)", cmd))
 
 
+# gh options that take a value as the next word, so the value isn't read as a subcommand or endpoint
+GH_VALUE_OPTIONS = {"-R", "--repo", "-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "-q",
+                    "--jq", "-t", "--template", "--input", "--json", "--job", "-b", "--body", "-B", "--base", "--title",
+                    "--body-file", "-L", "--limit", "-w", "--workflow", "--hostname", "-p", "--preview"}
+
+
+def command_key(command):
+    """What counts as the same command when telling whether a failure was retried: the script for auto's node
+    scripts, the subcommand for git, and for gh its first two words that aren't options or their values, such as
+    "pr view" or "api <endpoint>", so a retry only counts against the same subcommand or endpoint"""
+    words = command.split()
+    if words[:1] == ["node"] and len(words) > 1:
+        return " ".join(words[:2])
+    if words[:1] == ["gh"]:
+        positional, skip = [], False
+        for w in words[1:]:
+            if skip:
+                skip = False
+            elif w.startswith("-"):
+                skip = w in GH_VALUE_OPTIONS
+            else:
+                positional.append(w)
+                if len(positional) == 2:
+                    break
+        return " ".join(["gh"] + positional)
+    if words[:1] == ["git"]:
+        return " ".join(words[:2])
+    return " ".join(words[:1])
+
+
 def sessions(projects, session):
     main = glob.glob(os.path.join(projects, "*", f"{session}.jsonl")) if session else []
     return main[:1] + sorted(glob.glob(os.path.join(projects, "*", session, "subagents", "*.jsonl"))) if main else []
@@ -236,8 +268,10 @@ def main():
     denials = list(result.get("permission_denials") or [])
     denied_ids = {d.get("tool_use_id") for d in denials}
 
-    uses, failures = {}, []
+    uses, failures, recovered = {}, [], []
     for path in sessions(projects, result.get("session_id") or ""):
+        # Each Bash call in this session, in order, as (command key, failed), to spot failures the agent retried
+        calls, failed_at = [], []
         with open(path, errors="replace") as f:
             for line in f:
                 try:
@@ -250,9 +284,19 @@ def main():
                         continue
                     if block.get("type") == "tool_use":
                         uses[block.get("id")] = (block.get("name"), block.get("input") or {})
-                    elif block.get("type") == "tool_result" and block.get("is_error"):
+                    elif block.get("type") == "tool_result":
                         tid = block.get("tool_use_id")
                         name, data = uses.get(tid, ("?", {}))
+                        # A call run in the background returns at once without an error, before the command ends, so
+                        # it says nothing about whether a retry worked. Leave it out
+                        background = data.get("run_in_background") or re.search(
+                            r"[Rr]unning in background|moved to the background", text_of(block.get("content"))[:500])
+                        at = None
+                        if name == "Bash" and not background:
+                            calls.append((command_key(data.get("command") or ""), bool(block.get("is_error"))))
+                            at = len(calls) - 1
+                        if not block.get("is_error"):
+                            continue
                         error = text_of(block.get("content"))
                         if tid in denied_ids:
                             continue
@@ -261,11 +305,18 @@ def main():
                             denials.append({"tool_name": name, "tool_input": data, "tool_use_id": tid})
                             denied_ids.add(tid)
                         elif network_call(name, data):
-                            failures.append((name, data, error))
+                            failed_at.append(((name, data, error), at))
+        for failure, i in failed_at:
+            retried = i is not None and any(k == calls[i][0] and not bad for k, bad in calls[i + 1:])
+            (recovered if retried else failures).append(failure)
 
     md = ["# Tool report", "",
           "Tool calls the agent was denied, and GitHub, git network and auto script calls that failed. Each says how to "
-          f"fix it. The allow and deny lists are in {WORKFLOW}.", ""]
+          f"fix it. The allow and deny lists are in {WORKFLOW}.", "",
+          "The agent often works around these, for example by using Glob instead of `ls` or by retrying with the right "
+          "arguments, so not every entry needs a change. Fix the ones that cost the run several turns or kept it from "
+          "finishing. Failures where a later call to the same command succeeded are listed under Recovered and left "
+          "out of the count in the Asana comment.", ""]
     md += ["## Denied", ""]
     if not denials:
         md += ["None.", ""]
@@ -292,11 +343,18 @@ def main():
     for name, data, error in failures:
         md += [f"- `{describe(name, data)[:CUT]}`", "", "  ```", *("  " + l for l in error.strip()[:CUT * 2].splitlines()),
                "  ```", "", f"  - {hint(error)}", ""]
+    if recovered:
+        md += ["## Recovered", "", "Failed, then a later call to the same command succeeded. Look at these only if "
+               "they cost the run several turns.", ""]
+        for name, data, error in recovered:
+            first = next((l for l in error.strip().splitlines() if l.strip() and not l.startswith("Exit code")), "")
+            md += [f"- `{describe(name, data)[:CUT]}`", f"  - {first[:CUT]}"]
+        md += [""]
 
     with open(os.path.join(evidence, "tool-report.md"), "w") as f:
         f.write("\n".join(md) + "\n")
     issues = len(denials) + len(failures)
-    print(f"tool report: {len(denials)} denied, {len(failures)} failed")
+    print(f"tool report: {len(denials)} denied, {len(failures)} failed, {len(recovered)} recovered")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:

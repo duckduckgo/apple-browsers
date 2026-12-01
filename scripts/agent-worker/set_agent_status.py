@@ -84,18 +84,28 @@ def count(e, key):
         return 0
 
 
+def evidence_page(e, name, text):
+    ev = e.get("EVIDENCE_URL", "").rstrip("/")
+    return a(f"{ev}/{name}", text) if ev else text
+
+
 def warnings(e):
-    """List items for problems to look at first: what went public, and denied or failed tool calls"""
-    ev, items = e.get("EVIDENCE_URL", "").rstrip("/"), []
-    flags, issues = count(e, "AUDIT_FLAGS"), count(e, "TOOL_ISSUES")
-    page = lambda name, text: a(f"{ev}/{name}", text) if ev else text
-    if flags:
-        items.append(f"<li>⚠️ The worker found {flags} problem(s) in what the agent published. Open the "
-                     f"{page('pr-audit.md', 'publish check')} first, and close the PR if anything sensitive went public.</li>")
-    if issues:
-        items.append(f"<li>{issues} tool call(s) were denied or failed. The {page('tool-report.md', 'tool report')} "
-                     "says how to fix each.</li>")
-    return "".join(items)
+    """A list item for the problem to look at first: what went public"""
+    flags = count(e, "AUDIT_FLAGS")
+    if not flags:
+        return ""
+    return (f"<li>⚠️ The worker found {flags} problem(s) in what the agent published. Open the "
+            f"{evidence_page(e, 'pr-audit.md', 'publish check')} first, and close the PR if anything sensitive went public.</li>")
+
+
+def tuning(e):
+    """A list item, last, for denied or failed tool calls. The agent usually works around them, and failures it
+    retried successfully aren't counted"""
+    issues = count(e, "TOOL_ISSUES")
+    if not issues:
+        return ""
+    return (f"<li>For worker tuning: {issues} tool call(s) were denied or failed. The agent usually works around "
+            f"these, so check the {evidence_page(e, 'tool-report.md', 'tool report')} only if the run didn't succeed.</li>")
 
 
 def outcome(e):
@@ -118,30 +128,31 @@ def outcome(e):
             steps += f"<li>{BG_STOPPED}, so it may not have finished babysitting the PR.</li>"
         if how(e):
             steps += f"<li>To see how the agent worked, open {how(e)}.</li>"
+        steps += tuning(e)
         return "pr_open", (f"{REVIEW}<strong>The agent opened a PR ready for review:</strong> {a(opened[0], opened[0])}\n"
                            f"<ol>{steps}</ol></body>")
     if e.get("CANCELLED") == "true":
         return "needs_attention", (f"{ATTENTION}<strong>The worker run was cancelled.</strong>\n"
-                                   f"<ol>{warnings(e)}<li>Open the {run} to see who cancelled it or why it timed out.</li>" + AGAIN + "</ol></body>")
+                                   f"<ol>{warnings(e)}<li>Open the {run} to see who cancelled it or why it timed out.</li>" + AGAIN + tuning(e) + "</ol></body>")
     # Ahead of failure(), since the agent's last build or test result is just where it was when it was stopped
     if e.get("BG_STOPPED") == "true":
         _, summary = evidence(e)
         more = f" You can also open {how(e)}." if how(e) else ""
         return "needs_attention", (f"{ATTENTION}<strong>{BG_STOPPED}, before it opened a PR.</strong>\n"
                                    f"<ol>{warnings(e)}<li>Open the agent's {summary} and the {run} to see what it was "
-                                   f"waiting for.{more}</li>" + AGAIN + "</ol></body>")
+                                   f"waiting for.{more}</li>" + AGAIN + tuning(e) + "</ol></body>")
     failed = failure(e)
     if failed:
         what, page = failed
         more = f" You can also open {how(e)}." if how(e) else ""
         return "needs_attention", (f"{ATTENTION}<strong>{esc(what)}.</strong>\n"
                                    f"<ol>{warnings(e)}<li>Open {page} and the {run} to see why.{more}</li>"
-                                   "<li>Fix the cause, or add what the agent needs as a comment.</li>" + AGAIN + "</ol></body>")
+                                   "<li>Fix the cause, or add what the agent needs as a comment.</li>" + AGAIN + tuning(e) + "</ol></body>")
     _, summary = evidence(e)
     more = f" You can also open {how(e)}." if how(e) else ""
     return "needs_attention", (f"{ATTENTION}<strong>The agent didn't open a PR.</strong>\n"
                                f"<ol>{warnings(e)}<li>Open the agent's {summary} and the {run} to see why.{more}</li>"
-                               + AGAIN + "</ol></body>")
+                               + AGAIN + tuning(e) + "</ol></body>")
 
 
 def access_token(e):

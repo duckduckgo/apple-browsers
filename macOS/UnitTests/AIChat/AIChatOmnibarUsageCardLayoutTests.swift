@@ -127,7 +127,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
 
     func testWhenPasteTextIsOnThenARejectionShowsInTheNoticeAreaNotTheLabelAndClearsAfterItsLifetime() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
-        container.temporaryAttachmentErrorLifetime = 0.05
+        container.temporaryAttachmentErrorLifetime = 1
         let card = try XCTUnwrap(usageWarningCard(in: container.view))
 
         container.omnibarController.onAttachmentValidationFailed?("Too big")
@@ -138,7 +138,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
 
         let expired = expectation(description: "lifetime elapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { expired.fulfill() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expired.fulfill() }
         wait(for: [expired], timeout: 5)
 
         XCTAssertTrue(card.isHidden)
@@ -201,7 +201,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
 
     func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
-        container.temporaryAttachmentErrorLifetime = 0.05
+        container.temporaryAttachmentErrorLifetime = 1
         let card = try XCTUnwrap(usageWarningCard(in: container.view))
         container.omnibarController.updateText(String(repeating: "b", count: 16_001))
         drainMainQueue()
@@ -213,7 +213,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(visibleTexts(in: card), ["Too big"])
 
         let expired = expectation(description: "lifetime elapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { expired.fulfill() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expired.fulfill() }
         wait(for: [expired], timeout: 5)
         XCTAssertEqual(visibleTexts(in: card), overLimitTexts)
 

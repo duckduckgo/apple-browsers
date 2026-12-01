@@ -154,9 +154,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         } else {
             self.buttons = buttons
         }
+        // The notice points to the settings button's icon, so it needs the button on the sheet.
         let showsChatsNotDeletedNotice = hasDuckAIChats
             && browsingMode == .normal
             && !appSettings.autoClearAIChatHistory
+            && self.onOpenSettings != nil
         self.subtitle = Self.computeSubtitle(fireContext: fireContext,
                                              tabViewModel: tabViewModel,
                                              source: source,

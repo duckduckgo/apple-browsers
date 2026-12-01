@@ -1002,6 +1002,22 @@ final class SyncConnectionControllerTests: XCTestCase {
         await fulfillment(of: [didError], timeout: 0.5)
     }
 
+    func test_startExchangeMode_whenCancelled_doesNotPollAfterStopping() async throws {
+        let remoteExchanger = MockRemoteKeyExchanging()
+        var pollsBeforeLastStop = 0
+        remoteExchanger.stopPollingCallback = {
+            pollsBeforeLastStop = remoteExchanger.pollForPublicKeyCalled
+        }
+        dependencies.createRemoteKeyExchangerStub = remoteExchanger
+
+        _ = try await controller.startExchangeMode()
+        await controller.cancel()
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertGreaterThan(remoteExchanger.stopPollingCalled, 0)
+        XCTAssertEqual(remoteExchanger.pollForPublicKeyCalled, pollsBeforeLastStop)
+    }
+
     private func givenExchangerPollForPublicKeySucceeds(_ exchanger: MockRemoteKeyExchanging = MockRemoteKeyExchanging()) {
         let expectedMessage = ExchangeMessage(keyId: "keyID", publicKey: .init(), deviceName: "")
         exchanger.pollForPublicKeyResult = expectedMessage
@@ -2434,6 +2450,37 @@ final class SyncConnectionControllerTests: XCTestCase {
         let error = delegate.didErrorErrors?.error
 
         XCTAssertEqual(error, .failedToLogIn)
+    }
+
+    @MainActor
+    func test_syncCodeEntered_withRecoveryCode_whenCancelledAndAccountAddedWhileLoggingIn_doesNotSwitchAccounts() async throws {
+        let mockAccountManager = AccountManagingMock()
+        mockAccountManager.loginError = SyncError.failedToDecryptValue("")
+        let loginStarted = expectation(description: "login started")
+        let releaseLogin = expectation(description: "release login")
+        mockAccountManager.loginHandler = {
+            loginStarted.fulfill()
+            await self.fulfillment(of: [releaseLogin], timeout: 5)
+        }
+        dependencies.account = mockAccountManager
+        let didError = expectation(description: "stale error is not reported")
+        didError.isInverted = true
+        delegate.didErrorCalled = {
+            didError.fulfill()
+        }
+
+        let codeHandling = Task {
+            await controller.syncCodeEntered(code: Self.validRecoveryCode, canScanLegacyURLBarcodes: true, codeSource: .pastedCode)
+        }
+        await fulfillment(of: [loginStarted], timeout: 5)
+        await controller.cancel()
+        try dependencies.secureStore.persistAccount(SyncAccount.mock)
+        releaseLogin.fulfill()
+        let didLogIn = await codeHandling.value
+
+        await fulfillment(of: [didError], timeout: 0.5)
+        XCTAssertFalse(didLogIn)
+        XCTAssertNil(delegate.didFindTwoAccountsDuringRecoveryCalled)
     }
 
     func test_syncCodeEntered_withRecoveryCode_whenAccountExists_notifiesTwoAccounts() async {

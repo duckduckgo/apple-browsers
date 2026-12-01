@@ -316,16 +316,8 @@ private actor SyncConnectionState {
         _exchanger = exchanger
     }
 
-    func getExchanger() -> RemoteKeyExchanging? {
-        return _exchanger
-    }
-
     func setConnector(_ connector: RemoteConnecting?) {
         _connector = connector
-    }
-
-    func getConnector() -> RemoteConnecting? {
-        return _connector
     }
 
     func replacePairingV2Coordinator(with coordinator: PairingV2Coordinator) async {
@@ -447,7 +439,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         let flow = await state.prepareForNewFlow()
         let exchanger = try remoteExchange()
         await state.setExchanger(exchanger)
-        startExchangePolling(flow: flow)
+        startExchangePolling(exchanger, flow: flow)
         let pairingInfo = PairingInfo(base64Code: exchanger.code, deviceName: deviceName)
         return pairingInfo
     }
@@ -461,7 +453,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         let flow = await state.prepareForNewFlow()
         let connector = try remoteConnect()
         await state.setConnector(connector)
-        startConnectPolling(flow: flow)
+        startConnectPolling(connector, flow: flow)
         let pairingInfo = PairingInfo(base64Code: connector.code, deviceName: deviceName)
         return pairingInfo
     }
@@ -642,18 +634,21 @@ public class SyncConnectionController: SyncConnectionControlling {
             await handlePairingV2Completion(completion, coordinator: coordinator, setupRole: setupRole)
             return true
         } catch SyncError.accountAlreadyExists where coordinator.supportsRecoveryCodeDone {
+            guard await state.isCurrentFlow(flow) else {
+                return false
+            }
             let shouldEndFlowAfterReporting = coordinator.pendingRecoveryKey != nil
             let didSwitchAccounts = await handlePairingV2AccountAlreadyExists(coordinator, setupRole: setupRole, flow: flow)
             do {
                 try await coordinator.completeAccountSwitch(didSucceed: didSwitchAccounts)
             } catch {
                 await handlePairingV2PollingError(error, detectedDuring: .pairingSession, coordinator: coordinator, setupRole: setupRole, flow: flow)
-                if shouldEndFlowAfterReporting {
+                if shouldEndFlowAfterReporting, await state.isCurrentFlow(flow) {
                     await delegate?.controllerDidFinishReportingAccountSwitch(didSucceed: false)
                 }
                 return false
             }
-            if shouldEndFlowAfterReporting {
+            if shouldEndFlowAfterReporting, await state.isCurrentFlow(flow) {
                 await delegate?.controllerDidFinishReportingAccountSwitch(didSucceed: didSwitchAccounts)
             }
             return didSwitchAccounts
@@ -772,6 +767,9 @@ public class SyncConnectionController: SyncConnectionControlling {
     private func handlePairingV2AccountAlreadyExists(_ coordinator: PairingV2Coordinator,
                                                      setupRole: SyncSetupRole,
                                                      flow: SyncConnectionFlow) async -> Bool {
+        guard await state.isCurrentFlow(flow) else {
+            return false
+        }
         if let recoveryKey = coordinator.pendingRecoveryKey {
             return await delegate?.controllerDidFindTwoAccountsDuringRecovery(
                 recoveryKey,
@@ -858,11 +856,14 @@ public class SyncConnectionController: SyncConnectionControlling {
         try dependencies.createRemoteKeyExchanger()
     }
 
-    private func startExchangePolling(flow: SyncConnectionFlow) {
+    private func startExchangePolling(_ exchanger: RemoteKeyExchanging, flow: SyncConnectionFlow) {
         Task { @MainActor in
+            guard await state.isCurrentFlow(flow) else {
+                return
+            }
             let exchangeMessage: ExchangeMessage
             do {
-                guard let message = try await (await state.getExchanger())?.pollForPublicKey() else {
+                guard let message = try await exchanger.pollForPublicKey() else {
                     // Polling likely cancelled
                     return
                 }
@@ -880,21 +881,24 @@ public class SyncConnectionController: SyncConnectionControlling {
                 try await syncService.transmitExchangeRecoveryKey(for: exchangeMessage)
             } catch {
                 await reportError(.failedToTransmitExchangeRecoveryKey, underlyingError: error, setupRole: .sharer, flow: flow)
-                (await state.getExchanger())?.stopPolling()
+                exchanger.stopPolling()
                 return
             }
 
             attemptTracker?.endAsHost(peerOutcome: .unknown)
             delegate?.controllerDidFinishTransmittingRecoveryKey(shouldWaitForDevicesToChange: true)
-            (await state.getExchanger())?.stopPolling()
+            exchanger.stopPolling()
         }
     }
 
-    private func startConnectPolling(flow: SyncConnectionFlow) {
+    private func startConnectPolling(_ connector: RemoteConnecting, flow: SyncConnectionFlow) {
         Task { @MainActor in
+            guard await state.isCurrentFlow(flow) else {
+                return
+            }
             let recoveryKey: SyncCode.RecoveryKey
             do {
-                guard let key = try await (await state.getConnector())?.pollForRecoveryKey() else {
+                guard let key = try await connector.pollForRecoveryKey() else {
                     // Polling likely cancelled
                     return
                 }
@@ -1031,6 +1035,9 @@ public class SyncConnectionController: SyncConnectionControlling {
                                               error: Error,
                                               setupRole: SyncSetupRole,
                                               flow: SyncConnectionFlow) async {
+        guard await state.isCurrentFlow(flow) else {
+            return
+        }
         if syncService.account != nil {
             await delegate?.controllerDidFindTwoAccountsDuringRecovery(
                 recoveryKey,

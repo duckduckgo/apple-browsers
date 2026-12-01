@@ -29,6 +29,9 @@ final class ExcludedDomainsViewController: NSViewController {
         static let scrollViewMinSize = CGSize(width: 435, height: 195)
         static let rowHeight: CGFloat = 24
         static let faviconSize: CGFloat = 16
+        static let titleBottomSpacing: CGFloat = 16
+        static let reconnectNoticeSpacing: CGFloat = 8
+        static let reconnectNoticeFontSize: CGFloat = 11
         static let cellIdentifier = NSUserInterfaceItemIdentifier(rawValue: "ExcludedDomainCell")
     }
 
@@ -128,7 +131,7 @@ final class ExcludedDomainsViewController: NSViewController {
 
         reconnectNoticeLabel = NSTextField(wrappingLabelWithString: UserText.vpnExcludedDomainsReconnectNotice)
         reconnectNoticeLabel.translatesAutoresizingMaskIntoConstraints = false
-        reconnectNoticeLabel.font = .systemFont(ofSize: 11)
+        reconnectNoticeLabel.font = .systemFont(ofSize: Constants.reconnectNoticeFontSize)
         reconnectNoticeLabel.textColor = .secondaryLabelColor
         reconnectNoticeLabel.isHidden = true
 
@@ -137,7 +140,7 @@ final class ExcludedDomainsViewController: NSViewController {
         domainsStackView.orientation = .vertical
         domainsStackView.alignment = .leading
         domainsStackView.distribution = .fill
-        domainsStackView.spacing = 8
+        domainsStackView.spacing = Constants.reconnectNoticeSpacing
 
         addDomainButton = makeToolbarButton(title: UserText.vpnExcludedDomainsAddDomain, action: #selector(addDomain(_:) as (NSButton) -> Void))
         removeDomainButton = makeToolbarButton(title: UserText.remove, action: #selector(removeSelectedDomain(_:)))
@@ -160,7 +163,7 @@ final class ExcludedDomainsViewController: NSViewController {
             searchField.centerYAnchor.constraint(equalTo: excludedDomainsLabel.centerYAnchor),
             view.trailingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: Constants.horizontalInset),
 
-            domainsStackView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: 16),
+            domainsStackView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: Constants.titleBottomSpacing),
             domainsStackView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
             view.trailingAnchor.constraint(equalTo: domainsStackView.trailingAnchor, constant: Constants.horizontalInset),
             scrollView.widthAnchor.constraint(equalTo: domainsStackView.widthAnchor),

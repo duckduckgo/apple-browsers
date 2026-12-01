@@ -49,7 +49,11 @@ final class DefaultExcludedDomainsViewModel {
         self.pixelKit = pixelKit
         self.connectionStatusObserver = connectionStatusObserver
 
-        connectionStatusCancellable = self.connectionStatusObserver.publisher.sink { [weak self] status in
+        startObservingConnectionStatus()
+    }
+
+    private func startObservingConnectionStatus() {
+        connectionStatusCancellable = connectionStatusObserver.publisher.sink { [weak self] status in
             guard let self else { return }
 
             if case .connected = status {

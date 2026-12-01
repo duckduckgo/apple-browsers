@@ -33,6 +33,7 @@ final class AIChatAttachmentsCarouselView: NSView {
 
     private enum Constants {
         static let cardSpacing: CGFloat = 6
+        static let pillSpacing: CGFloat = 4
     }
 
     /// Visible row-content height (the tallest of the attachment view kinds). Items inside the
@@ -53,6 +54,31 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// Carousel's outer height when expanded — `rowHeight + 2 * shadowMargin`. The container VC
     /// uses this for the height constraint and for sizing the panel.
     static let expandedHeight: CGFloat = rowHeight + 2 * shadowMargin
+
+    /// Outer height for the attachments shown now: pills are shorter than cards, so a pill-only row shrinks.
+    var expandedHeight: CGFloat {
+        guard usesPills else { return Self.expandedHeight }
+        let rowHeight = attachments.map { entry -> CGFloat in
+            if case .image = entry { return AIChatImageAttachmentThumbnailView.totalHeight }
+            return AIChatAttachmentPillView.totalHeight
+        }.max() ?? 0
+        return rowHeight + 2 * Self.shadowMargin
+    }
+
+    /// Renders tab, file and pasted-text attachments as pills instead of cards. Changing it rebuilds every view.
+    var usesPills = false {
+        didSet {
+            guard usesPills != oldValue else { return }
+            stackView.spacing = usesPills ? Constants.pillSpacing : Constants.cardSpacing
+            for view in viewsByAttachmentId.values {
+                view.removeFromSuperview()
+            }
+            viewsByAttachmentId = [:]
+            let current = attachments
+            attachments = []
+            setAttachments(current)
+        }
+    }
 
     private(set) var attachments: [AIChatPanelAttachment] = []
 
@@ -129,6 +155,9 @@ final class AIChatAttachmentsCarouselView: NSView {
     func applyThemeStyle() {
         for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
             card.updateAppearance()
+        }
+        for case let pill as AIChatAttachmentPillView in viewsByAttachmentId.values {
+            pill.updateAppearance()
         }
     }
 
@@ -213,9 +242,15 @@ final class AIChatAttachmentsCarouselView: NSView {
                 if case .tab(let tab) = entry, let card = existing as? AIChatTabAttachmentCardView {
                     card.update(with: tab)
                 }
+                if case .tab(let tab) = entry, let pill = existing as? AIChatAttachmentPillView {
+                    pill.update(with: tab)
+                }
                 // And an edited paste: same id, new length and label.
                 if case .pastedText(let pastedText) = entry, let card = existing as? AIChatFileAttachmentCardView {
                     card.update(with: pastedText)
+                }
+                if case .pastedText(let pastedText) = entry, let pill = existing as? AIChatAttachmentPillView {
+                    pill.update(with: pastedText)
                 }
                 continue
             }
@@ -295,6 +330,9 @@ final class AIChatAttachmentsCarouselView: NSView {
     }
 
     private func makeView(for entry: AIChatPanelAttachment) -> NSView {
+        if usesPills, let pill = makePill(for: entry) {
+            return pill
+        }
         switch entry {
         case .image(let imageAttachment):
             let view = AIChatImageAttachmentThumbnailView(attachment: imageAttachment)
@@ -324,6 +362,27 @@ final class AIChatAttachmentsCarouselView: NSView {
                 self?.onPastedTextEditRequested?(id)
             }
             return view
+        }
+    }
+
+    /// `nil` for images, which keep their thumbnail.
+    private func makePill(for entry: AIChatPanelAttachment) -> AIChatAttachmentPillView? {
+        switch entry {
+        case .image:
+            return nil
+        case .tab(let tab):
+            let pill = AIChatAttachmentPillView(tab: tab)
+            pill.onRemove = { [weak self] in self?.onTabAttachmentRemoveRequested?(tab.id) }
+            return pill
+        case .file(let file):
+            let pill = AIChatAttachmentPillView(file: file)
+            pill.onRemove = { [weak self] in self?.onFileAttachmentRemoveRequested?(file.id) }
+            return pill
+        case .pastedText(let pastedText):
+            let pill = AIChatAttachmentPillView(pastedText: pastedText)
+            pill.onRemove = { [weak self] in self?.onPastedTextRemoveRequested?(pastedText.id) }
+            pill.onEdit = { [weak self] in self?.onPastedTextEditRequested?(pastedText.id) }
+            return pill
         }
     }
 }

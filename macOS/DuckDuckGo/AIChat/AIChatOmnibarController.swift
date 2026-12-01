@@ -100,7 +100,8 @@ final class AIChatOmnibarController {
     /// Not private: the container view controller reports its own prompt events through the same
     /// handler, so neither of them hardcodes a surface's pixel names.
     let pixelHandler: DuckAIPromptPixelFiring
-    private let featureFlagger: FeatureFlagger
+    /// Not private: the container re-resolves the prompt limit, which the paste-text flag lifts, when flags change.
+    let featureFlagger: FeatureFlagger
     private let searchPreferencesPersistor: SearchPreferencesPersistor
     private let suggestionsReader: AIChatSuggestionsReading?
     /// Burner (Fire Window) omnibars run an isolated Duck.ai session, so persisted chat-history
@@ -1264,6 +1265,28 @@ final class AIChatOmnibarController {
         return true
     }
 
+    /// The editor's state for a staged paste, or `nil` when it is gone. The footer measures the whole prompt,
+    /// so it says how far over the limit the edited text would leave it. Save writes to the draft the editor
+    /// opened on, even if another tab is selected meanwhile.
+    func pastedTextEditorViewModel(id: UUID) -> AIChatPastedTextEditorViewModel? {
+        guard let draftStore, let pastedText = draftStore.aiChatPastedTexts.first(where: { $0.id == id }) else { return nil }
+        let openingLength = promptLength
+        return AIChatPastedTextEditorViewModel(text: pastedText.content,
+                                               otherCharacters: (openingLength?.count ?? 0) - pastedText.length,
+                                               limit: { [weak self] in
+            // Another tab's limit says nothing about this draft.
+            guard let self, self.draftStore === draftStore else { return openingLength?.limit }
+            return self.promptLength?.limit
+        }) { content in
+            Self.replacePastedTextContent(id: id, with: content, in: draftStore)
+        }
+    }
+
+    private static func replacePastedTextContent(id: UUID, with content: String, in draftStore: DuckAIPromptDraftStoring) {
+        let pastedTexts = draftStore.aiChatPastedTexts.map { $0.id == id ? AIChatPastedText(id: id, content: content) : $0 }
+        draftStore.setAIChatPastedTexts(pastedTexts)
+    }
+
     func removePastedTextFromActiveTab(id: UUID) {
         guard let draftStore else { return }
         draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts.filter { $0.id != id })
@@ -1508,6 +1531,22 @@ final class AIChatOmnibarController {
             || !activePastedTexts.isEmpty
     }
 
+    /// Typed and pasted text measured against the prompt limit; `nil` while the paste-text flag is off,
+    /// which leaves prompts unlimited.
+    var promptLength: AIChatPromptLength? {
+        guard isPasteTextEnabled else { return nil }
+        return AIChatPromptLimits.current.evaluate(prompt: currentText,
+                                                   pastedTexts: activePastedTexts,
+                                                   hasImage: canSendImages && !activeImageAttachments.isEmpty,
+                                                   maxCharactersWithImage: attachmentLimits?.images.maxInputCharsWithAttachments)
+    }
+
+    /// Characters over the prompt limit, or `nil` when the prompt fits.
+    var promptOverLimitExcess: Int? {
+        guard let promptLength, promptLength.isOverLimit else { return nil }
+        return promptLength.count - promptLength.limit
+    }
+
     /// Each picker allows one pick past its limit as a visible cue, so submitting stays held there.
     private var hasSubmitBlockingAttachmentExcess: Bool {
         if canSendImages && activeImageAttachments.count > maxImageAttachments {
@@ -1546,7 +1585,7 @@ final class AIChatOmnibarController {
             return
         }
 
-        guard !hasSubmitBlockingAttachmentExcess else {
+        guard promptOverLimitExcess == nil, !hasSubmitBlockingAttachmentExcess else {
             return
         }
 

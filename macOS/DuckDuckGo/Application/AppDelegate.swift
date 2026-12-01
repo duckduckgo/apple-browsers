@@ -1267,6 +1267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
                 installDateProvider: { AppDelegate.firstLaunchDate },
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
                 selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
@@ -1305,6 +1306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
             selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
         )
         privacyFeatures = AppPrivacyFeatures(
@@ -1338,7 +1340,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onboarding: contextualDialogsManager,
             isDuckAIAvailable: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
             clearDuckAIChats: { [aiChatHistoryCleaner] in _ = await aiChatHistoryCleaner?.cleanAIChatHistory() },
-            aiChatURL: { AIChatRemoteSettings().aiChatURL }
+            aiChatURL: { AIChatRemoteSettings().aiChatURL },
+            pixelReporter: OnboardingPixelReporter(onboardingStateProvider: contextualDialogsManager)
         )
 
         let onboardingManager = onboardingContextualDialogsManager

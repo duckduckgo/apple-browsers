@@ -2516,7 +2516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isProduction: !StandardApplicationBuildType().isDebugBuild,
             acceptsUnsignedScriptlets: { [weak self] in
                 let buildType = StandardApplicationBuildType()
-                guard buildType.isAlphaBuild || buildType.isReviewBuild, let urlProvider = self?.configurationURLProvider else { return false }
+                guard buildType.isAlphaBuild || buildType.isReviewBuild || buildType.isDebugBuild, let urlProvider = self?.configurationURLProvider else { return false }
                 return urlProvider.isCustomURLEnabled && urlProvider.isURLOverridden(for: .privacyConfiguration)
             }
         )

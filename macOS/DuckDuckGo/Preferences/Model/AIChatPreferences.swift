@@ -67,6 +67,8 @@ final class AIChatPreferences: ObservableObject {
         openAIChatInSidebar = storage.openAIChatInSidebar
         shouldAutomaticallySendPageContext = storage.shouldAutomaticallySendPageContext
         showSearchAndDuckAIToggle = storage.showSearchAndDuckAIToggle
+        showSelectionTools = storage.showSelectionTools
+        showSelectionToolsExpanded = storage.showSelectionToolsExpanded
         showDuckAIButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.duckAI)
         showSidebarButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.sidebar)
 
@@ -147,12 +149,29 @@ final class AIChatPreferences: ObservableObject {
             .receive(on: DispatchQueue.main)
             .assign(to: \.showSearchAndDuckAIToggle, onWeaklyHeld: self)
             .store(in: &cancellables)
+
+        // "Hide selection tools" on the toolbar turns the setting off while the pane may be open.
+        storage.showSelectionToolsPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionTools, onWeaklyHeld: self)
+            .store(in: &cancellables)
+
+        storage.showSelectionToolsExpandedPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionToolsExpanded, onWeaklyHeld: self)
+            .store(in: &cancellables)
     }
 
     // Options visibility
 
     var shouldShowAIFeatures: Bool {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
+    }
+
+    var shouldShowSelectionToolsToggles: Bool {
+        featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
 
     var shouldShowPageContextToggle: Bool {
@@ -376,6 +395,14 @@ final class AIChatPreferences: ObservableObject {
 
     @Published var showSearchAndDuckAIToggle: Bool {
         didSet { storage.showSearchAndDuckAIToggle = showSearchAndDuckAIToggle }
+    }
+
+    @Published var showSelectionTools: Bool {
+        didSet { storage.showSelectionTools = showSelectionTools }
+    }
+
+    @Published var showSelectionToolsExpanded: Bool {
+        didSet { storage.showSelectionToolsExpanded = showSelectionToolsExpanded }
     }
 
     @Published var showDuckAIButtonInTabBar: Bool {

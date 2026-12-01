@@ -183,6 +183,22 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isHidden)
     }
 
+    func testWhenPasteTextTurnsOnWithARejectionShownThenItMovesFromTheLabelToTheNoticeArea() throws {
+        let featureFlagger = MockFeatureFlagger()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+    }
+
     private func pasteTextFlagger() -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true

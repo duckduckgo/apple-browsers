@@ -610,8 +610,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 guard let self else { return }
                 self.updateSubmitButtonState(for: text)
                 self.refreshPromptOverLimitIfChanged()
-                // A file rejected at pick time leaves no card, so editing is the only way to clear its error.
-                if self.lastAttachmentError != nil {
+                // A file rejected at pick time leaves no card, so editing is the only way to clear its error
+                // from the label. In the notice area it expires on its own.
+                if self.lastAttachmentError != nil, !self.omnibarController.isPasteTextEnabled {
                     self.lastAttachmentError = nil
                     self.updateAttachmentsLayout()
                 }
@@ -622,7 +623,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func subscribeToFeatureFlagChanges() {
         featureFlagsCancellable = omnibarController.featureFlagger.updatesPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refreshPromptOverLimitIfChanged() }
+            .sink { [weak self] in
+                guard let self else { return }
+                // The label and the notice swap places with the flag, so both repaint.
+                self.scheduleAttachmentErrorExpiry()
+                self.updateAttachmentsLayout()
+            }
     }
 
     private func subscribeToToolsVisibilityChanges() {
@@ -1448,6 +1454,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             return
         }
         if warning?.blocksInput != true, !omnibarController.termsOfServiceDisclaimer.isRequired,
+           !shouldShowAttachmentPrivacyDisclosure,
            omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
             usageWarningCardView.updateForError(rejection)
             currentUsageWarningExposure = nil
@@ -2589,7 +2596,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if let attachmentErrorText {
             attachmentsErrorLabel.stringValue = attachmentErrorText
         }
-        refreshPromptOverLimitIfChanged()
 
         // Disable the upload button only when *no* attach path can accept one more attachment.
         // The button stays enabled if image room remains, file room remains, OR the tab picker

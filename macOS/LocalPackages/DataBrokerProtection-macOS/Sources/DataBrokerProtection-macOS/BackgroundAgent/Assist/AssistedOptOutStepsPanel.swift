@@ -71,6 +71,8 @@ struct AssistedOptOutStepsPanel: View {
     @ObservedObject var session: AssistedOptOutSession
     let close: () -> Void
     let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
+    @State private var stepsHeight: CGFloat?
+    @State private var enteredIllustrations: Set<AssistedOptOutIllustration> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -80,13 +82,26 @@ struct AssistedOptOutStepsPanel: View {
             } else {
                 steps
             }
-            Spacer(minLength: 0)
+            if let illustration = AssistedOptOutIllustration(phase: session.phase) {
+                AssistedOptOutIllustrationView(illustration: illustration, hasEntered: hasEntered(illustration))
+                    .id(illustration)
+            } else {
+                Spacer(minLength: 0)
+            }
             feedbackNote
             footer
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(designSystemColor: .surfaceTertiary, palette: palette))
+    }
+
+    private func hasEntered(_ illustration: AssistedOptOutIllustration) -> Binding<Bool> {
+        Binding {
+            enteredIllustrations.contains(illustration)
+        } set: { hasEntered in
+            if hasEntered { enteredIllustrations.insert(illustration) }
+        }
     }
 
     private var header: some View {
@@ -140,7 +155,11 @@ struct AssistedOptOutStepsPanel: View {
                 }
             }
             .padding(.horizontal, 12)
+            .readFrame(coordinateSpace: .local) { stepsHeight = $0.height }
         }
+        // Sized to the steps so the free space below them goes to the illustration.
+        .frame(maxHeight: stepsHeight ?? .infinity)
+        .layoutPriority(1)
     }
 
     private var whatHappensNext: some View {
@@ -149,7 +168,7 @@ struct AssistedOptOutStepsPanel: View {
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             HStack(alignment: .top, spacing: 12) {
-                Image(nsImage: DesignSystemImages.Glyphs.Size16.clock)
+                Image(nsImage: DesignSystemImages.Glyphs.Size16.check)
                     .renderingMode(.template)
                     .foregroundColor(Color(designSystemColor: .iconsPrimary, palette: palette))
                 Text(AssistedOptOutText.followUp)
@@ -212,6 +231,108 @@ struct AssistedOptOutStepsPanel: View {
                                                      stateColors: .assistedOptOutDismiss(palette: palette)))
             }
         }
+    }
+}
+
+/// The picture the side panel shows in its free space for each phase of the attempt.
+private enum AssistedOptOutIllustration: Hashable {
+    case start
+    case working
+    case submitted
+
+    init?(phase: AssistedAttemptPhase) {
+        switch phase {
+        case .ready: self = .start
+        case .queued, .agentInControl, .userTurn: self = .working
+        case .submitted: self = .submitted
+        case .failed: return nil
+        }
+    }
+
+    var imageName: String {
+        switch self {
+        case .start: return "AssistedOptOutStart"
+        case .working: return "AssistedOptOutWorking"
+        case .submitted: return "AssistedOptOutSubmitted"
+        }
+    }
+
+    var maxWidth: CGFloat {
+        switch self {
+        case .start: return 180
+        case .working: return 120
+        case .submitted: return 151
+        }
+    }
+
+    /// Width over height of the artwork.
+    var aspectRatio: CGFloat {
+        switch self {
+        case .start: return 245 / 225
+        case .working: return 1
+        case .submitted: return 220 / 205
+        }
+    }
+
+    var minAreaHeight: CGFloat {
+        self == .submitted ? 118 : 0
+    }
+
+    var alignment: Alignment {
+        self == .start ? .bottom : .center
+    }
+
+    var entrance: AssistedOptOutEntrance {
+        switch self {
+        case .start:
+            return .init(offsetY: 14, scale: 0.85, animation: .overshoot(duration: 0.8, delay: 0.2))
+        case .working:
+            return .init(offsetY: 12, scale: 0.85, animation: .overshoot(duration: 0.6, delay: 0.1))
+        case .submitted:
+            return .init(offsetY: 18, scale: 0.6, rotation: -6, blur: 6, anchor: UnitPoint(x: 0.5, y: 0.9),
+                         animation: .overshoot(duration: 0.95, delay: 0.35))
+        }
+    }
+}
+
+@MainActor
+private struct AssistedOptOutIllustrationView: View {
+    private static let minVisibleHeight: CGFloat = 70
+    private static let fitMargin: CGFloat = 8
+    private static let glowDiameter: CGFloat = 160
+
+    @Environment(\.designSystemPalette) private var palette
+    let illustration: AssistedOptOutIllustration
+    @Binding var hasEntered: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            if proxy.size.height >= Self.minVisibleHeight {
+                ZStack {
+                    if illustration == .submitted {
+                        glow
+                            .assistedOptOutEntrance(.init(scale: 0.5, animation: .easeOut(duration: 1.2)), hasEntered: $hasEntered)
+                            .position(x: proxy.size.width / 2, y: proxy.size.height * 0.52)
+                    }
+                    let width = min(illustration.maxWidth, (proxy.size.height - Self.fitMargin) * illustration.aspectRatio)
+                    Image(illustration.imageName, bundle: .module)
+                        .resizable()
+                        .frame(width: width, height: width / illustration.aspectRatio)
+                        .assistedOptOutEntrance(illustration.entrance, hasEntered: $hasEntered)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: illustration.alignment)
+                }
+            }
+        }
+        .frame(minHeight: illustration.minAreaHeight)
+        .accessibilityHidden(true)
+    }
+
+    private var glow: some View {
+        let green = Color(designSystemColor: .statusGreen, palette: palette)
+        return Circle()
+            .fill(RadialGradient(colors: [green.opacity(0.22), green.opacity(0)], center: .center,
+                                 startRadius: 0, endRadius: Self.glowDiameter / 2 * 0.68))
+            .frame(width: Self.glowDiameter, height: Self.glowDiameter)
     }
 }
 
@@ -427,7 +548,9 @@ private struct AssistedOptOutEntrance {
     var blur: CGFloat = 0
     var anchor: UnitPoint = .center
     let animation: Animation
+}
 
+private extension Animation {
     static func overshoot(duration: TimeInterval, delay: TimeInterval) -> Animation {
         .timingCurve(0.34, 1.56, 0.64, 1, duration: duration).delay(delay)
     }

@@ -18,6 +18,7 @@
 
 import AIChat
 import Foundation
+import PixelKit
 
 /// Runs a selection skill other than Summarize and Translate, such as Explain or Fix Grammar.
 @MainActor
@@ -33,17 +34,20 @@ final class AIChatSelectionSkillRunner: AIChatSelectionSkillRunning {
 
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     private let aiChatCoordinator: AIChatCoordinating
+    private let pixelFiring: PixelFiring?
     private let currentPageContextProvider: () -> PageContextProtocol?
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
 
     init(
         aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
         aiChatCoordinator: AIChatCoordinating,
+        pixelFiring: PixelFiring?,
         currentPageContextProvider: @escaping () -> PageContextProtocol?,
         aiChatConversationSourceHandler: AIChatConversationSourceHandler = Application.appDelegate.aiChatConversationSourceHandler
     ) {
         self.aiChatMenuConfig = aiChatMenuConfig
         self.aiChatCoordinator = aiChatCoordinator
+        self.pixelFiring = pixelFiring
         self.currentPageContextProvider = currentPageContextProvider
         self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
     }
@@ -59,6 +63,14 @@ final class AIChatSelectionSkillRunner: AIChatSelectionSkillRunning {
         let nativePrompt = AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true,
                                                           selections: [pageContext?.selectionWithEncodedFavicon(selection) ?? selection])
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
+            pixelFiring?.fire(
+                AIChatPixel.aiChatSidebarOpened(
+                    source: .selectionSkill,
+                    shouldAutomaticallySendPageContext: aiChatMenuConfig.shouldAutomaticallySendPageContextTelemetryValue,
+                    minutesSinceSidebarHidden: aiChatCoordinator.sidebarHiddenAtForCurrentTab()?.minutesSinceNow()
+                ),
+                frequency: .dailyAndStandard
+            )
             aiChatConversationSourceHandler.setData(.contextualSelectionSkill)
         }
         // The selection is what the user asked about, so the input must not also auto-attach the page.

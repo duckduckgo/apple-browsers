@@ -317,6 +317,7 @@ final class MainViewController: NSViewController {
             skillRunner: AIChatSelectionSkillRunner(
                 aiChatMenuConfig: aiChatMenuConfig,
                 aiChatCoordinator: aiChatCoordinator,
+                pixelFiring: pixelFiring,
                 currentPageContextProvider: { [weak tabCollectionViewModel] in
                     tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
                 }

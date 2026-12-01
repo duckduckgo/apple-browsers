@@ -1584,6 +1584,7 @@ enum AIChatDirectNavigationVia: String, CaseIterable {
 enum AIChatSelectionActionSource: String, CaseIterable {
     case contextMenu = "context-menu"
     case keyboardShortcut = "keyboard-shortcut"
+    case selectionToolbar = "selection-toolbar"
 }
 
 /// How the user triggered a Duck.ai translation
@@ -1591,11 +1592,13 @@ enum AIChatTranslateTextSource: String, CaseIterable {
     case contextMenu = "context-menu"
     case keyboardShortcut = "keyboard-shortcut"
     case translateOffer = "translate-offer"
+    case selectionToolbar = "selection-toolbar"
 
     init(_ source: AIChatSelectionActionSource) {
         switch source {
         case .contextMenu: self = .contextMenu
         case .keyboardShortcut: self = .keyboardShortcut
+        case .selectionToolbar: self = .selectionToolbar
         }
     }
 }
@@ -1614,6 +1617,8 @@ enum AIChatSidebarOpenSource: String, CaseIterable {
     case openSidebar = "open-sidebar"
     case mainMenuAskAboutPage = "main-menu-ask-about-page"
     case askAboutLink = "ask-about-link"
+    /// A Duck.ai action on selected text other than Summarize, Translate and Ask, such as Explain or Tone.
+    case selectionSkill = "selection-skill"
 }
 
 /// Where the link the user asked Duck.ai about sits: on DuckDuckGo search results, or on any other page.

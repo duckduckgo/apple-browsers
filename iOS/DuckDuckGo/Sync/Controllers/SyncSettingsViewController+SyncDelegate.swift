@@ -25,6 +25,7 @@ import SyncUI_iOS
 import DDGSync
 import os.log
 import FeatureFlags_iOS
+import LocalAuthentication
 import PixelKit
 import PrivacyConfig
 
@@ -129,19 +130,22 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func authenticateUser() async throws {
-        return try await withCheckedThrowingContinuation { continuation in
+        syncSetupDeviceAuthSystemError = nil
+        let error: UserAuthenticator.AuthError? = await withCheckedContinuation { continuation in
             authenticateUser { error in
-                if let error {
-                    switch error {
-                    case .failedToAuthenticate:
-                        continuation.resume(throwing: SyncSettingsViewModel.UserAuthenticationError.authFailed)
-                    case .noAuthAvailable:
-                        continuation.resume(throwing: SyncSettingsViewModel.UserAuthenticationError.authUnavailable)
-                    }
-                } else {
-                    continuation.resume()
-                }
+                continuation.resume(returning: error)
             }
+        }
+        switch error {
+        case nil:
+            return
+        case .failedToAuthenticate:
+            throw SyncSettingsViewModel.UserAuthenticationError.authFailed
+        case .noAuthAvailable:
+            throw SyncSettingsViewModel.UserAuthenticationError.authUnavailable
+        case .systemError(let systemError):
+            syncSetupDeviceAuthSystemError = systemError
+            throw SyncSettingsViewModel.UserAuthenticationError.authFailed
         }
     }
 
@@ -1119,20 +1123,20 @@ extension SyncSettingsViewController {
     }
 
     fileprivate func endSyncSetupAttemptIfDeviceAuthDidNotPass(_ result: SyncSettingsViewModel.SetupAuthenticationResult) {
-        let outcome: SyncSetupWideEventData.Outcome
+        let failure: SyncSetupDeviceAuthFailure
         switch result {
         case .succeeded:
             syncSetupDeviceAuthFailure = nil
             return
         case .failed:
-            outcome = .deviceAuthCancelled
+            failure = syncSetupDeviceAuthSystemError.map(SyncSetupDeviceAuthFailure.init(systemError:)) ?? .cancelled
         case .unconfigured:
-            outcome = .deviceAuthUnavailable
+            failure = .unavailable
         }
         if isSetupSheetOfferingRetry {
-            syncSetupDeviceAuthFailure = outcome
+            syncSetupDeviceAuthFailure = failure
         } else {
-            syncSetupAttemptTracker.end(outcome)
+            syncSetupAttemptTracker.end(failure.outcome, underlyingError: failure.error)
         }
     }
 
@@ -1143,11 +1147,13 @@ extension SyncSettingsViewController {
     }
 
     func restoreOfferClosed() {
-        syncSetupAttemptTracker.closeRestoreOffer(outcome: syncSetupDeviceAuthFailure ?? .userClosed)
+        syncSetupAttemptTracker.closeRestoreOffer(outcome: syncSetupDeviceAuthFailure?.outcome ?? .userClosed,
+                                                  underlyingError: syncSetupDeviceAuthFailure?.error)
     }
 
     fileprivate func endSyncSetupAttemptAsSetupSheetClosed() {
-        syncSetupAttemptTracker.end(syncSetupDeviceAuthFailure ?? .userClosed)
+        syncSetupAttemptTracker.end(syncSetupDeviceAuthFailure?.outcome ?? .userClosed,
+                                    underlyingError: syncSetupDeviceAuthFailure?.error)
     }
 
     fileprivate func recordSyncSetupCameraPermission() {
@@ -1188,6 +1194,34 @@ private extension SyncSetupWideEventData.SetupMode {
         case .setup(.pairing): self = .multiDevice
         case .setup(.simplifiedToggle): self = .singleDevice
         case .recover: self = .recovery
+        }
+    }
+}
+
+struct SyncSetupDeviceAuthFailure {
+    let outcome: SyncSetupWideEventData.Outcome
+    let error: Error?
+
+    static var cancelled: SyncSetupDeviceAuthFailure {
+        SyncSetupDeviceAuthFailure(outcome: .deviceAuthCancelled, error: nil)
+    }
+
+    static var unavailable: SyncSetupDeviceAuthFailure {
+        SyncSetupDeviceAuthFailure(outcome: .deviceAuthUnavailable, error: nil)
+    }
+
+    init(outcome: SyncSetupWideEventData.Outcome, error: Error?) {
+        self.outcome = outcome
+        self.error = error
+    }
+
+    init(systemError: NSError) {
+        let code = systemError.domain == LAErrorDomain ? LAError.Code(rawValue: systemError.code) : nil
+        switch code {
+        case .biometryLockout?, .biometryNotAvailable?, .biometryNotEnrolled?, .passcodeNotSet?:
+            self.init(outcome: .deviceAuthUnavailable, error: nil)
+        default:
+            self.init(outcome: .deviceAuthError, error: systemError)
         }
     }
 }

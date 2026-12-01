@@ -148,11 +148,11 @@ public final class SyncSetupAttemptTracker {
         recordStep(.codeEntry)
     }
 
-    public func closeRestoreOffer(outcome: Outcome = .userClosed) {
+    public func closeRestoreOffer(outcome: Outcome = .userClosed, underlyingError: Error? = nil) {
         guard let steps = attempt?.steps,
               let offerIndex = steps.lastIndex(of: .restoreOffer),
               steps[offerIndex...].allSatisfy({ $0 == .restoreOffer || $0 == .deviceAuth }) else { return }
-        end(outcome)
+        end(outcome, underlyingError: underlyingError)
     }
 
     public func recordAccountSwitch() {
@@ -190,11 +190,7 @@ public final class SyncSetupAttemptTracker {
         end(Outcome(status: .success))
     }
 
-    public func end(_ outcome: Outcome) {
-        end(outcome, underlyingError: nil)
-    }
-
-    private func end(_ outcome: Outcome, underlyingError: Error?) {
+    public func end(_ outcome: Outcome, underlyingError: Error? = nil) {
         guard let attempt else { return }
         let outcome = attempt.hasHostSentRecoveryCode ? Outcome(status: .success) : outcome
         attempt.statusReason = outcome.statusReason

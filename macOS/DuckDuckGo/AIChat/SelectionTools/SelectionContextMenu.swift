@@ -24,8 +24,9 @@ struct SelectionContextMenu: Equatable {
     /// What the actions run on: the page's text when it reported the selection, else the browser's.
     let text: String
     let sourceLanguage: String?
-    /// From the page's report; `nil` without one.
+    /// As the page classified the selection; `nil` without a report.
     let selectionType: SelectionType?
+    /// Whether the selection is in text being edited, as the page reported it; `nil` without a report.
     let editable: Bool?
     /// Ask first. Empty: no submenu.
     let items: [SelectionActionItem]

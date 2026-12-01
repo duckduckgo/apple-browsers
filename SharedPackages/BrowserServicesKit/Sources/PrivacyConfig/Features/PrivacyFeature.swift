@@ -262,6 +262,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Declared Age Range: age signal request in Sparkle builds
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932696755654
     case declaredAgeRangeSparkle
+
+    /// Handoff: continue the current page on another of the user's Apple devices
+    /// https://app.asana.com/1/137249556945/project/1214749231578703/task/1221035665981308
+    case browsingHandoff
 }
 
 public enum TabManagerSubfeature: String, PrivacySubfeature {

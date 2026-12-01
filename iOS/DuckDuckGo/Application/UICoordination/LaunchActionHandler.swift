@@ -160,7 +160,11 @@ final class LaunchActionHandler: LaunchActionHandling {
         case .handleUserActivity(let userActivity):
             launchSourceManager.setSource(.standard)
             keyboardPresenter.appOpenKeyboardDeclined()
-            userActivityHandler.handleUserActivity(userActivity)
+            if let url = BrowsingHandoff.incomingURL(from: userActivity) {
+                openHandedOffURL(url)
+            } else {
+                userActivityHandler.handleUserActivity(userActivity)
+            }
             releaseNewTabPageLeftUnderAction(drewNewTabPage)
         case .standardLaunch(let lastBackgroundDate, let isFirstForeground, let hasCompletedAuthentication):
             launchSourceManager.setSource(.standard)
@@ -212,6 +216,14 @@ final class LaunchActionHandler: LaunchActionHandling {
         guard urlHandler.shouldProcessDeepLink(url) else { return }
         NotificationCenter.default.post(name: AutofillLoginListAuthenticator.Notifications.invalidateContext, object: nil)
         urlHandler.handleURL(url)
+    }
+
+    /// A page continued from another of the user's Apple devices opens like an external link.
+    private func openHandedOffURL(_ url: URL) {
+        guard urlHandler.shouldProcessDeepLink(url) else { return }
+        NotificationCenter.default.post(name: AutofillLoginListAuthenticator.Notifications.invalidateContext, object: nil)
+        urlHandler.handleURL(url)
+        pixelFiring?.fire(BrowsingHandoffPixel.pageOpened, frequency: .dailyAndCount)
     }
 
     private func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem) {

@@ -222,12 +222,14 @@ final class SyncSettingsViewControllerTests: XCTestCase {
         }
         XCTAssertTrue(navigation.presentedViewController === scanner)
         XCTAssertTrue(scanner.presentedViewController === codeSheet)
+        XCTAssertTrue(codeSheet.viewIfLoaded?.window === window)
 
         let opened = expectation(description: "Activity opens after both pairing screens are dismissed")
         controller.viewModel.$isDeviceActivityPresented.filter { $0 }.prefix(1)
             .sink { _ in
                 XCTAssertNil(navigation.presentedViewController)
-                XCTAssertNil(scanner.presentedViewController)
+                XCTAssertNil(scanner.viewIfLoaded?.window)
+                XCTAssertNil(codeSheet.viewIfLoaded?.window)
                 opened.fulfill()
             }.store(in: &cancellables)
         controller.showDeviceActivity()

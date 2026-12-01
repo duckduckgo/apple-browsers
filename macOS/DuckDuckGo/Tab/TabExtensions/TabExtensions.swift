@@ -187,6 +187,10 @@ extension TabExtensionsBuilder {
         }
 
         add {
+            FavoriteClickedTabExtension(contentPublisher: args.contentPublisher, metric: FavoriteClickedExperimentMetric())
+        }
+
+        add {
             PageSignalsTabExtension(webViewPublisher: args.webViewFuture,
                                     featureFlagger: dependencies.featureFlagger,
                                     tld: dependencies.privacyFeatures.contentBlocking.tld)

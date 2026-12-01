@@ -226,6 +226,7 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
     case chromeExtensionInstall(EngagementEvent) // macOS only
     case duckPlayer(EngagementEvent) // macOS only
     case customization(CustomizeEvent) // macOS only
+    case topSitesPicker(TopSitesPickerEvent) // macOS only
     case searchExperience(SearchExperienceEvent)
 
     // Contextual onboarding events
@@ -296,6 +297,19 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
         /// "Next" with the VPN on is engage, "Skip" with it off is dismiss.
         case clicked(EngagementEvent.Value)
         case failed(FailureReason)
+    }
+
+    /// The step that offers popular sites to add as favorites.
+    public enum TopSitesPickerEvent: Equatable {
+        public enum Value: Equatable {
+            /// The user left the step without adding any site.
+            case skipped
+            /// The user added sites; the count excludes sites that were already favorites.
+            case added(count: Int)
+        }
+
+        case shown
+        case clicked(Value)
     }
 
     public enum SearchExperienceEvent: Equatable {
@@ -461,6 +475,7 @@ private extension OnboardingSharedPixelEvent {
         case .chromeExtensionInstall: return "chrome-extension-install"
         case .duckPlayer: return "duck-player"
         case .customization: return "customization"
+        case .topSitesPicker: return "top-sites-picker"
         case .searchExperience: return "search-experience"
         case .search: return "search"
         case .searchChatToggle: return "search-chat-toggle"
@@ -567,6 +582,13 @@ private extension OnboardingSharedPixelEvent {
                 return ParameterValues.clicked
             }
         case .customization(let event):
+            switch event {
+            case .shown:
+                return ParameterValues.shown
+            case .clicked:
+                return ParameterValues.clicked
+            }
+        case .topSitesPicker(let event):
             switch event {
             case .shown:
                 return ParameterValues.shown
@@ -706,6 +728,15 @@ private extension OnboardingSharedPixelEvent {
                     return value.map { $0.rawValue }.joined(separator: ",")
                 }
             }
+        case .topSitesPicker(let event):
+            switch event {
+            case .shown:
+                return nil
+            case .clicked(.skipped):
+                return ParameterValues.dismiss
+            case .clicked(.added(let count)):
+                return addedSitesBucket(for: count)
+            }
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -751,6 +782,16 @@ private extension OnboardingSharedPixelEvent {
             case .clicked(let value):
                 return value.rawValue
             }
+        }
+    }
+
+    /// Buckets keep the value coarse, so the pixel can't single out a user by an unusual count.
+    func addedSitesBucket(for count: Int) -> String {
+        switch count {
+        case ...0: return "0"
+        case 1...2: return "1-2"
+        case 3...4: return "3-4"
+        default: return "5+"
         }
     }
 

@@ -17,7 +17,16 @@
         },
         "onboardingFavoritesStepExperiment": {
             "cohorts": ["control", "treatment"],
-            "metrics": {}
+            "metrics": {
+                "onboarding_completed": {
+                    "description": "The user completed onboarding within the 0-1, 0-5 or 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "favorite_clicked": {
+                    "description": "The user opened a site from a favorite within the 0, 1-7, 5-7 or 8-14 day conversion window",
+                    "enum": ["1"]
+                }
+            }
         },
         "onboardingNonBlockingV2": {
             "cohorts": ["control", "treatment"],

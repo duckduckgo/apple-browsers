@@ -222,6 +222,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var didRequestDefaultBrowser: Bool = false
 
+    /// Set when the page sends the sites picked on the top sites picker, so leaving the step without it counts as a skip.
+
+    private var didAddTopSitesPickerFavorites = false
+
     // MARK: Chrome extension install
 
     private var isEligibleForChromeExtensionInstall: Bool {
@@ -420,6 +424,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
+        didAddTopSitesPickerFavorites = true
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(.added(count: sites.count))))
     }
 
     func setAsDefault() {
@@ -489,7 +495,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // No pixel for addressBarMode as it's the last step before final
             pixel = nil
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Measured with the shared onboarding pixel only.
             pixel = nil
         case .searchOrChat:
             // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
@@ -532,8 +538,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            // Picked sites fire from addFavorites, which the page sends before leaving the step.
+            pixel = didAddTopSitesPickerFavorites ? nil : .topSitesPicker(.clicked(.skipped))
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
@@ -564,8 +570,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             pixel = .searchExperience(.shown)
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
         }
@@ -634,6 +639,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         chromeExtensionExperiment.fireMetric(.onboardingCompleted)
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

@@ -102,6 +102,25 @@
             "onboardingDaysSinceInstall"
         ]
     },
+    "m_mac_onboarding_top-sites-picker": {
+        "description": "Fired on the Top Sites Picker step of the linear onboarding flow, which offers popular sites to add as favorites.",
+        "owners": ["andremartingo"],
+        "triggers": ["other"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "Number of sites added as favorites (0, 1-2, 3-4 or 5+), not counting sites that were already favorites, or dismiss if the user skipped the step",
+                "enum": ["0", "1-2", "3-4", "5+", "dismiss"]
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall"
+        ]
+    },
     "m_mac_onboarding_search-experience": {
         "description": "Fired on the Search Experience step of the linear onboarding flow.",
         "owners": ["rachelmcr"],

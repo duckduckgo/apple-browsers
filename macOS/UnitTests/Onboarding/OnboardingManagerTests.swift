@@ -958,6 +958,34 @@ class OnboardingManagerTests: XCTestCase {
         wait(for: [seeded.expectation], timeout: 1)
         XCTAssertEqual(seeded.sites(), sites)
     }
+
+    @MainActor
+    func testStepShown_TopSitesPicker_FiresShownPixel() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepShown(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.shown)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerAfterAddingSites_FiresOnlyTheAddedCount() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        manager.addFavorites([pickedSite("https://www.youtube.com"), pickedSite("https://www.reddit.com")])
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(count: 2)))])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerWithoutAddingSites_FiresSkippedPixel() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.skipped))])
+    }
 }
 
 // MARK: - Chrome extension experiment test helpers

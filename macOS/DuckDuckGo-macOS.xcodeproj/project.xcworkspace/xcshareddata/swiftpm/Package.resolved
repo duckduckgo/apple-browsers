@@ -1,5 +1,5 @@
 {
-  "originHash" : "790bfb93797f0d378298b3197aae387e36f4c10c23dc12c40561648502a8ec8a",
+  "originHash" : "86dd923516080828e698c35c8d268fcf613ee9949e580492459cc0f311868500",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "4d5848619462c863d6bb7553cb090fc74b172be2",
-        "version" : "19.2.1"
+        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
+        "version" : "19.3.0"
       }
     },
     {

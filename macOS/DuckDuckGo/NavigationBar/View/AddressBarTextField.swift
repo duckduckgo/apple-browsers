@@ -675,6 +675,7 @@ final class AddressBarTextField: NSTextField {
         if Self.isURLSuggestion(suggestion) {
             selectedTabViewModel.tab.aiChat?.noteAddressBarSuggestionNavigation(to: providedUrl)
         }
+        UsageActivity.fromSubmission(url: providedUrl, suggestion: suggestion)?.record()
         selectedTabViewModel.tab.setUrl(providedUrl, source: .userEntered(userEnteredValue, downloadRequested: downloadRequested))
         if downloadRequested {
             updateValue(selectedTabViewModel: nil, addressBarString: nil)
@@ -707,6 +708,7 @@ final class AddressBarTextField: NSTextField {
                 Logger.general.error("AddressBarTextField: Making url from address bar string failed")
                 return
             }
+            UsageActivity.fromSubmission(url: url, suggestion: suggestion)?.record()
             let tab = Tab(content: .url(url, source: .userEntered(userEnteredValue)),
                           shouldLoadInBackground: true,
                           burnerMode: tabCollectionViewModel.burnerMode)
@@ -922,7 +924,9 @@ final class AddressBarTextField: NSTextField {
             return
         }
 
-        tabCollectionViewModel?.selectedTabViewModel?.tab.setUrl(url, source: .userEntered(pasteboardString))
+        guard let tab = tabCollectionViewModel?.selectedTabViewModel?.tab else { return }
+        UsageActivity.address.record()
+        tab.setUrl(url, source: .userEntered(pasteboardString))
     }
 
     @objc func pasteAndSearch(_ menuItem: NSMenuItem) {
@@ -932,7 +936,9 @@ final class AddressBarTextField: NSTextField {
             return
         }
 
-        tabCollectionViewModel?.selectedTabViewModel?.tab.setUrl(searchURL, source: .userEntered(pasteboardString))
+        guard let tab = tabCollectionViewModel?.selectedTabViewModel?.tab else { return }
+        UsageActivity.search.record()
+        tab.setUrl(searchURL, source: .userEntered(pasteboardString))
     }
 
     @objc func toggleAutocomplete(_ menuItem: NSMenuItem) {

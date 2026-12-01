@@ -7,7 +7,7 @@
         "parameters": ["appVersion", "originalPixelTimestamp", "retriedPixel"]
     },
     "startup_failure_returned": {
-        "description": "The app reaches the foreground for the first time after a recorded startup failure. Successful startup is recorded separately.",
+        "description": "The first observed foreground return attempt after a recorded startup failure, even if startup fails again. Sent once per failure episode. Successful startup is recorded separately.",
         "owners": ["diegoreymendez"],
         "triggers": ["startup"],
         "suffixes": ["platform", "form_factor"],

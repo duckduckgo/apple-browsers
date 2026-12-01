@@ -25,12 +25,12 @@ import PrivacyConfig
 @_spi(Testing) import PixelKit
 
 private final class TestStartupFailureInstrumentation: StartupFailureInstrumentation {
-    var failureCount = 0
+    var events = [String]()
 
     func configure(featureFlagger: any FeatureFlagger, feature: any FeatureFlagDescribing) {}
-    func recordFailure() { failureCount += 1 }
-    func recordUserReturnedToApp() {}
-    func recordSuccessfulStartup() {}
+    func recordFailure() { events.append("failure") }
+    func recordUserReturnedToApp() { events.append("returned") }
+    func recordSuccessfulStartup() { events.append("recovered") }
 }
 
 @MainActor
@@ -216,15 +216,15 @@ struct StartupFailureInstrumentationInjectionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A foreground startup error is reported before termination starts", .timeLimit(.minutes(1)),
+    @Test("A foreground startup error records return before failure and termination", .timeLimit(.minutes(1)),
           arguments: [UIApplication.State.active, .inactive])
-    func recordsStartupFailureBeforeTermination(applicationState: UIApplication.State) {
+    func recordsReturnBeforeForegroundStartupFailure(applicationState: UIApplication.State) {
         let initializing = MockInitializing()
         initializing.shouldThrowOnLaunching = true
         let instrumentation = TestStartupFailureInstrumentation()
         let terminatingStateFactory = MockTerminatingStateFactory()
         terminatingStateFactory.onMakeTerminatingState = {
-            #expect(instrumentation.failureCount == 1)
+            #expect(instrumentation.events == ["returned", "failure"])
         }
         let stateMachine = AppStateMachine(initialState: .initializing(initializing),
                                           terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
@@ -233,19 +233,19 @@ struct StartupFailureInstrumentationInjectionTests {
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
-        #expect(instrumentation.failureCount == 1)
+        #expect(instrumentation.events == ["returned", "failure"])
         #expect(stateMachine.currentState.name == "terminating")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A background startup error terminates without recording a failure", .timeLimit(.minutes(1)))
+    @Test("A background startup error terminates without recording return or failure", .timeLimit(.minutes(1)))
     func skipsBackgroundStartupFailure() {
         let initializing = MockInitializing()
         initializing.shouldThrowOnLaunching = true
         let instrumentation = TestStartupFailureInstrumentation()
         let terminatingStateFactory = MockTerminatingStateFactory()
         terminatingStateFactory.onMakeTerminatingState = {
-            #expect(instrumentation.failureCount == 0)
+            #expect(instrumentation.events.isEmpty)
         }
         let stateMachine = AppStateMachine(initialState: .initializing(initializing),
                                           terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
@@ -254,7 +254,7 @@ struct StartupFailureInstrumentationInjectionTests {
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
-        #expect(instrumentation.failureCount == 0)
+        #expect(instrumentation.events.isEmpty)
         #expect(stateMachine.currentState.name == "terminating")
     }
 }

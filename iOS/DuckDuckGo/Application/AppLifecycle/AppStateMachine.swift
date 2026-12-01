@@ -249,6 +249,7 @@ final class AppStateMachine {
                 currentState = .launching(launching)
             } catch {
                 if applicationStateProvider() != .background {
+                    startupFailureInstrumentation.recordUserReturnedToApp()
                     startupFailureInstrumentation.recordFailure()
                 }
                 launchBreadcrumb.mark(.terminating)

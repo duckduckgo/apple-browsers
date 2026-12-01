@@ -263,6 +263,14 @@ public struct UserText {
         "prompt.tab-termination-error-page.send-feedback",
         value: "Send Feedback",
         comment: "Button that opens site feedback after repeated tab terminations")
+    public static let tabTerminationErrorPageReloadWithoutProtectionsButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.reload-without-protections",
+        value: "Reload Without Protections",
+        comment: "Button that turns off privacy protections for the site and reloads it after repeated tab terminations")
+    public static let tabTerminationReducedProtectionsMessage = NSLocalizedString(
+        "prompt.tab-termination-reduced-protections.message",
+        value: "Some protections are off to help this page load.",
+        comment: "Message shown when the app reloads a page with some protections off in embedded content after repeated tab terminations")
 
     public static let failedToOpenExternally = NSLocalizedString("open.externally.failed", value: "The app required to open that link can’t be found", comment: "’Link’ is link on a website")
 

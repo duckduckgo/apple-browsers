@@ -1556,6 +1556,33 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(inSubframes.first === userScripts.contentScopeUserScript)
     }
 
+    func testWhenAReducedTerminationReloadBeginsThenTheTabSaysSomeProtectionsAreOff() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        XCTAssertEqual(RecordingActionMessagePresenter.messages, [UserText.tabTerminationReducedProtectionsMessage])
+    }
+
+    func testWhenANormalTerminationReloadBeginsThenTheTabShowsNoNotice() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        RecordingActionMessagePresenter.messages = []
+
+        controller.beginTerminationReload(.init(recovery: .immediate, mode: .normal, termination: .second))
+
+        XCTAssertEqual(RecordingActionMessagePresenter.messages, [])
+    }
+
+    func testWhenTheTerminationErrorPageShowsWithoutASiteThenItOffersNoReloadWithoutProtections() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        controller.showTabTerminationErrorPage()
+
+        XCTAssertFalse(controller.errorReportBrokenSiteButton.isHidden)
+        XCTAssertTrue(controller.errorReloadWithoutProtectionsButton.isHidden)
+    }
+
     private let thresholdTwo = #"{"terminationCount": 2}"#
 
     /// A tab on https://example.com/page with content blocking assets installed, right after a reduced termination reload.
@@ -1570,6 +1597,8 @@ final class TabManagerTests: XCTestCase {
         try await installContentBlockingAssets(assets, in: userContentController)
         // The mock web view loads nothing, so set the page the reduced reload is for.
         controller.url = link.url
+        RecordingActionMessagePresenter.messages = []
+        controller.actionMessagePresenter = RecordingActionMessagePresenter.self
         controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
         XCTAssertTrue(userContentController.reducesSubframeUserScripts)
         return (controller, userContentController)
@@ -1924,6 +1953,19 @@ private final class MockTabControllerCacheDelegate: TabControllerCacheDelegate {
 }
 
 @MainActor
+private final class RecordingActionMessagePresenter: ActionMessagePresenting {
+    static var messages: [String] = []
+
+    static func present(message: String,
+                        actionTitle: String?,
+                        presentationLocation: ActionMessageView.PresentationLocation,
+                        duration: TimeInterval,
+                        onAction: @escaping () -> Void,
+                        onDidDismiss: @escaping () -> Void) {
+        messages.append(message)
+    }
+}
+
 private final class MockTabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
 
     var action: TabTerminationRecoveryAction

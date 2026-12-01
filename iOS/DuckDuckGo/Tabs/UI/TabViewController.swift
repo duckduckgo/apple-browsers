@@ -252,6 +252,13 @@ class TabViewController: UIViewController {
         button.addTarget(self, action: #selector(onReportBrokenSiteFromErrorPage), for: .touchUpInside)
         return button
     }()
+    lazy var errorReloadWithoutProtectionsButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.isHidden = true
+        button.addTarget(self, action: #selector(onReloadWithoutProtectionsFromErrorPage), for: .touchUpInside)
+        return button
+    }()
     var jsAlertContainerView: UIView!
 
     var openedByPage = false
@@ -836,6 +843,8 @@ class TabViewController: UIViewController {
     private let pixelFiring: (any PixelKitFiring)?
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
     private(set) lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
+    /// Shows the notice that some protections are off during a reduced termination reload.
+    var actionMessagePresenter: ActionMessagePresenting.Type = ActionMessageView.self
     private(set) var reducedTerminationReloadScope: ReducedTerminationReloadScope?
     private let freezeMonitor: WebContentFreezeMonitor
     private let previewSnapshotCapturer = WebViewPreviewSnapshotCapturer()
@@ -1151,7 +1160,7 @@ class TabViewController: UIViewController {
         decorate()
         defaultErrorHeaderText = errorHeader.text ?? ""
         setupErrorActionButton()
-        setupErrorReportBrokenSiteButton()
+        setupErrorLinkButtons()
         addTextZoomObserver()
 
         subscribeToEmailProtectionSignOutNotification()
@@ -2454,6 +2463,7 @@ class TabViewController: UIViewController {
         errorMessage.text = formattedErrorMessage(message)
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
+        errorReloadWithoutProtectionsButton.isHidden = true
         actionableErrorPage = nil
         error.layoutIfNeeded()
     }
@@ -2473,6 +2483,7 @@ class TabViewController: UIViewController {
         errorHeader.text = defaultErrorHeaderText
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
+        errorReloadWithoutProtectionsButton.isHidden = true
         actionableErrorPage = nil
     }
 
@@ -2486,6 +2497,7 @@ class TabViewController: UIViewController {
         errorActionButton.isHidden = false
         errorReportBrokenSiteButton.setTitle(UserText.actionReportBrokenSite, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
+        errorReloadWithoutProtectionsButton.isHidden = true
         error.layoutIfNeeded()
         webpageDidFailToLoad()
     }
@@ -2500,6 +2512,8 @@ class TabViewController: UIViewController {
         errorActionButton.isHidden = false
         errorReportBrokenSiteButton.setTitle(UserText.tabTerminationErrorPageSendFeedbackButton, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
+        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageReloadWithoutProtectionsButton, for: .normal)
+        errorReloadWithoutProtectionsButton.isHidden = protectionsToggleDomainForErrorPage == nil
         error.layoutIfNeeded()
         hideProgressIndicator()
         webpageDidFailToLoad(preservePrivacyInfo: true)
@@ -5285,6 +5299,13 @@ extension TabViewController: WKUIDelegate {
         }
         reducedTerminationReloadScope = ReducedTerminationReloadScope(site: siteDomain(for: url), url: url)
         userContentController.setSubframeUserScriptsReduced(true)
+        let location = ActionMessageView.PresentationLocation.withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom)
+        actionMessagePresenter.present(message: UserText.tabTerminationReducedProtectionsMessage,
+                                       actionTitle: nil,
+                                       presentationLocation: location,
+                                       duration: 3.0,
+                                       onAction: {},
+                                       onDidDismiss: {})
     }
 
     /// Restores all user scripts in subframes after a reduced termination reload.
@@ -5658,6 +5679,27 @@ extension TabViewController: UserContentControllerDelegate {
         case nil:
             return
         }
+    }
+
+    /// The site whose protections the termination error page can turn off, while they are on.
+    static func reloadWithoutProtectionsDomain(for privacyInfo: PrivacyInfo?, isUserUnprotected: (String) -> Bool) -> String? {
+        guard let domain = privacyProtectionToggleDomain(for: privacyInfo), !isUserUnprotected(domain) else { return nil }
+        return domain
+    }
+
+    private var protectionsToggleDomainForErrorPage: String? {
+        let config = ContentBlocking.shared.privacyConfigurationManager.privacyConfig
+        return Self.reloadWithoutProtectionsDomain(for: privacyInfo) { config.isUserUnprotected(domain: $0) }
+    }
+
+    /// Turns protections off for the site, like the Protections toggle. The tab reloads once the rules without the site compile.
+    @objc
+    func onReloadWithoutProtectionsFromErrorPage() {
+        guard case .tabTermination = actionableErrorPage, let domain = protectionsToggleDomainForErrorPage else { return }
+        tabTerminationErrorPageInstrumentation.reloadWithoutProtectionsSelected()
+        userDidRequestNavigation()
+        errorReloadWithoutProtectionsButton.isHidden = true
+        togglePrivacyProtection(domain: domain)
     }
 
     @objc

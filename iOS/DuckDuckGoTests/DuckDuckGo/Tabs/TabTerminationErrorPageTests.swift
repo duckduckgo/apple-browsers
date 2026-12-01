@@ -21,6 +21,7 @@ import FeatureFlags_iOS
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import PrivacyDashboard
 import WebKit
 import XCTest
 @testable import DuckDuckGo
@@ -190,9 +191,20 @@ final class TabTerminationErrorPageTests: XCTestCase {
         }
     }
 
+    func testReloadWithoutProtectionsIsOfferedOnlyWhileTheSiteIsProtected() throws {
+        let url = try XCTUnwrap(URL(string: "https://www.example.com/page"))
+        let status = ProtectionStatus(unprotectedTemporary: false, enabledFeatures: [], allowlisted: false, denylisted: false)
+        let privacyInfo = PrivacyInfo(url: url, parentEntity: nil, protectionStatus: status)
+
+        XCTAssertEqual(TabViewController.reloadWithoutProtectionsDomain(for: privacyInfo) { _ in false }, privacyInfo.domain)
+        XCTAssertNil(TabViewController.reloadWithoutProtectionsDomain(for: privacyInfo) { _ in true })
+        XCTAssertNil(TabViewController.reloadWithoutProtectionsDomain(for: nil) { _ in false })
+    }
+
     func testPixelNames() {
         XCTAssertEqual(TabTerminationErrorPagePixel.shown.name, "tab-termination_error-page_shown")
         XCTAssertEqual(TabTerminationErrorPagePixel.reload.name, "tab-termination_error-page_reload")
+        XCTAssertEqual(TabTerminationErrorPagePixel.reloadWithoutProtections.name, "tab-termination_error-page_reload-without-protections")
         XCTAssertEqual(TabTerminationErrorPagePixel.sendFeedback.name, "tab-termination_error-page_send-feedback")
     }
 
@@ -202,11 +214,13 @@ final class TabTerminationErrorPageTests: XCTestCase {
 
         instrumentation.errorPageShown()
         instrumentation.reloadSelected()
+        instrumentation.reloadWithoutProtectionsSelected()
         instrumentation.sendFeedbackSelected()
 
         XCTAssertEqual(pixelFiring.calls.map(\.event.name), [
             "tab-termination_error-page_shown",
             "tab-termination_error-page_reload",
+            "tab-termination_error-page_reload-without-protections",
             "tab-termination_error-page_send-feedback"
         ])
         XCTAssertTrue(pixelFiring.calls.allSatisfy { $0.frequency == .dailyAndCount })

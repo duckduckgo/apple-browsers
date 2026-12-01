@@ -27,6 +27,7 @@ import FeatureFlags_iOS
 protocol TabTerminationErrorPageInstrumenting {
     func errorPageShown()
     func reloadSelected()
+    func reloadWithoutProtectionsSelected()
     func sendFeedbackSelected()
 }
 
@@ -46,6 +47,10 @@ final class DefaultTabTerminationErrorPageInstrumentation: TabTerminationErrorPa
         pixelFiring?.fire(TabTerminationErrorPagePixel.reload, frequency: .dailyAndCount)
     }
 
+    func reloadWithoutProtectionsSelected() {
+        pixelFiring?.fire(TabTerminationErrorPagePixel.reloadWithoutProtections, frequency: .dailyAndCount)
+    }
+
     func sendFeedbackSelected() {
         pixelFiring?.fire(TabTerminationErrorPagePixel.sendFeedback, frequency: .dailyAndCount)
     }
@@ -57,6 +62,7 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
 
     case shown
     case reload
+    case reloadWithoutProtections
     case sendFeedback
 
     var name: String {
@@ -65,6 +71,8 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
             return "tab-termination_error-page_shown"
         case .reload:
             return "tab-termination_error-page_reload"
+        case .reloadWithoutProtections:
+            return "tab-termination_error-page_reload-without-protections"
         case .sendFeedback:
             return "tab-termination_error-page_send-feedback"
         }

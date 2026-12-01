@@ -4561,11 +4561,17 @@ https://duckduckgo.com/mac";
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
 
+/* Button that turns off privacy protections for the site and reloads it after repeated tab terminations */
+"prompt.tab-termination-error-page.reload-without-protections" = "Reload Without Protections";
+
 /* Button that opens site feedback after repeated tab terminations */
 "prompt.tab-termination-error-page.send-feedback" = "Send Feedback";
 
 /* Error page title shown after repeated tab terminations */
 "prompt.tab-termination-error-page.title" = "We couldn’t load this page";
+
+/* Message shown when the app reloads a page with some protections off in embedded content after repeated tab terminations */
+"prompt.tab-termination-reduced-protections.message" = "Some protections are off to help this page load.";
 
 /* Default native error page message */
 "prompt.web-page-load-error.message" = "This website has an invalid security certificate and might not be safe to visit.";

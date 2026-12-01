@@ -15,6 +15,14 @@
         "parameters": ["appVersion"],
         "expires": "2026-11-01"
     },
+    "tab-termination_error-page_reload-without-protections": {
+        "description": "Fires when the user turns off privacy protections for the site and reloads it from the tab termination error page.",
+        "owners": ["brindy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor", "daily_count"],
+        "parameters": ["appVersion"],
+        "expires": "2027-06-01"
+    },
     "tab-termination_error-page_send-feedback": {
         "description": "Fires when the user sends feedback from the tab termination error page.",
         "owners": ["brindy"],

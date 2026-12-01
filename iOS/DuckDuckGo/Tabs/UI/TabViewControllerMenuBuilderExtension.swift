@@ -957,7 +957,7 @@ extension TabViewController {
         }
     }
 
-    private func togglePrivacyProtection(domain: String, didSendReport: Bool = false) {
+    func togglePrivacyProtection(domain: String, didSendReport: Bool = false) {
         let config = ContentBlocking.shared.privacyConfigurationManager.privacyConfig
         let isProtected = !config.isUserUnprotected(domain: domain)
         if isProtected {

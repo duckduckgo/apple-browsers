@@ -98,7 +98,7 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                     await model.presentDeleteAccount()
                 }
             } label: {
-                Text(model.isImprovedPairingFlowEnabled ? UserText.turnOffSyncButtonImproved : UserText.turnOffAndDeleteServerData)
+                Text(UserText.turnOffSyncButtonImproved)
                     .foregroundColor(Color(designSystemColor: .destructivePrimary))
             }
         }

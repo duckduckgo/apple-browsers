@@ -56,6 +56,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
         static let pairingFromDuckCom = "typed_url_duck_com"
         static let pairingFromDuckAI = "typed_url_duck_ai"
+        static let deepLinkContextName = "deep_link"
     }
 
     enum AutoRestorePromptSource: String {
@@ -494,9 +495,10 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         NotificationCenter.default.post(name: .syncDevicesUpdate, object: self, userInfo: [AttributedMetricNotificationParameter.syncCount.rawValue: devices.count])
     }
 
-    private func startPairingIfNecessary() {
+    func startPairingIfNecessary() {
         if let pairingInfo {
             captureStartingSyncAccount()
+            startDeepLinkSyncSetupAttempt()
             if pairingInfo.isPairingV2 {
                 startPairingV2DeepLink(pairingInfo)
             } else if isLegacyExchangeDeepLink(pairingInfo) {
@@ -504,6 +506,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             } else {
                 // URL-based Sync setup should only accepts legacy v1 exchange codes.
                 self.pairingInfo = nil
+                syncSetupAttemptTracker.end(with: .unableToRecognizeCode, underlyingError: nil)
             }
         }
     }
@@ -610,17 +613,20 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         }
         alert.addAction(cancelAction)
         alert.addAction(confirmAction)
+        syncSetupAttemptTracker.recordStep(.confirmationScreen)
         self.present(alert, animated: true)
     }
 
-    private func handlePairingConfirmation() {
+    func handlePairingConfirmation() {
+        syncSetupAttemptTracker.recordStep(.syncConfirmation)
         askForAuthThenStartPairing()
         PixelKit.fire(Pixel.Event.syncSetupDeepLinkFlowStarted,
                       options: .parameters(uiVersionParameters))
     }
 
-    private func handlePairingCancellation() {
+    func handlePairingCancellation() {
         pairingInfo = nil
+        syncSetupAttemptTracker.end(.syncConfirmationDenied)
         PixelKit.fire(Pixel.Event.syncSetupDeepLinkFlowAbandoned,
                       options: .parameters(uiVersionParameters))
     }

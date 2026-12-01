@@ -284,6 +284,32 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer ends as CANCELLED user_closed only while the offer is the current step", .timeLimit(.minutes(1)))
+    func closeRestoreOffer() {
+        start(setupMode: .singleDevice)
+        tracker.closeRestoreOffer()
+        tracker.recordStep(.restoreOffer)
+        tracker.closeRestoreOffer()
+
+        #expect(sent.count == 1)
+        #expect(sent.first?.status == .cancelled)
+        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(sent.first?.parameters["feature.data.ext.steps"] == "started,restore_offer")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Accepting the restore offer leaves the attempt open when the offer closes", .timeLimit(.minutes(1)))
+    func acceptedRestoreOfferStaysOpen() {
+        start(setupMode: .singleDevice)
+        tracker.recordStep(.restoreOffer)
+        tracker.switchMode(to: .recovery)
+        tracker.recordStep(.preparingSync)
+        tracker.closeRestoreOffer()
+
+        #expect(sent.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("account_switch is false unless the attempt went through the account switch", .timeLimit(.minutes(1)), arguments: [false, true])
     func accountSwitch(didSwitch: Bool) {
         start()

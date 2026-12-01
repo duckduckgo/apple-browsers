@@ -26,6 +26,7 @@ import DDGSync
 import os.log
 import FeatureFlags_iOS
 import PixelKit
+import PrivacyConfig
 
 extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
@@ -334,6 +335,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupAttemptTracker.recordStep(.restoreOffer)
         let promptSource = autoRestorePromptSource(for: continuation)
         autoRestorePromptSource = promptSource
         needsPreservedAccountCleanupBeforeServerOperation = false
@@ -351,6 +353,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 self?.viewModel.isBusy = false
                 if self?.needsPreservedAccountCleanupBeforeServerOperation == false {
                     self?.autoRestorePromptSource = nil
+                    self?.syncSetupAttemptTracker.closeRestoreOffer()
                 }
             })
             self.navigationController?.present(controller, animated: true) {
@@ -375,6 +378,8 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func showRecoveringDataAutoRestore() {
+        syncSetupAttemptTracker.switchMode(to: .recovery)
+        syncSetupAttemptTracker.recordStep(.preparingSync)
         autoRestorePromptSource = nil
         needsPreservedAccountCleanupBeforeServerOperation = false
         dismissPresentedViewController { [weak self] in
@@ -1081,8 +1086,7 @@ private enum SyncSetupPixelInfo {
 extension SyncSettingsViewController {
 
     var syncSetupFlowVersion: SyncSetupWideEventData.FlowVersion {
-        guard featureFlagger.isFeatureOn(.syncCanUseV2ConnectFlow) else { return .v1 }
-        return featureFlagger.isFeatureOn(.syncCanUseExchangeV2Point1) ? .v21 : .v2
+        featureFlagger.syncSetupFlowVersion
     }
 
     var syncSetupPixelFlowVersion: String {
@@ -1093,6 +1097,15 @@ extension SyncSettingsViewController {
         syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: syncSetupContextName,
                                       setupMode: SyncSetupWideEventData.SetupMode(continuation),
+                                      existingAccount: isSyncEnabled,
+                                      flowVersion: syncSetupFlowVersion,
+                                      uiVersion: syncSetupUIVersion)
+    }
+
+    func startDeepLinkSyncSetupAttempt() {
+        syncSetupDeviceAuthFailure = nil
+        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLinkContextName,
+                                      setupMode: .multiDevice,
                                       existingAccount: isSyncEnabled,
                                       flowVersion: syncSetupFlowVersion,
                                       uiVersion: syncSetupUIVersion)
@@ -1139,6 +1152,14 @@ extension SyncSettingsViewController {
             return
         }
         syncSetupAttemptTracker.end(with: .pairingV2OperationFailure(operationFailure.context), underlyingError: operationFailure.underlyingError)
+    }
+}
+
+extension FeatureFlagger {
+
+    var syncSetupFlowVersion: SyncSetupWideEventData.FlowVersion {
+        guard isFeatureOn(.syncCanUseV2ConnectFlow) else { return .v1 }
+        return isFeatureOn(.syncCanUseExchangeV2Point1) ? .v21 : .v2
     }
 }
 

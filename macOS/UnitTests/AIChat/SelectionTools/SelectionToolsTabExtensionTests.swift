@@ -38,7 +38,9 @@ final class SelectionToolsTabExtensionTests {
     private let configs: SelectionToolsConfigs
     private let skillActions: SelectionSkillActions
     private let subfeatureSubject: CurrentValueSubject<SelectionToolsSubfeature?, Never>
-    private let webView = WKWebView()
+    private let webView = PushCapturingWebView()
+    // Run in the page's content world only so pushes reach the overload the web view above records.
+    private let broker = UserScriptMessageBroker(context: "contentScopeScriptsIsolated", requiresRunInPageContentWorld: true)
     private let contentSubject = CurrentValueSubject<Tab.TabContent, Never>(.url(URL(string: "https://example.com/article")!, source: .link))
     private let tabExtension: SelectionToolsTabExtension
     private var events: [SelectionToolsEvent] = []
@@ -54,6 +56,7 @@ final class SelectionToolsTabExtensionTests {
                                         privacyConfigurationManager: MockPrivacyConfigurationManager(),
                                         skillActions: skillActions)
         subfeatureSubject = CurrentValueSubject(SelectionToolsSubfeature(configs: configs, skillActions: skillActions))
+        subfeatureSubject.value?.with(broker: broker)
         tabExtension = SelectionToolsTabExtension(subfeaturePublisher: subfeatureSubject,
                                                   availabilityPublisher: configs.availabilityPublisher,
                                                   contentPublisher: contentSubject,
@@ -126,6 +129,21 @@ final class SelectionToolsTabExtensionTests {
         #expect(events.last == .cleared)
     }
 
+    // Open pages hear of each change: the toolbar hidden, then the feature turned off.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func tellsTheOpenPage_WhenTheToolsChange() async throws {
+        preferences.showSelectionTools = false
+        await drainMainQueue()
+        await drainMainQueue()
+        featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = false
+        featureFlagger.triggerUpdate()
+        await drainMainQueue()
+        await drainMainQueue()
+
+        #expect(webView.pushedConfigs == [["enabled": true, "showToolbar": false], ["enabled": false, "showToolbar": false]])
+    }
+
     // Only the push to the page needs its user scripts; the tab drops the selection either way.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
@@ -192,5 +210,27 @@ final class SelectionToolsTabExtensionTests {
 
         #expect(tabExtension.selection == nil)
         #expect(events.isEmpty)
+    }
+}
+
+/// Records the selection tools configs the broker pushes into the page.
+@MainActor
+private final class PushCapturingWebView: WKWebView {
+    private(set) var pushedConfigs: [[String: Bool]] = []
+
+    override var url: URL? { URL(string: "https://example.com/article") }
+
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, (any Error)?) -> Void)? = nil) {
+        defer { completionHandler?(nil, nil) }
+        guard let call = try? NSRegularExpression(pattern: #"messageHandlers\?\.\[[^\]]*\]\?\.\((.*)\);"#),
+              let match = call.firstMatch(in: javaScriptString, range: NSRange(javaScriptString.startIndex..., in: javaScriptString)),
+              let range = Range(match.range(at: 1), in: javaScriptString),
+              let event = try? JSONSerialization.jsonObject(with: Data(javaScriptString[range].utf8)) as? [String: Any],
+              event["featureName"] as? String == "selectionTools",
+              event["subscriptionName"] as? String == "selectionToolsConfigChanged",
+              let params = event["params"] as? [String: Bool] else {
+            return
+        }
+        pushedConfigs.append(params)
     }
 }

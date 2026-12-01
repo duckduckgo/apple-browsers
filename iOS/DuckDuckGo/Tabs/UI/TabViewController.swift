@@ -515,8 +515,13 @@ class TabViewController: UIViewController {
     }
 
     public var url: URL? {
+        get { displayedURL }
+        set { displayedURL = displayedURL(for: newValue) }
+    }
+
+    private var displayedURL: URL? {
         willSet {
-            if newValue != url {
+            if newValue != displayedURL {
                 closeDelegateSessionFindInPage()
                 delegate?.closeFindInPage(tab: self)
             }
@@ -541,6 +546,11 @@ class TabViewController: UIViewController {
         }
     }
 
+    private func displayedURL(for url: URL?) -> URL? {
+        guard url?.scheme == ExternalPDFSchemeHandler.scheme else { return url }
+        return tabModel.externalPDF(forContentURL: url)?.url
+    }
+
     public var isError: Bool {
         return !error.isHidden
     }
@@ -551,7 +561,7 @@ class TabViewController: UIViewController {
     
     public var link: Core.Link? {
         if isError {
-            if let url = url ?? webView.url ?? URL(string: "") {
+            if let url = url ?? displayedURL(for: webView.url) ?? URL(string: "") {
                 return Link(title: errorText, url: url)
             }
         }
@@ -901,6 +911,10 @@ class TabViewController: UIViewController {
             userScriptProvider: { [weak self] in self?.userScripts?.pageContextUserScript },
             faviconProvider: { [weak self] url in self?.getFaviconBase64(for: url) },
             attachabilityPolicyProvider: { [weak self] in self?.currentPageContextAttachabilityPolicy() },
+            currentURLProvider: { [weak self] in
+                guard let self else { return nil }
+                return displayedURL(for: webView?.url)
+            },
             mimeTypeProvider: { [weak self] url in self?.lastMainFramePageContextMIMEType(for: url) }
         )
     }
@@ -912,7 +926,7 @@ class TabViewController: UIViewController {
             let isInitialRequestPending = self.pageContextInitialRequestPending
                 || (self.pageContextRestoredPageNeedsLoad && !self.pageContextNavigationInProgress && webView.isLoading)
             return .init(identity: .init(webView: ObjectIdentifier(webView), navigation: self.pageContextNavigationID),
-                         url: webView.url,
+                         url: self.displayedURL(for: webView.url),
                          isLoading: self.pageContextInitialRequestPending || self.pageContextNavigationInProgress || webView.isLoading,
                          isLoaded: self.pageContextLoadedNavigationID == self.pageContextNavigationID,
                          isAttachable: self.pageContextHandler.isCurrentPageAttachable(),
@@ -1808,12 +1822,14 @@ class TabViewController: UIViewController {
         configuration.userContentController = userContentController
         userContentController.delegate = self
 
+        let pdfSchemeHandler = ExternalPDFSchemeHandler.install(on: configuration)
         if let customWebView {
             webView = customWebView(configuration)
             view.layoutIfNeeded()
         } else {
             webView = WebView(frame: view.bounds, configuration: configuration)
         }
+        pdfSchemeHandler.register(webView, for: tabModel)
         pageSignalsMonitor.attach(to: webView)
         sitePermissionsDidAttachWebView(replacingWebView: isReplacingWebView)
         if floatingUIManager.isFloatingUIEnabled {
@@ -2136,8 +2152,10 @@ class TabViewController: UIViewController {
         webView.stopLoading()
         dismissJSAlertIfNeeded()
         pendingNativeLoadURL = urlRequest.url
-        if let pdfURL = tabModel.externalPDF?.url, pdfURL == urlRequest.url {
-            webView.loadFileRequest(.userInitiated(pdfURL), allowingReadAccessTo: pdfURL)
+        if let pdfURL = tabModel.externalPDF?.url, pdfURL == urlRequest.url,
+           let contentURL = tabModel.externalPDFContentURL {
+            pendingNativeLoadURL = contentURL
+            webView.load(.userInitiated(contentURL))
         } else {
             webView.load(urlRequest)
         }
@@ -3113,7 +3131,7 @@ extension TabViewController: WKNavigationDelegate {
         userScripts?.browserUiLockSubfeature.reset()
         tabModel.clearPendingSessionRestoration()
 
-        if let url = webView.url {
+        if let url = displayedURL(for: webView.url) {
             if #available(iOS 18.4, *), let webExtensionManager = webExtensionManagerProvider() {
                 let event = Self.cpmCommitEvent(tabIdentifier: tabModel.uid,
                                                 url: url,
@@ -3181,6 +3199,13 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if webView === self.webView, navigationResponse.isForMainFrame,
+           let url = navigationResponse.response.url, url == tabModel.externalPDFContentURL {
+            temporaryDownloadForPreviewedFile?.cancel()
+            temporaryDownloadForPreviewedFile = nil
+            return .allow
+        }
+
         if #available(iOS 18.4, *), webView === self.webView, navigationResponse.isForMainFrame,
            let url = navigationResponse.response.url, url.isHttp || url.isHttps {
             // The Network process can change after action policy. Repair before document-start scripts run.
@@ -3507,7 +3532,7 @@ extension TabViewController: WKNavigationDelegate {
         pageContextInitialRequestPending = false
         pageContextNavigationInProgress = false
         pageContextPageChanges.send()
-        didFinishURLSubject.send(webView.url)
+        didFinishURLSubject.send(displayedURL(for: webView.url))
         onTextZoomChange()
         adClickAttributionDetection.onDidFinishNavigation(url: webView.url)
         adClickExternalOpenDetector.finishNavigation()
@@ -4174,6 +4199,18 @@ extension TabViewController: WKNavigationDelegate {
                 self?.navigationPixelResponder.willStart(navigationAction)
             }
             decisionHandler(decision.webKitPolicy)
+        }
+
+        if navigationAction.request.url?.scheme == ExternalPDFSchemeHandler.scheme {
+            let isBrowserNavigation = navigationAction.request.url == pendingNativeLoadURL
+                || navigationAction.navigationType == .backForward || navigationAction.navigationType == .reload
+            let isDocument = webView === self.webView && navigationAction.isTargetingMainFrame
+                && navigationAction.request.url == tabModel.externalPDFContentURL && isBrowserNavigation
+            if isDocument {
+                didGoBackForward = navigationAction.navigationType == .backForward
+            }
+            wrappedHandler(isDocument ? .allow(appLinks: .disabled) : .cancel)
+            return
         }
 
         // Wait on the shared startup gate. The post-gate helper is also used by the

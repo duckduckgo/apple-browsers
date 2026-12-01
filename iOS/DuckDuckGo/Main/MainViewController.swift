@@ -3372,6 +3372,11 @@ class MainViewController: UIViewController {
     /// A New Tab Page the request may load into instead of adding a tab.
     private func reusedNewTabPage(for request: NewTabURLRequest) -> Tab? {
         guard request.reuseExisting != .none, let existing = tabManager.firstHomeTab() else { return nil }
+        if let externalPDF = request.externalPDF,
+           existing.externalPDF?.url != externalPDF.url,
+           existing.externalPDF != nil || existing.externalPDFSessionBookmark != nil {
+            return nil
+        }
         if autoClearInProgress {
             autoClearShouldRefreshUIAfterClear = false
         }
@@ -10311,17 +10316,17 @@ extension MainViewController {
             return
         }
         
-        let backMenu = historyMenu(with: currentTab.webView.backForwardList.backList.reversed())
+        let backMenu = historyMenu(with: currentTab.webView.backForwardList.backList.reversed(), tab: currentTab.tabModel)
         viewCoordinator.omniBar.barView.backButton.menu = backMenu
         viewCoordinator.toolbarBackButton.menu = backMenu
 
-        let forwardMenu = historyMenu(with: currentTab.webView.backForwardList.forwardList)
+        let forwardMenu = historyMenu(with: currentTab.webView.backForwardList.forwardList, tab: currentTab.tabModel)
         viewCoordinator.omniBar.barView.forwardButton.menu = forwardMenu
         viewCoordinator.toolbarForwardButton.menu = forwardMenu
     }
 
-    private func historyMenu(with backForwardList: [WKBackForwardListItem]) -> UIMenu {
-        let historyItemList = backForwardList.map { BackForwardMenuHistoryItem(backForwardItem: $0) }
+    private func historyMenu(with backForwardList: [WKBackForwardListItem], tab: Tab) -> UIMenu {
+        let historyItemList = backForwardList.map { BackForwardMenuHistoryItem(backForwardItem: $0, tab: tab) }
         let actions = historyMenuButton(with: historyItemList)
         return UIMenu(title: "", children: actions)
     }

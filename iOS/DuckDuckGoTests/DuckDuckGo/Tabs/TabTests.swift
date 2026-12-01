@@ -99,6 +99,20 @@ class TabTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), original)
     }
 
+    func testOnlyTheOwningTabCanResolveAnExternalPDFContentURL() throws {
+        let source = URL(fileURLWithPath: "/Documents/External.pdf")
+        let tab = Tab(link: Link(title: nil, url: source))
+        let otherTab = Tab(link: Link(title: nil, url: source))
+        tab.externalPDF = try XCTUnwrap(ExternalPDF(url: source))
+        otherTab.externalPDF = tab.externalPDF
+        let contentURL = try XCTUnwrap(tab.externalPDFContentURL)
+
+        XCTAssertEqual(tab.externalPDF(forContentURL: contentURL)?.url, source)
+        XCTAssertEqual(tab.archivalSnapshot().externalPDFContentURL, contentURL)
+        XCTAssertNil(otherTab.externalPDF(forContentURL: contentURL))
+        XCTAssertNil(tab.externalPDF(forContentURL: source))
+    }
+
     func testTabsArchivedWithoutLinkPreviewDomainsRestoreWithEmptySet() throws {
         let tab = try XCTUnwrap(Tab(coder: CoderStub(properties: ["link": link()])))
 

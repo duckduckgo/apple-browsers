@@ -23,12 +23,19 @@ import WebKit
 
 struct BackForwardMenuHistoryItem {
     let backForwardItem: WKBackForwardListItem
+    private let externalPDFURL: URL?
+
+    init(backForwardItem: WKBackForwardListItem, tab: Tab? = nil) {
+        self.backForwardItem = backForwardItem
+        self.externalPDFURL = tab?.externalPDF(forContentURL: backForwardItem.safeURL)?.url
+    }
+
     var title: String {
-        backForwardItem.title ?? ""
+        externalPDFURL?.lastPathComponent ?? backForwardItem.title ?? ""
     }
 
     var sanitizedURLForDisplay: String {
-        BackForwardMenuHistoryItemURLSanitizer.sanitizedURLForDisplay(backForwardItem.safeInitialURL ?? backForwardItem.safeURL)
+        BackForwardMenuHistoryItemURLSanitizer.sanitizedURLForDisplay(externalPDFURL ?? backForwardItem.safeInitialURL ?? backForwardItem.safeURL)
     }
 }
 

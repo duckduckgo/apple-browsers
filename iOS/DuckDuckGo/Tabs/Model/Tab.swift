@@ -122,6 +122,15 @@ public class Tab: NSObject, NSCoding {
     }
     var externalPDFSessionBookmark: Data?
 
+    var externalPDFContentURL: URL? {
+        URL(string: "\(ExternalPDFSchemeHandler.scheme)://\(uid.lowercased())/document.pdf")
+    }
+
+    func externalPDF(forContentURL url: URL?) -> ExternalPDF? {
+        guard let url, url == externalPDFContentURL else { return nil }
+        return externalPDF
+    }
+
     var link: Link? {
         didSet {
             if link != nil {

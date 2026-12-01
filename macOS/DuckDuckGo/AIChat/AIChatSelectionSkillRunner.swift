@@ -54,13 +54,15 @@ final class AIChatSelectionSkillRunner: AIChatSelectionSkillRunning {
             return
         }
 
+        let pageContext = currentPageContextProvider()
         let selection = AIChatSelectionContextAttacher.selectionContext(text: text, url: url)
-        let nativePrompt = AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true, selections: [selection])
+        let nativePrompt = AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true,
+                                                          selections: [pageContext?.selectionWithEncodedFavicon(selection) ?? selection])
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
             aiChatConversationSourceHandler.setData(.contextualSelectionSkill)
         }
         // The selection is what the user asked about, so the input must not also auto-attach the page.
-        currentPageContextProvider()?.suppressAutoPageContextForSelectionAction()
+        pageContext?.suppressAutoPageContextForSelectionAction()
         aiChatCoordinator.revealChat(for: nativePrompt)
     }
 }

@@ -282,6 +282,8 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertTrue(query.autoSubmit)
         XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.content), ["selected"])
         XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.url), ["https://example.com/article"])
+        // Same favicon as Ask's chip.
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.first?.favicon.map(\.href), [PageContextMock.favicon.href])
         XCTAssertEqual(pageContext.appendSelectionContextCallCount, 1)
         XCTAssertEqual(pageContext.suppressCallCount, 3)
     }
@@ -352,6 +354,14 @@ private final class PageContextMock: PageContextProtocol {
 
     func appendSelectionContext(_ selection: AIChatSelectionContextData) {
         appendSelectionContextCallCount += 1
+    }
+
+    static let favicon = AIChatPageContextData.PageContextFavicon(href: "data:image/png;base64,ZmF2aWNvbg==", rel: "icon")
+
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
+        AIChatSelectionContextData(id: selection.id, title: selection.title, favicon: [Self.favicon], url: selection.url,
+                                   content: selection.content, truncated: selection.truncated,
+                                   fullContentLength: selection.fullContentLength, wordCount: selection.wordCount)
     }
 
     func suppressAutoPageContextForSelectionAction() {

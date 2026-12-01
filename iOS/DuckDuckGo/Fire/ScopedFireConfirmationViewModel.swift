@@ -48,7 +48,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         /// New-tab-page escape hatch single-tab burn: one "Delete Tab" button scoped to the target tab.
         case singleTab
         /// Search Suggestions allow deleting History Entries
-        case custom(title: String, subtitle: String, action: String)
+        /// `subtitle` is optional: nil shows only the title and the action button.
+        case custom(title: String, subtitle: String?, action: String)
         /// Duck.ai chat-history delete confirmation (all chats or a selected subset). `count`
         /// drives the title; `onDelete` is caller-supplied, off the `burn(request:)` path.
         case deleteChats(count: Int, onDelete: () -> Void)

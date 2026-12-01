@@ -82,6 +82,13 @@ extension DownloadManager {
     var hasDownloadsNeedingAttention: Bool {
         hasUnseenActiveDownloads || unseenDownloadsAvailable
     }
+
+    var newDownloadsCount: Int {
+        let unseenActiveDownloadsCount = downloadList.filter { !$0.temporary && !$0.hasBeenSeenInDownloads }.count
+        let downloadedFilenames = Set(((try? downloadsDirectoryFiles) ?? []).map(\.lastPathComponent))
+        let unseenDownloadedFilesCount = unseenDownloadedFilenames.filter(downloadedFilenames.contains).count
+        return unseenActiveDownloadsCount + unseenDownloadedFilesCount
+    }
 }
 
 class DownloadManager: DownloadManaging {
@@ -98,6 +105,9 @@ class DownloadManager: DownloadManaging {
 
     @UserDefaultsWrapper(key: .unseenDownloadsAvailable, defaultValue: false)
     private(set) var unseenDownloadsAvailable: Bool
+
+    @UserDefaultsWrapper(key: .unseenDownloadedFilenames, defaultValue: [])
+    private(set) var unseenDownloadedFilenames: [String]
 
     init(_ notificationCenter: NotificationCenter = NotificationCenter.default,
          downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler()) {
@@ -178,6 +188,7 @@ class DownloadManager: DownloadManaging {
             .filter { !$0.temporary }
             .forEach { $0.hasBeenSeenInDownloads = true }
         unseenDownloadsAvailable = false
+        unseenDownloadedFilenames = []
         if hadDownloadsNeedingAttention {
             notificationCenter.post(name: .downloadsSeen, object: nil, userInfo: nil)
         }
@@ -279,6 +290,9 @@ extension DownloadManager: DownloadDelegate {
             userInfo[UserInfoKeys.error] = error
         } else if !download.temporary && !download.hasBeenSeenInDownloads {
             unseenDownloadsAvailable = true
+            if !unseenDownloadedFilenames.contains(download.filename) {
+                unseenDownloadedFilenames.append(download.filename)
+            }
         }
 
         downloadList.remove(download)

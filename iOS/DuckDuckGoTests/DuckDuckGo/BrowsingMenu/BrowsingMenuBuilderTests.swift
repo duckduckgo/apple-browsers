@@ -112,7 +112,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 ]
                 for (menu, origin) in legacyMenus {
                     let entry = try XCTUnwrap(menu.first { $0.name == UserText.actionVPN })
-                    guard case .regular(_, _, _, _, _, _, _, _, _, let action) = entry else {
+                    guard case .regular(_, _, _, _, _, _, _, _, _, _, let action) = entry else {
                         return XCTFail("Expected a VPN menu action")
                     }
                     actions.append((origin, action))
@@ -517,6 +517,17 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         XCTAssertNil(TabViewController.privacyProtectionToggleDomain(for: nil))
     }
 
+    func testWhenEntryHasDetailCountThenSheetEntryShowsCountWithoutDot() throws {
+        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), detailCount: 3, action: {})
+
+        let sheetEntry = try XCTUnwrap(BrowsingMenuModel.Entry(entry))
+
+        guard case .count(3) = sheetEntry.detail else {
+            return XCTFail("Expected a count of 3, got \(String(describing: sheetEntry.detail))")
+        }
+        XCTAssertFalse(sheetEntry.showNotificationDot)
+    }
+
     private func makePrivacyInfo(url: URL) -> PrivacyInfo {
         PrivacyInfo(
             url: url,
@@ -793,7 +804,7 @@ private final class MockMenuBookmarksInteractor: MenuBookmarksInteracting {
 private extension BrowsingMenuEntry {
 
     var name: String? {
-        guard case let .regular(name, _, _, _, _, _, _, _, _, _) = self else { return nil }
+        guard case let .regular(name, _, _, _, _, _, _, _, _, _, _) = self else { return nil }
         return name
     }
 

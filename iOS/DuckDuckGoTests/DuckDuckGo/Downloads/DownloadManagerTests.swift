@@ -343,4 +343,99 @@ class DownloadManagerTests: XCTestCase {
         // Then
         XCTAssertFalse(handler.downloadsDirectoryExists(), "Directory should not exist after temporary download")
     }
+
+    // MARK: - New downloads count
+
+    func testWhenUnseenDownloadIsActiveThenItCounts() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+        let sessionSetup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: downloadManager)
+        let download = try XCTUnwrap(downloadManager.makeDownload(navigationResponse: sessionSetup.response, downloadSession: sessionSetup.session))
+        let finished = expectFinish(of: download, on: notificationCenter)
+
+        downloadManager.startDownload(download)
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 1)
+        wait(for: [finished], timeout: 5)
+    }
+
+    func testWhenUnseenDownloadFinishesThenItCounts() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+
+        try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 1)
+    }
+
+    func testWhenTemporaryDownloadFinishesThenItDoesNotCount() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+
+        try startAndFinishDownload(mimeType: "model/vnd.usdz+zip", downloadManager: downloadManager, notificationCenter: notificationCenter)
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+    }
+
+    func testWhenDownloadFailsThenItDoesNotCount() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+
+        try startAndFinishDownload(mimeType: "application/octet-stream",
+                                   downloadManager: downloadManager,
+                                   notificationCenter: notificationCenter,
+                                   error: URLError(.networkConnectionLost))
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+    }
+
+    func testWhenDownloadedFileIsRemovedFromDownloadsDirectoryThenItStopsCounting() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+        let download = try startAndFinishDownload(mimeType: "application/octet-stream",
+                                                  downloadManager: downloadManager,
+                                                  notificationCenter: notificationCenter)
+
+        try FileManager.default.removeItem(at: downloadManager.downloadsDirectory.appendingPathComponent(download.filename))
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+    }
+
+    func testWhenAllDownloadsMarkedSeenThenCountIsZero() throws {
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
+        try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
+        try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
+        XCTAssertEqual(downloadManager.newDownloadsCount, 2)
+
+        downloadManager.markAllDownloadsSeen()
+
+        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+    }
+
+    private func makeDownloadManagerWithNoNewDownloads() -> (DownloadManager, NotificationCenter) {
+        let notificationCenter = NotificationCenter()
+        let downloadManager = DownloadManager(notificationCenter)
+        // Unseen downloads persist in the app's UserDefaults, so clear what earlier tests left behind.
+        downloadManager.markAllDownloadsSeen()
+        return (downloadManager, notificationCenter)
+    }
+
+    private func expectFinish(of download: Download, on notificationCenter: NotificationCenter) -> XCTestExpectation {
+        let finished = expectation(description: "Download finish")
+        notificationCenter.addObserver(forName: .downloadFinished, object: nil, queue: nil) { [downloadManagerTestsHelper] notification in
+            if downloadManagerTestsHelper.downloadForNotification(notification) == download {
+                finished.fulfill()
+            }
+        }
+        return finished
+    }
+
+    @discardableResult
+    private func startAndFinishDownload(mimeType: String,
+                                        downloadManager: DownloadManager,
+                                        notificationCenter: NotificationCenter,
+                                        error: Error? = nil) throws -> Download {
+        let sessionSetup = MockSessionSetup(mimeType: mimeType, downloadManager: downloadManager)
+        sessionSetup.session.error = error
+        let download = try XCTUnwrap(downloadManager.makeDownload(navigationResponse: sessionSetup.response, downloadSession: sessionSetup.session))
+        let finished = expectFinish(of: download, on: notificationCenter)
+        downloadManager.startDownload(download)
+        wait(for: [finished], timeout: 5)
+        return download
+    }
 }

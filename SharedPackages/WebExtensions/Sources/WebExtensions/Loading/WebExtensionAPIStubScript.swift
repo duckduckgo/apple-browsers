@@ -1581,32 +1581,38 @@ public enum WebExtensionAPIStubScript {
         // Chrome answers `tabs.getCurrent()` with `undefined` in a page shown outside a tab, like an
         // action popup, but WebKit answers the tab the popup was opened over. Proton Pass's popup takes
         // a tab as a sign it runs in a full tab and sizes itself to 100% instead of 600×430, so its
-        // popover shrinks to almost nothing. A top-level page whose tab shows another host is outside
-        // that tab and gets no tab. A tab showing the page itself, a frame inside a tab, and a tab
-        // without a URL keep WebKit's answer.
+        // popover shrinks to almost nothing. A top-level page is in its tab only when the tab shows
+        // that page. Another page, even one of the same extension, means the page is outside the tab.
+        // So does a tab without a URL: WebKit hides the URL of a page the extension can't access,
+        // like the new tab page, but an extension always sees its own page's URL. A frame keeps
+        // WebKit's answer.
         function isOutsideTab(tab) {
-            if (tab === null || typeof tab !== "object" || typeof tab.url !== "string" || tab.url === "") {
+            if (tab === null || typeof tab !== "object") {
                 return false;
             }
             if (globalThis.top !== globalThis || globalThis.location === undefined
-                || typeof globalThis.location.host !== "string") {
+                || typeof globalThis.location.href !== "string") {
                 return false;
             }
-            return hostOf(tab.url) !== globalThis.location.host.toLowerCase();
+            if (typeof tab.url !== "string" || tab.url === "") {
+                return true;
+            }
+            return pageOf(tab.url) !== pageOf(globalThis.location.href);
         }
 
-        // The lowercased host of `url`, or `""` for a URL without one, like `about:blank`.
-        function hostOf(url) {
+        // `url` without its fragment, with the scheme and the host lowercased, so that it names one page.
+        function pageOf(url) {
+            var fragment = url.indexOf("#");
+            if (fragment !== -1) {
+                url = url.slice(0, fragment);
+            }
             var start = url.indexOf("://");
             if (start === -1) {
-                return "";
+                return url;
             }
-            var authority = url.slice(start + 3);
-            var end = authority.search(/[/?#]/);
-            if (end !== -1) {
-                authority = authority.slice(0, end);
-            }
-            return authority.slice(authority.lastIndexOf("@") + 1).toLowerCase();
+            var end = url.slice(start + 3).search(/[/?]/);
+            var authorityEnd = end === -1 ? url.length : start + 3 + end;
+            return url.slice(0, authorityEnd).toLowerCase() + url.slice(authorityEnd);
         }
 
         try {

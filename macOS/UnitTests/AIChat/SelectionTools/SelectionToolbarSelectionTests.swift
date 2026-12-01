@@ -27,14 +27,14 @@ struct SelectionToolbarSelectionTests {
     private static let reported = selection()
 
     fileprivate static func selection(text: String = "Some text",
-                                  editable: Bool = false,
-                                  sourceLanguage: String? = "es",
-                                  actions: [SelectionAction] = [.init(id: "explain-selection", options: nil),
-                                                                .init(id: "translate-selection", options: ["en", "fr"], parameter: "en")],
-                                  rect: SelectionRect = .init(left: 0, top: 0, right: 10, bottom: 10),
-                                  devicePixelRatio: Double = 1,
-                                  maxVisibleActions: Int = 5,
-                                  selectionType: SelectionType? = .text) -> SelectionToolbarSelection {
+                                      editable: Bool = false,
+                                      sourceLanguage: String? = "es",
+                                      actions: [SelectionAction] = [.init(id: "explain-selection", options: nil),
+                                                                    .init(id: "translate-selection", options: ["en", "fr"], parameter: "en")],
+                                      rect: SelectionRect = .init(left: 0, top: 0, right: 10, bottom: 10),
+                                      devicePixelRatio: Double = 1,
+                                      maxVisibleActions: Int = 5,
+                                      selectionType: SelectionType? = .text) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
                                   devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
     }

@@ -122,7 +122,7 @@ struct SelectionToolsConfigPatchTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
 
-        #expect(String(decoding: try encoder.encode(availability.pageConfig), as: UTF8.self) == expected)
+        #expect(String(bytes: try encoder.encode(availability.pageConfig), encoding: .utf8) == expected)
     }
 
     @available(iOS 16, macOS 13, *)

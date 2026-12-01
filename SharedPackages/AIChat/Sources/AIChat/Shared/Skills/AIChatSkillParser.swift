@@ -105,45 +105,50 @@ private struct FrontMatter {
     private(set) var standard: [String: String] = [:]
     private(set) var client: [String: String] = [:]
 
+    private var block = Block.none
+    private var blockIndent: Int?
+    private var seenKeys = Set<String>()
+
     init?(lines: ArraySlice<String>) {
-        var block = Block.none
-        var blockIndent: Int?
-        var seenKeys = Set<String>()
-
         for line in lines {
-            guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-            let indent = line.prefix { $0 == " " || $0 == "\t" }
-            guard !indent.contains("\t") else { return nil }
-            let text = line.dropFirst(indent.count)
-            guard !text.hasPrefix("#") else { continue }
-            if !indent.isEmpty, case .other = block { continue }
-            guard let (key, value) = Self.keyValue(text) else { return nil }
-
-            if indent.isEmpty {
-                guard seenKeys.insert(key).inserted else { return nil }
-                if value.isEmpty {
-                    block = key == "duckai" ? .client : .other
-                    blockIndent = nil
-                } else {
-                    block = .none
-                    standard[key] = value
-                }
-                continue
-            }
-
-            switch block {
-            case .none, .other:
-                return nil
-            case .client:
-                // Deeper lines are a nested value or a wrapped one, neither of which the skill files use.
-                guard indent.count == (blockIndent ?? indent.count) else { return nil }
-                blockIndent = indent.count
-                guard seenKeys.insert("duckai." + key).inserted else { return nil }
-                if !value.isEmpty {
-                    client[key] = value
-                }
-            }
+            guard read(line) else { return nil }
         }
+    }
+
+    /// `false` rejects the file.
+    private mutating func read(_ line: String) -> Bool {
+        guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { return true }
+        let indent = line.prefix { $0 == " " || $0 == "\t" }
+        guard !indent.contains("\t") else { return false }
+        let text = line.dropFirst(indent.count)
+        guard !text.hasPrefix("#") else { return true }
+        if !indent.isEmpty, case .other = block { return true }
+        guard let (key, value) = Self.keyValue(text) else { return false }
+        return indent.isEmpty ? readTopLevel(key, value) : readNested(key, value, indent: indent.count)
+    }
+
+    private mutating func readTopLevel(_ key: String, _ value: String) -> Bool {
+        guard seenKeys.insert(key).inserted else { return false }
+        if value.isEmpty {
+            block = key == "duckai" ? .client : .other
+            blockIndent = nil
+        } else {
+            block = .none
+            standard[key] = value
+        }
+        return true
+    }
+
+    private mutating func readNested(_ key: String, _ value: String, indent: Int) -> Bool {
+        guard case .client = block else { return false }
+        // Deeper lines are a nested value or a wrapped one, neither of which the skill files use.
+        guard indent == (blockIndent ?? indent) else { return false }
+        blockIndent = indent
+        guard seenKeys.insert("duckai." + key).inserted else { return false }
+        if !value.isEmpty {
+            client[key] = value
+        }
+        return true
     }
 
     private static func keyValue(_ text: Substring) -> (key: String, value: String)? {

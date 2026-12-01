@@ -2483,6 +2483,60 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertEqual(host.receivedMessages.first as? [String: String], ["cmd": "hello"])
     }
 
+    /// Extensions tell native messaging failures apart by Chrome's message. Proton Pass says its desktop app
+    /// is not installed only when the message has "not found", and reads it from `port.error`, then
+    /// `runtime.lastError`, in `onDisconnect`. WebKit passes the message only for a port whose opening fails.
+    @MainActor
+    func testWhenTheHandlerRefusesAPort_ThenTheExtensionSeesTheMessageWhenThePortCloses() async throws {
+        let host = RefusingNativeMessagingHandler(message: "Specified native messaging host not found.")
+        let manager = WebExtensionManager(configuration: configurationMock,
+                                          windowTabProvider: windowTabProviderMock,
+                                          storageProvider: storageProvidingMock,
+                                          installationStore: installedExtensionStoringMock,
+                                          loader: webExtensionLoadingMock,
+                                          lifecycleDelegate: lifecycleDelegateMock,
+                                          nativeMessagingHandler: host)
+        let directory = try makeTestExtensionDirectory(permissions: ["nativeMessaging"])
+        let manifestURL = directory.appendingPathComponent("manifest.json")
+        var manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        manifest["background"] = ["page": "bg.html"]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
+        try #"<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script src="bg.js"></script></body></html>"#
+            .write(to: directory.appendingPathComponent("bg.html"), atomically: true, encoding: .utf8)
+        try """
+        const port = chrome.runtime.connectNative("com.example.host");
+        let reported = false;
+        function report(event) {
+            if (reported) { return; }
+            reported = true;
+            chrome.runtime.sendNativeMessage("com.example.report", {
+                event: event,
+                portError: port.error ? String(port.error.message) : "",
+                lastError: chrome.runtime.lastError ? String(chrome.runtime.lastError.message) : ""
+            });
+        }
+        port.onDisconnect.addListener(function() { report("onDisconnect"); });
+        setTimeout(function() { report("timeout"); }, 2000);
+        """.write(to: directory.appendingPathComponent("bg.js"), atomically: true, encoding: .utf8)
+
+        let webExtension = try await WKWebExtension(resourceBaseURL: directory)
+        let context = WKWebExtensionContext(for: webExtension)
+        context.uniqueIdentifier = "native-messaging-refused"
+        for permission in webExtension.requestedPermissions {
+            context.setPermissionStatus(.grantedExplicitly, for: permission)
+        }
+        try manager.controller.load(context)
+        addTeardownBlock { try? manager.controller.unload(context) }
+        context.loadBackgroundContent { _ in }
+
+        await fulfillment(of: [host.receivedReport], timeout: 5)
+        let report = try XCTUnwrap(host.reports.first as? [String: String])
+        XCTAssertEqual(report["event"], "onDisconnect")
+        XCTAssertTrue(report["portError", default: ""].contains("Specified native messaging host not found."),
+                      "port.error: \(report["portError", default: ""])")
+        XCTAssertEqual(host.connectCalls, 0)
+    }
+
     /// A reloaded extension gets a new context with the same identifier while the old context's keep-alive
     /// task may still be waiting. The new context's background page must get a keep-alive of its own.
     @MainActor
@@ -3627,6 +3681,42 @@ private final class ScriptedOpenPortsNativeMessagingHandler: WebExtensionNativeM
                      applicationIdentifier: String?,
                      for context: WKWebExtensionContext) async throws -> Any? {
         nil
+    }
+}
+
+/// Refuses every port before it opens, and records what the extension reports through `sendNativeMessage`.
+@available(macOS 15.4, iOS 18.4, *)
+@MainActor
+private final class RefusingNativeMessagingHandler: WebExtensionNativeMessagingHandling {
+    let receivedReport = XCTestExpectation(description: "The extension reported what it saw")
+    private(set) var reports: [Any] = []
+    private(set) var connectCalls = 0
+    private let message: String
+
+    init(message: String) {
+        self.message = message
+    }
+
+    func validateConnection(applicationIdentifier: String?, for context: WKWebExtensionContext) throws {
+        throw NSError(domain: "RefusingNativeMessagingHandler", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    func connect(_ port: WKWebExtension.MessagePort,
+                 applicationIdentifier: String?,
+                 for context: WKWebExtensionContext) async throws {
+        connectCalls += 1
+    }
+
+    func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
+        false
+    }
+
+    func sendMessage(_ message: Any,
+                     applicationIdentifier: String?,
+                     for context: WKWebExtensionContext) async throws -> Any? {
+        reports.append(message)
+        receivedReport.fulfill()
+        return nil
     }
 }
 

@@ -368,11 +368,11 @@ private class AIChatAttachmentThumbnailTileView: NSView {
     }
 }
 
-/// The pasted-text thumbnail: the compose glyph centered on the tile.
+/// The pasted-text thumbnail: the clipboard-and-pencil icon centered on the tile.
 private final class AIChatPastedTextThumbnailView: AIChatAttachmentThumbnailTileView {
 
     private let iconView: NSImageView = {
-        let imageView = NSImageView(image: DesignSystemImages.Glyphs.Size16.compose)
+        let imageView = NSImageView(image: DesignSystemImages.Color.Size16.survey)
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView
     }()
@@ -391,13 +391,6 @@ private final class AIChatPastedTextThumbnailView: AIChatAttachmentThumbnailTile
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    override func refreshAppearance() {
-        super.refreshAppearance()
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            iconView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
-        }
     }
 }
 

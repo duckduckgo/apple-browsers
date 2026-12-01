@@ -266,6 +266,7 @@ extension TabExtensionsBuilder {
         add {
             SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
                                        availabilityPublisher: dependencies.selectionToolsAvailability,
+                                       contentPublisher: args.contentPublisher,
                                        webViewPublisher: args.webViewFuture)
         }
         add {

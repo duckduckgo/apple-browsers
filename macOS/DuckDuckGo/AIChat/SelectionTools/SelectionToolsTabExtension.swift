@@ -32,13 +32,21 @@ final class SelectionToolsTabExtension {
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
     private weak var webView: WKWebView?
     private weak var subfeature: SelectionToolsSubfeature?
+    private var isDuckAITab = false
     private var cancellables = Set<AnyCancellable>()
 
     init(subfeaturePublisher: some Publisher<SelectionToolsSubfeature?, Never>,
          availabilityPublisher: some Publisher<SelectionToolsAvailability, Never>,
+         contentPublisher: some Publisher<Tab.TabContent, Never>,
          webViewPublisher: some Publisher<WKWebView, Never>) {
         webViewPublisher
             .sink { [weak self] in self?.webView = $0 }
+            .store(in: &cancellables)
+
+        // Duck.ai asks about text its own way. The page's own-site check misses Duck.ai at a custom debug URL.
+        contentPublisher
+            .map { content -> Bool in if case .aiChat = content { true } else { false } }
+            .sink { [weak self] in self?.isDuckAITab = $0 }
             .store(in: &cancellables)
 
         // User scripts are rebuilt when the tools change, so reports follow the tab's current subfeature.
@@ -62,6 +70,7 @@ final class SelectionToolsTabExtension {
     }
 
     private func handle(_ event: SelectionToolsEvent) {
+        guard !isDuckAITab else { return }
         switch event {
         case .toolbarRequested(let selection, _):
             self.selection = selection

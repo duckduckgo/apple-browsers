@@ -39,6 +39,7 @@ final class SelectionToolsTabExtensionTests {
     private let skillActions: SelectionSkillActions
     private let subfeatureSubject: CurrentValueSubject<SelectionToolsSubfeature?, Never>
     private let webView = WKWebView()
+    private let contentSubject = CurrentValueSubject<Tab.TabContent, Never>(.url(URL(string: "https://example.com/article")!, source: .link))
     private let tabExtension: SelectionToolsTabExtension
     private var events: [SelectionToolsEvent] = []
     private var cancellable: AnyCancellable?
@@ -55,6 +56,7 @@ final class SelectionToolsTabExtensionTests {
         subfeatureSubject = CurrentValueSubject(SelectionToolsSubfeature(configs: configs, skillActions: skillActions))
         tabExtension = SelectionToolsTabExtension(subfeaturePublisher: subfeatureSubject,
                                                   availabilityPublisher: configs.availabilityPublisher,
+                                                  contentPublisher: contentSubject,
                                                   webViewPublisher: Just(webView))
         cancellable = tabExtension.eventPublisher.sink { [unowned self] in events.append($0) }
     }
@@ -177,5 +179,18 @@ final class SelectionToolsTabExtensionTests {
 
         #expect(tabExtension.selection?.text == "Some text")
         #expect(events.last != .cleared)
+    }
+
+    // Duck.ai asks about text its own way, also at a custom debug URL that isn't one of DuckDuckGo's own sites.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func dropsReports_InADuckAITab() async throws {
+        contentSubject.send(.aiChat(URL(string: "https://duck-ai.debug.example/chat")!))
+
+        try await selectText()
+        try await send("contextMenuOpened", #"{ "text": "Some text" }"#)
+
+        #expect(tabExtension.selection == nil)
+        #expect(events.isEmpty)
     }
 }

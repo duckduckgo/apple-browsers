@@ -200,6 +200,41 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testNotificationDestinationDismissesPairingScannerAndCodeSheet() async throws {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        let controller = makeNotificationDestinationController()
+        let navigation = UINavigationController(rootViewController: controller)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+
+        let scanner = UINavigationController(rootViewController: UIViewController())
+        scanner.modalPresentationStyle = .fullScreen
+        await withCheckedContinuation { continuation in
+            navigation.present(scanner, animated: false) { continuation.resume() }
+        }
+        let codeSheet = UIViewController()
+        codeSheet.modalPresentationStyle = .pageSheet
+        await withCheckedContinuation { continuation in
+            scanner.present(codeSheet, animated: false) { continuation.resume() }
+        }
+        XCTAssertTrue(navigation.presentedViewController === scanner)
+        XCTAssertTrue(scanner.presentedViewController === codeSheet)
+
+        let opened = expectation(description: "Activity opens after both pairing screens are dismissed")
+        controller.viewModel.$isDeviceActivityPresented.filter { $0 }.prefix(1)
+            .sink { _ in
+                XCTAssertNil(navigation.presentedViewController)
+                XCTAssertNil(scanner.presentedViewController)
+                opened.fulfill()
+            }.store(in: &cancellables)
+        controller.showDeviceActivity()
+        await fulfillment(of: [opened], timeout: 2)
+    }
+
+    @MainActor
     func testNotificationDestinationOpensOnlyWhenDeviceActivityIsAvailable() async {
         vc.showDeviceActivity()
         XCTAssertFalse(vc.viewModel.isDeviceActivityPresented)

@@ -258,15 +258,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     }
 
     func showDeviceActivity() {
-        guard viewModel.isSyncEnabled, viewModel.isDeviceActivityAvailable else { return }
+        guard viewModel.canShowDeviceActivity else { return }
         let showActivity = { [weak self] in
-            guard let self, self.viewModel.isSyncEnabled, self.viewModel.isDeviceActivityAvailable,
+            guard let self, self.viewModel.canShowDeviceActivity,
                   !self.viewModel.isDeviceActivityPresented else { return }
             self.navigationController?.popToViewController(self, animated: false)
             self.viewModel.isDeviceActivityPresented = true
         }
-        if let sheet = navigationController?.presentedViewController ?? presentedViewController {
-            sheet.dismiss(animated: false, completion: showActivity)
+        if let navigationController, navigationController.presentedViewController != nil {
+            navigationController.dismiss(animated: false, completion: showActivity)
+        } else if presentedViewController != nil {
+            dismiss(animated: false, completion: showActivity)
         } else {
             showActivity()
         }

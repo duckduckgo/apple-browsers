@@ -298,6 +298,12 @@
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
 "aichat.attachment.image.turn.limit" = "Tu vari vienlaikus pievienot tikai %d attēlus.";
 
+/* Attachment menu option to add one or more files to a Duck.ai message */
+"aichat.attachment.option.add.files" = "Pievienot failus";
+
+/* Attachment menu option to add one or more images to a Duck.ai message */
+"aichat.attachment.option.add.images" = "Pievienot attēlus";
+
 /* attachment-menu option that opens the Choose Tabs picker */
 "aichat.attachment.option.add.tabs" = "Pievienot cilnes";
 
@@ -517,6 +523,15 @@
 /* Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label. */
 "aichat.multiTab.promotion.attachment" = "pielikums";
 
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize. */
+"aichat.new-chat-hint.documents" = "Apkopot PDF faila saturu";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool. */
+"aichat.new-chat-hint.image-generation" = "Izveidot attēlu";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo. */
+"aichat.new-chat-hint.photo" = "Jautāt par fotoattēliem";
+
 /* VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted */
 "aichat.pasted.text.accessibility.label" = "Ielīmētais teksts";
 
@@ -597,6 +612,9 @@
 
 /* Link inside the Duck.ai Terms of Service disclaimer that opens the Duck.ai Privacy Policy and Terms of Service page */
 "aichat.termsOfService.disclaimer.link" = "privātuma politikai un pakalpojumu sniegšanas noteikumiem";
+
+/* Accessibility label for the circled-plus button that opens the attach and tools menu in the Duck.ai native input toolbar */
+"aichat.toolbar.add.button.accessibility.label" = "Pievienot";
 
 /* Accessibility label for the attachment button in the Duck.ai native input toolbar */
 "aichat.toolbar.attach.button.accessibility.label" = "Pievienot";
@@ -1570,6 +1588,66 @@
 /* No comment provided by engineer. */
 "Brokers" = "Starpnieki";
 
+/* Title of the prompt asking to let Duck.ai switch tabs */
+"browser-tool.permission.title.switch-to-tab" = "Atļaut Duck.ai pārslēgties uz citu cilni?";
+
+/* Heading for Duck.ai browser tools that perform actions */
+"browser-tool.settings.can-do" = "Ko Duck.ai var darīt";
+
+/* Heading for read-only Duck.ai browser tools */
+"browser-tool.settings.can-see" = "Ko Duck.ai var redzēt";
+
+/* Explains the scope of Duck.ai browser tool permissions in Settings */
+"browser-tool.settings.caption" = "Izvēlies, ko Duck.ai drīkst darīt pārlūkā un vai tam katru reizi jāprasa tava atļauja. Šie iestatījumi attiecas uz visām vietnēm un sarunām.";
+
+/* Description of Duck.ai's Find in Page browser tool */
+"browser-tool.settings.find-in-page.detail" = "Atrast tekstu lapā un lasīt īsu teksta fragmentu ap katru atrasto vietu.";
+
+/* Description of Duck.ai's List Open Tabs browser tool */
+"browser-tool.settings.list-open-tabs.detail" = "Skatīt katras atvērtās cilnes nosaukumu un adresi.";
+
+/* Name of Duck.ai's browser tool for listing open tabs */
+"browser-tool.settings.list-open-tabs.title" = "Iegūt atvērto ciļņu sarakstu";
+
+/* Description of Duck.ai's Read Tab Content browser tool */
+"browser-tool.settings.read-tab-content.detail" = "Lasīt cilnes nosaukumu, adresi un tekstu.";
+
+/* Name of Duck.ai's browser tool for reading a tab */
+"browser-tool.settings.read-tab-content.title" = "Lasīt cilnes saturu";
+
+/* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.message" = "Katram pārlūka rīkam tiks atjaunots noklusējuma atļaujas iestatījums.";
+
+/* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.title" = "Atiestatīt pārlūka rīku atļaujas?";
+
+/* Button that restores the default permission for every Duck.ai browser tool */
+"browser-tool.settings.reset-all" = "Atiestatīt visu";
+
+/* Description of Duck.ai's Search Browsing History browser tool */
+"browser-tool.settings.search-history.detail" = "Meklēt vietnēs, kuras esi apmeklējis, tostarp pirms šīs tērzēšanas.";
+
+/* Name of Duck.ai's browser tool for searching browsing history */
+"browser-tool.settings.search-history.title" = "Meklēt pārlūkošanas vēsturē";
+
+/* Browser tool permission option that lets Duck.ai act without asking */
+"browser-tool.settings.state.allow" = "Vienmēr atļaut";
+
+/* Browser tool permission option that asks the user before acting */
+"browser-tool.settings.state.ask" = "Vienmēr prasīt atļauju";
+
+/* Browser tool permission option that denies access */
+"browser-tool.settings.state.deny" = "Nekad neatļaut";
+
+/* Description of Duck.ai's Switch to Tab browser tool */
+"browser-tool.settings.switch-to-tab.detail" = "Pārslēgties uz kādu no atvērtajām cilnēm.";
+
+/* Name of Duck.ai's browser tool for bringing an open tab forward */
+"browser-tool.settings.switch-to-tab.title" = "Pārslēgties uz cilni";
+
+/* Settings screen and navigation row for Duck.ai browser tool permissions */
+"browser-tool.settings.title" = "Piekļuve pārlūkam";
+
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Atcelt nav atļauts vairāk nekā vienu reizi";
 
@@ -2158,6 +2236,12 @@
 /* Button that lets Duck.ai use the on-device model. */
 "duckai.local-model-access.turn-on" = "Ieslēgt";
 
+/* Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB. */
+"duckai.local-model-install.install" = "Instalēt %@";
+
+/* Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries. */
+"duckai.local-model-install.prompt.future-use" = "Pēc instalēšanas turpmākajiem lapu kopsavilkumiem tiks izmantots ierīcē darbināmais MI.";
+
 /* AI features settings explanation */
 "duckai.preferences.text.markdown" = "DuckDuckGo MI funkcijas ir privātas un nav obligātas. Tavi dati netiek izmantoti mākslīgā intelekta apmācībai.";
 
@@ -2241,6 +2325,39 @@
 
 /* Title of the toggle in AI Features settings that lets Duck.ai use the on-device model. %@ is the model's name, for example Apple Intelligence. */
 "duckai.settings.local-model-access.use-model.title" = "Izmantot %@";
+
+/* Accessibility label of the button in AI Features settings that stops downloading the on-device model. */
+"duckai.settings.local-model.cancel-download" = "Atcelt lejupielādi";
+
+/* Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.ipad" = "Tavā iPad ierīcē nepietiek vietas modelim.";
+
+/* Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.iphone" = "Tavā iPhone ierīcē nepietiek vietas modelim.";
+
+/* Shown in AI Features settings when downloading the on-device model failed. */
+"duckai.settings.local-model.download-failed" = "Neizdevās lejupielādēt modeli. Pārbaudi savienojumu un mēģini vēlreiz.";
+
+/* Button in AI Features settings that downloads the on-device model for Duck.ai page summaries. */
+"duckai.settings.local-model.install" = "Instalēt";
+
+/* Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence. */
+"duckai.settings.local-model.local-ai.title" = "Lokālais MI";
+
+/* Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B. */
+"duckai.settings.local-model.model.caption" = "Izmanto %@ tādiem uzdevumiem kā lapu kopsavilkumu veidošana.";
+
+/* Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB). */
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+/* The on-device model's download size next to its name in AI Features settings, such as (975 MB). */
+"duckai.settings.local-model.size" = "(%@)";
+
+/* Button in AI Features settings that retries downloading the on-device model. */
+"duckai.settings.local-model.try-again" = "Mēģini vēlreiz";
+
+/* Button in AI Features settings that deletes the downloaded on-device model. */
+"duckai.settings.local-model.uninstall" = "Atinstalēt";
 
 /* Accessibility label for Duck.ai */
 "duckai.settings.title" = "Duck.ai";
@@ -3262,6 +3379,9 @@
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Atbildi...";
 
+/* Placeholder text for the duck.ai input field when the image generation tool is selected */
+"input.field.placeholder.duckai.imageGeneration" = "Izveidot attēlus privāti";
+
 /* No comment provided by engineer. */
 "Install Extension" = "Instalē paplašinājumu";
 
@@ -3655,6 +3775,12 @@
 /* Title text for an iOS quick action that opens VPN settings */
 "network.protection.quick-action.open-vpn" = "Atvērt VPN";
 
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.body" = "Atver DuckDuckGo, lai atjaunotu VPN savienojumu.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.title" = "DuckDuckGo VPN ir atvienots";
+
 /* Button title for tooltip about VPN snooze mode */
 "network.protection.snooze.tip.action" = "Uzzināt vairāk";
 
@@ -3876,6 +4002,12 @@
 
 /* Name of the New Tab Page section showing messages, in the customization sheet */
 "new-tab-page.customization.messages" = "Ziņojumi";
+
+/* Accessibility label of the blue illustrated theme option in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-blue" = "Zils";
+
+/* Accessibility label of the plain theme option, without an illustration, in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-plain" = "Vienkāršs";
 
 /* Title of the sheet for customizing the New Tab Page */
 "new-tab-page.customization.title" = "Pielāgo savu sākumlapu";
@@ -4699,6 +4831,9 @@
 /* Informational message explaining that new tabs can also be deleted individually */
 "scoped.fire.confirmation.new.tabs.info" = "Jaunizveidotās cilnes var arī dzēst atsevišķi.";
 
+/* Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings */
+"scoped.fire.confirmation.settings.button" = "Datu notīrīšanas iestatījumi";
+
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Dzēšot vietnes datus, tu vari tikt izrakstīts no kontiem.";
 
@@ -5049,6 +5184,12 @@
 
 /* Option to always default the omnibar toggle to Search */
 "settings.default.omnibar.mode.search" = "Meklēt";
+
+/* Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats */
+"settings.delete.all.includes.duckai.chats" = "“Dzēst visu” attiecas arī uz Duck.ai sarunām";
+
+/* Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on */
+"settings.delete.all.includes.duckai.chats.footer" = "Ja šis iestatījums ir ieslēgts, Fire Button komanda “Dzēst visu” izdzēš arī tavas Duck.ai sarunas, tostarp piespraustās.";
 
 /* Settings screen cell text for option to delete Duck.ai chats when using scoped fire */
 "settings.delete.duckai.chats" = "Dzēst Duck.ai tērzēšanas sarunas";
@@ -6045,6 +6186,30 @@
 
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
+
+/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
+"translation.banner.subtitle" = "%1$@ uz %2$@";
+
+/* Title of the banner offering to translate a web page that is in another language */
+"translation.banner.title" = "Iztulkot šo lapu?";
+
+/* Button in the translation banner that translates the current web page */
+"translation.banner.translate" = "Tulkot";
+
+/* Accessibility label of the button that closes the translation download sheet without downloading */
+"translation.download-sheet.close" = "Aizvērt";
+
+/* Button in the translation sheet that downloads the language pack and translates the current web page */
+"translation.download-sheet.download" = "Lejupielādēt un tulkot";
+
+/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
+"translation.download-sheet.message" = "Šī vienreizējā lejupielāde ļauj privāti tulkot %@ lapas tavā ierīcē.";
+
+/* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
+"translation.download-sheet.size" = "Lejupielādes lielums: %@";
+
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
+"translation.download-sheet.title" = "Vai lejupielādēt %@ valodas pakotni?";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

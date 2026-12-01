@@ -1178,6 +1178,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
         viewModel.save()
         XCTAssertEqual(controller.activePastedTexts.map(\.content), [String(repeating: "c", count: 4_500), String(repeating: "b", count: 4_000)])
+        XCTAssertEqual(controller.activePastedTexts.first?.id, first.id, "the chip keeps its place")
     }
 
     func testWhenPasteIsBelowThreshold_ThenItIsLeftForInlinePaste() {

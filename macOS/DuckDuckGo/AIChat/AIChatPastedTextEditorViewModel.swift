@@ -27,13 +27,13 @@ final class AIChatPastedTextEditorViewModel: ObservableObject {
 
     /// Characters in the prompt other than this paste, so the footer can say how far the whole prompt is over.
     private let otherCharacters: Int
-    private let limit: Int?
+    private let limit: () -> Int?
     private let onSave: (String) -> Void
 
     /// - Parameters:
     ///   - otherCharacters: the prompt's length without this paste.
-    ///   - limit: the prompt limit, or `nil` when none applies.
-    init(text: String, otherCharacters: Int, limit: Int?, onSave: @escaping (String) -> Void) {
+    ///   - limit: the prompt limit, read live because it can change while the dialog is open; `nil` when none applies.
+    init(text: String, otherCharacters: Int, limit: @escaping () -> Int?, onSave: @escaping (String) -> Void) {
         self.text = text
         self.otherCharacters = otherCharacters
         self.limit = limit
@@ -44,7 +44,7 @@ final class AIChatPastedTextEditorViewModel: ObservableObject {
 
     /// Characters the prompt would be over its limit with this text, or `nil` when it fits.
     var excess: Int? {
-        guard let limit, otherCharacters + length > limit else { return nil }
+        guard let limit = limit(), otherCharacters + length > limit else { return nil }
         return otherCharacters + length - limit
     }
 

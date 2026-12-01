@@ -107,6 +107,22 @@ struct AIChatFileAttachmentCardViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("An edited paste keeps its place in the row and its card shows the new text", .timeLimit(.minutes(1)))
+    func editedPasteKeepsItsPlace() {
+        let file = AIChatFileAttachment(data: Data(), fileName: "weekend-notes.pdf", mimeType: "application/pdf")
+        let first = AIChatPastedText(content: "Alpha line\n" + String(repeating: "a", count: 4_000))
+        let second = AIChatPastedText(content: "Beta line\n" + String(repeating: "b", count: 4_000))
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.setAttachments([.pastedText(first), .file(file), .pastedText(second)])
+
+        let edited = AIChatPastedText(id: first.id, content: "Gamma line")
+        carousel.setAttachments([.pastedText(edited), .file(file), .pastedText(second)])
+
+        #expect(carousel.attachments == [.pastedText(edited), .file(file), .pastedText(second)])
+        #expect(card(for: edited.id, in: carousel)?.accessibilityLabel() == "Edit pasted text, Gamma line")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A pasted-text card's count takes the new palette's red when the palette changes", .timeLimit(.minutes(1)))
     func characterCountFollowsThePalette() throws {
         let palette = DesignSystemPalette.current

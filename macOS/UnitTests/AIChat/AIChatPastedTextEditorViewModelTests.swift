@@ -26,7 +26,7 @@ struct AIChatPastedTextEditorViewModelTests {
 
     private func makeViewModel(text: String = "hello", otherCharacters: Int = 0, limit: Int? = 16_000,
                                onSave: @escaping (String) -> Void = { _ in }) -> AIChatPastedTextEditorViewModel {
-        AIChatPastedTextEditorViewModel(text: text, otherCharacters: otherCharacters, limit: limit, onSave: onSave)
+        AIChatPastedTextEditorViewModel(text: text, otherCharacters: otherCharacters, limit: { limit }, onSave: onSave)
     }
 
     private func grouped(_ number: Int) -> String {

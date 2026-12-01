@@ -184,6 +184,7 @@ final class AIChatAttachmentsCarouselView: NSView {
     func setAttachments(_ newAttachments: [AIChatPanelAttachment]) {
         guard newAttachments != attachments else { return }
         let previousIds = Set(attachments.map(\.attachmentId))
+        let previousById = Dictionary(attachments.map { ($0.attachmentId, $0) }, uniquingKeysWith: { _, latest in latest })
         attachments = newAttachments
 
         let newIds = Set(newAttachments.map(\.attachmentId))
@@ -200,6 +201,15 @@ final class AIChatAttachmentsCarouselView: NSView {
         for (index, entry) in newAttachments.enumerated() {
             let id = entry.attachmentId
             if let existing = viewsByAttachmentId[id] {
+                // An edited paste keeps its id; its card carries the text's length and label, so rebuild it.
+                if case .pastedText = entry, previousById[id] != entry {
+                    stackView.removeArrangedSubview(existing)
+                    existing.removeFromSuperview()
+                    let view = makeView(for: entry)
+                    viewsByAttachmentId[id] = view
+                    stackView.insertArrangedSubview(view, at: index)
+                    continue
+                }
                 if stackView.arrangedSubviews[safe: index] !== existing {
                     stackView.removeArrangedSubview(existing)
                     stackView.insertArrangedSubview(existing, at: index)

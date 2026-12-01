@@ -1266,22 +1266,19 @@ final class AIChatOmnibarController {
     }
 
     /// The editor's state for a staged paste, or `nil` when it is gone. The footer measures the whole prompt,
-    /// so it says how far over the limit the edited text would leave it.
+    /// so it says how far over the limit the edited text would leave it. Save writes to the draft the editor
+    /// opened on, even if another tab is selected meanwhile.
     func pastedTextEditorViewModel(id: UUID) -> AIChatPastedTextEditorViewModel? {
-        guard let pastedText = activePastedTexts.first(where: { $0.id == id }) else { return nil }
-        let promptLength = promptLength
+        guard let draftStore, let pastedText = draftStore.aiChatPastedTexts.first(where: { $0.id == id }) else { return nil }
         return AIChatPastedTextEditorViewModel(text: pastedText.content,
                                                otherCharacters: (promptLength?.count ?? 0) - pastedText.length,
-                                               limit: promptLength?.limit) { [weak self] content in
-            self?.replacePastedTextContent(id: id, with: content)
+                                               limit: { [weak self] in self?.promptLength?.limit }) { content in
+            Self.replacePastedTextContent(id: id, with: content, in: draftStore)
         }
     }
 
-    /// Swaps in a fresh id so the chip is rebuilt with the new length and label.
-    func replacePastedTextContent(id: UUID, with content: String) {
-        guard let draftStore, let index = draftStore.aiChatPastedTexts.firstIndex(where: { $0.id == id }) else { return }
-        var pastedTexts = draftStore.aiChatPastedTexts
-        pastedTexts[index] = AIChatPastedText(content: content)
+    private static func replacePastedTextContent(id: UUID, with content: String, in draftStore: DuckAIPromptDraftStoring) {
+        let pastedTexts = draftStore.aiChatPastedTexts.map { $0.id == id ? AIChatPastedText(id: id, content: content) : $0 }
         draftStore.setAIChatPastedTexts(pastedTexts)
     }
 

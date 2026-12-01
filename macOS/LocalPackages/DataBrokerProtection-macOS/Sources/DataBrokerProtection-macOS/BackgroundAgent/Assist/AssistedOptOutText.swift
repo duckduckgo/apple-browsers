@@ -24,7 +24,7 @@ enum AssistedOptOutText {
                                                  comment: "Status before an assisted removal begins.")
 
     static let agentInControl = NSLocalizedString("pir.assisted.status.agent", bundle: .module,
-                                                 value: "DuckDuckGo is in control",
+                                                 value: "DuckDuckGo is on it",
                                                  comment: "Status while DuckDuckGo fills in a removal form.")
 
     static let waitingForYou = NSLocalizedString("pir.assisted.status.user", bundle: .module,

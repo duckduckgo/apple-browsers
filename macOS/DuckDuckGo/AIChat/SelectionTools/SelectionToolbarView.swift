@@ -94,6 +94,10 @@ struct SelectionToolbarView: View {
             }
         })
         .fixedSize()
+        // The panel takes a new size a moment after SwiftUI lays the toolbar out, and until then the content would sit
+        // in the middle of the old size. When an action shrinks the toolbar to the chip, that moves the chip out from
+        // under the pointer that clicked and back, which AppKit reports as the pointer leaving and coming back.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.designSystemPalette, themeManager.designColorPalette)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(UserText.selectionToolbarLabel)

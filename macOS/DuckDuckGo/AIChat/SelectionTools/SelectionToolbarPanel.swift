@@ -145,8 +145,8 @@ struct SelectionToolbarHoverArea: NSViewRepresentable {
 
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
-            // Kept for the view's life: AppKit fits it to the visible rect, and reports the pointer leaving when the view
-            // shrinks away from it. A new area added under the pointer reports the pointer entering.
+            // Kept for the view's life: AppKit fits it to the visible rect and reports the pointer leaving when the view
+            // shrinks away from it. An area added under the pointer, as a replaced one would be, reports it entering.
             addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         }
 
@@ -162,9 +162,8 @@ struct SelectionToolbarHoverArea: NSViewRepresentable {
             pointerMoved(to: event.locationInWindow)
         }
 
-        /// When an action shrinks the toolbar to the chip around the pointer that clicked, AppKit reports the pointer
-        /// leaving and entering though it didn't move. Only a crossing of the view's edge counts, so the chip expands
-        /// when the pointer comes back to it.
+        /// Only a crossing of the view's edge counts. AppKit can report the pointer entering where it already was, which
+        /// would expand the chip under the pointer that just clicked an action.
         private func pointerMoved(to locationInWindow: NSPoint) {
             // Not visibleRect: AppKit can still have the larger size cached for it while the toolbar shrinks.
             let isInside = isMousePoint(convert(locationInWindow, from: nil), in: bounds)

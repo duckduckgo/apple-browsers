@@ -546,8 +546,8 @@ final class SelectionToolbarHoverAreaTests {
         view.onHover = { [unowned self] in reports.append($0) }
     }
 
-    // After an action the toolbar shrinks to the chip around the still pointer, and AppKit reports the pointer
-    // entering the area it rebuilt for the new size. That isn't the pointer coming back, so the chip stays the chip.
+    // After an action the toolbar shrinks to the chip around the still pointer. A report of the pointer entering
+    // there, as AppKit makes for a tracking area added under it, isn't the pointer coming back.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func reportsAnEntry_OnlyAfterThePointerLeft() {
@@ -563,7 +563,7 @@ final class SelectionToolbarHoverAreaTests {
         #expect(reports == [true, false, true])
     }
 
-    // AppKit also reports the pointer leaving and coming back when the panel resizes under it.
+    // A report of the pointer leaving from where it still is, and coming back.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func ignoresALeaveWhileThePointerIsStillOver() {

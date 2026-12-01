@@ -140,7 +140,7 @@ final class AIChatUsageWarningCardView: NSView {
     private var lastShownApproachingPercent: Int?
 
     /// Set while the over-limit error shows, so a palette switch can repaint its red.
-    private var shownPromptOverLimitExcess: Int?
+    private var shownError: String?
 
     private let ringView: AIChatUsageWarningRingView = {
         let view = AIChatUsageWarningRingView()
@@ -482,7 +482,7 @@ final class AIChatUsageWarningCardView: NSView {
     /// Both are required reading, so neither carries a close button.
     private func showDisclosure(_ disclosure: Disclosure, text: NSAttributedString) {
         shownDisclosure = disclosure
-        shownPromptOverLimitExcess = nil
+        shownError = nil
         titleLabel.isHidden = true
         disclosureTextView.isHidden = false
         disclosureTextView.textStorage?.setAttributedString(text)
@@ -528,7 +528,12 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// Stays up until the prompt fits again, so there is nothing to dismiss or act on.
     func updateForPromptOverLimit(excess: Int) {
-        showNotice(UserText.aiChatPromptOverLimitError(excess),
+        updateForError(UserText.aiChatPromptOverLimitError(excess))
+    }
+
+    /// Nothing to dismiss or act on: the host clears it once the cause is fixed or its time is up.
+    func updateForError(_ text: String) {
+        showNotice(text,
                    glyph: DesignSystemImages.Glyphs.Size16.alertRecolorable,
                    glyphTint: .destructivePrimary,
                    textColor: .destructivePrimary,
@@ -536,7 +541,7 @@ final class AIChatUsageWarningCardView: NSView {
         // Wraps rather than truncates: it is the only explanation of why Send is disabled.
         titleLabel.maximumNumberOfLines = 2
         titleLabel.lineBreakMode = .byWordWrapping
-        shownPromptOverLimitExcess = excess
+        shownError = text
     }
 
     /// A sentence with nothing to act on, in regular weight throughout.
@@ -692,7 +697,7 @@ final class AIChatUsageWarningCardView: NSView {
 
     private func showTitleLabel() {
         shownDisclosure = nil
-        shownPromptOverLimitExcess = nil
+        shownError = nil
         titleLabel.lineBreakMode = .byTruncatingTail
         applyStackedAttachmentPrivacy(false)
         disclosureTextView.isHidden = true
@@ -738,8 +743,8 @@ final class AIChatUsageWarningCardView: NSView {
                 .withAlphaComponent(Constants.tintAlpha)
             ringView.trackColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
         }
-        if let shownPromptOverLimitExcess {
-            updateForPromptOverLimit(excess: shownPromptOverLimitExcess)
+        if let shownError {
+            updateForError(shownError)
         }
         // Re-assert last, or an appearance change repaints a fill the style had hidden.
         apply(backgroundStyle)

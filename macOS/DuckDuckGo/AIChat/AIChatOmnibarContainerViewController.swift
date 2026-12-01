@@ -312,7 +312,26 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Sticky error from the most recent file pick that was rejected at pick-time (too large, too
     /// many pages, encrypted/unreadable, unsupported, or over the count limit). Shown in the
     /// attachments error label and cleared when the user next changes attachments or the model.
-    private var lastAttachmentError: String?
+    private var lastAttachmentError: String? {
+        didSet { scheduleAttachmentErrorExpiry() }
+    }
+
+    /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
+    var temporaryAttachmentErrorLifetime: TimeInterval = 6
+    private var attachmentErrorExpiryTask: Task<Void, Never>?
+    private var renderedAttachmentNotice: String?
+
+    private func scheduleAttachmentErrorExpiry() {
+        attachmentErrorExpiryTask?.cancel()
+        attachmentErrorExpiryTask = nil
+        guard omnibarController.isPasteTextEnabled, lastAttachmentError != nil else { return }
+        attachmentErrorExpiryTask = Task { [weak self, lifetime = temporaryAttachmentErrorLifetime] in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.lastAttachmentError = nil
+            self.updateAttachmentsLayout()
+        }
+    }
 
     private var customizeResponsesModal: CustomizeResponsesModalController?
 
@@ -448,7 +467,33 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Whether the attachments error label should be visible — either a sticky pick-time rejection
     /// or a live count-excess cue (one over the cap).
     private var shouldShowAttachmentError: Bool {
-        lastAttachmentError != nil || hasVisibleImageExcess || hasVisibleFileExcess || hasVisibleTabExcess
+        !omnibarController.isPasteTextEnabled && attachmentErrorText != nil
+    }
+
+    /// An over-cap count, which stays until fixed. File excess wins over image excess as the more
+    /// recently introduced, and tab excess falls last.
+    private var persistentAttachmentError: String? {
+        if hasVisibleFileExcess {
+            // API-driven so the copy names the real per-conversation cap (3 free / 5 paid).
+            return UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: omnibarController.maxFileAttachments)
+        }
+        if hasVisibleImageExcess {
+            return UserText.aiChatAttachmentImageTurnLimit(maxImagesPerTurn: omnibarController.maxImageAttachments)
+        }
+        if hasVisibleTabExcess {
+            return UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)
+        }
+        return nil
+    }
+
+    /// A sticky pick-time rejection names the precise reason the file just chosen wasn't added, so it wins.
+    private var attachmentErrorText: String? {
+        lastAttachmentError ?? persistentAttachmentError
+    }
+
+    /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
+    private var attachmentNotice: String? {
+        omnibarController.isPasteTextEnabled ? attachmentErrorText : nil
     }
 
     /// Extra height needed beyond text and suggestions for dynamic content like attachments.
@@ -609,7 +654,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func refreshPromptOverLimitIfChanged() {
-        guard omnibarController.promptOverLimitExcess != renderedPromptOverLimitExcess else { return }
+        guard omnibarController.promptOverLimitExcess != renderedPromptOverLimitExcess
+                || attachmentNotice != renderedAttachmentNotice else { return }
         applyUsageWarning(omnibarController.usageWarningViewModel?.warning)
     }
 
@@ -1383,10 +1429,27 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         let promptOverLimitExcess = omnibarController.promptOverLimitExcess
         renderedPromptOverLimitExcess = promptOverLimitExcess
+        renderedAttachmentNotice = attachmentNotice
         attachmentsCarouselView.isPastedTextOverLimit = promptOverLimitExcess != nil
         // Below out of usage, which disables Send for its own reason, and above everything else.
         if let promptOverLimitExcess, warning?.blocksInput != true {
             usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+
+        // Over a cap, it stays until fixed and replaces the disclosures like the prompt error. A rejection
+        // is gone in seconds, so it never covers a required one.
+        if warning?.blocksInput != true, omnibarController.isPasteTextEnabled, let persistentError = persistentAttachmentError {
+            usageWarningCardView.updateForError(persistentError)
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+        if warning?.blocksInput != true, !omnibarController.termsOfServiceDisclaimer.isRequired,
+           omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
+            usageWarningCardView.updateForError(rejection)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -2520,38 +2583,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // jointly through `updateAttachmentsCarouselLayout()` (single source of truth for the row).
         updateAttachmentsCarouselLayout()
 
-        // Gate the error label on model support — same `hasVisibleImageExcess` /
-        // `hasVisibleFileExcess` predicates that `attachmentRowReservation` already uses for
-        // the height reservation. Using the raw `hasExcess*` checks here would leave the label
-        // shown when the current model doesn't accept the kind of attachment in excess (cards
-        // get filtered out of the carousel but the excess persists in shared state from a
-        // prior model), and because no row height is reserved in that case the label would
-        // overlap the tools row below. Keeping the two decisions in sync prevents that.
-        let visibleImageExcess = hasVisibleImageExcess
-        let visibleFileExcess = hasVisibleFileExcess
-        let visibleTabExcess = hasVisibleTabExcess
-        // A sticky pick-time rejection (size / pages / unsupported / count) takes priority — it
-        // names the precise reason the file the user just chose wasn't added. Otherwise fall back
-        // to the live count-excess copy; file excess wins over image excess as it's the more
-        // recently introduced and likely thing the user has just done, and tab excess falls last.
+        // `shouldShowAttachmentError` and the excess predicates it reads share the model-support gating
+        // that `attachmentRowReservation` uses, so the label never shows where no row height is reserved.
         attachmentsErrorLabel.isHidden = !shouldShowAttachmentError
-        if let lastAttachmentError {
-            attachmentsErrorLabel.stringValue = lastAttachmentError
-        } else if visibleFileExcess {
-            // API-driven so the copy names the real per-conversation cap (3 free / 5 paid) rather
-            // than a hardcoded "3 files".
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentFileCountLimit(
-                maxFilesPerConversation: omnibarController.maxFileAttachments
-            )
-        } else if visibleImageExcess {
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentImageTurnLimit(
-                maxImagesPerTurn: omnibarController.maxImageAttachments
-            )
-        } else if visibleTabExcess {
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentTabCountLimit(
-                maxTabs: AIChatOmnibarController.maxTabAttachments
-            )
+        if let attachmentErrorText {
+            attachmentsErrorLabel.stringValue = attachmentErrorText
         }
+        refreshPromptOverLimitIfChanged()
 
         // Disable the upload button only when *no* attach path can accept one more attachment.
         // The button stays enabled if image room remains, file room remains, OR the tab picker

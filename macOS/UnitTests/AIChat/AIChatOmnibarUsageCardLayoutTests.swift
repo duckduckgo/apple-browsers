@@ -123,6 +123,89 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(shownCount, shownBeforeTeardown)
     }
 
+    // MARK: - Attachment errors
+
+    func testWhenPasteTextIsOnThenARejectionShowsInTheNoticeAreaNotTheLabelAndClearsAfterItsLifetime() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 0.05
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), ["Too big"])
+        XCTAssertFalse(card.isHidden)
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+
+        let expired = expectation(description: "lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { expired.fulfill() }
+        wait(for: [expired], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenPasteTextIsOnThenARejectionNeverReplacesTheTermsOfService() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPasteTextIsOnThenAnOverCapCountReplacesTheTermsOfServiceUntilFixed() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let tabs = (0...AIChatOmnibarController.maxTabAttachments).map { _ in AIChatTabAttachment(id: UUID().uuidString, title: "Tab", url: URL(string: "https://example.com")!, favicon: nil) }
+        container.omnibarController.persistTabAttachmentsToActiveTab(tabs)
+        drainMainQueue()
+
+        XCTAssertFalse(card.isShowingTermsOfService)
+        XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
+        XCTAssertTrue(attachmentsErrorLabel(in: container.view)?.isHidden ?? true)
+
+        container.omnibarController.persistTabAttachmentsToActiveTab(Array(tabs.dropLast()))
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {
+        let container = loadContainer(requiresTermsOfService: false)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onAttachmentValidationFailed?("Too big")
+        drainMainQueue()
+
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.stringValue, "Too big")
+        XCTAssertTrue(card.isHidden)
+    }
+
+    private func pasteTextFlagger() -> MockFeatureFlagger {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatTabAttachmentLimit.rawValue] = true
+        return featureFlagger
+    }
+
+    private func visibleTexts(in card: AIChatUsageWarningCardView) -> [String] {
+        card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+    }
+
+    /// The label above the chips: the only text field outside the card showing the message.
+    private func attachmentsErrorLabel(in view: NSView) -> NSTextField? {
+        var found: NSTextField?
+        func walk(_ v: NSView) {
+            if v is AIChatUsageWarningCardView { return }
+            if let field = v as? NSTextField, field.textColor == .systemRed { found = field }
+            v.subviews.forEach(walk)
+        }
+        walk(view)
+        return found
+    }
+
     // MARK: - Assembly
 
     private func loadContainer(requiresTermsOfService: Bool,

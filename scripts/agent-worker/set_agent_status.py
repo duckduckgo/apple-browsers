@@ -9,7 +9,8 @@ When the run ends:
 Env: ASANA_APP_CLIENT_ID, ASANA_APP_CLIENT_SECRET, ASANA_APP_REFRESH_TOKEN, TASK_GID, RUN_URL,
 EVIDENCE_URL, DECISION_LOG_URL (auto's, when it kept one), STATUS_FIELD (Agent Status field gid), STATUS_OPTIONS
 (JSON map of status to option gid), and at the end AGENT (job result), CANCELLED, BUILD_OK, FAILURE, PR_URLS (the
-agent's own PRs, bottom of the stack first), and AUDIT_FLAGS and TOOL_ISSUES (counts)
+agent's own PRs, bottom of the stack first), AUDIT_FLAGS and TOOL_ISSUES (counts), and BG_STOPPED (true when the
+worker stopped a subagent the agent was still waiting for)
 """
 
 import html
@@ -50,6 +51,8 @@ def how(e):
 
 AGAIN = ("<li>Set Agent Status back to <strong>Ready</strong> to try again with a new plan, "
          "or mark the task complete to drop it.</li>")
+BG_STOPPED = ("The worker stopped the agent while it was waiting on a subagent, after 45 minutes with no turn from "
+              "the agent")
 ATTENTION = "<body>⚠️ "
 REVIEW = "<body>🙋 "
 
@@ -111,6 +114,8 @@ def outcome(e):
                       "so check the PR checks closely.</li>")
         if e.get("CANCELLED") == "true":
             steps += f"<li>The {run} was cancelled or timed out, so the agent may not have finished babysitting the PR.</li>"
+        if e.get("BG_STOPPED") == "true":
+            steps += f"<li>{BG_STOPPED}, so it may not have finished babysitting the PR.</li>"
         if how(e):
             steps += f"<li>To see how the agent worked, open {how(e)}.</li>"
         return "pr_open", (f"{REVIEW}<strong>The agent opened a PR ready for review:</strong> {a(opened[0], opened[0])}\n"
@@ -118,6 +123,13 @@ def outcome(e):
     if e.get("CANCELLED") == "true":
         return "needs_attention", (f"{ATTENTION}<strong>The worker run was cancelled.</strong>\n"
                                    f"<ol>{warnings(e)}<li>Open the {run} to see who cancelled it or why it timed out.</li>" + AGAIN + "</ol></body>")
+    # Ahead of failure(), since the agent's last build or test result is just where it was when it was stopped
+    if e.get("BG_STOPPED") == "true":
+        _, summary = evidence(e)
+        more = f" You can also open {how(e)}." if how(e) else ""
+        return "needs_attention", (f"{ATTENTION}<strong>{BG_STOPPED}, before it opened a PR.</strong>\n"
+                                   f"<ol>{warnings(e)}<li>Open the agent's {summary} and the {run} to see what it was "
+                                   f"waiting for.{more}</li>" + AGAIN + "</ol></body>")
     failed = failure(e)
     if failed:
         what, page = failed

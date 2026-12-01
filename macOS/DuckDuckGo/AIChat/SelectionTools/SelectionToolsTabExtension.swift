@@ -92,9 +92,9 @@ final class SelectionToolsTabExtension {
 
 extension SelectionToolsTabExtension: NavigationResponder {
 
-    /// The selection belonged to the page that's being left. A same-document navigation keeps the page and its report.
-    func willStart(_ navigation: Navigation) {
-        guard !navigation.navigationAction.navigationType.isSameDocumentNavigation else { return }
+    /// A new document replaced the page that reported the selection. Same-document navigations don't commit, and a
+    /// navigation that never commits (a download, a 204, a stop) leaves the page and its selection in place.
+    func didCommit(_ navigation: Navigation) {
         clearSelection()
     }
 }

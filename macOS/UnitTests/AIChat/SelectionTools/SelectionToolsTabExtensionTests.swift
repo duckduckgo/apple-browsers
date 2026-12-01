@@ -18,6 +18,7 @@
 
 import AIChat
 import Combine
+import DDGNavigation
 import FeatureFlags_macOS
 import Foundation
 import PrivacyConfig
@@ -71,6 +72,10 @@ final class SelectionToolsTabExtensionTests {
     /// Lets main-queue deliveries queued so far run.
     private func drainMainQueue() async {
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
+    private static func navigation(committed: Bool) -> Navigation {
+        Navigation(identity: .init(nil), responders: .init(), state: .started, isCurrent: true, isCommitted: committed)
     }
 
     @available(macOS 13, *)
@@ -128,5 +133,34 @@ final class SelectionToolsTabExtensionTests {
         await drainMainQueue()
 
         #expect(tabExtension.selection == nil)
+    }
+
+    // The selection belonged to the document the navigation replaced, even when the new page took long to arrive.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func clearsTheSelection_WhenANewDocumentCommits() async throws {
+        try await selectText()
+        let navigation = Self.navigation(committed: true)
+
+        tabExtension.willStart(navigation)
+        #expect(tabExtension.selection?.text == "Some text")
+
+        tabExtension.didCommit(navigation)
+        #expect(tabExtension.selection == nil)
+        #expect(events.last == .cleared)
+    }
+
+    // A download, a 204 or a stopped load leaves the page, and the selection on it, where they were.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheSelection_WhenANavigationNeverCommits() async throws {
+        try await selectText()
+        let navigation = Self.navigation(committed: false)
+
+        tabExtension.willStart(navigation)
+        tabExtension.navigation(navigation, didFailWith: WKError(.webContentProcessTerminated))
+
+        #expect(tabExtension.selection?.text == "Some text")
+        #expect(events.last != .cleared)
     }
 }

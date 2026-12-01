@@ -42,7 +42,7 @@ extension SwitchToTabBrowserTool {
         self.init { targetTabID, context in
             guard let scope = scopeProvider(context), scope.accepts(context) else { return .failure(.unavailable) }
             guard let tab = scope.source.tabsProvider().first(where: { $0.mode == .normal && $0.uid == targetTabID }),
-                  tab.link?.url.isDuckAIURL != true else {
+                  tab.link?.url.isDuckAIURL != true, tab.link?.url.isFileURL != true else {
                 return .failure(.notFound)
             }
             guard scope.contains(tab), scope.selectTab(tab) else { return .failure(.unavailable) }

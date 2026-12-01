@@ -73,6 +73,19 @@ class TabTests: XCTestCase {
         XCTAssertEqual(tab.linkPreviewDomains, ["preview.example", "later.example"])
     }
 
+    func testExternalPDFStaysInTheOpenTabButIsNotRestored() throws {
+        let url = URL(fileURLWithPath: "/Documents/External.PDF")
+        let tab = Tab(link: Link(title: "External", url: url))
+        tab.externalPDF = try XCTUnwrap(ExternalPDF(url: url))
+
+        let data = try NSKeyedArchiver.archivedData(withRootObject: tab.archivalSnapshot(), requiringSecureCoding: false)
+        let restoredTab = try XCTUnwrap(NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data) as? Tab)
+
+        XCTAssertEqual(tab.link?.url, url)
+        XCTAssertTrue(restoredTab.isHomeTab)
+        XCTAssertNil(restoredTab.externalPDF)
+    }
+
     func testTabsArchivedWithoutLinkPreviewDomainsRestoreWithEmptySet() throws {
         let tab = try XCTUnwrap(Tab(coder: CoderStub(properties: ["link": link()])))
 

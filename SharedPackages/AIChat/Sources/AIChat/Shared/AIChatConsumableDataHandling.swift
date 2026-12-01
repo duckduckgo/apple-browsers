@@ -553,7 +553,11 @@ public struct AIChatTabMetadata: Codable {
     /// - The DDG homepage (SERP URLs with a `q=` parameter remain attachable).
     /// - `about:blank` (transient state, no content).
     /// - Duck.ai itself (avoids meta-attaching one chat to another).
+    /// - Local files on iOS.
     public static func shouldExcludeFromTabPicker(_ url: URL) -> Bool {
+#if os(iOS)
+        if url.isFileURL { return true }
+#endif
         return url.isDuckDuckGoHomepage
             || url.absoluteString == "about:blank"
             || url.isDuckAIURL

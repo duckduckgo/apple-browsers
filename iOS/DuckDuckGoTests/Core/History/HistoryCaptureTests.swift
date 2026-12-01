@@ -43,6 +43,19 @@ final class HistoryCaptureTests: XCTestCase {
     }
 
     @MainActor
+    func test_whenLocalPDFIsOpened_ThenItIsExcludedFromHistory() {
+        let fileURL = URL(fileURLWithPath: "/Documents/External.pdf")
+        sut.webViewDidCommit(url: fileURL)
+        sut.titleDidChange("External", forURL: fileURL)
+
+        XCTAssertTrue(mockHistoryManager.addVisitCalls.isEmpty)
+        XCTAssertTrue(mockHistoryManager.updateTitleIfNeededCalls.isEmpty)
+
+        sut.webViewDidCommit(url: URL.example)
+        XCTAssertEqual(mockHistoryManager.addVisitCalls.map(\.url), [URL.example])
+    }
+
+    @MainActor
     func test_whenTitleIsUpdatedForMatchingURL_ThenTitleIsSaved() async {
         sut.webViewDidCommit(url: URL.example)
         sut.titleDidChange("test", forURL: URL.example)

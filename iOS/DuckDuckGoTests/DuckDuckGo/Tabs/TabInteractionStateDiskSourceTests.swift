@@ -53,6 +53,15 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
         XCTAssertEqual(mockFileManager.lastDomainMaskParameter, .userDomainMask)
     }
 
+    func testInteractionStateWithExternalPDFIsNotWrittenToDisk() throws {
+        let tab = Tab.mock()
+        tab.externalPDF = try XCTUnwrap(ExternalPDF(url: URL(fileURLWithPath: "/Documents/External.pdf")))
+
+        sut.saveState(Data.random(), for: tab)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: testPathForTab(tab)))
+    }
+
     func testPopLastStateReadsFromCacheLocation() {
         let state = Data.random()
         let tab = Tab.mock()

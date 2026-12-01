@@ -33,6 +33,23 @@ protocol TabObserver: AnyObject {
     
 }
 
+final class ExternalPDF {
+    let url: URL
+    private let hasSecurityScope: Bool
+
+    init?(url: URL) {
+        guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return nil }
+        self.url = url
+        hasSecurityScope = url.startAccessingSecurityScopedResource()
+    }
+
+    deinit {
+        if hasSecurityScope {
+            url.stopAccessingSecurityScopedResource()
+        }
+    }
+}
+
 public class Tab: NSObject, NSCoding {
 
     struct WeaklyHeldTabObserver {
@@ -87,6 +104,7 @@ public class Tab: NSObject, NSCoding {
     /// Remembers input focus across tab switches for this page; deliberately not persisted.
     var wasInputFocusedBeforeTabSwitch = false
     var delegateSessionFindInPageQuery = ""
+    var externalPDF: ExternalPDF?
 
     var link: Link? {
         didSet {
@@ -269,7 +287,7 @@ public class Tab: NSObject, NSCoding {
 
         coder.encode(uid, forKey: NSCodingKeys.uid)
         coder.encode(Array(linkPreviewDomains), forKey: NSCodingKeys.linkPreviewDomains)
-        coder.encode(link, forKey: NSCodingKeys.link)
+        coder.encode(restorableLink, forKey: NSCodingKeys.link)
         coder.encode(viewed, forKey: NSCodingKeys.viewed)
         coder.encode(isDesktop, forKey: NSCodingKeys.desktop)
         coder.encode(lastViewedDate, forKey: NSCodingKeys.lastViewedDate)
@@ -285,10 +303,16 @@ public class Tab: NSObject, NSCoding {
         // Note: type is not encoded as it's now a computed property based on the link URL
     }
 
+    private var restorableLink: Link? {
+        // File access lasts for this session.
+        guard let link, externalPDF == nil || !link.url.isFileURL else { return nil }
+        return link
+    }
+
     /// Returns a frozen deep copy containing only the fields that are persisted via NSCoding.
     func archivalSnapshot() -> Tab {
         let snapshot = Tab(uid: uid,
-                           link: link?.copy() as? Link,
+                           link: restorableLink?.copy() as? Link,
                            viewed: viewed,
                            desktop: isDesktop,
                            lastViewedDate: lastViewedDate,

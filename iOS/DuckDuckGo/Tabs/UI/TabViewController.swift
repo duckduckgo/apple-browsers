@@ -2136,9 +2136,13 @@ class TabViewController: UIViewController {
         webView.stopLoading()
         dismissJSAlertIfNeeded()
         pendingNativeLoadURL = urlRequest.url
-        webView.load(urlRequest)
+        if let pdfURL = tabModel.externalPDF?.url, pdfURL == urlRequest.url {
+            webView.loadFileRequest(.userInitiated(pdfURL), allowingReadAccessTo: pdfURL)
+        } else {
+            webView.load(urlRequest)
+        }
     }
-    
+
     // swiftlint:disable block_based_kvo
     open override func observeValue(forKeyPath keyPath: String?,
                                     of object: Any?,

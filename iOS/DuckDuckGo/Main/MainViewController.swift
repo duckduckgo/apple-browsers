@@ -3273,7 +3273,8 @@ class MainViewController: UIViewController {
     /// A link another app asked the browser to open.
     func loadExternalLinkInNewTab(_ url: URL) {
         guard url.isDuckAIURL else {
-            loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp)
+            loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp,
+                            externalPDF: ExternalPDF(url: url))
             return
         }
         // Mirrors the reuse order in `loadUrlInNewTab`: a tab already on the URL is only selected, nothing loads.
@@ -3295,6 +3296,7 @@ class MainViewController: UIViewController {
     ///   - fromExternalLink: A flag indicating if the URL is from an external link. Defaults to `false`.
     ///   - voiceMode: When true, marks the new tab as opened from voice search.
     ///   - entrance: How a new tab comes into view; it grows in unless the caller names why not.
+    ///   - externalPDF: Access to a PDF handed off by another app.
     ///   - completion: Optional closure run once the new/selected tab is in place. When `clearInProgress`
     ///     is true at call time, this fires only after the data clear completes (via `postClear`).
     ///     Timing relative to UI refresh differs by exit path: the URL-reuse branch fires this before
@@ -3306,9 +3308,11 @@ class MainViewController: UIViewController {
                          fromExternalLink: Bool = false,
                          voiceMode: Bool = false,
                          entrance: NewTabEntrance = .grows,
+                         externalPDF: ExternalPDF? = nil,
                          completion: ((Tab) -> Void)? = nil) {
         let request = NewTabURLRequest(url: url, reuseExisting: reuseExisting, inheritedAttribution: inheritedAttribution,
-                                       fromExternalLink: fromExternalLink, voiceMode: voiceMode, completion: completion)
+                                       fromExternalLink: fromExternalLink, voiceMode: voiceMode, externalPDF: externalPDF,
+                                       completion: completion)
         guard !clearInProgress else {
             // Lands once the data clear ends, without growing in over the cleared page.
             deferUntilDataClearEnds { [weak self] in self?.showTab(for: request) { $0() } }
@@ -3341,8 +3345,17 @@ class MainViewController: UIViewController {
         if case .tabWithId(let id) = request.reuseExisting, let existing = tabManager.first(withId: id) {
             selectTab(existing)
             finishShowingTab(existing, completion: request.completion)
-        } else if request.reuseExisting != .none, let existing = tabManager.first(withUrl: request.url) {
+        } else if request.reuseExisting != .none, let existing = tabManager.first(withUrl: request.url),
+                  request.externalPDF == nil || existing.externalPDF?.url == request.url {
+            let existingController = tabManager.controller(for: existing)
+            let shouldRetryPDF = request.externalPDF != nil && existingController?.isError == true
+            if let externalPDF = request.externalPDF, existingController == nil || shouldRetryPDF {
+                existing.externalPDF = externalPDF
+            }
             selectTab(existing)
+            if shouldRetryPDF {
+                loadUrl(request.url, fromExternalLink: request.fromExternalLink)
+            }
             request.completion?(existing)
         } else {
             present { [weak self] in self?.buildTab(for: request) }
@@ -3352,7 +3365,7 @@ class MainViewController: UIViewController {
     private func buildTab(for request: NewTabURLRequest) {
         let tab = reusedNewTabPage(for: request)
             ?? addTab(url: request.url, inheritedAttribution: request.inheritedAttribution,
-                      fromExternalLink: request.fromExternalLink, voiceMode: request.voiceMode)
+                      fromExternalLink: request.fromExternalLink, voiceMode: request.voiceMode, externalPDF: request.externalPDF)
         finishShowingTab(tab, completion: request.completion)
     }
 
@@ -3361,6 +3374,9 @@ class MainViewController: UIViewController {
         guard request.reuseExisting != .none, let existing = tabManager.firstHomeTab() else { return nil }
         if autoClearInProgress {
             autoClearShouldRefreshUIAfterClear = false
+        }
+        if let externalPDF = request.externalPDF {
+            existing.externalPDF = externalPDF
         }
         tabManager.select(existing, dismissCurrent: false)
         loadUrl(request.url, fromExternalLink: request.fromExternalLink)
@@ -3592,13 +3608,17 @@ class MainViewController: UIViewController {
     }
 
     @discardableResult
-    private func addTab(url: URL?, inheritedAttribution: AdClickAttributionLogic.State?, fromExternalLink: Bool = false, voiceMode: Bool = false) -> Tab {
+    private func addTab(url: URL?,
+                        inheritedAttribution: AdClickAttributionLogic.State?,
+                        fromExternalLink: Bool = false,
+                        voiceMode: Bool = false,
+                        externalPDF: ExternalPDF? = nil) -> Tab {
         captureForSwipeBack(tabManager.currentTabsModel.currentTab)
         let chatListRequest = url.map(nativeChatListRequest(for:))
         if chatListRequest?.requestsChatList == true {
             openIPadChatListSidebarOnNextInstall()
         }
-        let tab = tabManager.add(url: chatListRequest?.url ?? url, inheritedAttribution: inheritedAttribution)
+        let tab = tabManager.add(url: chatListRequest?.url ?? url, inheritedAttribution: inheritedAttribution, externalPDF: externalPDF)
         tab.inferredOpenerContext = .external
         tab.isVoiceModeRequested = voiceMode
         tab.isDuckAIDeepLinkSurfaceRequested = url?.isDuckAIChatProtectionOpen == true
@@ -10895,5 +10915,6 @@ private struct NewTabURLRequest {
     let inheritedAttribution: AdClickAttributionLogic.State?
     let fromExternalLink: Bool
     let voiceMode: Bool
+    let externalPDF: ExternalPDF?
     let completion: ((Tab) -> Void)?
 }

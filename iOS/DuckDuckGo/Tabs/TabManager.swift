@@ -745,8 +745,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     func duplicate(_ source: TabViewController) -> TabViewController {
         let model = source.tabModel.fireTab ? fireModeTabsModel : normalTabsModel
         let tab = Tab(link: source.tabModel.link, desktop: source.tabModel.isDesktop, fireTab: source.tabModel.fireTab)
+        tab.externalPDF = source.tabModel.externalPDF
         let controller = buildController(forTab: tab, url: source.url, inheritedAttribution: nil,
-                                         interactionState: source.webView.interactionState as? Data)
+                                         interactionState: tab.externalPDF == nil ? source.webView.interactionState as? Data : nil)
         current()?.dismiss()
         model.insert(tab: tab, placement: .afterCurrentTab, selectNewTab: false)
         tab.viewed = true
@@ -805,6 +806,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
              inBackground: Bool = false,
              inheritedAttribution: AdClickAttributionLogic.State?,
              in tabsModel: TabsModelManaging? = nil,
+             externalPDF: ExternalPDF? = nil,
              prepareBeforeCaching: ((TabViewController) -> Void)? = nil) -> TabViewController {
 
         let model = tabsModel ?? currentTabsModel
@@ -814,6 +816,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
         let link = url == nil ? nil : Link(title: nil, url: url!)
         let tab = Tab(link: link, fireTab: model.shouldCreateFireTabs)
+        tab.externalPDF = externalPDF
         let controller = buildController(forTab: tab, url: url, inheritedAttribution: inheritedAttribution, interactionState: nil)
         model.insert(tab: tab, placement: .afterCurrentTab, selectNewTab: !inBackground)
         if !inBackground {

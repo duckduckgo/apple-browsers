@@ -207,7 +207,11 @@ final class LaunchActionHandler: LaunchActionHandling {
     }
 
     private func openURL(_ url: URL) {
-        Logger.sync.debug("App launched with url \(url.shortDescription)")
+        if url.isFileURL {
+            Logger.sync.debug("App launched with a file")
+        } else {
+            Logger.sync.debug("App launched with url \(url.shortDescription)")
+        }
         fireAppLaunchedWithExternalLinkPixel(url: url)
         guard urlHandler.shouldProcessDeepLink(url) else { return }
         NotificationCenter.default.post(name: AutofillLoginListAuthenticator.Notifications.invalidateContext, object: nil)

@@ -70,6 +70,8 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
     }
 
     func saveState(_ state: Any?, for tab: Tab) {
+        guard tab.externalPDF == nil else { return }
+
         guard let state,
               let stateData = state as? Data
         else { return }

@@ -19,6 +19,7 @@
 import AIChat
 import AppKit
 import Combine
+import Common
 import DDGNavigation
 @_spi(Testing) import PixelKit
 import XCTest
@@ -252,6 +253,48 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         pixelFiring.actualFireCalls.filter { $0.pixel.name == name }.map(\.pixel.parameters)
     }
 
+    // MARK: - Selection tools
+
+    /// The toolbar's request reaches the action that owns it, with what the user picked.
+    func testSelectionSkillExecutorRoutesEachRequest() throws {
+        config.shouldDisplayAnyAIChatFeature = true
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(),
+                                              tld: TLD())
+        let page = URL(string: "https://example.com/article")
+
+        executor.perform(.translate(targetLanguage: "fr", sourceLanguage: "es"), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.summarize, text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.ask, text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 3)
+        guard case .translation(let translation) = coordinator.revealedPrompts[0].tool else { return XCTFail("Expected a translation") }
+        XCTAssertEqual(translation.targetLanguage, "fr")
+        XCTAssertEqual(translation.sourceLanguage, "es")
+        XCTAssertEqual(translation.sourceTLD, ".com")
+        guard case .summary(let summary) = coordinator.revealedPrompts[1].tool else { return XCTFail("Expected a summary") }
+        XCTAssertEqual(summary.text, "selected")
+        guard case .query(let query) = coordinator.revealedPrompts[2].tool else { return XCTFail("Expected a query") }
+        XCTAssertEqual(query.prompt, "Explain the selected text.")
+        XCTAssertTrue(query.autoSubmit)
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.content), ["selected"])
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.url), ["https://example.com/article"])
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 1)
+        XCTAssertEqual(pageContext.suppressCallCount, 3)
+    }
+
+    func testSelectionSkillRunnerDoesNothingWithDuckAIOff() {
+        config.shouldDisplayAnyAIChatFeature = false
+
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertEqual(pageContext.suppressCallCount, 0)
+    }
+
     // MARK: - Factories
 
     private func makeSummarizer() -> AIChatSummarizer {
@@ -275,6 +318,13 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
                              return pageContent
                          },
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
+    }
+
+    private func makeSkillRunner() -> AIChatSelectionSkillRunner {
+        AIChatSelectionSkillRunner(aiChatMenuConfig: config,
+                                   aiChatCoordinator: coordinator,
+                                   currentPageContextProvider: { [pageContext] in pageContext },
+                                   aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
     private func makeAttacher() -> AIChatSelectionContextAttacher {

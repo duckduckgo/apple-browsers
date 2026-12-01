@@ -37,10 +37,11 @@ struct SelectionToolsConfigPatchTests {
         let features = try #require(root["features"] as? [String: Any])
         let originalFeatures = try #require(original["features"] as? [String: Any])
         let entry = try #require(features["selectionTools"] as? [String: Any])
+        let exceptions = entry["exceptions"] as? [[String: Any]] ?? []
+        let exceptedDomains = Set(exceptions.compactMap { ($0["domain"] as? String)?.lowercased() })
         #expect(Set(features.keys) == Set(originalFeatures.keys).union(["selectionTools"]))
         #expect(entry["state"] as? String == "disabled")
         #expect((entry["settings"] as? [String: Any])?["showToolbar"] as? Bool == false)
-        #expect(Set((entry["exceptions"] as? [[String: Any]] ?? []).compactMap { ($0["domain"] as? String)?.lowercased() })
-            .isSuperset(of: ["duckduckgo.com", "duck.ai"]))
+        #expect(exceptedDomains.isSuperset(of: ["duckduckgo.com", "duck.ai"]))
     }
 }

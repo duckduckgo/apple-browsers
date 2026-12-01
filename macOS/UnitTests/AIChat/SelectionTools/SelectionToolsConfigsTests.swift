@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import Combine
 import FeatureFlags_macOS
 import Foundation

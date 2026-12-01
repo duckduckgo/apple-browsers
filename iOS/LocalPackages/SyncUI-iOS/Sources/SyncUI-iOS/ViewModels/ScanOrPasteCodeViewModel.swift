@@ -48,6 +48,7 @@ public protocol ScanOrPasteCodeViewModelDelegate: AnyObject {
 
     func codeEntryScreenShown()
     func barcodeScreenShown()
+    func syncCodeSheetDismissed()
     func scanQRCodeScreenShown()
     func codeCopied(_ code: String, source: CodeCollectionSource)
 }
@@ -183,6 +184,10 @@ public class ScanOrPasteCodeViewModel: ObservableObject {
 
     func cancel() {
         delegate?.codeCollectionCancelled(source: source)
+    }
+
+    func syncCodeSheetDismissed() {
+        delegate?.syncCodeSheetDismissed()
     }
 
     func showShareCodeSheet() {

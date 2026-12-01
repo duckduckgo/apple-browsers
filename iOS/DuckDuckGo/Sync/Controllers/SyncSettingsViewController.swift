@@ -44,6 +44,16 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         static let aiChatPromotion = "promotion_ai_chat"
         static let bookmarksAnotherDevicePromotion = "promotion_bookmarks_multi_device"
         static let passwordsAnotherDevicePromotion = "promotion_passwords_multi_device"
+        static let passwordsImportPromotion = "promotion_passwords_import"
+        static let settingsPage = "settings_page"
+        static let remoteMessage = "remote_message"
+        static let aiChat = "ai_chat"
+        static let aiChatHistory = "ai_chat_history"
+
+        static let sourcesWithoutClassicPixelValue: Set<String> = [
+            passwordsImportPromotion, settingsPage, remoteMessage, aiChat, aiChatHistory
+        ]
+        static let syncRecoveryPromptContextName = "sync_recovery_prompt"
     }
 
     enum AutoRestorePromptSource: String {
@@ -53,7 +63,10 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     }
 
     lazy var authenticator = Authenticator()
-    lazy var connectionController: SyncConnectionControlling = syncService.createConnectionController(deviceName: deviceName, deviceType: deviceType, delegate: self)
+    lazy var connectionController: SyncConnectionControlling = syncService.createConnectionController(deviceName: deviceName,
+                                                                                                     deviceType: deviceType,
+                                                                                                     delegate: self,
+                                                                                                     attemptTracker: syncSetupAttemptTracker)
 
     let syncService: DDGSyncing
     let syncBookmarksAdapter: SyncBookmarksAdapter
@@ -72,9 +85,16 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     let pixelFiring: (any PixelKitFiring)?
     let cameraAuthorization: SyncCameraAuthorizing
     let syncPromoStorage: any KeyedStoring<SyncPromoStorageKeys>
+    let syncSetupAttemptTracker: SyncSetupAttemptTracker
 
     var isSyncEnabled: Bool {
         syncService.account != nil
+    }
+
+    var syncSetupDeviceAuthFailure: SyncSetupWideEventData.Outcome?
+
+    var canShowDeviceAuthPrompt: Bool {
+        userAuthenticator.canAuthenticate()
     }
 
     var shouldUsePreservedAccountForConnectionFlow: Bool {
@@ -102,6 +122,20 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     let viewModel: SyncSettingsViewModel
 
     var source: String?
+
+    var classicPixelSource: String? {
+        guard let source, !SourceConstants.sourcesWithoutClassicPixelValue.contains(source) else { return nil }
+        return source
+    }
+
+    var syncSetupContextName: String? {
+        switch source {
+        case SourceConstants.startSyncFlow, SourceConstants.startBackupFlow:
+            return SourceConstants.syncRecoveryPromptContextName
+        default:
+            return source
+        }
+    }
     var scanSetupSource: SyncSetupSource?
     var scanScreenCameraPermission: SyncCameraPermissionPixelValue?
     var pairingInfo: PairingInfo?
@@ -116,7 +150,11 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
     var onConfirmAndDeleteAllData: (() -> Void)?
 
-    let syncUIVersion = "v2"
+    let syncSetupUIVersion: SyncSetupWideEventData.UIVersion = .v2
+
+    var syncUIVersion: String {
+        syncSetupUIVersion.rawValue
+    }
 
     var uiVersionParameters: [String: String] {
         [PixelParameters.uiVersion: syncUIVersion]
@@ -124,7 +162,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
     private var sourcePixelParameters: [String: String] {
         var parameters = uiVersionParameters
-        parameters[PixelParameters.source] = source
+        parameters[PixelParameters.source] = classicPixelSource
         return parameters
     }
 
@@ -142,7 +180,8 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         syncAutoRestoreHandler: SyncAutoRestoreHandling,
         pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
         cameraAuthorization: SyncCameraAuthorizing = SyncCameraAuthorization(),
-        syncPromoStorage: any KeyedStoring<SyncPromoStorageKeys> = UserDefaults.app.keyedStoring()
+        syncPromoStorage: any KeyedStoring<SyncPromoStorageKeys> = UserDefaults.app.keyedStoring(),
+        syncSetupAttemptTracker: SyncSetupAttemptTracker
     ) {
         self.syncService = syncService
         self.syncBookmarksAdapter = syncBookmarksAdapter
@@ -156,6 +195,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         self.pixelFiring = pixelFiring
         self.cameraAuthorization = cameraAuthorization
         self.syncPromoStorage = syncPromoStorage
+        self.syncSetupAttemptTracker = syncSetupAttemptTracker
 
         let viewModel = SyncSettingsViewModel(
             isOnDevEnvironment: { syncService.serverEnvironment == .development },
@@ -499,6 +539,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
     private func authenticateUserForDeepLink() async throws {
         let isPromptNeeded = isUserAuthenticationPromptNeeded
+        if isPromptNeeded {
+            syncSetupDeviceAuthWillAppear()
+        }
         do {
             try await authenticateUser()
             if isPromptNeeded {
@@ -634,8 +677,13 @@ extension SyncSettingsViewController: ScanOrPasteCodeViewModelDelegate {
 
     func codeCollectionCancelled(source: CodeCollectionSource) {
         assert(navigationController?.visibleViewController is UIHostingController<ScanQRCodeView>)
+        endCodeCollection(source: source)
+    }
+
+    func endCodeCollection(source: CodeCollectionSource) {
         needsPreservedAccountCleanupBeforeServerOperation = false
         autoRestorePromptSource = nil
+        syncSetupAttemptTracker.end(.userClosed)
         dismissPresentedViewController()
         endConnectMode()
         PixelKit.fire(Pixel.Event.syncSetupEndedAbandoned,
@@ -739,7 +787,8 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
             promptToSwitchAccounts(recoveryKey: recoveryKey)
             return false
         } else {
-            return await switchAccounts(recoveryKey: recoveryKey)
+            return await switchAccounts(recoveryKey: recoveryKey,
+                                        loginFailureFallback: shouldPromptBeforeSwitchingAccounts ? .failedToLogIn : .transportFailure)
         }
     }
     
@@ -770,6 +819,7 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
     }
 
     func controllerDidCompletePairingWithAlreadyConnectedAccount(setupRole: SyncSetupRole) {
+        syncSetupAttemptTracker.end(.alreadyPaired)
         sendSetupEndedFailedPixel(setupRole: setupRole, reason: SyncSetupPixelValue.alreadyPaired)
         Task { @MainActor in
             await handleError(.alreadyPairedWithAccount, error: nil, event: nil)
@@ -777,6 +827,7 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
     }
     
     func controllerDidError(_ error: SyncConnectionError, underlyingError: (any Error)?, setupRole: SyncSetupRole) async {
+        syncSetupAttemptTracker.end(with: error, underlyingError: underlyingError)
         switch error {
         case .unableToRecognizeCode, .unreadablePairingMessage:
             sendCodeParsingFailedPixel(setupRole: setupRole, reason: error.syncSetupFailureReason)
@@ -995,7 +1046,7 @@ extension SyncSettingsViewController: SyncConnectionControllerDelegate {
                                           peerKind: String? = nil,
                                           myRole: String? = nil,
                                           pairingV2FailureContext: PairingV2FailureContext? = nil) -> [String: String] {
-        var parameters = source.map { [PixelParameters.source: $0] } ?? [PixelParameters.source: setupSource.rawValue]
+        var parameters = [PixelParameters.source: classicPixelSource ?? setupSource.rawValue]
         parameters[PixelParameters.uiVersion] = syncUIVersion
         parameters[SyncSetupPixelParameter.myKind] = SyncSetupPixelValue.ddg
         parameters[SyncSetupPixelParameter.codeType] = codeType

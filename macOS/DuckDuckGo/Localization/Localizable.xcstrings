@@ -7099,6 +7099,74 @@
         }
       }
     },
+    "aichat.character-count" : {
+      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%#@characters@"
+          },
+          "substitutions" : {
+            "characters" : {
+              "argNum" : 1,
+              "formatSpecifier" : "d",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg character"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg characters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "aichat.prompt.over-limit-error" : {
+      "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%#@characters@ over the limit, including pasted text and files."
+          },
+          "substitutions" : {
+            "characters" : {
+              "argNum" : 1,
+              "formatSpecifier" : "d",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg character"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg characters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "aichat.file-attachment.accessibility-format" : {
       "comment" : "Accessibility label for a file added to the AI chat omnibar — %@ is replaced with the filename",
       "extractionState" : "extracted_with_value",

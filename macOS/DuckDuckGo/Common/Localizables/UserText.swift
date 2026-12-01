@@ -1115,6 +1115,22 @@ struct UserText {
     static let aiChatPastedTextAttachmentTitle = NSLocalizedString("aichat.pasted-text-attachment.title", value: "Pasted text", comment: "Title of the card shown in the AI chat omnibar when a long paste is added as an attachment instead of inline text")
     static let aiChatPastedTextAttachmentTooltip = NSLocalizedString("aichat.pasted-text-attachment.tooltip", value: "View/edit pasted text", comment: "Tooltip for the card shown in the AI chat omnibar for a long paste added as an attachment")
     static let aiChatPastedTextAttachmentAccessibilityFormat = NSLocalizedString("aichat.pasted-text-attachment.accessibility-format", value: "Edit pasted text, %@", comment: "Accessibility label for a long paste added as an attachment in the AI chat omnibar — %@ is replaced with the first line of the pasted text")
+    static func aiChatCharacterCount(_ count: Int) -> String {
+        let template = NSLocalizedString(
+            "aichat.character-count",
+            value: "%#@characters@",
+            comment: "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)"
+        )
+        return String.localizedStringWithFormat(template, count)
+    }
+    static func aiChatPromptOverLimitError(_ excess: Int) -> String {
+        let template = NSLocalizedString(
+            "aichat.prompt.over-limit-error",
+            value: "%#@characters@ over the limit, including pasted text and files.",
+            comment: "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)"
+        )
+        return String.localizedStringWithFormat(template, excess)
+    }
     static let aiChatRemovePastedTextButton = NSLocalizedString("aichat.pasted-text-attachment.remove", value: "Remove pasted text", comment: "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar")
     static let aiChatViewAllChats = NSLocalizedString(
         "aichat.suggestions.view-all-chats",

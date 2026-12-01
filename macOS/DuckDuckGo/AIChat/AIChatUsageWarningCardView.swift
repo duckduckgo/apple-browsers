@@ -139,6 +139,9 @@ final class AIChatUsageWarningCardView: NSView {
     /// So a reopen on the same message doesn't replay the fill animation.
     private var lastShownApproachingPercent: Int?
 
+    /// Set while the over-limit error shows, so a palette switch can repaint its red.
+    private var shownPromptOverLimitExcess: Int?
+
     private let ringView: AIChatUsageWarningRingView = {
         let view = AIChatUsageWarningRingView()
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -479,6 +482,7 @@ final class AIChatUsageWarningCardView: NSView {
     /// Both are required reading, so neither carries a close button.
     private func showDisclosure(_ disclosure: Disclosure, text: NSAttributedString) {
         shownDisclosure = disclosure
+        shownPromptOverLimitExcess = nil
         titleLabel.isHidden = true
         disclosureTextView.isHidden = false
         disclosureTextView.textStorage?.setAttributedString(text)
@@ -493,17 +497,11 @@ final class AIChatUsageWarningCardView: NSView {
     /// Lays the row out for the high-usage model notice: no reset detail and no CTA, since it is
     /// about which model is selected rather than about an allowance running out.
     func update(with notice: DuckAiHighUsageModelNotice) {
-        showTitleLabel()
-        let text = UserText.aiChatUsageWarningsHighUsageModel(notice.modelShortName)
-        applyGlyph(DesignSystemImages.Glyphs.Size16.info)
-        titleLabel.maximumNumberOfLines = 1
-        titleLabel.attributedStringValue = Self.attributedNotice(text)
-        titleLabel.setAccessibilityLabel(text)
-
-        actionButton.isHidden = true
-        actionButton.collapse()
-
-        applyCloseButton(isVisible: true)
+        showNotice(UserText.aiChatUsageWarningsHighUsageModel(notice.modelShortName),
+                   glyph: DesignSystemImages.Glyphs.Size16.info,
+                   glyphTint: .iconsPrimary,
+                   textColor: .textPrimary,
+                   isDismissible: true)
     }
 
     /// Lays the row out for `warning`. Whether the card shows at all is the host's call.
@@ -526,6 +524,33 @@ final class AIChatUsageWarningCardView: NSView {
         }
 
         applyCloseButton(isVisible: warning.isDismissible)
+    }
+
+    /// Stays up until the prompt fits again, so there is nothing to dismiss or act on.
+    func updateForPromptOverLimit(excess: Int) {
+        showNotice(UserText.aiChatPromptOverLimitError(excess),
+                   glyph: DesignSystemImages.Glyphs.Size16.alertRecolorable,
+                   glyphTint: .destructivePrimary,
+                   textColor: .destructivePrimary,
+                   isDismissible: false)
+        // Wraps rather than truncates: it is the only explanation of why Send is disabled.
+        titleLabel.maximumNumberOfLines = 2
+        titleLabel.lineBreakMode = .byWordWrapping
+        shownPromptOverLimitExcess = excess
+    }
+
+    /// A sentence with nothing to act on, in regular weight throughout.
+    private func showNotice(_ text: String, glyph: NSImage, glyphTint: DesignSystemColor, textColor: DesignSystemColor, isDismissible: Bool) {
+        showTitleLabel()
+        applyGlyph(glyph, tint: glyphTint)
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.attributedStringValue = NSAttributedString(string: text, attributes: Self.textAttributes(weight: .regular, color: textColor))
+        titleLabel.setAccessibilityLabel(text)
+
+        actionButton.isHidden = true
+        actionButton.collapse()
+
+        applyCloseButton(isVisible: isDismissible)
     }
 
     /// Collapses the close button's footprint when there is none, which drops the CTA into the
@@ -585,13 +610,13 @@ final class AIChatUsageWarningCardView: NSView {
         applyCloseButton(isVisible: true)
     }
 
-    private func applyGlyph(_ image: NSImage) {
+    private func applyGlyph(_ image: NSImage, tint: DesignSystemColor = .iconsPrimary) {
         ringView.isHidden = true
         iconImageView.isHidden = false
         lastShownApproachingPercent = nil
         iconImageView.image = image
         NSAppearance.withAppearance(appearance) {
-            iconImageView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
+            iconImageView.contentTintColor = NSColor(designSystemColor: tint)
         }
     }
 
@@ -609,11 +634,6 @@ final class AIChatUsageWarningCardView: NSView {
         let animated = lastShownApproachingPercent != nil && lastShownApproachingPercent != warning.percent
         lastShownApproachingPercent = warning.percent
         ringView.setProgress(Double(warning.percent) / 100, severity: warning.severity, animated: animated)
-    }
-
-    /// Regular weight throughout: the notice is a sentence, where the warnings lead with a headline.
-    private static func attributedNotice(_ text: String) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: textAttributes(weight: .regular))
     }
 
     private static func attributedTermsOfServiceDisclaimer(sendButton: DuckAiTermsOfServiceSendButton) -> NSAttributedString {
@@ -672,6 +692,8 @@ final class AIChatUsageWarningCardView: NSView {
 
     private func showTitleLabel() {
         shownDisclosure = nil
+        shownPromptOverLimitExcess = nil
+        titleLabel.lineBreakMode = .byTruncatingTail
         applyStackedAttachmentPrivacy(false)
         disclosureTextView.isHidden = true
         titleLabel.isHidden = false
@@ -702,9 +724,9 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// No forced line height: it is a single line, and squeezing the line box to the font's own size
     /// leaves the glyphs sitting off-centre in the band.
-    private static func textAttributes(weight: NSFont.Weight) -> [NSAttributedString.Key: Any] {
+    private static func textAttributes(weight: NSFont.Weight, color: DesignSystemColor = .textPrimary) -> [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: Constants.fontSize, weight: weight),
-         .foregroundColor: NSColor(designSystemColor: .textPrimary)]
+         .foregroundColor: NSColor(designSystemColor: color)]
     }
 
     // MARK: - Appearance
@@ -715,6 +737,9 @@ final class AIChatUsageWarningCardView: NSView {
             tintView.backgroundColor = NSColor(designSystemColor: .surfacePrimary)
                 .withAlphaComponent(Constants.tintAlpha)
             ringView.trackColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
+        }
+        if let shownPromptOverLimitExcess {
+            updateForPromptOverLimit(excess: shownPromptOverLimitExcess)
         }
         // Re-assert last, or an appearance change repaints a fill the style had hidden.
         apply(backgroundStyle)

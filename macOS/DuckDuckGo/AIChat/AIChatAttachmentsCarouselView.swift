@@ -112,6 +112,23 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// Cleared inside `setAttachments` whenever no fresh id was added.
     private var lastAddedAttachmentId: String?
 
+    /// Pasted-text cards show their own length while the prompt is over its limit.
+    var isPastedTextOverLimit = false {
+        didSet {
+            guard isPastedTextOverLimit != oldValue else { return }
+            for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
+                card.showsCharacterCount = isPastedTextOverLimit
+            }
+        }
+    }
+
+    /// A theme switch changes the palette without an AppKit appearance change, so the cards don't repaint on their own.
+    func applyThemeStyle() {
+        for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
+            card.updateAppearance()
+        }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setupView()
@@ -292,6 +309,7 @@ final class AIChatAttachmentsCarouselView: NSView {
             return view
         case .pastedText(let pastedText):
             let view = AIChatFileAttachmentCardView(pastedText: pastedText)
+            view.showsCharacterCount = isPastedTextOverLimit
             view.onRemove = { [weak self] id in
                 self?.onPastedTextRemoveRequested?(id)
             }

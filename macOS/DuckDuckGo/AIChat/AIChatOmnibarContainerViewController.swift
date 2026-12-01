@@ -235,6 +235,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// required messages stack.
     private var usageWarningReservation: CGFloat = 0
     private var createImageModelSwitchNotice: AIChatCreateImageModelSwitchNotice?
+    /// The excess the notice and cards last showed, so typing re-resolves the notice only when it moves.
+    private var renderedPromptOverLimitExcess: Int?
 
     /// Widens the send button while it reads "Ask" in place of its arrow.
     private lazy var submitButtonWidthConstraint = submitButton.widthAnchor.constraint(equalToConstant: Constants.submitButtonSize)
@@ -327,6 +329,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     var themeUpdateCancellable: AnyCancellable?
     private var appearanceCancellable: AnyCancellable?
     private var textChangeCancellable: AnyCancellable?
+    private var featureFlagsCancellable: AnyCancellable?
     private var toolsVisibilityCancellable: AnyCancellable?
     private var modelsCancellable: AnyCancellable?
     private var windowFrameObserver: AnyCancellable?
@@ -514,6 +517,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         setupUsageWarningCard()
         subscribeToThemeChanges()
         subscribeToTextChanges()
+        subscribeToFeatureFlagChanges()
         subscribeToToolsVisibilityChanges()
         subscribeToImageGenModeChanges()
         setupAttachmentsProvider()
@@ -560,12 +564,20 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .sink { [weak self] text in
                 guard let self else { return }
                 self.updateSubmitButtonState(for: text)
+                self.refreshPromptOverLimitIfChanged()
                 // A file rejected at pick time leaves no card, so editing is the only way to clear its error.
                 if self.lastAttachmentError != nil {
                     self.lastAttachmentError = nil
                     self.updateAttachmentsLayout()
                 }
             }
+    }
+
+    /// Turning paste-text off lifts the limit with no text or attachment change to report it.
+    private func subscribeToFeatureFlagChanges() {
+        featureFlagsCancellable = omnibarController.featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.refreshPromptOverLimitIfChanged() }
     }
 
     private func subscribeToToolsVisibilityChanges() {
@@ -591,7 +603,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 // Re-evaluate the submit button so voice mode is suppressed/restored when
                 // image-generation toggles (voice mode is hidden while image-gen is active).
                 self.updateSubmitButtonState(for: self.omnibarController.currentText)
+                // Create Image decides whether a staged image ships, which can lower the limit.
+                self.refreshPromptOverLimitIfChanged()
             }
+    }
+
+    private func refreshPromptOverLimitIfChanged() {
+        guard omnibarController.promptOverLimitExcess != renderedPromptOverLimitExcess else { return }
+        applyUsageWarning(omnibarController.usageWarningViewModel?.warning)
     }
 
     /// What the submit button does on click. Driven by whether the input has text — empty
@@ -611,6 +630,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let fileBlockingExcess = omnibarController.selectedModelSupportsFileUpload && hasExcessFileAttachments
         let tabBlockingExcess = omnibarController.hasExcessTabAttachments
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
+            || omnibarController.promptOverLimitExcess != nil
 
         // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
@@ -1361,6 +1381,17 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         defer { applyTermsOfServiceDisclaimerState() }
         isShowingLauncherPromo = false
 
+        let promptOverLimitExcess = omnibarController.promptOverLimitExcess
+        renderedPromptOverLimitExcess = promptOverLimitExcess
+        attachmentsCarouselView.isPastedTextOverLimit = promptOverLimitExcess != nil
+        // Below out of usage, which disables Send for its own reason, and above everything else.
+        if let promptOverLimitExcess, warning?.blocksInput != true {
+            usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+
         if let launcherIntroductionShortcut, !omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForLauncherIntroduction(shortcut: launcherIntroductionShortcut)
             currentUsageWarningExposure = nil
@@ -1659,6 +1690,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         modelPickerButton.modelName = persistedModelShortName
 
         omnibarController.cleanup()
+        // Clearing the text re-fires the sinks next turn; without this they would re-resolve the card,
+        // and show the launcher promo, on a hidden panel. Activation re-resolves it anyway.
+        renderedPromptOverLimitExcess = omnibarController.promptOverLimitExcess
 
         // Reset cached height state so the next open doesn't reuse stale values from the previous session.
         // Without this, switching tabs after suggestions loaded leaves `lastKnownSuggestionsHeight` > 0,
@@ -2982,6 +3016,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let panelRadius = barStyleProvider.addressBarActiveBackgroundViewRadiusWithSuggestions
         usageWarningCardView.apply(hostDrawsChrome ? .hostPaintsSurface : .ownSurface)
         usageWarningCardView.applyThemeStyle()
+        attachmentsCarouselView.applyThemeStyle()
         usageWarningCardView.applyPanelCornerRadius(panelRadius)
         usageWarningTopConstraint?.constant = -usageWarningOverlap
         panelBottomEdgeStrokeView.cornerRadius = panelRadius

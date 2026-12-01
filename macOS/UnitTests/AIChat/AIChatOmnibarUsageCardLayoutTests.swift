@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import Combine
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
@@ -76,10 +77,58 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(sendButton.isEnabled)
     }
 
+    // MARK: - Prompt limit
+
+    func testWhenPastedTextTurnsOffWithATypedPromptOverTheLimitThenTheErrorGoesAndSendIsEnabled() throws {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        XCTAssertFalse(sendButton.isEnabled)
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(sendButton.isEnabled)
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenThePanelIsTornDownOverTheLimitThenTheClearedTextDoesNotShowTheLauncherPromoAgain() throws {
+        var shownCount = 0
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatLauncherPromo.rawValue: true,
+                                                               FeatureFlag.aiChatPasteText.rawValue: true])
+        let aiChatConfig = MockAIChatConfig()
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        let promo = DuckAiLauncherPromo(
+            featureFlagger: featureFlagger,
+            preferences: PromptBarPreferences(persistor: PromptBarPreferencesUserDefaultsPersistor(keyValueStore: MockKeyValueFileStore()),
+                                              aiChatMenuConfiguration: aiChatConfig),
+            chatCountPublisher: Just(5).eraseToAnyPublisher(),
+            keyValueStore: MockKeyValueFileStore(),
+            firePixel: { if case .promoShown = $0 { shownCount += 1 } })
+        drainMainQueue()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger, launcherPromo: promo)
+        container.omnibarController.updateText(String(repeating: "b", count: 16_001))
+        drainMainQueue()
+        let shownBeforeTeardown = shownCount
+
+        container.cleanup()
+        drainMainQueue()
+
+        XCTAssertEqual(shownCount, shownBeforeTeardown)
+    }
+
     // MARK: - Assembly
 
-    private func loadContainer(requiresTermsOfService: Bool, voiceChatAccess: Bool = false) -> AIChatOmnibarContainerViewController {
-        let featureFlagger = MockFeatureFlagger()
+    private func loadContainer(requiresTermsOfService: Bool,
+                               voiceChatAccess: Bool = false,
+                               featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
+                               launcherPromo: DuckAiLauncherPromo? = nil) -> AIChatOmnibarContainerViewController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
         featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarVoiceChatAccess.rawValue] = voiceChatAccess
         let appearancePreferences = AppearancePreferences(
@@ -104,7 +153,8 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         let container = AIChatOmnibarContainerViewController(themeManager: themeManager,
                                                              omnibarController: omnibarController,
                                                              duckAiNativeStorageHandler: nil,
-                                                             burnerMode: .regular)
+                                                             burnerMode: .regular,
+                                                             launcherPromo: launcherPromo)
         container.view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
 
         // The panel subscribes on the main queue, so its first resolve lands after `viewDidLoad`.

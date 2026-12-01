@@ -1340,6 +1340,108 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
     }
 
+    // MARK: - Prompt length limit
+
+    func testWhenTypedAndPastedTextReachExactlyTheLimit_ThenThePromptIsSent() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_000))
+
+        XCTAssertEqual(controller.promptLength, AIChatPromptLength(count: 16_000, limit: 16_000))
+        XCTAssertNil(controller.promptOverLimitExcess)
+
+        controller.submit()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+    }
+
+    func testWhenTypedAndPastedTextGoOneOverTheLimit_ThenNeitherEnterNorSendSubmits() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.submit()
+        controller.submit(sentWithAsk: true)
+        for _ in 0..<100 { await Task.yield() }
+        XCTAssertFalse(mockDelegate.didSubmitCalled)
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts.count, 1, "The paste stays staged")
+    }
+
+    func testWhenOnlyTypedTextIsOverTheLimit_ThenThePromptIsOver() {
+        enablePasteText()
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenTextHasEmoji_ThenEachCountsAsTwoCharacters() {
+        enablePasteText()
+        controller.updateText(String(repeating: "😀", count: 8_000))
+        XCTAssertNil(controller.promptOverLimitExcess)
+
+        controller.updateText(String(repeating: "😀", count: 8_000) + "a")
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenRemovingAPasteBringsThePromptUnderTheLimit_ThenItIsNoLongerOver() {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_001))
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.removePastedTextFromActiveTab(id: controller.activePastedTexts[0].id)
+
+        XCTAssertNil(controller.promptOverLimitExcess)
+    }
+
+    func testWhenPasteTextFlagIsOff_ThenALongPromptHasNoLimitAndIsSent() async {
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertNil(controller.promptLength)
+
+        controller.submit()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+    }
+
+    func testWhenAnImageIsAttachedAndItsLimitIsLower_ThenTheLowerLimitAppliesUntilTheImageIsRemoved() async {
+        enablePasteText()
+        await loadVisionModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 10_000))
+        let image = makeAttachment()
+        XCTAssertTrue(controller.addImageAttachmentToActiveTab(image))
+        controller.updateText(String(repeating: "b", count: 10_001))
+
+        XCTAssertEqual(controller.promptLength?.limit, 10_000)
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.removeImageAttachmentFromActiveTab(id: image.id)
+
+        XCTAssertEqual(controller.promptLength?.limit, 16_000)
+        XCTAssertNil(controller.promptOverLimitExcess)
+    }
+
+    func testWhenAnImageIsAttachedAndItsLimitIsHigher_ThenTheSharedLimitApplies() async {
+        enablePasteText()
+        await loadVisionModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 20_000))
+        XCTAssertTrue(controller.addImageAttachmentToActiveTab(makeAttachment()))
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenFilesAndTabsAreAttached_ThenTheLimitIsNotLowered() async {
+        enablePasteText()
+        await loadPDFModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 10_000))
+        controller.addFileAttachmentToActiveTab(makeFileAttachment())
+        controller.toggleTabAttachment(makeTabAttachment())
+        controller.updateText(String(repeating: "b", count: 16_000))
+
+        XCTAssertEqual(controller.promptLength?.limit, 16_000)
+        XCTAssertNil(controller.promptOverLimitExcess)
+    }
+
     // MARK: - Submit-time file re-validation
 
     func testWhenSubmitWithOversizedFile_ThenSubmitIsBlockedAndErrorSurfaces() async {
@@ -3228,7 +3330,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         maxPerConversation: Int = 5,
         maxFileSizeMB: Int = 5,
         maxTotalFileSizeBytes: Int = 20_000_000,
-        maxPagesPerFile: Int = 15
+        maxPagesPerFile: Int = 15,
+        maxInputCharsWithAttachments: Int = 10_000
     ) -> AIChatAttachmentLimits {
         let tier = AIChatAttachmentTierLimits(
             files: AIChatAttachmentFileLimits(
@@ -3237,7 +3340,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
                 maxTotalFileSizeBytes: maxTotalFileSizeBytes,
                 maxPagesPerFile: maxPagesPerFile
             ),
-            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 3, maxInputCharsWithAttachments: 10_000)
+            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 3,
+                                                maxInputCharsWithAttachments: maxInputCharsWithAttachments)
         )
         return AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
     }
@@ -3250,6 +3354,12 @@ final class AIChatOmnibarControllerTests: XCTestCase {
             [makeRemoteModel(id: "pdf-model", supportedFileTypes: ["application/pdf"], entityHasAccess: true)],
             tier: nil
         )
+    }
+
+    private func loadVisionModel(limits: AIChatAttachmentLimits) async {
+        mockModelsService.attachmentLimitsToReturn = limits
+        mockPreferences.selectedModelId = "vision-model"
+        await loadModels([makeRemoteModel(id: "vision-model", supportsImageUpload: true)], tier: nil)
     }
 
     /// Loads `models` and resolves the user's tier + trial eligibility, mirroring a real fetch.

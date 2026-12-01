@@ -123,8 +123,14 @@ public final class SyncSetupWideEventData: WideEventData {
         case .appLaunch:
             guard launchID != Self.currentLaunchID else { return .keepPending }
             closedAtColdLaunch = true
+            end(at: Date())
+            guard !hasHostSentRecoveryCode else { return .complete(.success) }
             return .complete(.unknown(reason: StatusReason.appRestart))
         }
+    }
+
+    var hasHostSentRecoveryCode: Bool {
+        role == .host && peerOutcome != nil
     }
 
     private static func latencyBucket(milliseconds: Int) -> Int {

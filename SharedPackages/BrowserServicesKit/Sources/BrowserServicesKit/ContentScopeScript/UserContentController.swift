@@ -106,36 +106,45 @@ final public class UserContentController: WKUserContentController {
         }
     }
 
-    /// When true, only the provider's `essentialSubframeUserScripts` run in subframes; every other user script
-    /// from the content blocking assets runs in the main frame only.
-    /// Scripts installed later, for example after a privacy config update, follow the same setting.
-    @MainActor public private(set) var reducesSubframeUserScripts = false
+    /// Which frames the content blocking assets' user scripts run in.
+    public enum UserScriptFrameScope: Equatable {
+        /// Every script runs in the frames it declares.
+        case allFrames
+        /// Only the provider's `essentialSubframeUserScripts` run in subframes; every other script runs in the main frame only.
+        case essentialInSubframes
+        /// Every script runs in the main frame only.
+        case mainFrameOnly
+    }
 
-    /// Reinstalls the content blocking assets' user scripts, with subframes reduced to the essential scripts or as they declare.
+    /// Scripts installed later, for example after a privacy config update, follow the same scope.
+    @MainActor public private(set) var userScriptFrameScope: UserScriptFrameScope = .allFrames
+
+    /// Reinstalls the content blocking assets' user scripts with the given frame scope.
     /// Message handlers stay registered. The change applies to documents that load after this call.
     @MainActor
-    public func setSubframeUserScriptsReduced(_ reduced: Bool) {
-        guard reduced != reducesSubframeUserScripts else { return }
-        reducesSubframeUserScripts = reduced
+    public func setUserScriptFrameScope(_ scope: UserScriptFrameScope) {
+        guard scope != userScriptFrameScope else { return }
+        userScriptFrameScope = scope
         // don't reinstall user scripts after cleanUpBeforeClosing was called
         guard assetsPublisherCancellables != nil, let contentBlockingAssets else { return }
         removeInstalledUserScripts()
         installUserScripts(wkUserScripts(for: contentBlockingAssets), handlers: [])
     }
 
-    /// Reduced scripts are copies of the prepared ones with another frame scope, so the main thread doesn't prepare sources.
+    /// Scripts with a limited scope are copies of the prepared ones, so the main thread doesn't prepare sources.
     @MainActor
     private func wkUserScripts(for contentBlockingAssets: ContentBlockingAssets) -> [WKUserScript] {
         let provider = contentBlockingAssets.userScripts
         let prepared = contentBlockingAssets.wkUserScripts
-        guard reducesSubframeUserScripts else { return prepared }
+        guard userScriptFrameScope != .allFrames else { return prepared }
         guard prepared.count == provider.userScripts.count else {
             assertionFailure("loadWKUserScripts() must return one script per userScripts entry, in the same order")
             return prepared
         }
-        let essential = Set(provider.essentialSubframeUserScripts.map { ObjectIdentifier($0) })
+        let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialSubframeUserScripts : []
+        let inSubframes = Set(subframeScripts.map { ObjectIdentifier($0) })
         return zip(provider.userScripts, prepared).map { userScript, wkUserScript in
-            let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !essential.contains(ObjectIdentifier(userScript))
+            let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !inSubframes.contains(ObjectIdentifier(userScript))
             return WKUserScript(source: wkUserScript.source,
                                 injectionTime: wkUserScript.injectionTime,
                                 forMainFrameOnly: forMainFrameOnly,

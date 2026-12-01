@@ -2513,7 +2513,7 @@ class TabViewController: UIViewController {
         errorReportBrokenSiteButton.setTitle(UserText.tabTerminationErrorPageSendFeedbackButton, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
         errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageReloadWithoutProtectionsButton, for: .normal)
-        errorReloadWithoutProtectionsButton.isHidden = protectionsToggleDomainForErrorPage == nil
+        errorReloadWithoutProtectionsButton.isHidden = false
         error.layoutIfNeeded()
         hideProgressIndicator()
         webpageDidFailToLoad(preservePrivacyInfo: true)
@@ -5297,22 +5297,27 @@ extension TabViewController: WKUIDelegate {
             endReducedTerminationReload()
             return
         }
-        reducedTerminationReloadScope = ReducedTerminationReloadScope(site: siteDomain(for: url), url: url)
-        userContentController.setSubframeUserScriptsReduced(true)
+        limitUserScripts(to: .essentialInSubframes)
         let location = ActionMessageView.PresentationLocation.withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom)
         actionMessagePresenter.present(message: UserText.tabTerminationReducedProtectionsMessage,
-                                       actionTitle: nil,
+                                       actionTitle: UserText.tabTerminationReducedProtectionsDetailsButton,
                                        presentationLocation: location,
-                                       duration: 3.0,
-                                       onAction: {},
+                                       duration: 8.0,
+                                       onAction: { [weak self] in self?.showPrivacyDashboard() },
                                        onDidDismiss: {})
     }
 
-    /// Restores all user scripts in subframes after a reduced termination reload.
+    /// Limits user scripts in subframes for the current page, until the tab leaves it under the reduced reload rules.
+    func limitUserScripts(to frameScope: UserContentController.UserScriptFrameScope) {
+        reducedTerminationReloadScope = ReducedTerminationReloadScope(site: siteDomain(for: url), url: url)
+        userContentController.setUserScriptFrameScope(frameScope)
+    }
+
+    /// Restores all user scripts in subframes after a reduced termination reload or a reload without protections.
     private func endReducedTerminationReload() {
         guard reducedTerminationReloadScope != nil else { return }
         reducedTerminationReloadScope = nil
-        userContentController.setSubframeUserScriptsReduced(false)
+        userContentController.setUserScriptFrameScope(.allFrames)
     }
 
     /// Call for a main-frame navigation the tab starts, either allowed or reissued with a modified request.
@@ -5681,25 +5686,15 @@ extension TabViewController: UserContentControllerDelegate {
         }
     }
 
-    /// The site whose protections the termination error page can turn off, while they are on.
-    static func reloadWithoutProtectionsDomain(for privacyInfo: PrivacyInfo?, isUserUnprotected: (String) -> Bool) -> String? {
-        guard let domain = privacyProtectionToggleDomain(for: privacyInfo), !isUserUnprotected(domain) else { return nil }
-        return domain
-    }
-
-    private var protectionsToggleDomainForErrorPage: String? {
-        let config = ContentBlocking.shared.privacyConfigurationManager.privacyConfig
-        return Self.reloadWithoutProtectionsDomain(for: privacyInfo) { config.isUserUnprotected(domain: $0) }
-    }
-
-    /// Turns protections off for the site, like the Protections toggle. The tab reloads once the rules without the site compile.
+    /// Reloads the page with all user scripts in the main frame only, until the tab leaves the page.
+    /// Site protections and the Protections toggle stay as they are.
     @objc
     func onReloadWithoutProtectionsFromErrorPage() {
-        guard case .tabTermination = actionableErrorPage, let domain = protectionsToggleDomainForErrorPage else { return }
+        guard case .tabTermination = actionableErrorPage else { return }
         tabTerminationErrorPageInstrumentation.reloadWithoutProtectionsSelected()
         userDidRequestNavigation()
-        errorReloadWithoutProtectionsButton.isHidden = true
-        togglePrivacyProtection(domain: domain)
+        limitUserScripts(to: .mainFrameOnly)
+        reload()
     }
 
     @objc

@@ -21,7 +21,6 @@ import FeatureFlags_iOS
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import PrivacyDashboard
 import WebKit
 import XCTest
 @testable import DuckDuckGo
@@ -189,16 +188,6 @@ final class TabTerminationErrorPageTests: XCTestCase {
         for _ in 0..<4 {
             XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
         }
-    }
-
-    func testReloadWithoutProtectionsIsOfferedOnlyWhileTheSiteIsProtected() throws {
-        let url = try XCTUnwrap(URL(string: "https://www.example.com/page"))
-        let status = ProtectionStatus(unprotectedTemporary: false, enabledFeatures: [], allowlisted: false, denylisted: false)
-        let privacyInfo = PrivacyInfo(url: url, parentEntity: nil, protectionStatus: status)
-
-        XCTAssertEqual(TabViewController.reloadWithoutProtectionsDomain(for: privacyInfo) { _ in false }, privacyInfo.domain)
-        XCTAssertNil(TabViewController.reloadWithoutProtectionsDomain(for: privacyInfo) { _ in true })
-        XCTAssertNil(TabViewController.reloadWithoutProtectionsDomain(for: nil) { _ in false })
     }
 
     func testPixelNames() {

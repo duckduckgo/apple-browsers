@@ -25,9 +25,9 @@ public protocol UserScriptsProvider: AnyObject {
     var userScripts: [UserScript] { get }
     func loadWKUserScripts() async -> [WKUserScript]
 
-    /// Scripts from `userScripts` that keep running in subframes when the user content controller
-    /// reduces subframe user scripts. The others then run in the main frame only.
-    /// Reducing pairs `userScripts` with `loadWKUserScripts()` by index, so that must keep their order.
+    /// Scripts from `userScripts` that keep running in subframes when the user content controller's frame scope
+    /// is `essentialInSubframes`. The others then run in the main frame only.
+    /// A limited frame scope pairs `userScripts` with `loadWKUserScripts()` by index, so that must keep their order.
     var essentialSubframeUserScripts: [UserScript] { get }
 
 }

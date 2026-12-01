@@ -1355,11 +1355,11 @@ final class TabManagerTests: XCTestCase {
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
         XCTAssertTrue(controller.error.isHidden)
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         controller.load(url: URL(string: "https://example.com/other")!)
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenReloadIsSelectedOnTheErrorPageAfterAReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
@@ -1381,7 +1381,7 @@ final class TabManagerTests: XCTestCase {
 
         controller.onErrorPagePrimaryAction()
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenNormalReloadFollowsAReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
@@ -1397,12 +1397,12 @@ final class TabManagerTests: XCTestCase {
         let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         detector.action = .reload
 
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenDetectorAsksForNormalReloadThenTheReloadIsReportedAsNormalWithTheTerminationCount() throws {
@@ -1423,7 +1423,7 @@ final class TabManagerTests: XCTestCase {
 
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt,
                        .init(recovery: .immediate, mode: .normal, termination: .thirdOrLater))
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenDetectorAsksForReducedReloadThenTheReloadIsReportedAsReducedWithTheTerminationCount() throws {
@@ -1454,7 +1454,7 @@ final class TabManagerTests: XCTestCase {
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
         XCTAssertFalse(controller.error.isHidden)
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenUserIsEnrolledInAnExcludedExperimentBetweenTerminationsThenTheSecondTerminationDoesNotReduceSubframeUserScripts() throws {
@@ -1470,7 +1470,7 @@ final class TabManagerTests: XCTestCase {
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
         XCTAssertFalse(controller.error.isHidden)
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenTheUserReloadsAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
@@ -1479,11 +1479,11 @@ final class TabManagerTests: XCTestCase {
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         controller.refresh()
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenTheTabGetsTheReducedReloadThenTheErrorPageWaitsForTheNextTermination() throws {
@@ -1508,7 +1508,7 @@ final class TabManagerTests: XCTestCase {
 
         action()
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenTheMainFrameNavigatesToAnotherPageAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
@@ -1517,7 +1517,7 @@ final class TabManagerTests: XCTestCase {
 
         try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
 
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenASubframeNavigatesOrTheSiteRedirectsAfterTheReducedReloadThenSubframeUserScriptsStayReduced() async throws {
@@ -1525,9 +1525,9 @@ final class TabManagerTests: XCTestCase {
         defer { controller.prepareForDataClearing() }
 
         try await allowNavigation(in: controller, to: "https://ads.other.com/frame", type: .linkActivated, isMainFrame: false)
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         try await allowNavigation(in: controller, to: "https://www.example.com/next", type: .other, isMainFrame: true)
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
     }
 
     func testWhenALinkIsReissuedWithAModifiedRequestAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
@@ -1540,7 +1540,7 @@ final class TabManagerTests: XCTestCase {
         let policy = try await decidePolicy(in: controller, for: request, type: .linkActivated, isMainFrame: true)
 
         XCTAssertEqual(policy?.rawValue, WKNavigationActionPolicy.cancel.rawValue)
-        XCTAssertFalse(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenAReducedTerminationReloadRunsThenOnlyTheContentScopeScriptStaysInSubframes() async throws {
@@ -1556,11 +1556,26 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(inSubframes.first === userScripts.contentScopeUserScript)
     }
 
+    func testWhenUserScriptsAreLimitedToTheMainFrameThenNoUserScriptStaysInSubframesUntilTheTabLeavesThePage() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        controller.limitUserScripts(to: .mainFrameOnly)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
     func testWhenAReducedTerminationReloadBeginsThenTheTabSaysSomeProtectionsAreOff() async throws {
         let (controller, _) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
 
         XCTAssertEqual(RecordingActionMessagePresenter.messages, [UserText.tabTerminationReducedProtectionsMessage])
+        XCTAssertEqual(RecordingActionMessagePresenter.actionTitles, [UserText.tabTerminationReducedProtectionsDetailsButton])
     }
 
     func testWhenANormalTerminationReloadBeginsThenTheTabShowsNoNotice() async throws {
@@ -1573,14 +1588,16 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(RecordingActionMessagePresenter.messages, [])
     }
 
-    func testWhenTheTerminationErrorPageShowsWithoutASiteThenItOffersNoReloadWithoutProtections() async throws {
-        let (controller, _) = try await makeReducedReloadTabViewController()
+    func testWhenReloadWithoutProtectionsIsSelectedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-
         controller.showTabTerminationErrorPage()
+        XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
 
-        XCTAssertFalse(controller.errorReportBrokenSiteButton.isHidden)
-        XCTAssertTrue(controller.errorReloadWithoutProtectionsButton.isHidden)
+        controller.onReloadWithoutProtectionsFromErrorPage()
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
     }
 
     private let thresholdTwo = #"{"terminationCount": 2}"#
@@ -1598,9 +1615,10 @@ final class TabManagerTests: XCTestCase {
         // The mock web view loads nothing, so set the page the reduced reload is for.
         controller.url = link.url
         RecordingActionMessagePresenter.messages = []
+        RecordingActionMessagePresenter.actionTitles = []
         controller.actionMessagePresenter = RecordingActionMessagePresenter.self
         controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
-        XCTAssertTrue(userContentController.reducesSubframeUserScripts)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         return (controller, userContentController)
     }
 
@@ -1955,6 +1973,7 @@ private final class MockTabControllerCacheDelegate: TabControllerCacheDelegate {
 @MainActor
 private final class RecordingActionMessagePresenter: ActionMessagePresenting {
     static var messages: [String] = []
+    static var actionTitles: [String?] = []
 
     static func present(message: String,
                         actionTitle: String?,
@@ -1963,6 +1982,7 @@ private final class RecordingActionMessagePresenter: ActionMessagePresenting {
                         onAction: @escaping () -> Void,
                         onDidDismiss: @escaping () -> Void) {
         messages.append(message)
+        actionTitles.append(actionTitle)
     }
 }
 

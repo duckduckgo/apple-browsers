@@ -168,17 +168,17 @@ final class UserContentControllerTests: XCTestCase {
         await fulfillment(of: [e], timeout: 1)
         XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, false])
 
-        ucc.setSubframeUserScriptsReduced(true)
-        XCTAssertTrue(ucc.reducesSubframeUserScripts)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        XCTAssertEqual(ucc.userScriptFrameScope, .essentialInSubframes)
         XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, true])
 
-        ucc.setSubframeUserScriptsReduced(false)
+        ucc.setUserScriptFrameScope(.allFrames)
         XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, false])
     }
 
     @MainActor
     func testWhenAssetsArriveWhileSubframeUserScriptsAreReducedThenNewNonEssentialScriptsAreMainFrameOnly() async throws {
-        ucc.setSubframeUserScriptsReduced(true)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
         let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: [])])
         let e = assetsInstalledExpectation()
         let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
@@ -199,7 +199,7 @@ final class UserContentControllerTests: XCTestCase {
         let installed = ucc.userScripts.map(\.source)
 
         script.source = "ChangedAfterInstalling"
-        ucc.setSubframeUserScriptsReduced(true)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
 
         XCTAssertEqual(ucc.userScripts.map(\.source), installed)
         XCTAssertEqual(ucc.userScripts.map(\.injectionTime), [.atDocumentEnd])
@@ -214,7 +214,7 @@ final class UserContentControllerTests: XCTestCase {
         await fulfillment(of: [e], timeout: 1)
 
         ucc.cleanUpBeforeClosing()
-        ucc.setSubframeUserScriptsReduced(true)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
 
         XCTAssertTrue(ucc.userScripts.isEmpty)
     }
@@ -230,8 +230,8 @@ final class UserContentControllerTests: XCTestCase {
         let handlerCount = { self.ucc.registeredScriptHandlerNames.filter { $0 == messageName }.count }
         XCTAssertEqual(handlerCount(), 1)
 
-        ucc.setSubframeUserScriptsReduced(true)
-        ucc.setSubframeUserScriptsReduced(false)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        ucc.setUserScriptFrameScope(.allFrames)
 
         XCTAssertEqual(handlerCount(), 1)
         XCTAssertEqual(ucc.userScripts.count, 1)
@@ -253,11 +253,27 @@ final class UserContentControllerTests: XCTestCase {
         assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
         await fulfillment(of: [e], timeout: 1)
 
-        ucc.setSubframeUserScriptsReduced(true)
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
 
         XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true, true])
         XCTAssertTrue(ucc.userScripts[0].source.contains("EssentialScript"))
         XCTAssertTrue(ucc.userScripts[2].source.contains("NonEssentialScript"))
+    }
+
+    @MainActor
+    func testWhenUserScriptsAreMainFrameOnlyThenEssentialScriptsLeaveSubframesToo() async throws {
+        let essential = MockUserScript(messageNames: [])
+        let scripts = FixedScriptProvider(scripts: [essential, MockUserScript(messageNames: [])], essentialScripts: [essential])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.setUserScriptFrameScope(.mainFrameOnly)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, true])
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true])
     }
 
     @MainActor

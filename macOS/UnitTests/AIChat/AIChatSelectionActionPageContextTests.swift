@@ -288,6 +288,22 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(pageContext.suppressCallCount, 3)
     }
 
+    /// Duck.ai reports where a new chat came from; a skill run from a selection has its own source.
+    func testSelectionSkillExecutorAttributesASkillsChatToTheSelectionSkill() {
+        config.shouldDisplayAnyAIChatFeature = true
+        let sourceHandler = AIChatConversationSourceHandler()
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(sourceHandler: sourceHandler),
+                                              tld: TLD())
+
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected",
+                         websiteURL: URL(string: "https://example.com/article"), websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(sourceHandler.consumeData(), .contextualSelectionSkill)
+    }
+
     func testSelectionSkillRunnerDoesNothingWithDuckAIOff() {
         config.shouldDisplayAnyAIChatFeature = false
 
@@ -322,11 +338,11 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
-    private func makeSkillRunner() -> AIChatSelectionSkillRunner {
+    private func makeSkillRunner(sourceHandler: AIChatConversationSourceHandler = AIChatConversationSourceHandler()) -> AIChatSelectionSkillRunner {
         AIChatSelectionSkillRunner(aiChatMenuConfig: config,
                                    aiChatCoordinator: coordinator,
                                    currentPageContextProvider: { [pageContext] in pageContext },
-                                   aiChatConversationSourceHandler: AIChatConversationSourceHandler())
+                                   aiChatConversationSourceHandler: sourceHandler)
     }
 
     private func makeAttacher() -> AIChatSelectionContextAttacher {

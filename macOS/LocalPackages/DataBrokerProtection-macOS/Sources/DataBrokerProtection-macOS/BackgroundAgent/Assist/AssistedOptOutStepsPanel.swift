@@ -349,6 +349,7 @@ private struct AssistedOptOutStepMarker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: AssistedOptOutStepState
     @State private var isSpinning = false
+    @State private var isPulsing = false
 
     var body: some View {
         switch state {
@@ -361,17 +362,27 @@ private struct AssistedOptOutStepMarker: View {
                         .foregroundColor(Color(designSystemColor: .accentContentPrimary, palette: palette))
                 )
         case .running:
+            let accent = Color(designSystemColor: .accentPrimary, palette: palette)
+            let dotIsFull = isPulsing || reduceMotion
             ring(.containerBorderSecondary)
                 .overlay(
                     Circle()
                         .trim(from: 0, to: 0.25)
-                        .stroke(Color(designSystemColor: .accentPrimary, palette: palette), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .padding(1)
                         .rotationEffect(.degrees(isSpinning ? 360 : 0))
                 )
+                .overlay(
+                    Circle()
+                        .fill(accent.opacity(0.9))
+                        .frame(width: 5, height: 5)
+                        .scaleEffect(dotIsFull ? 1 : 0.6)
+                        .opacity(dotIsFull ? 1 : 0.45)
+                )
                 .onAppear {
                     if !reduceMotion {
-                        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { isSpinning = true }
+                        withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
+                        withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isPulsing = true }
                     }
                 }
         case .upcoming:

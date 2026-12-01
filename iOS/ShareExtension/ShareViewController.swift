@@ -22,7 +22,6 @@ import FoundationExtensions
 import UIKit
 import Social
 import Core
-import UniformTypeIdentifiers
 
 class ShareViewController: SLComposeServiceViewController {
 
@@ -41,9 +40,7 @@ class ShareViewController: SLComposeServiceViewController {
         guard !hasStartedHandoff else { return [] }
         hasStartedHandoff = true
 
-        if let pdfProvider = getItemProvider(identifier: UTType.pdf.identifier) {
-            loadPDF(from: pdfProvider)
-        } else if let urlProvider = getItemProvider(identifier: Identifier.url) {
+        if let urlProvider = getItemProvider(identifier: Identifier.url) {
             loadUrl(fromUrlProvider: urlProvider)
         } else if let textProvider = getItemProvider(identifier: Identifier.text) {
             loadText(fromTextProvider: textProvider)
@@ -69,37 +66,11 @@ class ShareViewController: SLComposeServiceViewController {
 
     private nonisolated func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            guard let url = item as? URL else {
+            guard let url = item as? URL, !url.isFileURL else {
                 self?.finish(with: nil)
                 return
             }
-            if url.isFileURL {
-                self?.stagePDF(at: url)
-            } else {
-                self?.finish(with: Self.quickLink(to: url))
-            }
-        }
-    }
-
-    private func loadPDF(from provider: NSItemProvider) {
-        let suggestedName = provider.suggestedName
-        provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { [weak self] url, _ in
-            if let url {
-                self?.stagePDF(at: url, suggestedName: suggestedName, isPDFRepresentation: true)
-            } else if provider.hasItemConformingToTypeIdentifier(Identifier.url) {
-                self?.loadUrl(fromUrlProvider: provider)
-            } else {
-                self?.finish(with: nil, fileReadFailed: true)
-            }
-        }
-    }
-
-    private nonisolated func stagePDF(at url: URL, suggestedName: String? = nil, isPDFRepresentation: Bool = false) {
-        do {
-            let handoff = try SharedPDFHandoff.stage(from: url, suggestedName: suggestedName, isPDFRepresentation: isPDFRepresentation)
-            finish(with: handoff?.launchURL ?? Self.quickLink(to: url))
-        } catch {
-            finish(with: nil, fileReadFailed: true)
+            self?.finish(with: Self.quickLink(to: url))
         }
     }
 
@@ -117,13 +88,11 @@ class ShareViewController: SLComposeServiceViewController {
         URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))
     }
 
-    private nonisolated func finish(with launchURL: URL?, fileReadFailed: Bool = false) {
+    private nonisolated func finish(with launchURL: URL?) {
         Task { @MainActor [weak self] in
             guard let self else { return }
             if let launchURL {
                 open(launchURL)
-            } else if fileReadFailed {
-                extensionContext?.cancelRequest(withError: CocoaError(.fileReadUnknown))
             } else {
                 cancel()
             }

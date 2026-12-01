@@ -63,7 +63,7 @@ struct AppConfiguration {
         onboardingConfiguration.migrateToNewOnboarding()
         OnboardingSharedPixelsVariantMigration.migrateLegacyVariantIfNeeded(in: onboardingSharedPixelsStorage)
         clearTemporaryDirectory()
-        SharedPDFHandoff.removeExpiredFiles()
+        removeLegacySharedPDFCache()
         try persistentStoresConfiguration.configure(syncKeyValueStore: appKeyValueStore, isBookmarksDBFilePresent: isBookmarksDBFilePresent)
         migrateAIChatSettings()
         setDefaultOmnibarModeIfNeeded()
@@ -108,6 +108,13 @@ struct AppConfiguration {
     private func migratePromptCooldown() {
         let migrator = PromptCooldownMigrator(keyValueStore: appKeyValueStore)
         migrator.migrateIfNeeded()
+    }
+
+    private func removeLegacySharedPDFCache() {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "STATISTICS_APP_GROUP") as? String,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return }
+        let cache = container.appendingPathComponent("Library/Caches/SharedPDFs", isDirectory: true)
+        try? FileManager.default.removeItem(at: cache)
     }
 
     private func clearTemporaryDirectory() {

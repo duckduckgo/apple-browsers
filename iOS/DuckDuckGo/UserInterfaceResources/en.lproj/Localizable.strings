@@ -2902,9 +2902,6 @@
 /* Label shown next to the tab count when the escape hatch's tab switcher pill is in its expanded form */
 "escapeHatch.tabSwitcher.privateTabs.label" = "Private Tabs";
 
-/* Error opening a PDF shared by another app. */
-"external-pdf.read-error" = "DuckDuckGo couldn’t read the PDF. Try sharing it again.";
-
 /* No comment provided by engineer. */
 "favorite" = "Favorite";
 

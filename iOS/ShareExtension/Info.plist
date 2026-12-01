@@ -30,16 +30,21 @@
 		<dict>
 			<key>NSExtensionActivationRule</key>
 			<string>
-            SUBQUERY (
+            extensionItems.@count == 1 AND SUBQUERY (
             extensionItems,
             $extensionItem,
                 SUBQUERY (
                     $extensionItem.attachments,
+                    $fileAttachment,
+                    ANY $fileAttachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;public.file-url&quot; ||
+                    ANY $fileAttachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;com.adobe.pdf&quot;
+                    ).@count == 0 AND
+                SUBQUERY (
+                    $extensionItem.attachments,
                     $attachment,
-                    ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;com.adobe.pdf&quot; ||
                     ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;public.url&quot; ||
                     ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;public.plain-text&quot;
-                    ).@count &lt;= 2
+                    ).@count BETWEEN {1, 2}
             ).@count == 1
             </string>
 		</dict>

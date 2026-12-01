@@ -895,11 +895,8 @@ extension MainCoordinator: URLHandling {
             controller.newTab(reuseExisting: true, allowingKeyboard: false, entrance: .fromOutsideTheApp)
         case .quickLink:
             let query = AppDeepLinkSchemes.query(fromQuickLink: url)
-            if let handoff = SharedPDFHandoff(query: query) {
-                controller.loadSharedPDFInNewTab(handoff)
-            } else if !query.hasPrefix(SharedPDFHandoff.queryPrefix) {
-                controller.loadQueryInNewTab(query, reuseExisting: .any, entrance: .fromOutsideTheApp)
-            }
+            guard URL(string: query)?.isFileURL != true else { return true }
+            controller.loadQueryInNewTab(query, reuseExisting: .any, entrance: .fromOutsideTheApp)
         case .addFavorite:
             controller.startAddFavoriteFlow()
         case .fireButton:

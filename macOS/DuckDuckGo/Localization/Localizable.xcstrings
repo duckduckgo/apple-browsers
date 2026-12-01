@@ -126222,13 +126222,13 @@
       }
     },
     "vpn.excluded.domains.reconnect.notice" : {
-      "comment" : "Note in the excluded websites view explaining that changes apply to already open websites only after the VPN reconnects",
+      "comment" : "Note in the excluded websites view explaining that changes may take time to apply and that restarting the VPN applies them now",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Websites that are already open keep their previous setting until you reconnect the VPN."
+            "value" : "Changes may take some time to take effect. Restart the VPN to apply them now."
           }
         }
       }

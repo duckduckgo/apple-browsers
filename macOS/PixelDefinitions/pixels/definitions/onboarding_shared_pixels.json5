@@ -105,7 +105,7 @@
     "m_mac_onboarding_top-sites-picker": {
         "description": "Fired on the Top Sites Picker step of the linear onboarding flow, which offers popular sites to add as favorites.",
         "owners": ["andremartingo"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",

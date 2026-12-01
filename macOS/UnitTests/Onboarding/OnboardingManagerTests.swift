@@ -979,6 +979,17 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testAddFavorites_WhenSiteIsAlreadyAFavorite_LeavesItOutOfTheAddedCount() {
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("https://www.youtube.com")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(count: 0)))])
+    }
+
+    @MainActor
     func testStepCompleted_TopSitesPickerWithoutAddingSites_FiresSkippedPixel() {
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 

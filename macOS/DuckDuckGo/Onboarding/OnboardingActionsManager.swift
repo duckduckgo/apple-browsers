@@ -411,11 +411,13 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Each site without a favicon then gets the icon the page showed for it.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
         var newFavorites: [WebsiteInfo] = []
+        var promotedBookmarksCount = 0
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
                 guard !bookmark.isFavorite else { continue }
                 bookmark.isFavorite = true
                 bookmarkManager.update(bookmark: bookmark)
+                promotedBookmarksCount += 1
             } else {
                 newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
             }
@@ -425,7 +427,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
         didAddTopSitesPickerFavorites = true
-        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(.added(count: sites.count))))
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(.added(count: newFavorites.count + promotedBookmarksCount))))
     }
 
     func setAsDefault() {

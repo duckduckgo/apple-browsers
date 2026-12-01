@@ -243,7 +243,9 @@ final class AIChatFileAttachmentCardView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let onEdit else { return super.mouseDown(with: event) }
-        onEdit(attachmentId)
+        // In a draggable prompt bar a press may be a window drag, so open the editor only on a click.
+        guard let window, window.isMovableByWindowBackground else { return onEdit(attachmentId) }
+        window.dragOrClick { onEdit(attachmentId) }
     }
 
     override func accessibilityPerformPress() -> Bool {

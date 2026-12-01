@@ -202,11 +202,11 @@ extension Preferences {
 
                     if model.shouldShowSelectionToolsToggles {
                         ToggleMenuItem(UserText.aiChatShowSelectionToolsToggle,
-                                       isOn: $model.showSelectionTools)
+                                       isOn: model.showSelectionToolsBinding)
                         .accessibilityIdentifier("Preferences.AIChat.showSelectionToolsToggle")
 
                         ToggleMenuItem(UserText.aiChatShowSelectionToolsExpandedToggle,
-                                       isOn: $model.showSelectionToolsExpanded)
+                                       isOn: model.showSelectionToolsExpandedBinding)
                         .accessibilityIdentifier("Preferences.AIChat.showSelectionToolsExpandedToggle")
                         .disabled(!model.showSelectionTools)
                         .padding(.leading, 19)

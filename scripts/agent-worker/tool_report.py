@@ -219,14 +219,31 @@ def network_call(name, data):
     return bool(re.match(r"\s*(gh\s|git\s+(push|fetch|pull)\b|node\s+\S*/skills/)", cmd))
 
 
+# gh options that take a value as the next word, so the value isn't read as a subcommand or endpoint
+GH_VALUE_OPTIONS = {"-R", "--repo", "-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "-q",
+                    "--jq", "-t", "--template", "--input", "--json", "--job", "-b", "--body", "-B", "--base", "--title",
+                    "--body-file", "-L", "--limit", "-w", "--workflow", "--hostname", "-p", "--preview"}
+
+
 def command_key(command):
     """What counts as the same command when telling whether a failure was retried: the script for auto's node
-    scripts, the subcommand for gh and git, else the program"""
+    scripts, the subcommand for git, and for gh its first two words that aren't options or their values, such as
+    "pr view" or "api <endpoint>", so a retry only counts against the same subcommand or endpoint"""
     words = command.split()
     if words[:1] == ["node"] and len(words) > 1:
         return " ".join(words[:2])
     if words[:1] == ["gh"]:
-        return " ".join(words[:3])
+        positional, skip = [], False
+        for w in words[1:]:
+            if skip:
+                skip = False
+            elif w.startswith("-"):
+                skip = w in GH_VALUE_OPTIONS
+            else:
+                positional.append(w)
+                if len(positional) == 2:
+                    break
+        return " ".join(["gh"] + positional)
     if words[:1] == ["git"]:
         return " ".join(words[:2])
     return " ".join(words[:1])
@@ -270,8 +287,14 @@ def main():
                     elif block.get("type") == "tool_result":
                         tid = block.get("tool_use_id")
                         name, data = uses.get(tid, ("?", {}))
-                        if name == "Bash":
+                        # A call run in the background returns at once without an error, before the command ends, so
+                        # it says nothing about whether a retry worked. Leave it out
+                        background = data.get("run_in_background") or re.search(
+                            r"[Rr]unning in background|moved to the background", text_of(block.get("content"))[:500])
+                        at = None
+                        if name == "Bash" and not background:
                             calls.append((command_key(data.get("command") or ""), bool(block.get("is_error"))))
+                            at = len(calls) - 1
                         if not block.get("is_error"):
                             continue
                         error = text_of(block.get("content"))
@@ -282,10 +305,9 @@ def main():
                             denials.append({"tool_name": name, "tool_input": data, "tool_use_id": tid})
                             denied_ids.add(tid)
                         elif network_call(name, data):
-                            failed_at.append(((name, data, error), len(calls) - 1))
+                            failed_at.append(((name, data, error), at))
         for failure, i in failed_at:
-            key = calls[i][0]
-            retried = any(k == key and not bad for k, bad in calls[i + 1:])
+            retried = i is not None and any(k == calls[i][0] and not bad for k, bad in calls[i + 1:])
             (recovered if retried else failures).append(failure)
 
     md = ["# Tool report", "",

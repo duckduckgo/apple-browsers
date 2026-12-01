@@ -265,12 +265,29 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             self.navigationController?.popToViewController(self, animated: false)
             self.viewModel.isDeviceActivityPresented = true
         }
+        let presenter: UIViewController
         if let navigationController, navigationController.presentedViewController != nil {
-            navigationController.dismiss(animated: false, completion: showActivity)
-        } else if presentedViewController != nil {
-            dismiss(animated: false, completion: showActivity)
+            presenter = navigationController
         } else {
+            presenter = self
+        }
+        guard let sheet = presenter.presentedViewController else {
             showActivity()
+            return
+        }
+
+        let dismissSheet = {
+            guard presenter.presentedViewController === sheet else {
+                showActivity()
+                return
+            }
+            presenter.dismiss(animated: false, completion: showActivity)
+        }
+        if sheet.presentedViewController != nil {
+            // Complete the nested dismissal before removing its presenter.
+            sheet.dismiss(animated: false, completion: dismissSheet)
+        } else {
+            dismissSheet()
         }
     }
 

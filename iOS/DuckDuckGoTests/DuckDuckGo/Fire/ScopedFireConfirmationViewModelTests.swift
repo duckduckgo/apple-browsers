@@ -870,8 +870,9 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
 
     func testWhenNoTabViewModelThenChatsNoticeShowsOnlyInTabSwitcher() {
 
-        XCTAssertEqual(makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true).subtitle,
-                       UserText.scopedFireConfirmationChatsNotDeletedHint)
+        let tabSwitcher = makeSUT(tabViewModel: nil, source: .tabSwitcher, hasDuckAIChats: true)
+        XCTAssertEqual(tabSwitcher.subtitle, UserText.scopedFireConfirmationChatsNotDeletedHint)
+        XCTAssertEqual(tabSwitcher.subtitleAccessibilityLabel, UserText.scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel)
         XCTAssertNil(makeSUT(tabViewModel: nil, source: .settings, hasDuckAIChats: true).subtitle)
         XCTAssertNil(makeSUT(tabViewModel: nil, source: .tabSwitcher, browsingMode: .fire, hasDuckAIChats: true).subtitle)
     }

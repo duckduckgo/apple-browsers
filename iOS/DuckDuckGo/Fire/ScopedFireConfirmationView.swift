@@ -80,6 +80,19 @@ struct ScopedFireConfirmationView: View {
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
+    /// Draws the settings button's icon inline where the subtitle has a `%@` placeholder.
+    private func subtitleText(_ subtitle: String) -> Text {
+        let parts = subtitle.components(separatedBy: "%@")
+        guard parts.count == 2 else { return Text(subtitle) }
+        let icon = Text(Image(uiImage: DesignSystemImages.Glyphs.Size16.options).renderingMode(.template))
+            .foregroundColor(Color(designSystemColor: .iconsSecondary))
+            .baselineOffset(-2)
+        // Non-breaking spaces keep the icon on the same line as the words next to it.
+        let prefix = parts[0].hasSuffix(" ") ? String(parts[0].dropLast()) + "\u{00A0}" : parts[0]
+        let suffix = parts[1].hasPrefix(" ") ? "\u{00A0}" + String(parts[1].dropFirst()) : parts[1]
+        return Text(prefix) + icon + Text(suffix)
+    }
+
     private func settingsButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.options)
@@ -136,11 +149,12 @@ struct ScopedFireConfirmationView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = viewModel.subtitle {
-                    Text(subtitle)
+                    subtitleText(subtitle)
                         .daxSubheadRegular()
                         .foregroundColor(Color(designSystemColor: .textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(viewModel.subtitleAccessibilityLabel ?? subtitle)
                 }
             }
         }

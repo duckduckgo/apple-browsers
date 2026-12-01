@@ -74,6 +74,11 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     /// The subtitle text to display. Computed once during initialization.
     @Published private(set) var subtitle: String?
 
+    /// What VoiceOver reads for the subtitle when it differs from the text, such as when the text shows an inline icon.
+    var subtitleAccessibilityLabel: String? {
+        subtitle == UserText.scopedFireConfirmationChatsNotDeletedHint ? UserText.scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel : nil
+    }
+
     let headerTitle: String
     let showAnimation: Bool
     let buttons: [FireConfirmationButton]

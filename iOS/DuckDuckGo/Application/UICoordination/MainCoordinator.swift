@@ -133,8 +133,6 @@ final class MainCoordinator {
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          maliciousSiteProtectionService: MaliciousSiteProtectionService,
          customConfigurationURLProvider: CustomConfigurationURLProviding,
-         didFinishLaunchingStartTime: CFAbsoluteTime?,
-         isAppLaunchedInBackground: Bool,
          keyValueStore: ThrowingKeyValueStoring,
          systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging,
          daxDialogsManager: DaxDialogsManaging,
@@ -184,7 +182,7 @@ final class MainCoordinator {
                                                           subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                                           isStillOnboarding: { daxDialogsManager.isStillOnboarding() },
                                                           promoGate: promoCoordinationService,
-                                                          isRMFAdmissionEnabled: !isAppLaunchedInBackground,
+                                                          isRMFAdmissionEnabled: false,
                                                           promptExposureReporter: promptExposureReporter)
         self.homePageConfiguration = homePageConfiguration
         let previewsSource = DefaultTabPreviewsSource()
@@ -340,7 +338,6 @@ final class MainCoordinator {
                                         favicons: favicons,
                                         textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                         websiteDataManager: websiteDataManager,
-                                        appDidFinishLaunchingStartTime: didFinishLaunchingStartTime,
                                         maliciousSiteProtectionPreferencesManager: maliciousSiteProtectionService.preferencesManager,
                                         aiChatSettings: aiChatSettings,
                                         aiChatSyncCleaner: syncService.aiChatSyncCleaner,
@@ -825,14 +822,9 @@ final class MainCoordinator {
         isReadyForLaunchPrompts = false
         homePageConfiguration.handleAppBackgrounded()
         promoCoordinationService.handleAppBackgrounded()
-        resetAppStartTime()
         Task {
             await privacyStats.handleAppTermination()
         }
-    }
-
-    private func resetAppStartTime() {
-        controller.appDidFinishLaunchingStartTime = nil
     }
 
     private func fireDailyAdBlockingPixel() {

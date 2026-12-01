@@ -46,6 +46,16 @@ import WebKit
 
 extension AppDelegate {
 
+    @objc func previewUsageTime() {
+        usageTimeMonitor?.preview()
+    }
+
+#if DEBUG
+    @MainActor @objc func toggleUsageTimeReports() {
+        usageTimeMonitor?.togglePreviewEvery30Seconds()
+    }
+#endif
+
     // MARK: - DuckDuckGo
 
     @MainActor
@@ -1583,16 +1593,7 @@ extension MainViewController {
             return
         }
 
-        let tabs = models.compactMap { model -> Tab? in
-            guard let bookmark = model.entity as? Bookmark,
-                  let url = bookmark.urlObject else {
-                return nil
-            }
-
-            return Tab(content: .url(url, source: .bookmark(isFavorite: bookmark.isFavorite)),
-                       shouldLoadInBackground: true,
-                       burnerMode: tabCollectionViewModel.burnerMode)
-        }
+        let tabs = Tab.with(contentsOf: models.compactMap { $0.entity as? Bookmark }, burnerMode: tabCollectionViewModel.burnerMode)
         tabCollectionViewModel.append(tabs: tabs, andSelect: true)
     }
 
@@ -2137,6 +2138,11 @@ extension AppDelegate: NSMenuItemValidation {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+#if DEBUG
+        case #selector(AppDelegate.toggleUsageTimeReports):
+            menuItem.state = usageTimeMonitor?.isPreviewingEvery30Seconds == true ? .on : .off
+            return usageTimeMonitor != nil
+#endif
         case #selector(AppDelegate.closeAllWindows(_:)):
             return isDisplayingOneOrMoreWindows
 

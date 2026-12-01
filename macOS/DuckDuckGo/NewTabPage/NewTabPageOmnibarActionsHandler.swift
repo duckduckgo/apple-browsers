@@ -96,6 +96,7 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
             return
         }
 
+        UsageActivity.fromSubmission(url: url)?.record()
         NewTabPageLinkOpener.open(
             url,
             source: Self.searchBoxSource(for: url),
@@ -157,6 +158,7 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
                     Logger.newTabPageOmnibar.error("Failed to convert suggestion to URL")
                     return
                 }
+                UsageActivity.fromSubmission(url: suggestionUrl, suggestion: appSuggestion)?.record()
                 NewTabPageLinkOpener.open(
                     suggestionUrl,
                     source: Self.searchBoxSource(for: suggestionUrl),

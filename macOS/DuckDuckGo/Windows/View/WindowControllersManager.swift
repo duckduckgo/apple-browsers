@@ -288,6 +288,7 @@ extension WindowControllersManager {
     }
 
     func open(_ url: URL, with linkOpenBehavior: LinkOpenBehavior, setBurner: Bool? = nil, source: Tab.TabContent.URLSource, target: MainWindowController?) {
+        if case .bookmark = source { UsageActivity.bookmark.record() }
         let windowController = target ?? lastKeyMainWindowController
         switch (linkOpenBehavior, windowController) {
         case (.currentTab, let .some(windowController)) where windowController.window?.isPopUpWindow == false:

@@ -81,7 +81,9 @@ let package = Package(
                 .product(name: "LlamaRuntime", package: "LlamaRuntime")
             ],
             resources: [
-                .process("Resources")
+                .process("Resources"),
+                // Copied rather than processed: every skill's file is named SKILL.md, and processing flattens folders.
+                .copy("Shared/Skills/Bundled")
             ]
         ),
         .target(

@@ -817,6 +817,162 @@
         }
       }
     },
+    "aichat.skill.label.add-comments-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it adds comments to selected code. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add Comments"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.answer-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it answers a selected question. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Answer"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.change-tone-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it rewrites selected text in a chosen tone, such as professional or casual. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tone"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.define-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it defines a selected word. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Define"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.explain-code-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it explains what selected code does. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Explain Code"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.explain-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it explains selected text in plain language. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Explain"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.find-bugs-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it points out bugs in selected code. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find Bugs"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.fix-grammar-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it fixes the spelling and grammar of selected text. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fix Grammar"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.key-points-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it lists the key points of selected text. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Key Points"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.reword-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it suggests better words for a selected word. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reword"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.shorten-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it rewrites selected text to be shorter. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shorten"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.summarize-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it summarizes selected text. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarize"
+          }
+        }
+      }
+    },
+    "aichat.skill.label.translate-selection" : {
+      "comment" : "Duck.ai action on text the user selected on a web page, shown in the selection toolbar and the right-click menu: it translates selected text. Keep it short, one or two words, in title case where the language uses it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate"
+          }
+        }
+      }
+    },
     "duckai.contextual.ask.about.page" : {
       "comment" : "Title for the button that re-attaches the current page's content after the user removed it",
       "extractionState" : "extracted_with_value",

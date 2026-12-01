@@ -83,8 +83,11 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
             featureFlagger: MockFeatureFlagger(),
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -120,11 +123,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle"],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -138,7 +142,7 @@ class OnboardingManagerTests: XCTestCase {
                                   homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
 
         XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode", "searchOrChat"])
-        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle"])
+        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle", "topSitesPicker"])
         XCTAssertEqual(manager.configuration.order, "v4")
     }
 
@@ -179,7 +183,10 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: MockFeatureFlagger(),
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -189,11 +196,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle"],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -780,7 +788,9 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -849,9 +859,11 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             aiChatPreferencesStorage: aiChatPreferencesStorage,
             homepageSearchModeSeedPersistor: homepageSearchModeSeedPersistor,
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -897,6 +909,38 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
     }
 
+    // MARK: - Top sites picker
+
+    @MainActor
+    func testTopSitesPickerAnswer_WhenFewerThanFiveFavorites_ShowsStepWithExistingFavorites() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: ["https://www.youtube.com/", "https://mail.google.com/"])
+
+        let answer = manager.topSitesPickerAnswer()
+
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/", "https://mail.google.com/"]))
+    }
+
+    @MainActor
+    func testTopSitesPickerAnswer_WhenFiveFavorites_HidesStep() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: (1...5).map { "https://site\($0).com/" })
+
+        let answer = manager.topSitesPickerAnswer()
+
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: false, existingFavorites: nil))
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSiteIsBookmarkedWithTrailingSlash_MarksThatBookmarkAsFavorite() {
+        let bookmark = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: false)
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = bookmark
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("https://www.youtube.com")])
+
+        XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
+        XCTAssertTrue(bookmark.isFavorite)
+    }
 }
 
 // MARK: - Chrome extension experiment test helpers
@@ -916,7 +960,9 @@ private extension OnboardingManagerTests {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -924,5 +970,39 @@ private extension OnboardingManagerTests {
 
     func makeFeatureFlagger(cohort: FeatureFlag.OnboardingChromeExtensionCohort?) -> MockFeatureFlagger {
         MockFeatureFlagger(resolveCohortStub: cohort)
+    }
+}
+
+// MARK: - Top sites picker test helpers
+
+private extension OnboardingManagerTests {
+
+    @MainActor
+    func makeTopSitesPickerManager(favoriteURLs: [String]) -> OnboardingActionsManager {
+        let favorites = favoriteURLs.map { Bookmark(id: UUID().uuidString, url: $0, title: $0, isFavorite: true) }
+        return makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(list: BookmarkList(entities: favorites, favorites: favorites)))
+    }
+
+    @MainActor
+    func makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager) -> OnboardingActionsManager {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.onboardingTopSitesPicker.rawValue: true])
+        return OnboardingActionsManager(
+            navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
+            dockCustomization: dockCustomization,
+            defaultBrowserProvider: defaultBrowserProvider,
+            appearancePreferences: appearancePreferences,
+            startupPreferences: startupPreferences,
+            dataImportProvider: importProvider,
+            bookmarkManager: bookmarkManager,
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
+            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            chromeExtensionInstaller: chromeExtensionInstaller
+        )
+    }
+
+    func pickedSite(_ url: String) -> OnboardingUserScript.FavoriteSite {
+        OnboardingUserScript.FavoriteSite(id: url, url: URL(string: url)!, title: url)
     }
 }

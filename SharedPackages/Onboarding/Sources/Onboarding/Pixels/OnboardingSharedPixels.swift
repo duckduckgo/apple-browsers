@@ -304,8 +304,8 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
         public enum Value: Equatable {
             /// The user left the step without adding any site.
             case skipped
-            /// The user added sites; the count excludes sites that were already favorites.
-            case added(count: Int)
+            /// The user added sites, by the picker's site ids; sites that were already favorites are left out.
+            case added(siteIDs: [String])
         }
 
         case shown
@@ -734,8 +734,8 @@ private extension OnboardingSharedPixelEvent {
                 return nil
             case .clicked(.skipped):
                 return ParameterValues.dismiss
-            case .clicked(.added(let count)):
-                return addedSitesBucket(for: count)
+            case .clicked(.added(let siteIDs)):
+                return String(siteIDs.count)
             }
         case .searchChatToggle(let event):
             switch event {
@@ -785,16 +785,6 @@ private extension OnboardingSharedPixelEvent {
         }
     }
 
-    /// Buckets keep the value coarse, so the pixel can't single out a user by an unusual count.
-    func addedSitesBucket(for count: Int) -> String {
-        switch count {
-        case ...0: return "0"
-        case 1...2: return "1-2"
-        case 3...4: return "3-4"
-        default: return "5+"
-        }
-    }
-
     // Screen-specific toggle states emitted as their own pixel parameters (in addition to `event`/`value`).
     var extraParameters: [String: String] {
         switch self {
@@ -809,6 +799,8 @@ private extension OnboardingSharedPixelEvent {
                 "cookie_popup_protection_enabled": String(cookiePopUpProtectionEnabled),
                 "popups_without_optouts_enabled": String(popUpsWithoutOptOutsEnabled)
             ]
+        case .topSitesPicker(.clicked(.added(let siteIDs))) where !siteIDs.isEmpty:
+            return ["sites": siteIDs.joined(separator: ",")]
         default:
             return [:]
         }

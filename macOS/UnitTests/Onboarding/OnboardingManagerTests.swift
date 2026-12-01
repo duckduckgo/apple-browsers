@@ -940,7 +940,7 @@ class OnboardingManagerTests: XCTestCase {
         bookmarkManager.bookmarkForVariantUrl = bookmark
         let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
 
-        manager.addFavorites([pickedSite("https://www.youtube.com")])
+        manager.addFavorites([pickedSite("youtube")])
 
         XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
         XCTAssertTrue(bookmark.isFavorite)
@@ -951,7 +951,7 @@ class OnboardingManagerTests: XCTestCase {
         let faviconSeeder = MockTopSitesPickerFaviconSeeder()
         let seeded = expectSeededSites(by: faviconSeeder)
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), faviconSeeder: faviconSeeder)
-        let sites = [pickedSite("https://www.youtube.com"), pickedSite("https://www.reddit.com")]
+        let sites = [pickedSite("youtube"), pickedSite("reddit")]
 
         manager.addFavorites(sites)
 
@@ -971,22 +971,22 @@ class OnboardingManagerTests: XCTestCase {
     @MainActor
     func testStepCompleted_TopSitesPickerAfterAddingSites_FiresOnlyTheAddedCount() {
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
-        manager.addFavorites([pickedSite("https://www.youtube.com"), pickedSite("https://www.reddit.com")])
+        manager.addFavorites([pickedSite("youtube"), pickedSite("reddit")])
 
         manager.stepCompleted(step: .topSitesPicker)
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(count: 2)))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(siteIDs: ["youtube", "reddit"])))])
     }
 
     @MainActor
-    func testAddFavorites_WhenSiteIsAlreadyAFavorite_LeavesItOutOfTheAddedCount() {
+    func testAddFavorites_WhenSiteIsAlreadyAFavorite_LeavesItOutOfTheAddedSites() {
         let bookmarkManager = MockBookmarkManager()
         bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
         let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
 
-        manager.addFavorites([pickedSite("https://www.youtube.com")])
+        manager.addFavorites([pickedSite("youtube")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(count: 0)))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(siteIDs: [])))])
     }
 
     @MainActor
@@ -1067,8 +1067,8 @@ private extension OnboardingManagerTests {
         )
     }
 
-    func pickedSite(_ url: String) -> OnboardingUserScript.FavoriteSite {
-        OnboardingUserScript.FavoriteSite(id: url, url: URL(string: url)!, title: url)
+    func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
+        OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {

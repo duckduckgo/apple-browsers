@@ -114,8 +114,14 @@
             {
                 "key": "value",
                 "type": "string",
-                "description": "Number of sites added as favorites (0, 1-2, 3-4 or 5+), not counting sites that were already favorites, or dismiss if the user skipped the step",
-                "enum": ["0", "1-2", "3-4", "5+", "dismiss"]
+                "description": "Number of sites added as favorites (0 to 10), not counting sites that were already favorites, or dismiss if the user skipped the step",
+                "enum": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "dismiss"]
+            },
+            {
+                "key": "sites",
+                "type": "string",
+                "description": "Comma-separated ids of the sites added as favorites, in the order the page sends them, from the picker's ids (gmail, outlook, yahooMail, youtube, reddit, facebook, netflix, bbcNews, wikipedia, amazon). Only sent when at least one site was added",
+                "pattern": "^[A-Za-z]+(,[A-Za-z]+)*$"
             },
             "onboardingInstallType",
             "onboardingDaysSinceInstall"

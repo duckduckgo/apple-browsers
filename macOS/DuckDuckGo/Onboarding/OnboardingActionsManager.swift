@@ -223,7 +223,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private var didRequestDefaultBrowser: Bool = false
 
     /// Set when the page sends the sites picked on the top sites picker, so leaving the step without it counts as a skip.
-
     private var didAddTopSitesPickerFavorites = false
 
     // MARK: Chrome extension install
@@ -411,23 +410,23 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Each site without a favicon then gets the icon the page showed for it.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
         var newFavorites: [WebsiteInfo] = []
-        var promotedBookmarksCount = 0
+        var addedSiteIDs: [String] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
                 guard !bookmark.isFavorite else { continue }
                 bookmark.isFavorite = true
                 bookmarkManager.update(bookmark: bookmark)
-                promotedBookmarksCount += 1
             } else {
                 newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
             }
+            addedSiteIDs.append(site.id)
         }
         bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
         didAddTopSitesPickerFavorites = true
-        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(.added(count: newFavorites.count + promotedBookmarksCount))))
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(.added(siteIDs: addedSiteIDs))))
     }
 
     func setAsDefault() {

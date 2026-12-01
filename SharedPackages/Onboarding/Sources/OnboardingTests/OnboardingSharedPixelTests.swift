@@ -283,13 +283,26 @@ final class OnboardingSharedPixelTests: XCTestCase {
         XCTAssertEqual(event.pixel.parameters?["value"], "dismiss")
     }
 
-    func testWhenTopSitesPickerSitesAddedThenValueIsTheBucketedCount() {
+    func testWhenTopSitesPickerSitesAddedThenValueIsTheCountAndSitesAreTheIDs() throws {
         let pixelFiring = PixelKitMock()
         let pixelHandler = makeHandler(pixelFiring: pixelFiring)
 
-        [0, 1, 2, 3, 4, 5, 9].forEach { pixelHandler.fire(.topSitesPicker(.clicked(.added(count: $0)))) }
+        pixelHandler.fire(.topSitesPicker(.clicked(.added(siteIDs: ["youtube", "reddit", "bbcNews"]))))
 
-        XCTAssertEqual(pixelFiring.actualFireCalls.map { $0.pixel.parameters?["value"] }, ["0", "1-2", "1-2", "3-4", "3-4", "5+", "5+"])
+        let event = try XCTUnwrap(pixelFiring.actualFireCalls.first)
+        XCTAssertEqual(event.pixel.parameters?["value"], "3")
+        XCTAssertEqual(event.pixel.parameters?["sites"], "youtube,reddit,bbcNews")
+    }
+
+    func testWhenTopSitesPickerAddsNoNewSitesThenValueIsZeroWithoutSites() throws {
+        let pixelFiring = PixelKitMock()
+        let pixelHandler = makeHandler(pixelFiring: pixelFiring)
+
+        pixelHandler.fire(.topSitesPicker(.clicked(.added(siteIDs: []))))
+
+        let event = try XCTUnwrap(pixelFiring.actualFireCalls.first)
+        XCTAssertEqual(event.pixel.parameters?["value"], "0")
+        XCTAssertNil(event.pixel.parameters?["sites"])
     }
 
     func testWhenInstallTypeIsProvidedThenInstallTypeParameterIsIncluded() throws {

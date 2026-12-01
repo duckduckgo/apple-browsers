@@ -38,6 +38,9 @@ SKILL = os.path.dirname(SCRIPTS)
 ROOT = os.path.realpath(os.path.join(SKILL, "..", "..", ".."))   # the checkout this skill belongs to
 VERIFY_SH = os.path.join(SCRIPTS, "verify.sh")
 HOME = os.environ.get("VERIFY_MACOS_HOME", os.path.expanduser("~/.ddg-verify-macos"))
+# Absolute against where the command ran, before any verify.sh step runs from the checkout it builds (a base worktree)
+if os.environ.get("VERIFY_MACOS_PACKAGES"):
+    os.environ["VERIFY_MACOS_PACKAGES"] = os.path.abspath(os.path.expanduser(os.environ["VERIFY_MACOS_PACKAGES"]))
 TARGETS = ("mac", "vm", "vm-1", "vm-2")
 VIDEO = "recording.mp4"
 FIXTURE = os.path.join(SKILL, "fixture")

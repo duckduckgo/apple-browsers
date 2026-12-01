@@ -290,6 +290,14 @@ build)
     pid=$(app_pid); if [[ -n "$pid" ]]; then on_target 'kill "$1"' "$pid"; sleep 1; fi
     stop_stream
     rm -f "$RUN_DIR"/{launch.json,mark.json,pixels.ndjson,pixels.json,vm-wide.jsonl,wide-events.json,pixel_stream.err}
+    # With resolution off, xcodebuild needs the workspace's Package.resolved and can't write it. It's gitignored, so a
+    # new worktree has none until it's copied in (prove --base copies this checkout's)
+    ws_resolved="DuckDuckGo.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    if [[ -n "${VERIFY_MACOS_PACKAGES:-}" && ! -f "$worktree/$ws_resolved" ]]; then
+        echo "NO PACKAGE.RESOLVED: $worktree has no $ws_resolved, which VERIFY_MACOS_PACKAGES needs."
+        echo "  Copy it from the checkout that resolved the packages in VERIFY_MACOS_PACKAGES."
+        exit 2
+    fi
     # One build at a time: parallel topics share DerivedData. Only the drive in the VMs runs in parallel.
     build_lock="$VERIFY_HOME/.build-lock"
     for i in $(seq 1800); do

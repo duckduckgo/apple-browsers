@@ -100,6 +100,10 @@ class BuildWithPreResolvedPackagesTests(unittest.TestCase):
         BuildResolvesPackagesTests.setUp(self)
         self.packages = os.path.join(self.home, "pkgs")
         os.makedirs(self.packages)
+        self.resolved = os.path.join(self.repo, "DuckDuckGo.xcworkspace", "xcshareddata", "swiftpm", "Package.resolved")
+        os.makedirs(os.path.dirname(self.resolved))
+        with open(self.resolved, "w") as f:
+            f.write('{"pins": [], "version": 3}\n')
 
     def build(self, packages, mode="stale-cache", cwd=None):
         p = subprocess.run([VERIFY, "build", "build-test", self.repo, "--no-launch"], cwd=cwd, capture_output=True,
@@ -126,6 +130,22 @@ class BuildWithPreResolvedPackagesTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("VERIFY_MACOS_PACKAGES is not a directory", p.stdout)
         self.assertEqual(calls, [])
+
+    def test_a_checkout_without_the_workspace_package_resolved_is_an_error_before_building(self):
+        os.remove(self.resolved)
+        p, calls = self.build(self.packages)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("NO PACKAGE.RESOLVED", p.stdout)
+        self.assertEqual(calls, [])
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".build-lock")), "the build lock is never taken")
+
+    def test_the_harness_makes_a_relative_packages_dir_absolute_where_the_command_ran(self):
+        # Before any verify.sh step, which runs from the checkout it builds (a base worktree for prove --base)
+        code = "import os, harness; print(os.environ['VERIFY_MACOS_PACKAGES'])"
+        p = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {os.path.join(SKILL, 'scripts')!r}); {code}"],
+                           cwd=self.home, capture_output=True, text=True, timeout=60,
+                           env={**self.env, "VERIFY_MACOS_PACKAGES": "pkgs"})
+        self.assertEqual(p.stdout.strip(), os.path.join(os.path.realpath(self.home), "pkgs"), p.stderr)
 
 
 class DoctorInAnyLocaleTests(unittest.TestCase):

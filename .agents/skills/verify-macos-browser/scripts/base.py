@@ -25,7 +25,7 @@ BASE_TREES = os.path.join(HOME, "base")
 AS_DECLARED, UNEXPECTED, NOT_SHOWN = "as declared", "unexpected", "not shown"
 BY_DESIGN = ["app under test", "output folder"]   # all that should differ between the two runs
 LOCAL_PORT = re.compile(r"(127\.0\.0\.1|localhost|\[::1\]):\d+")   # the fixture's port is new every run
-RESOLVED = "macOS/DuckDuckGo-macOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+WORKSPACE_RESOLVED = "DuckDuckGo.xcworkspace/xcshareddata/swiftpm/Package.resolved"   # gitignored
 STALE_DAYS = 3   # longer than any run, so a base worktree another run is using is never removed under it
 
 
@@ -138,6 +138,39 @@ def _git(cwd, *args):
     return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True)
 
 
+def _pins(text):
+    """The packages a Package.resolved pins, as sorted (identity, revision, version), or None when it can't be read.
+    originHash is left out: Xcode rewrites it without any pin changing"""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    pins = data.get("pins") or (data.get("object") or {}).get("pins") or []
+    return sorted((p.get("identity") or p.get("package") or "", (p.get("state") or {}).get("revision") or "",
+                   (p.get("state") or {}).get("version") or "") for p in pins if isinstance(p, dict))
+
+
+def packages_differ(sha, root=ROOT):
+    """The tracked Package.resolved files whose pins differ between this checkout and `sha`. The workspace's own
+    Package.resolved, which the build reads, is untracked and made from these, so when none differ the base can build
+    from this checkout's resolved packages and its workspace Package.resolved"""
+    resolved = lambda out: {p for p in out.splitlines() if p.endswith("Package.resolved")}
+    paths = resolved(_git(root, "ls-files").stdout) | resolved(_git(root, "ls-tree", "-r", "--name-only", sha).stdout)
+    differ = []
+    for path in sorted(paths):
+        try:
+            with open(os.path.join(root, path)) as f:
+                here = _pins(f.read())
+        except OSError:
+            here = None
+        shown = _git(root, "show", f"{sha}:{path}")
+        if here != (_pins(shown.stdout) if shown.returncode == 0 else None):
+            differ.append(path)
+    return differ
+
+
 def base_worktree(sha, root=ROOT, trees=BASE_TREES):
     """This repo at `sha` in a worktree kept for reuse, with its own DerivedData. A worktree left by an earlier run is
     trusted only when it is checked out at `sha` with nothing changed; otherwise it is removed and added again."""
@@ -146,6 +179,7 @@ def base_worktree(sha, root=ROOT, trees=BASE_TREES):
         status = _git(tree, "status", "--porcelain")
         if _git(tree, "rev-parse", "HEAD").stdout.strip() == sha and status.returncode == 0 and not status.stdout.strip():
             os.utime(tree)   # last used, for prune_base
+            _workspace_resolved(tree, root)
             return tree
         _remove(tree, root)
     os.makedirs(trees, exist_ok=True)
@@ -153,7 +187,18 @@ def base_worktree(sha, root=ROOT, trees=BASE_TREES):
     if p.returncode:
         raise ProofError(f"git worktree add {sha[:12]} failed: {harness._line(p.stderr[-400:])}")
     os.makedirs(os.path.join(tree, ".build", "DerivedData-verify"), exist_ok=True)   # verify.sh builds there: its own
+    _workspace_resolved(tree, root)
     return tree
+
+
+def _workspace_resolved(tree, root=ROOT):
+    """With VERIFY_MACOS_PACKAGES, give the base worktree this checkout's workspace Package.resolved. It is gitignored,
+    so a new worktree has none, and with resolution off xcodebuild can't write one. prove_base has checked that the
+    tracked lockfiles it is made from pin the same packages. verify.sh says so if neither has it"""
+    src, dst = os.path.join(root, WORKSPACE_RESOLVED), os.path.join(tree, WORKSPACE_RESOLVED)
+    if os.environ.get("VERIFY_MACOS_PACKAGES") and os.path.isfile(src):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
 
 
 def _remove(tree, root=ROOT):
@@ -203,10 +248,11 @@ def prove_base(path, ref, target, evidence_dir=None, video=True):
         raise harness.Refused(f"--base {ref!r} is not a commit")
     sha = resolved.stdout.strip()
     # The base build uses VERIFY_MACOS_PACKAGES with resolution off, and that dir only has this checkout's versions
-    if os.environ.get("VERIFY_MACOS_PACKAGES") and _git(ROOT, "diff", "--quiet", sha, "--", RESOLVED).returncode:
-        raise harness.Refused(f"--base {ref!r} pins different Swift packages than this checkout, and "
-                              "VERIFY_MACOS_PACKAGES only has this checkout's: compare against a base with the same "
-                              "Package.resolved")
+    differ = packages_differ(sha) if os.environ.get("VERIFY_MACOS_PACKAGES") else []
+    if differ:
+        raise harness.Refused(f"--base {ref!r} pins different Swift packages than this checkout ({', '.join(differ)}), "
+                              "and VERIFY_MACOS_PACKAGES only has this checkout's: compare against a base with the same "
+                              "pins")
     evidence, proof = harness.attempt_dir(path, root)
     shown_dir = root if evidence_dir else None
     topic = harness.topic_of(evidence)

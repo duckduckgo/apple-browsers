@@ -1,6 +1,7 @@
 """Tests for prove --base's pure parts: base expectations, the combined verdict, report.md and the kept base worktree.
 No app, build or VM. Run: python3 -I -m unittest discover -s .agents/skills/verify-macos-browser/tests -p 'test_*.py'
 """
+import json
 import os
 import subprocess
 import sys
@@ -239,20 +240,17 @@ class ConditionsTests(unittest.TestCase):
 
 
 class PreResolvedPackagesTests(unittest.TestCase):
-    """prove --base refuses a base whose Package.resolved differs when VERIFY_MACOS_PACKAGES is set, since that dir
+    """prove --base refuses a base that pins other Swift packages when VERIFY_MACOS_PACKAGES is set, since that dir
     only has this checkout's packages and the base build doesn't resolve."""
 
-    def prove(self, packages, differs):
-        def git(cwd, *args):
-            if args[0] == "diff":
-                return subprocess.CompletedProcess(args, 1 if differs else 0)
-            return subprocess.CompletedProcess(args, 0, "a" * 40 + "\n", "")
-
+    def prove(self, packages, differ):
         class Started(Exception):
             pass
 
         env = {"VERIFY_MACOS_PACKAGES": packages} if packages else {}
+        git = lambda cwd, *args: subprocess.CompletedProcess(args, 0, "a" * 40 + "\n", "")
         with mock.patch.dict(os.environ, env), mock.patch.object(base, "_git", side_effect=git), \
+                mock.patch.object(base, "packages_differ", return_value=differ), \
                 mock.patch.object(harness, "load", return_value=(object(), [])), \
                 mock.patch.object(harness, "evidence_root", return_value="/e"), \
                 mock.patch.object(harness, "attempt_dir", side_effect=Started) as attempt:
@@ -267,15 +265,65 @@ class PreResolvedPackagesTests(unittest.TestCase):
             finally:
                 self.attempt = attempt
 
-    def test_a_base_with_other_packages_is_refused(self):
-        self.assertIn("pins different Swift packages", self.prove("/pkgs", differs=True))
+    def test_a_base_with_other_packages_is_refused_and_names_the_lockfile(self):
+        message = self.prove("/pkgs", differ=["macOS/x/Package.resolved"])
+        self.assertIn("pins different Swift packages", message)
+        self.assertIn("macOS/x/Package.resolved", message)
         self.attempt.assert_not_called()
 
     def test_a_base_with_the_same_packages_goes_ahead(self):
-        self.assertEqual(self.prove("/pkgs", differs=False), "started")
+        self.assertEqual(self.prove("/pkgs", differ=[]), "started")
 
     def test_without_pre_resolved_packages_any_base_goes_ahead(self):
-        self.assertEqual(self.prove("", differs=True), "started")
+        self.assertEqual(self.prove("", differ=["macOS/x/Package.resolved"]), "started")
+
+
+def resolved(pins, origin="aaa"):
+    return json.dumps({"originHash": origin, "pins": [
+        {"identity": name, "kind": "remoteSourceControl", "location": f"https://example.com/{name}",
+         "state": {"revision": rev, "version": "1.0.0"}} for name, rev in pins], "version": 3}, indent=2)
+
+
+class PackagesDifferTests(unittest.TestCase):
+    """The base can build from this checkout's packages when every tracked Package.resolved pins the same packages.
+    originHash doesn't count: Xcode rewrites it without any pin changing."""
+    LOCK = "macOS/DuckDuckGo-macOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    SHARED = "SharedPackages/Kit/Package.resolved"
+
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        for cmd in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+            self.git(*cmd)
+        self.write(self.LOCK, resolved([("kit", "1" * 40)]))
+        self.write(self.SHARED, resolved([("dep", "2" * 40)]))
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.sha = self.git("rev-parse", "HEAD").strip()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.repo, *args], capture_output=True, text=True, check=True).stdout
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(os.path.join(self.repo, path)), exist_ok=True)
+        with open(os.path.join(self.repo, path), "w") as f:
+            f.write(text)
+
+    def test_the_same_pins_do_not_differ(self):
+        self.assertEqual(base.packages_differ(self.sha, self.repo), [])
+
+    def test_an_origin_hash_alone_does_not_differ(self):
+        self.write(self.LOCK, resolved([("kit", "1" * 40)], origin="bbb"))
+        self.assertEqual(base.packages_differ(self.sha, self.repo), [])
+
+    def test_a_changed_pin_in_any_lockfile_differs(self):
+        self.write(self.SHARED, resolved([("dep", "3" * 40)]))
+        self.assertEqual(base.packages_differ(self.sha, self.repo), [self.SHARED])
+
+    def test_a_lockfile_only_one_side_has_differs(self):
+        new = "SharedPackages/New/Package.resolved"
+        self.write(new, resolved([("new", "4" * 40)]))
+        self.git("add", new)
+        self.assertEqual(base.packages_differ(self.sha, self.repo), [new])
 
 
 class BaseWorktreeTests(unittest.TestCase):
@@ -284,13 +332,37 @@ class BaseWorktreeTests(unittest.TestCase):
         for cmd in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
             self.git(*cmd)
         with open(os.path.join(self.repo, ".gitignore"), "w") as f:
-            f.write(".build/\n")
+            f.write(f".build/\n{base.WORKSPACE_RESOLVED}\n")   # as in this repo
         self.git("add", ".")
         self.git("commit", "-qm", "base")
         self.sha = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args, cwd=None):
         return subprocess.run(["git", "-C", cwd or self.repo, *args], check=True, capture_output=True, text=True).stdout
+
+    def with_workspace_resolved(self):
+        path = os.path.join(self.repo, base.WORKSPACE_RESOLVED)
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write('{"pins": []}\n')
+
+    def test_with_pre_resolved_packages_the_workspace_package_resolved_is_copied_and_the_tree_stays_reusable(self):
+        self.with_workspace_resolved()
+        with mock.patch.dict(os.environ, {"VERIFY_MACOS_PACKAGES": "/pkgs"}):
+            tree = base.base_worktree(self.sha, self.repo, self.trees)
+            with open(os.path.join(tree, base.WORKSPACE_RESOLVED)) as f:
+                self.assertEqual(f.read(), '{"pins": []}\n')
+            built = os.path.join(tree, ".build", "DerivedData-verify", "built")
+            open(built, "w").close()
+            self.assertEqual(base.base_worktree(self.sha, self.repo, self.trees), tree)
+            self.assertTrue(os.path.exists(built), "the copy doesn't make the worktree look changed")
+
+    def test_without_pre_resolved_packages_the_workspace_package_resolved_is_left_to_xcodebuild(self):
+        self.with_workspace_resolved()
+        with mock.patch.dict(os.environ, {}):
+            os.environ.pop("VERIFY_MACOS_PACKAGES", None)
+            tree = base.base_worktree(self.sha, self.repo, self.trees)
+        self.assertFalse(os.path.exists(os.path.join(tree, base.WORKSPACE_RESOLVED)))
 
     def test_a_clean_worktree_is_reused_with_its_build(self):
         tree = base.base_worktree(self.sha, self.repo, self.trees)

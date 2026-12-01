@@ -115,8 +115,35 @@
 /* Remove Device View - Title */
 "remove.device.title" = "Remove Device?";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "You have no recent activity";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Recently synced or removed devices:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Just now";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Device activity is temporarily unavailable";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Not yet reviewed";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Only this device is synced";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Removed";
+
 /* Device Activity row title. First placeholder is the action and second is the device name. */
 "sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Synced";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Device Activity";
 
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Share Download Link";

@@ -59,7 +59,7 @@ final class AIChatAttachmentsCarouselView: NSView {
     var expandedHeight: CGFloat {
         guard usesPills else { return Self.expandedHeight }
         let rowHeight = attachments.map { entry -> CGFloat in
-            if case .image = entry { return AIChatImageAttachmentThumbnailView.totalHeight }
+            if case .image = entry, !usesPills { return AIChatImageAttachmentThumbnailView.totalHeight }
             return AIChatAttachmentPillView.totalHeight
         }.max() ?? 0
         return rowHeight + 2 * Self.shadowMargin
@@ -333,6 +333,11 @@ final class AIChatAttachmentsCarouselView: NSView {
     private func makeView(for entry: AIChatPanelAttachment) -> NSView {
         switch entry {
         case .image(let imageAttachment):
+            if usesPills {
+                let pill = AIChatAttachmentPillView(image: imageAttachment)
+                pill.onRemove = { [weak self] in self?.onImageAttachmentRemoveRequested?(imageAttachment.id) }
+                return pill
+            }
             let view = AIChatImageAttachmentThumbnailView(attachment: imageAttachment)
             view.onRemove = { [weak self] id in
                 self?.onImageAttachmentRemoveRequested?(id)

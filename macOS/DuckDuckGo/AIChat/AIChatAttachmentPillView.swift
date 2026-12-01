@@ -21,7 +21,7 @@ import AppKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
 
-/// A tab, file or pasted-text attachment as one rounded pill: leading icon, one-line title and a trailing remove button.
+/// A tab, image, file or pasted-text attachment as one rounded pill: leading icon, one-line title and a trailing remove button.
 final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
@@ -31,6 +31,7 @@ final class AIChatAttachmentPillView: NSView {
         static let iconSize: CGFloat = 16
         static let spacing: CGFloat = 4
         static let removeButtonSize: CGFloat = 16
+        static let imageRemoveButtonInset: CGFloat = 10
 
         static let removeButtonBackgroundColorName = "AIChatRemoveButtonBackgroundColor"
         static let removeButtonIconColorName = "AIChatRemoveButtonIconColor"
@@ -42,6 +43,9 @@ final class AIChatAttachmentPillView: NSView {
 
     /// Set on pasted-text pills only: a click on the pill, or its VoiceOver press, opens the editor.
     var onEdit: (() -> Void)?
+
+    private let imageLayer = CALayer()
+    private var removeButtonTrailingConstraint: NSLayoutConstraint?
 
     private let iconView: NSImageView = {
         let imageView = NSImageView()
@@ -83,6 +87,23 @@ final class AIChatAttachmentPillView: NSView {
         update(with: tab)
     }
 
+    /// The photo fills the whole pill, cropped; the remove button sits over it on a solid circle.
+    convenience init(image attachment: AIChatImageAttachment) {
+        self.init()
+        iconView.isHidden = true
+        titleLabel.isHidden = true
+        layer?.masksToBounds = true
+        imageLayer.contentsGravity = .resizeAspectFill
+        imageLayer.masksToBounds = true
+        layer?.insertSublayer(imageLayer, at: 0)
+        if let cgImage = attachment.image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            imageLayer.contents = cgImage
+            imageLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
+        }
+        removeButtonTrailingConstraint?.constant = -Constants.imageRemoveButtonInset
+        setAccessibilityLabel(attachment.fileName)
+    }
+
     convenience init(file: AIChatFileAttachment) {
         self.init()
         // No 16-point PDF icon in the design system; the 24-point one is a vector and scales down cleanly.
@@ -108,6 +129,7 @@ final class AIChatAttachmentPillView: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.cornerRadius = Constants.height / 2
+        layer?.cornerCurve = .continuous
         setAccessibilityElement(true)
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
 
@@ -117,7 +139,11 @@ final class AIChatAttachmentPillView: NSView {
         removeButton.target = self
         removeButton.action = #selector(removeButtonClicked)
 
+        let removeTrailing = removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.horizontalPadding)
+        removeButtonTrailingConstraint = removeTrailing
+
         NSLayoutConstraint.activate([
+            removeTrailing,
             widthAnchor.constraint(equalToConstant: Constants.width),
             heightAnchor.constraint(equalToConstant: Constants.height),
 
@@ -130,7 +156,6 @@ final class AIChatAttachmentPillView: NSView {
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
 
-            removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.horizontalPadding),
             removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             removeButton.widthAnchor.constraint(equalToConstant: Constants.removeButtonSize),
             removeButton.heightAnchor.constraint(equalToConstant: Constants.removeButtonSize),
@@ -155,6 +180,11 @@ final class AIChatAttachmentPillView: NSView {
     /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
         setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
+    }
+
+    override func layout() {
+        super.layout()
+        imageLayer.frame = bounds
     }
 
     @objc private func removeButtonClicked() {

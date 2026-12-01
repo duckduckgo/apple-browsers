@@ -50,10 +50,10 @@ struct AIChatAttachmentPillViewTests {
         carousel.usesPills = true
 
         #expect(pills(in: carousel).map { $0.accessibilityLabel() ?? "" } == [
-            "Tokamak - Wikipedia", "Added file weekend-notes.pdf", "Edit pasted text, Planning a quieter weekend",
+            "Tokamak - Wikipedia", "photo.png", "Added file weekend-notes.pdf", "Edit pasted text, Planning a quieter weekend",
         ])
         #expect(!subviews(of: carousel).contains { $0 is AIChatTabAttachmentCardView || $0 is AIChatFileAttachmentCardView })
-        #expect(subviews(of: carousel).contains { $0 is AIChatImageAttachmentThumbnailView }, "images keep their thumbnail")
+        #expect(!subviews(of: carousel).contains { $0 is AIChatImageAttachmentThumbnailView })
         #expect(carousel.attachments == [.tab(tab), .image(image), .file(file), .pastedText(pastedText)])
 
         carousel.usesPills = false
@@ -63,7 +63,7 @@ struct AIChatAttachmentPillViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A pill-only row is shorter than the card row; an image in the row keeps room for its thumbnail", .timeLimit(.minutes(1)))
+    @Test("A pill-only row is shorter than the card row, images included", .timeLimit(.minutes(1)))
     func rowHeightFollowsThePills() {
         let carousel = AIChatAttachmentsCarouselView()
         carousel.usesPills = true
@@ -74,7 +74,26 @@ struct AIChatAttachmentPillViewTests {
 
         carousel.setAttachments([.tab(tab), .image(image)])
 
-        #expect(carousel.expandedHeight == AIChatImageAttachmentThumbnailView.totalHeight + 2 * AIChatAttachmentsCarouselView.shadowMargin)
+        #expect(carousel.expandedHeight == AIChatAttachmentPillView.totalHeight + 2 * AIChatAttachmentsCarouselView.shadowMargin)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Image pill: photo fills the pill, remove circle sits inside the trailing edge and removes on click", .timeLimit(.minutes(1)))
+    func imagePill() throws {
+        let pill = AIChatAttachmentPillView(image: image)
+        var removed = 0
+        pill.onRemove = { removed += 1 }
+        pill.layoutSubtreeIfNeeded()
+
+        let button = try #require(subviews(of: pill).compactMap { $0 as? NSButton }.first)
+        #expect(pill.layer?.masksToBounds == true)
+        #expect(pill.layer?.sublayers?.first?.frame == pill.bounds)
+        #expect(pill.layer?.sublayers?.first?.contentsGravity == .resizeAspectFill)
+        #expect(pill.bounds.contains(button.frame))
+        #expect(pill.bounds.maxX - button.frame.maxX == 10)
+        #expect(pill.hitTest(NSPoint(x: button.frame.midX, y: button.frame.midY)) === button)
+        button.performClick(nil)
+        #expect(removed == 1)
     }
 
     @available(iOS 16, macOS 13, *)

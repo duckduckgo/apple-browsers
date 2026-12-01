@@ -113,23 +113,7 @@ struct AssistedOptOutIntroView: View {
         .padding(.leading, 12)
         .padding(.trailing, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .assistedOptOutCallout(palette: palette)
-    }
-}
-
-private struct AssistedOptOutCallout: ViewModifier {
-    let palette: ColorPalette
-
-    func body(content: Content) -> some View {
-        content
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(designSystemColor: .statusYellowPrimary, palette: palette), lineWidth: 1.5))
-    }
-}
-
-extension View {
-    func assistedOptOutCallout(palette: ColorPalette) -> some View {
-        modifier(AssistedOptOutCallout(palette: palette))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
     }
 }
 

@@ -335,7 +335,9 @@ private struct AssistedOptOutCalloutCard: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(red.opacity(0.08)))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(red.opacity(0.35), lineWidth: 1.5))
             } else {
-                content.assistedOptOutCallout(palette: palette)
+                content
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(designSystemColor: .statusYellowPrimary, palette: palette), lineWidth: 1.5))
             }
         }
     }

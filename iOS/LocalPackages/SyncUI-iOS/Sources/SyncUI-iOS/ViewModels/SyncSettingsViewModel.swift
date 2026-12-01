@@ -25,12 +25,15 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
 
     func authenticateUser() async throws
     var isUserAuthenticationPromptNeeded: Bool { get }
+    func syncSetupDeviceAuthWillAppear()
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func isPreservedAccountPromptNeeded() -> Bool
     func continueAfterPreservedAccountRemoval(_ continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func showRecoveringDataAutoRestore()
     func showRecoveryCodeEntry()
+    func recoverSyncedDataSheetClosed()
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination)
     func showSyncWithAnotherDevice()
     func shareRecoveryPDF()
     func confirmAndDeleteAllData() async -> Bool
@@ -276,6 +279,7 @@ public class SyncSettingsViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var pendingPreservedAccountContinuation: PreservedAccountContinuation?
     private var isFlowAuthenticationDeferred = false
+    private var isLeavingRecoverSyncedDataSheetForCodeEntry = false
     private var postConnectingSheetDismissAction: (() -> Void)?
     private var postTurnOffSyncSheetDismissAction: (() -> Void)?
 
@@ -304,6 +308,9 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     func commonAuthenticate(setupSource: SetupAuthenticationSource? = nil) async -> Bool {
         let isPromptNeeded = delegate?.isUserAuthenticationPromptNeeded == true
+        if setupSource != nil, isPromptNeeded {
+            delegate?.syncSetupDeviceAuthWillAppear()
+        }
         do {
             try await delegate?.authenticateUser()
             fireSetupAuthenticationPixel(.succeeded, source: setupSource, isPromptNeeded: isPromptNeeded)
@@ -656,13 +663,18 @@ public class SyncSettingsViewModel: ObservableObject {
         case .connecting, .waitingForOtherDevice:
             connectingSheetPhase = .connecting(isRecovery: isRecovery, successDestination: destination)
         default:
-            connectingSheetPhase = .success(destination)
+            showSuccessScreen(destination)
         }
     }
 
     public func connectingAnimationDidFinish() {
         guard case .connecting(_, let successDestination?) = connectingSheetPhase else { return }
-        connectingSheetPhase = .success(successDestination)
+        showSuccessScreen(successDestination)
+    }
+
+    private func showSuccessScreen(_ destination: SuccessDestination) {
+        connectingSheetPhase = .success(destination)
+        delegate?.syncSetupSuccessScreenShown(destination)
     }
 
     public func doneFromConnectingSheet() {
@@ -735,7 +747,14 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     public func continueRecoverFlow() async {
         guard await authenticateDeferredFlowIfNeeded(setupSource: .recover) else { return }
+        isLeavingRecoverSyncedDataSheetForCodeEntry = true
         delegate?.showRecoveryCodeEntry()
+    }
+
+    public func recoverSyncedDataSheetDidDismiss() {
+        defer { isLeavingRecoverSyncedDataSheetForCodeEntry = false }
+        guard !isLeavingRecoverSyncedDataSheetForCodeEntry else { return }
+        delegate?.recoverSyncedDataSheetClosed()
     }
 
     @MainActor

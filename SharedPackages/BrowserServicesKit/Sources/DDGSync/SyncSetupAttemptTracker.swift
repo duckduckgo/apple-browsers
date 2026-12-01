@@ -98,6 +98,7 @@ public final class SyncSetupAttemptTracker {
 
     func recordRecoveryCodeEntered(connectMethod: SyncSetupWideEventData.ConnectMethod) {
         update {
+            $0.setupMode = .recovery
             $0.connectMethod = connectMethod
             $0.role = nil
             $0.peerKind = nil
@@ -140,6 +141,15 @@ public final class SyncSetupAttemptTracker {
             $0.deviceAuthShown = true
             $0.recordStep(.deviceAuth, at: now())
         }
+    }
+
+    public func closeCodeScreen() {
+        guard attempt?.steps.last == .codeScreen else { return }
+        recordStep(.codeEntry)
+    }
+
+    public func recordAccountSwitch() {
+        update { $0.accountSwitch = true }
     }
 
     public func recordCameraPermission(_ permission: SyncSetupWideEventData.CameraPermission) {

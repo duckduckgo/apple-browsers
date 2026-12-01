@@ -140,6 +140,17 @@ enum SyncSetupFailureReason {
 
 public extension SyncConnectionError {
 
+    init(loginError: Error, fallback: SyncConnectionError = .failedToLogIn) {
+        switch loginError as? SyncError {
+        case .unexpectedStatusCode(401):
+            self = .invalidCredentials
+        case .failedToWriteSecureStore:
+            self = .localStorageFailed
+        default:
+            self = fallback
+        }
+    }
+
     var syncSetupFailureReason: String? {
         switch self {
         // These cases are emitted by the legacy V1 exchange/connect flow and are intentionally bucketed together.
@@ -890,7 +901,7 @@ public class SyncConnectionController: SyncConnectionControlling {
             do {
                 try await loginAndShowDeviceConnected(recoveryKey: recoveryKey, isRecovery: false, setupRole: .sharer)
             } catch {
-                await delegate?.controllerDidError(loginConnectionError(for: error), underlyingError: error, setupRole: .sharer)
+                await delegate?.controllerDidError(SyncConnectionError(loginError: error), underlyingError: error, setupRole: .sharer)
             }
         }
     }
@@ -954,6 +965,7 @@ public class SyncConnectionController: SyncConnectionControlling {
             return false
         }
         await state.prepareForNewFlow()
+        await attemptTracker?.recordStep(.preparingSync)
         return await handleRecoveryKey(recoveryKey, isRecovery: true, setupRole: setupRole)
     }
 
@@ -1005,7 +1017,7 @@ public class SyncConnectionController: SyncConnectionControlling {
                 shouldPromptBeforeSwitchingAccounts: true,
                 shouldDeferEndingFlow: false)
         } else {
-            await delegate?.controllerDidError(loginConnectionError(for: error), underlyingError: error, setupRole: setupRole)
+            await delegate?.controllerDidError(SyncConnectionError(loginError: error), underlyingError: error, setupRole: setupRole)
         }
     }
 
@@ -1093,20 +1105,6 @@ public class SyncConnectionController: SyncConnectionControlling {
         case .cancelled:
             return .syncCancelledFromOtherDevice
         }
-    }
-
-    private func loginConnectionError(for error: Error) -> SyncConnectionError {
-        if let error = error as? SyncError {
-            switch error {
-            case .unexpectedStatusCode(let statusCode) where statusCode == 401:
-                return .invalidCredentials
-            case .failedToWriteSecureStore:
-                return .localStorageFailed
-            default:
-                break
-            }
-        }
-        return .failedToLogIn
     }
 
     private func syncCodeDecodingConnectionError(for error: Error) -> SyncConnectionError {

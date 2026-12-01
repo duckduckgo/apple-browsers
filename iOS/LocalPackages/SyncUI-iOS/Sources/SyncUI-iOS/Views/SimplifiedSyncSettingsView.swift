@@ -264,7 +264,9 @@ extension SimplifiedSyncSettingsView {
                     disclosureChevron
                 }
             }
-            .sheet(isPresented: $model.isRecoverSyncedDataSheetVisible) {
+            .sheet(isPresented: $model.isRecoverSyncedDataSheetVisible, onDismiss: {
+                model.recoverSyncedDataSheetDidDismiss()
+            }) {
                 RecoverSyncedDataView(model: model, onCancel: {
                     model.isRecoverSyncedDataSheetVisible = false
                 })

@@ -26,6 +26,7 @@
   {"path": "Networking", "macosTestOnly": true},
   {"path": "Persistence", "testTargets": ["PersistenceTests"]},
   {"path": "PixelKit", "macosTestOnly": true},
+  {"path": "SecureStorage", "scheme": "SecureStorage-Package", "testTargets": ["SecureStorageTests"]},
   {"path": "ScreenTimeDataCleaner", "buildOnly": true, "warningSources": ["Sources"]},
   {"path": "SERPInstallOrigin", "testTargets": ["SERPInstallOriginTests"]},
   {"path": "SnapshotTestingSupport", "scheme": "SnapshotTestingSupport-Package", "testTargets": ["SnapshotTestingSupportTests"]},

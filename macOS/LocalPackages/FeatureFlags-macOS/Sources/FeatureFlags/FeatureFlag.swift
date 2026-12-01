@@ -490,6 +490,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187
     case aiChatNtpPastedText
 
+    /// Duck.ai: turning long pastes in the address bar and prompt bar prompt into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case aiChatPasteText
+
     /// Enables deleting recent AI chats from the New Tab Page omnibar
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216469223760067
     case aiChatNtpSuggestionsDeletion
@@ -1032,6 +1036,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.ntpPasteImages), category: .duckAI)
         case .aiChatNtpPastedText:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpPastedText), category: .duckAI)
+        case .aiChatPasteText:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.pasteText), category: .duckAI)
         case .aiChatNtpSuggestionsDeletion:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpSuggestionsDeletion), category: .duckAI)
         case .aiChatNtpSuggestedPrompts:

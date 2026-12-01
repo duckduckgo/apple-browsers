@@ -536,6 +536,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187?focus=true
     case ntpPastedText
 
+    /// Turns long pastes in the Duck.ai omnibar prompt (address bar and prompt bar) into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case pasteText
+
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit
 

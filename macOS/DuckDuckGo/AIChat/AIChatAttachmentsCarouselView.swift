@@ -71,6 +71,9 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// Called when the user clicks the close button on a *file* card. Same flow as the others.
     var onFileAttachmentRemoveRequested: ((UUID) -> Void)?
 
+    /// Called when the user clicks the close button on a *pasted text* card. Same flow as the others.
+    var onPastedTextRemoveRequested: ((UUID) -> Void)?
+
     private let scrollView: NSScrollView = {
         let scrollView = NSScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -285,6 +288,12 @@ final class AIChatAttachmentsCarouselView: NSView {
             let view = AIChatFileAttachmentCardView(attachment: fileAttachment)
             view.onRemove = { [weak self] id in
                 self?.onFileAttachmentRemoveRequested?(id)
+            }
+            return view
+        case .pastedText(let pastedText):
+            let view = AIChatFileAttachmentCardView(pastedText: pastedText)
+            view.onRemove = { [weak self] id in
+                self?.onPastedTextRemoveRequested?(id)
             }
             return view
         }

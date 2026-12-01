@@ -429,7 +429,8 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
     }
 
     func testWhenThatsDuckAIIsShownAfterTheWaitThenPixelReporterMeasuresTheTrigger() throws {
-        // GIVEN
+        // GIVEN the wait for the first answer only happens while onboarding is ongoing
+        dialogProvider.state = .ongoing
         dialogProvider.dialog = .thatsDuckAI
 
         // WHEN no answer arrives, the 2-second failsafe shows the dialog

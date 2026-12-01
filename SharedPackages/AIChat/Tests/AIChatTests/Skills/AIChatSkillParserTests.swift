@@ -84,6 +84,8 @@ struct AIChatSkillParserTests {
         AIChatSkillParserTests.skillFile("name: a\ndescription: |\n  Long.\nduckai:\n  label: A\n  order: 1"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n\tlabel: A\n\torder: 1"),
         AIChatSkillParserTests.skillFile("name: a\ndescription: Note: this\nduckai:\n  label: A\n  order: 1"),
+        AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n  icon: Note:"),
+        AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n  icon: Note:\tthis"),
         AIChatSkillParserTests.skillFile("  name: a\nduckai:\n  label: A\n  order: 1"),
         AIChatSkillParserTests.skillFile("name: a\nname: b\nduckai:\n  label: A\n  order: 1"),
     ])
@@ -142,6 +144,34 @@ struct AIChatSkillParserTests {
 
         #expect(skill.name == "a")
         #expect(skill.label == "A")
+    }
+
+    // As in YAML, `#` after a space or a tab starts a comment, so a value that is only a comment is no value.
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func readsAValueThatIsOnlyAComment_AsNoValue() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile("name: a\ndescription: # none yet\nduckai:\n  label: A\n  icon: # later\n  order: 1")))
+
+        #expect(skill.description == nil)
+        #expect(skill.icon == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func dropsATrailingCommentAfterATab() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile("name: a\nduckai:\n  label: A\t# shown\n  icon: note\t\t# glyph\n  order: 1")))
+
+        #expect(skill.label == "A")
+        #expect(skill.icon == "note")
+    }
+
+    // A colon inside a word is plain text in YAML; only one that ends the value or comes before a space is rejected.
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsAColonInsideAValue() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile("name: a\nduckai:\n  label: A\n  icon: ns:note\n  order: 1")))
+
+        #expect(skill.icon == "ns:note")
     }
 
     @available(iOS 16, macOS 13, *)

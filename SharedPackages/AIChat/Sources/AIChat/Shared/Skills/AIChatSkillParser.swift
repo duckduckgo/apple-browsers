@@ -174,10 +174,13 @@ private struct FrontMatter {
             return inner.contains("\\") ? nil : inner.trimmingCharacters(in: .whitespaces)
         }
 
+        // The space or tab before a value's `#` was trimmed, so the whole value is a comment, as in `key: # note`.
+        guard first != "#" else { return "" }
         guard !"[{|>&*!%@`".contains(first), !raw.hasPrefix("- ") else { return nil }
-        let plain = raw.range(of: " #").map { String(raw[..<$0.lowerBound]) } ?? raw
-        // YAML rejects an unquoted value with a colon in it, as in "Note: this".
-        guard !plain.contains(": ") else { return nil }
-        return plain.trimmingCharacters(in: .whitespaces)
+        let comment = raw.range(of: "[ \t]#", options: .regularExpression)
+        let plain = (comment.map { String(raw[..<$0.lowerBound]) } ?? raw).trimmingCharacters(in: .whitespaces)
+        // YAML rejects a colon that ends an unquoted value or is followed by a space, as in "Note: this" or "Note:".
+        guard plain.range(of: ":([ \t]|$)", options: .regularExpression) == nil else { return nil }
+        return plain
     }
 }

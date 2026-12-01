@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Common
 import Foundation
 import WebKit
 
@@ -63,7 +64,10 @@ extension WebExtensionManager {
     }
 
     /// Loaded third-party extensions whose `externally_connectable.matches` list `frameURL`. Patterns
-    /// WebKit can't parse are skipped, as WebKit skips them.
+    /// WebKit can't parse are skipped, as WebKit skips them. Patterns Chrome rejects there are skipped too:
+    /// one that matches every host, like `<all_urls>` or `*://*/*`, and a wildcard over a public suffix,
+    /// like `*.com` or `*.co.uk`. Accepting them would let every website read the extension's unique
+    /// identifier, which is stable per install, and get a `chrome` global.
     private func externallyConnectableContexts(for frameURL: URL) -> [WKWebExtensionContext] {
         controller.extensionContexts.filter { context in
             guard context.needsChromeCompatibility,
@@ -73,12 +77,27 @@ extension WebExtensionManager {
             }
             return matches.contains { match in
                 guard let pattern = match as? String, !pattern.isEmpty,
-                      let matchPattern = try? WKWebExtension.MatchPattern(string: pattern) else {
+                      let matchPattern = try? WKWebExtension.MatchPattern(string: pattern),
+                      !Self.isTooBroadForExternallyConnectable(matchPattern) else {
                     return false
                 }
                 return matchPattern.matches(frameURL)
             }
         }
+    }
+
+    private static let tld = TLD()
+
+    /// Whether Chrome rejects `pattern` in `externally_connectable.matches`: it matches every host, or its
+    /// host is a wildcard over something that isn't a registrable domain, such as `*.com`.
+    private static func isTooBroadForExternallyConnectable(_ pattern: WKWebExtension.MatchPattern) -> Bool {
+        if pattern.matchesAllHosts {
+            return true
+        }
+        guard let host = pattern.host, host.hasPrefix("*.") else {
+            return false
+        }
+        return tld.eTLDplus1(String(host.dropFirst(2))) == nil
     }
 
     private func chromeIdentifier(of context: WKWebExtensionContext) -> String? {

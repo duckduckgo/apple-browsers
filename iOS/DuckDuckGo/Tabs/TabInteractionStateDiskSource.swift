@@ -70,18 +70,17 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
     }
 
     func saveState(_ state: Any?, for tab: Tab) {
-        guard tab.externalPDF == nil else { return }
-
-        guard let state,
-              let stateData = state as? Data
-        else { return }
+        guard let stateData = state as? Data else { return }
 
         let tabCacheLocation = cacheLocationForTab(tab)
 
         Logger.tabInteractionStateSource.debug("Saving interaction state for tab \(tab.uid)...")
         do {
-            try stateData.write(to: tabCacheLocation,
-                                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            guard let cacheData = try cacheData(for: tab, state: stateData) else {
+                removeStateForTab(tab)
+                return
+            }
+            try cacheData.write(to: tabCacheLocation, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             Logger.tabInteractionStateSource.debug("Saved interaction state for tab \(tab.uid)")
         } catch {
             Logger.tabInteractionStateSource.error("Interaction state for tab \(tab.uid) failed. Error: \(error.localizedDescription)")
@@ -106,7 +105,25 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
 
         removeStateForTab(tab)
 
-        return stateData
+        guard stateData.starts(with: PDFSessionState.header) else { return stateData }
+        let payload = Data(stateData.dropFirst(PDFSessionState.header.count))
+        guard let saved = try? PropertyListDecoder().decode(PDFSessionState.self, from: payload) else { return nil }
+        if tab.externalPDF == nil {
+            tab.externalPDF = ExternalPDF(sessionBookmark: saved.bookmark)
+        }
+        tab.externalPDFSessionBookmark = saved.bookmark
+        return saved.interactionState
+    }
+
+    private func cacheData(for tab: Tab, state: Data) throws -> Data? {
+        guard tab.externalPDF != nil || tab.externalPDFSessionBookmark != nil else { return state }
+        guard tab.link?.url.isFileURL == false,
+              let bookmark = tab.externalPDFSessionBookmark ?? tab.externalPDF?.makeSessionBookmark() else { return nil }
+        tab.externalPDFSessionBookmark = bookmark
+
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try PDFSessionState.header + encoder.encode(PDFSessionState(interactionState: state, bookmark: bookmark))
     }
 
     func removeStateForTab(_ tab: Tab) {
@@ -166,6 +183,13 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
     private enum Constant {
         static let interactionDirectoryName = "webview-interaction"
         static let fallbackBundleIdentifier = "com.duckduckgo.mobile.ios"
+    }
+
+    private struct PDFSessionState: Codable {
+        static let header = Data("DDG-PDF-SESSION-1\n".utf8)
+
+        let interactionState: Data
+        let bookmark: Data
     }
 }
 

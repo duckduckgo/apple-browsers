@@ -43,6 +43,19 @@ final class ExternalPDF {
         hasSecurityScope = url.startAccessingSecurityScopedResource()
     }
 
+    convenience init?(sessionBookmark: Data) {
+        var isStale = false
+        guard let url = try? URL(resolvingBookmarkData: sessionBookmark,
+                                 options: [.withoutUI, .withoutImplicitStartAccessing],
+                                 relativeTo: nil,
+                                 bookmarkDataIsStale: &isStale) else { return nil }
+        self.init(url: url)
+    }
+
+    func makeSessionBookmark() -> Data? {
+        try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
     deinit {
         if hasSecurityScope {
             url.stopAccessingSecurityScopedResource()
@@ -104,7 +117,10 @@ public class Tab: NSObject, NSCoding {
     /// Remembers input focus across tab switches for this page; deliberately not persisted.
     var wasInputFocusedBeforeTabSwitch = false
     var delegateSessionFindInPageQuery = ""
-    var externalPDF: ExternalPDF?
+    var externalPDF: ExternalPDF? {
+        didSet { externalPDFSessionBookmark = nil }
+    }
+    var externalPDFSessionBookmark: Data?
 
     var link: Link? {
         didSet {
@@ -304,8 +320,10 @@ public class Tab: NSObject, NSCoding {
     }
 
     private var restorableLink: Link? {
-        // File access lasts for this session.
-        guard let link, externalPDF == nil || !link.url.isFileURL else { return nil }
+        guard let link else { return nil }
+        if link.url.isFileURL, externalPDF != nil || externalPDFSessionBookmark != nil {
+            return nil
+        }
         return link
     }
 

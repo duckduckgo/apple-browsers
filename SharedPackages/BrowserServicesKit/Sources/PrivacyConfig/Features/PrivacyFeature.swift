@@ -95,6 +95,9 @@ public enum PrivacyFeature: String {
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
+    /// The content-scope-scripts feature that reports text selections. Native reads its settings and writes its
+    /// state into the injected config; the `aiChat` sub-feature of the same name gates it.
+    case selectionTools
 }
 
 /// An abstraction to be implemented by any "subfeature" of a given `PrivacyConfiguration` feature.
@@ -676,6 +679,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case offerTranslationAndSummarize
+
+    /// Duck.ai actions for selected text: a toolbar over the selection and a Duck.ai submenu in the context menu.
+    /// Same name as on Windows.
+    case selectionTools
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool

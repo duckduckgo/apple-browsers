@@ -598,9 +598,39 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(firedEvents.isEmpty)
     }
 
-    func testSearchOrChatStep_FiresNoSharedPixels() {
+    func testSearchOrChatStep_FiresShownPixel_AndNothingOnCompletion() {
         manager.stepShown(step: .searchOrChat)
         manager.stepCompleted(step: .searchOrChat)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.shown)])
+    }
+
+    @MainActor
+    func testSubmitQuery_FiresSearchChatToggleClick_FromModeAndSource() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        let cases: [(OnboardingUserScript.SubmitQuery, OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value)] = [
+            (.init(mode: .search, query: "best pizza", source: .typed), .customSearch),
+            (.init(mode: .search, query: "best pizza", source: .suggestion), .suggestedSearch),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .typed), .customChat),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .suggestion), .suggestedChat)
+        ]
+        for (query, value) in cases {
+            onboardingSharedPixelHandler.reset()
+
+            manager.submitQuery(query)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.clicked(value))], "\(query)")
+        }
+    }
+
+    @MainActor
+    func testSubmitQuery_EmptyQuery_FiresNoPixel() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        manager.submitQuery(.init(mode: .duckAi, query: "   ", source: .typed))
 
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
@@ -723,6 +753,19 @@ class OnboardingManagerTests: XCTestCase {
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.customization(.clicked([.bookmarksBar, .homeButton]))])
+    }
+
+    @MainActor
+    func testSearchExperienceClickedPixelNotFiredAgainOnFinish_WhenSearchOrChatStepFollows() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+
+        manager.stepCompleted(step: .addressBarMode)
+        manager.goToAddressBar()
+
+        let addressBarClicks = onboardingSharedPixelHandler.eventsReceived.filter { if case .searchExperience(.clicked) = $0 { true } else { false } }
+        XCTAssertEqual(addressBarClicks.count, 1)
+        XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
     }
 
     @MainActor

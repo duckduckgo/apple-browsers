@@ -152,23 +152,31 @@ struct SelectionSkillActionsTests {
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: Gate.allCases)
     func refusesAnAction_WhoseSettingIsOff(_ gate: Gate) {
+        let actions = makeActions()
+        let facts = SelectionFacts(text: Self.text, editable: false, selectionType: .text, language: nil)
         let action: String
+        let turnOff: () -> Void
         switch gate {
         case .ask:
-            config.shouldDisplaySelectionContextMenuItem = false
             action = SelectionAction.askID
+            turnOff = { self.config.shouldDisplaySelectionContextMenuItem = false }
         case .summarize:
-            config.shouldDisplaySummarizationMenuItem = false
             action = Self.summarize.name
+            turnOff = { self.config.shouldDisplaySummarizationMenuItem = false }
         case .translate:
-            config.shouldDisplayTranslationMenuItem = false
             action = Self.translate.name
+            turnOff = { self.config.shouldDisplayTranslationMenuItem = false }
         }
-        let actions = makeActions()
+        // Ask leads the toolbar on its own, so the ranked actions never list it, on or off.
+        let isRanked = gate != .ask
+        #expect(actions.isAvailable(action))
+        #expect(actions.actions(for: facts).map(\.id).contains(action) == isRanked)
+
+        turnOff()
 
         #expect(!actions.isAvailable(action))
         #expect(actions.request(for: action, parameter: "de-DE", text: Self.text, sourceLanguage: nil) == nil)
-        #expect(!actions.actions(for: SelectionFacts(text: Self.text, editable: false, selectionType: .text, language: nil)).map(\.id).contains(action))
+        #expect(!actions.actions(for: facts).map(\.id).contains(action))
         #expect(actions.isAvailable(Self.explain.name))
     }
 

@@ -1,0 +1,132 @@
+//
+//  SelectionToolsTabExtensionTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import Combine
+import FeatureFlags_macOS
+import Foundation
+import PrivacyConfig
+import PrivacyConfigTestsUtils
+import Testing
+@_spi(Testing) import UserScript
+import WebKit
+@testable import DuckDuckGo_Privacy_Browser
+
+@MainActor
+@Suite("Selection tools tab extension")
+final class SelectionToolsTabExtensionTests {
+
+    private let featureFlagger = MockFeatureFlagger()
+    private let aiChatConfig = MockAIChatConfig()
+    private let preferences = MockAIChatPreferencesStorage()
+    private let configs: SelectionToolsConfigs
+    private let skillActions: SelectionSkillActions
+    private let subfeatureSubject: CurrentValueSubject<SelectionToolsSubfeature?, Never>
+    private let webView = WKWebView()
+    private let tabExtension: SelectionToolsTabExtension
+    private var events: [SelectionToolsEvent] = []
+    private var cancellable: AnyCancellable?
+
+    init() {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = true
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        skillActions = SelectionSkillActions(skills: [], aiChatMenuConfiguration: aiChatConfig, userLanguage: { "en-US" })
+        configs = SelectionToolsConfigs(featureFlagger: featureFlagger,
+                                        aiChatMenuConfiguration: aiChatConfig,
+                                        preferences: preferences,
+                                        privacyConfigurationManager: MockPrivacyConfigurationManager(),
+                                        skillActions: skillActions)
+        subfeatureSubject = CurrentValueSubject(SelectionToolsSubfeature(configs: configs, skillActions: skillActions))
+        tabExtension = SelectionToolsTabExtension(subfeaturePublisher: subfeatureSubject, webViewPublisher: Just(webView))
+        cancellable = tabExtension.eventPublisher.sink { [unowned self] in events.append($0) }
+    }
+
+    private func send(_ message: String, _ json: String) async throws {
+        let handler = try #require(subfeatureSubject.value?.handler(forMethodNamed: message))
+        let params = try JSONSerialization.jsonObject(with: Data(json.utf8))
+        _ = try await handler(params, WKScriptMessage.mock(name: message, body: params))
+    }
+
+    private func selectText() async throws {
+        try await send("selectionChanged", """
+            { "text": "Some text", "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }
+            """)
+    }
+
+    /// Lets main-queue deliveries queued so far run.
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheReportedSelectionWhereItLastWas_UntilItsCleared() async throws {
+        try await selectText()
+        try await send("selectionMoved", #"{ "rect": { "left": 15, "top": 25, "right": 115, "bottom": 45 }, "devicePixelRatio": 2 }"#)
+
+        #expect(tabExtension.selection?.text == "Some text")
+        #expect(tabExtension.selection?.rect == SelectionRect(left: 15, top: 25, right: 115, bottom: 45))
+        #expect(tabExtension.selection?.devicePixelRatio == 2)
+
+        try await send("selectionCleared", "{}")
+
+        #expect(tabExtension.selection == nil)
+        #expect(events.count == 3)
+        #expect(events.last == .cleared)
+    }
+
+    // Reports from the page's user scripts after a rebuild keep arriving.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func followsTheTabsCurrentUserScripts() async throws {
+        let configs = SelectionToolsConfigs(featureFlagger: featureFlagger, aiChatMenuConfiguration: aiChatConfig, preferences: preferences,
+                                            privacyConfigurationManager: MockPrivacyConfigurationManager(),
+                                            skillActions: SelectionSkillActions(skills: [], aiChatMenuConfiguration: aiChatConfig))
+        subfeatureSubject.send(SelectionToolsSubfeature(configs: configs, skillActions: SelectionSkillActions(skills: [], aiChatMenuConfiguration: aiChatConfig)))
+
+        try await selectText()
+
+        #expect(tabExtension.selection?.text == "Some text")
+    }
+
+    // The toolbar doesn't come back for a selection once the user hid it.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func clearsTheSelection_WhenTheToolbarIsTurnedOff() async throws {
+        try await selectText()
+
+        preferences.showSelectionTools = false
+        await drainMainQueue()
+
+        #expect(tabExtension.selection == nil)
+        #expect(events.last == .cleared)
+    }
+
+    // Turning the toolbar off rebuilds the user scripts; a change after a rebuild still reaches the tab.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func hearsOfChanges_AfterItsUserScriptsAreRebuilt() async throws {
+        subfeatureSubject.send(SelectionToolsSubfeature(configs: configs, skillActions: skillActions))
+        try await selectText()
+
+        preferences.showSelectionTools = false
+        await drainMainQueue()
+
+        #expect(tabExtension.selection == nil)
+    }
+}

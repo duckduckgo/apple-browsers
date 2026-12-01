@@ -1,0 +1,128 @@
+//
+//  SelectionToolsTabExtension.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import BrowserServicesKit
+import Combine
+import DDGNavigation
+import Foundation
+import WebKit
+
+/// Keeps a tab's reported selection, so the toolbar can come back for it when the tab is selected again, and tells the
+/// tab's page when the selection tools change.
+@MainActor
+final class SelectionToolsTabExtension {
+
+    private(set) var selection: SelectionToolbarSelection?
+    private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
+    private weak var webView: WKWebView?
+    private weak var subfeature: SelectionToolsSubfeature?
+    private var cancellables = Set<AnyCancellable>()
+
+    init(subfeaturePublisher: some Publisher<SelectionToolsSubfeature?, Never>,
+         webViewPublisher: some Publisher<WKWebView, Never>) {
+        webViewPublisher
+            .sink { [weak self] in self?.webView = $0 }
+            .store(in: &cancellables)
+
+        // User scripts are rebuilt when the tools change, so reports follow the tab's current subfeature.
+        // They arrive on the main actor.
+        subfeaturePublisher
+            .handleEvents(receiveOutput: { [weak self] in self?.subfeature = $0 })
+            .map { subfeature -> AnyPublisher<SelectionToolsEvent, Never> in
+                subfeature?.eventPublisher ?? Empty().eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .sink { [weak self] in self?.handle($0) }
+            .store(in: &cancellables)
+
+        // Subscribed once for the tab, not once per subfeature: a rebuild swapping the subfeature in mid-change would
+        // otherwise skip the change as the new subscription's first value. Changes can come from any thread.
+        subfeaturePublisher
+            .compactMap { $0?.availabilityChanges }
+            .first()
+            .switchToLatest()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.availabilityDidChange() }
+            .store(in: &cancellables)
+    }
+
+    private func handle(_ event: SelectionToolsEvent) {
+        switch event {
+        case .toolbarRequested(let selection, _):
+            self.selection = selection
+        case .moved(let rect, let devicePixelRatio, _):
+            selection = selection?.moved(to: rect, devicePixelRatio: devicePixelRatio)
+        case .cleared:
+            selection = nil
+        case .menuActionsReported:
+            break
+        }
+        eventSubject.send(event)
+    }
+
+    private func availabilityDidChange() {
+        guard let webView, let subfeature else { return }
+        if !subfeature.pushConfig(into: webView).showToolbar {
+            clearSelection()
+        }
+    }
+
+    private func clearSelection() {
+        guard selection != nil else { return }
+        selection = nil
+        eventSubject.send(.cleared)
+    }
+}
+
+extension SelectionToolsTabExtension: NavigationResponder {
+
+    /// The selection belonged to the page that's being left. A same-document navigation keeps the page and its report.
+    func willStart(_ navigation: Navigation) {
+        guard !navigation.navigationAction.navigationType.isSameDocumentNavigation else { return }
+        clearSelection()
+    }
+}
+
+protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
+    /// The selection the page last reported, where it last was.
+    var selection: SelectionToolbarSelection? { get }
+    var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
+}
+
+extension SelectionToolsTabExtension: SelectionToolsTabExtensionProtocol, TabExtension {
+    typealias PublicProtocol = SelectionToolsTabExtensionProtocol
+    nonisolated func getPublicProtocol() -> PublicProtocol { self }
+
+    var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> {
+        eventSubject.eraseToAnyPublisher()
+    }
+}
+
+extension TabExtensions {
+    var selectionTools: SelectionToolsTabExtensionProtocol? {
+        resolve(SelectionToolsTabExtension.self)
+    }
+}
+
+private extension SelectionToolbarSelection {
+    func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
+        SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
+                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
+    }
+}

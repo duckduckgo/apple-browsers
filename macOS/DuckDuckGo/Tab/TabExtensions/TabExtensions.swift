@@ -263,6 +263,10 @@ extension TabExtensionsBuilder {
             HoveredLinkTabExtension(hoverUserScriptPublisher: userScripts.map(\.?.hoverUserScript))
         }
         add {
+            SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
+                                       webViewPublisher: args.webViewFuture)
+        }
+        add {
             FindInPageTabExtension()
         }
         if args.isTabBurner {

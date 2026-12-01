@@ -163,6 +163,23 @@ final class AIChatOmnibarController {
 
     var onPromptSubmitted: (() -> Void)?
 
+    /// Counted from the picker and cleared by submit, which are this type's to report.
+    private(set) lazy var defaultModelNudge = AIChatDefaultModelNudge(
+        store: defaultModelNudgeStore,
+        featureFlagger: featureFlagger,
+        isBurner: isBurner,
+        baseline: { [weak self] in self?.defaultModelNudgeBaseline ?? .userDefault },
+        selectedModelId: { [weak self] in self?.persistedModelId },
+        surface: surface.usageWarningPixelSurface,
+        tabOpener: aiChatTabOpener
+    )
+    private let defaultModelNudgeStore: DuckAiDefaultModelNudgeStore
+    /// Read on its own as well as through `newChatDefaults`: the nudge stays away from a user who set a
+    /// default even while new chats don't start on it.
+    private let userDefaultModel: AIChatUserDefaultModelProviding?
+    /// What `/models` says new chats start on, kept for the nudge while `newChatDefaults` is off.
+    private var serverNewChatDefault: AIChatNewChatDefault = .unavailable
+
     /// Turns the card's lifecycle into pixels. Lives here rather than on the container VC because
     /// submit and teardown — two of the events — are this type's to report.
     private(set) lazy var usageWarningMeasurement = DuckAiUsageWarningMeasurement(
@@ -403,7 +420,8 @@ final class AIChatOmnibarController {
         usageLimitsStore: DuckAiUsageLimitsStore? = nil,
         userDefaultModelStorage: DuckAiNativeStorageHandling? = nil,
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
-        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil
+        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil,
+        defaultModelNudgeStore: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore()
     ) {
         self.aiChatTabOpener = aiChatTabOpener
         self.surface = surface
@@ -426,6 +444,8 @@ final class AIChatOmnibarController {
         self.usageLimitsStore = usageLimitsStore
         self.termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore)
         self.inputOutcomePixelFiring = inputOutcomePixelFiring
+        self.defaultModelNudgeStore = defaultModelNudgeStore
+        self.userDefaultModel = userDefaultModelStorage.map(DuckAiUserDefaultModelStore.init(storage:))
         self.suggestionsViewModel = AIChatSuggestionsViewModel(
             maxSuggestions: suggestionsReader?.maxHistoryCount ?? AIChatSuggestionsViewModel.defaultMaxSuggestions
         )
@@ -605,6 +625,7 @@ final class AIChatOmnibarController {
                 self.attachmentLimits = response.attachmentLimits?.limits(for: userTier)
                 let models = response.models.map { AIChatModel(remoteModel: $0, userTier: userTier) }
                 self.newChatDefaults?.update(models: models, serverDefault: response.newChatDefault)
+                self.serverNewChatDefault = response.newChatDefault
                 self.models = models
                 self.clearStaleModelSelectionIfNeeded()
                 self.clearStaleReasoningEffortIfNeeded()
@@ -686,6 +707,19 @@ final class AIChatOmnibarController {
     /// The model and effort a new chat starts on when nothing was picked; `nil` while new chats start on the last pick.
     var newChatDefaultSelection: AIChatNewChatSelection? {
         newChatDefaults?.selectionOrLocalDefaultBeforeModelsLoad
+    }
+
+    /// While new chats start on the last pick there is no new-chat default, so the nudge weighs picks
+    /// against the one they would start on: the `/models` default for the tier, resolved the same way.
+    var defaultModelNudgeBaseline: AIChatDefaultModelNudge.Baseline {
+        guard userDefaultModel?.modelId == nil else { return .userDefault }
+        if let newChatDefaultSelection {
+            return .newChatDefault(modelId: newChatDefaultSelection.modelId)
+        }
+        let serverDefault = AIChatNewChatDefaultResolver.resolve([.init(serverNewChatDefault, origin: .server)],
+                                                                 models: models,
+                                                                 userTier: userTier)
+        return .newChatDefault(modelId: serverDefault?.modelId)
     }
 
     private var newChatDefaultReasoningEffort: AIChatReasoningEffort? {
@@ -1613,6 +1647,7 @@ final class AIChatOmnibarController {
         firePromptSubmissionPixels()
         // After the URL branch: navigating away is not a prompt spent against the allowance.
         usageWarningMeasurement.promptSubmitted()
+        defaultModelNudge.promptSubmitted()
         inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
         if sentWithAsk {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)

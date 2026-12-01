@@ -1,0 +1,22 @@
+// Duck.ai default model nudge pixel - the card under the Duck.ai omnibar and Prompt Bar that points a
+// user who picked a model other than the default twice to the default model setting, gated by the
+// `aiChatDefaultModelNudge` feature flag. Shown once per device, never in Fire Windows, and never to a
+// user who already set their own default.
+{
+    "aichat_default_model_nudge_settings_tapped_macos": {
+        "description": "Fires when the user clicks the Settings link in the default model nudge, which opens a Duck.ai tab that opens Duck.ai Settings at the default model picker.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "surface",
+                "description": "Which native input showed the nudge.",
+                "type": "string",
+                "enum": ["address_bar", "prompt_bar"]
+            }
+        ]
+    }
+}

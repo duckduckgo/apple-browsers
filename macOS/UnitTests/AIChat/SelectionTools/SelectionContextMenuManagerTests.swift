@@ -383,14 +383,15 @@ struct SelectionContextMenuManagerTests {
     ])
     func sendsWhetherTheTranslationIsIntoTheUsersLanguage(choice: Int, language: String, targetLanguage: String) throws {
         let manager = makeManager()
-        events.send(report(actions: [SelectionAction(id: AIChatBundledSkills.translateSelection, options: ["en-US", "fr"])]))
+        // A reported source language keeps the click synchronous; without one, Translate asks the web view first.
+        events.send(report(sourceLanguage: "de", actions: [SelectionAction(id: AIChatBundledSkills.translateSelection, options: ["en-US", "fr"])]))
         let menu = openMenu(manager, selectedText: "Some text")
 
         let translate = try #require(try openSubmenu(of: menu).items.first { $0.title == "Translate" })
         click(try #require(translate.submenu?.items[choice]))
         withExtendedLifetime(manager) {}
 
-        #expect(performer.calls.map(\.request) == [.translate(targetLanguage: language, sourceLanguage: nil)])
+        #expect(performer.calls.map(\.request) == [.translate(targetLanguage: language, sourceLanguage: "de")])
         #expect(actionsSent.map { $0["target_language"] } == [targetLanguage])
     }
 

@@ -26,7 +26,7 @@ struct SelectionMenuReportPairingTests {
 
     private static func report(_ text: String = "Some text", key: String? = nil, actions: [String] = []) -> SelectionMenuActionsReport {
         SelectionMenuActionsReport(text: text, sourceLanguage: nil, actions: actions.map { SelectionAction(id: $0, options: nil) },
-                                   selectionType: .text, selectedTextKey: key)
+                                   selectionType: .text, editable: false, selectedTextKey: key)
     }
 
     // The page's text leaves out what the user can't see, so the key of the browser's text pairs them.
@@ -189,7 +189,7 @@ struct SelectionContextMenuTests {
     }
 
     private static func report(_ text: String = selectedText, sourceLanguage: String? = nil, actions: [SelectionAction]) -> SelectionMenuActionsReport {
-        SelectionMenuActionsReport(text: text, sourceLanguage: sourceLanguage, actions: actions, selectionType: .text, selectedTextKey: nil)
+        SelectionMenuActionsReport(text: text, sourceLanguage: sourceLanguage, actions: actions, selectionType: .text, editable: false, selectedTextKey: nil)
     }
 
     private func menu(selectedText: String? = selectedText, isOnDuckAI: Bool = false, report: SelectionMenuActionsReport? = nil,

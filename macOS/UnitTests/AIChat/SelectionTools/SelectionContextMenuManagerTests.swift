@@ -21,6 +21,7 @@ import AppKit
 import BrowserServicesKit
 import Combine
 import Common
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -41,6 +42,7 @@ struct SelectionContextMenuManagerTests {
     private let availability = CurrentValueSubject<SelectionToolsAvailability, Never>(.toolbar)
     private let events = PassthroughSubject<SelectionToolsEvent, Never>()
     private let performer = SelectionSkillPerformerSpy()
+    private let pixelKit = PixelKitMock()
     private let webView = WebView(featureFlagger: MockFeatureFlagger(), privacyConfig: MockPrivacyConfiguration())
 
     init() {
@@ -67,7 +69,8 @@ struct SelectionContextMenuManagerTests {
                                   selectionToolsAvailabilityPublisher: availability.eraseToAnyPublisher(),
                                   selectionToolsEventPublisher: events.eraseToAnyPublisher(),
                                   selectionSkillActions: SelectionSkillActions(skills: skills, aiChatMenuConfiguration: config, userLanguage: { "en-US" }),
-                                  selectionSkillPerformer: performer)
+                                  selectionSkillPerformer: performer,
+                                  selectionToolsPixels: SelectionToolsPixels(pixelFiring: pixelKit, userLanguage: { "en-US" }))
     }
 
     /// WebKit's menu for selected text, as the manager gets it.
@@ -104,10 +107,18 @@ struct SelectionContextMenuManagerTests {
         _ = (item.target as? NSObject)?.perform(item.action, with: item)
     }
 
-    private func report(_ text: String = "Some text", key: String? = nil, sourceLanguage: String? = nil,
-                        actions: [SelectionAction]) -> SelectionToolsEvent {
-        .menuActionsReported(SelectionMenuActionsReport(text: text, sourceLanguage: sourceLanguage, actions: actions, selectionType: .text,
-                                                        selectedTextKey: key))
+    private func report(_ text: String = "Some text", key: String? = nil, sourceLanguage: String? = nil, selectionType: SelectionType? = .text,
+                        editable: Bool = false, actions: [SelectionAction]) -> SelectionToolsEvent {
+        .menuActionsReported(SelectionMenuActionsReport(text: text, sourceLanguage: sourceLanguage, actions: actions, selectionType: selectionType,
+                                                        editable: editable, selectedTextKey: key))
+    }
+
+    private var menusCounted: Int {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "aichat_selection-tools_context-menu_opened_macos" }.count
+    }
+
+    private var actionsSent: [[String: String]] {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "aichat_selection-tools_action_macos" }.map { $0.pixel.parameters ?? [:] }
     }
 
     private var separateItems: [String] {
@@ -130,6 +141,7 @@ struct SelectionContextMenuManagerTests {
         }
         #expect(shortcuts == [Shortcut("\r", [.command, .shift]), Shortcut("k", [.option, .command]), Shortcut("t", [.option, .command])])
         #expect(duckAIItem(in: menu) == nil)
+        #expect(pixelKit.actualFireCalls.isEmpty)
     }
 
     @available(macOS 13, *)
@@ -188,6 +200,7 @@ struct SelectionContextMenuManagerTests {
         let menu = openMenu(manager, selectedText: selectedText)
 
         #expect(titles(menu) == [WKMenuItemIdentifier.lookUp.rawValue, UserText.searchWithDuckDuckGo, WKMenuItemIdentifier.copy.rawValue])
+        #expect(pixelKit.actualFireCalls.isEmpty)
     }
 
     // The page's report usually comes first but can land while the menu is open.
@@ -289,6 +302,110 @@ struct SelectionContextMenuManagerTests {
         #expect(titles(submenu) == [Self.ask, "Summarize", "Translate", "Explain"])
         #expect(submenu.items.map(Shortcut.init) == [Shortcut("k", [.option, .command]), Shortcut("\r", [.command, .shift]),
                                                      Shortcut("t", [.option, .command]), Shortcut("", [])])
+    }
+
+    // MARK: - Pixels
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsAMenuThatOffersTheSubmenu_Once() {
+        let manager = makeManager()
+
+        _ = openMenu(manager, selectedText: "Some text")
+
+        #expect(pixelKit.actualFireCalls.map(\.pixel.name) == ["aichat_selection-tools_context-menu_opened_macos"])
+        #expect(pixelKit.actualFireCalls.map(\.frequency) == [.dailyAndCount])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountTheMenuAgain_WhenALateReportFillsIt() {
+        let manager = makeManager()
+        let menu = openMenu(manager, selectedText: "Some text")
+
+        events.send(report(actions: [SelectionAction(id: "explain-selection", options: nil)]))
+
+        #expect(menusCounted == 1)
+        withExtendedLifetime(menu) {}
+    }
+
+    // With Ask, Summarize and Translate off, only a late report fills the submenu.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsTheMenu_WhenALateReportFirstShowsTheItem() {
+        config.shouldDisplaySelectionContextMenuItem = false
+        config.shouldDisplaySummarizationMenuItem = false
+        config.shouldDisplayTranslationMenuItem = false
+        let manager = makeManager()
+        let menu = openMenu(manager, selectedText: "Some text")
+        #expect(menusCounted == 0)
+
+        events.send(report(actions: [SelectionAction(id: "explain-selection", options: nil)]))
+        events.send(report(actions: [SelectionAction(id: "explain-selection", options: nil)]))
+
+        #expect(menusCounted == 1)
+        withExtendedLifetime(menu) {}
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsEachMenu() {
+        let manager = makeManager()
+
+        let first = openMenu(manager, selectedText: "Some text")
+        let second = openMenu(manager, selectedText: "Some text")
+
+        #expect(menusCounted == 2)
+        withExtendedLifetime([first, second]) {}
+    }
+
+    // The toolbar's state says nothing about the menu.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsTheClickedAction_WithTheReportsSelection() throws {
+        let manager = makeManager()
+        events.send(report(selectionType: .code, editable: true, actions: [SelectionAction(id: "explain-selection", options: nil)]))
+        let menu = openMenu(manager, selectedText: "Some text")
+
+        click(try #require(try openSubmenu(of: menu).items.first { $0.title == "Explain" }))
+        withExtendedLifetime(manager) {}
+
+        #expect(actionsSent == [["surface": "context-menu", "placement": "submenu", "action": "explain-selection", "selection_type": "code",
+                                 "editable": "true"]])
+        #expect(pixelKit.actualFireCalls.last?.frequency == .dailyAndCount)
+    }
+
+    // The user's language comes first among the choices.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (choice: 0, language: "en-US", targetLanguage: "user-language"),
+        (choice: 1, language: "fr", targetLanguage: "other"),
+    ])
+    func sendsWhetherTheTranslationIsIntoTheUsersLanguage(choice: Int, language: String, targetLanguage: String) throws {
+        let manager = makeManager()
+        events.send(report(actions: [SelectionAction(id: AIChatBundledSkills.translateSelection, options: ["en-US", "fr"])]))
+        let menu = openMenu(manager, selectedText: "Some text")
+
+        let translate = try #require(try openSubmenu(of: menu).items.first { $0.title == "Translate" })
+        click(try #require(translate.submenu?.items[choice]))
+        withExtendedLifetime(manager) {}
+
+        #expect(performer.calls.map(\.request) == [.translate(targetLanguage: language, sourceLanguage: nil)])
+        #expect(actionsSent.map { $0["target_language"] } == [targetLanguage])
+    }
+
+    // A frame, or a page the tools don't run on, sends no report.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsNoSelectionType_WithoutAReport() throws {
+        let manager = makeManager()
+        let menu = openMenu(manager, selectedText: "Some text")
+
+        click(try #require(try openSubmenu(of: menu).items.first { $0.title == Self.ask }))
+        withExtendedLifetime(manager) {}
+
+        #expect(performer.calls.map(\.request) == [.ask])
+        #expect(actionsSent == [["surface": "context-menu", "placement": "submenu", "action": "ask"]])
     }
 }
 

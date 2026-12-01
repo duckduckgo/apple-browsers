@@ -47,11 +47,15 @@ final class ContextMenuManager: NSObject {
 
     private let selectionSkillActions: SelectionSkillActions
     private let selectionSkillPerformer: SelectionSkillPerforming?
+    private let selectionToolsPixels: SelectionToolsInstrumentation
     private var selectionToolsAvailability = SelectionToolsAvailability.unavailable
     private var selectionReportPairing = SelectionMenuReportPairing()
     /// The open menu's separator above Search and its Duck.ai item, which a report landing while the menu is open can show or hide.
     private weak var duckAISeparator: NSMenuItem?
     private weak var duckAIItem: NSMenuItem?
+    /// The Duck.ai item the pixel last counted as a menu opening. A report landing after its menu opened shows the same
+    /// item again, and that menu still opened only once.
+    private weak var countedDuckAIItem: NSMenuItem?
 
     private var isEmailAddress: Bool {
         guard let linkURL, let url = URL(string: linkURL) else {
@@ -84,7 +88,8 @@ final class ContextMenuManager: NSObject {
          selectionToolsAvailabilityPublisher: AnyPublisher<SelectionToolsAvailability, Never> = Just(.unavailable).eraseToAnyPublisher(),
          selectionToolsEventPublisher: AnyPublisher<SelectionToolsEvent, Never> = Empty().eraseToAnyPublisher(),
          selectionSkillActions: SelectionSkillActions? = nil,
-         selectionSkillPerformer: SelectionSkillPerforming? = nil
+         selectionSkillPerformer: SelectionSkillPerforming? = nil,
+         selectionToolsPixels: SelectionToolsInstrumentation = SelectionToolsPixels()
     ) {
         self.tabsPreferences = tabsPreferences
         self.isLoadedInSidebar = isLoadedInSidebar
@@ -94,6 +99,7 @@ final class ContextMenuManager: NSObject {
         self.tld = tld
         self.selectionSkillActions = selectionSkillActions ?? NSApp.delegateTyped.selectionSkillActions
         self.selectionSkillPerformer = selectionSkillPerformer
+        self.selectionToolsPixels = selectionToolsPixels
         super.init()
 
         contextMenuSubfeaturePublisher
@@ -315,6 +321,10 @@ extension ContextMenuManager {
         let isHidden = selectionContextMenu.items.isEmpty
         duckAISeparator?.isHidden = isHidden
         duckAIItem?.isHidden = isHidden
+        if !isHidden, let duckAIItem, duckAIItem !== countedDuckAIItem {
+            countedDuckAIItem = duckAIItem
+            selectionToolsPixels.contextMenuOpened()
+        }
     }
 
     /// The submenu for the open menu's selection, with the page's report for it if one paired with the menu.
@@ -445,6 +455,8 @@ private struct SelectionMenuItemAction {
     let parameter: String?
     let text: String
     let sourceLanguage: String?
+    let selectionType: SelectionType?
+    let editable: Bool?
 }
 
 private extension ContextMenuManager {
@@ -614,7 +626,8 @@ private extension ContextMenuManager {
     }
 
     func selectionActionRunItem(_ item: SelectionActionItem, in selection: SelectionContextMenu, keyEquivalent: NSEvent.KeyEquivalent) -> NSMenuItem {
-        let action = SelectionMenuItemAction(actionID: item.actionID, parameter: item.parameter, text: selection.text, sourceLanguage: selection.sourceLanguage)
+        let action = SelectionMenuItemAction(actionID: item.actionID, parameter: item.parameter, text: selection.text, sourceLanguage: selection.sourceLanguage,
+                                             selectionType: selection.selectionType, editable: selection.editable)
         return NSMenuItem(title: item.title, action: #selector(runSelectionAction), target: self, keyEquivalent: keyEquivalent, representedObject: action)
     }
 
@@ -726,6 +739,8 @@ private extension ContextMenuManager {
         }
         (selectionSkillPerformer ?? mainViewController?.selectionSkillExecutor)?
             .perform(request, text: action.text, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu)
+        selectionToolsPixels.actionPicked(action.actionID, parameter: action.parameter, surface: .contextMenu, selectionType: action.selectionType,
+                                          editable: action.editable)
     }
 
     func openLinkInNewTab(_ sender: NSMenuItem) {

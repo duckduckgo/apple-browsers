@@ -147,6 +147,7 @@ struct SelectionActionRankingTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
         ("es-MX", "es"), ("ZH_Hant", "zh"), ("fil", "fil"), ("english", nil), ("e", nil), ("", nil), (nil, nil), ("<script>", nil),
+        ("b\u{308}c", nil), ("İS", nil), ("\u{212A}s", nil), ("é", nil),
     ] as [(String?, String?)])
     func takesOnlyALanguagesPrimarySubtag(_ tag: String?, _ expected: String?) {
         #expect(SelectionActionRanking.primaryLanguage(tag) == expected)

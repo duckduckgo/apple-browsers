@@ -43,13 +43,15 @@ public enum SelectionActionRanking {
 
     /// "es-MX" is "es"; `nil` for anything that isn't a language tag.
     public static func primaryLanguage(_ tag: String?) -> String? {
+        // Bytes, not characters: "b" with a combining mark is one character that sorts between "a" and "z", and the
+        // Kelvin sign lowercases to "k".
         guard let primary = tag?.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false).first?
-            .split(separator: "_", maxSplits: 1, omittingEmptySubsequences: false).first?.lowercased(),
-              (2...3).contains(primary.count),
-              primary.allSatisfy({ ("a"..."z").contains($0) }) else {
+            .split(separator: "_", maxSplits: 1, omittingEmptySubsequences: false).first,
+              (2...3).contains(primary.utf8.count),
+              primary.utf8.allSatisfy({ (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) }) else {
             return nil
         }
-        return primary
+        return primary.lowercased()
     }
 
     private static func fits(_ skill: AIChatSkill, facts: SelectionFacts, differentLanguage: Bool, length: Int) -> Bool {

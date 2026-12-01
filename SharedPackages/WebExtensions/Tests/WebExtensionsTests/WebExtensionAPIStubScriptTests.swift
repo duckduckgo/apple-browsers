@@ -1654,21 +1654,46 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("callbackResult.id === 2")
     }
 
-    func testWhenWebKitAnswersNoTabOrATabWithoutURL_ThenGetCurrentPassesItOn() throws {
+    func testWhenWebKitAnswersNoTab_ThenGetCurrentPassesItOn() throws {
         try installFakeGetCurrent(answer: "undefined", isTopFrame: true)
         try evaluateStubScript()
 
         context.evaluateScript("""
-        var noTabResult = 'pending';
-        chrome.tabs.getCurrent().then(function(tab) { noTabResult = tab; });
-        nativeAnswer = { id: 3 };
-        var noURLResult = 'pending';
-        chrome.tabs.getCurrent().then(function(tab) { noURLResult = tab; });
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
         """)
         try assertNoExceptions()
 
-        try assertTrue("noTabResult === undefined")
-        try assertTrue("noURLResult.id === 3")
+        try assertTrue("promiseResult === undefined")
+    }
+
+    /// WebKit hides the URL of a page the extension has no access to, like the new tab page or
+    /// `duck://release-notes`. An extension can always see its own page's URL, so such a tab shows
+    /// some other page, and the popup is outside it.
+    func testWhenAnActionPopupIsOpenOverATabWithAHiddenURL_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 3 }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    func testWhenAnActionPopupIsOpenOverAnotherPageOfItsExtension_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 5, url: 'webkit-extension://abc/settings.html#/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
     }
 
     func testWhenAFrameInsideATabAsksForItsTab_ThenItGetsThatTab() throws {
@@ -2683,7 +2708,9 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// a top-level frame or a frame inside another page.
     private func installFakeGetCurrent(answer: String, isTopFrame: Bool) throws {
         context.evaluateScript("""
-        var location = { protocol: "webkit-extension:", host: "abc", pathname: "/popup.html" };
+        var location = {
+            href: "webkit-extension://abc/popup.html", protocol: "webkit-extension:", host: "abc", pathname: "/popup.html"
+        };
         var top = \(isTopFrame ? "globalThis" : "{}");
         var nativeAnswer = \(answer);
         chrome.tabs.getCurrent = function(callback) {

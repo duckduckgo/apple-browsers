@@ -115,11 +115,13 @@ struct AIChatFileAttachmentCardViewTests {
         let carousel = AIChatAttachmentsCarouselView()
         carousel.setAttachments([.pastedText(first), .file(file), .pastedText(second)])
 
+        let firstCard = card(for: first.id, in: carousel)
         let edited = AIChatPastedText(id: first.id, content: "Gamma line")
         carousel.setAttachments([.pastedText(edited), .file(file), .pastedText(second)])
 
         #expect(carousel.attachments == [.pastedText(edited), .file(file), .pastedText(second)])
         #expect(card(for: edited.id, in: carousel)?.accessibilityLabel() == "Edit pasted text, Gamma line")
+        #expect(card(for: edited.id, in: carousel) === firstCard, "the card is kept, so VoiceOver still reads it first")
     }
 
     @available(iOS 16, macOS 13, *)

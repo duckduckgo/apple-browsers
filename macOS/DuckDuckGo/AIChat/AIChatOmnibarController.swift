@@ -1270,9 +1270,14 @@ final class AIChatOmnibarController {
     /// opened on, even if another tab is selected meanwhile.
     func pastedTextEditorViewModel(id: UUID) -> AIChatPastedTextEditorViewModel? {
         guard let draftStore, let pastedText = draftStore.aiChatPastedTexts.first(where: { $0.id == id }) else { return nil }
+        let openingLength = promptLength
         return AIChatPastedTextEditorViewModel(text: pastedText.content,
-                                               otherCharacters: (promptLength?.count ?? 0) - pastedText.length,
-                                               limit: { [weak self] in self?.promptLength?.limit }) { content in
+                                               otherCharacters: (openingLength?.count ?? 0) - pastedText.length,
+                                               limit: { [weak self] in
+            // Another tab's limit says nothing about this draft.
+            guard let self, self.draftStore === draftStore else { return openingLength?.limit }
+            return self.promptLength?.limit
+        }) { content in
             Self.replacePastedTextContent(id: id, with: content, in: draftStore)
         }
     }

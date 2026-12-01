@@ -84,12 +84,9 @@ struct DuckPlayerWebView: UIViewRepresentable {
                                                             preferences: segmentSkipPreferences,
                                                             isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
 
-       // iOS has no selection tools: the feature runs when its config has no entry, with nothing native listening.
-       let jsonGenerator = SelectionToolsConfigPatch(
-            base: privacyConfigurationJSONGenerator ??
-                ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
-                                                              privacyConfigurationManager: scriptSourceProvider.privacyConfigurationManager),
-            availability: { .unavailable })
+       let jsonGenerator = privacyConfigurationJSONGenerator ??
+            ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
+                                                          privacyConfigurationManager: scriptSourceProvider.privacyConfigurationManager)
 
        do {
            self.contentScopeUserScripts = try contentScopeUserScripts ??

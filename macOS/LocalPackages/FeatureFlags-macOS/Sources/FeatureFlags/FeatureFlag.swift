@@ -882,7 +882,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .syncSetupBarcodeIsUrlBased:
             Config(source: .remoteReleasable(SyncSubfeature.syncSetupBarcodeIsUrlBased), category: .sync)
         case .syncPairingUrl:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.syncPairingUrl), category: .sync)
+            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncPairingUrl), category: .sync)
         case .exchangeKeysToSyncWithAnotherDevice:
             Config(source: .remoteReleasable(SyncSubfeature.exchangeKeysToSyncWithAnotherDevice), category: .sync)
         case .canScanUrlBasedSyncSetupBarcodes:

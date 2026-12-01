@@ -942,7 +942,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .syncSetupBarcodeIsUrlBased:
             Config(source: .remoteReleasable(SyncSubfeature.syncSetupBarcodeIsUrlBased))
         case .syncPairingUrl:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.syncPairingUrl))
+            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncPairingUrl))
         case .canScanUrlBasedSyncSetupBarcodes:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.canScanUrlBasedSyncSetupBarcodes))
         case .autofillPasswordVariantCategorization:

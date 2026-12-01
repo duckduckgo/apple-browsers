@@ -60,13 +60,24 @@ final class AIChatTabOpenerTests: XCTestCase {
         let mockManager = WindowControllersManagerMock()
         let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
 
-        opener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
+        opener.openAIChatTab(with: .openSettings(), behavior: .newTab(selected: true))
 
         XCTAssertEqual(mockManager.insertAIChatTabRequestingOpenSettingsCalls,
-                       [opener.aiChatRemoteSettings.aiChatURL],
+                       [.init(url: opener.aiChatRemoteSettings.aiChatURL, params: nil)],
                        "openSettings trigger must insert exactly one tab armed with requestOpenSettings, using the canonical Duck.ai URL")
         XCTAssertTrue(mockManager.insertAIChatTabCalls.isEmpty,
                       "openSettings must not go through the payload/restoration insert paths")
+    }
+
+    @MainActor
+    func testOpenSettingsTriggerWithParamsArmsTheTabWithThem() {
+        let mockManager = WindowControllersManagerMock()
+        let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
+
+        opener.openAIChatTab(with: .openSettings(at: .defaultModelPicker), behavior: .newTab(selected: true))
+
+        XCTAssertEqual(mockManager.insertAIChatTabRequestingOpenSettingsCalls,
+                       [.init(url: opener.aiChatRemoteSettings.aiChatURL, params: .defaultModelPicker)])
     }
 
     @MainActor
@@ -77,7 +88,7 @@ final class AIChatTabOpenerTests: XCTestCase {
         let mockManager = WindowControllersManagerMock()
         let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
 
-        opener.openAIChatTab(with: .openSettings, behavior: .currentTab)
+        opener.openAIChatTab(with: .openSettings(), behavior: .currentTab)
 
         XCTAssertEqual(mockManager.insertAIChatTabRequestingOpenSettingsCalls.count, 1)
     }

@@ -190,11 +190,15 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         return aiChatEntryPointTargetToReturn
     }
 
-    var insertAIChatTabRequestingOpenSettingsCalls: [URL] = []
+    struct InsertAIChatTabRequestingOpenSettingsCall: Equatable {
+        let url: URL
+        let params: AIChatOpenSettingsParams?
+    }
+    var insertAIChatTabRequestingOpenSettingsCalls: [InsertAIChatTabRequestingOpenSettingsCall] = []
 
     @MainActor
-    func insertAIChatTabRequestingOpenSettings(with url: URL) -> AIChatEntryPointTarget? {
-        insertAIChatTabRequestingOpenSettingsCalls.append(url)
+    func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
+        insertAIChatTabRequestingOpenSettingsCalls.append(.init(url: url, params: params))
         return aiChatEntryPointTargetToReturn
     }
 

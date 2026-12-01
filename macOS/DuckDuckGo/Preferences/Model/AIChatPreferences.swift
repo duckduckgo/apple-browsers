@@ -408,7 +408,7 @@ final class AIChatPreferences: ObservableObject {
     /// has wired up its message subscriptions.
     @MainActor func openDuckAiSettings() {
         NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.settings)
-        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings, behavior: .newTab(selected: true))
+        NSApp.delegateTyped.aiChatTabOpener.openAIChatTab(with: .openSettings(), behavior: .newTab(selected: true))
     }
 
     private func subscribeToDuckAIChromeButtonsVisibilityChanges() {

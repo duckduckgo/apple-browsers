@@ -46,11 +46,17 @@ final class AIChatUserScript: NSObject, Subfeature {
     private var cancellables: Set<AnyCancellable> = []
     private let additionalClientToolPermissionSources = NSHashTable<AnyObject>.weakObjects()
 
-    /// When true, the next two messages received from the page act as a readiness
+    /// An open-settings push waiting on the page: `params` says where the modal opens, `nil` for its top level.
+    struct OpenSettingsRequest {
+        let params: AIChatOpenSettingsParams?
+    }
+
+    /// When set, the next two messages received from the page act as a readiness
     /// handshake: after the second message we push `submitOpenSettingsAction`. Mirrors
     /// the Windows two-phase TabId flag — by the second message the FE subscriptions
     /// are wired so the push won't be dropped.
-    private(set) var pendingOpenSettingsAction = false
+    private var pendingOpenSettingsRequest: OpenSettingsRequest?
+    var pendingOpenSettingsAction: Bool { pendingOpenSettingsRequest != nil }
     private var openSettingsMessageCount = 0
 
     public func with(broker: UserScriptMessageBroker) {
@@ -63,10 +69,10 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     /// Arms the two-phase open-settings handshake. Called when a Duck.ai tab is opened
-    /// from Settings → AI Features so the FE's settings modal opens automatically once
-    /// the page has wired up its subscriptions.
-    func requestOpenSettingsAction() {
-        pendingOpenSettingsAction = true
+    /// to show the FE's settings modal once the page has wired up its subscriptions,
+    /// at `params` when given.
+    func requestOpenSettingsAction(params: AIChatOpenSettingsParams? = nil) {
+        pendingOpenSettingsRequest = OpenSettingsRequest(params: params)
         openSettingsMessageCount = 0
     }
 
@@ -180,13 +186,13 @@ final class AIChatUserScript: NSObject, Subfeature {
         broker?.push(method: AIChatUserScriptMessages.submitAIChatSelectionContext.rawValue, params: selection, for: self, into: webView)
     }
 
-    private func submitOpenSettingsAction() {
+    private func submitOpenSettingsAction(params: AIChatOpenSettingsParams?) {
         guard let webView,
               let host = webView.url?.host,
               messageDestinationPolicy.isAllowed(host) else {
             return
         }
-        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: nil, for: self, into: webView)
+        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: params, for: self, into: webView)
     }
 
     private func submitSyncStatusChanged(_ status: AIChatSyncHandler.SyncStatus) {
@@ -209,12 +215,12 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     private func advanceOpenSettingsHandshake() {
-        guard pendingOpenSettingsAction else { return }
+        guard let request = pendingOpenSettingsRequest else { return }
         openSettingsMessageCount += 1
         guard openSettingsMessageCount >= 2 else { return }
-        pendingOpenSettingsAction = false
+        pendingOpenSettingsRequest = nil
         openSettingsMessageCount = 0
-        submitOpenSettingsAction()
+        submitOpenSettingsAction(params: request.params)
     }
 
     /// Sync handlers expose sync secrets, so only Duck.ai's own main frame may call them,

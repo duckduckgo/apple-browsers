@@ -626,7 +626,7 @@ final class AIChatTabExtensionMock: TabExtension, AIChatProtocol {
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt) {}
     func submitAIChatPageContext(_ pageContext: PageContextResponse) {}
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData) {}
-    func requestOpenSettings() {}
+    func requestOpenSettings(params: AIChatOpenSettingsParams?) {}
     func noteAddressBarSuggestionNavigation(to url: URL) {}
     func noteOpenedForLink(from sourceURL: URL?) {}
 

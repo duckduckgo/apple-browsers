@@ -62,7 +62,8 @@ enum AIChatOpenTrigger {
     /// Opens duck.ai in a new tab and arms the user script to push the open-settings
     /// action once the page's subscriptions are wired. Used by Settings → AI Features →
     /// "Open Duck.ai Settings".
-    case openSettings
+    /// Duck.ai Settings, at `params` when given.
+    case openSettings(at: AIChatOpenSettingsParams? = nil)
 }
 
 /// Protocol defining the interface for opening AI chat tabs.
@@ -200,8 +201,8 @@ struct AIChatTabOpener: AIChatTabOpening {
             promptHandler.setData(prompt)
             target = aiChatTabManaging.openAIChat(aiChatRemoteSettings.aiChatURL, with: behavior, hasPrompt: true)
 
-        case .openSettings:
-            target = aiChatTabManaging.insertAIChatTabRequestingOpenSettings(with: aiChatRemoteSettings.aiChatURL)
+        case .openSettings(let params):
+            target = aiChatTabManaging.insertAIChatTabRequestingOpenSettings(with: aiChatRemoteSettings.aiChatURL, params: params)
         }
         entryPointReporter.reportEntry(to: target)
     }
@@ -279,10 +280,10 @@ protocol AIChatTabManaging {
     func insertAIChatTab(with url: URL, restorationData: AIChatRestorationData) -> AIChatEntryPointTarget?
 
     /// Inserts a new Duck.ai tab and arms its `AIChatUserScript` to push the open-settings
-    /// action once the page's subscriptions are wired. Used by Settings → AI Features →
-    /// "Open Duck.ai Settings".
+    /// action, with `params` when given, once the page's subscriptions are wired. Used by
+    /// Settings → AI Features → "Open Duck.ai Settings" and the default model nudge.
     @MainActor @discardableResult
-    func insertAIChatTabRequestingOpenSettings(with url: URL) -> AIChatEntryPointTarget?
+    func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget?
 
     /// If a tab in `sourceCollection`'s window currently hosts an active Duck.ai voice session,
     /// focuses that window and selects the tab. When the original session was hosted in a Duck.ai
@@ -368,10 +369,10 @@ extension WindowControllersManager: AIChatTabManaging {
     }
 
     @discardableResult
-    func insertAIChatTabRequestingOpenSettings(with url: URL) -> AIChatEntryPointTarget? {
+    func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
         guard let tabCollectionViewModel = lastKeyMainWindowController?.mainViewController.tabCollectionViewModel else { return nil }
         let newAIChatTab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: tabCollectionViewModel.burnerMode)
-        newAIChatTab.aiChat?.requestOpenSettings()
+        newAIChatTab.aiChat?.requestOpenSettings(params: params)
         tabCollectionViewModel.insertOrAppend(tab: newAIChatTab, selected: true)
         return .newTab
     }

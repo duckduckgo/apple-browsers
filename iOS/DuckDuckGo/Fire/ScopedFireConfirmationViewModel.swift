@@ -98,7 +98,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          browsingMode: BrowsingMode,
          onConfirm: @escaping (FireRequest) -> Void,
          onCancel: @escaping () -> Void,
-         onOpenSettings: (() -> Void)? = nil) {
+         onOpenSettings: (() -> Void)? = nil,
+         onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
         if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
@@ -126,6 +127,13 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
+        let isSlideToDeleteEnabled = featureFlagger.isFeatureOn(.slideToDelete)
+        let onButtonConfirm: (FireRequest) -> Void
+        if case .default = fireContext, isSlideToDeleteEnabled, !isSingleChatConfirmation {
+            onButtonConfirm = onConfirmBeforeDismiss ?? onConfirm
+        } else {
+            onButtonConfirm = onConfirm
+        }
         let buttons = Self.makeButtons(fireContext: fireContext,
                                         tabViewModel: tabViewModel,
                                         browsingMode: browsingMode,
@@ -133,9 +141,9 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         isRefinementsEnabled: isRefinementsEnabled,
                                         isSingleChatConfirmation: isSingleChatConfirmation,
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
-                                        onConfirm: onConfirm,
+                                        onConfirm: onButtonConfirm,
                                         onCancel: onCancel)
-        if case .default = fireContext, featureFlagger.isFeatureOn(.slideToDelete) {
+        if case .default = fireContext, isSlideToDeleteEnabled {
             self.buttons = buttons.map { button in
                 guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
                 return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,

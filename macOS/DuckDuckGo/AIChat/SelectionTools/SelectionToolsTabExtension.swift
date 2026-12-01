@@ -30,6 +30,7 @@ final class SelectionToolsTabExtension {
 
     private(set) var selection: SelectionToolbarSelection?
     var toolbarHiddenForTab: Bool?
+    var countedSelection: SelectionToolbarSelection?
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
     private weak var webView: WKWebView?
     private weak var subfeature: SelectionToolsSubfeature?
@@ -80,6 +81,7 @@ final class SelectionToolsTabExtension {
         case .cleared:
             selection = nil
             toolbarHiddenForTab = nil
+            countedSelection = nil
         case .menuActionsReported:
             break
         }
@@ -97,6 +99,7 @@ final class SelectionToolsTabExtension {
 
     private func clearSelection() {
         toolbarHiddenForTab = nil
+        countedSelection = nil
         guard selection != nil else { return }
         selection = nil
         eventSubject.send(.cleared)
@@ -118,6 +121,9 @@ protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
     /// The toolbar the tab hid when another tab took over: whether it was collapsed, to come back as it was. `nil` when
     /// none was showing.
     var toolbarHiddenForTab: Bool? { get set }
+    /// The selection the toolbar was last counted as shown for, so coming back to it isn't counted again. `nil` once
+    /// it's gone.
+    var countedSelection: SelectionToolbarSelection? { get set }
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
 }
 

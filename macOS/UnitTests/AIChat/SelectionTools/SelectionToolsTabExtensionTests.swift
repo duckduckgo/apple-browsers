@@ -201,6 +201,23 @@ final class SelectionToolsTabExtensionTests {
         #expect(tabExtension.toolbarHiddenForTab == nil)
     }
 
+    // Selecting the same text again is a new showing for the pixel.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func forgetsTheCountedSelection_WhenTheSelectionGoes(byNavigating: Bool) async throws {
+        try await selectText()
+        tabExtension.countedSelection = tabExtension.selection
+        #expect(tabExtension.countedSelection != nil)
+
+        if byNavigating {
+            tabExtension.didCommit(Self.navigation(committed: true))
+        } else {
+            try await send("selectionCleared", "{}")
+        }
+
+        #expect(tabExtension.countedSelection == nil)
+    }
+
     // A download, a 204 or a stopped load leaves the page, and the selection on it, where they were.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))

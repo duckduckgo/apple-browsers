@@ -22,6 +22,7 @@ import Combine
 import DDGNavigation
 import FeatureFlags_macOS
 import Foundation
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import Testing
@@ -49,6 +50,7 @@ final class SelectionToolbarPresenterTests {
     private var performed: [(request: SelectionSkillRequest, text: String, url: URL?, title: String?)] = []
     private var hiddenEverywhere = 0
     private var settingsOpened = 0
+    private let pixelKit = PixelKitMock()
     private lazy var presenter = makePresenter()
 
     init() {
@@ -412,7 +414,207 @@ final class SelectionToolbarPresenterTests {
         #expect(host.isHidden)
     }
 
+    // MARK: - Pixels
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsANewSelectionOnce() {
+        bind()
+
+        report(selection())
+
+        let parameters = ["state": "expanded", "selection_type": "text", "editable": "false"]
+        #expect(sent == [Sent(Self.shown, parameters, .daily), Sent(Self.shown, parameters, .sample(percentage: 1))])
+    }
+
+    // Past the once-a-second limit, so only the selection being the same keeps it from counting.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountTheSameSelectionReportedAgain() {
+        bind()
+        report(selection(top: 300))
+        now += 1
+
+        report(selection(top: 200))
+
+        #expect(showings == 1)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountAgain_WhenTheChipExpands() throws {
+        config = SelectionToolsConfig(availability: .toolbar, askAvailable: true, startCollapsed: true, maxVisibleActions: 5)
+        bind()
+        report(selection())
+        now += 1
+
+        try #require(host.shown.last).expand()
+
+        #expect(showings == 1)
+        #expect(sent.first?.parameters["state"] == "collapsed")
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountAgain_WhenItComesBackAfterTheContextMenu() {
+        bind()
+        report(selection())
+        now += 1
+
+        openContextMenu()
+        closeContextMenu()
+
+        #expect(host.shown.count == 2)
+        #expect(showings == 1)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountAgain_WhenItComesBackAfterATabSwitch() {
+        bind()
+        report(selection(text: "Kept"))
+        tab.selection = selection(text: "Kept")
+        now += 1
+
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
+        bind()
+
+        #expect(host.shown.count == 2)
+        #expect(showings == 1)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsAgain_AfterTheSelectionWasClearedAndMadeAgain() {
+        bind()
+        report(selection())
+        tab.send(.cleared)
+        now += 1
+
+        report(selection())
+
+        #expect(showings == 2)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func countsTheContextMenusSelection_AsCollapsed_WhenItFirstShowsAfterTheMenu() {
+        bind()
+        report(selection(), forContextMenu: true)
+        openContextMenu()
+        #expect(sent.isEmpty)
+
+        closeContextMenu()
+
+        #expect(showings == 1)
+        #expect(sent.first?.parameters["state"] == "collapsed")
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsAToolbarAction() throws {
+        bind()
+        report(selection())
+        let model = try #require(host.shown.last)
+
+        model.run(try #require(model.visibleActions.first))
+
+        #expect(sentAfterShowing == [Sent(Self.action, ["surface": "toolbar", "placement": "toolbar", "action": "explain-selection",
+                                                         "state": "expanded", "selection_type": "text", "editable": "false"], .dailyAndCount)])
+    }
+
+    // Only Ask fits beside the chip, so the action is in the "More" menu.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsAnOverflowActionReachedThroughTheChip() throws {
+        config = SelectionToolsConfig(availability: .toolbar, askAvailable: true, startCollapsed: true, maxVisibleActions: 1)
+        bind()
+        report(selection(maxVisibleActions: 1))
+        let model = try #require(host.shown.last)
+        model.expand()
+
+        model.run(try #require(model.overflowActions.first))
+
+        #expect(sentAfterShowing.map(\.parameters) == [["surface": "toolbar", "placement": "overflow", "action": "explain-selection",
+                                                         "state": "collapsed", "selection_type": "text", "editable": "false"]])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsAsk() throws {
+        bind()
+        report(selection())
+
+        try #require(host.shown.last).ask()
+
+        #expect(sentAfterShowing.map(\.parameters) == [["surface": "toolbar", "placement": "toolbar", "action": "ask", "state": "expanded",
+                                                         "selection_type": "text", "editable": "false"]])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsNothing_ForAClickTheGuardIgnores() throws {
+        bind()
+        report(selection(), advancingPastClickGuard: false)
+
+        try #require(host.shown.last).ask()
+
+        #expect(sentAfterShowing.isEmpty)
+    }
+
+    // Hiding the tools turns the setting off, which the setting pixel counts too.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsHide_ThenTheSettingTurnedOff() throws {
+        bind()
+        report(selection())
+
+        try #require(host.shown.last).hideTools()
+
+        #expect(sentAfterShowing == [Sent("aichat_selection-tools_overflow_item_macos", ["item": "hide"], .dailyAndCount),
+                                     Sent("aichat_selection-tools_setting_changed_macos", ["setting": "show", "enabled": "false"], .standard)])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsOpenSettings() throws {
+        bind()
+        report(selection())
+
+        try #require(host.shown.last).openSettings()
+
+        #expect(sentAfterShowing == [Sent("aichat_selection-tools_overflow_item_macos", ["item": "settings"], .dailyAndCount)])
+    }
+
     // MARK: - Helpers
+
+    private static let shown = "aichat_selection-tools_shown_macos"
+    private static let action = "aichat_selection-tools_action_macos"
+
+    private struct Sent: Equatable {
+        let name: String
+        let parameters: [String: String]
+        let frequency: PixelKit.Frequency
+
+        init(_ name: String, _ parameters: [String: String], _ frequency: PixelKit.Frequency) {
+            self.name = name
+            self.parameters = parameters
+            self.frequency = frequency
+        }
+    }
+
+    private var sent: [Sent] {
+        pixelKit.actualFireCalls.map { Sent($0.pixel.name, $0.pixel.parameters ?? [:], $0.frequency) }
+    }
+
+    private var sentAfterShowing: [Sent] {
+        sent.filter { $0.name != Self.shown }
+    }
+
+    /// Each counted showing sends a daily and a sampled copy.
+    private var showings: Int {
+        sent.filter { $0.name == Self.shown && $0.frequency == .daily }.count
+    }
 
     private func makePresenter() -> SelectionToolbarPresenter {
         let skillActions = SelectionSkillActions(skills: [AIChatSkill(name: "explain-selection", label: "Explain", order: 1, scope: .selection,
@@ -427,7 +629,8 @@ final class SelectionToolbarPresenterTests {
                                          openSettings: { [unowned self] in settingsOpened += 1 },
                                          hostWindow: { [window] in window },
                                          clickGuard: SelectionToolbarClickGuard(now: { [unowned self] in now }),
-                                         schedule: { _, _ in AnyCancellable {} })
+                                         schedule: { _, _ in AnyCancellable {} },
+                                         pixels: SelectionToolsPixels(pixelFiring: pixelKit, userLanguage: { "en-US" }, now: { [unowned self] in now }))
     }
 
     private func bind() {
@@ -455,11 +658,12 @@ final class SelectionToolbarPresenterTests {
     private func selection(text: String = "Some text",
                            top: Double = 300,
                            actions: [SelectionAction] = [SelectionAction(id: "explain-selection", options: nil)],
+                           maxVisibleActions: Int = 5,
                            page: URL = SelectionToolbarPresenterTests.page) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: actions,
                                   rect: SelectionRect(left: 100, top: top, right: 200, bottom: top + 20),
-                                  devicePixelRatio: window.backingScaleFactor * webView.pageZoom, maxVisibleActions: 5, selectionType: .text,
-                                  pageURL: page)
+                                  devicePixelRatio: window.backingScaleFactor * webView.pageZoom, maxVisibleActions: maxVisibleActions,
+                                  selectionType: .text, pageURL: page)
     }
 }
 
@@ -495,6 +699,7 @@ private final class SelectionToolbarHostMock: SelectionToolbarHosting {
 private final class SelectionToolsTabExtensionMock: SelectionToolsTabExtensionProtocol {
     var selection: SelectionToolbarSelection?
     var toolbarHiddenForTab: Bool?
+    var countedSelection: SelectionToolbarSelection?
     private let subject = PassthroughSubject<SelectionToolsEvent, Never>()
 
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> {

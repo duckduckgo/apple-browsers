@@ -159,8 +159,14 @@ struct ThirdPartyAccountUpgradeCoordinator: ThirdPartyAccountUpgradeCoordinating
             throw error
         }
 
-        // The native login replaces the third-party token. Do not use that token for cleanup after this point.
-        let nativeLogin = try await loginDefaultCredentialWithRetry(userId: recoveryKey.userId, accountKeys: accountKeys, deviceId: deviceId, deviceName: deviceName, deviceType: deviceType)
+        let nativeLogin: LoginResult
+        do {
+            nativeLogin = try await loginDefaultCredentialWithRetry(userId: recoveryKey.userId, accountKeys: accountKeys, deviceId: deviceId, deviceName: deviceName, deviceType: deviceType)
+        } catch ThirdPartyAccountUpgradeError.invalidCredentials {
+            // A 401 aborts the upgrade. Retryable failures leave the temporary session alone.
+            await logoutAfterAbortedUpgrade(deviceId: deviceId, token: thirdPartyLogin.token)
+            throw ThirdPartyAccountUpgradeError.invalidCredentials
+        }
 
         return UpgradedThirdPartyAccount(account: nativeLogin.account, devices: nativeLogin.devices, scopedPassword: scopedPassword, protectedKeys: rewrappedProtectedKeys)
     }

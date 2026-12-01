@@ -248,7 +248,7 @@ final class ThirdPartyAccountUpgradeCoordinatorTests: XCTestCase {
         XCTAssertTrue(setup.account.logoutCalls.isEmpty)
     }
 
-    func testWhenFinalNativeLoginReturnsUnauthorizedThenDoesNotRetryOrLogout() async throws {
+    func testWhenFinalNativeLoginReturnsUnauthorizedThenLogsOutWithoutRetrying() async throws {
         let setup = try makeSUT(finalNativeLoginRetryDelays: [0, 0])
         setup.api.fakeRequests[setup.endpoints.login] = SequencedThrowingHTTPRequestingMock(results: [
             .success(.init(data: Data(thirdPartyLoginBody().utf8), response: makeHTTPURLResponse(statusCode: 200))),
@@ -268,7 +268,10 @@ final class ThirdPartyAccountUpgradeCoordinatorTests: XCTestCase {
 
         let loginCalls = setup.api.createRequestCallArgs.filter { $0.url == setup.endpoints.login }
         XCTAssertEqual(loginCalls.count, 2)
-        XCTAssertTrue(setup.account.logoutCalls.isEmpty)
+        let temporaryLoginBody = try XCTUnwrap(loginCalls.first?.body)
+        let deviceId = try XCTUnwrap(decodeJSONObject(temporaryLoginBody)["device_id"] as? String)
+        XCTAssertEqual(setup.account.logoutCalls.map(\.deviceId), [deviceId])
+        XCTAssertEqual(setup.account.logoutCalls.map(\.token), ["third-party-token"])
     }
 
     func testWhenDDGCredentialAlreadyExistsThenUpgradeAborts() async throws {

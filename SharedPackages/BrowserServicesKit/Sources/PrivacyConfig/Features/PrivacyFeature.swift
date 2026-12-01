@@ -543,6 +543,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
     case pasteText
 
+    /// Redesigned attachment chips: one rounded pill for image, file, tab and pasted-text chips.
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
+    case chipRedesign
+
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit
 

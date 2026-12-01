@@ -366,6 +366,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func continueAfterPreservedAccountRemoval(_ continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupDeviceAuthFailure = nil
         autoRestorePromptSource = autoRestorePromptSource(for: continuation)
         needsPreservedAccountCleanupBeforeServerOperation = true
         dismissPresentedViewController { [weak self] in
@@ -1104,12 +1105,12 @@ extension SyncSettingsViewController {
                                       uiVersion: syncSetupUIVersion)
     }
 
-    func startDeepLinkSyncSetupAttempt() {
+    func startDeepLinkSyncSetupAttempt(flowVersion: SyncSetupWideEventData.FlowVersion) {
         syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLinkContextName,
                                       setupMode: .multiDevice,
                                       existingAccount: isSyncEnabled,
-                                      flowVersion: syncSetupFlowVersion,
+                                      flowVersion: flowVersion,
                                       uiVersion: syncSetupUIVersion)
     }
 

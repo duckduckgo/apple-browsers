@@ -499,12 +499,14 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     func startPairingIfNecessary() {
         if let pairingInfo {
             captureStartingSyncAccount()
-            startDeepLinkSyncSetupAttempt()
             if pairingInfo.isPairingV2 {
+                startDeepLinkSyncSetupAttempt(flowVersion: syncSetupFlowVersion)
                 startPairingV2DeepLink(pairingInfo)
             } else if isLegacyExchangeDeepLink(pairingInfo) {
+                startDeepLinkSyncSetupAttempt(flowVersion: .v1)
                 askForPairingConfirmation(deviceName: pairingInfo.deviceName)
             } else {
+                startDeepLinkSyncSetupAttempt(flowVersion: syncSetupFlowVersion)
                 // URL-based Sync setup should only accepts legacy v1 exchange codes.
                 self.pairingInfo = nil
                 syncSetupAttemptTracker.end(with: .unableToRecognizeCode, underlyingError: nil)

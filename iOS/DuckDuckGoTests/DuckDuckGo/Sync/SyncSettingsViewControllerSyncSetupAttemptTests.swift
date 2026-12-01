@@ -646,7 +646,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     @available(iOS 16, macOS 13, *)
     @Test("Cancelling the legacy deep link confirmation ends as CANCELLED sync_confirmation_denied", .timeLimit(.minutes(1)))
     func legacyDeepLinkConfirmationCancelled() throws {
-        let vc = makeViewController(source: nil)
+        let vc = makeViewController(source: nil, enabledFeatureFlags: [.syncCanUseV2ConnectFlow, .syncCanUseExchangeV2Point1])
         vc.pairingInfo = try makeLegacyPairingInfo(exchangeKey: SyncCode.ExchangeKey(keyId: "key-id", publicKey: Data("public-key".utf8)))
 
         vc.startPairingIfNecessary()
@@ -658,6 +658,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.status_reason"] == "sync_confirmation_denied")
         #expect(event.parameters["feature.data.ext.steps"] == "started,confirmation_screen")
         #expect(event.parameters["feature.data.ext.setup_mode"] == "multi_device")
+        #expect(event.parameters["feature.data.ext.flow_version"] == "v1")
         #expect(try startedAttempt().contextData.name == "deep_link")
     }
 
@@ -748,6 +749,25 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.status == .cancelled)
         #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
         #expect(event.parameters["feature.data.ext.steps"] == "started,restore_offer,device_auth")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Continuing setup after failing device auth on the restore offer doesn't carry that failure to the next sheet",
+          .timeLimit(.minutes(1)))
+    func restoreOfferContinueSetupAfterDeviceAuthFailed() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+
+        vc.continueAfterPreservedAccountRemoval(.setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
     }
 
     @available(iOS 16, macOS 13, *)

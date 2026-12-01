@@ -142,7 +142,7 @@ final class SelectionToolsConfigsTests {
         await drainMainQueue()
 
         #expect(deliveries.map(\.availability) == [.toolbar, .unavailable])
-        #expect(deliveries.allSatisfy(\.onMain))
+        #expect(deliveries.allSatisfy { $0.onMain })
     }
 
     struct MaxVisibleCase: CustomTestStringConvertible {

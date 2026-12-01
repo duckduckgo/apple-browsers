@@ -275,9 +275,11 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     private func styleStatusItem(for phase: AssistedAttemptPhase) {
         guard #available(macOS 26.0, *), let statusToolbarItem else { return }
-        let isAgentInControl = phase == .queued || phase == .agentInControl
-        statusToolbarItem.style = isAgentInControl ? .prominent : .plain
-        statusToolbarItem.backgroundTintColor = isAgentInControl ? .black : nil
+        // The agent pill draws its own capsule, so it leaves the glass the toolbar puts behind custom views.
+        statusToolbarItem.isBordered = phase != .queued && phase != .agentInControl
+        // The toolbar regroups its glass only when an item's style changes.
+        statusToolbarItem.style = .prominent
+        statusToolbarItem.style = .plain
     }
 
     override func close() {
@@ -286,7 +288,8 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.addressItem, .flexibleSpace, Self.statusItem]
+        // The space keeps the status out of the address's glass capsule.
+        [Self.addressItem, .space, Self.statusItem, .flexibleSpace]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

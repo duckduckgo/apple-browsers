@@ -110,6 +110,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     private let confirmStop: AssistedOptOutStopConfirmation
     private let onClose: @MainActor () -> Void
     private let pageView = NSView()
+    private let lockView = AssistedOptOutPageLockView()
     private let edgeView = AssistedOptOutEdgeOverlayView()
     private let coverView: NSView
     private var cancellables = Set<AnyCancellable>()
@@ -182,7 +183,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         let divider = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 100))
         divider.boxType = .separator
 
-        for (view, superview) in [(coverView, pageView), (pageView, content), (edgeView, content),
+        for (view, superview) in [(coverView, pageView), (pageView, content), (lockView, content), (edgeView, content),
                                   (divider, content), (panel, content)] as [(NSView, NSView)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             superview.addSubview(view)
@@ -200,7 +201,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             panel.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             panel.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             panel.widthAnchor.constraint(equalToConstant: 320)
-        ] + pinned(coverView, to: pageView) + pinned(edgeView, to: pageView))
+        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView) + pinned(edgeView, to: pageView))
         return content
     }
 
@@ -242,7 +243,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageView.addSubview(webView, positioned: .below, relativeTo: coverView)
         NSLayoutConstraint.activate(pinned(webView, to: pageView))
-        updatePageLockAndDim(of: webView, for: session.phase)
+        updatePageLock(of: webView, for: session.phase)
         page.observe(webView)
     }
 
@@ -260,13 +261,16 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             edgeView.setEdge(.user)
             if let webView = session.webView { window?.makeFirstResponder(webView) }
         }
-        if let webView = embeddedWebView { updatePageLockAndDim(of: webView, for: phase) }
+        lockView.isLocked = Self.locksPage(in: phase)
+        if let webView = embeddedWebView { updatePageLock(of: webView, for: phase) }
     }
 
-    private func updatePageLockAndDim(of webView: WKWebView, for phase: AssistedAttemptPhase) {
-        let ignoresInput = phase == .queued || phase == .agentInControl || phase == .submitted || phase == .failed
-        (webView as? UserInputIgnoring)?.ignoresUserInput = ignoresInput
-        webView.animator().alphaValue = ignoresInput ? 0.85 : 1
+    private func updatePageLock(of webView: WKWebView, for phase: AssistedAttemptPhase) {
+        (webView as? UserInputIgnoring)?.ignoresUserInput = Self.locksPage(in: phase)
+    }
+
+    private static func locksPage(in phase: AssistedAttemptPhase) -> Bool {
+        phase == .queued || phase == .agentInControl || phase == .submitted || phase == .failed
     }
 
     private func styleStatusItem(for phase: AssistedAttemptPhase) {

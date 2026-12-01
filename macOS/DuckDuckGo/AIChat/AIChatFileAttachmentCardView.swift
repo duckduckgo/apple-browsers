@@ -228,6 +228,20 @@ final class AIChatFileAttachmentCardView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Set on pasted-text cards only: a click on the card, or its VoiceOver press, opens the editor.
+    var onEdit: ((UUID) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onEdit else { return super.mouseDown(with: event) }
+        onEdit(attachmentId)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onEdit else { return false }
+        onEdit(attachmentId)
+        return true
+    }
+
     @objc private func removeButtonClicked() {
         onRemove?(attachmentId)
     }

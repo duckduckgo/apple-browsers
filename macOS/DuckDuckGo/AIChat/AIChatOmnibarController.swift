@@ -1265,6 +1265,26 @@ final class AIChatOmnibarController {
         return true
     }
 
+    /// The editor's state for a staged paste, or `nil` when it is gone. The footer measures the whole prompt,
+    /// so it says how far over the limit the edited text would leave it.
+    func pastedTextEditorViewModel(id: UUID) -> AIChatPastedTextEditorViewModel? {
+        guard let pastedText = activePastedTexts.first(where: { $0.id == id }) else { return nil }
+        let promptLength = promptLength
+        return AIChatPastedTextEditorViewModel(text: pastedText.content,
+                                               otherCharacters: (promptLength?.count ?? 0) - pastedText.length,
+                                               limit: promptLength?.limit) { [weak self] content in
+            self?.replacePastedTextContent(id: id, with: content)
+        }
+    }
+
+    /// Swaps in a fresh id so the chip is rebuilt with the new length and label.
+    func replacePastedTextContent(id: UUID, with content: String) {
+        guard let draftStore, let index = draftStore.aiChatPastedTexts.firstIndex(where: { $0.id == id }) else { return }
+        var pastedTexts = draftStore.aiChatPastedTexts
+        pastedTexts[index] = AIChatPastedText(content: content)
+        draftStore.setAIChatPastedTexts(pastedTexts)
+    }
+
     func removePastedTextFromActiveTab(id: UUID) {
         guard let draftStore else { return }
         draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts.filter { $0.id != id })

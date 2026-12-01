@@ -74,6 +74,9 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// Called when the user clicks the close button on a *pasted text* card. Same flow as the others.
     var onPastedTextRemoveRequested: ((UUID) -> Void)?
 
+    /// Called when the user clicks a *pasted text* card to edit it.
+    var onPastedTextEditRequested: ((UUID) -> Void)?
+
     private let scrollView: NSScrollView = {
         let scrollView = NSScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -312,6 +315,9 @@ final class AIChatAttachmentsCarouselView: NSView {
             view.showsCharacterCount = isPastedTextOverLimit
             view.onRemove = { [weak self] id in
                 self?.onPastedTextRemoveRequested?(id)
+            }
+            view.onEdit = { [weak self] id in
+                self?.onPastedTextEditRequested?(id)
             }
             return view
         }

@@ -1078,6 +1078,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
             self?.omnibarController.removePastedTextFromActiveTab(id: id)
         }
+        attachmentsCarouselView.onPastedTextEditRequested = { [weak self] id in
+            guard let self, let viewModel = omnibarController.pastedTextEditorViewModel(id: id) else { return }
+            AIChatPastedTextEditorModal(viewModel: viewModel).show(in: view.window)
+        }
         containerView.addSubview(attachmentsCarouselView)
 
         // Single subscription drives the carousel for both restore-on-tab-switch and live

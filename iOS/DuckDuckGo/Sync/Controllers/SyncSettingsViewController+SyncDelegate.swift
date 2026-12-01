@@ -336,6 +336,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     @MainActor
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
         syncSetupAttemptTracker.recordStep(.restoreOffer)
+        isRestoreOfferVisible = true
         let promptSource = autoRestorePromptSource(for: continuation)
         autoRestorePromptSource = promptSource
         needsPreservedAccountCleanupBeforeServerOperation = false
@@ -351,9 +352,10 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             let controller = DismissibleHostingController(rootView: readyView, onDismiss: { [weak self] in
                 self?.viewModel.clearPendingPreservedAccountContinuation()
                 self?.viewModel.isBusy = false
+                self?.isRestoreOfferVisible = false
                 if self?.needsPreservedAccountCleanupBeforeServerOperation == false {
                     self?.autoRestorePromptSource = nil
-                    self?.syncSetupAttemptTracker.closeRestoreOffer()
+                    self?.restoreOfferClosed()
                 }
             })
             self.navigationController?.present(controller, animated: true) {
@@ -1134,7 +1136,13 @@ extension SyncSettingsViewController {
     }
 
     private var isSetupSheetOfferingRetry: Bool {
-        viewModel.connectingSheetPhase == .syncAnotherDevice(isConnecting: false) || viewModel.isRecoverSyncedDataSheetVisible
+        viewModel.connectingSheetPhase == .syncAnotherDevice(isConnecting: false)
+            || viewModel.isRecoverSyncedDataSheetVisible
+            || isRestoreOfferVisible
+    }
+
+    func restoreOfferClosed() {
+        syncSetupAttemptTracker.closeRestoreOffer(outcome: syncSetupDeviceAuthFailure ?? .userClosed)
     }
 
     fileprivate func endSyncSetupAttemptAsSetupSheetClosed() {

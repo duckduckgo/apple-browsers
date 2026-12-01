@@ -149,6 +149,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     var pairingV2ConfirmationWasDismissedByController = false
     var needsPreservedAccountCleanupBeforeServerOperation = false
     var autoRestorePromptSource: AutoRestorePromptSource?
+    var isRestoreOfferVisible = false
     private var hasHandledFirstAppearance = false
 
     var onConfirmAndDeleteAllData: (() -> Void)?

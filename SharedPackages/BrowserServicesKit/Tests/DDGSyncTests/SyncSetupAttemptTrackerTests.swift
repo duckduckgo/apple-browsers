@@ -298,6 +298,19 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer after a failed device auth on it ends with the given outcome", .timeLimit(.minutes(1)))
+    func closeRestoreOfferAfterDeviceAuth() {
+        start(setupMode: .singleDevice)
+        tracker.recordStep(.restoreOffer)
+        tracker.recordDeviceAuthShown()
+        tracker.closeRestoreOffer(outcome: .deviceAuthCancelled)
+
+        #expect(sent.first?.status == .cancelled)
+        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+        #expect(sent.first?.parameters["feature.data.ext.steps"] == "started,restore_offer,device_auth")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Accepting the restore offer leaves the attempt open when the offer closes", .timeLimit(.minutes(1)))
     func acceptedRestoreOfferStaysOpen() {
         start(setupMode: .singleDevice)

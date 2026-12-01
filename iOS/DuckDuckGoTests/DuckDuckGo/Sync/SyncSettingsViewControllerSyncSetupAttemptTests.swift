@@ -710,6 +710,61 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(wideEvent.completions.isEmpty)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Failing device auth after Resume keeps the restore offer's attempt, so a retry that resumes is still recorded",
+          .timeLimit(.minutes(1)))
+    func restoreOfferDeviceAuthRetried() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .sessionRestore))
+        vc.showRecoveringDataAutoRestore()
+        vc.restoreOfferClosed()
+
+        let attempt = try startedAttempt()
+        #expect(attempt.steps == [.started, .restoreOffer, .deviceAuth, .preparingSync])
+        #expect(attempt.setupMode == .recovery)
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer after failing device auth ends with the auth reason", .timeLimit(.minutes(1)))
+    func restoreOfferClosedAfterDeviceAuthFailed() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+
+        vc.restoreOfferClosed()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,restore_offer,device_auth")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer without acting on it ends as CANCELLED user_closed", .timeLimit(.minutes(1)))
+    func restoreOfferClosedByUser() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+
+        vc.restoreOfferClosed()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,restore_offer")
+    }
+
     private func makePairingV2Info() throws -> PairingInfo {
         PairingInfo(pairingV2URL: try #require(URL(string: "https://duckduckgo.com/sync/pairing/#&code2=abc")), deviceName: "")
     }

@@ -3020,7 +3020,7 @@ struct AIChatUserScriptAskAboutPageTests {
     }
 
     private func webView(_ url: String) -> WKWebView {
-        SubscriptionTestingUtilities.MockWKWebView(url: URL(string: url)!)
+        MockWKWebView(url: URL(string: url)!)
     }
 
     private func supportsAskAboutPage(_ webView: WKWebView, isMainFrame: Bool = true) async -> Bool? {

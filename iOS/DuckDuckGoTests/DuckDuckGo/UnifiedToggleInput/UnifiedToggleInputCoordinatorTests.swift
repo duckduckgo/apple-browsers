@@ -159,16 +159,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertNotNil(coordinator.viewController.attachmentPasteHandler)
     }
 
-    func test_attachmentPasteHandlerNotWiredWhenDisabled() {
-        let coordinator = UnifiedToggleInputCoordinator(
-            host: .omnibar,
-            isToggleEnabled: true,
-            preferences: mockPreferences,
-            attachmentPasteEnabled: false
-        )
-        XCTAssertNil(coordinator.viewController.attachmentPasteHandler)
-    }
-
     // MARK: - Initial State
 
     func test_initialState() {

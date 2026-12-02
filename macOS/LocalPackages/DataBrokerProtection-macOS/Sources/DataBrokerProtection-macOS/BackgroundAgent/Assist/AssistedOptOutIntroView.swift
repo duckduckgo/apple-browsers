@@ -18,102 +18,77 @@
 
 import DataBrokerProtectionCore
 import DesignResourcesKit
-import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
 
-/// Shown in place of the broker page before the attempt starts. It explains where the user will need to help and lets them start.
+/// Fills the window before the attempt starts. It says what will happen and lets the user start or cancel.
 @MainActor
 struct AssistedOptOutIntroView: View {
+    private static let copyWidth: CGFloat = 270
+    private static let illustrationWidth: CGFloat = 210
+    /// Width over height of the start artwork.
+    private static let illustrationAspectRatio: CGFloat = 245 / 225
+
     @Environment(\.designSystemPalette) private var palette
     @ObservedObject var session: AssistedOptOutSession
+    let close: () -> Void
+    let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
 
     private var brokerName: String { session.broker.name }
 
     var body: some View {
-        ScrollView {
-            content
+        GeometryReader { proxy in
+            ScrollView {
+                HStack(alignment: .top, spacing: 20) {
+                    copy
+                    Image("AssistedOptOutStart", bundle: .module)
+                        .resizable()
+                        .frame(width: Self.illustrationWidth, height: Self.illustrationWidth / Self.illustrationAspectRatio)
+                        .padding(.top, 58)
+                        .accessibilityHidden(true)
+                }
+                .padding(40)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var content: some View {
+    private var copy: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(nsImage: DesignSystemImages.Color.Size96.duckDuckGo)
-                .resizable()
-                .frame(width: 48, height: 48)
-                .accessibilityHidden(true)
+            AssistedOptOutBrokerLogo(broker: session.broker, size: 44, loadFavicon: loadFavicon)
             Text(AssistedOptOutText.readyToRemove(brokerName))
-                .font(.system(size: 30))
+                .font(.system(size: 32, weight: .medium))
+                .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+            Text(AssistedOptOutText.introDescription(brokerName))
+                .font(.system(size: 14))
+                .lineSpacing(3)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 20)
-            Text(AssistedOptOutText.introDescription(brokerName))
-                .font(.system(size: 16))
-                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
-            whereWeNeedYourHelp
-                .padding(.top, 22)
-            HStack(spacing: 16) {
-                Button {
-                    session.begin()
-                } label: {
-                    Text(AssistedOptOutText.startRequest)
-                        .font(.system(size: 16, weight: .medium))
-                        .padding(.horizontal, 20)
-                }
-                .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 14, bottomPadding: 14,
-                                                      stateColors: .assistedOptOutAction(palette: palette)))
-                Text(AssistedOptOutText.stopAnytime)
-                    .font(.system(size: 14))
-                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+            HStack(spacing: 10) {
+                Button(action: session.begin) { buttonLabel(AssistedOptOutText.startRequest) }
+                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 11, bottomPadding: 11,
+                                                          stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
+                Button(action: close) { buttonLabel(AssistedOptOutText.cancel) }
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 11, bottomPadding: 11, pillShape: true,
+                                                         stateColors: .assistedOptOutDismiss(palette: palette)))
             }
-            .padding(.top, 24)
+            .fixedSize()
+            .padding(.top, 20)
+            Text(AssistedOptOutText.stopAnytime)
+                .font(.system(size: 13))
+                .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
+                .padding(.top, 10)
         }
-        .frame(maxWidth: 560, alignment: .leading)
-        .padding(.horizontal, 48)
-        .padding(.vertical, 32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(width: Self.copyWidth, alignment: .leading)
     }
 
-    private var whereWeNeedYourHelp: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(AssistedOptOutText.whereHelpNeeded)
-                .font(.system(size: 12, weight: .medium))
-                .kerning(1.5)
-                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-            helpCard(icon: DesignSystemImages.Glyphs.Size16.check,
-                     title: AssistedOptOutText.proveHuman,
-                     detail: AssistedOptOutText.proveHumanDetail(brokerName))
-            helpCard(icon: DesignSystemImages.Glyphs.Size16.sendPlane,
-                     title: AssistedOptOutText.reviewAndSubmit,
-                     detail: AssistedOptOutText.reviewDetail)
-        }
-    }
-
-    private func helpCard(icon: NSImage, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(nsImage: icon)
-                .renderingMode(.template)
-                .foregroundColor(Color(designSystemColor: .statusWarningContentPrimary, palette: palette))
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-                Text(detail)
-                    .font(.system(size: 13))
-                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.vertical, 12)
-        .padding(.leading, 12)
-        .padding(.trailing, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
+    private func buttonLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 14, weight: .bold))
+            .padding(.horizontal, 10.5)
     }
 }
 

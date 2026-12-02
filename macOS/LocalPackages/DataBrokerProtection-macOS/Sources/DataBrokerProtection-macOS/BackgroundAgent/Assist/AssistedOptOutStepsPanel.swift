@@ -22,14 +22,23 @@ import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
 
-enum AssistedOptOutStepState: Equatable {
+/// How far the record has got, shown by the marker beside it in the side panel.
+enum AssistedOptOutRecordState: Equatable {
     case done
     case running
-    /// A step only the user can do on the page, such as a CAPTCHA.
+    /// The page has a step only the user can do, such as a CAPTCHA.
     case userTurn
-    /// The step where the run stopped on an error.
+    /// The run stopped on an error.
     case failed
-    case upcoming
+
+    init(phase: AssistedAttemptPhase) {
+        switch phase {
+        case .submitted: self = .done
+        case .userTurn: self = .userTurn
+        case .failed: self = .failed
+        case .ready, .queued, .agentInControl: self = .running
+        }
+    }
 
     var accessibilityLabel: String {
         switch self {
@@ -37,27 +46,11 @@ enum AssistedOptOutStepState: Equatable {
         case .running: return AssistedOptOutText.runningStep
         case .userTurn: return AssistedOptOutText.yourTurn
         case .failed: return AssistedOptOutText.failedStep
-        case .upcoming: return AssistedOptOutText.upcomingStep
         }
     }
 }
 
-@MainActor
-extension AssistedOptOutSession {
-    var stepStates: [AssistedOptOutStepState] {
-        steps.titles.indices.map { index in
-            if phase == .submitted || index < currentStepIndex { return .done }
-            if index > currentStepIndex || phase == .queued || phase == .ready { return .upcoming }
-            switch phase {
-            case .userTurn: return .userTurn
-            case .failed: return .failed
-            default: return .running
-            }
-        }
-    }
-}
-
-/// The side panel of the attempt window. It lists the broker's steps with their progress and holds the Stop and close buttons.
+/// The side panel of the attempt window. It shows the record being removed with its progress, and holds the Stop and close buttons.
 @MainActor
 struct AssistedOptOutStepsPanel: View {
     @Environment(\.designSystemPalette) private var palette
@@ -65,29 +58,23 @@ struct AssistedOptOutStepsPanel: View {
     let close: () -> Void
     let stop: () -> Void
     let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
-    @State private var stepsHeight: CGFloat?
-    @State private var enteredIllustrations: Set<AssistedOptOutIllustration> = []
-
-    /// Before the run starts the panel uses larger type; once it runs it switches to a compact layout.
-    private var isStart: Bool { session.phase == .ready }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(.bottom, isStart ? 20 : 14)
+                .padding(.bottom, 18)
             if session.phase == .submitted {
+                AssistedOptOutSentCard(record: session.record, brokerName: session.broker.name)
                 whatHappensNext
+                    .padding(.top, 14)
             } else {
-                steps
+                AssistedOptOutRecordCard(session: session)
+                if session.phase == .failed {
+                    AssistedOptOutErrorCard(title: AssistedOptOutText.tryAgainPrompt, message: AssistedOptOutText.failedInstruction)
+                        .padding(.top, 14)
+                }
             }
-            if let illustration = AssistedOptOutIllustration(phase: session.phase) {
-                AssistedOptOutIllustrationView(illustration: illustration, hasEntered: hasEntered(illustration))
-                    .id(illustration)
-                    .padding(.top, isStart ? 12 : 14)
-                    .padding(.bottom, isStart ? 0 : 14)
-            } else {
-                Spacer(minLength: 14)
-            }
+            Spacer(minLength: 14)
             footer
         }
         .padding(.top, 18)
@@ -97,25 +84,22 @@ struct AssistedOptOutStepsPanel: View {
         .background(Color(designSystemColor: .surfaceTertiary, palette: palette))
     }
 
-    private func hasEntered(_ illustration: AssistedOptOutIllustration) -> Binding<Bool> {
-        Binding {
-            enteredIllustrations.contains(illustration)
-        } set: { hasEntered in
-            if hasEntered { enteredIllustrations.insert(illustration) }
-        }
-    }
-
     private var header: some View {
-        HStack(alignment: .top, spacing: isStart ? 12 : 10) {
-            AssistedOptOutBrokerLogo(broker: session.broker, size: isStart ? 32 : 28, loadFavicon: loadFavicon)
-                .padding(.top, isStart ? 14 : 0)
+        HStack(alignment: .top, spacing: 10) {
+            if session.phase == .submitted {
+                AssistedOptOutRecordMarker(state: .done)
+                    .frame(width: 32, height: 32)
+                    .accessibilityHidden(true)
+            } else {
+                AssistedOptOutBrokerLogo(broker: session.broker, size: 28, loadFavicon: loadFavicon)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: isStart ? 15 : 14, weight: isStart ? .semibold : .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
-                    .font(.system(size: isStart ? 13 : 12))
-                    .lineSpacing(isStart ? 0 : 2)
+                    .font(.system(size: 12))
+                    .lineSpacing(2)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -133,39 +117,11 @@ struct AssistedOptOutStepsPanel: View {
 
     private var subtitle: String {
         switch session.phase {
-        case .ready: return AssistedOptOutText.readySubtitle
-        case .submitted: return AssistedOptOutText.submittedSubtitle
+        case .ready, .queued, .agentInControl: return AssistedOptOutText.pauseSubtitle
         case .userTurn: return AssistedOptOutText.userSubtitle(session.broker.name)
-        case .queued: return AssistedOptOutText.openingBroker(session.broker.name)
-        case .agentInControl: return session.currentStepTitle ?? AssistedOptOutText.fillingDetails
-        case .failed: return AssistedOptOutText.failedSubtitle(session.broker.name)
+        case .submitted: return AssistedOptOutText.submittedSubtitle
+        case .failed: return AssistedOptOutText.failedSubtitle
         }
-    }
-
-    private var steps: some View {
-        let states = session.stepStates
-        return ScrollView {
-            VStack(alignment: .leading, spacing: AssistedOptOutStepRow.spacing(isCompact: !isStart)) {
-                VStack(alignment: .leading, spacing: AssistedOptOutStepRow.spacing(isCompact: !isStart)) {
-                    ForEach(Array(session.steps.titles.enumerated()), id: \.offset) { index, title in
-                        AssistedOptOutStepRow(title: title, state: states[index], isLast: index == states.count - 1, isCompact: !isStart,
-                                             userInstruction: session.currentStepTitle.map(AssistedOptOutText.userInstruction) ?? AssistedOptOutText.userInstructionFallback)
-                    }
-                    if session.phase == .userTurn, session.currentStepTitle == nil {
-                        AssistedOptOutYourTurnCard(message: AssistedOptOutText.userInstructionFallback)
-                    }
-                }
-                .padding(.leading, isStart ? 12 : 4)
-                if session.phase == .failed {
-                    AssistedOptOutCalloutCard(title: AssistedOptOutText.pleaseTryAgain, message: AssistedOptOutText.failedInstruction, isError: true)
-                        .padding(.top, 4)
-                }
-            }
-            .readFrame(coordinateSpace: .local) { stepsHeight = $0.height }
-        }
-        // Sized to the steps so the free space below them goes to the illustration.
-        .frame(maxHeight: stepsHeight ?? .infinity)
-        .layoutPriority(1)
     }
 
     private var whatHappensNext: some View {
@@ -174,11 +130,11 @@ struct AssistedOptOutStepsPanel: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             HStack(alignment: .top, spacing: 8) {
-                AssistedOptOutStepMarker(state: .done)
+                AssistedOptOutRecordMarker(state: .done)
                     .frame(width: 16, height: 16)
                     .accessibilityHidden(true)
-                Text(AssistedOptOutText.followUp)
-                    .font(.system(size: 12))
+                Text(AssistedOptOutText.followUp(session.broker.name))
+                    .font(.system(size: 12.5))
                     .lineSpacing(2)
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
@@ -210,30 +166,11 @@ struct AssistedOptOutStepsPanel: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
     }
 
-    private var closingNote: some View {
-        HStack(spacing: 6) {
-            Image(nsImage: DesignSystemImages.Glyphs.Size16.info)
-                .renderingMode(.template)
-                .resizable()
-                .frame(width: 13, height: 13)
-                .accessibilityHidden(true)
-            Text(AssistedOptOutText.closingStops)
-                .font(.system(size: 12))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
-        .padding(.leading, 2)
-    }
-
     @ViewBuilder
     private var footer: some View {
         switch session.phase {
         case .ready:
-            footerRow {
-                Button(AssistedOptOutText.cancel, action: close)
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12,
-                                                         stateColors: .assistedOptOutDismiss(palette: palette)))
-            }
+            EmptyView()
         case .submitted:
             VStack(alignment: .leading, spacing: 16) {
                 feedbackBox
@@ -244,37 +181,22 @@ struct AssistedOptOutStepsPanel: View {
                 }
             }
         case .failed:
-            footerRow {
-                Button(action: close) { pillLabel(AssistedOptOutText.close) }
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 7, bottomPadding: 7, pillShape: true,
-                                                         stateColors: .assistedOptOutDismiss(palette: palette)))
-                Button(action: session.begin) { pillLabel(AssistedOptOutText.tryAgain) }
-                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7, bottomPadding: 7,
-                                                          stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
+            VStack(alignment: .leading, spacing: 16) {
+                feedbackBox
+                footerRow {
+                    Button(action: close) { pillLabel(AssistedOptOutText.close) }
+                        .buttonStyle(DismissActionButtonStyle(topPadding: 7, bottomPadding: 7, pillShape: true,
+                                                             stateColors: .assistedOptOutDismiss(palette: palette)))
+                    Button(action: session.begin) { pillLabel(AssistedOptOutText.tryAgain) }
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7, bottomPadding: 7,
+                                                              stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
+                }
             }
         case .queued, .agentInControl, .userTurn:
-            VStack(alignment: .leading, spacing: 0) {
-                closingNote
-                Rectangle()
-                    .fill(Color(designSystemColor: .containerBorderPrimary, palette: palette))
-                    .frame(height: 1)
-                    .padding(.top, 24)
-                footerRow {
-                    Button(action: stop) {
-                        HStack(spacing: 6) {
-                            Image(nsImage: DesignSystemImages.Glyphs.Size16.stopSquare)
-                                .renderingMode(.template)
-                                .resizable()
-                                .frame(width: 12, height: 12)
-                                .accessibilityHidden(true)
-                            pillLabel(AssistedOptOutText.stop)
-                        }
-                        .padding(.horizontal, 4.5)
-                    }
+            footerRow {
+                Button(action: stop) { pillLabel(AssistedOptOutText.stop) }
                     .buttonStyle(DismissActionButtonStyle(topPadding: 7, bottomPadding: 7, pillShape: true,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
-                }
-                .padding(.top, 12)
             }
         }
     }
@@ -294,84 +216,147 @@ struct AssistedOptOutStepsPanel: View {
     }
 }
 
-/// The picture the side panel shows in its free space for each phase of the attempt.
-private enum AssistedOptOutIllustration: Hashable {
-    case start
-    case working
-    case submitted
+/// The record being removed while the run is going: its name and details, the current step and a progress bar.
+@MainActor
+private struct AssistedOptOutRecordCard: View {
+    @Environment(\.designSystemPalette) private var palette
+    @ObservedObject var session: AssistedOptOutSession
+    @State private var turnHasEntered = false
 
-    init?(phase: AssistedAttemptPhase) {
-        switch phase {
-        case .ready: self = .start
-        case .queued, .agentInControl, .userTurn: self = .working
-        case .submitted: self = .submitted
-        case .failed: return nil
+    private var state: AssistedOptOutRecordState { AssistedOptOutRecordState(phase: session.phase) }
+
+    var body: some View {
+        AssistedOptOutRecordRow(record: session.record, brokerName: session.broker.name, state: state) {
+            if let stepTitle = session.currentStepTitle {
+                Text(stepLine(stepTitle))
+                    .font(.system(size: 12.5))
+                    .foregroundColor(Color(designSystemColor: state == .failed ? .statusRed : .textPrimary, palette: palette))
+                    .padding(.top, 6)
+            }
+            if state != .failed {
+                AssistedOptOutProgressBar(count: session.steps.titles.count, current: session.currentStepIndex, state: state)
+                    .padding(.top, 6)
+            }
+            if state == .userTurn {
+                Text(AssistedOptOutText.userInstruction)
+                    .font(.system(size: 12))
+                    .lineSpacing(2)
+                    .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: .statusYellowPrimary, palette: palette), lineWidth: 1))
+                    .assistedOptOutEntrance(offsetY: 6, hasEntered: $turnHasEntered)
+                    .padding(.top, 8)
+            }
         }
+        .padding(.vertical, 10)
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
     }
 
-    var imageName: String {
-        switch self {
-        case .start: return "AssistedOptOutStart"
-        case .working: return "AssistedOptOutWorking"
-        case .submitted: return "AssistedOptOutSubmitted"
-        }
-    }
-
-    var maxWidth: CGFloat {
-        switch self {
-        case .start: return 180
-        case .working: return 150
-        case .submitted: return 151
-        }
-    }
-
-    /// Width over height of the artwork.
-    var aspectRatio: CGFloat {
-        switch self {
-        case .start: return 245 / 225
-        case .working: return 1
-        case .submitted: return 220 / 205
-        }
-    }
-
-    var minAreaHeight: CGFloat {
-        self == .submitted ? 118 : 0
-    }
-
-    var entrance: AssistedOptOutEntrance {
-        switch self {
-        case .start:
-            return .init(offsetY: 14, scale: 0.85, animation: .overshoot(duration: 0.8, delay: 0.2))
-        case .working:
-            return .init(offsetY: 12, scale: 0.85, animation: .overshoot(duration: 0.6, delay: 0.1))
-        case .submitted:
-            return .init(offsetY: 18, scale: 0.6, rotation: -6, blur: 6, anchor: UnitPoint(x: 0.5, y: 0.9),
-                         animation: .overshoot(duration: 0.95, delay: 0.35))
+    private func stepLine(_ stepTitle: String) -> String {
+        switch state {
+        case .userTurn: return AssistedOptOutText.yourTurnOn(stepTitle)
+        case .failed: return AssistedOptOutText.stoppedAt(stepTitle)
+        case .running, .done: return stepTitle
         }
     }
 }
 
+/// The record once its removal request is sent.
 @MainActor
-private struct AssistedOptOutIllustrationView: View {
-    private static let minVisibleHeight: CGFloat = 70
-    private static let fitMargin: CGFloat = 8
-
-    let illustration: AssistedOptOutIllustration
-    @Binding var hasEntered: Bool
+private struct AssistedOptOutSentCard: View {
+    @Environment(\.designSystemPalette) private var palette
+    let record: AssistedOptOut.Record?
+    let brokerName: String
 
     var body: some View {
-        GeometryReader { proxy in
-            if proxy.size.height >= Self.minVisibleHeight {
-                let width = min(illustration.maxWidth, (proxy.size.height - Self.fitMargin) * illustration.aspectRatio)
-                Image(illustration.imageName, bundle: .module)
-                    .resizable()
-                    .frame(width: width, height: width / illustration.aspectRatio)
-                    .assistedOptOutEntrance(illustration.entrance, hasEntered: $hasEntered)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        let green = Color(designSystemColor: .statusGreen, palette: palette)
+        AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false) {
+            Text(AssistedOptOutText.requestSent)
+                .font(.system(size: 12))
+                .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
+        }
+        .padding(.vertical, 10)
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
+        .background(RoundedRectangle(cornerRadius: 14).fill(green.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(green.opacity(0.25), lineWidth: 1))
+    }
+}
+
+/// A marker, the record's name and details, then whatever the caller shows below them.
+@MainActor
+private struct AssistedOptOutRecordRow<Status: View>: View {
+    @Environment(\.designSystemPalette) private var palette
+    let record: AssistedOptOut.Record?
+    let brokerName: String
+    let state: AssistedOptOutRecordState
+    var showsDetails = true
+    @ViewBuilder let status: () -> Status
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            AssistedOptOutRecordMarker(state: state)
+                .frame(width: 20, height: 20)
+                .padding(.top, 1)
+                .padding(.leading, 1)
+                .accessibilityLabel(state.accessibilityLabel)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record?.name ?? brokerName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                if showsDetails, let details = AssistedOptOutText.recordDetails(location: record?.location, age: record?.age) {
+                    Text(details)
+                        .font(.system(size: 12))
+                        .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
+                }
+                status()
             }
         }
-        .frame(minHeight: illustration.minAreaHeight)
+    }
+}
+
+/// One segment per step: green once done, accent while running, yellow while it's the user's turn.
+@MainActor
+private struct AssistedOptOutProgressBar: View {
+    @Environment(\.designSystemPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let count: Int
+    let current: Int
+    let state: AssistedOptOutRecordState
+    @State private var isDimmed = false
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<max(count, 1), id: \.self) { index in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(color(at: index))
+                    .opacity(index == current && state == .running && isDimmed ? 0.45 : 1)
+                    .frame(height: 4)
+            }
+        }
         .accessibilityHidden(true)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
+        }
+    }
+
+    private func color(at index: Int) -> Color {
+        if index < current { return Color(designSystemColor: .statusGreen, palette: palette) }
+        guard index == current else { return Color(designSystemColor: .controlsFillSecondary, palette: palette) }
+        switch state {
+        case .userTurn: return Color(designSystemColor: .statusYellowPrimary, palette: palette)
+        case .running, .done, .failed: return Color(designSystemColor: .accentPrimary, palette: palette)
+        }
     }
 }
 
@@ -420,77 +405,13 @@ struct AssistedOptOutBrokerLogo: View {
 }
 
 @MainActor
-private struct AssistedOptOutStepRow: View {
-    @Environment(\.designSystemPalette) private var palette
-    static func spacing(isCompact: Bool) -> CGFloat { isCompact ? 10 : 14 }
-    private static let lineHeight: CGFloat = 18
-
-    let title: String
-    let state: AssistedOptOutStepState
-    let isLast: Bool
-    let isCompact: Bool
-    let userInstruction: String
-
-    private var markerSize: CGFloat { isCompact ? 16 : 18 }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: isCompact ? 10 : 12) {
-            VStack(spacing: 0) {
-                AssistedOptOutStepMarker(state: state)
-                    .frame(width: markerSize, height: markerSize)
-                    .accessibilityLabel(state.accessibilityLabel)
-                    .padding(.vertical, (Self.lineHeight - markerSize) / 2)
-                if !isLast, !isCompact {
-                    Rectangle()
-                        .fill(Color(designSystemColor: .containerBorderPrimary, palette: palette))
-                        .frame(width: 1)
-                        .frame(maxHeight: .infinity)
-                        .padding(.top, 1)
-                }
-            }
-            .padding(.bottom, isLast || isCompact ? 0 : -Self.spacing(isCompact: isCompact))
-            .frame(maxHeight: .infinity, alignment: .top)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(title)
-                    .font(.system(size: isCompact ? 13 : 14, weight: titleWeight))
-                    .foregroundColor(Color(designSystemColor: state == .upcoming ? .textSecondary : .textPrimary, palette: palette))
-                    .frame(minHeight: Self.lineHeight)
-                if state == .userTurn {
-                    AssistedOptOutYourTurnCard(message: userInstruction)
-                        .padding(.bottom, 2)
-                }
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var titleWeight: Font.Weight {
-        switch state {
-        case .running, .userTurn: return .bold
-        case .upcoming, .done, .failed: return .regular
-        }
-    }
-}
-
-@MainActor
-private struct AssistedOptOutYourTurnCard: View {
-    let message: String
-    @State private var hasEntered = false
-
-    var body: some View {
-        AssistedOptOutCalloutCard(title: AssistedOptOutText.yourTurn, message: message)
-            .assistedOptOutEntrance(.init(offsetY: 6, animation: .easeOut(duration: 0.4)), hasEntered: $hasEntered)
-    }
-}
-
-@MainActor
-private struct AssistedOptOutCalloutCard: View {
+private struct AssistedOptOutErrorCard: View {
     @Environment(\.designSystemPalette) private var palette
     let title: String
     let message: String
-    var isError = false
 
     var body: some View {
+        let red = Color(designSystemColor: .statusRed, palette: palette)
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.system(size: 13, weight: .bold))
@@ -503,33 +424,16 @@ private struct AssistedOptOutCalloutCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(CalloutStyle(isError: isError, palette: palette))
-    }
-
-    private struct CalloutStyle: ViewModifier {
-        let isError: Bool
-        let palette: ColorPalette
-
-        func body(content: Content) -> some View {
-            if isError {
-                let red = Color(designSystemColor: .statusRed, palette: palette)
-                content
-                    .background(RoundedRectangle(cornerRadius: 10).fill(red.opacity(0.08)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(red.opacity(0.35), lineWidth: 1))
-            } else {
-                content
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(designSystemColor: .statusYellowPrimary, palette: palette), lineWidth: 1))
-            }
-        }
+        .background(RoundedRectangle(cornerRadius: 10).fill(red.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(red.opacity(0.35), lineWidth: 1))
     }
 }
 
 @MainActor
-private struct AssistedOptOutStepMarker: View {
+private struct AssistedOptOutRecordMarker: View {
     @Environment(\.designSystemPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let state: AssistedOptOutStepState
+    let state: AssistedOptOutRecordState
     @State private var isSpinning = false
     @State private var isPulsing = false
 
@@ -567,8 +471,6 @@ private struct AssistedOptOutStepMarker: View {
                         withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isPulsing = true }
                     }
                 }
-        case .upcoming:
-            ring(.containerBorderSecondary)
         case .userTurn:
             ring(.statusYellowPrimary)
                 .overlay(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)).frame(width: 8, height: 8))
@@ -590,42 +492,24 @@ private struct AssistedOptOutStepMarker: View {
     }
 }
 
-/// Where a view starts before it settles into place the first time it appears.
-private struct AssistedOptOutEntrance {
-    var offsetY: CGFloat = 0
-    var scale: CGFloat = 1
-    var rotation: Double = 0
-    var blur: CGFloat = 0
-    var anchor: UnitPoint = .center
-    let animation: Animation
-}
-
-private extension Animation {
-    static func overshoot(duration: TimeInterval, delay: TimeInterval) -> Animation {
-        .timingCurve(0.34, 1.56, 0.64, 1, duration: duration).delay(delay)
-    }
-}
-
 private struct AssistedOptOutEntranceModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let entrance: AssistedOptOutEntrance
+    let offsetY: CGFloat
     @Binding var hasEntered: Bool
 
     func body(content: Content) -> some View {
         let isAtStart = !hasEntered && !reduceMotion
         content
             .opacity(isAtStart ? 0 : 1)
-            .blur(radius: isAtStart ? entrance.blur : 0)
-            .scaleEffect(isAtStart ? entrance.scale : 1, anchor: entrance.anchor)
-            .rotationEffect(.degrees(isAtStart ? entrance.rotation : 0), anchor: entrance.anchor)
-            .offset(y: isAtStart ? entrance.offsetY : 0)
-            .animation(reduceMotion ? nil : entrance.animation, value: hasEntered)
+            .offset(y: isAtStart ? offsetY : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: hasEntered)
             .onAppear { hasEntered = true }
     }
 }
 
 private extension View {
-    func assistedOptOutEntrance(_ entrance: AssistedOptOutEntrance, hasEntered: Binding<Bool>) -> some View {
-        modifier(AssistedOptOutEntranceModifier(entrance: entrance, hasEntered: hasEntered))
+    /// Fades the view in as it rises into place the first time it appears.
+    func assistedOptOutEntrance(offsetY: CGFloat, hasEntered: Binding<Bool>) -> some View {
+        modifier(AssistedOptOutEntranceModifier(offsetY: offsetY, hasEntered: hasEntered))
     }
 }

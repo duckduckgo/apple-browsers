@@ -61,18 +61,6 @@
         }
       }
     },
-    "pir.assisted.closing-stops": {
-      "comment": "Explains that closing an unfinished removal window cancels it.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Closing stops this removal"
-          }
-        }
-      }
-    },
     "pir.assisted.removing-from": {
       "comment": "Window and panel title. %@ is the data broker name.",
       "extractionState": "manual",
@@ -86,43 +74,43 @@
       }
     },
     "pir.assisted.stop-confirmation.detail": {
-      "comment": "Explains what stopping an unfinished removal does.",
+      "comment": "Explains what stopping an unfinished removal does. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This stops the request. You can start it again from the dashboard."
+            "value": "We'll stop filling in %@'s form."
           }
         }
       }
     },
     "pir.assisted.stop-confirmation.title": {
-      "comment": "Title of the confirmation shown before stopping an unfinished removal. %@ is the data broker name.",
+      "comment": "Title of the confirmation shown before stopping an unfinished removal.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop removing your info from %@?"
+            "value": "Stop removing your info?"
           }
         }
       }
     },
     "pir.assisted.submitted-to": {
-      "comment": "Completed panel title. %@ is the data broker name.",
+      "comment": "Panel title after the removal request is sent. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request submitted to %@"
+            "value": "Request sent to %@"
           }
         }
       }
     },
     "pir.assisted.ready.subtitle": {
-      "comment": "Panel subtitle before an assisted removal starts.",
+      "comment": "Panel subtitle while DuckDuckGo works on the removal.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -134,55 +122,31 @@
       }
     },
     "pir.assisted.submitted.subtitle": {
-      "comment": "Panel detail after submitting a removal request.",
+      "comment": "Panel subtitle after the removal request is sent.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nice work. That's the hard part done."
+            "value": "That's the hard part done."
           }
         }
       }
     },
     "pir.assisted.user.subtitle": {
-      "comment": "Panel detail when user input is needed. %@ is the data broker name.",
+      "comment": "Panel subtitle when user input is needed. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We've paused. %@ needs a person for this step."
-          }
-        }
-      }
-    },
-    "pir.assisted.opening": {
-      "comment": "Status while opening a broker form. %@ is the data broker name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opening %@…"
-          }
-        }
-      }
-    },
-    "pir.assisted.filling": {
-      "comment": "Panel detail while DuckDuckGo fills the form.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filling in your details."
+            "value": "We've paused. %@ needs a real person for this step."
           }
         }
       }
     },
     "pir.assisted.next.title": {
-      "comment": "Heading after submitting a removal request.",
+      "comment": "Heading after sending a removal request.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -194,13 +158,13 @@
       }
     },
     "pir.assisted.next.detail": {
-      "comment": "Explains follow-up after submitting a removal request.",
+      "comment": "Explains what follows a sent removal request. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We'll follow up on the request and check your info is gone on our next scan."
+            "value": "%@ will email you to verify the request. We'll check your info is gone on our next scan."
           }
         }
       }
@@ -218,7 +182,7 @@
       }
     },
     "pir.assisted.back": {
-      "comment": "Closes the completed removal window and returns to the dashboard.",
+      "comment": "Closes the finished removal window and returns to the dashboard.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -254,13 +218,13 @@
       }
     },
     "pir.assisted.failed.subtitle": {
-      "comment": "Panel detail after an assisted removal stopped on an error. %@ is the data broker name.",
+      "comment": "Panel subtitle after an assisted removal stopped on an error.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn't finish removing you from %@."
+            "value": "We couldn't finish this request."
           }
         }
       }
@@ -284,7 +248,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This starts the request again from the beginning. Your other removals aren't affected."
+            "value": "Trying again starts this record from the beginning."
           }
         }
       }
@@ -302,7 +266,7 @@
       }
     },
     "pir.assisted.step.failed": {
-      "comment": "Accessibility label for the step where an assisted removal stopped on an error.",
+      "comment": "Accessibility status for a removal that stopped on an error.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -320,7 +284,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please try again"
+            "value": "Want to try again?"
           }
         }
       }
@@ -338,7 +302,7 @@
       }
     },
     "pir.assisted.user.title": {
-      "comment": "Heading above instructions for the current user step.",
+      "comment": "Accessibility status while the user has a step to do.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -350,37 +314,25 @@
       }
     },
     "pir.assisted.user.instruction": {
-      "comment": "User-turn instructions. %@ is the current step label supplied by the data broker configuration.",
+      "comment": "Instructions while the user has a step to do on the broker page.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete this step on the page: %@. We will carry on when it is done."
-          }
-        }
-      }
-    },
-    "pir.assisted.user.instruction-fallback": {
-      "comment": "User-turn instructions when the broker does not supply a current step label.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Complete the highlighted part of the page. We will carry on when it is done."
+            "value": "Complete this step on the page. We'll carry on as soon as you're done."
           }
         }
       }
     },
     "pir.assisted.intro.title": {
-      "comment": "Intro heading. %@ is the data broker name.",
+      "comment": "Heading before an assisted removal starts. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to remove your info from %@"
+            "value": "Remove your info from %@"
           }
         }
       }
@@ -392,7 +344,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We'll open %@'s opt-out form and start filling it in for you."
+            "value": "We'll fill in %@'s opt-out form. If it needs a real person, we'll pause and show you where."
           }
         }
       }
@@ -416,73 +368,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can stop anytime"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.help-title": {
-      "comment": "Heading above examples of steps that may need user input.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where we need your help"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.human-title": {
-      "comment": "Example of a removal step that may need the user.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prove you're human"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.human-detail": {
-      "comment": "Explains possible human verification. %@ is the data broker name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ may ask you to prove you're human. We'll pause and show you where."
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.review-title": {
-      "comment": "Example of a removal step that may need the user.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review and submit"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.review-detail": {
-      "comment": "Explains that form review depends on the broker workflow.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If the form needs your review or confirmation, we'll pause and show you where."
+            "value": "You can stop at any time"
           }
         }
       }
     },
     "pir.assisted.step.completed": {
-      "comment": "Accessibility status for a completed removal step.",
+      "comment": "Accessibility status for a removal whose request is sent.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -494,25 +386,13 @@
       }
     },
     "pir.assisted.step.running": {
-      "comment": "Accessibility status for the current automated removal step.",
+      "comment": "Accessibility status while DuckDuckGo works on the removal.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "In progress"
-          }
-        }
-      }
-    },
-    "pir.assisted.step.upcoming": {
-      "comment": "Accessibility status for a future removal step.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upcoming"
           }
         }
       }
@@ -542,13 +422,85 @@
       }
     },
     "pir.assisted.send-feedback": {
-      "comment": "Inline link after the assisted removal footer note. Opens the feedback form in the browser.",
+      "comment": "Inline link after the feedback prompt. Opens the feedback form in the browser.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Send Feedback"
+          }
+        }
+      }
+    },
+    "pir.assisted.record.sent": {
+      "comment": "Shown under the record once its removal request is sent.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request sent"
+          }
+        }
+      }
+    },
+    "pir.assisted.record.stopped-at": {
+      "comment": "Shown under the record when the removal stopped on an error. %@ is the step label supplied by the data broker configuration.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped at: %@"
+          }
+        }
+      }
+    },
+    "pir.assisted.record.your-turn": {
+      "comment": "Shown under the record while the user has a step to do. %@ is the step label supplied by the data broker configuration.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your turn: %@"
+          }
+        }
+      }
+    },
+    "pir.assisted.stop-and-close": {
+      "comment": "Confirms stopping the removal, which also closes its window.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop and Close"
+          }
+        }
+      }
+    },
+    "pir.assisted.record.location-age": {
+      "comment": "Location and age of the record being removed, such as Phoenix, AZ · Age 52.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Age %2$@"
+          }
+        }
+      }
+    },
+    "pir.assisted.record.age": {
+      "comment": "Age of the record being removed, shown when the data broker lists no location.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Age %@"
           }
         }
       }

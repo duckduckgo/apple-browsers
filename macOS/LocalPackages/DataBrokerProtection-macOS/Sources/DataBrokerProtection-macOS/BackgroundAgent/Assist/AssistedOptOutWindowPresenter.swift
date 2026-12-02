@@ -104,6 +104,7 @@ final class AssistedOptOutWindowPresenter: AssistedOptOutPresenting {
 final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     private static let addressItem = NSToolbarItem.Identifier("AssistedOptOutAddress")
     private static let statusItem = NSToolbarItem.Identifier("AssistedOptOutStatus")
+    private static let panelWidth: CGFloat = 300
 
     private let session: AssistedOptOutSession
     private let page = AssistedOptOutPageModel()
@@ -111,8 +112,9 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     private let onClose: @MainActor () -> Void
     private let pageView = NSView()
     private let lockView = AssistedOptOutPageLockView()
-    private let edgeView = AssistedOptOutEdgeOverlayView()
     private let coverView: NSView
+    private var panelViews: [NSView] = []
+    private var panelWidths: [(constraint: NSLayoutConstraint, width: CGFloat)] = []
     private var cancellables = Set<AnyCancellable>()
     private var isClosed = false
     private var isConfirmingStop = false
@@ -126,7 +128,11 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         self.session = session
         self.confirmStop = confirmStop
         self.onClose = onClose
-        coverView = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutPageCover(session: session)))
+        coverView = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutPageCover(
+            session: session,
+            close: { [weak window] in window?.performClose(nil) },
+            loadFavicon: loadFavicon
+        )))
         window.title = AssistedOptOutText.removingFrom(session.broker.name)
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
@@ -159,10 +165,10 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     static func presentStopConfirmation(in window: NSWindow, broker: AssistedOptOut.DataBroker, completion: @escaping @MainActor (Bool) -> Void) {
         let alert = NSAlert()
-        alert.messageText = AssistedOptOutText.stopConfirmationTitle(broker.name)
-        alert.informativeText = AssistedOptOutText.stopConfirmationDetail
+        alert.messageText = AssistedOptOutText.stopConfirmationTitle
+        alert.informativeText = AssistedOptOutText.stopConfirmationDetail(broker.name)
         alert.addButton(withTitle: AssistedOptOutText.keepGoing)
-        alert.addButton(withTitle: AssistedOptOutText.stop).hasDestructiveAction = true
+        alert.addButton(withTitle: AssistedOptOutText.stopAndClose).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { response in
             MainActor.assumeMainThread {
                 completion(response == .alertSecondButtonReturn)
@@ -183,8 +189,11 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         // A separator's orientation comes from its initial frame. A zero frame makes it horizontal, and its height then collapses the window.
         let divider = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 100))
         divider.boxType = .separator
+        let panelWidth = panel.widthAnchor.constraint(equalToConstant: Self.panelWidth)
+        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: 1)
+        panelWidths = [(panelWidth, Self.panelWidth), (dividerWidth, 1)]
 
-        for (view, superview) in [(coverView, pageView), (pageView, content), (lockView, content), (edgeView, content),
+        for (view, superview) in [(coverView, pageView), (pageView, content), (lockView, content),
                                   (divider, content), (panel, content)] as [(NSView, NSView)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             superview.addSubview(view)
@@ -196,13 +205,14 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             divider.leadingAnchor.constraint(equalTo: pageView.trailingAnchor),
             divider.topAnchor.constraint(equalTo: content.topAnchor),
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            divider.widthAnchor.constraint(equalToConstant: 1),
+            dividerWidth,
             panel.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             panel.topAnchor.constraint(equalTo: content.topAnchor),
             panel.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             panel.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            panel.widthAnchor.constraint(equalToConstant: 300)
-        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView) + pinned(edgeView, to: pageView))
+            panelWidth
+        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView))
+        panelViews = [divider, panel]
         return content
     }
 
@@ -254,13 +264,13 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         let showsPage = hasLoadedPage || phase == .userTurn || phase == .submitted
         if showsPage, !hasLoadedPage { page.revealPage() }
         coverView.isHidden = phase != .ready && showsPage
+        // The start screen fills the window; the side panel appears once the run starts.
+        let showsPanel = phase != .ready
+        panelViews.forEach { $0.isHidden = !showsPanel }
+        panelWidths.forEach { $0.constraint.constant = showsPanel ? $0.width : 0 }
         styleStatusItem(for: phase)
-        switch phase {
-        case .ready, .submitted, .failed, .queued, .agentInControl:
-            edgeView.setEdge(.none)
-        case .userTurn:
-            edgeView.setEdge(.user)
-            if let webView = session.webView { window?.makeFirstResponder(webView) }
+        if phase == .userTurn, let webView = session.webView {
+            window?.makeFirstResponder(webView)
         }
         lockView.isLocked = Self.locksPage(in: phase)
         if let webView = embeddedWebView { updatePageLock(of: webView, for: phase) }

@@ -877,7 +877,8 @@ class MainViewController: UIViewController {
                 NewTabPageSessionSampleRate.resolve(
                     from: privacyConfigurationManager.privacyConfig.settings(for: iOSBrowserConfigSubfeature.newTabPageSessionInstrumentation)
                 )
-            }
+            },
+            redesignEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable }
         )
         self.duckAIWideEventInstrumentation = DefaultDuckAIWideEventInstrumentation(
             wideEvent: AppDependencyProvider.shared.wideEvent,

@@ -45,44 +45,29 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
         XCTAssertTrue(opened)
     }
 
-    func testRestoresOnlyTargetWhenAllWindowsAreMinimized() async {
+    func testRestoresOnlyTargetWhenAllWindowsAreMinimized() {
         let handler = makeHandler()
         let otherWindow = makeWindow()
         let targetWindow = makeWindow()
-        defer {
-            targetWindow.close()
-            otherWindow.close()
-        }
+        otherWindow.minimized = true
+        targetWindow.minimized = true
 
-        let windows = [otherWindow, targetWindow]
-        let minimized = windows.map {
-            expectation(forNotification: NSWindow.didMiniaturizeNotification, object: $0)
-        }
-        for window in windows {
-            window.orderFront(nil)
-            window.miniaturize(nil)
-        }
-        await fulfillment(of: minimized, timeout: 3)
-        XCTAssertTrue(otherWindow.isMiniaturized)
-        XCTAssertTrue(targetWindow.isMiniaturized)
-
-        let restored = expectation(forNotification: NSWindow.didDeminiaturizeNotification, object: targetWindow)
         var opened = false
-        handler.openWhenReady(for: "user", in: targetWindow) { opened = true }
-
-        await fulfillment(of: [restored], timeout: 3)
+        handler.openWhenReady(for: "user", in: targetWindow) {
+            XCTAssertFalse(targetWindow.isMiniaturized)
+            XCTAssertTrue(targetWindow.wasBroughtForward)
+            opened = true
+        }
         XCTAssertTrue(opened)
-        XCTAssertFalse(targetWindow.isMiniaturized)
-        XCTAssertTrue(targetWindow.isVisible)
         XCTAssertTrue(otherWindow.isMiniaturized)
+        XCTAssertFalse(otherWindow.wasBroughtForward)
     }
 
     func testWaitsForCurrentSheetToClose() async {
         let handler = makeHandler()
         let window = makeWindow()
         let sheet = makeWindow()
-        defer { window.close() }
-        window.beginSheet(sheet, completionHandler: nil)
+        window.testSheet = sheet
 
         let opened = expectation(description: "Device Activity opens after the existing sheet closes")
         handler.openWhenReady(for: "user", in: window) {
@@ -90,7 +75,7 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
             opened.fulfill()
         }
         XCTAssertTrue(window.attachedSheet === sheet)
-        window.endSheet(sheet)
+        window.dismissTestSheet()
         await fulfillment(of: [opened], timeout: 2)
     }
 
@@ -98,8 +83,7 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
         let handler = makeHandler()
         let window = makeWindow()
         let sheet = makeWindow()
-        defer { window.close() }
-        window.beginSheet(sheet, completionHandler: nil)
+        window.testSheet = sheet
 
         let closed = expectation(description: "The original sheet closes")
         let observation = NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification, object: window)
@@ -111,7 +95,7 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
 
         handler.openWhenReady(for: "user", in: window) { opened.fulfill() }
         sync.authState = .inactive
-        window.endSheet(sheet)
+        window.dismissTestSheet()
         await fulfillment(of: [closed, opened], timeout: 1)
         observation.cancel()
     }
@@ -120,9 +104,31 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
         SyncLoginNotificationClickHandler(featureFlagger: flags, syncService: { [sync] in sync }, windowControllers: WindowControllersManagerMock())
     }
 
-    private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false)
+    private func makeWindow() -> NotificationTestWindow {
+        let window = NotificationTestWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         return window
+    }
+}
+
+private final class NotificationTestWindow: NSWindow {
+    var testSheet: NSWindow?
+    var minimized = false
+    private(set) var wasBroughtForward = false
+
+    override var attachedSheet: NSWindow? { testSheet }
+    override var isMiniaturized: Bool { minimized }
+
+    override func deminiaturize(_ sender: Any?) {
+        minimized = false
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        wasBroughtForward = true
+    }
+
+    func dismissTestSheet() {
+        testSheet = nil
+        NotificationCenter.default.post(name: NSWindow.didEndSheetNotification, object: self)
     }
 }

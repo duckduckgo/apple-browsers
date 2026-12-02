@@ -671,7 +671,6 @@
 			membershipExceptions = (
 				"Bundle+NetworkProtectionExtensions.swift",
 				MacTransparentProxyProvider.swift,
-				"SubscriptionManager+StandardConfiguration.swift",
 			);
 			target = 4B4D603C2A0B290200BCD287 /* NetworkProtectionAppExtension */;
 		};
@@ -682,26 +681,11 @@
 			);
 			target = 7BDA36E42B7E037100AD5388 /* VPNProxyExtension */;
 		};
-		961FCCD830A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"SubscriptionManager+StandardConfiguration.swift",
-			);
-			target = 4B2537592A11BE7300610219 /* NetworkProtectionSystemExtension */;
-		};
-		961FCCD930A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"SubscriptionManager+StandardConfiguration.swift",
-			);
-			target = 7B2E365E2D6DEFBB00A08CB7 /* DuckDuckGoVPNSysexAppStore */;
-		};
 		961FCCDA30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				"Bundle+NetworkProtectionExtensions.swift",
 				NetworkProtectionOptionKeyExtension.swift,
-				"SubscriptionManager+StandardConfiguration.swift",
 			);
 			target = 4B2D06382A11CFBA00DE1F49 /* DuckDuckGoVPN */;
 		};
@@ -710,23 +694,8 @@
 			membershipExceptions = (
 				"Bundle+NetworkProtectionExtensions.swift",
 				NetworkProtectionOptionKeyExtension.swift,
-				"SubscriptionManager+StandardConfiguration.swift",
 			);
 			target = 4B2D06682A13318400DE1F49 /* DuckDuckGoVPNAppStore */;
-		};
-		961FCCDC30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"SubscriptionManager+StandardConfiguration.swift",
-			);
-			target = 9D9AE8B22AAA39A70026E7DC /* DuckDuckGoDBPBackgroundAgent */;
-		};
-		961FCCDD30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"SubscriptionManager+StandardConfiguration.swift",
-			);
-			target = 9D9AE8D32AAA39D30026E7DC /* DuckDuckGoDBPBackgroundAgentAppStore */;
 		};
 		961FCCE230A2277A000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -1024,7 +993,7 @@
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		961FCC8130A2276F000B767F /* DuckDuckGoVPN */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (961FCCAE30A22770000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCAF30A22770000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = DuckDuckGoVPN; sourceTree = "<group>"; };
-		961FCCB730A22775000B767F /* HelperTargetsShared */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (961FCCD630A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCD730A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCD830A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCD930A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDA30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDB30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDC30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDD30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = HelperTargetsShared; sourceTree = "<group>"; };
+		961FCCB730A22775000B767F /* HelperTargetsShared */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (961FCCD630A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCD730A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDA30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCDB30A22776000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = HelperTargetsShared; sourceTree = "<group>"; };
 		961FCCE030A22779000B767F /* NetworkProtectionAppExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (961FCCE230A2277A000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = NetworkProtectionAppExtension; sourceTree = "<group>"; };
 		961FCCED30A2277D000B767F /* NetworkProtectionSystemExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (961FCCF630A2277E000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 961FCCF730A2277E000B767F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = NetworkProtectionSystemExtension; sourceTree = "<group>"; };
 		961FCCFA30A22781000B767F /* VPNProxyExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = VPNProxyExtension; sourceTree = "<group>"; };

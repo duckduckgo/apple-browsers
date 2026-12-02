@@ -46,7 +46,6 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private let promptLimits = AIChatPromptLimits.current
     private var promptLengthGate: UTIPromptLengthGate?
     private var promptOverLimit: AIChatPromptLength?
-    private var isPastedTextEnabled: Bool { dependencies.featureFlagger.isFeatureOn(.unifiedToggleInputPastedText) }
 
     override var isExpandedPhone: Bool {
         didSet {
@@ -810,7 +809,7 @@ extension DefaultOmniBarViewController {
                 attachmentLimits: { [weak controller] in controller?.modelStore.attachmentLimits },
                 isEnabled: { [weak self] in
                     guard let self else { return false }
-                    return isPastedTextEnabled && selectedTextEntryMode == .aiChat
+                    return selectedTextEntryMode == .aiChat
                 }
             ),
             onOverLimitChanged: { [weak self] overLimit in
@@ -955,7 +954,6 @@ extension DefaultOmniBarViewController {
     private func attachInsertedTextIfLong(_ text: String, in textView: UITextView, range: NSRange) -> Bool {
         guard text.utf16.count >= promptLimits.pasteConversionThreshold,
               let attachmentController,
-              isPastedTextEnabled,
               selectedTextEntryMode == .aiChat,
               promptLimits.convertsToPastedText(text) else { return false }
         attachmentController.addPastedText(text)

@@ -84,7 +84,7 @@ struct PageResourceLoadObserverTests {
     @Test("Monitor passes its event mapping to the resource load observer", .timeLimit(.minutes(1)))
     func monitorForwardsEventMapping() {
         var events = [PageSignalsEvent]()
-        let monitor = PageSignalsMonitor(tld: TLD(), isEnabled: { true }, eventMapping: EventMapping { event, _, _, _ in events.append(event) })
+        let monitor = PageSignalsMonitor(tld: TLD(), eventMapping: EventMapping { event, _, _, _ in events.append(event) })
         let existingDelegate = NSObject()
         webView.resourceLoadDelegate = existingDelegate
 

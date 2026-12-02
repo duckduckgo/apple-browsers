@@ -7106,7 +7106,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ · %2$@ over the limit"
+            "value" : "%1$@ — %2$@ over the limit"
           }
         }
       }

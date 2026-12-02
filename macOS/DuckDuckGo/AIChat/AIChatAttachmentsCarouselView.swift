@@ -146,6 +146,9 @@ final class AIChatAttachmentsCarouselView: NSView {
             for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
                 card.showsCharacterCount = isPastedTextOverLimit
             }
+            for case let pill as AIChatAttachmentPillView in viewsByAttachmentId.values {
+                pill.showsCharacterCount = isPastedTextOverLimit
+            }
         }
     }
 
@@ -376,6 +379,7 @@ final class AIChatAttachmentsCarouselView: NSView {
                 let pill = AIChatAttachmentPillView(pastedText: pastedText)
                 pill.onRemove = remove
                 pill.onEdit = edit
+                pill.showsCharacterCount = isPastedTextOverLimit
                 return pill
             }
             let view = AIChatFileAttachmentCardView(pastedText: pastedText)

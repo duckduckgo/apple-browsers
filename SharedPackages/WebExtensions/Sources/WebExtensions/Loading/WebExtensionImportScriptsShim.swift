@@ -28,8 +28,10 @@ import Foundation
 /// `o.f.i=(t,i)=>{e[t]||importScripts(o.p+o.u(t))}` about 1.7 MB into `background.js` — so on a page
 /// the very first chunk load is a `ReferenceError` and the extension never bootstraps.
 ///
-/// The patcher preloads every chunk file it can find with an ordinary `<script src>` tag ahead of the
-/// bundle, which is necessary but not sufficient: a chunk's payload is
+/// The patcher preloads every chunk file it can find next to the worker with an ordinary
+/// `<script src>` tag ahead of the bundle: Bitwarden's `<number>.background.js` and any other file
+/// shaped like a chunk, such as Proton Pass's `chunk.pass-core.main.js`, which its password
+/// generator loads. That is necessary but not sufficient: a chunk's payload is
 /// `(self.webpackChunk_x = self.webpackChunk_x || []).push([[719], {…}])`, and the worker-flavored
 /// webpack runtime does not replay entries that are already in that array — it only replaces the
 /// array's `push` and then consults `installedChunks`, finding the chunk missing and calling
@@ -37,14 +39,17 @@ import Foundation
 /// once the runtime has installed its own `push`: the runtime then registers the modules and
 /// resolves the pending chunk. That is exactly what this shim does, from inside `importScripts`.
 ///
-/// Two further details make the substitution safe:
+/// Three further details make the substitution safe:
 /// - the shim replays *every* captured entry on the first call, whichever url was requested. A
 ///   webpack chunk id cannot be mapped back to a file name in general (`o.u` is bundle-specific), and
 ///   installing a chunk earlier than the runtime asked for is harmless — the runtime keys off
 ///   `installedChunks`, so an already-installed chunk short-circuits;
-/// - a url with no matching preloaded `<script>` throws instead of quietly doing nothing, so a bundle
-///   whose chunk naming we failed to predict fails loudly at the point of the missing file rather
-///   than much later with a confusing error.
+/// - it skips an entry with a third, runtime element: that is an extension page's entry chunk, which
+///   the runtime would start, and a chunk the worker loads never has one;
+/// - a url with no matching preloaded `<script>` throws instead of quietly doing nothing, and logs
+///   the same message with `console.error`, because the bundle's chunk loader may catch the error:
+///   Proton Pass turned it into an empty generated password. A bundle whose chunk naming we failed
+///   to predict then fails at the point of the missing file rather than later with a confusing error.
 ///
 /// Defining `importScripts` also fixes webpack's public path probe, which does
 /// `o.g.importScripts && (e = o.g.location + "")`: with the global present, the bundle derives its
@@ -118,6 +123,10 @@ enum WebExtensionImportScriptsShim {
                     if (replayedEntries.has(entry)) {
                         return;
                     }
+                    // An entry chunk's runtime element would start that page's code here.
+                    if (typeof entry[2] === "function") {
+                        return;
+                    }
                     // Mark before pushing: the runtime's `push` can call back into `importScripts`.
                     replayedEntries.add(entry);
                     try {
@@ -133,7 +142,9 @@ enum WebExtensionImportScriptsShim {
             for (var index = 0; index < arguments.length; index++) {
                 var url = String(arguments[index]);
                 if (!isPreloaded(resolveURL(url))) {
-                    throw new Error("[DuckDuckGo] importScripts: " + url + " was not preloaded by the background page");
+                    var message = "[DuckDuckGo] importScripts: " + url + " was not preloaded by the background page";
+                    console.error(message);
+                    throw new Error(message);
                 }
                 replayCapturedChunks();
             }

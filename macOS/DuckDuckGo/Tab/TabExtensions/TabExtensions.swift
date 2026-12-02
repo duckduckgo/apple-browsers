@@ -188,7 +188,6 @@ extension TabExtensionsBuilder {
 
         add {
             PageSignalsTabExtension(webViewPublisher: args.webViewFuture,
-                                    featureFlagger: dependencies.featureFlagger,
                                     tld: dependencies.privacyFeatures.contentBlocking.tld)
         }
 

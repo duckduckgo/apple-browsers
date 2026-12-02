@@ -44,11 +44,18 @@ import Foundation
 /// `badgeColorMessageHandlerName`.
 /// Extension pages also expose the DuckDuckGo brand through `navigator.userAgentData`.
 ///
+/// The `chrome` and `browser` globals of an extension page keep WebKit's namespace when the page
+/// assigns them, since WebKit stops delivering runtime messages to a page whose globals were replaced
+/// (see `WebExtensionNamespaceGlobalsGuard`).
+/// `tabs.getCurrent()` answers `undefined` in a top-level page shown outside a tab, like an action
+/// popup, as in Chrome.
+///
 /// A background page holds a keep-alive port when the app asks, so WebKit keeps the page loaded while
 /// the extension has a native messaging port open, as Chrome does (see `keepBackgroundAliveFunctionName`).
 ///
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
-/// solves, for Chrome-only code no generic stub can cover.
+/// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
+/// one, carries its Chrome identifier instead of WebKit's, so Proton's server turns on biometric unlock.
 ///
 /// Chrome's enum-like constants WebKit lacks (`scripting.ExecutionWorld`, `tabs.TAB_ID_NONE`,
 /// `windows.WINDOW_ID_*`) are defined with Chrome's values. `Symbol.dispose` and `Symbol.asyncDispose`
@@ -149,6 +156,9 @@ public enum WebExtensionAPIStubScript {
             // A page that cannot read its manifest is treated like any other extension page.
         }
 
+        // Keep the `browser` and `chrome` globals on WebKit's namespace (see `WebExtensionNamespaceGlobalsGuard`).
+        \(WebExtensionNamespaceGlobalsGuard.source)
+
         // Match the DuckDuckGo client-hint brand extensions can detect on Windows. Keep native
         // values when available; WebKit versions without this API get its low-entropy surface.
         // This changes JavaScript detection only, not HTTP client-hint headers.
@@ -241,6 +251,20 @@ public enum WebExtensionAPIStubScript {
                     return manifest.homepage_url === "https://bitwarden.com";
                 },
                 apply: reportChromeExtensionProtocol
+            },
+            {
+                // Proton's server turns on desktop features such as biometric unlock (`PassDesktopUnlock`)
+                // only for the extension identifiers it knows, and Proton Pass names itself with
+                // `runtime.id`. Ours is WebKit's identifier, which stays private, so `runtime.id` can't
+                // report a stable Chrome identifier. Only the feature flags request carries the Chrome
+                // identifier instead; no web page sees it.
+                name: "Proton Pass",
+                matches: function(manifest) {
+                    var connectable = manifest.externally_connectable;
+                    return Boolean(connectable) && Array.isArray(connectable.matches)
+                        && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
+                },
+                apply: sendChromeIdentifierWithFeatureFlagsRequest
             }
         ];
 
@@ -266,6 +290,102 @@ public enum WebExtensionAPIStubScript {
             });
         }
 
+        // Proton Pass fetches `<API URL>/feature/v2/frontend` with a `webExtensionId` query parameter set
+        // to the first word of `runtime.id`. That request goes out with the parameter set to the Chrome
+        // identifier of the manifest `key` instead, derived as `WKWebExtension.chromeExtensionIdentifier`
+        // derives it. Every other request, and this one when there is no identifier, goes through as is.
+        function sendChromeIdentifierWithFeatureFlagsRequest(manifest) {
+            var featureFlagsPath = "/feature/v2/frontend";
+            var originalFetch = globalThis.fetch;
+            var publicKey = decodedManifestKey(manifest);
+            if (typeof originalFetch !== "function" || publicKey === null) {
+                return;
+            }
+            var chromeIdentifier = null;
+
+            function isRequest(input) {
+                return typeof globalThis.Request === "function" && input instanceof globalThis.Request;
+            }
+
+            // The request's URL when it asks for the feature flags as `runtime.id`, or `null`.
+            function featureFlagsRequestURL(input) {
+                try {
+                    var href = typeof input === "string" ? input
+                        : isRequest(input) ? input.url
+                        : typeof globalThis.URL === "function" && input instanceof globalThis.URL ? input.href
+                        : null;
+                    if (href === null || href.indexOf(featureFlagsPath) === -1) {
+                        return null;
+                    }
+                    var url = globalThis.location ? new URL(href, globalThis.location.href) : new URL(href);
+                    var runtimeIdentifier = typeof api.runtime.id === "string" ? api.runtime.id.split(" ")[0] : "";
+                    if (!url.pathname.endsWith(featureFlagsPath) || runtimeIdentifier === ""
+                        || url.searchParams.get("webExtensionId") !== runtimeIdentifier) {
+                        return null;
+                    }
+                    return url;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            globalThis.fetch = function(input) {
+                var url = featureFlagsRequestURL(input);
+                if (url === null) {
+                    return originalFetch.apply(this, arguments);
+                }
+                var target = this;
+                var args = Array.prototype.slice.call(arguments);
+                chromeIdentifier = chromeIdentifier || chromeIdentifierOfKey(publicKey);
+                return chromeIdentifier.then(function(identifier) {
+                    if (identifier !== null) {
+                        try {
+                            url.searchParams.set("webExtensionId", identifier);
+                            args[0] = isRequest(input) ? new Request(url.href, input) : url.href;
+                        } catch (error) {
+                            args[0] = input;
+                        }
+                    }
+                    return originalFetch.apply(target, args);
+                });
+            };
+        }
+
+        // The bytes of the manifest `key` (base64-encoded DER), or `null` when there is none.
+        function decodedManifestKey(manifest) {
+            if (typeof manifest.key !== "string" || manifest.key === "" || typeof globalThis.atob !== "function") {
+                return null;
+            }
+            var binary;
+            try {
+                binary = globalThis.atob(manifest.key);
+            } catch (error) {
+                return null;
+            }
+            var bytes = new Uint8Array(binary.length);
+            for (var index = 0; index < binary.length; index++) {
+                bytes[index] = binary.charCodeAt(index);
+            }
+            return bytes.length > 0 ? bytes : null;
+        }
+
+        // Chrome's identifier for a public key: the first 16 bytes of its SHA-256 digest in hex, with the
+        // digits 0-f written as the letters a-p. Resolves `null` when the digest can't be computed.
+        function chromeIdentifierOfKey(publicKey) {
+            var letters = "abcdefghijklmnop";
+            return Promise.resolve()
+                .then(function() { return globalThis.crypto.subtle.digest("SHA-256", publicKey); })
+                .then(function(digest) {
+                    var hash = new Uint8Array(digest);
+                    var identifier = "";
+                    for (var index = 0; index < 16; index++) {
+                        identifier += letters[hash[index] >> 4] + letters[hash[index] & 15];
+                    }
+                    return identifier;
+                })
+                .catch(function() { return null; });
+        }
+
         (function applyExtensionFixes() {
             var manifest = null;
             try {
@@ -279,7 +399,7 @@ public enum WebExtensionAPIStubScript {
             extensionFixes.forEach(function(fix) {
                 try {
                     if (fix.matches(manifest)) {
-                        fix.apply();
+                        fix.apply(manifest);
                     }
                 } catch (error) {
                     console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
@@ -311,7 +431,8 @@ public enum WebExtensionAPIStubScript {
             { path: "webNavigation.onCreatedNavigationTarget", kind: "event" },
             { path: "webNavigation.onHistoryStateUpdated", kind: "event" },
             { path: "webNavigation.onTabReplaced", kind: "event" },
-            { path: "runtime.onSuspend", kind: "event" }
+            { path: "runtime.onSuspend", kind: "event" },
+            { path: "runtime.onUpdateAvailable", kind: "event" }
         ];
 
         // The enum-like constants Chrome hangs off its namespaces, with Chrome's documented values.
@@ -1455,6 +1576,65 @@ public enum WebExtensionAPIStubScript {
             }
         } catch (error) {
             console.info("[DuckDuckGo] Could not wrap chrome.permissions: " + error);
+        }
+
+        // Chrome answers `tabs.getCurrent()` with `undefined` in a page shown outside a tab, like an
+        // action popup, but WebKit answers the tab the popup was opened over. Proton Pass's popup takes
+        // a tab as a sign it runs in a full tab and sizes itself to 100% instead of 600×430, so its
+        // popover shrinks to almost nothing. A top-level page is in its tab only when the tab shows
+        // that page. Another page, even one of the same extension, means the page is outside the tab.
+        // So does a tab without a URL: WebKit hides the URL of a page the extension can't access,
+        // like the new tab page, but an extension always sees its own page's URL. A frame keeps
+        // WebKit's answer.
+        function isOutsideTab(tab) {
+            if (tab === null || typeof tab !== "object") {
+                return false;
+            }
+            if (globalThis.top !== globalThis || globalThis.location === undefined
+                || typeof globalThis.location.href !== "string") {
+                return false;
+            }
+            if (typeof tab.url !== "string" || tab.url === "") {
+                return true;
+            }
+            return pageOf(tab.url) !== pageOf(globalThis.location.href);
+        }
+
+        // `url` without its fragment, with the scheme and the host lowercased, so that it names one page.
+        function pageOf(url) {
+            var fragment = url.indexOf("#");
+            if (fragment !== -1) {
+                url = url.slice(0, fragment);
+            }
+            var start = url.indexOf("://");
+            if (start === -1) {
+                return url;
+            }
+            var end = url.slice(start + 3).search(/[/?]/);
+            var authorityEnd = end === -1 ? url.length : start + 3 + end;
+            return url.slice(0, authorityEnd).toLowerCase() + url.slice(authorityEnd);
+        }
+
+        try {
+            var tabs = api.tabs;
+            var originalGetCurrent = tabs ? tabs.getCurrent : undefined;
+            if (typeof originalGetCurrent === "function" && originalGetCurrent[wrappedMarkerName] !== true) {
+                var getCurrent = function() {
+                    var last = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
+                    var promise = new Promise(function(resolve) {
+                        resolve(originalGetCurrent.call(tabs));
+                    }).then(function(tab) {
+                        return isOutsideTab(tab) ? undefined : tab;
+                    });
+                    return answerBothStyles(promise, typeof last === "function" ? last : undefined);
+                };
+                Object.defineProperty(getCurrent, wrappedMarkerName, { value: true });
+                if (define(tabs, "getCurrent", getCurrent)) {
+                    wrappedNamespaces.push("tabs.getCurrent");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not wrap chrome.tabs.getCurrent: " + error);
         }
 
         // An extension page loaded in an iframe inside a website runs in that website's web

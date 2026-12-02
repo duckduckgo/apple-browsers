@@ -1134,7 +1134,7 @@ struct UserText {
     static let aiChatPastedTextEditorSubtitle = NSLocalizedString("aichat.pasted-text-editor.subtitle", value: "Formatting may be inconsistent from source.", comment: "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar")
     static let aiChatPastedTextEditorSave = NSLocalizedString("aichat.pasted-text-editor.save", value: "Save Changes", comment: "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar")
     static func aiChatPastedTextEditorOverLimit(count: Int, excess: Int) -> String {
-        let format = NSLocalizedString("aichat.pasted-text-editor.over-limit", value: "%1$@ · %2$@ over the limit", comment: "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit")
+        let format = NSLocalizedString("aichat.pasted-text-editor.over-limit", value: "%1$@ — %2$@ over the limit", comment: "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit")
         return String(format: format, aiChatCharacterCount(count), NumberFormatter.localizedString(from: excess as NSNumber, number: .decimal))
     }
     static let aiChatRemovePastedTextButton = NSLocalizedString("aichat.pasted-text-attachment.remove", value: "Remove pasted text", comment: "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar")

@@ -50,6 +50,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
     private let fireDuckAISearchExperimentPixels: () -> Void
     private let fireAppRetentionExperimentPixels: () -> Void
     private let fireNewAIPromptExperimentPixels: () -> Void
+    private let appUseDaysExperimentMetric: AppUseDaysExperimentMetricProtocol
 
     /// Experiments that were already running when Duck.ai prompts began counting toward the search metric.
     /// They keep the previous definition (search navigation only, no Duck.ai) so their in-flight pre/post
@@ -74,7 +75,10 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         fireDuckAISearchExperimentPixels: @escaping () -> Void = {
             StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments()
         },
-        fireNewAIPromptExperimentPixels: @escaping () -> Void = PixelKit.fireNewAIPromptExperimentPixels
+        fireNewAIPromptExperimentPixels: @escaping () -> Void = PixelKit.fireNewAIPromptExperimentPixels,
+        appUseDaysExperimentMetric: AppUseDaysExperimentMetricProtocol = AppUseDaysExperimentMetric(
+            keyValueStore: Application.appDelegate.keyValueStore
+        )
     ) {
         self.statisticsStore = statisticsStore
         self.emailManager = emailManager
@@ -85,6 +89,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         self.fireDuckAISearchExperimentPixels = fireDuckAISearchExperimentPixels
         self.fireAppRetentionExperimentPixels = fireAppRetentionExperimentPixels
         self.fireNewAIPromptExperimentPixels = fireNewAIPromptExperimentPixels
+        self.appUseDaysExperimentMetric = appUseDaysExperimentMetric
     }
 
     /// Transitional: preserves the previous 8-15 search window for experiments already running when
@@ -168,8 +173,10 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             if !self.statisticsStore.isAppRetentionFiredToday {
                 self.refreshAppRetentionAtb(completion: completion)
                 self.fireAppRetentionExperimentPixels()
+                self.appUseDaysExperimentMetric.recordAppUse()
             } else {
                 self.fireAppRetentionExperimentPixels()
+                self.appUseDaysExperimentMetric.recordAppUse()
                 completion()
             }
         }

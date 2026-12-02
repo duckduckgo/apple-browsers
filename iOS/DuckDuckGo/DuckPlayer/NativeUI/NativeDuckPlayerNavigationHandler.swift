@@ -105,11 +105,6 @@ final class NativeDuckPlayerNavigationHandler: NSObject {
         return script
     }()
 
-    /// JavaScript for media playback control
-    private var mediaControlScript: String {
-        Self.mediaControlScriptSource
-    }
-
     /// Initializes a new instance of `DuckPlayerNavigationHandler` with the provided dependencies.
     ///
     /// - Parameters:
@@ -212,7 +207,7 @@ final class NativeDuckPlayerNavigationHandler: NSObject {
             if useContentScopeScriptsForMediaControl {
                 duckPlayer.mediaControlPublisher.send(pause)
             } else {
-                webView.evaluateJavaScript("\(mediaControlScript); mediaControl(\(pause))")
+                webView.evaluateJavaScript("\(Self.mediaControlScriptSource); mediaControl(\(pause))")
             }
         }
     }

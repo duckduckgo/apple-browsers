@@ -105,20 +105,6 @@ final class NativeDuckPlayerNavigationHandlerTests: XCTestCase {
         XCTAssertTrue(NativeDuckPlayerNavigationHandler.mediaControlScriptSource.contains("mediaControl"))
     }
 
-    func testCreatingMultipleHandlers_SharesMediaControlScriptSource() {
-        let first = NativeDuckPlayerNavigationHandler(duckPlayer: mockDuckPlayer,
-                                                      featureFlagger: mockFeatureFlagger,
-                                                      appSettings: mockAppSettings,
-                                                      delayHandler: mockDelayHandler)
-        let second = NativeDuckPlayerNavigationHandler(duckPlayer: mockDuckPlayer,
-                                                       featureFlagger: mockFeatureFlagger,
-                                                       appSettings: mockAppSettings,
-                                                       delayHandler: mockDelayHandler)
-
-        XCTAssertFalse(first === second)
-        XCTAssertFalse(NativeDuckPlayerNavigationHandler.mediaControlScriptSource.isEmpty)
-    }
-
     // MARK: - handleURLChange Tests
 
     // TODO: Test media playback/pause

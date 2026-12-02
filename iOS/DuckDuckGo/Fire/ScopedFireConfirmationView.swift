@@ -80,8 +80,10 @@ struct ScopedFireConfirmationView: View {
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
-    /// Draws the settings button's icon inline where the subtitle has a `%@` placeholder.
+    /// Draws the settings button's icon inline where the chats notice has its `%@` placeholder.
     private func subtitleText(_ subtitle: String) -> Text {
+        // Only the chats notice: other subtitles can hold user text, such as a chat title, with a literal `%@`.
+        guard subtitle == UserText.scopedFireConfirmationChatsNotDeletedHint else { return Text(subtitle) }
         let parts = subtitle.components(separatedBy: "%@")
         guard parts.count == 2 else { return Text(subtitle) }
         let icon = Text(Image(uiImage: DesignSystemImages.Glyphs.Size16.options).renderingMode(.template))

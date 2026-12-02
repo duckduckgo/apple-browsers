@@ -17,7 +17,5 @@ cleanup it copies snapshots, the agent's stdout and stderr, and its unified log 
 stops the agent, deletes the VM copy and releases the VM. A token found in that log is redacted and the run is
 inconclusive.
 
-The VM reaches this Mac's services only through a tunnel. For pir-fake-broker on ports 3000 and 3001, keep
-`ssh -N -R 3000:localhost:3000 -R 3001:localhost:3001 vm-1` open during the run. ssh to the VM runs outside Claude
-Code's sandbox. If a keychain dialog blocks the agent, answer it in the VM window (VM-SETUP.md step 4). Scheduler
-commands don't take `--target` yet.
+ssh to the VM runs outside Claude Code's sandbox. If a keychain dialog blocks the agent, answer it in the VM window
+(VM-SETUP.md step 4). Scheduler commands don't take `--target` yet.

@@ -24,13 +24,6 @@ import os.log
 import Networking
 import WideEvent
 
-public enum AuthVersion: String {
-    // case v1 // removed
-    case v2
-
-    public static let key = "auth_version"
-}
-
 public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider {
 
     // MARK: - Environment and App Store

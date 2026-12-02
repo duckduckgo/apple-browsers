@@ -30,7 +30,7 @@
   {"path": "ScreenTimeDataCleaner", "buildOnly": true, "warningSources": ["Sources"]},
   {"path": "SERPInstallOrigin", "testTargets": ["SERPInstallOriginTests"]},
   {"path": "SnapshotTestingSupport", "scheme": "SnapshotTestingSupport-Package", "testTargets": ["SnapshotTestingSupportTests"]},
-  {"path": "Subscription", "testTargets": ["SubscriptionTests"]},
+  {"path": "Subscription", "testTargets": ["SubscriptionTests"], "publicAPIModule": "Subscription"},
   {"path": "UITestingSupport", "buildOnly": true, "warningSources": ["Sources"]},
   {"path": "UserScript", "testTargets": ["UserScriptTests"]},
   {"path": "URLPredictor", "testTargets": ["URLPredictorTests"], "warningSources": ["Sources"]},

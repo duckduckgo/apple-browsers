@@ -244,6 +244,7 @@ final class MainMenu: NSMenu {
     private let quitSurveyPersistor: QuitSurveyPersistor
     private let pinningManager: PinningManager
     private let subscriptionManager: any SubscriptionManager
+    private let experimentCohortsDebugger: ExperimentCohortsDebugging?
 
     private var webExtensionsMenuItem: NSMenuItem?
 
@@ -275,6 +276,7 @@ final class MainMenu: NSMenu {
          quitSurveyPersistor: QuitSurveyPersistor,
          pinningManager: PinningManager,
          subscriptionManager: any SubscriptionManager,
+         experimentCohortsDebugger: ExperimentCohortsDebugging?,
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager()) {
 
         self.featureFlagger = featureFlagger
@@ -296,6 +298,7 @@ final class MainMenu: NSMenu {
         self.quitSurveyPersistor = quitSurveyPersistor
         self.pinningManager = pinningManager
         self.subscriptionManager = subscriptionManager
+        self.experimentCohortsDebugger = experimentCohortsDebugger
         self.duckAIChromeButtonsVisibilityManager = duckAIChromeButtonsVisibilityManager
         super.init(title: UserText.duckDuckGo)
 
@@ -957,6 +960,10 @@ final class MainMenu: NSMenu {
             NSMenuItem.separator()
 
             // All items below will be automatically sorted alphabetically
+            if let experimentCohortsDebugger {
+                NSMenuItem(title: "A/B/N Experiments")
+                    .submenu(ExperimentEnrollmentDebugMenu(cohortsManager: experimentCohortsDebugger, privacyConfigurationManager: privacyConfigurationManager))
+            }
             NSMenuItem(title: "Clear WebKit Cache", action: #selector(AppDelegate.debugClearWebViewCache)).withAccessibilityIdentifier("MainMenu.clearWebKitCache")
             NSMenuItem(title: "Data Import")
                 .submenu(DataImportDebugMenu(title: "Data Import", pinningManager: pinningManager))

@@ -48,7 +48,7 @@ struct AssistedOptOutIntroView: View {
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 20)
-            Text(AssistedOptOutText.introDescription)
+            Text(AssistedOptOutText.introDescription(brokerName))
                 .font(.system(size: 16))
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)

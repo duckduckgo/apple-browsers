@@ -80,7 +80,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Removing you from %@"
+            "value": "Removing your info from %@"
           }
         }
       }
@@ -122,13 +122,13 @@
       }
     },
     "pir.assisted.ready.subtitle": {
-      "comment": "Intro panel detail. %@ is the data broker name.",
+      "comment": "Panel subtitle before an assisted removal starts.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you're ready, we'll fill in %@'s opt-out form. We'll pause whenever we need your help."
+            "value": "We'll pause whenever we need your help."
           }
         }
       }
@@ -380,19 +380,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to remove you from %@"
+            "value": "Ready to remove your info from %@"
           }
         }
       }
     },
     "pir.assisted.intro.detail": {
-      "comment": "Explains assisted removal before the user starts.",
+      "comment": "Explains assisted removal before the user starts. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We'll open their opt-out form here and fill it in for you."
+            "value": "We'll open %@'s opt-out form and start filling it in for you."
           }
         }
       }
@@ -404,7 +404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start request"
+            "value": "Start Request"
           }
         }
       }
@@ -476,7 +476,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If the form needs your review or confirmation, we'll pause so you can complete that step."
+            "value": "If the form needs your review or confirmation, we'll pause and show you where."
           }
         }
       }
@@ -530,13 +530,13 @@
       }
     },
     "pir.assisted.experimental-note": {
-      "comment": "Footer note in the assisted removal window saying the feature is new, followed by a Send Feedback link.",
+      "comment": "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Getting help with removals is new. Your feedback will help us improve it."
+            "value": "Got feedback on this process? Good or bad, we'd love to hear from you."
           }
         }
       }

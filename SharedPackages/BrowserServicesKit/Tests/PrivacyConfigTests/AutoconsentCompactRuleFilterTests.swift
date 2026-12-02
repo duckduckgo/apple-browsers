@@ -138,7 +138,7 @@ final class AutoconsentCompactRuleFilterTests: XCTestCase {
     private func withoutIndex(_ json: String) throws -> String {
         var ruleList = try XCTUnwrap(try parse(json) as? [String: Any])
         ruleList["index"] = nil
-        return String(decoding: try JSONSerialization.data(withJSONObject: ruleList), as: UTF8.self)
+        return try XCTUnwrap(String(bytes: try JSONSerialization.data(withJSONObject: ruleList), encoding: .utf8))
     }
 
     private func ruleNames(_ ruleList: [String: Any]) -> [String] {

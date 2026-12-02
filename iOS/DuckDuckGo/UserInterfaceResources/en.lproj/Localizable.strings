@@ -6046,6 +6046,12 @@ Take back control of your personal information with the browser designed for dat
 /* Confirmation of an action - populated with a domain name */
 "toast.protection.enabled" = "Privacy Protection enabled for %@";
 
+/* Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB */
+"translation.banner.downloading.subtitle" = "Language pack, %@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language */
+"translation.banner.downloading.title" = "Downloading %@…";
+
 /* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
 "translation.banner.subtitle" = "%1$@ to %2$@";
 
@@ -6054,6 +6060,12 @@ Take back control of your personal information with the browser designed for dat
 
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Translate";
+
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Page translated";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Translating page…";
 
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Close";

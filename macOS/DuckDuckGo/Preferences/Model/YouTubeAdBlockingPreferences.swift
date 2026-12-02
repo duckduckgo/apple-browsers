@@ -118,10 +118,7 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
     var segmentSkipSetting: SegmentSkipSetting {
         get { segmentSkipPreferences.setting }
-        set {
-            objectWillChange.send()
-            segmentSkipPreferences.setting = newValue
-        }
+        set { segmentSkipPreferences.setting = newValue }
     }
 
     var duckPlayerMode: DuckPlayerMode {

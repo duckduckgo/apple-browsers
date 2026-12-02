@@ -34,6 +34,8 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         preferences = SegmentSkipPreferences(store: InMemoryKeyValueStore(), notificationCenter: NotificationCenter())
+        // The setting defaults to off, which would skip every lookup.
+        preferences.setting = .askToSkip
     }
 
     private func makeSubfeature(provider: SegmentSkipSegmentsProvider = SegmentSkipSegmentsProvider(load: { _ in
@@ -82,8 +84,13 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     // MARK: - getSegments
 
     func testGetSegmentsResolvesToEmptyWhenLookupFails() async throws {
-        let provider = SegmentSkipSegmentsProvider(load: { _ in throw URLError(.notConnectedToInternet) })
+        let lookedUp = expectation(description: "Lookup attempted")
+        let provider = SegmentSkipSegmentsProvider(load: { _ in
+            lookedUp.fulfill()
+            throw URLError(.notConnectedToInternet)
+        })
         let segments = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ"])
+        await fulfillment(of: [lookedUp], timeout: 1)
         XCTAssertEqual(segments, [])
     }
 
@@ -100,13 +107,16 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     }
 
     func testGetSegmentsIgnoresCategoriesSentByThePage() async throws {
+        let lookedUp = expectation(description: "Lookup made")
         let provider = SegmentSkipSegmentsProvider(load: { request in
+            defer { lookedUp.fulfill() }
             let url = request.url!.absoluteString
             XCTAssertTrue(url.contains("%22sponsor%22"), url)
             XCTAssertFalse(url.contains("selfpromo"), url)
             return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
         _ = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ", "categories": ["selfpromo"]])
+        await fulfillment(of: [lookedUp], timeout: 1)
     }
 
     func testGetSegmentsWithBadParamsThrowsSoBrokerRepliesWithError() async throws {

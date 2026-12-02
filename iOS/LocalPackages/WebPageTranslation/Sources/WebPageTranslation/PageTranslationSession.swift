@@ -43,6 +43,37 @@ public protocol PageTranslationProgress: AnyObject {
     func translationDidProgress(_ fraction: Double)
     func translationDidFinish()
     func translationStateDidChange(_ state: PageTranslationSession.State)
+    /// Only when nothing was written: a page that's partly translated stays as it is, without an error.
+    func translationDidFail(_ failure: PageTranslationFailure)
+}
+
+/// Why a translation wrote nothing.
+public enum PageTranslationFailure: Equatable, Sendable {
+    case offline
+    case notEnoughStorage
+    case downloadFailed
+    /// The pair was ready, but nothing on the page was translated.
+    case translationFailed
+
+    init(downloadError error: Error) {
+        if let error = error as? URLError, [.notConnectedToInternet, .dataNotAllowed].contains(error.code) {
+            self = .offline
+        } else if Self.isOutOfSpace(error) {
+            self = .notEnoughStorage
+        } else {
+            self = .downloadFailed
+        }
+    }
+
+    /// A full disk has no error of its own: it shows up as a Cocoa or POSIX error, sometimes underlying another one.
+    private static func isOutOfSpace(_ error: Error) -> Bool {
+        let error = error as NSError
+        if (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
+            || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC)) {
+            return true
+        }
+        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isOutOfSpace) ?? false
+    }
 }
 
 /// Translates one tab's page: extracts its text, then translates and writes it back one batch at a time,
@@ -105,8 +136,11 @@ public final class PageTranslationSession {
     private func translate(_ offer: TranslationOffer) async {
         var bar = BarProgress()
         var translatedAll = false
+        var isPreparing = true
+        var failure = PageTranslationFailure.translationFailed
         do {
             let downloaded = try await prepare(offer.pairID)
+            isPreparing = false
             let (units, documentID) = try await bridge.extract()
             bar = BarProgress(tracking: units, startingAt: downloaded ? Constants.downloadShare : 0)
             let limit = batchCharacterLimit()
@@ -127,6 +161,9 @@ public final class PageTranslationSession {
             return
         } catch {
             logFailure(error)
+            if isPreparing {
+                failure = PageTranslationFailure(downloadError: error)
+            }
         }
         if written == 0 || Task.isCancelled {
             setState(.idle)
@@ -135,6 +172,9 @@ public final class PageTranslationSession {
         }
         if !bar.isFinished && !Task.isCancelled {
             progress?.translationDidFinish()
+        }
+        if written == 0 && !Task.isCancelled {
+            progress?.translationDidFail(failure)
         }
     }
 

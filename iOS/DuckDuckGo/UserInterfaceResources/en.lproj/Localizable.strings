@@ -6067,6 +6067,21 @@ Take back control of your personal information with the browser designed for dat
 /* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
 "translation.download-sheet.title" = "Download %@ language pack?";
 
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Language pack couldn’t be downloaded";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Not enough storage. Free up space and try again.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Go online to download the language pack";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Retry";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Couldn’t translate this page";
+
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Show Original Page";
 

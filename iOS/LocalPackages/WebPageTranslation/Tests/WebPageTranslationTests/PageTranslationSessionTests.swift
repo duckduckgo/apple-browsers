@@ -116,8 +116,10 @@ struct PageTranslationSessionTests {
     private final class ProgressSpy: PageTranslationProgress {
         var events: [String] = []
         var states: [PageTranslationSession.State] = []
+        var failures: [PageTranslationFailure] = []
 
         func translationStateDidChange(_ state: PageTranslationSession.State) { states.append(state) }
+        func translationDidFail(_ failure: PageTranslationFailure) { failures.append(failure) }
         func translationDidStart() { events.append("start") }
         func translationDidProgress(_ fraction: Double) { events.append("\(fraction)") }
         func translationDidFinish() { events.append("finish") }
@@ -464,5 +466,79 @@ struct PageTranslationSessionTests {
         await waitUntilDone(session)
 
         #expect(progress.states == [.translating, .idle])
+        #expect(progress.failures.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failed download reports why", .timeLimit(.minutes(1)), arguments: [
+        (URLError(.notConnectedToInternet) as Error, PageTranslationFailure.offline),
+        (URLError(.dataNotAllowed), .offline),
+        (CocoaError(.fileWriteOutOfSpace), .notEnoughStorage),
+        (URLError(.cannotWriteToFile, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)]), .notEnoughStorage),
+        (URLError(.timedOut), .downloadFailed),
+        (PageTranslatorError.notInstalled("fr-en-base"), .downloadFailed)
+    ])
+    func downloadFailureReportsWhy(error: Error, failure: PageTranslationFailure) async {
+        bridge.units = units(visible: [5])
+        translator.downloadError = error
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [failure])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure before anything was written reports that the page wasn't translated", .timeLimit(.minutes(1)))
+    func failureBeforeAWriteReportsTranslationFailed() async {
+        bridge.extractError = ExtractFailure()
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [.translationFailed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a page with nothing to translate reports that the page wasn't translated", .timeLimit(.minutes(1)))
+    func noUnitsReportsTranslationFailed() async {
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [.translationFailed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure after something was written reports nothing", .timeLimit(.minutes(1)))
+    func failureAfterAWriteReportsNothing() async {
+        bridge.units = units(visible: [])
+        translator.failsOnCall = 1
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("cancelling during the download reports nothing", .timeLimit(.minutes(1)))
+    func cancelDuringDownloadReportsNothing() async {
+        translator.downloadProgress = [0.5]
+        translator.holdsDownload = true
+        let session = makeSession()
+
+        session.start(offer)
+        while !translator.isDownloadHeld && !Task.isCancelled {
+            await Task.yield()
+        }
+        session.cancel()
+        await waitUntilDone(session)
+
+        #expect(progress.failures.isEmpty)
     }
 }

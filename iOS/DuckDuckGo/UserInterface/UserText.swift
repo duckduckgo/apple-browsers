@@ -3605,6 +3605,11 @@ public struct UserText {
 
     public static let translationDownloadSheetButton = NSLocalizedString("translation.download-sheet.download", value: "Download and Translate", comment: "Button in the translation sheet that downloads the language pack and translates the current web page")
     public static let translationDownloadSheetClose = NSLocalizedString("translation.download-sheet.close", value: "Close", comment: "Accessibility label of the button that closes the translation download sheet without downloading")
+    public static let translationErrorOffline = NSLocalizedString("translation.error.offline", value: "Go online to download the language pack", comment: "Toast when a language pack couldn't be downloaded because the device is offline")
+    public static let translationErrorNotEnoughStorage = NSLocalizedString("translation.error.not-enough-storage", value: "Not enough storage. Free up space and try again.", comment: "Toast when a language pack couldn't be downloaded because there's no disk space left")
+    public static let translationErrorDownloadFailed = NSLocalizedString("translation.error.download-failed", value: "Language pack couldn’t be downloaded", comment: "Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry")
+    public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
+    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Couldn’t translate this page", comment: "Toast when translating a web page failed before any of it was translated")
 
     public static func translationMenuTranslate(language: String) -> String {
         String(format: NSLocalizedString("translation.menu.translate", value: "Translate Page to %@", comment: "Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to"), language)

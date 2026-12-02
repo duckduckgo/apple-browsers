@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import DDGError
 import Foundation
 import os.log
 
@@ -25,9 +26,29 @@ import os.log
 /// so a crash or a failed check never leaves a broken list in place.
 final class PrefixListStore: @unchecked Sendable {
 
-    enum StoreError: Error {
+    enum StoreError: DDGError {
         /// Writing or replacing the file failed (e.g. disk full). The current list is kept.
         case persist(Error)
+
+        static let errorDomain = "com.duckduckgo.segmentSkip.prefixList.store"
+
+        var errorCode: Int { 1 }
+
+        var underlyingError: Error? {
+            switch self {
+            case .persist(let error): return error
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .persist(let error): return "StoreError.persist(\(error))"
+            }
+        }
+
+        static func == (lhs: StoreError, rhs: StoreError) -> Bool {
+            lhs.description == rhs.description
+        }
     }
 
     static let fileName = "segmentSkipHashPrefixList.bin"

@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import DDGError
 import Foundation
 import Networking
 import os.log
@@ -23,12 +24,44 @@ import os.log
 /// One update check: GET /revision, then GET /hashPrefix only when the server revision differs from the stored one.
 struct PrefixListUpdater {
 
-    enum CheckError: Error {
+    enum CheckError: DDGError {
         case network(Error)
         /// The server sent a format version this client cannot read. Not retried before the next scheduled check.
         case unsupportedVersion
         case invalidData(PrefixListError)
         case persist(Error)
+
+        static let errorDomain = "com.duckduckgo.segmentSkip.prefixList.check"
+
+        var errorCode: Int {
+            switch self {
+            case .network: return 1
+            case .unsupportedVersion: return 2
+            case .invalidData: return 3
+            case .persist: return 4
+            }
+        }
+
+        var underlyingError: Error? {
+            switch self {
+            case .network(let error), .persist(let error): return error
+            case .invalidData(let error): return error
+            case .unsupportedVersion: return nil
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .network(let error): return "CheckError.network(\(error))"
+            case .unsupportedVersion: return "CheckError.unsupportedVersion"
+            case .invalidData(let error): return "CheckError.invalidData(\(error))"
+            case .persist(let error): return "CheckError.persist(\(error))"
+            }
+        }
+
+        static func == (lhs: CheckError, rhs: CheckError) -> Bool {
+            lhs.description == rhs.description
+        }
     }
 
     enum Platform: String {

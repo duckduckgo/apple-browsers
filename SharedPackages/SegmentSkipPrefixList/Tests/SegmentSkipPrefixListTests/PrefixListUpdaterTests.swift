@@ -186,4 +186,16 @@ final class PrefixListUpdaterTests {
         #expect(store.current?.revision == 3)
         #expect(hashPrefixRequests().count == 1)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Check errors keep their cause and a stable domain and code", .timeLimit(.minutes(1)))
+    func checkErrorChain() {
+        let error = PrefixListUpdater.CheckError.invalidData(.checksumMismatch)
+        let nsError = error as NSError
+
+        #expect(nsError.domain == "com.duckduckgo.segmentSkip.prefixList.check")
+        #expect(nsError.code == 3)
+        #expect(error.errorsChain.count == 2)
+        #expect(error.underlyingError as? PrefixListError == .checksumMismatch)
+    }
 }

@@ -17,14 +17,33 @@
 //
 
 import CryptoKit
+import DDGError
 import Foundation
 
-public enum PrefixListError: Error, Equatable {
+public enum PrefixListError: DDGError {
     /// The file breaks a rule of the format; the string says which, for logs.
     case invalid(String)
     /// A newer format version than this client reads. Keep the current list and wait for the next scheduled check.
     case unsupportedVersion(UInt8)
     case checksumMismatch
+
+    public static let errorDomain = "com.duckduckgo.segmentSkip.prefixList.format"
+
+    public var errorCode: Int {
+        switch self {
+        case .invalid: return 1
+        case .unsupportedVersion: return 2
+        case .checksumMismatch: return 3
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .invalid(let rule): return "PrefixListError.invalid(\(rule))"
+        case .unsupportedVersion(let version): return "PrefixListError.unsupportedVersion(\(version))"
+        case .checksumMismatch: return "PrefixListError.checksumMismatch"
+        }
+    }
 
     /// The `reason` parameter of the validation error pixel.
     var pixelReason: String {

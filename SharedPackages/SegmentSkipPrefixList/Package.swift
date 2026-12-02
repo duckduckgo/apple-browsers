@@ -30,6 +30,7 @@ let package = Package(
         .library(name: "SegmentSkipPrefixList", targets: ["SegmentSkipPrefixList"]),
     ],
     dependencies: [
+        .package(path: "../DDGError"),
         .package(path: "../Networking"),
         .package(path: "../Persistence")
     ],
@@ -37,6 +38,7 @@ let package = Package(
         .target(
             name: "SegmentSkipPrefixList",
             dependencies: [
+                .product(name: "DDGError", package: "DDGError"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Persistence", package: "Persistence")
             ]),

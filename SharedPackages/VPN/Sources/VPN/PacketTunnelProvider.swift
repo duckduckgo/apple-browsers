@@ -396,6 +396,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
+    private var accessRevocationHandler: AccessRevocationHandler!
+    @MainActor private let onDemandController = OnDemandController()
 
     @MainActor
     func resetRegistrationKey() {
@@ -617,6 +619,22 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                     reassert: false,
                     regenerateKey: true,
                     attemptSource: .rekey)
+            }
+        )
+
+        self.accessRevocationHandler = AccessRevocationHandler(
+            defaults: defaults,
+            startupGuard: startupGuard,
+            notificationsPresenter: notificationsPresenter,
+            onDemandController: onDemandController,
+            hasStartedSuccessfully: { [weak self] in
+                self?.hasStartedSuccessfully ?? false
+            },
+            stopMonitors: { [weak self] in
+                await self?.stopMonitors()
+            },
+            enterReasserting: { [weak self] in
+                self?.reasserting = true
             }
         )
 
@@ -1561,34 +1579,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     ///
     @MainActor
     public func disableOnDemandIfSupportedByOS() async throws {
-        enum DisableOnDemandError: LocalizedError {
-            case notSupportedByOS
-
-            func localizedDescription(in locale: Locale = .current) -> String {
-                switch self {
-                case .notSupportedByOS:
-                    return "Disabling on-demand is not supported by the OS"
-                }
-            }
-        }
-
-#if os(iOS)
-        // Loading preferences from the extension on iOS 16 can raise an Objective-C exception.
-        guard #available(iOS 17.0, *) else {
-            throw DisableOnDemandError.notSupportedByOS
-        }
-#endif
-
-        Logger.networkProtection.log("🔴 Disabling Connect On Demand and shutting down the tunnel")
-        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
-
-        guard let manager = managers.first else {
-            throw DisableOnDemandError.notSupportedByOS
-        }
-
-        manager.isOnDemandEnabled = false
-        try await manager.saveToPreferences()
-        try await manager.loadFromPreferences()
+        try await onDemandController.disableOnDemandIfSupportedByOS()
     }
 
     // MARK: - Adapter start completion handling
@@ -1689,36 +1680,11 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         try await updateTunnelConfiguration(updateMethod: .useConfiguration(tunnelConfiguration), reassert: true, attemptSource: .failureRecovery)
     }
 
-    enum AuthNotification {
-        case subscriptionExpired
-        /// The tunnel couldn't start because no auth token is stored.
-        case signedOut
-
-        /// Presents the notification for this case.
-        /// - Parameter presenter: The presenter that shows the notification.
-        func present(with presenter: VPNNotificationsPresenting) {
-            switch self {
-            case .subscriptionExpired:
-                presenter.showEntitlementNotification()
-            case .signedOut:
-                presenter.showSignedOutNotification()
-            }
-        }
-    }
+    typealias AuthNotification = AccessRevocationHandler.AuthNotification
 
     @MainActor
     func handleAccessRevoked(dueTo error: Error, notification: AuthNotification) async -> Bool {
-
-        if notification == .subscriptionExpired {
-            defaults.enableEntitlementMessaging() // Show an alert and notification in the main app
-        }
-
-        notification.present(with: notificationsPresenter)
-
-        // We add a delay here so the notification has a chance to show up
-        try? await Task.sleep(interval: .seconds(5))
-
-        return await shutdown(dueTo: error)
+        await accessRevocationHandler.handleAccessRevoked(dueTo: error, notification: notification)
     }
 
     /// Tries to shut down the tunnel disabling on-demand.
@@ -1733,32 +1699,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     ///
     @MainActor
     private func shutdown(dueTo error: Error) async -> Bool {
-        Logger.networkProtection.log("Shutting down due to: \(error.localizedDescription, privacy: .public)")
-
-        do {
-            try await disableOnDemandIfSupportedByOS()
-
-            return true
-        } catch {
-            Logger.networkProtection.debug("Shutdown cancelled, probably because the OS does not support disabling on-demand: \(error.localizedDescription, privacy: .public)")
-
-            // If we can't cleanly shut the tunneldown, we'll do our best to
-            // shut it down even if the process keeps running.
-
-            // Subscription recovery must not undo this guard if the extension process restarts.
-            startupGuard.blockStartup()
-
-            if hasStartedSuccessfully {
-                // We don't want to be firing monitoring pixels for failures from this point onward...
-                await stopMonitors()
-
-                // We show some visual indication that something's off, so the user can chose to
-                // manually stop the VPN.
-                reasserting = true
-            }
-
-            return false
-        }
+        await accessRevocationHandler.shutdown(dueTo: error)
     }
 
     @MainActor

@@ -352,6 +352,39 @@ final class PacketTunnelMessageHandlerTests: XCTestCase {
 
     // MARK: - Tunnel Lifecycle Dependent Handlers
 
+    func testSimulatedExpirationCancelsWithOriginalErrorAfterSuccessfulShutdown() {
+        let expectation = expectation(description: "completion called")
+        let request = ExtensionRequest.command(.simulateSubscriptionExpirationInTunnel)
+
+        handler.handleAppMessage(ExtensionMessage.request(request).rawValue) { data in
+            XCTAssertNil(data)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 1)
+        XCTAssertTrue(tunnelLifecycle.handleAccessRevokedCalled)
+        XCTAssertEqual(tunnelLifecycle.handleAccessRevokedNotification, .subscriptionExpired)
+        XCTAssertEqual(tunnelLifecycle.cancelTunnelCallCount, 1)
+        XCTAssertEqual(tunnelLifecycle.cancelTunnelError as? NSError, tunnelLifecycle.handleAccessRevokedError as? NSError)
+        XCTAssertEqual((tunnelLifecycle.cancelTunnelError as? PacketTunnelProvider.TunnelError)?.code, .simulateSubscriptionExpiration)
+    }
+
+    func testSimulatedExpirationDoesNotCancelWhenShutdownFails() {
+        tunnelLifecycle.handleAccessRevokedResult = false
+        let expectation = expectation(description: "completion called")
+        let request = ExtensionRequest.command(.simulateSubscriptionExpirationInTunnel)
+
+        handler.handleAppMessage(ExtensionMessage.request(request).rawValue) { data in
+            XCTAssertNil(data)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 1)
+        XCTAssertTrue(tunnelLifecycle.handleAccessRevokedCalled)
+        XCTAssertEqual(tunnelLifecycle.handleAccessRevokedNotification, .subscriptionExpired)
+        XCTAssertEqual(tunnelLifecycle.cancelTunnelCallCount, 0)
+    }
+
     func testResetAllStateCallsResetRegistrationKeyAndCancelTunnel() {
         let expectation = expectation(description: "completion called")
         let messageData = ExtensionMessage.resetAllState.rawValue

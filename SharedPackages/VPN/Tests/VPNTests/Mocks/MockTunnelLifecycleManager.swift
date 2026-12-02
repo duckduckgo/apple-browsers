@@ -23,6 +23,7 @@ import Foundation
 final class MockTunnelLifecycleManager: TunnelLifecycleManaging {
 
     private(set) var cancelTunnelCalled = false
+    private(set) var cancelTunnelCallCount = 0
     private(set) var cancelTunnelError: Error?
 
     private(set) var updateTunnelConfigurationCalled = false
@@ -39,9 +40,11 @@ final class MockTunnelLifecycleManager: TunnelLifecycleManaging {
     private(set) var handleAccessRevokedCalled = false
     private(set) var handleAccessRevokedError: Error?
     private(set) var handleAccessRevokedNotification: PacketTunnelProvider.AuthNotification?
+    var handleAccessRevokedResult = true
 
     func cancelTunnel(with error: Error) async {
         cancelTunnelCalled = true
+        cancelTunnelCallCount += 1
         cancelTunnelError = error
     }
 
@@ -68,6 +71,6 @@ final class MockTunnelLifecycleManager: TunnelLifecycleManaging {
         handleAccessRevokedCalled = true
         handleAccessRevokedError = error
         handleAccessRevokedNotification = notification
-        return true
+        return handleAccessRevokedResult
     }
 }

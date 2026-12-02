@@ -6966,7 +6966,6 @@ extension MainViewController: OmniBarDelegate {
             refreshOpenBrowsingMenu = { [weak self, weak browsingMenu, weak tab] in
                 guard let self, let browsingMenu, let tab else { return }
                 browsingMenu.update(menuEntries: tab.buildBrowsingMenu(with: menuBookmarksViewModel,
-                                                                       mobileCustomization: mobileCustomization,
                                                                        clearTabsAndData: onFirePressed))
             }
         }
@@ -7036,7 +7035,6 @@ extension MainViewController: OmniBarDelegate {
                 guard let self, let controller, let tab,
                       let model = tab.buildSheetBrowsingMenu(context: context,
                                                              with: menuBookmarksViewModel,
-                                                             mobileCustomization: mobileCustomization,
                                                              browsingMenuSheetCapability: browsingMenuSheetCapability,
                                                              clearTabsAndData: onFirePressed) else { return }
                 controller.rootView = makeView(model)

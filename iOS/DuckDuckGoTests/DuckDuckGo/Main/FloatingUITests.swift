@@ -3698,7 +3698,34 @@ final class SwipeTabsFullScreenSnapshotTests: XCTestCase {
         XCTAssertTrue(previewsSource.updatedFullScreenSnapshotTabUIDs.isEmpty)
     }
 
-    private func makeSUT(parent: UIViewController) -> SwipeTabsCoordinator {
+    func testWhenAppIsNotActiveThenSnapshotIsNotStored() {
+        let sut = makeSUT(parent: makeParentInWindow(), applicationState: .inactive)
+        let tab = tabsModel.tabs[0]
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertTrue(previewsSource.updatedFullScreenSnapshotTabUIDs.isEmpty)
+    }
+
+    func testWhenViewIsInWindowAndAppIsActiveThenSnapshotIsStoredForTab() {
+        let sut = makeSUT(parent: makeParentInWindow(), applicationState: .active)
+        let tab = tabsModel.tabs[0]
+
+        sut.updateFullScreenSnapshot(forTab: tab)
+
+        XCTAssertEqual(previewsSource.updatedFullScreenSnapshotTabUIDs, [tab.uid])
+    }
+
+    private func makeParentInWindow() -> UIViewController {
+        let parent = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = parent
+        window.isHidden = false
+        self.window = window
+        return parent
+    }
+
+    private func makeSUT(parent: UIViewController, applicationState: UIApplication.State = .active) -> SwipeTabsCoordinator {
         let coordinator = MainViewCoordinator(parentController: parent)
         mainViewCoordinator = coordinator
         let collection = MainViewFactory.NavigationBarCollectionView(
@@ -3725,6 +3752,7 @@ final class SwipeTabsFullScreenSnapshotTests: XCTestCase {
             placeholderStateProvider: { _ in .newChat },
             isPaidAIChatEnabledProvider: { false },
             allowsSubscriptionUpsellProvider: { false },
+            applicationStateProvider: { applicationState },
             pixelFiring: nil,
             selectTab: { _ in },
             newTab: {},

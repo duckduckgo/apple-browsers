@@ -99,27 +99,17 @@ private enum BrowserToolBookmarkStore {
     }
 
     private static func existingBookmark(for url: URL, in context: NSManagedObjectContext) throws -> BookmarkEntity? {
-        let variants = url.bookmarkButtonUrlVariants().map(\.absoluteString)
         let request = BookmarkEntity.fetchRequest()
-        let matchingVariants = NSCompoundPredicate(orPredicateWithSubpredicates: variants.map {
-            NSPredicate(format: "%K ==[c] %@", #keyPath(BookmarkEntity.url), $0)
-        })
+        let matchingURL = NSPredicate(format: "%K == %@", #keyPath(BookmarkEntity.url), url.absoluteString)
         let activeBookmarks = NSPredicate(
             format: "%K == NO AND %K == NO AND (%K == NO OR %K == nil)",
             #keyPath(BookmarkEntity.isFolder), #keyPath(BookmarkEntity.isPendingDeletion),
             #keyPath(BookmarkEntity.isStub), #keyPath(BookmarkEntity.isStub)
         )
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [matchingVariants, activeBookmarks])
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [matchingURL, activeBookmarks])
         request.sortDescriptors = [NSSortDescriptor(key: #keyPath(BookmarkEntity.uuid), ascending: true)]
         request.includesPendingChanges = false
-        let matches = try context.fetch(request)
-
-        for variant in variants {
-            let normalized = variant.lowercased()
-            if let match = matches.first(where: { $0.url?.lowercased() == normalized }) {
-                return match
-            }
-        }
-        return nil
+        request.fetchLimit = 1
+        return try context.fetch(request).first
     }
 }

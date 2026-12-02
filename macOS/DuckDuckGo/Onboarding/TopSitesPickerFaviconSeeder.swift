@@ -21,7 +21,7 @@ import ContentScopeScripts
 import Foundation
 
 protocol TopSitesPickerFaviconSeederProtocol {
-    /// Stores the icon the picker showed as the favicon of each site that has none yet,
+    /// Stores the icon the picker showed as the favicon of each site the New Tab Page has no icon for,
     /// so a new favorite shows its logo before the user visits the site.
     @MainActor
     func seedFavicons(for sites: [OnboardingUserScript.FavoriteSite]) async
@@ -29,28 +29,44 @@ protocol TopSitesPickerFaviconSeederProtocol {
 
 /// Reads the icons content-scope-scripts bundles with the onboarding page, named `<site id>.png`.
 final class TopSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol {
-    private let faviconStore: Bookmarks.FaviconStoring
+    private let faviconManager: FaviconManagement & Bookmarks.FaviconStoring
     private let iconsDirectory: URL?
 
     init(
-        faviconStore: Bookmarks.FaviconStoring,
+        faviconManager: FaviconManagement & Bookmarks.FaviconStoring,
         iconsDirectory: URL? = ContentScopeScripts.Bundle.url(forResource: "top-sites", withExtension: nil, subdirectory: "pages/onboarding/assets/img/v4")
     ) {
-        self.faviconStore = faviconStore
+        self.faviconManager = faviconManager
         self.iconsDirectory = iconsDirectory
     }
 
     @MainActor
     func seedFavicons(for sites: [OnboardingUserScript.FavoriteSite]) async {
         for site in sites {
-            guard let host = site.url.host,
-                  !faviconStore.hasFavicon(for: host),
+            guard await !hasNewTabPageIcon(for: site.url),
                   let iconFileURL = bundledIconFileURL(for: site.id),
                   let iconData = try? Data(contentsOf: iconFileURL) else {
                 continue
             }
-            try? await faviconStore.storeFavicon(iconData, with: pageIconURL(for: site.id), for: homePageURL(for: site.url))
+            try? await faviconManager.storeFavicon(iconData, with: pageIconURL(for: site.id), for: documentURL(for: site.url))
         }
+    }
+
+    /// The same lookup the New Tab Page does for the favorite. A site can have a favicon reference
+    /// whose image is gone, and then the tile shows no icon.
+    @MainActor
+    private func hasNewTabPageIcon(for url: URL) async -> Bool {
+        await faviconManager.resolvedCachedFavicon(for: url, sizeCategory: .medium, fallBackToSmaller: true)?.image != nil
+    }
+
+    /// A site the cache knows nothing about gets the icon for its home page. A site with a broken reference gets it
+    /// for the favorite's own URL, which the New Tab Page looks up before the site's reference.
+    @MainActor
+    private func documentURL(for url: URL) -> URL {
+        guard faviconManager.getCachedFaviconURL(for: url, sizeCategory: .medium, fallBackToSmaller: true) == nil else {
+            return url
+        }
+        return homePageURL(for: url)
     }
 
     /// A visit loads the home page as `https://host/`, so storing the icon for that URL lets the fetched favicon replace it.

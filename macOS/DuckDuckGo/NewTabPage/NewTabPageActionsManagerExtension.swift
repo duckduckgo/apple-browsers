@@ -72,10 +72,14 @@ extension NewTabPageActionsManager {
     ) {
         let availabilityProvider = NewTabPageSectionsAvailabilityProvider(featureFlagger: featureFlagger)
         let favoritesPublisher = bookmarkManager.listPublisher.map({ $0?.favoriteBookmarks ?? [] }).eraseToAnyPublisher()
+        // Stored favicons arrive in bursts (one per site), so the page reloads its favicons once per burst.
+        let faviconsDidLoadPublisher = faviconManager.faviconsLoadedPublisher.filter({ $0 }).asVoid()
+            .merge(with: faviconManager.faviconsStoredPublisher.debounce(for: .milliseconds(100), scheduler: DispatchQueue.main))
+            .eraseToAnyPublisher()
         let favoritesModel = NewTabPageFavoritesModel(
             actionsHandler: DefaultFavoritesActionsHandler(bookmarkManager: bookmarkManager),
             favoritesPublisher: favoritesPublisher,
-            faviconsDidLoadPublisher: faviconManager.faviconsLoadedPublisher.filter({ $0 }).asVoid().eraseToAnyPublisher(),
+            faviconsDidLoadPublisher: faviconsDidLoadPublisher,
             getLegacyIsViewExpandedSetting: UserDefaultsWrapper<Bool>(key: .homePageShowAllFavorites, defaultValue: true).wrappedValue
         )
 

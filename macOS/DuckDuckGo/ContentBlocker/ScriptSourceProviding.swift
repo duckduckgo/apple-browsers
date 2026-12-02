@@ -93,7 +93,7 @@ protocol ScriptSourceProviding {
         dockCustomization: Application.appDelegate.dockCustomization,
         reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: Application.appDelegate.keyValueStore),
         installDateProvider: { AppDelegate.firstLaunchDate },
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: Application.appDelegate.faviconManager)
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconManager: Application.appDelegate.faviconManager)
     )
 }
 

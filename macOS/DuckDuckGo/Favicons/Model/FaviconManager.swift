@@ -38,6 +38,10 @@ protocol FaviconManagement: AnyObject {
 
     var faviconsLoadedPublisher: Published<Bool>.Publisher { get }
 
+    /// Fires after a favicon is stored from outside a page visit (Sync, the onboarding top sites picker),
+    /// so views that already asked for it can ask again.
+    var faviconsStoredPublisher: AnyPublisher<Void, Never> { get }
+
     @MainActor
     func handleFaviconLinks(_ faviconLinks: [FaviconUserScript.FaviconLink], documentUrl: URL, webView: WKWebView?) async -> Favicon?
 
@@ -162,6 +166,9 @@ final class FaviconManager: FaviconManagement {
 
     @Published private var faviconsLoaded = false
     var faviconsLoadedPublisher: Published<Bool>.Publisher { $faviconsLoaded }
+
+    private let faviconsStoredSubject = PassthroughSubject<Void, Never>()
+    var faviconsStoredPublisher: AnyPublisher<Void, Never> { faviconsStoredSubject.eraseToAnyPublisher() }
 
     var isCacheLoaded: Bool {
         imageCache.loaded && referenceCache.loaded
@@ -686,6 +693,7 @@ extension FaviconManager: Bookmarks.FaviconStoring {
                               dateCreated: Date())
 
         await cacheFavicons([favicon], faviconURLs: [faviconURL], for: documentURL)
+        faviconsStoredSubject.send()
     }
 }
 

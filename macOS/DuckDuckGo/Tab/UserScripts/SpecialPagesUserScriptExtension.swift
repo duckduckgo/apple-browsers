@@ -66,7 +66,7 @@ extension SpecialPagesUserScript {
             featureFlagger: NSApp.delegateTyped.featureFlagger,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: NSApp.delegateTyped.keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
-            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: NSApp.delegateTyped.faviconManager)
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconManager: NSApp.delegateTyped.faviconManager)
         )
     }
 }

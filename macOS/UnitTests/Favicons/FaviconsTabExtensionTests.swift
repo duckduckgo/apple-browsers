@@ -357,6 +357,7 @@ private final class MockFaviconManagement: FaviconManagement {
     var isCacheLoaded: Bool = true
     @Published var faviconsLoaded = true
     var faviconsLoadedPublisher: Published<Bool>.Publisher { $faviconsLoaded }
+    var faviconsStoredPublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
     var handleFaviconLinksCalls: [(links: [FaviconUserScript.FaviconLink], documentUrl: URL)] = []
     var faviconToReturn: Favicon?
 

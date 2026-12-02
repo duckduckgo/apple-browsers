@@ -1257,7 +1257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
                 installDateProvider: { AppDelegate.firstLaunchDate },
-                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconManager: faviconManager)
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1295,7 +1295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
-            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconManager: faviconManager)
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,

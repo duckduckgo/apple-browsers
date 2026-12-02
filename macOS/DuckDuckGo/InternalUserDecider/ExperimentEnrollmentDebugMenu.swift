@@ -42,6 +42,7 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
     ]
 
     private let experiments: [any PrivacySubfeature]
+    private let knownCohorts: [SubfeatureID: [CohortID]]
     private let cohortsManager: ExperimentCohortsDebugging
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let dateFormatter: DateFormatter = {
@@ -54,14 +55,20 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
     init(
         cohortsManager: ExperimentCohortsDebugging,
         privacyConfigurationManager: PrivacyConfigurationManaging,
-        experiments: [any PrivacySubfeature] = FeatureFlag.allCases.compactMap { flag in
-            guard flag.cohortType != nil, case .remoteReleasable(let subfeature) = flag.source else { return nil }
-            return subfeature
-        }
+        experimentFlags: [FeatureFlag] = FeatureFlag.allCases.filter { $0.cohortType != nil }
     ) {
         self.cohortsManager = cohortsManager
         self.privacyConfigurationManager = privacyConfigurationManager
+        var experiments: [any PrivacySubfeature] = []
+        var knownCohorts: [SubfeatureID: [CohortID]] = [:]
+        for flag in experimentFlags {
+            guard case .remoteReleasable(let subfeature) = flag.source else { continue }
+            let cohorts: [any FeatureFlagCohortDescribing] = flag.cohortType?.cohorts ?? []
+            experiments.append(subfeature)
+            knownCohorts[subfeature.rawValue] = cohorts.map { $0.rawValue }
+        }
         self.experiments = experiments
+        self.knownCohorts = knownCohorts
         super.init(title: "")
         delegate = self
         // Built when opened, not at launch: reading an experiment's state can store its rollout decision.
@@ -97,12 +104,14 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
         }
     }
 
-    /// Matches what `allActiveExperiments` accepts, so an enrollment made from the menu gets metric pixels.
+    /// Matches what `allActiveExperiments` accepts, so an enrollment made from the menu gets metric pixels,
+    /// limited to cohorts this build declares, so the app can act on the chosen cohort.
     private func offeredCohorts(for experiment: any PrivacySubfeature) -> [CohortID] {
         let config = privacyConfigurationManager.privacyConfig
         let state = config.stateFor(subfeatureID: experiment.rawValue, parentFeatureID: experiment.parent.rawValue)
         guard state == .enabled || state == .disabled(.targetDoesNotMatch) else { return [] }
-        return config.cohorts(for: experiment)?.map(\.name) ?? []
+        let declared = knownCohorts[experiment.rawValue] ?? []
+        return (config.cohorts(for: experiment)?.map(\.name) ?? []).filter(declared.contains)
     }
 
     private func enrolledTitle(for experiment: any PrivacySubfeature, enrollment: ExperimentData, offeredCohorts: [CohortID]) -> String {

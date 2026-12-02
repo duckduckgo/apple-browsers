@@ -113,6 +113,7 @@ public final class AssistedOptOutQueue {
         }
         let session = AssistedOptOutSession(id: id,
                                             broker: .init(name: candidate.data.dataBroker.name, url: candidate.data.dataBroker.url),
+                                            record: AssistedOptOut.Record(candidate.job.extractedProfile),
                                             steps: AssistedOptOutSteps(actions: actions),
                                             instrumentation: instrumentation, now: now)
         session.onBeginRequested = { [weak self] in self?.begin($0, candidate: candidate) }

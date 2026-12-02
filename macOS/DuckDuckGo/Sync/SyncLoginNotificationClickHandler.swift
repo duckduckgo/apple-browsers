@@ -61,6 +61,10 @@ final class SyncLoginNotificationClickHandler {
 
         sheetObserver = nil
         guard let window, window.attachedSheet != nil else {
+            if let window {
+                if window.isMiniaturized { window.deminiaturize(nil) }
+                window.makeKeyAndOrderFront(nil)
+            }
             present()
             return
         }

@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import UIKit
 import AIChat
 
@@ -102,6 +103,33 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
                 self.segueToSettingsAIChat()
             }
         }
+    }
+
+    func viewModelDidDeleteAllChatsOverDuckAI() {
+        duckAIInputFocus.forget()
+        dismiss(animated: true) { [weak self] in
+            guard let self, let tab = self.currentTab, tab.isAITab else { return }
+            self.loadUrl(self.aiChatSettings.aiChatURL)
+            self.presentAllChatsDeletedToastAfterLoad(in: tab)
+        }
+    }
+
+    /// A toast shown during the reload would leave with the old page, so it waits for the new one.
+    private func presentAllChatsDeletedToastAfterLoad(in tab: TabViewController) {
+        var cancellable: AnyCancellable?
+        cancellable = tab.webView.publisher(for: \.isLoading)
+            .drop(while: { !$0 })
+            .first(where: { !$0 })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                cancellable = nil
+                guard let self else { return }
+                ActionMessageView.present(
+                    message: UserText.aiChatHistoryAllChatsDeletedMessage,
+                    presentationLocation: .withBottomBar(andAddressBarBottom: self.appSettings.currentAddressBarPosition.isBottom)
+                )
+            }
+        _ = cancellable
     }
 
     func viewModelDidRequestDataClearingSettings() {

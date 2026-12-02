@@ -76,6 +76,7 @@ final class AIChatHistoryViewModel: ObservableObject {
     private let isFireMode: Bool
     /// Read when New Chat is tapped in the empty state, so it reflects the tab under the sheet at that moment.
     private let isOnBlankDuckAIChat: () -> Bool
+    private let isOnDuckAITab: () -> Bool
     private var cancellables: Set<AnyCancellable> = []
 
     /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
@@ -95,6 +96,7 @@ final class AIChatHistoryViewModel: ObservableObject {
         source: AIChatHistorySource = .browserMenu,
         isFireMode: Bool = false,
         isOnBlankDuckAIChat: @escaping () -> Bool = { false },
+        isOnDuckAITab: @escaping () -> Bool = { false },
         mutationQueue: DispatchQueue = DispatchQueue(label: "chat-history.mutation", qos: .userInitiated),
         instrumentation: AIChatHistoryInstrumentation = DefaultAIChatHistoryInstrumentation()
     ) {
@@ -107,6 +109,7 @@ final class AIChatHistoryViewModel: ObservableObject {
         self.source = source
         self.isFireMode = isFireMode
         self.isOnBlankDuckAIChat = isOnBlankDuckAIChat
+        self.isOnDuckAITab = isOnDuckAITab
         self.mutationQueue = mutationQueue
         self.instrumentation = instrumentation
 
@@ -291,6 +294,9 @@ final class AIChatHistoryViewModel: ObservableObject {
         instrumentation.fireAllConfirmed()
         let result = await fireExecutor.burnAllChats(isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+        }
         guard !isFireMode else { return }
         // Flush the clear to sync now so the FE doesn't re-pull the chats.
         fireExecutor.scheduleSync()
@@ -455,6 +461,10 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
 
     /// Dismiss the sheet and open Duck.ai settings.
     func viewModelDidRequestDuckAISettings()
+
+    /// Every chat was deleted while the sheet was open over Duck.ai. Dismiss the sheet,
+    /// restart Duck.ai on a blank chat in the same tab and confirm the deletion.
+    func viewModelDidDeleteAllChatsOverDuckAI()
 
     /// Dismiss the sheet and open `chatId` in Duck.ai.
     func viewModelDidRequestOpenChat(chatId: String)

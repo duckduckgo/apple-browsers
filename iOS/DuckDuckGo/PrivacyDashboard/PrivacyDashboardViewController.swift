@@ -323,6 +323,7 @@ extension PrivacyDashboardViewController {
         let autoplayBlockingMode: String?
         let isAfterSuppressedXSafariRedirect: Bool
         let isAfterTabTermination: Bool
+        let isBlankFrameOptimized: Bool
         let loadedWebExtensions: String?
         let adBlockingExtensionScriptletsVersion: String?
         let cpmExtensionLoaded: Bool
@@ -416,6 +417,7 @@ extension PrivacyDashboardViewController {
                                 autoplayBlockingMode: breakageAdditionalInfo.autoplayBlockingMode,
                                 isAfterSuppressedXSafariRedirect: breakageAdditionalInfo.isAfterSuppressedXSafariRedirect,
                                 isAfterTabTermination: breakageAdditionalInfo.isAfterTabTermination,
+                                isBlankFrameOptimized: breakageAdditionalInfo.isBlankFrameOptimized,
                                 breakageData: breakageData,
                                 loadedWebExtensions: breakageAdditionalInfo.loadedWebExtensions,
                                 adBlockingExtensionScriptletsVersion: breakageAdditionalInfo.adBlockingExtensionScriptletsVersion,

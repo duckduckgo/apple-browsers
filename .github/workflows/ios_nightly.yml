@@ -15,17 +15,12 @@ on:
         - production
         - internal
         - both
-      simulate_failure:
-        description: "Simulate both user modes failing on the PR branch and report to Asana."
-        type: boolean
-        default: false
   schedule:
     - cron: '0 2 * * *' # Run at 2 AM UTC
 
 jobs:
   setup-user-modes:
     name: Resolve user modes
-    if: ${{ !inputs.simulate_failure }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -197,40 +192,10 @@ jobs:
         check_retries: true
         job_summary: 'false'
 
-  simulate-failure:
-    name: Simulate ${{ matrix.user-mode }} failure
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == 'sam/create-single-nightly-failure-task' && inputs.simulate_failure }}
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ${{ github.workspace }}
-    strategy:
-      fail-fast: false
-      matrix:
-        user-mode: [production, internal]
-    continue-on-error: ${{ matrix.user-mode == 'internal' }}
-    steps:
-    - name: Prepare failure marker
-      run: |
-        mkdir -p failure-marker
-        echo "atb:${{ matrix.user-mode }}" > failure-marker/marker.txt
-    - name: Upload failure marker
-      uses: actions/upload-artifact@v6
-      with:
-        name: failure-marker-atb-${{ matrix.user-mode }}
-        path: failure-marker/
-        if-no-files-found: error
-        retention-days: 1
-    - name: Fail the simulated test
-      run: exit 1
-
   notify-failure:
     name: Notify on failure
-    if: >-
-      ${{ always() &&
-          ((!inputs.simulate_failure && github.ref_name == 'main') ||
-           needs.simulate-failure.result == 'failure') }}
-    needs: [atb-ui-tests, simulate-failure]
+    if: ${{ always() && github.ref_name == 'main' }}
+    needs: [atb-ui-tests]
     runs-on: ubuntu-latest
 
     steps:

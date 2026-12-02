@@ -22,10 +22,6 @@ on:
         type: string
         default: ""
         required: false
-      simulate_failure:
-        description: "Simulate both user modes failing on the PR branch and report to Asana."
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       branch:
@@ -171,7 +167,6 @@ jobs:
 
   setup-matrix:
     name: Resolve test matrix
-    if: ${{ !inputs.simulate_failure }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -399,39 +394,10 @@ jobs:
         path: failure-marker/
         retention-days: 1
 
-  simulate-failure:
-    name: Simulate ${{ matrix.user-mode }} failure
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == 'sam/create-single-nightly-failure-task' && inputs.simulate_failure }}
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ${{ github.workspace }}
-    strategy:
-      fail-fast: false
-      matrix:
-        user-mode: [production, internal]
-    steps:
-    - name: Prepare failure marker
-      run: |
-        mkdir -p failure-marker
-        echo "e2e:${{ matrix.user-mode }}:release:iphone" > failure-marker/marker.txt
-    - name: Upload failure marker
-      uses: actions/upload-artifact@v6
-      with:
-        name: failure-marker-e2e-${{ matrix.user-mode }}-release-iphone
-        path: failure-marker/
-        if-no-files-found: error
-        retention-days: 1
-    - name: Fail the simulated test
-      run: exit 1
-
   notify-failure:
     name: Notify on failure
-    if: >-
-      ${{ always() && contains(join(needs.*.result, ','), 'failure') &&
-          ((!inputs.simulate_failure && github.ref_name == 'main' && !inputs.branch) ||
-           needs.simulate-failure.result == 'failure') }}
-    needs: [build-end-to-end-tests, setup-matrix, end-to-end-tests, simulate-failure]
+    if: ${{ always() && contains(join(needs.*.result, ','), 'failure') && github.ref_name == 'main' && !inputs.branch }}
+    needs: [build-end-to-end-tests, setup-matrix, end-to-end-tests]
     runs-on: ubuntu-latest
 
     steps:

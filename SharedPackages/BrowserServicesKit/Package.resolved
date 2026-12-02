@@ -1,5 +1,5 @@
 {
-  "originHash" : "6c1e1093b70ad8ed0fff121b23e0fe496edf497e747d8f4053605f38fa9fd5f0",
+  "originHash" : "7ee7037978b14e6cea7482ad2ccb9e69eb42fe4f26da77b0a818b3809b839105",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/TrackerRadarKit.git",
       "state" : {
-        "revision" : "6ae7e79e77a4deb03fb5f21a73d701cae4132281",
-        "version" : "4.0.0"
+        "revision" : "5f10f47bafb944a9e81f0ea67d6e7981267de827",
+        "version" : "4.1.0"
       }
     }
   ],

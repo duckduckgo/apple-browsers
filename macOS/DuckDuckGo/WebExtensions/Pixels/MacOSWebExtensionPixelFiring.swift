@@ -105,6 +105,7 @@ enum WebExtensionPixel: PixelKit.Event {
 
     case defaultPasswordManagerSet(extension: WebExtensionPixelExtension)
     case apiCompatibilityGaps(extension: ExtensionsCatalogSubfeature, version: String, missingAPICount: Int, unsupportedURLCount: Int)
+    case updateDisabled(extension: ExtensionsCatalogSubfeature, version: String)
 
     // MARK: - Extension Management
 
@@ -154,6 +155,8 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_update_success_macos"
         case .updateInstallFailed:
             return "web_extension_update_failure_macos"
+        case .updateDisabled:
+            return "web_extension_update_disabled_macos"
         case .installed:
             return "m_mac_web_extension_installed"
         case .installError:
@@ -351,6 +354,8 @@ enum WebExtensionPixel: PixelKit.Event {
             return ["count": Self.countBucket(installed), "enabled_count": Self.countBucket(enabled)]
         case .killSwitchDisabled(let count):
             return ["count": Self.countBucket(count)]
+        case .updateDisabled(let catalogEntry, let version):
+            return [Self.extensionParameterKey: catalogEntry.rawValue, "extension_version": version]
         case .apiCompatibilityGaps(_, let version, let missingAPICount, let unsupportedURLCount):
             return ["extension_version": version,
                     "missing_api_count": String(missingAPICount),
@@ -371,7 +376,7 @@ enum WebExtensionPixel: PixelKit.Event {
     var namePrefix: PixelKitNamePrefix {
         switch self {
         case .updateCheck, .updateDownloadFailed, .updateVerificationFailed, .updateVerified,
-             .updateApplied, .updateInstallFailed,
+             .updateApplied, .updateInstallFailed, .updateDisabled,
              .cpmMessagingBreakage, .cpmMessagingBreakagePersistent, .reloadError, .bitwardenDailyActive, .defaultPasswordManagerSet, .apiCompatibilityGaps,
              .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .retained14Days, .churned14Days, .installedCount,
              .getClicked, .detailsOpened, .publisherLinkClicked, .learnMoreClicked, .learnMoreRemoteDisableClicked, .toolbarClicked,
@@ -462,6 +467,8 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixel = .updateApplied(extension: pixelExtension)
         case .updateInstallFailed(let pixelExtension, let outcome):
             pixel = .updateInstallFailed(extension: pixelExtension, outcome: outcome)
+        case .updateDisabled(let catalogEntry, let version):
+            pixel = .updateDisabled(extension: catalogEntry, version: version)
         case .installed(let pixelExtension):
             pixel = .installed(extension: pixelExtension)
         case .installError(let pixelExtension, let error):
@@ -548,7 +555,7 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             frequency = .daily
         case .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .cpmMessagingBreakage, .cpmMessagingBreakagePersistent:
             frequency = .dailyAndCount
-        case .defaultPasswordManagerSet, .retained14Days, .churned14Days, .nativeMessagingBlocked:
+        case .defaultPasswordManagerSet, .retained14Days, .churned14Days, .nativeMessagingBlocked, .updateDisabled:
             frequency = .standard
         default:
             frequency = Self.frequency(of: event)

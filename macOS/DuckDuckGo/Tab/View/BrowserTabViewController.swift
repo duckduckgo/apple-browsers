@@ -1307,8 +1307,8 @@ final class BrowserTabViewController: NSViewController {
             removeAllTabContent()
             addAndLayoutChildBesideSidebar(bookmarksViewControllerCreatingIfNeeded())
 
-        case let .settings(pane):
-            showTabContentForSettings(pane: pane)
+        case let .settings(pane, syncSource):
+            showTabContentForSettings(pane: pane, syncSource: syncSource)
 
         case .onboarding, .releaseNotes:
             removeAllTabContent()
@@ -1419,13 +1419,14 @@ final class BrowserTabViewController: NSViewController {
         newTabPageLoadMetrics.onNTPAlreadyPresented()
     }
 
-    func showTabContentForSettings(pane: PreferencePaneIdentifier?) {
+    func showTabContentForSettings(pane: PreferencePaneIdentifier?, syncSource: SyncSettingsLaunch? = nil) {
         let preferencesViewController = preferencesViewControllerCreatingIfNeeded()
         if preferencesViewController.parent !== self {
             removeAllTabContent()
         }
+        preferencesViewController.model.syncSource = syncSource
         if let pane = pane, preferencesViewController.model.selectedPane != pane {
-            preferencesViewController.model.selectPane(pane)
+            preferencesViewController.model.selectPane(pane, syncSource: syncSource)
         }
         if preferencesViewController.parent !== self {
             addAndLayoutChildBesideSidebar(preferencesViewController)
@@ -1979,7 +1980,7 @@ extension BrowserTabViewController: BrowserTabSelectionDelegate {
         }
 
         if case .settings = selectedTab.content {
-            selectedTab.setContent(.settings(pane: identifier))
+            selectedTab.setContent(.settings(pane: identifier, syncSource: preferencesViewController?.model.syncSource))
         }
     }
 

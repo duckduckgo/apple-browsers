@@ -2176,9 +2176,6 @@
 /* Destructive button confirming deletion of a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.button" = "Löschen";
 
-/* Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title. */
-"duckai.recent.chat.remove.confirmation.message" = "„%@“ wird dauerhaft überall gelöscht.";
-
 /* Title of the confirmation alert shown before deleting a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.title" = "Diesen Chat löschen?";
 
@@ -3894,9 +3891,6 @@
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.heyThere" = "Hallo.";
-
-/* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "Wie kann ich dir heute helfen?";
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Los geht's!";

@@ -2176,9 +2176,6 @@
 /* Destructive button confirming deletion of a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.button" = "Изтриване";
 
-/* Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title. */
-"duckai.recent.chat.remove.confirmation.message" = "Чатът „%@“ ще бъде изтрит трайно от всички устройства.";
-
 /* Title of the confirmation alert shown before deleting a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.title" = "Да бъде ли изтрит този чат?";
 
@@ -3894,9 +3891,6 @@
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.heyThere" = "Здравейте.";
-
-/* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "Как мога да помогна днес?";
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Да го направим!";

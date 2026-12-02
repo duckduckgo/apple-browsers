@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import PrivacyConfig
 @testable import WebExtensions
 
 @available(macOS 15.4, iOS 18.4, *)
@@ -23,6 +24,7 @@ final class WebExtensionUpdatePixelFiringMock: WebExtensionPixelFiring {
     enum Event: Equatable {
         case applied(WebExtensionPixelExtension)
         case failed(WebExtensionPixelExtension, WebExtensionUpdateInstallFailure)
+        case disabled(ExtensionsCatalogSubfeature, version: String)
     }
 
     private(set) var events: [Event] = []
@@ -31,6 +33,7 @@ final class WebExtensionUpdatePixelFiringMock: WebExtensionPixelFiring {
         switch event {
         case .updateApplied(let value): events.append(.applied(value))
         case .updateInstallFailed(let value, let outcome): events.append(.failed(value, outcome))
+        case .updateDisabled(let catalogEntry, let version): events.append(.disabled(catalogEntry, version: version))
         default: break
         }
     }

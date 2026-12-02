@@ -48,6 +48,11 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.screenshotFailed(reason: .unavailable), .aiChatAddressBarScreenshotFailed(reason: .unavailable)),
         (.fileAttached, .aiChatAddressBarFileAttached),
         (.fileRemoved, .aiChatAddressBarFileRemoved),
+        (.pastedTextAttached, .aiChatAddressBarPastedTextAttached),
+        (.pastedTextRemoved, .aiChatAddressBarPastedTextRemoved),
+        (.pastedTextEdited, .aiChatAddressBarPastedTextEdited),
+        (.pastedTextDialogOpened, .aiChatAddressBarPastedTextDialogOpened),
+        (.submittedWithPastedText(count: 2), .aiChatAddressBarSubmitWithPastedText(pastedTextCount: 2)),
         (.fileValidationFailed(reason: "tooLarge"), .aiChatAddressBarFileValidationFailed(reason: "tooLarge")),
         (.tabAttachmentRemoved, .aiChatAddressBarAttachTabRemoved),
         (.tabPickerShown, .aiChatAddressBarAttachTabsPickerShown),
@@ -102,6 +107,11 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.screenshotFailed(reason: .failed), .screenshotFailed(reason: .failed)),
         (.fileAttached, .fileAttached),
         (.fileRemoved, .fileRemoved),
+        (.pastedTextAttached, .pastedTextAttached),
+        (.pastedTextRemoved, .pastedTextRemoved),
+        (.pastedTextEdited, .pastedTextEdited),
+        (.pastedTextDialogOpened, .pastedTextDialogOpened),
+        (.submittedWithPastedText(count: 2), .submitWithPastedText(pastedTextCount: 2)),
         (.fileValidationFailed(reason: "tooLarge"), .fileValidationFailed(reason: "tooLarge")),
         (.tabAttachmentRemoved, nil),
         (.tabPickerShown, nil),
@@ -161,6 +171,41 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         for (pixel, name, parameters) in promptBar {
             XCTAssertEqual(pixel.name, name)
             XCTAssertEqual(pixel.parameters, parameters, name)
+        }
+    }
+
+    func testPastedTextPixelNamesAndParameters() {
+        let addressBar: [(AIChatPixel, String, [String: String]?)] = [
+            (.aiChatAddressBarPastedTextAttached, "aichat_addressbar_pasted_text_attached", nil),
+            (.aiChatAddressBarPastedTextRemoved, "aichat_addressbar_pasted_text_removed", nil),
+            (.aiChatAddressBarPastedTextEdited, "aichat_addressbar_pasted_text_edited", nil),
+            (.aiChatAddressBarPastedTextDialogOpened, "aichat_addressbar_pasted_text_dialog_opened", nil),
+            (.aiChatAddressBarSubmitWithPastedText(pastedTextCount: 1), "aichat_addressbar_submit_with_pasted_text", ["pasted_text_count": "1"])
+        ]
+        for (pixel, name, parameters) in addressBar {
+            XCTAssertEqual(pixel.name, name)
+            XCTAssertEqual(pixel.parameters, parameters, name)
+        }
+
+        let promptBar: [(PromptBarPixel, String, [String: String]?)] = [
+            (.pastedTextAttached, "aichat_promptbar_pasted_text_attached", nil),
+            (.pastedTextRemoved, "aichat_promptbar_pasted_text_removed", nil),
+            (.pastedTextEdited, "aichat_promptbar_pasted_text_edited", nil),
+            (.pastedTextDialogOpened, "aichat_promptbar_pasted_text_dialog_opened", nil),
+            (.submitWithPastedText(pastedTextCount: 1), "aichat_promptbar_submit_with_pasted_text", ["pasted_text_count": "1"])
+        ]
+        for (pixel, name, parameters) in promptBar {
+            XCTAssertEqual(pixel.name, name)
+            XCTAssertEqual(pixel.parameters, parameters, name)
+        }
+    }
+
+    func testPastedTextCountIsBucketed() {
+        let buckets = [0: "1", 1: "1", 2: "2-3", 3: "2-3", 4: "4+", 9: "4+"]
+        for (count, bucket) in buckets {
+            XCTAssertEqual(AIChatPastedTextCountBucket(count: count).rawValue, bucket, "\(count)")
+            XCTAssertEqual(AIChatPixel.aiChatAddressBarSubmitWithPastedText(pastedTextCount: count).parameters, ["pasted_text_count": bucket])
+            XCTAssertEqual(PromptBarPixel.submitWithPastedText(pastedTextCount: count).parameters, ["pasted_text_count": bucket])
         }
     }
 

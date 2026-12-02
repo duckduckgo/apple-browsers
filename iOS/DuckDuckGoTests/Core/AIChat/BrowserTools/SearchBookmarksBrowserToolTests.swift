@@ -84,10 +84,11 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         ]]))
     }
 
-    func testSearchExcludesHTTPHostlessAddressesAndDuckAIChats() async throws {
+    func testSearchIncludesHTTPAndHTTPSAndSkipsIneligibleURLs() async throws {
         try saveBookmarks { context, root in
             let bookmarks = [
                 ("HTTP", "http://en.wikipedia.org/wiki/Kyoto"),
+                ("Non-web", "ftp://example.com/file"),
                 ("Hostless", "https:/wiki/Kyoto"),
                 ("Duck.ai", "https://duck.ai/?chatID=test"),
                 ("Duck.ai on DuckDuckGo", "https://duckduckgo.com/?ia=chat"),
@@ -102,6 +103,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         let result = await tool.execute(arguments: [:], context: context)
 
         XCTAssertEqual(result, .success(["results": [
+            ["title": "HTTP", "url": "http://en.wikipedia.org/wiki/Kyoto", "folder": []],
             ["title": "Kyoto", "url": "https://en.wikipedia.org/wiki/Kyoto", "folder": []]
         ]]))
     }

@@ -85,7 +85,7 @@ struct AIChatPastedTextEditorViewModelTests {
     @Test("The footer adds how far the whole prompt is over the limit", .timeLimit(.minutes(1)))
     func footerOverLimit() {
         let viewModel = makeViewModel(text: String(repeating: "a", count: 5_000), otherCharacters: 12_000)
-        #expect(viewModel.footerText == "\(grouped(5_000)) characters · \(grouped(1_000)) over the limit")
+        #expect(viewModel.footerText == "\(grouped(5_000)) characters — \(grouped(1_000)) over the limit")
     }
 
     @available(iOS 16, macOS 13, *)

@@ -235,11 +235,16 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestDataClearingSettings()
     }
 
-    func deleteChat(chatId: String) {
-        guard let fireExecutor else { return }
+    /// `onFinished` runs on the main actor once the burn ends, whether it succeeded or not.
+    func deleteChat(chatId: String, onFinished: (@MainActor () -> Void)? = nil) {
+        guard let fireExecutor else {
+            onFinished?()
+            return
+        }
         instrumentation.chatDeleted()
         Task { @MainActor in
             let result = await fireExecutor.burnChat(chatID: chatId, isFireMode: isFireMode)
+            onFinished?()
             guard case .success = result else { return }
             guard !isFireMode else { return }
             // Flush the deletion to sync now so the FE doesn't re-pull the chat.

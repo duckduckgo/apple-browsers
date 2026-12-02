@@ -26,8 +26,8 @@ import SwiftUIExtensions
 struct AIChatPastedTextEditorModal: ModalView {
 
     private enum Layout {
-        static let width: CGFloat = 480
-        static let textHeight: CGFloat = 240
+        static let width: CGFloat = 700
+        static let textHeight: CGFloat = 320
     }
 
     @ObservedObject private var themeManager: ThemeManager = NSApp.delegateTyped.themeManager

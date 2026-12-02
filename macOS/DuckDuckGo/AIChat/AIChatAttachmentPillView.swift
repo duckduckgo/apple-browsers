@@ -1,0 +1,238 @@
+//
+//  AIChatAttachmentPillView.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import AppKit
+import DesignResourcesKit
+import DesignResourcesKitIcons
+
+/// A tab, file or pasted-text attachment as one rounded pill: leading icon, one-line title and a trailing remove button.
+final class AIChatAttachmentPillView: NSView {
+
+    private enum Constants {
+        static let width: CGFloat = 174
+        static let height: CGFloat = 40
+        static let horizontalPadding: CGFloat = 12
+        static let iconSize: CGFloat = 16
+        static let spacing: CGFloat = 4
+        static let removeButtonSize: CGFloat = 16
+
+        static let removeButtonBackgroundColorName = "AIChatRemoveButtonBackgroundColor"
+        static let removeButtonIconColorName = "AIChatRemoveButtonIconColor"
+    }
+
+    static let totalHeight: CGFloat = Constants.height
+
+    var onRemove: (() -> Void)?
+
+    /// Set on pasted-text pills only: a click on the pill, or its VoiceOver press, opens the editor.
+    var onEdit: (() -> Void)?
+
+    private let iconView: NSImageView = {
+        let imageView = NSImageView()
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        return imageView
+    }()
+
+    private let titleLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.usesSingleLineMode = true
+        label.font = .systemFont(ofSize: 13)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return label
+    }()
+
+    private let removeButton: PointingHandButton = {
+        let button = PointingHandButton()
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.bezelStyle = .shadowlessSquare
+        button.isBordered = false
+        button.title = ""
+        button.image = DesignSystemImages.Glyphs.Size12.closeSmall
+        button.imageScaling = .scaleNone
+        button.wantsLayer = true
+        button.layer?.cornerRadius = Constants.removeButtonSize / 2
+        button.layer?.masksToBounds = true
+        button.setAccessibilityRole(.button)
+        button.toolTip = UserText.aiChatRemoveAttachmentButtonTooltip
+        button.setAccessibilityLabel(UserText.aiChatRemoveAttachmentButtonAccessibility)
+        return button
+    }()
+
+    convenience init(tab: AIChatTabAttachment) {
+        self.init()
+        update(with: tab)
+    }
+
+    convenience init(file: AIChatFileAttachment) {
+        self.init()
+        // No 16-point PDF icon in the design system; the 24-point one is a vector and scales down cleanly.
+        iconView.image = file.mimeType.lowercased().contains("pdf") ? DesignSystemImages.Color.Size24.filePDF : DesignSystemImages.Color.Size16.document
+        titleLabel.stringValue = file.fileName
+        toolTip = file.fileName
+        setAccessibilityLabel(String(format: UserText.aiChatFileAttachmentAccessibilityFormat, file.fileName))
+    }
+
+    convenience init(pastedText: AIChatPastedText) {
+        self.init()
+        iconView.image = DesignSystemImages.Color.Size16.survey
+        titleLabel.stringValue = UserText.aiChatPastedTextAttachmentTitle
+        toolTip = UserText.aiChatPastedTextAttachmentTooltip
+        removeButton.toolTip = UserText.aiChatRemovePastedTextButton
+        removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
+        update(with: pastedText)
+    }
+
+    private init() {
+        super.init(frame: .zero)
+
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = Constants.height / 2
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
+
+        addSubview(iconView)
+        addSubview(titleLabel)
+        addSubview(removeButton)
+        removeButton.target = self
+        removeButton.action = #selector(removeButtonClicked)
+
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: Constants.width),
+            heightAnchor.constraint(equalToConstant: Constants.height),
+
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.horizontalPadding),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: Constants.iconSize),
+            iconView.heightAnchor.constraint(equalToConstant: Constants.iconSize),
+
+            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
+
+            removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.horizontalPadding),
+            removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            removeButton.widthAnchor.constraint(equalToConstant: Constants.removeButtonSize),
+            removeButton.heightAnchor.constraint(equalToConstant: Constants.removeButtonSize),
+        ])
+
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.
+    func update(with tab: AIChatTabAttachment) {
+        let displayTitle = tab.title.isEmpty ? tab.url.host ?? tab.url.absoluteString : tab.title
+        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.pageContentAttach
+        titleLabel.stringValue = displayTitle
+        toolTip = displayTitle
+        setAccessibilityLabel(displayTitle)
+    }
+
+    /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
+    func update(with pastedText: AIChatPastedText) {
+        setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
+    }
+
+    @objc private func removeButtonClicked() {
+        onRemove?()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onEdit else { return super.mouseDown(with: event) }
+        // In a draggable prompt bar a press may be a window drag, so open the editor only on a click.
+        guard let window, window.isMovableByWindowBackground else { return onEdit() }
+        window.dragOrClick { onEdit() }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onEdit else { return false }
+        onEdit()
+        return true
+    }
+
+    // MARK: - Cursor management
+    //
+    // Same as the cards: an arrow over the pill so the omnibar text view's I-beam doesn't bleed
+    // through, and a pointing hand over the remove button.
+
+    private var trackingArea: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(rect: .zero,
+                                  options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self,
+                                  userInfo: nil)
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        setCursorIfNotOverRemoveButton(event: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        setCursorIfNotOverRemoveButton(event: event)
+    }
+
+    private func setCursorIfNotOverRemoveButton(event: NSEvent) {
+        guard !removeButton.frame.contains(convert(event.locationInWindow, from: nil)) else { return }
+        NSCursor.arrow.set()
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .arrow)
+        addCursorRect(removeButton.frame, cursor: .pointingHand)
+    }
+
+    // MARK: - Appearance
+
+    func updateAppearance() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor(designSystemColor: .controlsFillPrimary).cgColor
+            titleLabel.textColor = NSColor(designSystemColor: .textPrimary)
+            removeButton.layer?.backgroundColor = (NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white).cgColor
+            removeButton.contentTintColor = NSColor(named: Constants.removeButtonIconColorName) ?? .black
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearance()
+    }
+}
+
+extension AIChatPastedText {
+
+    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
+    var spokenAccessibilityLabel: String {
+        String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(title.prefix(100)))
+    }
+}

@@ -1,0 +1,84 @@
+//
+//  TranslationSettingsViewModel.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Foundation
+import WebPageTranslation
+
+/// The installed language packs, as the Translations settings page reads and deletes them.
+protocol TranslationPacksStoring {
+    func installedPacks() -> [(id: String, folder: URL)]
+    func delete(_ pairID: String) throws
+}
+
+extension TranslationModels: TranslationPacksStoring {
+    func installedPacks() -> [(id: String, folder: URL)] {
+        installed().map { ($0.id, $0.folder) }
+    }
+}
+
+struct TranslationPack: Identifiable, Equatable {
+    /// The pair id, e.g. "es-en".
+    let id: String
+    let name: String
+    let size: String
+}
+
+@MainActor
+final class TranslationSettingsViewModel: ObservableObject {
+
+    @Published private(set) var packs: [TranslationPack] = []
+
+    private let store: TranslationPacksStoring
+    private let appSettings: AppSettings
+    private let locale: Locale
+
+    init(store: TranslationPacksStoring, appSettings: AppSettings, locale: Locale = .current) {
+        self.store = store
+        self.appSettings = appSettings
+        self.locale = locale
+        reload()
+    }
+
+    func reload() {
+        let installed = store.installedPacks().map { pack in
+            TranslationPack(id: pack.id,
+                            name: name(forPairID: pack.id),
+                            size: Self.size(of: pack.folder))
+        }
+        packs = installed.sorted { first, second in
+            first.name.localizedCaseInsensitiveCompare(second.name) == .orderedAscending
+        }
+    }
+
+    /// "Spanish → English" for "es-en"; the id itself when it isn't a source-target pair.
+    private func name(forPairID pairID: String) -> String {
+        let languages = pairID.split(separator: "-").map(String.init)
+        guard languages.count == 2 else { return pairID }
+        let names = languages.map { locale.localizedString(forLanguageCode: $0) ?? $0 }
+        return "\(names[0]) → \(names[1])"
+    }
+
+    private static func size(of folder: URL) -> String {
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+        let bytes = (files?.allObjects as? [URL] ?? []).reduce(0) { total, file in
+            total + ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}

@@ -765,18 +765,29 @@ class MainViewCoordinator {
             }
             additionalAnimations?()
         }
-        animator.addCompletion { [weak self] position in
+        let input = unifiedToggleInputViewController
+        if transition == .omnibar, reattachingOmnibar, !isNavigationChromeHidden,
+           shouldHostOmnibarInFloatingToolbarAfterUTIExit,
+           let color = (omniBar?.barView as? DefaultOmniBarView)?.embeddedFieldBackgroundColor {
+            // Keep the input glass until the card overlaps the toolbar.
+            animator.addAnimations({ [weak input] in
+                input?.transitionGlassToEmbeddedOmnibar(backgroundColor: color)
+            }, delayFactor: 0.6)
+        }
+        animator.addCompletion { [weak self, weak input] position in
             guard let self else { return }
             self.omnibarDismissAnimator = nil
             self.isInlineInputDismissInProgress = false
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
+                input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
                 return
             }
             self.omnibarDismissInterruptCleanup = nil
             self.removeOmnibarDismissContentSnapshot()
             self.finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: reattachingOmnibar)
+            input?.restoreGlassAfterOmnibarTransition()
             completion?()
         }
         omnibarDismissAnimator = animator

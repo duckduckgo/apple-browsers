@@ -86,10 +86,6 @@ final class UnifiedToggleInputView: UIView {
         static var cardCornerRadiusCollapsed: CGFloat { OmniBarMetrics.cornerRadius }
         static let collapsedCardTopMargin: CGFloat = 10
         static let collapsedCardBottomMargin: CGFloat = 6
-        /// Priority the card's top constraint is dropped to while reproducing the measured omnibar
-        /// pill: below `cardPinnedHeightConstraint` (`.defaultHigh`) so the card keeps the pill's
-        /// 44pt height (bottom-anchored) regardless of the hosting container's height.
-        static let matchedPoseCardTopPriority: UILayoutPriority = .defaultLow
         // `.flanked` layout — 48pt capsule sized to match the fire/voice accessory height.
         static let flankedCardHeight: CGFloat = 48
         static let cardCornerRadiusFlanked: CGFloat = flankedCardHeight / 2
@@ -895,15 +891,14 @@ final class UnifiedToggleInputView: UIView {
     private struct OmnibarMatchedInsets {
         let leading: CGFloat
         let trailing: CGFloat
-        /// Gap from the card's bottom edge to the container's bottom (a stable screen-space offset);
-        /// combined with the pinned 44pt height this reproduces the pill at any container height.
         let bottom: CGFloat
+        let height: CGFloat
     }
 
     /// The collapsed pill's corner radius. The bottom floating omnibar renders as a capsule
     /// (radius = height / 2); the top omnibar uses the standard omnibar radius.
     private var collapsedCornerRadius: CGFloat {
-        cardPosition == .bottom ? Constants.collapsedCardHeight / 2 : Constants.cardCornerRadiusCollapsed
+        cardPosition == .bottom ? cardPinnedHeightConstraint.constant / 2 : Constants.cardCornerRadiusCollapsed
     }
 
     var usesNewTabPageCardBackground = false {
@@ -954,6 +949,7 @@ final class UnifiedToggleInputView: UIView {
     private var inlineDismissCenterYConstraint: NSLayoutConstraint!
     private var inputTopConstraint: NSLayoutConstraint!
     private var inputBottomConstraint: NSLayoutConstraint!
+    private var omnibarMatchedTextCenterYConstraint: NSLayoutConstraint!
     private var textEntryViewLeadingConstraint: NSLayoutConstraint!
     private var textEntryViewTrailingConstraint: NSLayoutConstraint!
     private var toolbarBottomConstraint: NSLayoutConstraint!
@@ -1110,6 +1106,22 @@ final class UnifiedToggleInputView: UIView {
         } else {
             cardView.backgroundColor = color
             expandedShadowView.backgroundColor = color
+        }
+    }
+
+    func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
+        guard let glassCardBackgroundView else { return }
+        glassCardBackgroundView.effect = nil
+        cardView.backgroundColor = backgroundColor
+    }
+
+    func restoreGlassAfterOmnibarTransition() {
+        guard #available(iOS 26, *), let glassCardBackgroundView else { return }
+        UIView.performWithoutAnimation {
+            cardView.backgroundColor = .clear
+            guard glassCardBackgroundView.effect == nil else { return }
+            glassCardBackgroundView.effect = omnibarGlassEffect()
+            glassCardFireMode = handler.isFireTab
         }
     }
 
@@ -1455,10 +1467,11 @@ final class UnifiedToggleInputView: UIView {
         let expanded = layout.isExpanded
         isExpanded = expanded
         handler.isExpanded = expanded
-        // The matched omnibar pose (`applyOmnibarMatchedInsets`) drops the top constraint below the
-        // pinned height so the card stays the pill's height; restore it here so every other layout
-        // is driven by its real top/bottom margins again.
-        cardTopConstraint.priority = .required
+        let wasMatchingOmnibar = omnibarMatchedTextCenterYConstraint.isActive
+        if wasMatchingOmnibar {
+            omnibarMatchedTextCenterYConstraint.isActive = false
+            NSLayoutConstraint.activate([cardTopConstraint, inputTopConstraint, toolbarBottomConstraint])
+        }
         // Flanked: hide the in-pill voice icon (external accessories flank the pill, voice is in the Plus menu).
         // Snap synchronously so the focus animation drives the transition — animating here would snapshot at the old layout and drift.
         let collapsedVoice: SwitchBarTextEntryView.VoiceButtonAppearance = handler.prefersDictationOverVoiceChat ? .microphone : .aiVoicePlain
@@ -1469,7 +1482,7 @@ final class UnifiedToggleInputView: UIView {
         for (accessory, button) in flankingButtons where !layout.flankingAccessories.contains(accessory) {
             button.isHidden = true
         }
-        guard layout != currentLayout else {
+        guard layout != currentLayout || wasMatchingOmnibar else {
             updateExpandedBorderVisibility(expanded && (layout.showsToggle || layout.showsToolbar))
             return
         }
@@ -1737,13 +1750,15 @@ final class UnifiedToggleInputView: UIView {
     func captureOmnibarMatchedInsets() {
         guard cardPosition == .bottom,
               let pill = omnibarPillWindowFrame,
+              pill.height > 0,
               window != nil,
               bounds.width > 0 else { return }
         let pillInSelf = convert(pill, from: nil)
         let insets = OmnibarMatchedInsets(
             leading: pillInSelf.minX,
             trailing: -(bounds.width - pillInSelf.maxX),
-            bottom: -(bounds.height - pillInSelf.maxY))
+            bottom: -(bounds.height - pillInSelf.maxY),
+            height: pillInSelf.height)
         cachedOmnibarMatchedInsets = insets
         cachedOmnibarMatchedInsetsWindowSize = window?.bounds.size
         applyOmnibarMatchedInsets(insets)
@@ -1754,16 +1769,13 @@ final class UnifiedToggleInputView: UIView {
     private func applyOmnibarMatchedInsets(_ insets: OmnibarMatchedInsets) {
         cardLeadingConstraint.constant = insets.leading
         cardTrailingConstraint.constant = insets.trailing
-        // Anchor the collapsed pill by its bottom gap + pinned 44pt height rather than a fixed
-        // top+bottom pair. The hosting container is tall at focus (editing height) and short at
-        // dismiss (resting toolbar height); pinning both edges to capture-time constants would
-        // squeeze the card shorter than the pill on dismiss (a vertically squished "catseye").
-        // The bottom gap is a stable screen-space offset (container bottom → pill bottom), so a
-        // bottom-anchored, fixed-height card lands exactly on the pill at both ends.
+        // Keep the pill's height as the hosting container shrinks.
         cardBottomConstraint.constant = insets.bottom
-        cardTopConstraint.priority = Constants.matchedPoseCardTopPriority
-        cardPinnedHeightConstraint.constant = Constants.collapsedCardHeight
+        cardPinnedHeightConstraint.constant = insets.height
         cardPinnedHeightConstraint.isActive = true
+        // Center the field without letting its height dictate the pill height.
+        NSLayoutConstraint.deactivate([cardTopConstraint, inputTopConstraint, toolbarBottomConstraint])
+        omnibarMatchedTextCenterYConstraint.isActive = true
     }
 
     /// Snap the shadow to its collapsed-pose state. Bottom and top + toggle-off both defer the
@@ -2305,6 +2317,7 @@ private extension UnifiedToggleInputView {
             inputBottomConstraint = attachmentsStrip.topAnchor.constraint(equalTo: textEntryView.bottomAnchor)
             attachmentsStripChainConstraint = toolsToolbar.topAnchor.constraint(equalTo: attachmentsStrip.bottomAnchor)
         }
+        omnibarMatchedTextCenterYConstraint = textEntryView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor)
         textEntryViewLeadingConstraint = textEntryView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor)
         textEntryViewTrailingConstraint = textEntryView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor)
         toolbarBottomConstraint = toolsToolbar.bottomAnchor.constraint(equalTo: cardView.bottomAnchor)

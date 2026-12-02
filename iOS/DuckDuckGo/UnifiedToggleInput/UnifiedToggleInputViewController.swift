@@ -509,6 +509,14 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingDismissPose()
     }
 
+    func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
+        inputBarView.transitionGlassToEmbeddedOmnibar(backgroundColor: backgroundColor)
+    }
+
+    func restoreGlassAfterOmnibarTransition() {
+        inputBarView.restoreGlassAfterOmnibarTransition()
+    }
+
     func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
         inputBarView.finalizeOmnibarEditingDismiss(restingOnNewTabPage: restingOnNewTabPage)
     }

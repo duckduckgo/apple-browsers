@@ -900,6 +900,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    var embeddedFieldBackgroundColor: UIColor {
+        fireMode ? opaqueFieldBackgroundColor : UIColor(singleUseColor: .floatingEmbeddedAddressBarBackground)
+    }
+
     func makeGlass() {
         guard !isShowingOmniBarLongPressPreview else {
             glassEffect.effect = nil
@@ -942,7 +946,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             glassEffectConfiguration = configuration
 
             if configuration.kind == .embedded {
-                setFieldBackgroundColor(UIColor(singleUseColor: .floatingEmbeddedAddressBarBackground))
+                setFieldBackgroundColor(embeddedFieldBackgroundColor)
                 searchAreaContainerView.addSubview(floatingGlassContentHostView)
                 NSLayoutConstraint.activate(floatingHostToContainerConstraints)
             } else {

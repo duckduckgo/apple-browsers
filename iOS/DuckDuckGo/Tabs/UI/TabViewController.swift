@@ -3038,23 +3038,13 @@ extension TabViewController: LoginFormDetectionDelegate {
     
 }
 
-// The page's translation shows on the same bar as page loads.
 extension TabViewController: PageTranslationProgress {
 
-    func translationDidStart() {
-        progressWorker.didStartLoading(.translation)
-    }
+    func translationDidStart() {}
 
-    func translationDidProgress(_ progress: PageTranslationSession.Progress) {
-        switch progress {
-        case .downloading(let fraction), .translating(let fraction):
-            progressWorker.progressDidChange(fraction, for: .translation)
-        }
-    }
+    func translationDidProgress(_ progress: PageTranslationSession.Progress) {}
 
-    func translationDidFinish() {
-        progressWorker.didFinishLoading(.translation)
-    }
+    func translationDidFinish() {}
 
     func translationStateDidChange(_ state: PageTranslationSession.State) {
         rememberTranslatedPage(state)
@@ -3395,11 +3385,9 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    /// Stops the page's translation, if any, and clears its bar; a bar that a page load has taken over stays.
     private func cancelPageTranslation() {
         pageTranslationSession?.cancel()
         pageTranslationSession = nil
-        progressWorker.didCancelLoading(.translation)
         if restoredTranslationState != nil {
             restoredTranslationState = nil
             delegate?.tabDidChangePageTranslationState(self)

@@ -295,13 +295,15 @@ final class MainCoordinator {
                                         fireModeStorageController: contentBlockingService.fireModeStorageController,
                                         wideEvent: wideEvent,
                                         clearAppSwitcherSnapshots: clearAppSwitcherSnapshots)
-        let syncAutoRestoreHandler = SyncAutoRestoreHandler(
-            decisionManager: syncAutoRestoreDecisionManager,
-            syncService: syncService.sync
-        )
         let syncSetupAttemptTracker = SyncSetupAttemptTracker(
             wideEvent: wideEvent,
             isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+        )
+        let syncAutoRestoreHandler = SyncAutoRestoreHandler(
+            decisionManager: syncAutoRestoreDecisionManager,
+            syncService: syncService.sync,
+            syncSetupAttemptTracker: syncSetupAttemptTracker,
+            featureFlagger: featureFlagger
         )
         let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(

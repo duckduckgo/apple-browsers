@@ -148,6 +148,13 @@ public final class SyncSetupAttemptTracker {
         recordStep(.codeEntry)
     }
 
+    public func closeRestoreOffer(outcome: Outcome = .userClosed) {
+        guard let steps = attempt?.steps,
+              let offerIndex = steps.lastIndex(of: .restoreOffer),
+              steps[offerIndex...].allSatisfy({ $0 == .restoreOffer || $0 == .deviceAuth }) else { return }
+        end(outcome)
+    }
+
     public func recordAccountSwitch() {
         update { $0.accountSwitch = true }
     }

@@ -654,6 +654,104 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
 
+    func testSliderStartsFireThroughImmediateConfirmationInBothBrowsingModes() throws {
+        mockFeatureFlagger.enabledFeatureFlags = [.slideToDelete]
+        for mode: BrowsingMode in [.normal, .fire] {
+            var immediateRequest: FireRequest?
+            let sut = makeSUT(tabViewModel: nil, source: .tabSwitcher, browsingMode: mode,
+                              onConfirm: { _ in XCTFail("Slider must not wait for animated dismissal") },
+                              onConfirmBeforeDismiss: { immediateRequest = $0 })
+
+            try XCTUnwrap(sut.buttons.first { $0.style == .slide }).action()
+
+            let request = try XCTUnwrap(immediateRequest)
+            XCTAssertEqual(request.options, .all)
+            XCTAssertEqual(request.trigger, .manualFire)
+            XCTAssertEqual(request.source, .tabSwitcher)
+            switch (mode, request.scope) {
+            case (.normal, .all), (.fire, .fireMode): break
+            default: XCTFail("Unexpected delete-all scope")
+            }
+        }
+    }
+
+    func testWhenSlideToDeleteDisabledThenConfirmationUsesExistingHandler() throws {
+        mockFeatureFlagger.enabledFeatureFlags = []
+        var didConfirm = false
+        let sut = makeSUT(tabViewModel: nil, onConfirm: { _ in didConfirm = true },
+                          onConfirmBeforeDismiss: { _ in XCTFail("Ordinary button must keep animated dismissal") })
+
+        try XCTUnwrap(sut.buttons.first).action()
+
+        XCTAssertTrue(didConfirm)
+    }
+
+    func testThisTabConfirmationTimingFollowsSlideToDeleteFlagOnNextPresentation() throws {
+        let tab = createTabViewModel()
+        for mode: BrowsingMode in [.normal, .fire] {
+            for refinementsEnabled in [false, true] {
+                mockDataClearingCapability.isFireButtonRefinementsEnabled = refinementsEnabled
+                for slideToDeleteEnabled in [false, true, false] {
+                    mockFeatureFlagger.enabledFeatureFlags = slideToDeleteEnabled ? [.slideToDelete] : []
+                    var request: FireRequest?
+                    var confirmedBeforeDismiss = false
+                    let sut = makeSUT(tabViewModel: tab, source: .tabSwitcher, browsingMode: mode,
+                                      onConfirm: { request = $0 },
+                                      onConfirmBeforeDismiss: {
+                                          request = $0
+                                          confirmedBeforeDismiss = true
+                                      })
+
+                    try XCTUnwrap(sut.buttons.first { $0.accessibilityIdentifier == "Fire.Confirmation.Button.ThisTab" }).action()
+
+                    XCTAssertEqual(confirmedBeforeDismiss, slideToDeleteEnabled)
+                    XCTAssertEqual(request?.options, .all)
+                    XCTAssertEqual(request?.trigger, .manualFire)
+                    XCTAssertEqual(request?.source, .tabSwitcher)
+                    if case .tab(let confirmedTab) = request?.scope {
+                        XCTAssertEqual(confirmedTab.tab, tab.tab)
+                    } else {
+                        XCTFail("Expected tab-scoped request")
+                    }
+                }
+            }
+        }
+    }
+
+    func testWhenSlideToDeleteEnabledThenOtherScopedConfirmationsKeepExistingHandler() throws {
+        mockFeatureFlagger.enabledFeatureFlags = [.slideToDelete]
+        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
+        let contexts: [(ScopedFireConfirmationViewModel.FireContext, TabViewModel)] = [
+            (.singleTab, createTabViewModel()),
+            (.duckAIOnboarding, createAITabViewModel()),
+            (.default(daxDialogsManager: MockDaxDialogsManager()), createAITabViewModel()),
+            (.custom(title: "History", subtitle: "", action: "Delete"), createTabViewModel())
+        ]
+        for (context, tab) in contexts {
+            var didConfirm = false
+            let sut = makeSUT(tabViewModel: tab, fireContext: context,
+                              onConfirm: { _ in didConfirm = true },
+                              onConfirmBeforeDismiss: { _ in XCTFail("Scoped confirmation must keep animated dismissal") })
+
+            try XCTUnwrap(sut.buttons.first).action()
+
+            XCTAssertTrue(didConfirm)
+        }
+    }
+
+    func testWhenSlideToDeleteEnabledThenCancellationKeepsExistingFlow() {
+        mockFeatureFlagger.enabledFeatureFlags = [.slideToDelete]
+        var didCancel = false
+        let sut = makeSUT(tabViewModel: createTabViewModel(),
+                          onConfirm: { _ in XCTFail("Cancellation must not confirm") },
+                          onCancel: { didCancel = true },
+                          onConfirmBeforeDismiss: { _ in XCTFail("Cancellation must not confirm") })
+
+        sut.cancel()
+
+        XCTAssertTrue(didCancel)
+    }
+
     func testSlideRequiresFullForwardDragAndCompletesOnlyOnce() {
         var state = SlideToDeleteState()
         XCTAssertEqual(state.progress(translation: -20, travel: 200), 0)
@@ -706,7 +804,6 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertFalse(state.updateDrag(translation: 150, travel: 200))
         XCTAssertTrue(state.endDrag(translation: 200, travel: 200))
         XCTAssertTrue(state.isComplete)
-        XCTAssertFalse(state.shouldShowCompletionLabel)
         XCTAssertFalse(state.endDrag(translation: 200, travel: 200))
     }
 
@@ -717,35 +814,27 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         XCTAssertTrue(state.isComplete)
     }
 
-    func testLabelRequiresCurrentHoldAndHidesOnRelease() {
+    func testReachingEndDoesNotCompleteUntilReleaseAndCanBeCancelled() {
         var state = SlideToDeleteState()
-        XCTAssertFalse(state.revealCompletionLabel(for: state.thresholdEntryCount))
         XCTAssertTrue(state.updateDrag(translation: 200, travel: 200))
-        let entry = state.thresholdEntryCount
-        XCTAssertFalse(state.shouldShowCompletionLabel)
-        XCTAssertTrue(state.revealCompletionLabel(for: entry))
-        XCTAssertTrue(state.shouldShowCompletionLabel)
-        XCTAssertFalse(state.revealCompletionLabel(for: entry))
-        XCTAssertFalse(state.endDrag(translation: 200, travel: 200))
+        XCTAssertTrue(state.isAtCompletionThreshold)
+        XCTAssertFalse(state.isComplete)
+        state.resetDrag()
+        XCTAssertFalse(state.isAtCompletionThreshold)
+        XCTAssertFalse(state.isComplete)
+        XCTAssertTrue(state.endDrag(translation: 200, travel: 200))
         XCTAssertTrue(state.isComplete)
-        XCTAssertFalse(state.shouldShowCompletionLabel)
-        XCTAssertFalse(state.revealCompletionLabel(for: entry))
     }
 
-    func testMovingBackCancelsLabelAndInvalidatesEarlierHold() {
+    func testReversingAfterThresholdDoesNotCompleteOnPartialRelease() {
         var state = SlideToDeleteState()
         XCTAssertTrue(state.updateDrag(translation: 200, travel: 200))
-        let firstEntry = state.thresholdEntryCount
-        XCTAssertTrue(state.revealCompletionLabel(for: firstEntry))
         XCTAssertFalse(state.updateDrag(translation: 100, travel: 200))
-        XCTAssertFalse(state.shouldShowCompletionLabel)
-        XCTAssertFalse(state.revealCompletionLabel(for: firstEntry))
-        XCTAssertTrue(state.updateDrag(translation: 200, travel: 200))
-        XCTAssertFalse(state.revealCompletionLabel(for: firstEntry))
-        XCTAssertTrue(state.revealCompletionLabel(for: state.thresholdEntryCount))
-        state.resetDrag()
-        XCTAssertFalse(state.shouldShowCompletionLabel)
-        XCTAssertFalse(state.revealCompletionLabel(for: state.thresholdEntryCount))
+        XCTAssertFalse(state.endDrag(translation: 100, travel: 200))
+        XCTAssertFalse(state.isComplete)
+        XCTAssertFalse(state.isAtCompletionThreshold)
+        XCTAssertTrue(state.endDrag(translation: 190, travel: 200))
+        XCTAssertTrue(state.isComplete)
     }
 
     func testSlideTouchFeedbackFiresOncePerTouchAndRearmsAfterRelease() {
@@ -761,6 +850,8 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
     }
 
     func testSlideStyleHonorsOriginalAndFallsBackForUnsupportedGlass() {
+        XCTAssertEqual(SlideToDeleteStyle.defaultValue.resolved(isGlassAvailable: true), .glass)
+        XCTAssertEqual(SlideToDeleteStyle.defaultValue.resolved(isGlassAvailable: false), .original)
         XCTAssertEqual(SlideToDeleteStyle.original.resolved(isGlassAvailable: true), .original)
         XCTAssertEqual(SlideToDeleteStyle.original.resolved(isGlassAvailable: false), .original)
         XCTAssertEqual(SlideToDeleteStyle.glass.resolved(isGlassAvailable: true), .glass)
@@ -836,7 +927,8 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                          browsingMode: BrowsingMode = .normal,
                          onConfirm: @escaping (FireRequest) -> Void = { _ in },
                          onCancel: @escaping () -> Void = { },
-                         onOpenSettings: (() -> Void)? = nil) -> ScopedFireConfirmationViewModel {
+                         onOpenSettings: (() -> Void)? = nil,
+                         onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) -> ScopedFireConfirmationViewModel {
         return ScopedFireConfirmationViewModel(tabViewModel: tabViewModel,
                                                source: source,
                                                fireContext: fireContext,
@@ -850,7 +942,8 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
                                                browsingMode: browsingMode,
                                                onConfirm: onConfirm,
                                                onCancel: onCancel,
-                                               onOpenSettings: onOpenSettings)
+                                               onOpenSettings: onOpenSettings,
+                                               onConfirmBeforeDismiss: onConfirmBeforeDismiss)
     }
     
     private func createTabViewModel() -> TabViewModel {

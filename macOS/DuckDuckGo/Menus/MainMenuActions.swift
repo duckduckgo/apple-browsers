@@ -841,6 +841,13 @@ extension AppDelegate {
         }
     }
 
+    /// Deletes the favorited bookmarks, so picking the same sites again creates new favorites.
+    @MainActor
+    @objc func resetFavorites(_ sender: Any?) {
+        let favoriteIDs = bookmarkManager.list?.favoriteBookmarks.map(\.id) ?? []
+        bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
+    }
+
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {
         duckPlayer.preferences.youtubeOverlayAnyButtonPressed = false
         duckPlayer.preferences.youtubeOverlayInteracted = false
@@ -849,11 +856,12 @@ extension AppDelegate {
     @objc func resetOnboarding(_ sender: Any?) {
         UserDefaults.standard.set(false, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
         Application.appDelegate.onboardingContextualDialogsManager.state = .notStarted
-        // Clears the AI Chat step's choice and the address bar toggle tip, as on a first run.
+        // Clears the AI Chat step's choice, the address bar toggle tip and the pixels' search or chat choice, as on a first run.
         ["aichat.showSearchAndDuckAIToggle",
          "aichat.showAIChatShortcutOnNewTabPage",
          "aichat.userDidSeeToggleOnboarding",
-         "aichat.hasInteractedWithSearchDuckAIToggle"].forEach(UserDefaults.standard.removeObject(forKey:))
+         "aichat.hasInteractedWithSearchDuckAIToggle",
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {

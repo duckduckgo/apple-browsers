@@ -199,6 +199,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866464085187
     case syncSetupBarcodeIsUrlBased
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874982186940
+    case syncPairingUrl
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866611816519
     case canScanUrlBasedSyncSetupBarcodes
 
@@ -729,6 +732,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220301490819843
     case idleReturnNewTabPageOnForeground
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221007409265996
+    case deferInitialViewUntilForeground
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220873927852212
     /// Kill switch: keeps what the user opened while launch waits for App Lock or Automatically Delete Data.
     case idleReturnLaunchWaitProtection
@@ -939,6 +945,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.stripeInternationalSubscriptionWithdrawal))
         case .syncSetupBarcodeIsUrlBased:
             Config(source: .remoteReleasable(SyncSubfeature.syncSetupBarcodeIsUrlBased))
+        case .syncPairingUrl:
+            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncPairingUrl))
         case .canScanUrlBasedSyncSetupBarcodes:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.canScanUrlBasedSyncSetupBarcodes))
         case .autofillPasswordVariantCategorization:
@@ -1155,7 +1163,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .slideToDelete:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.slideToDelete))
         case .fireSheetSettingsButton:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireSheetSettingsButton))
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireSheetSettingsButton))
         case .fireButtonRefinements:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.fireButtonRefinements))
         case .aiChatOmnibarDefaultPosition:
@@ -1266,6 +1274,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.idleReturnNewTabPageAtLaunch))
         case .idleReturnNewTabPageOnForeground:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.idleReturnNewTabPageOnForeground))
+        case .deferInitialViewUntilForeground:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.deferInitialViewUntilForeground))
         case .idleReturnLaunchWaitProtection:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.idleReturnLaunchWaitProtection))
         case .launchBackgroundTask:

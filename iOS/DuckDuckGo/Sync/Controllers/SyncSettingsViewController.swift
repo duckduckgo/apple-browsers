@@ -94,7 +94,8 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         syncService.account != nil
     }
 
-    var syncSetupDeviceAuthFailure: SyncSetupWideEventData.Outcome?
+    var syncSetupDeviceAuthFailure: SyncSetupDeviceAuthFailure?
+    var syncSetupDeviceAuthSystemError: NSError?
 
     var canShowDeviceAuthPrompt: Bool {
         userAuthenticator.canAuthenticate()

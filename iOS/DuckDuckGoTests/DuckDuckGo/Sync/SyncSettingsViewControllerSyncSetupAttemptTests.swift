@@ -29,6 +29,7 @@ import FeatureFlags_iOS
 import Common
 import SyncUI_iOS
 import AVFoundation
+import LocalAuthentication
 import SwiftUI
 
 @Suite("Sync Settings sync-setup attempts", .serialized)
@@ -275,6 +276,74 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.device_auth_shown"] == "true")
         #expect(event.parameters["feature.data.ext.last_step"] == "device_auth")
         #expect(event.parameters["feature.data.ext.last_step_latency_ms_bucketed"] == "3000")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An OS error from device auth ends with its outcome",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (LAError.Code.invalidContext, WideEventStatus.failure, "device_auth_error"),
+            (.notInteractive, .failure, "device_auth_error"),
+            (.biometryLockout, .cancelled, "device_auth_unavailable"),
+            (.passcodeNotSet, .cancelled, "device_auth_unavailable")
+          ])
+    func deviceAuthSystemError(code: LAError.Code, expectedStatus: WideEventStatus, expectedReason: String) async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: code.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        await #expect(throws: SyncSettingsViewModel.UserAuthenticationError.authFailed) {
+            try await vc.authenticateUser()
+        }
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
+
+        let event = try sentEvent()
+        #expect(event.status == expectedStatus)
+        #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
+        #expect(event.parameters["feature.data.ext.error.domain"] == (expectedStatus == .failure ? LAErrorDomain : nil))
+        #expect(event.parameters["feature.data.ext.error.code"] == (expectedStatus == .failure ? String(code.rawValue) : nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A cancelled device auth after an OS error ends as CANCELLED device_auth_cancelled", .timeLimit(.minutes(1)))
+    func deviceAuthCancelledAfterSystemError() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: LAError.Code.invalidContext.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+
+        vc.authenticationError = .failedToAuthenticate
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing a sheet after an OS error from device auth ends as FAILURE device_auth_error", .timeLimit(.minutes(1)))
+    func deviceAuthSystemErrorOnChoiceSheet() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: LAError.Code.invalidContext.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_error")
+        #expect(event.parameters["feature.data.ext.error.domain"] == LAErrorDomain)
     }
 
     @available(iOS 16, macOS 13, *)

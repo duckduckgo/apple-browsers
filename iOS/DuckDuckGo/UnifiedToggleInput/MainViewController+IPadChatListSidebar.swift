@@ -300,6 +300,13 @@ extension IPadChatListSidebar: AIChatHistoryViewModelDelegate {
         host?.openChatFromIPadChatListSidebar(chatId: chatId)
     }
 
+    /// The sidebar's list never reports a blank chat, so it never asks for this.
+    func viewModelDidRequestReturnToCurrentChat() {}
+
+    func viewModelDidRequestDuckAISettings() {
+        chatHistorySidebarDidRequestDuckAISettings()
+    }
+
     func viewModelDidRequestChatProtection() {
         host?.currentTab?.submitOpenChatProtectionAction()
     }

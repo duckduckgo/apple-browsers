@@ -685,7 +685,59 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         sut.emptyStateCTATapped()
 
         XCTAssertEqual(instrumentation.emptyCTATappedCount, 1)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 0)
         XCTAssertTrue(delegate.didRequestOpenNewChat)
+    }
+
+    func testEmptyStateNewChatTapped_overBlankDuckAIChat_returnsToItInsteadOfOpeningANewOne() {
+        let instrumentation = MockAIChatHistoryInstrumentation()
+        var isOnBlankDuckAIChat = false
+        let sut = makeSUT(chats: [], instrumentation: instrumentation, isOnBlankDuckAIChat: { isOnBlankDuckAIChat })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+        // Read at tap time, not when the sheet was built.
+        isOnBlankDuckAIChat = true
+
+        sut.emptyStateNewChatTapped()
+
+        XCTAssertTrue(delegate.didRequestReturnToCurrentChat)
+        XCTAssertFalse(delegate.didRequestOpenNewChat)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 1)
+        XCTAssertEqual(instrumentation.emptyCTATappedCount, 0)
+    }
+
+    func testEmptyStateNewChatTapped_awayFromBlankDuckAIChat_opensNewChat() {
+        let instrumentation = MockAIChatHistoryInstrumentation()
+        let sut = makeSUT(chats: [], instrumentation: instrumentation, isOnBlankDuckAIChat: { false })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.emptyStateNewChatTapped()
+
+        XCTAssertTrue(delegate.didRequestOpenNewChat)
+        XCTAssertFalse(delegate.didRequestReturnToCurrentChat)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 1)
+    }
+
+    func testNewChatTapped_inTheListOverBlankDuckAIChat_stillOpensNewChat() {
+        let sut = makeSUT(chats: [chat(id: "r1", pinned: false)], isOnBlankDuckAIChat: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.newChatTapped()
+
+        XCTAssertTrue(delegate.didRequestOpenNewChat)
+        XCTAssertFalse(delegate.didRequestReturnToCurrentChat)
+    }
+
+    func testOpenDuckAISettings_notifiesDelegate() {
+        let sut = makeSUT(chats: [])
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.openDuckAISettings()
+
+        XCTAssertTrue(delegate.didRequestDuckAISettings)
     }
 
     func testBurnAllChats_firesFireAllConfirmed() {
@@ -754,7 +806,8 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         isFireMode: Bool = false,
         mutationQueue: DispatchQueue = .main,
         instrumentation: AIChatHistoryInstrumentation = MockAIChatHistoryInstrumentation(),
-        featureFlagger: FeatureFlagger? = nil
+        featureFlagger: FeatureFlagger? = nil,
+        isOnBlankDuckAIChat: @escaping () -> Bool = { false }
     ) -> AIChatHistoryViewModel {
         let sut = AIChatHistoryViewModel(
             reader: MockChatHistoryReader(chats: chats),
@@ -765,6 +818,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
             pinner: pinner,
             source: source,
             isFireMode: isFireMode,
+            isOnBlankDuckAIChat: isOnBlankDuckAIChat,
             mutationQueue: mutationQueue,
             instrumentation: instrumentation
         )
@@ -802,8 +856,12 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var exportedChatCounts: [Int] = []
         private(set) var didFailExport = false
         private(set) var didRequestChatProtection = false
+        private(set) var didRequestReturnToCurrentChat = false
+        private(set) var didRequestDuckAISettings = false
 
         func viewModelDidRequestOpenNewChat() { didRequestOpenNewChat = true }
+        func viewModelDidRequestReturnToCurrentChat() { didRequestReturnToCurrentChat = true }
+        func viewModelDidRequestDuckAISettings() { didRequestDuckAISettings = true }
         func viewModelDidRequestOpenChat(chatId: String) { requestedChatId = chatId }
         func viewModelDidExportChat(filename: String) { exportedFilenames.append(filename) }
         func viewModelDidExportChats(count: Int) { exportedChatCounts.append(count) }

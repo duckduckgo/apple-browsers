@@ -74,6 +74,8 @@ final class AIChatHistoryViewModel: ObservableObject {
     private let source: AIChatHistorySource
     private let featureFlagger: FeatureFlagger
     private let isFireMode: Bool
+    /// Read when New Chat is tapped in the empty state, so it reflects the tab under the sheet at that moment.
+    private let isOnBlankDuckAIChat: () -> Bool
     private var cancellables: Set<AnyCancellable> = []
 
     /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
@@ -92,6 +94,7 @@ final class AIChatHistoryViewModel: ObservableObject {
         pinner: ChatPinning? = nil,
         source: AIChatHistorySource = .browserMenu,
         isFireMode: Bool = false,
+        isOnBlankDuckAIChat: @escaping () -> Bool = { false },
         mutationQueue: DispatchQueue = DispatchQueue(label: "chat-history.mutation", qos: .userInitiated),
         instrumentation: AIChatHistoryInstrumentation = DefaultAIChatHistoryInstrumentation()
     ) {
@@ -103,6 +106,7 @@ final class AIChatHistoryViewModel: ObservableObject {
         self.pinner = pinner
         self.source = source
         self.isFireMode = isFireMode
+        self.isOnBlankDuckAIChat = isOnBlankDuckAIChat
         self.mutationQueue = mutationQueue
         self.instrumentation = instrumentation
 
@@ -216,9 +220,24 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestOpenNewChat()
     }
 
+    /// The original layout's Open Duck.ai button; the redesign shows New Chat in the toolbar instead.
     func emptyStateCTATapped() {
         instrumentation.emptyCTATapped()
         delegate?.viewModelDidRequestOpenNewChat()
+    }
+
+    /// Over a blank Duck.ai chat there is nothing newer to open, so New Chat returns to it, the way X does.
+    func emptyStateNewChatTapped() {
+        instrumentation.newChatTapped()
+        if isOnBlankDuckAIChat() {
+            delegate?.viewModelDidRequestReturnToCurrentChat()
+        } else {
+            delegate?.viewModelDidRequestOpenNewChat()
+        }
+    }
+
+    func openDuckAISettings() {
+        delegate?.viewModelDidRequestDuckAISettings()
     }
 
     func openChat(chatId: String) {
@@ -430,6 +449,12 @@ final class AIChatHistoryViewModel: ObservableObject {
 protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// Dismiss the sheet and open Duck.ai on a fresh chat.
     func viewModelDidRequestOpenNewChat()
+
+    /// Dismiss the sheet and stay on the blank Duck.ai chat it was opened over.
+    func viewModelDidRequestReturnToCurrentChat()
+
+    /// Dismiss the sheet and open Duck.ai settings.
+    func viewModelDidRequestDuckAISettings()
 
     /// Dismiss the sheet and open `chatId` in Duck.ai.
     func viewModelDidRequestOpenChat(chatId: String)

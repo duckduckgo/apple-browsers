@@ -37,6 +37,17 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
         }
     }
 
+    /// What X does: the sheet closes over the chat, and its input focus comes back.
+    func viewModelDidRequestReturnToCurrentChat() {
+        dismiss(animated: true)
+    }
+
+    /// A Duck.ai tab whose address names no chat, so it shows a new chat with nothing sent yet.
+    var isCurrentTabBlankDuckAIChat: Bool {
+        guard let tab = currentTab, tab.isAITab else { return false }
+        return (tab.url ?? tab.link?.url)?.duckAIChatID == nil
+    }
+
     private func openNewChatFromHistoryInNewTab(from tab: TabViewController) {
         recordDuckAISessionNewChatCreatedOnCurrentTab()
         newTabTransitions.openClosingPresentedScreen { [weak self] in
@@ -77,6 +88,18 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
             } else {
                 let url = AIChatURLParameters.chatProtectionURL(from: self.aiChatSettings.aiChatURL)
                 self.loadUrlRespectingAIBoundary(url)
+            }
+        }
+    }
+
+    func viewModelDidRequestDuckAISettings() {
+        duckAIInputFocus.forget()
+        dismiss(animated: true) { [weak self] in
+            guard let self else { return }
+            if let tab = self.currentTab, tab.isAITab {
+                tab.submitOpenSettingsAction()
+            } else {
+                self.segueToSettingsAIChat()
             }
         }
     }

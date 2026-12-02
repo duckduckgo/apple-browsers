@@ -8850,7 +8850,9 @@ extension MainViewController: TabDelegate {
         // The native chat history sheet is an iPhone-only experience; entrypoints are hidden on iPad,
         // and this guard ensures the sheet can never be presented there.
         guard UIDevice.current.userInterfaceIdiom != .pad else { return }
-        let viewModel = makeAIChatHistoryViewModel(source: source, isFireMode: isCurrentTabFireTab())
+        let viewModel = makeAIChatHistoryViewModel(source: source, isFireMode: isCurrentTabFireTab()) { [weak self] in
+            self?.isCurrentTabBlankDuckAIChat ?? false
+        }
         viewModel.delegate = self
         let content = AIChatHistoryViewController(viewModel: viewModel, fireButtonAnimator: fireButtonAnimator)
         let navigationController = UINavigationController(rootViewController: content)
@@ -8860,7 +8862,9 @@ extension MainViewController: TabDelegate {
     }
 
     /// Shared by the iPhone Chats sheet and the iPad Duck.ai chats sidebar.
-    func makeAIChatHistoryViewModel(source: AIChatHistorySource, isFireMode: Bool) -> AIChatHistoryViewModel {
+    func makeAIChatHistoryViewModel(source: AIChatHistorySource,
+                                    isFireMode: Bool,
+                                    isOnBlankDuckAIChat: @escaping () -> Bool = { false }) -> AIChatHistoryViewModel {
         // The disk-backed storage handler also conforms to `DuckAiNativeChatsObserving`
         // (forwarding to its GRDB `ValueObservation` backing). When storage failed to
         // configure at launch the cast yields `nil`, and the reader surfaces a
@@ -8887,7 +8891,8 @@ extension MainViewController: TabDelegate {
             modelDisplays: modelDisplays,
             pinner: pinner,
             source: source,
-            isFireMode: isFireMode
+            isFireMode: isFireMode,
+            isOnBlankDuckAIChat: isOnBlankDuckAIChat
         )
     }
 

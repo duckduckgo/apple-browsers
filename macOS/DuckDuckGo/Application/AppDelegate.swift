@@ -976,104 +976,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
 
-        // Configuring V2 for migration
-        let pixelHandler: SubscriptionPixelHandling = SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared)
-        let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
-        let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType), pixelHandler: pixelHandler)
-        let authService = DefaultOAuthService(baseURL: subscriptionEnvironment.authEnvironment.url,
-                                              apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
-        let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs) { accessType, error in
-            PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
-                                                                                 accessError: error,
-                                                                                 source: KeychainErrorSource.browser),
-                          frequency: .legacyDailyAndCount)
-        }
-        let backupTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
-                                                                  userDefaults: .subs,
-                                                                  field: .backupTokenContainer,
-                                                                  errorEventsHandler: pixelHandler.backupKeychainErrorHandler())
-
-        let isAuthV2WideEventEnabled = {
-#if DEBUG
-            return true
-#else
-            return subscriptionEnvironment.serviceEnvironment == .production
-#endif
-        }
-        let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled)
-        let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
-                                            authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
-                                            backupStorage: backupTokenStorage,
-                                            isBackupEnabled: { featureFlagger.isFeatureOn(.authBackupToken) },
-                                            backupUserDefaults: subscriptionUserDefaults,
-                                            backupEventMapping: pixelHandler.backupEventMapping())
         Logger.general.log("Configuring Subscription")
-        var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
-        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,
-                                                                               baseURL: subscriptionEnvironment.serviceEnvironment.url)
-        apiServiceForSubscription.authorizationRefresherCallback = { _ in
-
-            guard let tokenContainer = try? tokenStorage.getTokenContainer() else {
-                Logger.subscriptionTokensManagement.error("Unauthorized response, but no current token can be read to refresh")
-                throw OAuthClientError.internalError("Missing refresh token")
-            }
-
-            if tokenContainer.decodedAccessToken.isExpired() {
-                Logger.subscriptionTokensManagement.log("Unauthorized response with an expired access token, refreshing it")
-                let tokens = try await authClient.getTokens(policy: .localForceRefresh, trigger: .backend)
-                return tokens.accessToken
-            } else {
-                Logger.subscriptionTokensManagement.log("Unauthorized response with an unexpired access token, retrying with it")
-                return tokenContainer.accessToken
-            }
-        }
-        let subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags> = FeatureFlaggerMapping { feature in
-            switch feature {
-            case .useSubscriptionUSARegionOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        subscriptionEnvironment.serviceEnvironment == .staging &&
-                        subscriptionUserDefaults.storefrontRegionOverride == .usa)
-            case .useSubscriptionROWRegionOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        subscriptionEnvironment.serviceEnvironment == .staging &&
-                        subscriptionUserDefaults.storefrontRegionOverride == .restOfWorld)
-            case .useSubscriptionNoProductsOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        subscriptionEnvironment.serviceEnvironment == .staging &&
-                        subscriptionUserDefaults.noSubscriptionProductsOverride)
-            }
-        }
-
-        let isInternalUserEnabled = { featureFlagger.internalUserDecider.isInternalUser }
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: pixelHandler)
-        let defaultSubscriptionManager = DefaultSubscriptionManager(storePurchaseManager: DefaultStorePurchaseManager(subscriptionFeatureMappingCache: subscriptionEndpointService,
-                                                                                                                      subscriptionFeatureFlagger: subscriptionFeatureFlagger,
-                                                                                                                      pendingTransactionHandler: pendingTransactionHandler),
-                                                                    oAuthClient: authClient,
-                                                                    userDefaults: subscriptionUserDefaults,
-                                                                    subscriptionEndpointService: subscriptionEndpointService,
-                                                                    subscriptionEnvironment: subscriptionEnvironment,
-                                                                    pixelHandler: pixelHandler,
-                                                                    isInternalUserEnabled: isInternalUserEnabled,
-                                                                    wideEvent: wideEvent,
-                                                                    isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                                    authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation,
-                                                                    isStripeProductsByPlanCountryEnabled: {
-            featureFlagger.isFeatureOn(.stripeProductsByPlanCountry)
-                                                                    })
-
-        // Expired refresh token recovery
-        let restoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: defaultSubscriptionManager,
-                                                     storePurchaseManager: defaultSubscriptionManager.storePurchaseManager(),
-                                                     pendingTransactionHandler: pendingTransactionHandler)
-        let backupRecovery = BackupTokenRecovery(oAuthClient: authClient, pixelHandler: pixelHandler)
-        let appStoreRecovery = AppStoreTokenRecovery(purchasePlatform: defaultSubscriptionManager.currentEnvironment.purchasePlatform,
-                                                     restoreFlow: restoreFlow)
-        defaultSubscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backupRecovery, appStoreRecovery],
-                                                                                       missingTokenStrategies: [backupRecovery])
+        let subscriptionFeatures = SubscriptionFeatures(
+            isBackupTokenEnabled: { featureFlagger.isFeatureOn(.authBackupToken) },
+            isInternalUser: { featureFlagger.internalUserDecider.isInternalUser },
+            isStripeProductsByPlanCountryEnabled: { featureFlagger.isFeatureOn(.stripeProductsByPlanCountry) })
+        let defaultSubscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+            environment: subscriptionEnvironment,
+            role: .mainApp,
+            keychainType: .dataProtection(.named(subscriptionAppGroup)),
+            userDefaults: subscriptionUserDefaults,
+            userAgent: UserAgent.duckDuckGoUserAgent(),
+            pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared),
+            wideEvent: wideEvent,
+            features: subscriptionFeatures))
 
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(

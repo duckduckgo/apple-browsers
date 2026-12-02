@@ -111,11 +111,11 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
-        subscriptionManager = DefaultSubscriptionManager(keychainType: .dataProtection(.named(subscriptionAppGroup)),
-                                                         environment: subscriptionEnvironment,
-                                                         userDefaults: subscriptionUserDefaults,
-                                                         pixelHandlingSource: .dbp,
-                                                         source: .pir)
+        subscriptionManager = SubscriptionFactory.makeHelperSubscriptionManager(role: .pirAgent,
+                                                                                keychainType: .dataProtection(.named(subscriptionAppGroup)),
+                                                                                environment: subscriptionEnvironment,
+                                                                                userDefaults: subscriptionUserDefaults,
+                                                                                pixelHandlingSource: .dbp)
         super.init()
     }
 

@@ -21,7 +21,7 @@ import os.log
 import Networking
 
 /// Runs the recovery strategies that apply to a recovery trigger, in order, until one succeeds.
-public final class TokenRecoveryCoordinator {
+final class TokenRecoveryCoordinator {
 
     private let invalidTokenStrategies: [TokenRecoveryStrategy]
     private let missingTokenStrategies: [TokenRecoveryStrategy]

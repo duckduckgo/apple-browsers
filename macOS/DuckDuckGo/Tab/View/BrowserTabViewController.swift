@@ -44,6 +44,7 @@ protocol BrowserTabViewControllerDelegate: AnyObject {
     func highlightPrivacyShield()
     func dismissViewHighlight()
     func closeWindowIfNeeded() -> Bool
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?)
 }
 
 final class BrowserTabViewController: NSViewController {
@@ -535,6 +536,7 @@ final class BrowserTabViewController: NSViewController {
                 contextualOnboardingScheduler.selectedTabDidChange()
 
                 adjustFirstResponder(force: true)
+                delegate?.browserTabViewControllerDidShowSelectedTab(selectedTabViewModel)
             }
             .store(in: &cancellables)
     }

@@ -594,6 +594,10 @@ public extension SubJobWebRunning {
         if capturesDebugSnapshots {
             await captureDebugSnapshot(.error, action: actionsHandler?.currentAction())
         }
+        let failedActionID = actionsHandler?.currentAction()?.id ?? "unknown"
+        let htmlName = "\(Int(Date().timeIntervalSince1970))-\(failedActionID).html"
+        try? await webViewHandler?.saveHTML(path: NSTemporaryDirectory() + "pir-error-html", fileName: htmlName)
+        Logger.action.log("Saved the failed page's HTML to \(NSTemporaryDirectory(), privacy: .public)pir-error-html/\(htmlName, privacy: .public)")
 #endif
         recordDebugEvent(kind: .actionResponse,
                          actionType: actionsHandler?.currentAction()?.actionType,

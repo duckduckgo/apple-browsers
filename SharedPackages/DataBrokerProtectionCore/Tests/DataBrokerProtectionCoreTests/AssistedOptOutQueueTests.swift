@@ -216,6 +216,171 @@ struct AssistedOptOutQueueTests {
         #expect(queue.activeSessions.map(\.phase) == [.submitted])
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func failedAttemptShowsAsFailedOnTheDashboardWithoutAStep(isWindowKey: Bool) async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        let ended = XCTestExpectation(description: "Run ended")
+        metrics.onEnd = { ended.fulfill() }
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = { throw DataBrokerProtectionError.unknown("failed") }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        session.isWindowKey = isWindowKey
+
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        let item = try #require(try await queue.assistedOptOutList().optOuts.first { $0.id == fixture.id.description })
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(item)) as? [String: Any])
+        #expect(json["state"] as? String == "failed")
+        #expect(json["step"] == nil)
+        queue.cancelAll()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func startingAFailedRecordFromTheDashboardRunsItAgainInTheSameWindow() async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        var runs = 0
+        var ended = XCTestExpectation(description: "First run ended")
+        metrics.onEnd = { ended.fulfill() }
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
+            runs += 1
+            if runs == 1 { throw DataBrokerProtectionError.unknown("failed") }
+        }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(session.phase == .failed)
+
+        ended = XCTestExpectation(description: "Second run ended")
+        try await queue.start(id: fixture.id)
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(runs == 2)
+        #expect(metrics.outcomes == [.failed, .submitted])
+        #expect(queue.activeSessions.count == 1)
+        #expect(queue.activeSessions.first === session)
+        #expect(session.phase == .submitted)
+        #expect(presenter.presentations.count == 2)
+        #expect(presenter.presentations.allSatisfy { $0 === session })
+        #expect(presenter.dismissals.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [Ineligibility.outsideTheCap, .noLongerNeedsTheUser])
+    func startingAFailedRecordThatIsNoLongerEligibleClosesItsWindowInsteadOfRunningIt(reason: Ineligibility) async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        let ended = XCTestExpectation(description: "Run ended")
+        metrics.onEnd = { ended.fulfill() }
+        var runs = 0
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
+            runs += 1
+            throw DataBrokerProtectionError.unknown("failed")
+        }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(session.phase == .failed)
+
+        switch reason {
+        case .outsideTheCap: fixture.setSettings(#"{"enabledBrokers":["testbroker.com"],"maxAssistedRecords":0}"#)
+        case .noLongerNeedsTheUser: fixture.setHistory(.optOutSubmittedAndAwaitingEmailConfirmation, preferredRunDate: .distantFuture)
+        }
+        try await queue.start(id: fixture.id)
+        #expect(runs == 1)
+        #expect(metrics.starts == 1)
+        #expect(session.phase == .failed)
+        #expect(queue.activeSessions.isEmpty)
+        #expect(presenter.dismissals.count == 1)
+        #expect(presenter.dismissals.first === session)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func userStopAfterASystemStopClosesTheWindowAsACancel() async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        let finished = XCTestExpectation(description: "Attempt finished")
+        metrics.onEnd = { finished.fulfill() }
+        let entered = XCTestExpectation(description: "Runner entered")
+        let tearingDown = XCTestExpectation(description: "Runner tearing down")
+        let teardownGate = TeardownGate()
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
+            entered.fulfill()
+            do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch {
+                tearingDown.fulfill()
+                await teardownGate.wait()
+                throw error
+            }
+        }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [entered], timeout: 5) == .completed)
+
+        queue.cancelAll()
+        #expect(await XCTWaiter.fulfillment(of: [tearingDown], timeout: 5) == .completed)
+        session.requestCancel()
+        await teardownGate.release()
+
+        #expect(await XCTWaiter.fulfillment(of: [finished], timeout: 5) == .completed)
+        #expect(metrics.outcomes == [.cancelled])
+        #expect(queue.activeSessions.isEmpty)
+        #expect(presenter.dismissals.count == 1)
+        #expect(presenter.dismissals.first === session)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func userStopDuringTheSignInCheckClosesTheWindowAsACancel() async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        let finished = XCTestExpectation(description: "Attempt finished")
+        metrics.onEnd = { finished.fulfill() }
+        let checking = XCTestExpectation(description: "Sign-in check started")
+        let gate = TeardownGate()
+        var holdSignInCheck = false
+        fixture.dependencies.isAuthenticatedUserProvider = {
+            guard holdSignInCheck else { return true }
+            checking.fulfill()
+            await gate.wait()
+            return false
+        }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        holdSignInCheck = true
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [checking], timeout: 5) == .completed)
+
+        session.requestCancel()
+        await gate.release()
+
+        #expect(await XCTWaiter.fulfillment(of: [finished], timeout: 5) == .completed)
+        #expect(metrics.outcomes == [.cancelled])
+        #expect(queue.activeSessions.isEmpty)
+        #expect(presenter.dismissals.count == 1)
+        #expect(presenter.dismissals.first === session)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func submittedRecordIsListedAgainOnlyWhenItIsDue() async throws {
         let fixture = Fixture()
@@ -397,6 +562,8 @@ struct AssistedOptOutQueueTests {
     }
 
     enum SnapshotRead: Sendable { case list, start }
+
+    enum Ineligibility: Sendable { case outsideTheCap, noLongerNeedsTheUser }
 
     enum Ending: Sendable {
         case cancelled, flagOff, revoked, timedOut, failed, runnerCancelled, submitted

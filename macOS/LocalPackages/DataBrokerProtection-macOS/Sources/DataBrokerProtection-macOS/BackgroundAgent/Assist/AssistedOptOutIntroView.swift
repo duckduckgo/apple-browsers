@@ -98,7 +98,7 @@ struct AssistedOptOutIntroView: View {
                 .renderingMode(.template)
                 .foregroundColor(Color(designSystemColor: .statusWarningContentPrimary, palette: palette))
                 .frame(width: 32, height: 32)
-                .background(Circle().fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
+                .background(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 14, weight: .bold))

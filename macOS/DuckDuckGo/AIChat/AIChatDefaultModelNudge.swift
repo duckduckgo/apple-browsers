@@ -127,8 +127,9 @@ final class AIChatDefaultModelNudge {
         tabOpener.openAIChatTab(with: .openSettings(at: .defaultModelPicker), behavior: .newTab(selected: true))
     }
 
-    /// Once shown, the nudge goes with the prompt it was shown for.
-    func promptSubmitted() {
+    /// Once shown, the nudge goes with the prompt it was shown for, whether that prompt was sent or
+    /// the input closed without sending it.
+    func promptEnded() {
         seenTask?.cancel()
         seenTask = nil
         isSeenThisPrompt = false

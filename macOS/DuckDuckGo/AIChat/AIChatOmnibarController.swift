@@ -1414,6 +1414,7 @@ final class AIChatOmnibarController {
         // Whatever the user was going to do about the card, they have now done it.
         usageWarningMeasurement.inputSessionEnded()
         inputOutcomeMeasurement.inputClosed()
+        defaultModelNudge.promptEnded()
         usageWarningViewModel?.clear()
         suggestionsViewModel.clearAllChats()
         currentFetchTask?.cancel()
@@ -1647,7 +1648,7 @@ final class AIChatOmnibarController {
         firePromptSubmissionPixels()
         // After the URL branch: navigating away is not a prompt spent against the allowance.
         usageWarningMeasurement.promptSubmitted()
-        defaultModelNudge.promptSubmitted()
+        defaultModelNudge.promptEnded()
         inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
         if sentWithAsk {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)

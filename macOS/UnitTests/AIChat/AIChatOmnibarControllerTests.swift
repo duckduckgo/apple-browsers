@@ -4202,6 +4202,23 @@ extension AIChatOmnibarControllerTests {
         XCTAssertFalse(controller.defaultModelNudge.shouldShow)
     }
 
+    func testWhenTheInputClosesAfterTheNudgeWasShownThenItDoesNotComeBackOnReopen() async throws {
+        let controller = makeNudgeController(newChatDefaultFlag: false)
+        controller.onOmnibarActivated()
+        await waitForModels()
+        pick("sol", on: controller)
+        pick("luna", on: controller)
+
+        controller.defaultModelNudge.displayChanged(isDisplayed: true)
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        XCTAssertTrue(controller.defaultModelNudge.shouldShow)
+        controller.defaultModelNudge.displayChanged(isDisplayed: false)
+        controller.cleanup()
+        controller.onOmnibarActivated()
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
     func testInAFireWindowThenTwoNonDefaultPicksNeverMakeTheNudgeDue() async {
         let nudgeStore = MockKeyValueStore()
         let controller = makeNudgeController(newChatDefaultFlag: false, isBurner: true, nudgeKeyValueStore: nudgeStore)

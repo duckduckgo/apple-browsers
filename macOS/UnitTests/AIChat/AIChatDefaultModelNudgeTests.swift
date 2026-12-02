@@ -198,7 +198,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         XCTAssertTrue(storedState.shown)
         XCTAssertTrue(nudge.shouldShow, "Read, so it stays for the prompt it was shown for")
 
-        nudge.promptSubmitted()
+        nudge.promptEnded()
 
         XCTAssertFalse(nudge.shouldShow)
     }
@@ -211,7 +211,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         nudge.displayChanged(isDisplayed: true)
         nudge.displayChanged(isDisplayed: false)
         try await Task.sleep(nanoseconds: 400_000_000)
-        nudge.promptSubmitted()
+        nudge.promptEnded()
 
         XCTAssertFalse(storedState.shown)
         XCTAssertTrue(nudge.shouldShow)

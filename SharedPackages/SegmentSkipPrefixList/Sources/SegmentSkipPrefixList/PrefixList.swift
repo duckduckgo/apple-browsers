@@ -41,6 +41,8 @@ public enum PrefixListError: Error, Equatable {
 /// Header (28 bytes): magic "SBPL", version UInt8, type UInt8 (0 full, 1 diff), reserved UInt16,
 /// revision UInt32, checksum (4 bytes), entry count N UInt32, insert count A UInt32, delete count B UInt32.
 /// Full list: header, offsets UInt32[65537], remainders UInt16[N]. Diff: header, inserts UInt32[A], deletes UInt32[B].
+///
+/// Spec: https://app.asana.com/1/137249556945/task/1220603832155701
 struct PrefixListHeader: Equatable {
     enum Kind: UInt8 {
         case full = 0

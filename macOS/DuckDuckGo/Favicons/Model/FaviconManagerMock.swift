@@ -18,6 +18,7 @@
 
 #if DEBUG
 import AppKit
+import Bookmarks
 import Common
 import FoundationExtensions
 import Combine
@@ -27,9 +28,15 @@ import UserScript
 import WebKit
 
 final class FaviconManagerMock: FaviconManagement {
+    struct StoredFavicon: Equatable {
+        let imageData: Data
+        let faviconURL: URL?
+        let documentURL: URL
+    }
 
     @Published var isCacheLoaded = true
     var faviconsLoadedPublisher: Published<Bool>.Publisher { $isCacheLoaded }
+    var faviconsStoredPublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
 
     // MARK: - Preview/Test Helpers
     /// Map of host -> image to be returned by getCachedFavicon(for:host:)
@@ -39,6 +46,11 @@ final class FaviconManagerMock: FaviconManagement {
     func setImage(_ image: NSImage, forHost host: String) {
         imagesByHost[host] = image
     }
+
+    /// Map of host -> favicon URL returned by getCachedFaviconURL(for:), with or without an image in `imagesByHost`
+    var faviconURLsByHost: [String: URL] = [:]
+
+    private(set) var storedFavicons: [StoredFavicon] = []
 
     // MARK: - FaviconManagementDebugging test storage
     var debugMetadata: [FaviconMetadata] = []
@@ -59,7 +71,7 @@ final class FaviconManagerMock: FaviconManagement {
     }
 
     func getCachedFaviconURL(for documentUrl: URL, sizeCategory: Favicon.SizeCategory, fallBackToSmaller: Bool) -> URL? {
-        return nil
+        documentUrl.host.flatMap { faviconURLsByHost[$0] }
     }
 
     func getCachedFavicon(for documentUrl: URL, sizeCategory: Favicon.SizeCategory, fallBackToSmaller: Bool) -> Favicon? {
@@ -103,6 +115,17 @@ final class FaviconManagerMock: FaviconManagement {
 
     func burnDomains(_ domains: Set<String>, exceptBookmarks bookmarkManager: any BookmarkManager, exceptSavedLogins: Set<String>, exceptExistingHistory history: BrowsingHistory, tld: TLD) async -> Result<Void, Error> {
         return .success(())
+    }
+}
+
+extension FaviconManagerMock: Bookmarks.FaviconStoring {
+
+    func hasFavicon(for domain: String) -> Bool {
+        imagesByHost[domain] != nil
+    }
+
+    func storeFavicon(_ imageData: Data, with url: URL?, for documentURL: URL) async throws {
+        storedFavicons.append(StoredFavicon(imageData: imageData, faviconURL: url, documentURL: documentURL))
     }
 }
 

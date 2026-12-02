@@ -142,6 +142,19 @@ class FaviconManagerTests: XCTestCase {
         XCTAssertTrue(imageCache.insertCalls.isEmpty)
     }
 
+    @MainActor
+    func testStoreFaviconNotifiesThatAFaviconWasStored() async throws {
+        let documentURL = try XCTUnwrap("https://example.com".url)
+        let svg = ##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"##
+        let stored = expectation(description: "favicon stored")
+        let cancellable = faviconManager.faviconsStoredPublisher.sink { stored.fulfill() }
+
+        try await faviconManager.storeFavicon(Data(svg.utf8), with: nil, for: documentURL)
+
+        await fulfillment(of: [stored], timeout: 1)
+        cancellable.cancel()
+    }
+
     // MARK: - decodeFavicon (favicons found on a page)
 
     private func faviconLink(_ path: String = "icon.svg", type: String? = nil) throws -> FaviconUserScript.FaviconLink {

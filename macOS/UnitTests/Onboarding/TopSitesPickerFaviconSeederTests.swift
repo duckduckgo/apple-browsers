@@ -16,31 +16,12 @@
 //  limitations under the License.
 //
 
-import Bookmarks
+import AppKit
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
 
 final class TopSitesPickerFaviconSeederTests: XCTestCase {
-    private struct StoredFavicon: Equatable {
-        let imageData: Data
-        let faviconURL: URL?
-        let documentURL: URL
-    }
-
-    private final class CapturingFaviconStore: Bookmarks.FaviconStoring {
-        var domainsWithFavicon: Set<String> = []
-        var stored: [StoredFavicon] = []
-
-        func hasFavicon(for domain: String) -> Bool {
-            domainsWithFavicon.contains(domain)
-        }
-
-        func storeFavicon(_ imageData: Data, with url: URL?, for documentURL: URL) async throws {
-            stored.append(StoredFavicon(imageData: imageData, faviconURL: url, documentURL: documentURL))
-        }
-    }
-
     private var rootDirectory: URL!
     private var iconsDirectory: URL!
 
@@ -55,15 +36,18 @@ final class TopSitesPickerFaviconSeederTests: XCTestCase {
     }
 
     @MainActor
-    func testSeedFavicons_StoresTheBundledIconOnlyForSitesWithoutAFavicon() async throws {
+    func testSeedFavicons_StoresTheBundledIconOnlyForSitesTheNewTabPageHasNoIconFor() async throws {
         let youtubeIcon = try bundleIcon(named: "youtube")
+        let outlookIcon = try bundleIcon(named: "outlook")
         try bundleIcon(named: "reddit")
         try bundleIcon(named: "secret", in: rootDirectory)
-        let faviconStore = CapturingFaviconStore()
-        faviconStore.domainsWithFavicon = ["www.reddit.com"]
-        let seeder = TopSitesPickerFaviconSeeder(faviconStore: faviconStore, iconsDirectory: iconsDirectory)
+        let faviconManager = FaviconManagerMock()
+        faviconManager.setImage(NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in true }, forHost: "www.reddit.com")
+        faviconManager.faviconURLsByHost["outlook.live.com"] = URL(string: "https://outlook.live.com/favicon.ico")
+        let seeder = TopSitesPickerFaviconSeeder(faviconManager: faviconManager, iconsDirectory: iconsDirectory)
         let sites = [
             site(id: "youtube", url: "https://www.youtube.com"),
+            site(id: "outlook", url: "https://outlook.live.com"),
             site(id: "reddit", url: "https://www.reddit.com"),
             site(id: "netflix", url: "https://www.netflix.com"),
             site(id: "../secret", url: "https://secret.example"),
@@ -71,10 +55,9 @@ final class TopSitesPickerFaviconSeederTests: XCTestCase {
 
         await seeder.seedFavicons(for: sites)
 
-        XCTAssertEqual(faviconStore.stored, [
-            StoredFavicon(imageData: youtubeIcon,
-                          faviconURL: URL(string: "duck://onboarding/assets/img/v4/top-sites/youtube.png"),
-                          documentURL: URL(string: "https://www.youtube.com/")!)
+        XCTAssertEqual(faviconManager.storedFavicons, [
+            storedIcon(youtubeIcon, siteID: "youtube", documentURL: "https://www.youtube.com/"),
+            storedIcon(outlookIcon, siteID: "outlook", documentURL: "https://outlook.live.com"),
         ])
     }
 }
@@ -90,5 +73,11 @@ private extension TopSitesPickerFaviconSeederTests {
 
     func site(id: String, url: String) -> OnboardingUserScript.FavoriteSite {
         OnboardingUserScript.FavoriteSite(id: id, url: URL(string: url)!, title: id)
+    }
+
+    func storedIcon(_ imageData: Data, siteID: String, documentURL: String) -> FaviconManagerMock.StoredFavicon {
+        FaviconManagerMock.StoredFavicon(imageData: imageData,
+                                         faviconURL: URL(string: "duck://onboarding/assets/img/v4/top-sites/\(siteID).png"),
+                                         documentURL: URL(string: documentURL)!)
     }
 }

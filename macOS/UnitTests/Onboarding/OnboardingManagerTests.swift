@@ -934,16 +934,20 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenSiteIsBookmarkedWithTrailingSlash_MarksThatBookmarkAsFavorite() {
+    func testAddFavorites_WhenSiteIsBookmarkedWithTrailingSlash_MarksThatBookmarkAsFavoriteAndSeedsItsURL() {
         let bookmark = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: false)
         let bookmarkManager = MockBookmarkManager()
         bookmarkManager.bookmarkForVariantUrl = bookmark
-        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+        let faviconSeeder = MockTopSitesPickerFaviconSeeder()
+        let seeded = expectSeededSites(by: faviconSeeder)
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager, faviconSeeder: faviconSeeder)
 
         manager.addFavorites([pickedSite("https://www.youtube.com")])
 
         XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
         XCTAssertTrue(bookmark.isFavorite)
+        wait(for: [seeded.expectation], timeout: 1)
+        XCTAssertEqual(seeded.sites().map(\.url), [URL(string: "https://www.youtube.com/")!])
     }
 
     @MainActor

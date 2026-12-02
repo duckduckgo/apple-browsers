@@ -692,6 +692,9 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
 
         guard sourceRow != destinationRow else {
             unchangedReorderOutcome = .samePosition
+            // The selection can go stale while the switcher is open (e.g. a popup closes); every drop refreshes it.
+            currentSelection = tabsModel.currentIndex
+            collectionView.reloadItems(at: [IndexPath(row: currentSelection ?? 0, section: 0)])
             coordinator.drop(item.dragItem, toItemAt: destination)
             return
         }
@@ -734,9 +737,9 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         coordinator.drop(item.dragItem, toItemAt: destination)
     }
 
-    /// Row a dropped tab moves to. Past the last tab (e.g. the empty slot next to it) it goes to the end:
-    /// UIKit then proposes the row before the last tab, or none, and either used to snap the tab back.
-    /// Above the first tab (e.g. over the tracker count header) with no proposed row it goes to the start.
+    /// Row a dropped tab moves to. Past the last tab (e.g. the empty slot next to it) it goes to the end, and
+    /// above the first tab (e.g. over the tracker count header) to the start: there UIKit proposes a row next
+    /// to the edge tab, or none, and either used to leave the tab short of where it was dropped.
     private func reorderDestinationRow(proposedRow: Int?, location: CGPoint) -> Int? {
         let tabCount = tabsModel.count
         guard tabCount > 0 else { return nil }
@@ -748,13 +751,11 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
                 return lastRow
             }
         }
-        if let proposedRow {
-            return min(max(proposedRow, 0), lastRow)
-        }
         if let firstTabFrame = frameOfTab(at: 0), location.y < firstTabFrame.minY {
             return 0
         }
-        return lastRow
+        guard let proposedRow else { return lastRow }
+        return min(max(proposedRow, 0), lastRow)
     }
 
     private func frameOfTab(at row: Int) -> CGRect? {

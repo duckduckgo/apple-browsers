@@ -95,6 +95,16 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
+    func testWhenTabIsDroppedAboveFirstTabWithProposedRowThenItMovesToTheStart() throws {
+        // On iPad UIKit proposes row 1 while the finger is over the tracker count header.
+        let dragged = try XCTUnwrap(model.get(tabAt: 4))
+        let firstTabFrame = try frameOfTab(at: 0)
+
+        drag(from: 4, droppingAt: 1, location: CGPoint(x: firstTabFrame.midX, y: firstTabFrame.minY - 1))
+
+        XCTAssertIdentical(model.get(tabAt: 0), dragged)
+    }
+
     func testWhenTabIsDroppedOnAnotherTabThenItMovesThere() throws {
         let dragged = try XCTUnwrap(model.get(tabAt: 0))
 
@@ -111,6 +121,14 @@ final class TabSwitcherPageReorderTests: XCTestCase {
 
         XCTAssertEqual(model.tabs, order)
         XCTAssertEqual(firedOutcomes(), ["same_position"])
+    }
+
+    func testWhenTabIsDroppedInItsOwnSlotThenSelectionFollowsTheModel() throws {
+        model.select(tab: try XCTUnwrap(model.get(tabAt: 3)))
+
+        drag(from: 2, droppingAt: 2, location: try frameOfTab(at: 2).center)
+
+        XCTAssertEqual(page.currentSelection, 3)
     }
 
     func testWhenDragEndsWithoutDropThenCancelledPixelFires() throws {

@@ -411,7 +411,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
             self.connectionWideEventData?.oauthDuration?.complete()
         } catch {
             switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 completeAtStepWithFailure(.oauth, with: error, description: error.contextualizedDescription())
                 throw StartError.noAuthToken
             default:

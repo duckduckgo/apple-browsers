@@ -184,9 +184,6 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
                     externalID = try await subscriptionManager.getTokenContainer(policy: .createIfNeeded).decodedAccessToken.externalID
                     creationStart.complete()
                     accountCreationDuration = creationStart
-                } catch Networking.OAuthClientError.missingTokenContainer {
-                    Logger.subscriptionStripePurchaseFlow.error("Failed to create a new account: \(String(describing: error), privacy: .public)")
-                    return .failure(.accountCreationFailed(error))
                 } catch {
                     Logger.subscriptionStripePurchaseFlow.fault("Failed to create a new account: \(String(describing: error), privacy: .public), the operation is unrecoverable")
                     return .failure(.internalError(error))

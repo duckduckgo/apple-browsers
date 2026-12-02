@@ -73,6 +73,7 @@ swift.enum SubscriptionRestoreWideEventData.AppStoreSyncResult | enum AppStoreSy
 swift.enum SubscriptionRestoreWideEventData.EmailAddressRestoreURL | enum EmailAddressRestoreURL
 swift.enum SubscriptionRestoreWideEventData.RestorePlatform | enum RestorePlatform
 swift.enum SubscriptionRestoreWideEventData.StatusReason | enum StatusReason
+swift.enum SubscriptionTokenError | enum SubscriptionTokenError
 swift.enum SubscriptionTokenKeychainStorage.SubscriptionKeychainField | enum SubscriptionKeychainField
 swift.enum SubscriptionURL | enum SubscriptionURL
 swift.enum SubscriptionURL.FeaturePage | enum FeaturePage
@@ -252,12 +253,9 @@ swift.enum.case SubscriptionFeatureFlags.useSubscriptionUSARegionOverride | case
 swift.enum.case SubscriptionKeychainTokenType.backup | case backup
 swift.enum.case SubscriptionKeychainTokenType.main | case main
 swift.enum.case SubscriptionManagerError.confirmationHasInvalidSubscription | case confirmationHasInvalidSubscription
-swift.enum.case SubscriptionManagerError.errorRetrievingTokenContainer(error:) | case errorRetrievingTokenContainer(error: Error?)
 swift.enum.case SubscriptionManagerError.invalidPortalURL | case invalidPortalURL
 swift.enum.case SubscriptionManagerError.noLocalSubscription | case noLocalSubscription
 swift.enum.case SubscriptionManagerError.noProductsFound | case noProductsFound
-swift.enum.case SubscriptionManagerError.noTokenAvailable | case noTokenAvailable
-swift.enum.case SubscriptionManagerError.tokenRecoveryNotAttempted | case tokenRecoveryNotAttempted
 swift.enum.case SubscriptionOptionOffer.OfferType.freeTrial | case freeTrial
 swift.enum.case SubscriptionPixelType.automaticSignOut(_:_:) | case automaticSignOut(SubscriptionAutomaticSignOutPixelData, Error)
 swift.enum.case SubscriptionPixelType.backupKeychainError(_:_:_:) | case backupKeychainError(TokenBackupAction?, TokenBackupStorageOperation, Error)
@@ -325,6 +323,8 @@ swift.enum.case SubscriptionRestoreWideEventData.RestorePlatform.emailAddress | 
 swift.enum.case SubscriptionRestoreWideEventData.RestorePlatform.purchaseBackgroundTask | case purchaseBackgroundTask
 swift.enum.case SubscriptionRestoreWideEventData.StatusReason.partialData | case partialData
 swift.enum.case SubscriptionRestoreWideEventData.StatusReason.timeout | case timeout
+swift.enum.case SubscriptionTokenError.noTokenAvailable | case noTokenAvailable
+swift.enum.case SubscriptionTokenError.tokenTemporarilyUnavailable(underlying:) | case tokenTemporarilyUnavailable(underlying: Error)
 swift.enum.case SubscriptionTokenKeychainStorage.SubscriptionKeychainField.backupTokenContainer | case backupTokenContainer
 swift.enum.case SubscriptionTokenKeychainStorage.SubscriptionKeychainField.tokenContainer | case tokenContainer
 swift.enum.case SubscriptionURL.PerformanceOptimizedPaywallEntryPoint.duckai | case duckai
@@ -390,6 +390,7 @@ swift.func.op StorePurchaseManagerError.==(_:_:) | static func == (lhs: StorePur
 swift.func.op StripePurchaseFlowError.==(_:_:) | static func == (lhs: StripePurchaseFlowError, rhs: StripePurchaseFlowError) -> Bool
 swift.func.op SubscriptionManagerError.==(_:_:) | static func == (lhs: SubscriptionManagerError, rhs: SubscriptionManagerError) -> Bool
 swift.func.op SubscriptionPixelType.==(_:_:) | static func == (lhs: SubscriptionPixelType, rhs: SubscriptionPixelType) -> Bool
+swift.func.op SubscriptionTokenError.==(_:_:) | static func == (lhs: SubscriptionTokenError, rhs: SubscriptionTokenError) -> Bool
 swift.init AccountKeychainAccessType.init(rawValue:) | init?(rawValue: String)
 swift.init AppStoreTokenRecovery.init(purchasePlatform:restoreFlow:) | init(purchasePlatform: SubscriptionEnvironment.PurchasePlatform, restoreFlow: any AppStoreRestoreFlow)
 swift.init AuthV2TokenRefreshWideEventData.FailingStep.init(rawValue:) | init?(rawValue: String)
@@ -556,14 +557,14 @@ swift.method DefaultSubscriptionManager.adoptToken(_:) | func adoptToken(_ someK
 swift.method DefaultSubscriptionManager.clearSubscriptionCache() | func clearSubscriptionCache()
 swift.method DefaultSubscriptionManager.confirmPurchase(signature:experimentAttribution:) | func confirmPurchase(signature: String, experimentAttribution: PurchaseExperimentAttribution?) async throws -> DuckDuckGoSubscription
 swift.method DefaultSubscriptionManager.currentSubscriptionFeatures(forceRefresh:) | func currentSubscriptionFeatures(forceRefresh: Bool) async throws -> [SubscriptionEntitlement]
-swift.method DefaultSubscriptionManager.getAccessToken() | func getAccessToken() async throws -> String
+swift.method DefaultSubscriptionManager.getAccessToken() | func getAccessToken() async throws(SubscriptionTokenError) -> String
 swift.method DefaultSubscriptionManager.getAllEntitlementStatus() | func getAllEntitlementStatus() async -> EntitlementStatus
 swift.method DefaultSubscriptionManager.getCustomerPortalURL() | func getCustomerPortalURL() async throws -> URL
 swift.method DefaultSubscriptionManager.getSubscription(forceRefresh:) | @discardableResult func getSubscription(forceRefresh: Bool = false) async throws -> DuckDuckGoSubscription?
 swift.method DefaultSubscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation:) | func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription?
 swift.method DefaultSubscriptionManager.getTierProducts(location:platform:) | func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse
 swift.method DefaultSubscriptionManager.getToken() | func getToken() async throws -> String
-swift.method DefaultSubscriptionManager.getTokenContainer(policy:) | @discardableResult func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer
+swift.method DefaultSubscriptionManager.getTokenContainer(policy:) | @discardableResult func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 swift.method DefaultSubscriptionManager.getWithdrawalEligibility() | func getWithdrawalEligibility() async throws -> WithdrawalEligibility
 swift.method DefaultSubscriptionManager.ingestSubscription(_:) | func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 swift.method DefaultSubscriptionManager.isFeatureEnabled(_:) | func isFeatureEnabled(_ feature: SubscriptionEntitlement) async throws -> Bool
@@ -629,7 +630,7 @@ swift.method SubscriptionManager.getSubscription() | @discardableResult func get
 swift.method SubscriptionManager.getSubscription(forceRefresh:) | @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
 swift.method SubscriptionManager.getSubscriptionFrom(lastTransactionJWSRepresentation:) | func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription?
 swift.method SubscriptionManager.getTierProducts(location:platform:) | func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse
-swift.method SubscriptionManager.getTokenContainer(policy:) | @discardableResult func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer
+swift.method SubscriptionManager.getTokenContainer(policy:) | @discardableResult func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 swift.method SubscriptionManager.getWithdrawalEligibility() | func getWithdrawalEligibility() async throws -> WithdrawalEligibility
 swift.method SubscriptionManager.ingestSubscription(_:) | func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 swift.method SubscriptionManager.isActiveSubscription() | func isActiveSubscription() async -> Bool
@@ -669,7 +670,7 @@ swift.method SubscriptionTierOptions.withoutPurchaseOptions() | func withoutPurc
 swift.method SubscriptionTokenKeychainStorage.getTokenContainer() | func getTokenContainer() throws -> TokenContainer?
 swift.method SubscriptionTokenKeychainStorage.readTokenContainer() | func readTokenContainer() throws -> TokenContainerReadResult
 swift.method SubscriptionTokenKeychainStorage.saveTokenContainer(_:) | func saveTokenContainer(_ tokenContainer: TokenContainer?) throws
-swift.method SubscriptionTokenProvider.getAccessToken() | func getAccessToken() async throws -> String
+swift.method SubscriptionTokenProvider.getAccessToken() | func getAccessToken() async throws(SubscriptionTokenError) -> String
 swift.method SubscriptionURL.PerformanceOptimizedPaywallPaths.path(for:) | func path(for entryPoint: PerformanceOptimizedPaywallEntryPoint) -> String
 swift.method SubscriptionURL.PerformanceOptimizedPaywallPaths.purchaseRedirectComponents(from:) | func purchaseRedirectComponents(from components: URLComponents) -> URLComponents?
 swift.method SubscriptionURL.subscriptionURL(withCustomBaseURL:environment:) | func subscriptionURL(withCustomBaseURL baseURL: URL = StaticURLs.defaultBaseSubscriptionURL, environment: SubscriptionEnvironment.ServiceEnvironment) -> URL
@@ -849,7 +850,6 @@ swift.property SubscriptionManager.isSubscriptionPurchaseEligible | var isSubscr
 swift.property SubscriptionManager.userEmail | var userEmail: String? { get }
 swift.property SubscriptionManagerError.description | var description: String { get }
 swift.property SubscriptionManagerError.errorCode | var errorCode: Int { get }
-swift.property SubscriptionManagerError.underlyingError | var underlyingError: (any Error)? { get }
 swift.property SubscriptionPlanChangeWideEventData.appData | var appData: WideEventAppData
 swift.property SubscriptionPlanChangeWideEventData.changeType | let changeType: ChangeType?
 swift.property SubscriptionPlanChangeWideEventData.confirmationDuration | var confirmationDuration: WideEvent.MeasuredInterval?
@@ -906,6 +906,9 @@ swift.property SubscriptionTier.options | let options: [SubscriptionOption]
 swift.property SubscriptionTier.tier | let tier: TierName
 swift.property SubscriptionTierOptions.platform | let platform: SubscriptionPlatformName
 swift.property SubscriptionTierOptions.products | let products: [SubscriptionTier]
+swift.property SubscriptionTokenError.description | var description: String { get }
+swift.property SubscriptionTokenError.errorCode | var errorCode: Int { get }
+swift.property SubscriptionTokenError.underlyingError | var underlyingError: (any Error)? { get }
 swift.property SubscriptionTokenKeychainStorage.SubscriptionKeychainField.keyValue | var keyValue: String { get }
 swift.property SubscriptionTokenKeychainStorage.SubscriptionKeychainField.tokenType | var tokenType: SubscriptionKeychainTokenType { get }
 swift.property SubscriptionURL.PerformanceOptimizedPaywallPaths.duckai | let duckai: String
@@ -1041,6 +1044,7 @@ swift.type.property SubscriptionPurchaseWideEventData.metadata | static let meta
 swift.type.property SubscriptionRestoreWideEventData.metadata | static let metadata: WideEventMetadata
 swift.type.property SubscriptionRestoreWideEventData.restoreTimeout | static let restoreTimeout: TimeInterval
 swift.type.property SubscriptionTierOptions.empty | static var empty: SubscriptionTierOptions { get }
+swift.type.property SubscriptionTokenError.errorDomain | static var errorDomain: String { get }
 swift.type.property SubscriptionURL.FeaturePage.winback | static let winback: String
 swift.type.property SubscriptionURL.PerformanceOptimizedPaywallPaths.default | static let `default`: SubscriptionURL.PerformanceOptimizedPaywallPaths
 swift.type.property SubscriptionURL.PlanChangeParameter.entry | static let entry: String

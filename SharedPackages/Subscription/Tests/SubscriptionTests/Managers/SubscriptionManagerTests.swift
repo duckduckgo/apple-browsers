@@ -139,9 +139,9 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            let managerError = error as? SubscriptionManagerError
+            let managerError = error
             XCTAssertEqual(managerError, .noTokenAvailable)
-            XCTAssertNil(managerError?.underlyingError)
+            XCTAssertNil(managerError.underlyingError)
         }
 
         XCTAssertTrue(mockPixelHandler.handledPixels.isEmpty)
@@ -160,9 +160,9 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            let managerError = error as? SubscriptionManagerError
+            let managerError = error
             XCTAssertEqual(managerError, .noTokenAvailable)
-            XCTAssertNil(managerError?.underlyingError)
+            XCTAssertNil(managerError.underlyingError)
         }
 
         assertGetTokensErrorPixel(policy: .localValid)
@@ -197,7 +197,7 @@ class SubscriptionManagerTests: XCTestCase {
         do {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch SubscriptionTokenError.noTokenAvailable {
             // Expected.
         }
 
@@ -488,14 +488,14 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
         XCTAssertEqual(mockOAuthClient.removeLocalAccountCallCount, 0)
         XCTAssertNil(automaticSignOutPixel())
     }
 
-    func testInvalidToken_SessionChangedWhileTheRejectedTokenIsStillStored_DoesNotReturnIt() async throws {
+    func testInvalidToken_SessionChangedWhileTheRejectedTokenIsStillStored_DoesNotReturnIt_AndKeepsTheSession() async throws {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .failure(TokenBackupError.sessionChanged), appStoreSucceeds: true)
@@ -504,8 +504,9 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .tokenTemporarilyUnavailable(underlying: TokenBackupError.sessionChanged))
         }
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
         XCTAssertEqual(mockOAuthClient.removeLocalAccountCallCount, 0)
         XCTAssertNil(automaticSignOutPixel())
     }
@@ -548,7 +549,7 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
     }
@@ -570,7 +571,7 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
 
         await fulfillment(of: [entitlementsChanged], timeout: 1)
@@ -610,7 +611,7 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Expected error")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
     }
@@ -732,9 +733,9 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            let managerError = error as? SubscriptionManagerError
+            let managerError = error
             XCTAssertEqual(managerError, .noTokenAvailable)
-            XCTAssertNil(managerError?.underlyingError)
+            XCTAssertNil(managerError.underlyingError)
         }
 
         assertGetTokensErrorPixel(policy: .localValid)
@@ -776,7 +777,7 @@ class SubscriptionManagerTests: XCTestCase {
         do {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch SubscriptionTokenError.noTokenAvailable {
             // Expected.
         }
 
@@ -831,7 +832,7 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
 
         XCTAssertEqual(mockWideEvent.completions.count, 1)
@@ -859,7 +860,7 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable)
+            XCTAssertEqual(error, .noTokenAvailable)
         }
 
         XCTAssertEqual(mockWideEvent.completions.count, 1)
@@ -942,9 +943,9 @@ class SubscriptionManagerTests: XCTestCase {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected")
         } catch {
-            let managerError = error as? SubscriptionManagerError
-            XCTAssertEqual(managerError, .errorRetrievingTokenContainer(error: expectedError))
-            XCTAssertEqual(managerError?.underlyingError as? OAuthServiceError, expectedError)
+            let managerError = error
+            XCTAssertEqual(managerError, .tokenTemporarilyUnavailable(underlying: expectedError))
+            XCTAssertEqual(managerError.underlyingError as? OAuthServiceError, expectedError)
         }
 
         assertGetTokensErrorPixel(policy: .localValid)
@@ -1118,8 +1119,8 @@ class SubscriptionManagerTests: XCTestCase {
 
         do {
             _ = try await subscriptionManager.getSubscription(forceRefresh: true)
-            XCTFail("Expected SubscriptionManagerError.noTokenAvailable")
-        } catch SubscriptionManagerError.noTokenAvailable {}
+            XCTFail("Expected SubscriptionTokenError.noTokenAvailable")
+        } catch SubscriptionTokenError.noTokenAvailable {}
 
         await fulfillment(of: [notificationExpectation], timeout: 0.1)
         XCTAssertTrue(mockSubscriptionCachingService.resetCalled, "Cache must be cleared when token is unavailable")
@@ -1316,12 +1317,12 @@ class SubscriptionManagerTests: XCTestCase {
 
     func testDeadTokenRecoveryFailure() async throws {
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(OAuthRequest.TokenStatus.fraudDetected))
-        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = SubscriptionManagerError.errorRetrievingTokenContainer(error: nil)
+        mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
 
         do {
             try await subscriptionManager.getTokenContainer(policy: .localValid)
-            XCTFail("This should fail with error: SubscriptionManagerError.tokenRefreshFailed")
-        } catch SubscriptionManagerError.noTokenAvailable {
+            XCTFail("This should fail with error: SubscriptionTokenError.noTokenAvailable")
+        } catch SubscriptionTokenError.noTokenAvailable {
 
         } catch {
             XCTFail("Wrong error: \(error)")
@@ -1334,8 +1335,8 @@ class SubscriptionManagerTests: XCTestCase {
         mockAppStoreRestoreFlowV2.restoreAccountFromPastPurchaseResult = .success("some")
         do {
             try await subscriptionManager.getTokenContainer(policy: .localValid)
-            XCTFail("This should fail with error: SubscriptionManagerError.tokenRefreshFailed")
-        } catch SubscriptionManagerError.noTokenAvailable {
+            XCTFail("This should fail with error: SubscriptionTokenError.noTokenAvailable")
+        } catch SubscriptionTokenError.noTokenAvailable {
 
         } catch {
             XCTFail("Unexpected error: \(error)")
@@ -1343,8 +1344,8 @@ class SubscriptionManagerTests: XCTestCase {
 
         do {
             try await subscriptionManager.getTokenContainer(policy: .localValid)
-            XCTFail("This should fail with error: SubscriptionManagerError.tokenRefreshFailed")
-        } catch SubscriptionManagerError.noTokenAvailable {
+            XCTFail("This should fail with error: SubscriptionTokenError.noTokenAvailable")
+        } catch SubscriptionTokenError.noTokenAvailable {
 
         } catch {
             XCTFail("Unexpected error: \(error)")

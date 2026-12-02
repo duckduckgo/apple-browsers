@@ -2007,7 +2007,7 @@ extension SettingsViewModel {
             // 6. Set enabled features and plan-included features
             updatedSubscriptionState.entitlements = enabledFeatures
             updatedSubscriptionState.subscriptionFeatures = subscription.features ?? []
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch SubscriptionTokenError.noTokenAvailable {
             // 3b. User is not authenticated — reset subscription fields (no pixel: user has no account)
             Logger.subscription.debug("No subscription data available - user not authenticated")
             updatedSubscriptionState.isSignedIn = false

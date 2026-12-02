@@ -333,7 +333,7 @@ final class VPNConnectionWideEventTests: XCTestCase {
         XCTAssertEqual(parameters["feature.data.ext.controller_start_error.underlying_code2"], "2")
     }
 
-    func testAddStepError_withSubscriptionManagerTokenRetrievalErrorIncludesWrappedUnderlyingError() {
+    func testAddStepError_withTemporaryTokenErrorIncludesWrappedUnderlyingError() {
         let eventData = VPNConnectionWideEventData(
             extensionType: .app,
             startupMethod: .manualByMainApp,
@@ -341,7 +341,7 @@ final class VPNConnectionWideEventTests: XCTestCase {
         )
 
         let wrappedError = OAuthClientError.unauthenticated
-        let error = SubscriptionManagerError.errorRetrievingTokenContainer(error: wrappedError)
+        let error = SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: wrappedError)
         eventData.oauthError = WideEventErrorData(error: error)
 
         let parameters = eventData.pixelParameters()

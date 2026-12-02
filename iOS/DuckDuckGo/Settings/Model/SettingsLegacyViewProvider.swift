@@ -33,6 +33,7 @@ import DataBrokerProtection_iOS
 import Subscription
 import WebExtensions
 import PixelKit
+import SegmentSkipPrefixList
 import WebPageTranslation
 
 class SettingsLegacyViewProvider: ObservableObject {
@@ -70,6 +71,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     let promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting?
     let translationModels: TranslationModels?
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let daxGreetingDebugging: DaxGreetingDebugging
 
     init(syncService: any DDGSyncing,
@@ -100,7 +102,8 @@ class SettingsLegacyViewProvider: ObservableObject {
          promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding? = nil,
          promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil,
          translationModels: TranslationModels? = nil,
-         aiChatLocalModel: AIChatLocalModelDependencies? = nil) {
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager) {
         self.syncService = syncService
         self.syncDataProviders = syncDataProviders
         self.appSettings = appSettings
@@ -129,6 +132,7 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.promoCoordinationCooldownResetter = promoCoordinationCooldownResetter
         self.translationModels = translationModels
         self.aiChatLocalModel = aiChatLocalModel
+        self.segmentSkipPrefixList = segmentSkipPrefixList
         self.daxGreetingDebugging = daxGreetingDebugging
     }
     
@@ -187,7 +191,8 @@ class SettingsLegacyViewProvider: ObservableObject {
             promoCoordinationCooldownResetter: self.promoCoordinationCooldownResetter,
             translationModels: self.translationModels,
             daxGreetingDebugging: self.daxGreetingDebugging,
-            aiChatLocalModel: self.aiChatLocalModel))
+            aiChatLocalModel: self.aiChatLocalModel,
+            segmentSkipPrefixList: self.segmentSkipPrefixList))
     }
 
     // Legacy UIKit Views (Pushed unmodified)

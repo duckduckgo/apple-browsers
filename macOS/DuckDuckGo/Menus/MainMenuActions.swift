@@ -35,6 +35,7 @@ import Persistence
 import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
+import SegmentSkipPrefixList
 import Subscription
 import SwiftUI
 import Utilities
@@ -846,6 +847,32 @@ extension AppDelegate {
     @objc func resetFavorites(_ sender: Any?) {
         let favoriteIDs = bookmarkManager.list?.favoriteBookmarks.map(\.id) ?? []
         bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
+    }
+
+    @MainActor
+    @objc func showSegmentSkipPrefixListStatus(_ sender: Any?) {
+        Task { @MainActor [segmentSkipPrefixList] in
+            let format = { (date: Date?) in date?.formatted(date: .abbreviated, time: .standard) ?? "Never" }
+            let lastCheckAttempt = await segmentSkipPrefixList.lastCheckAttemptDate
+            let lastSuccessfulCheck = await segmentSkipPrefixList.lastSuccessfulCheckDate
+            let alert = NSAlert()
+            alert.messageText = "Segment Skip Prefix List"
+            alert.informativeText = """
+            Revision: \(segmentSkipPrefixList.revision.map(String.init) ?? "No list stored")
+            Last check attempt: \(format(lastCheckAttempt))
+            Last successful check: \(format(lastSuccessfulCheck))
+            """
+            await alert.runModal()
+        }
+    }
+
+    /// Checks now, even with the feature off.
+    @objc func forceRefreshSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.forceRefresh() }
+    }
+
+    @objc func clearSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.clearStoredList() }
     }
 
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {

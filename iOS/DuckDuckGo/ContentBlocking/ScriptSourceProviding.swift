@@ -25,6 +25,7 @@ import PrivacyConfig
 import AIChat
 import DDGSync
 import enum UserScript.UserScriptError
+import SegmentSkipPrefixList
 import WebExtensions
 
 public protocol ScriptSourceProviding {
@@ -43,6 +44,7 @@ public protocol ScriptSourceProviding {
     var trackerProtectionDataSource: TrackerProtectionDataSource? { get }
     var aiChatBonusOffer: AIChatBonusOfferDependencies { get }
     var aiChatLocalModel: AIChatLocalModelDependencies? { get }
+    var segmentSkipPrefixList: SegmentSkipPrefixListManager { get }
 
 }
 
@@ -60,6 +62,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         let webExtensionAvailability: WebExtensionAvailabilityProviding?
         let aiChatBonusOffer: AIChatBonusOfferDependencies
         var aiChatLocalModel: AIChatLocalModelDependencies?
+        let segmentSkipPrefixList: SegmentSkipPrefixListManager
     }
 
     var loginDetectionEnabled: Bool { fireproofing.loginDetectionEnabled }
@@ -82,6 +85,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let trackerProtectionDataSource: TrackerProtectionDataSource?
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
 
     init(dependencies: Dependencies) {
 
@@ -99,6 +103,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         syncErrorHandler = dependencies.syncErrorHandler
         webExtensionAvailability = dependencies.webExtensionAvailability
         aiChatBonusOffer = dependencies.aiChatBonusOffer
+        segmentSkipPrefixList = dependencies.segmentSkipPrefixList
         aiChatLocalModel = dependencies.aiChatLocalModel
         trackerProtectionDataSource = DefaultTrackerProtectionDataSource(
             contentBlockingManager: contentBlockingManager

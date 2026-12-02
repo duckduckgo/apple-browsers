@@ -542,7 +542,8 @@ extension MainViewController {
                                                             promoCoordinationDiagnosticsProvider: promoCoordinationService,
                                                             promoCoordinationCooldownResetter: promoCoordinationService,
                                                             translationModels: translationModels,
-                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel)
+                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel,
+                                                            segmentSkipPrefixList: userScriptsDependencies.segmentSkipPrefixList)
 
         let aiChatSettings = AIChatSettings(privacyConfigurationManager: privacyConfigurationManager)
         let serpSettingsProvider = SERPSettingsProvider(aiChatProvider: aiChatSettings)
@@ -680,7 +681,8 @@ extension MainViewController {
             promoCoordinationCooldownResetter: self.promoCoordinationService,
             translationModels: self.translationModels,
             daxGreetingDebugging: self.daxGreetingService,
-            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel))
+            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel,
+            segmentSkipPrefixList: self.userScriptsDependencies.segmentSkipPrefixList))
 
         let closeButton = UIBarButtonItem(barButtonSystemItem: .close, target: debug, action: #selector(DebugScreensViewController.dismissSelf))
         debug.navigationItem.rightBarButtonItem = closeButton

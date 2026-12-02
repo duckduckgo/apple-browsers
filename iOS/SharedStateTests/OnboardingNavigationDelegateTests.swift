@@ -28,7 +28,7 @@ import DataBrokerProtection_iOS
 import RemoteMessagingTestsUtils
 @testable import Configuration
 import Combine
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 @testable import Core
@@ -131,7 +131,6 @@ final class OnboardingNavigationDelegateTests: XCTestCase {
             fireproofing: MockFireproofing(),
             textZoomCoordinator: MockTextZoomCoordinator(),
             websiteDataManager: MockWebsiteDataManager(),
-            appDidFinishLaunchingStartTime: nil,
             maliciousSiteProtectionManager: MockMaliciousSiteProtectionManager(),
             maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
             aiChatSettings: aiChatSettings,

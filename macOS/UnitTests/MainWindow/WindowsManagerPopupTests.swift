@@ -228,7 +228,8 @@ final class WindowsManagerPopupTests: XCTestCase {
             pinnedTabsManagerProvider: provider,
             subscriptionFeatureAvailability: SubscriptionFeatureAvailabilityMock(isSubscriptionPurchaseAllowed: true, usesUnifiedFeedbackForm: false),
             internalUserDecider: MockInternalUserDecider(),
-            pinningManager: MockPinningManager())
+            pinningManager: MockPinningManager(),
+            featureFlagger: flags)
         let (controller, model) = makeWindowController(tabs: tabs, windowControllersManager: manager)
         return (controller, model, manager, flags)
     }

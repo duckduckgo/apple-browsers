@@ -19,6 +19,7 @@
 import WebKit
 import XCTest
 import ZIPFoundation
+import PrivacyConfig
 import PrivacyConfigTestsUtils
 @_spi(Testing) import Persistence
 @testable import WebExtensions
@@ -419,6 +420,49 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         XCTAssertNil(reopened.context(for: identifier))
     }
 
+    func testUpdateThatNeedsNewApprovalReportsTheCatalogExtensionAndNewVersion() async throws {
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        let pixels = WebExtensionUpdatePixelFiringMock()
+        let manager = makeManager(enforcePermissions: true, pixels: pixels, catalogEntry: .bitwarden)
+        _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, isEligible: { true })
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
+        XCTAssertEqual(pixels.events, [.applied(.catalog(.bitwarden)), .disabled(.bitwarden, version: "2.0")])
+    }
+
+    func testUpdateThatNeedsNewApprovalDoesNotReportAnExtensionOutsideTheCatalog() async throws {
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        let pixels = WebExtensionUpdatePixelFiringMock()
+        let manager = makeManager(enforcePermissions: true, pixels: pixels)
+        _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, isEligible: { true })
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
+        XCTAssertEqual(pixels.events, [.applied(.other)])
+    }
+
+    func testUpdateOfAnAlreadyDisabledExtensionDoesNotReportUpdateDisabled() async throws {
+        var disabled = original
+        disabled.isDisabled = true
+        installationStore.update(disabled)
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        let pixels = WebExtensionUpdatePixelFiringMock()
+        let manager = makeManager(enforcePermissions: true, pixels: pixels, catalogEntry: .bitwarden)
+        _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: disabled, isEligible: { true })
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
+        XCTAssertEqual(pixels.events, [.applied(.catalog(.bitwarden))])
+    }
+
+    func testUpdateApprovedAtCommitButNotAtFirstLoadReportsUpdateDisabled() async throws {
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        let manager = makeManager(enforcePermissions: true)
+        _ = try await manager.applyVerifiedUpdate(makeUpdate(), replacing: original, isEligible: { true })
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, false)
+        try permissionStore.removeSettings(for: identifier)
+        let pixels = WebExtensionUpdatePixelFiringMock()
+        let reopened = makeManager(enforcePermissions: true, pixels: pixels, catalogEntry: .onePassword)
+        await reopened.loadInstalledExtensions()
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabled, true)
+        XCTAssertEqual(pixels.events, [.disabled(.onePassword, version: "2.0")])
+    }
+
     func testConsentRemovedDuringParsingCannotPromptOrUninstallTheSelectedPackage() async throws {
         try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
         let (manager, loader) = makeInterceptedManager(enforcePermissions: true)
@@ -778,11 +822,16 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         installationStore.installedExtensions = try JSONDecoder().decode([InstalledWebExtension].self, from: JSONEncoder().encode(installationStore.installedExtensions))
     }
 
-    private func makeManager(enforcePermissions: Bool = false) -> WebExtensionManager {
+    private func makeManager(enforcePermissions: Bool = false, pixels: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
+                             catalogEntry: ExtensionsCatalogSubfeature? = nil) -> WebExtensionManager {
         let permissions = enforcePermissions ? WebExtensionPermissionController(store: permissionStore, installationStore: installationStore, prompter: NoUpdatePrompt()) : nil
-        return WebExtensionManager(configuration: WebExtensionConfigurationProvidingMock(), controllerConfiguration: .nonPersistent(),
-                                   windowTabProvider: WebExtensionWindowTabProvidingMock(), storageProvider: WebExtensionStorageProvider(extensionsDirectory: directory),
-                                   installationStore: installationStore, permissionController: permissions)
+        let manager = WebExtensionManager(configuration: WebExtensionConfigurationProvidingMock(), controllerConfiguration: .nonPersistent(),
+                                          windowTabProvider: WebExtensionWindowTabProvidingMock(), storageProvider: WebExtensionStorageProvider(extensionsDirectory: directory),
+                                          installationStore: installationStore, permissionController: permissions, pixelFiring: pixels)
+        if let catalogEntry {
+            manager.chromeWebStore = CatalogNamingWebStore(entries: [storeID: catalogEntry])
+        }
+        return manager
     }
 
     private func makeInterceptedManager(enforcePermissions: Bool = false) -> (WebExtensionManager, UpdateTestLoader) {

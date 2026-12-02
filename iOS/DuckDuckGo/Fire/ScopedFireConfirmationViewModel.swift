@@ -22,6 +22,7 @@ import Core
 import Persistence
 import FeatureFlags_iOS
 import PrivacyConfig
+import PixelKit
 
 @MainActor
 final class ScopedFireConfirmationViewModel: ObservableObject {
@@ -47,7 +48,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         /// New-tab-page escape hatch single-tab burn: one "Delete Tab" button scoped to the target tab.
         case singleTab
         /// Search Suggestions allow deleting History Entries
-        case custom(title: String, subtitle: String, action: String)
+        /// `subtitle` is optional: nil shows only the title and the action button.
+        case custom(title: String, subtitle: String?, action: String)
         /// Duck.ai chat-history delete confirmation (all chats or a selected subset). `count`
         /// drives the title; `onDelete` is caller-supplied, off the `burn(request:)` path.
         case deleteChats(count: Int, onDelete: () -> Void)
@@ -74,6 +76,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     let headerTitle: String
     let showAnimation: Bool
     let buttons: [FireConfirmationButton]
+    /// Opens Data Clearing settings from a Fire button's sheet; `nil` hides the settings button.
+    let onOpenSettings: (() -> Void)?
 
     // MARK: - Private Variables
 
@@ -91,11 +95,23 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
          dataClearingCapability: DataClearingCapable = DataClearingCapability.create(using: AppDependencyProvider.shared.featureFlagger),
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+         pixelFiring: PixelFiring? = PixelKit.shared,
          browsingMode: BrowsingMode,
          onConfirm: @escaping (FireRequest) -> Void,
-         onCancel: @escaping () -> Void) {
+         onCancel: @escaping () -> Void,
+         onOpenSettings: (() -> Void)? = nil,
+         onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
+        if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
+           featureFlagger.isFeatureOn(.fireSheetSettingsButton), let onOpenSettings {
+            self.onOpenSettings = {
+                pixelFiring?.fire(DataClearingPixels.confirmationSettingsTapped(source: settingsPixelSource), frequency: .dailyAndCount)
+                onOpenSettings()
+            }
+        } else {
+            self.onOpenSettings = nil
+        }
 
         let isRefinementsEnabled = dataClearingCapability.isFireButtonRefinementsEnabled
         let isSingleChatConfirmation = Self.isSingleChatConfirmation(fireContext: fireContext,
@@ -112,6 +128,13 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
+        let isSlideToDeleteEnabled = featureFlagger.isFeatureOn(.slideToDelete)
+        let onButtonConfirm: (FireRequest) -> Void
+        if case .default = fireContext, isSlideToDeleteEnabled, !isSingleChatConfirmation {
+            onButtonConfirm = onConfirmBeforeDismiss ?? onConfirm
+        } else {
+            onButtonConfirm = onConfirm
+        }
         let buttons = Self.makeButtons(fireContext: fireContext,
                                         tabViewModel: tabViewModel,
                                         browsingMode: browsingMode,
@@ -119,9 +142,9 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         isRefinementsEnabled: isRefinementsEnabled,
                                         isSingleChatConfirmation: isSingleChatConfirmation,
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
-                                        onConfirm: onConfirm,
+                                        onConfirm: onButtonConfirm,
                                         onCancel: onCancel)
-        if case .default = fireContext, featureFlagger.isFeatureOn(.slideToDelete) {
+        if case .default = fireContext, isSlideToDeleteEnabled {
             self.buttons = buttons.map { button in
                 guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
                 return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,
@@ -148,6 +171,18 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
     }
 
     // MARK: - Button Building
+
+    /// The settings button's pixel `source`, or `nil` for sheets that never show it (onboarding, single-tab and per-item confirmations).
+    private static func settingsPixelSource(fireContext: FireContext, source: FireRequest.Source) -> String? {
+        switch fireContext {
+        // Leaving onboarding for Settings would skip both onboarding outcome pixels.
+        case .default(let daxDialogsManager) where daxDialogsManager.isShowingFireDialog: return nil
+        case .default: return source.rawValue
+        case .deleteChats: return "chatHistory"
+        case .contextualChat: return "contextualChat"
+        case .duckAIOnboarding, .singleTab, .custom: return nil
+        }
+    }
 
     /// Returns `true` when the dialog should show only a single chat-delete button
     /// (contextual chat deletion, or AI tab with refinements enabled).

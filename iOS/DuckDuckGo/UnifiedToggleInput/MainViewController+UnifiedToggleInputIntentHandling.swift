@@ -224,7 +224,6 @@ private extension MainViewController {
     }
 
     func handleShowOmnibarEditingIntent(height: CGFloat, pendingHeight: CGFloat?) {
-        warmSearchTokenIfEligible()
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput {
             showInlineNewTabPageInput(coordinator: coordinator, height: height, pendingHeight: pendingHeight)
@@ -429,6 +428,7 @@ private extension MainViewController {
     }
 
     func applyBottomOmnibarAnchor(_ state: UnifiedToggleInputDisplayState.OmnibarState) {
+        guard !isBottomInputHeldForTravel else { return }
         switch state {
         case .active:
             viewCoordinator.restoreNavBarToKeyboardForOmnibarActive()

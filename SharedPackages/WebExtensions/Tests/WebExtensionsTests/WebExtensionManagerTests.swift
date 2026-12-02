@@ -1270,6 +1270,30 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertEqual(pixels.events, ["uninstalled bitwarden"])
     }
 
+    /// Internal users install Proton Pass through the Web Store's override, so the remote catalog may not
+    /// list it. Pixels still name it.
+    @MainActor
+    func testWhenProtonPassIsNotInTheCatalog_ThenItIsReportedByName() throws {
+        let pixels = EventCapturingPixelFiring()
+        let manager = makeManagementPixelManager(pixels: pixels)
+        installedExtensionStoringMock.installedExtensions = [storeRecord("proton", ChromeWebStoreID.protonPass.rawValue)]
+
+        try manager.uninstallExtension(identifier: "proton")
+
+        XCTAssertEqual(pixels.events, ["uninstalled protonPass"])
+    }
+
+    @MainActor
+    func testWhenAWebStoreExtensionIsNeitherInTheCatalogNorKnown_ThenItIsReportedAsOther() throws {
+        let pixels = EventCapturingPixelFiring()
+        let manager = makeManagementPixelManager(pixels: pixels)
+        installedExtensionStoringMock.installedExtensions = [storeRecord("unknown", "abcdefghijklmnopabcdefghijklmnop")]
+
+        try manager.uninstallExtension(identifier: "unknown")
+
+        XCTAssertEqual(pixels.events, ["uninstalled other"])
+    }
+
     @MainActor
     func testWhenAnExtensionFromOutsideTheStoreIsDisabled_ThenItIsReportedAsOther() async throws {
         let pixels = EventCapturingPixelFiring()
@@ -2459,6 +2483,60 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertEqual(host.receivedMessages.first as? [String: String], ["cmd": "hello"])
     }
 
+    /// Extensions tell native messaging failures apart by Chrome's message. Proton Pass says its desktop app
+    /// is not installed only when the message has "not found", and reads it from `port.error`, then
+    /// `runtime.lastError`, in `onDisconnect`. WebKit passes the message only for a port whose opening fails.
+    @MainActor
+    func testWhenTheHandlerRefusesAPort_ThenTheExtensionSeesTheMessageWhenThePortCloses() async throws {
+        let host = RefusingNativeMessagingHandler(message: "Specified native messaging host not found.")
+        let manager = WebExtensionManager(configuration: configurationMock,
+                                          windowTabProvider: windowTabProviderMock,
+                                          storageProvider: storageProvidingMock,
+                                          installationStore: installedExtensionStoringMock,
+                                          loader: webExtensionLoadingMock,
+                                          lifecycleDelegate: lifecycleDelegateMock,
+                                          nativeMessagingHandler: host)
+        let directory = try makeTestExtensionDirectory(permissions: ["nativeMessaging"])
+        let manifestURL = directory.appendingPathComponent("manifest.json")
+        var manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        manifest["background"] = ["page": "bg.html"]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
+        try #"<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script src="bg.js"></script></body></html>"#
+            .write(to: directory.appendingPathComponent("bg.html"), atomically: true, encoding: .utf8)
+        try """
+        const port = chrome.runtime.connectNative("com.example.host");
+        let reported = false;
+        function report(event) {
+            if (reported) { return; }
+            reported = true;
+            chrome.runtime.sendNativeMessage("com.example.report", {
+                event: event,
+                portError: port.error ? String(port.error.message) : "",
+                lastError: chrome.runtime.lastError ? String(chrome.runtime.lastError.message) : ""
+            });
+        }
+        port.onDisconnect.addListener(function() { report("onDisconnect"); });
+        setTimeout(function() { report("timeout"); }, 2000);
+        """.write(to: directory.appendingPathComponent("bg.js"), atomically: true, encoding: .utf8)
+
+        let webExtension = try await WKWebExtension(resourceBaseURL: directory)
+        let context = WKWebExtensionContext(for: webExtension)
+        context.uniqueIdentifier = "native-messaging-refused"
+        for permission in webExtension.requestedPermissions {
+            context.setPermissionStatus(.grantedExplicitly, for: permission)
+        }
+        try manager.controller.load(context)
+        addTeardownBlock { try? manager.controller.unload(context) }
+        context.loadBackgroundContent { _ in }
+
+        await fulfillment(of: [host.receivedReport], timeout: 5)
+        let report = try XCTUnwrap(host.reports.first as? [String: String])
+        XCTAssertEqual(report["event"], "onDisconnect")
+        XCTAssertTrue(report["portError", default: ""].contains("Specified native messaging host not found."),
+                      "port.error: \(report["portError", default: ""])")
+        XCTAssertEqual(host.connectCalls, 0)
+    }
+
     /// A reloaded extension gets a new context with the same identifier while the old context's keep-alive
     /// task may still be waiting. The new context's background page must get a keep-alive of its own.
     @MainActor
@@ -2778,6 +2856,21 @@ final class WebExtensionManagerTests: XCTestCase {
         XCTAssertNil(manager.autofillManagingIdentifier)
     }
 
+    /// Proton Pass asks for `privacy` only as an optional permission, so by default it never turns
+    /// password saving off. Being loaded makes it the password manager, as with LastPass.
+    @MainActor
+    func testWhenProtonPassIsLoadedAndUnloaded_ThenItTakesOverAutofillAndHandsItBack() async throws {
+        let manager = makeAutofillTakeoverManager()
+        install("protonpass", from: .protonPass)
+        XCTAssertNil(manager.autofillManagingIdentifier)
+
+        let context = try await loadRealContext(identifier: "protonpass", into: manager.controller)
+        XCTAssertEqual(manager.autofillManagingIdentifier, "protonpass")
+
+        try manager.controller.unload(context)
+        XCTAssertNil(manager.autofillManagingIdentifier)
+    }
+
     @MainActor
     func testWhenAnUnlistedPasswordManagerIsLoaded_ThenItDoesNotTakeOverAutofill() async throws {
         let manager = makeAutofillTakeoverManager()
@@ -2861,13 +2954,15 @@ final class WebExtensionManagerTests: XCTestCase {
 
     @MainActor
     func testLaunchLoadsAllContextsBeforeWaitingForAdBlockScriptletDownload() async throws {
+        // The retired search-token extension no longer ships a bundle.
+        let shippedDescriptors = EmbeddedWebExtensionRegistry.all.filter { $0.type != .searchToken }
         for upgradeCPM in [false, true] {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CPMLaunchScriptlets-\(UUID().uuidString)")
             createdTestExtensionDirs.append(directory)
             let storage = WebExtensionStorageProvider(extensionsDirectory: directory)
             installedExtensionStoringMock.installedExtensions = []
             var identifiers: [DuckDuckGoWebExtensionType: String] = [:]
-            for descriptor in EmbeddedWebExtensionRegistry.all {
+            for descriptor in shippedDescriptors {
                 let bundledURL = try XCTUnwrap(descriptor.bundledURL)
                 let metadata = try await WebExtensionMetadata.fromZip(at: bundledURL)
                 let identifier = UUID().uuidString
@@ -2902,12 +2997,12 @@ final class WebExtensionManagerTests: XCTestCase {
                                                 cacheRootDirectory: directory.appendingPathComponent("cache")))
             let coordinator = WebExtensionLifecycleCoordinator(manager: manager,
                                                                initialLoadGateEnabledProvider: { false },
-                                                               enabledTypesProvider: { Set(EmbeddedWebExtensionRegistry.all.map(\.type)) })
+                                                               enabledTypesProvider: { Set(shippedDescriptors.map(\.type)) })
             let launch = coordinator.loadAndSync()
             await fulfillment(of: [downloadStarted], timeout: 5)
 
             // A stalled scriptlet request must not hold back CPM or any other installed context.
-            XCTAssertEqual(manager.loadedEmbeddedExtensionTypes, Set(EmbeddedWebExtensionRegistry.all.map(\.type)))
+            XCTAssertEqual(manager.loadedEmbeddedExtensionTypes, Set(shippedDescriptors.map(\.type)))
             for (type, identifier) in identifiers where type != .embedded {
                 XCTAssertNotNil(manager.context(for: identifier), "\(type) must load before its scriptlets are fetched")
             }
@@ -2918,6 +3013,35 @@ final class WebExtensionManagerTests: XCTestCase {
             await fetcher.resume()
             await launch.value
             manager.unloadAllExtensions()
+        }
+    }
+
+    @MainActor
+    func testWhenBlankFrameOptimizationChangesBetweenLaunches_ThenInstalledCPMPackageFollowsIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CPMBlankFrames-\(UUID().uuidString)")
+        createdTestExtensionDirs.append(directory)
+        let storage = WebExtensionStorageProvider(extensionsDirectory: directory)
+        let descriptor = try XCTUnwrap(EmbeddedWebExtensionRegistry.descriptor(for: .embedded))
+        let optimizedFilename = try XCTUnwrap(descriptor.blankFrameOptimizedResourceFilename)
+
+        for (enabled, expectedFilename) in [(false, descriptor.resourceFilename),
+                                            (true, optimizedFilename),
+                                            (true, optimizedFilename),
+                                            (false, descriptor.resourceFilename)] {
+            let manager = WebExtensionManager(configuration: configurationMock,
+                                              controllerConfiguration: .nonPersistent(),
+                                              windowTabProvider: windowTabProviderMock,
+                                              storageProvider: storage,
+                                              installationStore: installedExtensionStoringMock,
+                                              isBlankFrameOptimizationEnabled: enabled,
+                                              handlerProvider: LaunchUpgradeHandlerProvider())
+            defer { manager.unloadAllExtensions() }
+
+            await manager.syncEmbeddedExtensions(enabledTypes: [.embedded])
+
+            let installed = try XCTUnwrap(manager.installedEmbeddedExtension(for: .embedded))
+            XCTAssertEqual(installed.filename, expectedFilename, "flag \(enabled)")
+            XCTAssertEqual(installedExtensionStoringMock.installedExtensions.filter { $0.embeddedType == .embedded }.count, 1)
         }
     }
 
@@ -3586,6 +3710,42 @@ private final class ScriptedOpenPortsNativeMessagingHandler: WebExtensionNativeM
                      applicationIdentifier: String?,
                      for context: WKWebExtensionContext) async throws -> Any? {
         nil
+    }
+}
+
+/// Refuses every port before it opens, and records what the extension reports through `sendNativeMessage`.
+@available(macOS 15.4, iOS 18.4, *)
+@MainActor
+private final class RefusingNativeMessagingHandler: WebExtensionNativeMessagingHandling {
+    let receivedReport = XCTestExpectation(description: "The extension reported what it saw")
+    private(set) var reports: [Any] = []
+    private(set) var connectCalls = 0
+    private let message: String
+
+    init(message: String) {
+        self.message = message
+    }
+
+    func validateConnection(applicationIdentifier: String?, for context: WKWebExtensionContext) throws {
+        throw NSError(domain: "RefusingNativeMessagingHandler", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    func connect(_ port: WKWebExtension.MessagePort,
+                 applicationIdentifier: String?,
+                 for context: WKWebExtensionContext) async throws {
+        connectCalls += 1
+    }
+
+    func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
+        false
+    }
+
+    func sendMessage(_ message: Any,
+                     applicationIdentifier: String?,
+                     for context: WKWebExtensionContext) async throws -> Any? {
+        reports.append(message)
+        receivedReport.fulfill()
+        return nil
     }
 }
 

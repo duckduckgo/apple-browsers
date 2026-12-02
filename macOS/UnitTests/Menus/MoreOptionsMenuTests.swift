@@ -24,8 +24,7 @@ import NetworkProtectionUI
 import Persistence
 import PrivacyConfig
 import SharedTestUtilities
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import VPN
 import XCTest
 @_spi(Testing) import Networking
@@ -603,7 +602,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         moreOptionsMenu.update()
         moreOptionsMenu.addToDock(moreOptionsMenu.items[1])
 
-        XCTAssertEqual(videoPresenter.presentations, [.done])
+        XCTAssertEqual(videoPresenter.presentations, [.init(entryPoint: .moreOptionsMenu, primaryAction: .done)])
         XCTAssertEqual(addToDockPixelFiring.actualFireCalls,
                        [ExpectedFireCall(pixel: GeneralPixel.userAddedToDockFromMoreOptionsMenu, frequency: .dailyAndStandard)])
     }

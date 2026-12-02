@@ -17,16 +17,18 @@
 //
 
 import Foundation
+import os.log
 import Persistence
+import PixelKit
 
 enum DeclaredAgeStorageKeys: String, StorageKeyDescribing {
     case lastRequestDate = "declaredAgeLastRequestDate"
-    case reinstallWasHandled = "declaredAgeReinstallWasHandled"
+    case requestWasNotRequired = "declaredAgeRequestWasNotRequired"
 }
 
 public struct DeclaredAgeSettings: StoringKeys {
     let lastRequestDate = StorageKey<Date>(DeclaredAgeStorageKeys.lastRequestDate)
-    let reinstallWasHandled = StorageKey<Bool>(DeclaredAgeStorageKeys.reinstallWasHandled)
+    let requestWasNotRequired = StorageKey<Bool>(DeclaredAgeStorageKeys.requestWasNotRequired)
 
     public init() {}
 }
@@ -36,52 +38,88 @@ public final class DeclaredAgeRequester {
 
     private let service: DeclaredAgeServicing
     private let storage: any ThrowingKeyedStoring<DeclaredAgeSettings>
+    private let pixelFiring: PixelFiring?
     private let now: () -> Date
 
     public init(service: DeclaredAgeServicing,
                 storage: any ThrowingKeyedStoring<DeclaredAgeSettings>,
+                pixelFiring: PixelFiring? = PixelKit.shared,
                 now: @escaping () -> Date = Date.init) {
         self.service = service
         self.storage = storage
+        self.pixelFiring = pixelFiring
         self.now = now
     }
 
-    public func isRequestNeeded(isReinstall: Bool) async -> Bool {
-        guard isRequestDue(isReinstall: isReinstall) else {
+    /// Throws when Apple cannot tell, so callers must not mark it as not required.
+    public func isRequestNeeded() async throws -> Bool {
+        guard isRequestDue() else {
+            Logger.declaredAge.info("Request is not due")
             return false
         }
 
-        return (try? await service.isRequestRequired()) ?? false
+        do {
+            let isRequired = try await service.isRequestRequired()
+            Logger.declaredAge.info("Request is required: \(isRequired)")
+            return isRequired
+        } catch {
+            Logger.declaredAge.error("Failed to check whether a request is required: \(String(describing: error), privacy: .public)")
+            throw error
+        }
     }
 
-    public func requestDeclaredAge(isReinstall: Bool, in anchor: DeclaredAgeAnchor) async -> Bool {
+    /// Apple's "no" is final, so the check is never made again.
+    public func markNotRequired() {
+        // Already asked or already marked, so there is nothing to record.
+        guard isRequestDue() else {
+            return
+        }
+
+        try? storage.set(true, for: \.requestWasNotRequired)
+        Logger.declaredAge.info("Marked as not required")
+        pixelFiring?.fire(DeclaredAgePixel.checkNotRequired, frequency: .standard)
+    }
+
+    public func requestDeclaredAge(in anchor: DeclaredAgeAnchor) async -> Bool {
         guard await request(in: anchor) else {
             // No marker is stored, so the next launch retries.
             return false
         }
 
-        markRequested(isReinstall: isReinstall)
+        markRequested()
         return true
     }
 
-    /// `isReinstall` stays true on every launch after a reinstall, so it only counts until a request succeeds.
-    public func isRequestDue(isReinstall: Bool) -> Bool {
-        if isReinstall && (try? storage.reinstallWasHandled) != true {
-            return true
-        }
-
-        return (try? storage.lastRequestDate) == nil
+    public func isRequestDue() -> Bool {
+        return (try? storage.lastRequestDate) == nil && (try? storage.requestWasNotRequired) != true
     }
 }
 
 private extension DeclaredAgeRequester {
 
     func request(in anchor: DeclaredAgeAnchor) async -> Bool {
-        (try? await service.requestDeclaredAge(in: anchor)) ?? false
+        pixelFiring?.fire(DeclaredAgePixel.requestShown, frequency: .standard)
+
+        let didRequest: Bool
+
+        do {
+            didRequest = try await service.requestDeclaredAge(in: anchor)
+            Logger.declaredAge.info("Request finished (supported by the OS: \(didRequest))")
+
+        } catch {
+            Logger.declaredAge.error("Request failed: \(String(describing: error), privacy: .public)")
+            pixelFiring?.fire(DeclaredAgePixel.requestFailed, frequency: .dailyAndCount)
+            return false
+        }
+
+        if didRequest {
+            pixelFiring?.fire(DeclaredAgePixel.requestCompleted, frequency: .standard)
+        }
+
+        return didRequest
     }
 
-    func markRequested(isReinstall: Bool) {
+    func markRequested() {
         try? storage.set(now(), for: \.lastRequestDate)
-        try? storage.set(isReinstall, for: \.reinstallWasHandled)
     }
 }

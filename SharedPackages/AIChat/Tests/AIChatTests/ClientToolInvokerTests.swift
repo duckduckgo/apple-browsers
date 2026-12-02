@@ -243,6 +243,47 @@ struct ClientToolInvokerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [BrowserToolPermissionState.deny, .ask])
+    func bookmarkTabFollowsStoredPermission(state: BrowserToolPermissionState) async throws {
+        let url = try #require(URL(string: "https://example.com/wiki/Kyoto"))
+        let context = BrowserToolCallContext(ownerTabID: "owner", isBurner: false)
+        var savedURLs: [URL] = []
+        let tool = BookmarkTabBrowserTool { _, context in
+            .success(.init(id: context.ownerTabID, url: url) { (url, "Kyoto") })
+        } save: { tab, _, _ in
+            savedURLs.append(tab.url)
+            return .init(alreadyBookmarked: false, folderCreated: false)
+        }
+        let permissions = ClientToolTestPermissions()
+        permissions.storedDecisions[tool.name] = state == .ask ? nil : .deny
+        let coordinator = ClientToolPermissionCoordinator(permissions: permissions)
+        let invoker = BrowserToolInvoker(catalog: BrowserToolCatalog(tools: [tool], configuration: ClientToolTestConfiguration()),
+                                         clientToolPermissions: coordinator)
+        let source = ClientToolTestSource()
+        source.onPush = { [weak source] prompt in
+            guard let source else { return false }
+            #expect(savedURLs.isEmpty)
+            coordinator.respond(to: prompt, decision: .allowOnce, from: source)
+            return true
+        }
+        let payload: JSONValue = ["callId": "bookmark", "capability": ["name": "bookmarkTab", "version": 1], "input": [:]]
+        let request = try JSONDecoder().decode(ExecuteClientToolRequest.self, from: JSONEncoder().encode(payload))
+
+        let response = await invoker.invokeClientTool(request, context: context, permissionPrompter: source)
+
+        if state == .ask {
+            #expect(source.prompts.map(\.target) == [url.absoluteString])
+            #expect(savedURLs == [url])
+            #expect(response == .success(callId: "bookmark", value: ["tabId": "owner", "alreadyBookmarked": false, "folderCreated": false]))
+        } else {
+            #expect(source.prompts.isEmpty)
+            #expect(savedURLs.isEmpty)
+            #expect(response == .failure(callId: "bookmark", error: .denied))
+        }
+        #expect(permissions.writes == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func automaticToolRunsWithoutAStoredChoice() async throws {
         let harness = ClientToolTestHarness()
@@ -380,6 +421,37 @@ extension ClientToolInvokerTests {
         #expect(response == .failure(callId: "call", error: .invalidArguments))
         #expect(harness.source.prompts.isEmpty)
         #expect(harness.tool.calls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [JSONValue.object([:]), .object(["tabIds": []]), .object(["tabIds": [1]])])
+    func invalidCloseTabsArgumentsCannotGrantChatAccess(input: JSONValue) async throws {
+        let tool = CloseTabsBrowserTool { _, _ in
+            Issue.record("Invalid arguments must never resolve tabs")
+            return .failure(.unavailable)
+        }
+        let coordinator = ClientToolPermissionCoordinator(permissions: ClientToolTestPermissions())
+        let configuration = ClientToolTestConfiguration()
+        configuration.isRequestAccessEnabled = true
+        let invoker = BrowserToolInvoker(catalog: BrowserToolCatalog(tools: [tool], configuration: configuration),
+                                         clientToolPermissions: coordinator)
+        let source = ClientToolTestSource()
+        source.onPush = { [weak source] prompt in
+            guard let source else { return false }
+            coordinator.respond(to: prompt, decision: .allowForChat, from: source)
+            return true
+        }
+        let payload: JSONValue = [
+            "callId": "close", "chatId": "chat", "capability": ["name": "closeTabs", "version": 1], "input": input
+        ]
+        let request = try JSONDecoder().decode(ExecuteClientToolRequest.self, from: JSONEncoder().encode(payload))
+        let context = BrowserToolCallContext(ownerTabID: "owner", isBurner: false)
+
+        let response = await invoker.invokeClientTool(request, context: context, permissionPrompter: source)
+
+        #expect(response == .failure(callId: "close", error: .invalidArguments))
+        #expect(source.prompts.isEmpty)
+        #expect(coordinator.state(for: tool, chatID: "chat") == .ask)
     }
 
     @available(iOS 16, macOS 13, *)

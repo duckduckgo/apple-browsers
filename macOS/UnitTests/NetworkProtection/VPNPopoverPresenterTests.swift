@@ -20,8 +20,7 @@ import XCTest
 import Combine
 import VPN
 import PrivacyConfig
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -29,7 +28,6 @@ final class VPNPopoverPresenterTests: XCTestCase {
 
     var sut: DefaultVPNUpsellPopoverPresenter!
     var mockSubscriptionManager: SubscriptionManagerMock!
-    var mockFeatureFlagger: MockFeatureFlagger!
     var mockDefaultBrowserProvider: MockDefaultBrowserProvider!
     var mockPersistor: MockVPNUpsellUserDefaultsPersistor!
     var vpnUpsellVisibilityManager: VPNUpsellVisibilityManager!
@@ -39,14 +37,12 @@ final class VPNPopoverPresenterTests: XCTestCase {
     override func setUp() {
         super.setUp()
         mockSubscriptionManager = SubscriptionManagerMock()
-        mockFeatureFlagger = MockFeatureFlagger()
         mockDefaultBrowserProvider = MockDefaultBrowserProvider()
         mockPersistor = MockVPNUpsellUserDefaultsPersistor()
         firedPixels = []
 
         vpnUpsellVisibilityManager = makeVPNUpsellVisibilityManager()
-        buttonDelegate = VPNUpsellToolbarButtonPromoDelegate(featureFlagger: mockFeatureFlagger,
-                                                             visibilityManager: vpnUpsellVisibilityManager,
+        buttonDelegate = VPNUpsellToolbarButtonPromoDelegate(visibilityManager: vpnUpsellVisibilityManager,
                                                              persistor: mockPersistor)
 
         sut = DefaultVPNUpsellPopoverPresenter(
@@ -64,7 +60,6 @@ final class VPNPopoverPresenterTests: XCTestCase {
         vpnUpsellVisibilityManager = nil
         buttonDelegate = nil
         mockSubscriptionManager = nil
-        mockFeatureFlagger = nil
         mockDefaultBrowserProvider = nil
         firedPixels = []
         mockPersistor = nil

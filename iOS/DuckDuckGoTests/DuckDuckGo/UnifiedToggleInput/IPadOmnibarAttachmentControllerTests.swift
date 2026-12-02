@@ -22,7 +22,7 @@ import Combine
 import DesignResourcesKit
 import FeatureFlags_iOS
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import XCTest
 @testable import DuckDuckGo

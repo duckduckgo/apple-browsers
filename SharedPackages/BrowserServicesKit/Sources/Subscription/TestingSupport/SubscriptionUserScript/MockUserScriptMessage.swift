@@ -21,6 +21,7 @@ import WebKit
 
 /// A mock implementation of `UserScriptMessage` for testing.
 /// Use this instead of instantiating `WKScriptMessage` directly, which can cause crashes.
+@_spi(Testing)
 public struct MockUserScriptMessage: UserScriptMessage {
     public var messageName: String
     public var messageBody: Any

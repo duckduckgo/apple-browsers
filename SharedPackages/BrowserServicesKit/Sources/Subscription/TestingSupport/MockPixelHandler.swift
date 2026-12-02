@@ -16,9 +16,9 @@
 //  limitations under the License.
 //
 
-import Subscription
 import os.log
 
+@_spi(Testing)
 public struct MockPixelHandler: SubscriptionPixelHandling {
 
     public init() {}

@@ -18,8 +18,7 @@
 
 import XCTest
 import Common
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
 extension SubscriptionManagerTests {
 

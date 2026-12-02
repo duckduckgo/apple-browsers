@@ -27,8 +27,7 @@ import UIKit
 import UserScript
 import XCTest
 import WebKit
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 @testable import Core
 

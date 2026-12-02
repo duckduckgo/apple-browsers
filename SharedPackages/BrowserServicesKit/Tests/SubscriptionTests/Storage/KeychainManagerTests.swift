@@ -18,8 +18,7 @@
 
 import XCTest
 import Combine
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import Common
 
 final class KeychainManagerTests: XCTestCase {

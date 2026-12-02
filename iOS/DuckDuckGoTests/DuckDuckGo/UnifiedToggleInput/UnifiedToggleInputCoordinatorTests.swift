@@ -24,7 +24,7 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Core
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import UserScript
 import WebKit

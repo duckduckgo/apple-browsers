@@ -19,8 +19,7 @@
 import XCTest
 import Networking
 @_spi(Testing) import WideEvent
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
 final class AuthV2WideEventTests: XCTestCase {
 

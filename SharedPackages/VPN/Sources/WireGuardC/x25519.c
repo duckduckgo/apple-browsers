@@ -6,8 +6,8 @@
  */
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
-#include <assert.h>
 #include <CommonCrypto/CommonRandom.h>
 
 #include "x25519.h"

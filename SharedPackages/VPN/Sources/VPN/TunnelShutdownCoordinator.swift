@@ -1,5 +1,5 @@
 //
-//  AccessRevocationHandler.swift
+//  TunnelShutdownCoordinator.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -20,9 +20,14 @@ import ConcurrencyExtensions
 import Foundation
 import os.log
 
-/// Coordinates access-revocation messaging and shutdown decisions; callers retain tunnel cancellation.
+/// Owns shutdown sequencing in the tunnel extension; the provider supplies the underlying tunnel operations.
 @MainActor
-final class AccessRevocationHandler {
+final class TunnelShutdownCoordinator {
+    enum OnDemandDisableOutcome: Equatable {
+        case onDemandDisabled
+        case onDemandDisableFailed
+    }
+
     enum AuthNotification {
         case subscriptionExpired
         /// The tunnel couldn't start because no auth token is stored.
@@ -42,6 +47,7 @@ final class AccessRevocationHandler {
     private let startupGuard: VPNStartupGuard
     private let notificationsPresenter: VPNNotificationsPresenting
     private let onDemandController: OnDemandControlling
+    private let cancelTunnel: @MainActor (Error) async -> Void
     private let hasStartedSuccessfully: @MainActor () -> Bool
     private let stopMonitors: @MainActor () async -> Void
     private let enterReasserting: @MainActor () -> Void
@@ -51,6 +57,7 @@ final class AccessRevocationHandler {
          startupGuard: VPNStartupGuard,
          notificationsPresenter: VPNNotificationsPresenting,
          onDemandController: OnDemandControlling,
+         cancelTunnel: @escaping @MainActor (Error) async -> Void,
          hasStartedSuccessfully: @escaping @MainActor () -> Bool,
          stopMonitors: @escaping @MainActor () async -> Void,
          enterReasserting: @escaping @MainActor () -> Void,
@@ -61,35 +68,54 @@ final class AccessRevocationHandler {
         self.startupGuard = startupGuard
         self.notificationsPresenter = notificationsPresenter
         self.onDemandController = onDemandController
+        self.cancelTunnel = cancelTunnel
         self.hasStartedSuccessfully = hasStartedSuccessfully
         self.stopMonitors = stopMonitors
         self.enterReasserting = enterReasserting
         self.waitForNotification = waitForNotification
     }
 
-    /// Returns whether on-demand was disabled successfully; the caller decides whether to cancel the tunnel.
-    func handleAccessRevoked(dueTo error: Error, notification: AuthNotification) async -> Bool {
+    /// Notifies the user, then disables on-demand before cancelling the tunnel with the original error.
+    /// If disabling fails, applies the fallback without cancelling. Callers must not cancel again afterward.
+    func shutdownRunningTunnel(dueTo error: Error, notification: AuthNotification) async {
+        await presentNotification(notification)
+
+        if await disableOnDemandOrApplyFallback(dueTo: error) == .onDemandDisabled {
+            await cancelTunnel(error)
+        }
+    }
+
+    /// Handles a start that will fail, without ever cancelling the tunnel, even after an earlier successful start.
+    /// A notification includes the presentation delay; omitting it skips both notification and delay.
+    /// The caller uses the outcome to decide startup backoff and completes the failed start with its original error.
+    func handleFailedStart(dueTo error: Error, notification: AuthNotification? = nil) async -> OnDemandDisableOutcome {
+        if let notification {
+            await presentNotification(notification)
+        }
+
+        return await disableOnDemandOrApplyFallback(dueTo: error)
+    }
+
+    private func presentNotification(_ notification: AuthNotification) async {
         if notification == .subscriptionExpired {
             defaults.enableEntitlementMessaging() // Show an alert and notification in the main app
         }
 
         notification.present(with: notificationsPresenter)
 
-        // Give the notification a chance to show up, even if the wait is cancelled.
+        // Give the notification a chance to show up; a cancelled wait still proceeds to shutdown handling.
         try? await waitForNotification()
-
-        return await shutdown(dueTo: error)
     }
 
-    /// Disables on-demand without presenting a notification or cancelling the tunnel.
-    /// Returns false after blocking automatic startup if disabling on-demand fails.
-    func shutdown(dueTo error: Error) async -> Bool {
+    /// Failure always persists the automatic-start block before stopping monitors and entering reasserting.
+    /// Monitor and reasserting actions apply only if the tunnel has previously started successfully.
+    private func disableOnDemandOrApplyFallback(dueTo error: Error) async -> OnDemandDisableOutcome {
         Logger.networkProtection.log("Shutting down due to: \(error.localizedDescription, privacy: .public)")
 
         do {
             try await onDemandController.disableOnDemandIfSupportedByOS()
 
-            return true
+            return .onDemandDisabled
         } catch {
             Logger.networkProtection.debug("Shutdown cancelled, probably because the OS does not support disabling on-demand: \(error.localizedDescription, privacy: .public)")
 
@@ -104,7 +130,7 @@ final class AccessRevocationHandler {
                 enterReasserting()
             }
 
-            return false
+            return .onDemandDisableFailed
         }
     }
 }

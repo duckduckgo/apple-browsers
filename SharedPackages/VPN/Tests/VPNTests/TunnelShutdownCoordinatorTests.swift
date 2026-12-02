@@ -1,5 +1,5 @@
 //
-//  AccessRevocationHandlerTests.swift
+//  TunnelShutdownCoordinatorTests.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -21,29 +21,49 @@ import XCTest
 @testable import VPN
 
 @MainActor
-final class AccessRevocationHandlerTests: XCTestCase {
-    func testDirectShutdownDisablesOnDemandWithoutNotificationOrDelay() async throws {
+final class TunnelShutdownCoordinatorTests: XCTestCase {
+    func testFailedStartWithoutNotificationSkipsDelayAndCancellation() async throws {
         let fixture = Fixture()
         fixture.effects.hasStartedSuccessfully = true
 
-        let succeeded = await fixture.handler.shutdown(dueTo: TestError.accessRevoked)
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked)
 
-        XCTAssertTrue(succeeded)
+        XCTAssertEqual(outcome, .onDemandDisabled)
         XCTAssertEqual(fixture.effects.events, [.disableOnDemand])
         XCTAssertEqual(try fixture.persistedStartupDecision(), .allowed)
         XCTAssertFalse(fixture.defaults.showEntitlementAlert)
         XCTAssertFalse(fixture.defaults.showEntitlementNotification)
     }
 
-    func testSuccessfulShutdownDoesNotClearAnExistingStartupBlock() async throws {
+    func testSuccessfulPreparationDoesNotClearAnExistingStartupBlock() async throws {
         let fixture = Fixture()
         VPNStartupGuard(defaults: fixture.defaults).blockStartup()
 
-        let succeeded = await fixture.handler.shutdown(dueTo: TestError.accessRevoked)
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked)
 
-        XCTAssertTrue(succeeded)
+        XCTAssertEqual(outcome, .onDemandDisabled)
         XCTAssertEqual(try fixture.persistedStartupDecision(), .blocked)
         XCTAssertEqual(fixture.effects.events, [.disableOnDemand])
+    }
+
+    func testRunningShutdownWaitsForOnDemandBeforeCancellingWithOriginalError() async {
+        let fixture = Fixture()
+        let error = NSError(domain: "AccessRevoked", code: 42)
+        let gate = Gate()
+        fixture.onDemand.beforeResult = { await gate.wait() }
+        let task = Task {
+            await fixture.coordinator.shutdownRunningTunnel(dueTo: error, notification: .signedOut)
+        }
+
+        await fulfillment(of: [gate.entered], timeout: 1)
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertTrue(fixture.effects.cancelledErrors.isEmpty)
+        gate.open()
+        await task.value
+
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand, .cancelTunnel])
+        XCTAssertEqual(fixture.effects.cancelledErrors.count, 1)
+        XCTAssertTrue(fixture.effects.cancelledErrors.first as? NSError === error)
     }
 
     func testExpirationEnablesMessagingBeforePresentationAndWaitsBeforeShutdown() async throws {
@@ -51,17 +71,16 @@ final class AccessRevocationHandlerTests: XCTestCase {
         let gate = Gate()
         fixture.effects.waitForNotification = { await gate.wait() }
         let task = Task {
-            await fixture.handler.handleAccessRevoked(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
+            await fixture.coordinator.shutdownRunningTunnel(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
         }
 
         await fulfillment(of: [gate.entered], timeout: 1)
         XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification])
         XCTAssertEqual(fixture.notifications.messagingAtPresentation, [MessagingState(alert: true, notification: true)])
         gate.open()
-        let succeeded = await task.value
+        await task.value
 
-        XCTAssertTrue(succeeded)
-        XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand, .cancelTunnel])
         XCTAssertEqual(try fixture.persistedStartupDecision(), .allowed)
     }
 
@@ -70,10 +89,9 @@ final class AccessRevocationHandlerTests: XCTestCase {
         fixture.defaults.showEntitlementAlert = true
         fixture.defaults.showEntitlementNotification = false
 
-        let succeeded = await fixture.handler.handleAccessRevoked(dueTo: TestError.accessRevoked, notification: .signedOut)
+        await fixture.coordinator.shutdownRunningTunnel(dueTo: TestError.accessRevoked, notification: .signedOut)
 
-        XCTAssertTrue(succeeded)
-        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand, .cancelTunnel])
         XCTAssertEqual(fixture.notifications.messagingAtPresentation, [MessagingState(alert: true, notification: false)])
         XCTAssertTrue(fixture.defaults.showEntitlementAlert)
         XCTAssertFalse(fixture.defaults.showEntitlementNotification)
@@ -83,60 +101,83 @@ final class AccessRevocationHandlerTests: XCTestCase {
         let fixture = Fixture()
         fixture.defaults.suppressEntitlementMessaging = true
 
-        let succeeded = await fixture.handler.handleAccessRevoked(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
+        await fixture.coordinator.shutdownRunningTunnel(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
 
-        XCTAssertTrue(succeeded)
-        XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand, .cancelTunnel])
         XCTAssertEqual(fixture.notifications.messagingAtPresentation, [MessagingState(alert: false, notification: false)])
         XCTAssertFalse(fixture.defaults.showEntitlementAlert)
         XCTAssertFalse(fixture.defaults.showEntitlementNotification)
         XCTAssertTrue(fixture.defaults.suppressEntitlementMessaging)
     }
 
-    func testUnsupportedDisablingBlocksStartupBeforeStoppingMonitorsAndReasserting() async throws {
+    func testUnsupportedDisablingBlocksStartupBeforeStoppingMonitorsAndReassertingWithoutCancelling() async throws {
         let fixture = Fixture()
         fixture.effects.hasStartedSuccessfully = true
         fixture.onDemand.error = TestError.notSupportedByOS
         let gate = Gate()
         fixture.effects.stopMonitors = { await gate.wait() }
         let task = Task {
-            await fixture.handler.handleAccessRevoked(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
+            await fixture.coordinator.shutdownRunningTunnel(dueTo: TestError.accessRevoked, notification: .subscriptionExpired)
         }
 
         await fulfillment(of: [gate.entered], timeout: 1)
         XCTAssertEqual(try fixture.persistedStartupDecision(), .blocked)
         XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand, .stopMonitors])
         gate.open()
-        let succeeded = await task.value
+        await task.value
 
-        XCTAssertFalse(succeeded)
         XCTAssertEqual(fixture.effects.events, [.entitlementNotification, .waitForNotification, .disableOnDemand, .stopMonitors, .enterReasserting])
+        XCTAssertTrue(fixture.effects.cancelledErrors.isEmpty)
     }
 
-    func testUnsupportedDisablingBeforeFirstStartBlocksStartupWithoutReasserting() async throws {
+    func testUnsupportedDisablingBeforeFirstStartBlocksStartupWithoutReassertingOrCancelling() async throws {
         let fixture = Fixture()
         fixture.onDemand.error = TestError.notSupportedByOS
 
-        let succeeded = await fixture.handler.shutdown(dueTo: TestError.accessRevoked)
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked)
 
-        XCTAssertFalse(succeeded)
+        XCTAssertEqual(outcome, .onDemandDisableFailed)
         XCTAssertEqual(try fixture.persistedStartupDecision(), .blocked)
         XCTAssertEqual(fixture.effects.events, [.disableOnDemand])
     }
 
-    func testOtherDisablingErrorsUseTheSameFallback() async throws {
+    func testFailedStartWithNotificationDoesNotCancelOnSuccessfulDisabling() async {
+        let fixture = Fixture()
+        fixture.effects.hasStartedSuccessfully = true
+
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked, notification: .signedOut)
+
+        XCTAssertEqual(outcome, .onDemandDisabled)
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertTrue(fixture.effects.cancelledErrors.isEmpty)
+    }
+
+    func testFailedStartWithNotificationReportsDisablingFailureWithoutCancelling() async throws {
+        let fixture = Fixture()
+        fixture.onDemand.error = TestError.notSupportedByOS
+
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked, notification: .signedOut)
+
+        XCTAssertEqual(outcome, .onDemandDisableFailed)
+        XCTAssertEqual(try fixture.persistedStartupDecision(), .blocked)
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertTrue(fixture.effects.cancelledErrors.isEmpty)
+    }
+
+    func testFailedStartAfterPreviousSuccessAppliesFallbackForOtherErrorsWithoutCancelling() async throws {
         let fixture = Fixture()
         fixture.effects.hasStartedSuccessfully = true
         fixture.onDemand.error = NSError(domain: "PreferencesError", code: 1)
 
-        let succeeded = await fixture.handler.shutdown(dueTo: TestError.accessRevoked)
+        let outcome = await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked)
 
-        XCTAssertFalse(succeeded)
+        XCTAssertEqual(outcome, .onDemandDisableFailed)
         XCTAssertEqual(try fixture.persistedStartupDecision(), .blocked)
         XCTAssertEqual(fixture.effects.events, [.disableOnDemand, .stopMonitors, .enterReasserting])
+        XCTAssertTrue(fixture.effects.cancelledErrors.isEmpty)
     }
 
-    func testCancelledNotificationWaitStillAttemptsShutdown() async {
+    func testCancelledNotificationWaitStillAttemptsShutdownAndCancellation() async {
         let fixture = Fixture()
         let gate = Gate()
         fixture.effects.waitForNotification = {
@@ -144,16 +185,15 @@ final class AccessRevocationHandlerTests: XCTestCase {
             try Task.checkCancellation()
         }
         let task = Task {
-            await fixture.handler.handleAccessRevoked(dueTo: TestError.accessRevoked, notification: .signedOut)
+            await fixture.coordinator.shutdownRunningTunnel(dueTo: TestError.accessRevoked, notification: .signedOut)
         }
 
         await fulfillment(of: [gate.entered], timeout: 1)
         task.cancel()
         gate.open()
-        let succeeded = await task.value
+        await task.value
 
-        XCTAssertTrue(succeeded)
-        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand])
+        XCTAssertEqual(fixture.effects.events, [.signedOutNotification, .waitForNotification, .disableOnDemand, .cancelTunnel])
     }
 
     func testSuccessfulStartStateIsReadAfterDisablingFails() async {
@@ -161,14 +201,14 @@ final class AccessRevocationHandlerTests: XCTestCase {
         let gate = Gate()
         fixture.onDemand.beforeResult = { await gate.wait() }
         fixture.onDemand.error = TestError.notSupportedByOS
-        let task = Task { await fixture.handler.shutdown(dueTo: TestError.accessRevoked) }
+        let task = Task { await fixture.coordinator.handleFailedStart(dueTo: TestError.accessRevoked) }
 
         await fulfillment(of: [gate.entered], timeout: 1)
         fixture.effects.hasStartedSuccessfully = true
         gate.open()
-        let succeeded = await task.value
+        let outcome = await task.value
 
-        XCTAssertFalse(succeeded)
+        XCTAssertEqual(outcome, .onDemandDisableFailed)
         XCTAssertEqual(fixture.effects.events, [.disableOnDemand, .stopMonitors, .enterReasserting])
     }
 }
@@ -183,6 +223,7 @@ private enum Event: Equatable {
     case signedOutNotification
     case waitForNotification
     case disableOnDemand
+    case cancelTunnel
     case stopMonitors
     case enterReasserting
 }
@@ -195,18 +236,19 @@ private struct MessagingState: Equatable {
 private final class Effects {
     var events: [Event] = []
     var hasStartedSuccessfully = false
+    var cancelledErrors: [Error] = []
     var waitForNotification: (@MainActor () async throws -> Void)?
     var stopMonitors: (@MainActor () async -> Void)?
 }
 
 @MainActor
 private final class Fixture {
-    let suiteName = "AccessRevocationHandlerTests.\(UUID().uuidString)"
+    let suiteName = "TunnelShutdownCoordinatorTests.\(UUID().uuidString)"
     let defaults: UserDefaults
     let effects = Effects()
     let notifications: Notifications
     let onDemand: OnDemandStub
-    let handler: AccessRevocationHandler
+    let coordinator: TunnelShutdownCoordinator
 
     init() {
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -214,11 +256,15 @@ private final class Fixture {
         let effects = effects
         notifications = Notifications(defaults: defaults, effects: effects)
         onDemand = OnDemandStub(effects: effects)
-        handler = AccessRevocationHandler(
+        coordinator = TunnelShutdownCoordinator(
             defaults: defaults,
             startupGuard: VPNStartupGuard(defaults: defaults),
             notificationsPresenter: notifications,
             onDemandController: onDemand,
+            cancelTunnel: { error in
+                effects.events.append(.cancelTunnel)
+                effects.cancelledErrors.append(error)
+            },
             hasStartedSuccessfully: { effects.hasStartedSuccessfully },
             stopMonitors: {
                 effects.events.append(.stopMonitors)

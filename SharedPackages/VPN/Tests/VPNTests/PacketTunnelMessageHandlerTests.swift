@@ -352,37 +352,33 @@ final class PacketTunnelMessageHandlerTests: XCTestCase {
 
     // MARK: - Tunnel Lifecycle Dependent Handlers
 
-    func testSimulatedExpirationCancelsWithOriginalErrorAfterSuccessfulShutdown() {
-        let expectation = expectation(description: "completion called")
+    func testSimulatedExpirationDelegatesShutdownAndCompletesAfterItFinishes() async {
+        let started = expectation(description: "shutdown started")
+        let completion = expectation(description: "completion called")
+        var finishShutdown: CheckedContinuation<Void, Never>?
+        var didComplete = false
+        tunnelLifecycle.onShutdownRunningTunnel = {
+            await withCheckedContinuation { continuation in
+                finishShutdown = continuation
+                started.fulfill()
+            }
+        }
         let request = ExtensionRequest.command(.simulateSubscriptionExpirationInTunnel)
 
         handler.handleAppMessage(ExtensionMessage.request(request).rawValue) { data in
             XCTAssertNil(data)
-            expectation.fulfill()
+            didComplete = true
+            completion.fulfill()
         }
 
-        wait(for: [expectation], timeout: 1)
-        XCTAssertTrue(tunnelLifecycle.handleAccessRevokedCalled)
-        XCTAssertEqual(tunnelLifecycle.handleAccessRevokedNotification, .subscriptionExpired)
-        XCTAssertEqual(tunnelLifecycle.cancelTunnelCallCount, 1)
-        XCTAssertEqual(tunnelLifecycle.cancelTunnelError as? NSError, tunnelLifecycle.handleAccessRevokedError as? NSError)
-        XCTAssertEqual((tunnelLifecycle.cancelTunnelError as? PacketTunnelProvider.TunnelError)?.code, .simulateSubscriptionExpiration)
-    }
-
-    func testSimulatedExpirationDoesNotCancelWhenShutdownFails() {
-        tunnelLifecycle.handleAccessRevokedResult = false
-        let expectation = expectation(description: "completion called")
-        let request = ExtensionRequest.command(.simulateSubscriptionExpirationInTunnel)
-
-        handler.handleAppMessage(ExtensionMessage.request(request).rawValue) { data in
-            XCTAssertNil(data)
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1)
-        XCTAssertTrue(tunnelLifecycle.handleAccessRevokedCalled)
-        XCTAssertEqual(tunnelLifecycle.handleAccessRevokedNotification, .subscriptionExpired)
-        XCTAssertEqual(tunnelLifecycle.cancelTunnelCallCount, 0)
+        await fulfillment(of: [started], timeout: 1)
+        XCTAssertFalse(didComplete)
+        XCTAssertTrue(tunnelLifecycle.shutdownRunningTunnelCalled)
+        XCTAssertEqual(tunnelLifecycle.shutdownRunningTunnelNotification, .subscriptionExpired)
+        XCTAssertEqual((tunnelLifecycle.shutdownRunningTunnelError as? PacketTunnelProvider.TunnelError)?.code, .simulateSubscriptionExpiration)
+        finishShutdown?.resume()
+        await fulfillment(of: [completion], timeout: 1)
+        XCTAssertFalse(tunnelLifecycle.cancelTunnelCalled)
     }
 
     func testResetAllStateCallsResetRegistrationKeyAndCancelTunnel() {

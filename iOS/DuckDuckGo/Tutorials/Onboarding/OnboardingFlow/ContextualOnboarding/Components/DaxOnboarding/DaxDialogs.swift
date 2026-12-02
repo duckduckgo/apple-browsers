@@ -375,12 +375,15 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         visitedSiteAndFireButtonSeen
     }
 
-    /// `true` when onboarding starts with a Duck.ai chat: the Duck.ai CPP flow or the "Chat with AI" download reason.
+    /// `true` when onboarding continues with a Duck.ai chat: the Duck.ai CPP flow, the "Chat with AI" download reason,
+    /// or a user who picked Duck.ai on the Search / Duck.ai screen.
     /// These users don't see the search dialogs. They only see the Fire dialog, the end of journey and the Subscription promotion.
     /// Not used for the trackers demo path, or when Duck.ai is off: those users see the search dialogs.
     private var isAIFirstOnboarding: Bool {
         guard !settings.isChatFirstPath, isAIChatEnabled else { return false }
-        return tutorialSettings.onboardingFlowType == .duckAI || tutorialSettings.onboardingDownloadReason == .privateAIChat
+        return tutorialSettings.onboardingFlowType == .duckAI
+            || tutorialSettings.onboardingDownloadReason == .privateAIChat
+            || onboardingSearchExperienceProvider.didStartAIChatDuringOnboarding
     }
 
     var hasSeenOnboarding: Bool {

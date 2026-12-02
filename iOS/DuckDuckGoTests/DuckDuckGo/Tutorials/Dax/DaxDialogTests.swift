@@ -1322,22 +1322,37 @@ final class DaxDialog: XCTestCase {
         XCTAssertFalse(result)
     }
 
+    func testWhenSearchDownloadReasonAndDuckAIPickedOnSearchOrChatScreenThenNoBrowsingMessage() {
+        // GIVEN search path and the user picked Duck.ai on the Search / Duck.ai screen
+        let sut = makeAIFirstSUT(downloadReason: .browserPrivately, didStartAIChatDuringOnboarding: true)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+    }
+
     private func makeAIFirstSUT(
         settings: MockDaxDialogsSettings = MockDaxDialogsSettings(),
         flowType: OnboardingFlowType = .default,
         downloadReason: OnboardingDownloadReason? = nil,
         isAIChatEnabled: Bool = true,
+        didStartAIChatDuringOnboarding: Bool = false,
         onboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHelping = MockOnboardingSubscriptionPromotionHelper()
     ) -> DaxDialogs {
         let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: true)
         tutorialSettings.onboardingFlowType = flowType
         tutorialSettings.onboardingDownloadReason = downloadReason
+        let searchExperienceProvider = MockOnboardingSearchExperienceProvider()
+        searchExperienceProvider.didStartAIChatDuringOnboarding = didStartAIChatDuringOnboarding
         return DaxDialogs(
             settings: settings,
             entityProviding: entityProvider,
             variantManager: MockVariantManager(),
             onboardingSubscriptionPromotionHelper: onboardingSubscriptionPromotionHelper,
             aiChatSettings: MockAIChatSettingsProvider(isAIChatEnabled: isAIChatEnabled),
+            onboardingSearchExperienceProvider: searchExperienceProvider,
             timeLimit: makeDisabledContextualOnboardingTimeLimit(),
             timeLimitReporter: OnboardingPixelReporterMock(),
             tutorialSettings: tutorialSettings

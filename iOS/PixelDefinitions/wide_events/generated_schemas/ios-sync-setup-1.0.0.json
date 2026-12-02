@@ -300,6 +300,8 @@
                         "ai_chat",
                         "ai_chat_history",
                         "promotion_passwords_import",
+                        "promotion_passwords_import_autofill_settings",
+                        "promotion_passwords_import_data_import_hub",
                         "remote_message",
                         "typed_url_duck_com",
                         "typed_url_duck_ai"

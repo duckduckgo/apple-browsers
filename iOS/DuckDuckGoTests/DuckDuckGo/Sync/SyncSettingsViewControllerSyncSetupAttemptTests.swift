@@ -75,6 +75,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
             (Constants.aiChat, "ai_chat"),
             (Constants.aiChatHistory, "ai_chat_history"),
             (Constants.passwordsImportPromotion, "promotion_passwords_import"),
+            (Constants.passwordsImportPromotionAutofillSettings, "promotion_passwords_import_autofill_settings"),
+            (Constants.passwordsImportPromotionDataImportHub, "promotion_passwords_import_data_import_hub"),
             (Constants.startSyncFlow, "sync_recovery_prompt"),
             (Constants.startBackupFlow, "sync_recovery_prompt"),
             (Constants.bookmarksPromotion, "promotion_bookmarks"),

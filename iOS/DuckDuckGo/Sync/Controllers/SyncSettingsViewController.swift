@@ -45,13 +45,16 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         static let bookmarksAnotherDevicePromotion = "promotion_bookmarks_multi_device"
         static let passwordsAnotherDevicePromotion = "promotion_passwords_multi_device"
         static let passwordsImportPromotion = "promotion_passwords_import"
+        static let passwordsImportPromotionAutofillSettings = "promotion_passwords_import_autofill_settings"
+        static let passwordsImportPromotionDataImportHub = "promotion_passwords_import_data_import_hub"
         static let settingsPage = "settings_page"
         static let remoteMessage = "remote_message"
         static let aiChat = "ai_chat"
         static let aiChatHistory = "ai_chat_history"
 
         static let sourcesWithoutClassicPixelValue: Set<String> = [
-            passwordsImportPromotion, settingsPage, remoteMessage, aiChat, aiChatHistory
+            passwordsImportPromotion, passwordsImportPromotionAutofillSettings, passwordsImportPromotionDataImportHub,
+            settingsPage, remoteMessage, aiChat, aiChatHistory
         ]
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
         static let pairingFromDuckCom = "typed_url_duck_com"

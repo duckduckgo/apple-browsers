@@ -120,7 +120,8 @@ struct SyncSetupWideEventDefinitionTests {
         let sent: Set<String> = [
             Source.dataImportSummary, Source.dataImportSummarySyncPromotion, Source.bookmarksPromotion,
             Source.passwordsPromotion, Source.aiChatPromotion, Source.bookmarksAnotherDevicePromotion,
-            Source.passwordsAnotherDevicePromotion, Source.passwordsImportPromotion, Source.settingsPage,
+            Source.passwordsAnotherDevicePromotion, Source.passwordsImportPromotion, Source.passwordsImportPromotionAutofillSettings,
+            Source.passwordsImportPromotionDataImportHub, Source.settingsPage,
             Source.remoteMessage, Source.aiChat, Source.aiChatHistory, Source.syncRecoveryPromptContextName,
             Source.deepLinkContextName, SyncPairingURL.duckCom.rawValue, SyncPairingURL.duckAI.rawValue,
             SyncAutoRestoreHandler.sessionRestoreContextName

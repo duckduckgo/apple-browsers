@@ -36,11 +36,11 @@ struct AssistedOptOutQueueTests {
         fixture.dependencies.dataBrokerProtectionSettings = DataBrokerProtectionSettings(defaults: defaults)
         defaults.set(["beenverified.com"], forKey: "dbp.debug.testBrokerURLs")
         let queue = AssistedOptOutQueue(dependencies: fixture.dependencies)
-        #expect(try await queue.assistedOptOuts().isEmpty)
+        #expect(try await queue.assistedOptOutList().optOuts.isEmpty)
         #expect(fixture.database.scopedProfileFetchCount == 0)
         defaults.set(["testbroker.com"], forKey: "dbp.debug.testBrokerURLs")
         queue.invalidate()
-        #expect(try await queue.assistedOptOuts().count == 1)
+        #expect(try await queue.assistedOptOutList().optOuts.count == 1)
     }
 #endif
 

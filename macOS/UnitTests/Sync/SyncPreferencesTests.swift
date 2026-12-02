@@ -264,6 +264,7 @@ final class SyncPreferencesTests: XCTestCase {
     }
 
     func testOpeningDeviceActivityDismissesOnlyDisplayedEvents() throws {
+        ddgSyncing.authState = .active
         enableDeviceActivity(for: "user")
         ddgSyncing.pendingLoginActivity = [
             .init(id: "shown", occurredAt: Date(), deviceName: "iPad"),

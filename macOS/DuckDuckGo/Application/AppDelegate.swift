@@ -2346,6 +2346,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         urlEventHandler.handleFiles(files)
     }
 
+    func application(_ application: NSApplication,
+                     continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        urlEventHandler.handleUserActivity(userActivity)
+    }
+
     // MARK: - Web Extensions
 
     @MainActor

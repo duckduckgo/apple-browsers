@@ -91,6 +91,7 @@
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>ConfigurationIntent</string>
+		<string>NSUserActivityTypeBrowsingWeb</string>
 	</array>
 	<key>UIApplicationShortcutItems</key>
 	<array>

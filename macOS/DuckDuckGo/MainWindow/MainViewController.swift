@@ -893,8 +893,24 @@ final class MainViewController: NSViewController {
                     resizeNavigationBar(isHomePage: false, animated: false)
                 }
                 adjustFirstResponder(selectedTabViewModel: selectedTabViewModel, tabContent: content)
+                updateHandoffActivity(for: content)
             }
             .store(in: &self.tabViewModelCancellables)
+    }
+
+    /// Offers the selected tab's page to the user's other Apple devices.
+    /// AppKit makes the activity current while this window is main.
+    private func updateHandoffActivity(for content: Tab.TabContent) {
+        let webpageURL = featureFlagger.isFeatureOn(.browsingHandoff)
+            ? BrowsingHandoff.webpageURL(for: content, isBurner: isBurner)
+            : nil
+        guard webpageURL != userActivity?.webpageURL else { return }
+        userActivity?.invalidate()
+        userActivity = webpageURL.map { webpageURL in
+            let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+            activity.webpageURL = webpageURL
+            return activity
+        }
     }
 
     private func subscribeToFirstResponder() {

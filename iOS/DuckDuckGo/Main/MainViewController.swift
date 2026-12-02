@@ -8502,7 +8502,7 @@ extension MainViewController: TabDelegate {
 
     /// Without this, a tab opened in the background shows blank in the tab switcher until it's opened.
     private func updatePreviewForUnviewedBackgroundTab(_ tab: TabViewController) {
-        guard !tab.tabModel.viewed else { return }
+        guard featureFlagger.isFeatureOn(.backgroundTabPreviews), !tab.tabModel.viewed else { return }
         tab.preparePreviewOffScreen(in: viewCoordinator.contentContainer) { [weak self, weak tab] image in
             guard let self, let tab, let image else { return }
             previewsSource.update(preview: image, forTab: tab.tabModel)

@@ -38,7 +38,7 @@ protocol AuthV2TokenRefreshInstrumenting: AnyObject {
                                       signedOut: Bool)
 }
 
-public final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting {
+final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting {
 
     private let wideEvent: WideEventManaging
     private let isFeatureEnabled: () -> Bool

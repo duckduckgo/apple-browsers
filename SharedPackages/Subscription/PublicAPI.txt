@@ -1,22 +1,17 @@
-swift.class AppStoreTokenRecovery | actor AppStoreTokenRecovery
 swift.class AuthV2TokenRefreshWideEventData | class AuthV2TokenRefreshWideEventData
-swift.class BackupTokenRecovery | final class BackupTokenRecovery
 swift.class DefaultAppStorePurchaseFlow | final class DefaultAppStorePurchaseFlow
 swift.class DefaultAppStoreRestoreFlow | final class DefaultAppStoreRestoreFlow
-swift.class DefaultAuthV2TokenRefreshInstrumentation | final class DefaultAuthV2TokenRefreshInstrumentation
 swift.class DefaultFreeTrialConversionInstrumentationService | final class DefaultFreeTrialConversionInstrumentationService
 swift.class DefaultPendingTransactionHandler | final class DefaultPendingTransactionHandler
 swift.class DefaultStorePurchaseManager | final class DefaultStorePurchaseManager
 swift.class DefaultStripePurchaseFlow | final class DefaultStripePurchaseFlow
 swift.class DefaultSubscriptionManager | final class DefaultSubscriptionManager
-swift.class FeatureFlaggerMapping | class FeatureFlaggerMapping<Feature>
 swift.class KeychainManager | final class KeychainManager
 swift.class SubscriptionPlanChangeWideEventData | class SubscriptionPlanChangeWideEventData
 swift.class SubscriptionPurchaseWideEventData | class SubscriptionPurchaseWideEventData
 swift.class SubscriptionRestoreWideEventData | class SubscriptionRestoreWideEventData
 swift.class SubscriptionTokenKeychainStorage | final class SubscriptionTokenKeychainStorage
 swift.class SubscriptionUserScript | final class SubscriptionUserScript
-swift.class TokenRecoveryCoordinator | final class TokenRecoveryCoordinator
 swift.class WinBackOfferVisibilityManager | final class WinBackOfferVisibilityManager
 swift.enum APICachePolicy | enum APICachePolicy
 swift.enum AccountKeychainAccessError | enum AccountKeychainAccessError
@@ -50,10 +45,11 @@ swift.enum SubscriptionAutomaticSignOutPixelData.RecoveryOutcome | enum Recovery
 swift.enum SubscriptionAutomaticSignOutPixelData.StoredRefreshTokenState | enum StoredRefreshTokenState
 swift.enum SubscriptionAutomaticSignOutPixelData.TimeRemainingBucket | enum TimeRemainingBucket
 swift.enum SubscriptionAutomaticSignOutPixelData.TokenAgeBucket | enum TokenAgeBucket
+swift.enum SubscriptionConfiguration.Role | enum Role
 swift.enum SubscriptionEndpointServiceError | enum SubscriptionEndpointServiceError
 swift.enum SubscriptionEnvironment.PurchasePlatform | enum PurchasePlatform
 swift.enum SubscriptionEnvironment.ServiceEnvironment | enum ServiceEnvironment
-swift.enum SubscriptionFeatureFlags | enum SubscriptionFeatureFlags
+swift.enum SubscriptionFactory | enum SubscriptionFactory
 swift.enum SubscriptionKeychainTokenType | enum SubscriptionKeychainTokenType
 swift.enum SubscriptionManagerError | enum SubscriptionManagerError
 swift.enum SubscriptionOptionOffer.OfferType | enum OfferType
@@ -86,7 +82,6 @@ swift.enum SubscriptionUserScript.MessageName | enum MessageName
 swift.enum TierName | enum TierName
 swift.enum TierProductsLocation | enum TierProductsLocation
 swift.enum TokenRecoveryMethod | enum TokenRecoveryMethod
-swift.enum TokenRecoveryResult | enum TokenRecoveryResult
 swift.enum TokenRecoveryTrigger | enum TokenRecoveryTrigger
 swift.enum UserDidPurchaseSubscriptionUserInfoKey | enum UserDidPurchaseSubscriptionUserInfoKey
 swift.enum WideEvent:WideEventParameter.AuthV2AdoptionFeature | enum AuthV2AdoptionFeature
@@ -240,6 +235,11 @@ swift.enum.case SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.moreThanThr
 swift.enum.case SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.oneHourToOneDay | case oneHourToOneDay
 swift.enum.case SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.oneToThreeDays | case oneToThreeDays
 swift.enum.case SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.unknown | case unknown
+swift.enum.case SubscriptionConfiguration.Role.mainApp | case mainApp
+swift.enum.case SubscriptionConfiguration.Role.pirAgent | case pirAgent
+swift.enum.case SubscriptionConfiguration.Role.vpnAgent | case vpnAgent
+swift.enum.case SubscriptionConfiguration.Role.vpnAppExtension | case vpnAppExtension
+swift.enum.case SubscriptionConfiguration.Role.vpnSystemExtension(tokenStorage:serviceEnvironment:) | case vpnSystemExtension(tokenStorage: any AuthTokenStoring, serviceEnvironment: () -> SubscriptionEnvironment.ServiceEnvironment)
 swift.enum.case SubscriptionEndpointServiceError.invalidRequest | case invalidRequest
 swift.enum.case SubscriptionEndpointServiceError.invalidResponseCode(_:) | case invalidResponseCode(HTTPStatusCode)
 swift.enum.case SubscriptionEndpointServiceError.noData | case noData
@@ -247,9 +247,6 @@ swift.enum.case SubscriptionEnvironment.PurchasePlatform.appStore | case appStor
 swift.enum.case SubscriptionEnvironment.PurchasePlatform.stripe | case stripe
 swift.enum.case SubscriptionEnvironment.ServiceEnvironment.production | case production
 swift.enum.case SubscriptionEnvironment.ServiceEnvironment.staging | case staging
-swift.enum.case SubscriptionFeatureFlags.useSubscriptionNoProductsOverride | case useSubscriptionNoProductsOverride
-swift.enum.case SubscriptionFeatureFlags.useSubscriptionROWRegionOverride | case useSubscriptionROWRegionOverride
-swift.enum.case SubscriptionFeatureFlags.useSubscriptionUSARegionOverride | case useSubscriptionUSARegionOverride
 swift.enum.case SubscriptionKeychainTokenType.backup | case backup
 swift.enum.case SubscriptionKeychainTokenType.main | case main
 swift.enum.case SubscriptionManagerError.confirmationHasInvalidSubscription | case confirmationHasInvalidSubscription
@@ -267,6 +264,7 @@ swift.enum.case SubscriptionPixelType.getTokensError(_:_:) | case getTokensError
 swift.enum.case SubscriptionPixelType.invalidRefreshToken | case invalidRefreshToken
 swift.enum.case SubscriptionPixelType.invalidRefreshTokenRecovered(_:) | case invalidRefreshTokenRecovered(TokenRecoveryMethod?)
 swift.enum.case SubscriptionPixelType.invalidRefreshTokenSignedOut | case invalidRefreshTokenSignedOut
+swift.enum.case SubscriptionPixelType.keychainAccessError(_:_:_:) | case keychainAccessError(AccountKeychainAccessType, AccountKeychainAccessError, KeychainErrorSource)
 swift.enum.case SubscriptionPixelType.osDistributionActiveSubscription | case osDistributionActiveSubscription
 swift.enum.case SubscriptionPixelType.pendingTransactionApproved | case pendingTransactionApproved
 swift.enum.case SubscriptionPixelType.purchaseSuccessAfterPendingTransaction | case purchaseSuccessAfterPendingTransaction
@@ -370,10 +368,6 @@ swift.enum.case TierProductsLocation.country(_:) | case country(String)
 swift.enum.case TierProductsLocation.legacyUSRegion | case legacyUSRegion
 swift.enum.case TokenRecoveryMethod.appStore | case appStore
 swift.enum.case TokenRecoveryMethod.backup | case backup
-swift.enum.case TokenRecoveryResult.failed(_:) | case failed(Error)
-swift.enum.case TokenRecoveryResult.notApplicable | case notApplicable
-swift.enum.case TokenRecoveryResult.recovered | case recovered
-swift.enum.case TokenRecoveryResult.sessionChanged | case sessionChanged
 swift.enum.case TokenRecoveryTrigger.invalidToken | case invalidToken
 swift.enum.case TokenRecoveryTrigger.missingToken | case missingToken
 swift.extension Foundation:NSNotification.Name | extension NSNotification.Name
@@ -392,28 +386,22 @@ swift.func.op SubscriptionManagerError.==(_:_:) | static func == (lhs: Subscript
 swift.func.op SubscriptionPixelType.==(_:_:) | static func == (lhs: SubscriptionPixelType, rhs: SubscriptionPixelType) -> Bool
 swift.func.op SubscriptionTokenError.==(_:_:) | static func == (lhs: SubscriptionTokenError, rhs: SubscriptionTokenError) -> Bool
 swift.init AccountKeychainAccessType.init(rawValue:) | init?(rawValue: String)
-swift.init AppStoreTokenRecovery.init(purchasePlatform:restoreFlow:) | init(purchasePlatform: SubscriptionEnvironment.PurchasePlatform, restoreFlow: any AppStoreRestoreFlow)
 swift.init AuthV2TokenRefreshWideEventData.FailingStep.init(rawValue:) | init?(rawValue: String)
 swift.init AuthV2TokenRefreshWideEventData.StatusReason.init(rawValue:) | init?(rawValue: String)
 swift.init AuthV2TokenRefreshWideEventData.init(failingStep:errorData:contextData:appData:globalData:startedAt:) | init(failingStep: FailingStep? = nil, errorData: WideEventErrorData? = nil, contextData: WideEventContextData = WideEventContextData(), appData: WideEventAppData = WideEventAppData(), globalData: WideEventGlobalData = WideEventGlobalData(), startedAt: Date? = Date())
 swift.init AuthV2TokenRefreshWideEventData.init(from:) | required init(from decoder: Decoder) throws
-swift.init BackupRecoveryOutcome.init(_:) | init(_ result: TokenRecoveryResult?)
 swift.init BackupRecoveryOutcome.init(rawValue:) | init?(rawValue: String)
 swift.init BackupRestoreFailureReason.init(_:) | init(_ error: Error)
 swift.init BackupRestoreFailureReason.init(rawValue:) | init?(rawValue: String)
-swift.init BackupTokenRecovery.init(oAuthClient:pixelHandler:retryInterval:now:) | init(oAuthClient: any OAuthClient, pixelHandler: any SubscriptionPixelHandling, retryInterval: TimeInterval = .minutes(5), now: @escaping () -> Date = { Date() })
 swift.init BillingCycle.init(from:) | init(from decoder: any Decoder) throws
 swift.init DefaultAppStorePurchaseFlow.init(subscriptionManager:storePurchaseManager:appStoreRestoreFlow:wideEvent:pendingTransactionHandler:) | init(subscriptionManager: any SubscriptionManager, storePurchaseManager: any StorePurchaseManager, appStoreRestoreFlow: any AppStoreRestoreFlow, wideEvent: WideEventManaging, pendingTransactionHandler: PendingTransactionHandling? = nil)
 swift.init DefaultAppStoreRestoreFlow.init(subscriptionManager:storePurchaseManager:pendingTransactionHandler:) | init(subscriptionManager: any SubscriptionManager, storePurchaseManager: any StorePurchaseManager, pendingTransactionHandler: PendingTransactionHandling? = nil)
-swift.init DefaultAuthV2TokenRefreshInstrumentation.init(wideEvent:isFeatureEnabled:shouldSuppressFailure:netpIsRunningProvider:) | convenience init(wideEvent: WideEventManaging, isFeatureEnabled: @escaping () -> Bool, shouldSuppressFailure: @escaping () -> Bool = { false }, netpIsRunningProvider: @escaping () -> Bool? = { nil })
 swift.init DefaultFreeTrialConversionInstrumentationService.init(wideEvent:notificationCenter:pixelHandler:subscriptionFetcher:isFeatureEnabled:) | init(wideEvent: WideEventManaging, notificationCenter: NotificationCenter = .default, pixelHandler: FreeTrialPixelHandling? = nil, subscriptionFetcher: @escaping () async -> DuckDuckGoSubscription?, isFeatureEnabled: @escaping () -> Bool = { true })
 swift.init DefaultPendingTransactionHandler.init(userDefaults:pixelHandler:) | init(userDefaults: UserDefaults = .standard, pixelHandler: SubscriptionPixelHandling)
 swift.init DefaultScriptRequestValidator.init(subscriptionManager:) | init(subscriptionManager: any SubscriptionManager)
-swift.init DefaultStorePurchaseManager.init(subscriptionFeatureMappingCache:subscriptionFeatureFlagger:pendingTransactionHandler:monthlyFreeTrialDecider:) | convenience init(subscriptionFeatureMappingCache: DefaultSubscriptionEndpointService, subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil, pendingTransactionHandler: PendingTransactionHandling? = nil, monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil)
 swift.init DefaultStripePurchaseFlow.init(subscriptionManager:) | init(subscriptionManager: any SubscriptionManager)
 swift.init DefaultSubscriptionEndpointService.init(apiService:baseURL:) | init(apiService: APIService, baseURL: URL)
 swift.init DefaultSubscriptionEndpointService.init(apiService:resolveBaseURL:) | init(apiService: APIService, resolveBaseURL: @escaping () -> URL)
-swift.init DefaultSubscriptionManager.init(storePurchaseManager:oAuthClient:userDefaults:subscriptionEndpointService:subscriptionEnvironment:pixelHandler:initForPurchase:isInternalUserEnabled:wideEvent:isAuthV2WideEventEnabled:authV2TokenRefreshInstrumentation:isStripeProductsByPlanCountryEnabled:) | convenience init(storePurchaseManager: StorePurchaseManager? = nil, oAuthClient: any OAuthClient, userDefaults: UserDefaults, subscriptionEndpointService: DefaultSubscriptionEndpointService, subscriptionEnvironment: SubscriptionEnvironment, pixelHandler: SubscriptionPixelHandling, initForPurchase: Bool = true, isInternalUserEnabled: @escaping () -> Bool = { false }, wideEvent: WideEventManaging? = nil, isAuthV2WideEventEnabled: @escaping () -> Bool = { false }, authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil, isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true })
 swift.init DuckDuckGoSubscription.AvailableChanges.init(from:) | init(from decoder: Decoder) throws
 swift.init DuckDuckGoSubscription.AvailableChanges.init(upgrade:downgrade:currentProductId:) | init(upgrade: [TierChange] = [], downgrade: [TierChange] = [], currentProductId: String? = nil)
 swift.init DuckDuckGoSubscription.BillingPeriod.init(from:) | init(from decoder: Decoder) throws
@@ -434,7 +422,6 @@ swift.init EntitlementStatus.init(enabledEntitlements:) | init(enabledEntitlemen
 swift.init EntitlementStatus.init(networkProtection:dataBrokerProtection:identityTheftRestoration:identityTheftRestorationGlobal:paidAIChat:) | init(networkProtection: Bool, dataBrokerProtection: Bool, identityTheftRestoration: Bool, identityTheftRestorationGlobal: Bool, paidAIChat: Bool)
 swift.init EntitlementsDidChangePayload.init(entitlements:) | init(entitlements: [SubscriptionEntitlement])
 swift.init EntitlementsDidChangePayload.init(notificationUserInfo:) | init?(notificationUserInfo: [AnyHashable : Any])
-swift.init FeatureFlaggerMapping.init(mapping:) | init(mapping: @escaping Mapping)
 swift.init FreeTrialActivationDay.init(rawValue:) | init?(rawValue: String)
 swift.init FreeTrialBadgePersistor.init(keyValueStore:keyPrefix:) | init(keyValueStore: KeyValueStoring, keyPrefix: String? = nil)
 swift.init GetTierProductsResponse.init(from:) | init(from decoder: any Decoder) throws
@@ -461,12 +448,14 @@ swift.init SubscriptionAutomaticSignOutPixelData.TimeRemainingBucket.init(until:
 swift.init SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.init(issuedAt:now:) | init(issuedAt: Date?, now: Date)
 swift.init SubscriptionAutomaticSignOutPixelData.TokenAgeBucket.init(rawValue:) | init?(rawValue: String)
 swift.init SubscriptionAutomaticSignOutPixelData.init(recoveryOutcome:backupOutcome:tokenCachePolicy:entitlementStateBefore:accessTokenTimeRemainingBefore:refreshTokenTimeRemainingBefore:refreshTokenAgeBefore:cachedSubscriptionStatusBefore:cachedSubscriptionTrialStatusBefore:cachedSubscriptionPurchasePlatformBefore:cachedSubscriptionTimeRemainingBefore:storedRefreshTokenStateDuringAttempt:localTokenStateAfterSignOut:) | init(recoveryOutcome: RecoveryOutcome, backupOutcome: BackupRecoveryOutcome, tokenCachePolicy: AuthTokensCachePolicy, entitlementStateBefore: EntitlementState, accessTokenTimeRemainingBefore: TimeRemainingBucket, refreshTokenTimeRemainingBefore: TimeRemainingBucket, refreshTokenAgeBefore: TokenAgeBucket, cachedSubscriptionStatusBefore: CachedSubscriptionStatus, cachedSubscriptionTrialStatusBefore: CachedSubscriptionTrialStatus, cachedSubscriptionPurchasePlatformBefore: CachedSubscriptionPurchasePlatform, cachedSubscriptionTimeRemainingBefore: TimeRemainingBucket, storedRefreshTokenStateDuringAttempt: StoredRefreshTokenState, localTokenStateAfterSignOut: LocalTokenState)
+swift.init SubscriptionConfiguration.init(environment:role:keychainType:userDefaults:userAgent:pixelHandler:wideEvent:features:monthlyFreeTrialDecider:shouldSuppressTokenRefreshFailure:isVPNConnected:) | init(environment: SubscriptionEnvironment, role: Role, keychainType: KeychainType, userDefaults: UserDefaults, userAgent: String, pixelHandler: SubscriptionPixelHandling, wideEvent: WideEventManaging, features: SubscriptionFeatures = SubscriptionFeatures(), monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil, shouldSuppressTokenRefreshFailure: @escaping () -> Bool = { false }, isVPNConnected: @escaping () -> Bool? = { nil })
 swift.init SubscriptionEnvironment.PurchasePlatform.init(rawValue:) | init?(rawValue: String)
 swift.init SubscriptionEnvironment.ServiceEnvironment.init(rawValue:) | init?(rawValue: String)
 swift.init SubscriptionEnvironment.init(from:) | init(from decoder: any Decoder) throws
 swift.init SubscriptionEnvironment.init(serviceEnvironment:purchasePlatform:customBaseSubscriptionURL:) | init(serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment, purchasePlatform: SubscriptionEnvironment.PurchasePlatform, customBaseSubscriptionURL: URL? = nil)
 swift.init SubscriptionExperiment.init(experimentName:experimentCohort:) | init(experimentName: String, experimentCohort: String)
 swift.init SubscriptionExperiment.init(from:) | init(from decoder: any Decoder) throws
+swift.init SubscriptionFeatures.init(isBackupTokenEnabled:isInternalUser:isStripeProductsByPlanCountryEnabled:) | init(isBackupTokenEnabled: @escaping () -> Bool = { false }, isInternalUser: @escaping () -> Bool = { false }, isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true })
 swift.init SubscriptionKeychainTokenType.init(rawValue:) | init?(rawValue: String)
 swift.init SubscriptionOptionOffer.OfferType.init(rawValue:) | init?(rawValue: String)
 swift.init SubscriptionPlanChangeWideEventData.ChangeType.init(rawValue:) | init?(rawValue: String)
@@ -503,8 +492,6 @@ swift.init TierFeature.init(from:) | init(from decoder: any Decoder) throws
 swift.init TierName.init(from:) | init(from decoder: Decoder) throws
 swift.init TierName.init(rawValue:) | init?(rawValue: String)
 swift.init TierProduct.init(from:) | init(from decoder: any Decoder) throws
-swift.init TokenRecoveryContext.init(trigger:deadPrimary:) | init(trigger: TokenRecoveryTrigger, deadPrimary: TokenContainer?)
-swift.init TokenRecoveryCoordinator.init(invalidTokenStrategies:missingTokenStrategies:) | init(invalidTokenStrategies: [TokenRecoveryStrategy], missingTokenStrategies: [TokenRecoveryStrategy])
 swift.init TokenRecoveryMethod.init(rawValue:) | init?(rawValue: String)
 swift.init TokenRecoveryTrigger.init(rawValue:) | init?(rawValue: String)
 swift.init WinBackOfferVisibilityManager.init(subscriptionManager:winbackOfferStore:winbackOfferFeatureFlagProvider:calendar:dateProvider:timeBeforeOfferAvailability:) | init(subscriptionManager: any SubscriptionManager, winbackOfferStore: any WinbackOfferStoring, winbackOfferFeatureFlagProvider: any WinBackOfferFeatureFlagProvider, calendar: Calendar = Calendar.current, dateProvider: @escaping () -> Date = Date.init, timeBeforeOfferAvailability: TimeInterval = 3 * TimeInterval.day)
@@ -519,11 +506,9 @@ swift.method AppStorePurchaseFlow.purchaseSubscription(with:) | func purchaseSub
 swift.method AppStoreRestoreFlow.restoreAccountFromPastPurchase() | @discardableResult func restoreAccountFromPastPurchase() async -> Result<String, AppStoreRestoreFlowError>
 swift.method AppStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshToken() | func restoreSubscriptionAfterExpiredRefreshToken() async throws
 swift.method AppStoreRestoreFlow.syncAndRestoreAccountFromPastPurchase(wideEventData:) | @discardableResult func syncAndRestoreAccountFromPastPurchase(wideEventData: SubscriptionRestoreWideEventData?) async -> Result<String, AppStoreRestoreFlowError>
-swift.method AppStoreTokenRecovery.recover(_:) | func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryResult
 swift.method AuthV2TokenRefreshWideEventData.completionDecision(for:) | func completionDecision(for trigger: WideEventCompletionTrigger) async -> WideEventCompletionDecision
 swift.method AuthV2TokenRefreshWideEventData.encode(to:) | func encode(to encoder: Encoder) throws
 swift.method AuthV2TokenRefreshWideEventData.jsonParameters() | func jsonParameters() -> [String : Encodable]
-swift.method BackupTokenRecovery.recover(_:) | func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryResult
 swift.method DefaultAppStorePurchaseFlow.changeTier(to:) | func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
 swift.method DefaultAppStorePurchaseFlow.completeSubscriptionPurchase(with:isFreeTrial:experimentAttribution:) | @discardableResult func completeSubscriptionPurchase(with transactionJWS: TransactionJWS, isFreeTrial: Bool?, experimentAttribution: PurchaseExperimentAttribution?) async -> Result<PurchaseUpdate, AppStorePurchaseFlowError>
 swift.method DefaultAppStorePurchaseFlow.purchaseSubscription(with:) | func purchaseSubscription(with subscriptionIdentifier: String) async -> Result<PurchaseResult, AppStorePurchaseFlowError>
@@ -586,7 +571,6 @@ swift.method DefaultSubscriptionManager.withdrawSubscription() | func withdrawSu
 swift.method DuckDuckGoSubscription.AvailableChanges.encode(to:) | func encode(to encoder: Encoder) throws
 swift.method DuckDuckGoSubscription.trialLengthInDays(calendar:) | func trialLengthInDays(calendar: Calendar = .current) -> Int?
 swift.method EntitlementStatus.isEnabled(_:) | func isEnabled(_ entitlement: SubscriptionEntitlement) -> Bool
-swift.method FeatureFlaggerMapping.isFeatureOn(_:) | func isFeatureOn(_ feature: Feature) -> Bool
 swift.method Foundation:URL.forComparison() | func forComparison() -> URL
 swift.method FreeTrialBadgePersisting.incrementViewCount() | func incrementViewCount()
 swift.method FreeTrialBadgePersistor.incrementViewCount() | func incrementViewCount()
@@ -680,7 +664,6 @@ swift.method SubscriptionUserScriptNavigationDelegate.navigateToSettings() | @Ma
 swift.method SubscriptionUserScriptNavigationDelegate.navigateToSubscriptionActivation() | @MainActor func navigateToSubscriptionActivation()
 swift.method SubscriptionUserScriptNavigationDelegate.navigateToSubscriptionPlans(origin:featurePage:) | @MainActor func navigateToSubscriptionPlans(origin: String?, featurePage: String?)
 swift.method SubscriptionUserScriptNavigationDelegate.navigateToSubscriptionPurchase(origin:featurePage:) | @MainActor func navigateToSubscriptionPurchase(origin: String?, featurePage: String?)
-swift.method TokenRecoveryStrategy.recover(_:) | func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryResult
 swift.method WinBackOfferVisibilityManager.setLaunchMessagePresented(_:) | func setLaunchMessagePresented(_ newValue: Bool)
 swift.method WinBackOfferVisibilityManager.setOfferRedeemed(_:) | func setOfferRedeemed(_ newValue: Bool)
 swift.method WinBackOfferVisibilityManaging.setLaunchMessagePresented(_:) | func setLaunchMessagePresented(_ newValue: Bool)
@@ -707,7 +690,6 @@ swift.property AppStorePurchaseFlowError.errorCode | var errorCode: Int { get }
 swift.property AppStorePurchaseFlowError.underlyingError | var underlyingError: (any Error)? { get }
 swift.property AppStoreRestoreFlowError.description | var description: String { get }
 swift.property AppStoreRestoreFlowError.errorCode | var errorCode: Int { get }
-swift.property AppStoreTokenRecovery.method | nonisolated let method: TokenRecoveryMethod
 swift.property AuthV2TokenRefreshWideEventData.appData | var appData: WideEventAppData
 swift.property AuthV2TokenRefreshWideEventData.backupOutcome | var backupOutcome: BackupRecoveryOutcome?
 swift.property AuthV2TokenRefreshWideEventData.contextData | var contextData: WideEventContextData
@@ -723,12 +705,10 @@ swift.property AuthV2TokenRefreshWideEventData.refreshTrigger | var refreshTrigg
 swift.property AuthV2TokenRefreshWideEventData.signedOut | var signedOut: Bool
 swift.property AuthV2TokenRefreshWideEventData.startedAt | var startedAt: Date?
 swift.property AuthV2TokenRefreshWideEventData.subscriptionStatus | var subscriptionStatus: SubscriptionAutomaticSignOutPixelData.CachedSubscriptionStatus
-swift.property BackupTokenRecovery.method | let method: TokenRecoveryMethod
 swift.property BillingCycle.currency | let currency: String
 swift.property BillingCycle.period | let period: String
 swift.property BillingCycle.price | let price: String
 swift.property BillingCycle.productId | let productId: String
-swift.property DefaultAuthV2TokenRefreshInstrumentation.eventMapping | var eventMapping: EventMapping<OAuthClientRefreshEvent> { get }
 swift.property DefaultStorePurchaseManager.areProductsAvailable | var areProductsAvailable: Bool { get }
 swift.property DefaultStorePurchaseManager.areProductsAvailablePublisher | var areProductsAvailablePublisher: AnyPublisher<Bool, Never> { get }
 swift.property DefaultStorePurchaseManager.availableProducts | @Published var availableProducts: [any SubscriptionProduct] { get set }
@@ -741,7 +721,6 @@ swift.property DefaultSubscriptionManager.hasAppStoreProductsAvailable | var has
 swift.property DefaultSubscriptionManager.hasAppStoreProductsAvailablePublisher | var hasAppStoreProductsAvailablePublisher: AnyPublisher<Bool, Never> { get }
 swift.property DefaultSubscriptionManager.hasResolvedAppStoreProducts | var hasResolvedAppStoreProducts: Bool { get }
 swift.property DefaultSubscriptionManager.isUserAuthenticated | var isUserAuthenticated: Bool { get }
-swift.property DefaultSubscriptionManager.tokenRecoveryCoordinator | var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
 swift.property DefaultSubscriptionManager.userEmail | var userEmail: String? { get }
 swift.property DuckDuckGoSubscription.AvailableChanges.currentProductId | let currentProductId: String?
 swift.property DuckDuckGoSubscription.AvailableChanges.downgrade | let downgrade: [TierChange]
@@ -828,6 +807,17 @@ swift.property SubscriptionAutomaticSignOutPixelData.refreshTokenAgeBefore | let
 swift.property SubscriptionAutomaticSignOutPixelData.refreshTokenTimeRemainingBefore | let refreshTokenTimeRemainingBefore: TimeRemainingBucket
 swift.property SubscriptionAutomaticSignOutPixelData.storedRefreshTokenStateDuringAttempt | let storedRefreshTokenStateDuringAttempt: StoredRefreshTokenState
 swift.property SubscriptionAutomaticSignOutPixelData.tokenCachePolicy | let tokenCachePolicy: AuthTokensCachePolicy
+swift.property SubscriptionConfiguration.environment | var environment: SubscriptionEnvironment
+swift.property SubscriptionConfiguration.features | var features: SubscriptionFeatures
+swift.property SubscriptionConfiguration.isVPNConnected | var isVPNConnected: () -> Bool?
+swift.property SubscriptionConfiguration.keychainType | var keychainType: KeychainType
+swift.property SubscriptionConfiguration.monthlyFreeTrialDecider | var monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)?
+swift.property SubscriptionConfiguration.pixelHandler | var pixelHandler: SubscriptionPixelHandling
+swift.property SubscriptionConfiguration.role | var role: Role
+swift.property SubscriptionConfiguration.shouldSuppressTokenRefreshFailure | var shouldSuppressTokenRefreshFailure: () -> Bool
+swift.property SubscriptionConfiguration.userAgent | var userAgent: String
+swift.property SubscriptionConfiguration.userDefaults | var userDefaults: UserDefaults
+swift.property SubscriptionConfiguration.wideEvent | var wideEvent: WideEventManaging
 swift.property SubscriptionEndpointServiceError.description | var description: String { get }
 swift.property SubscriptionEndpointServiceError.errorCode | var errorCode: Int { get }
 swift.property SubscriptionEnvironment.ServiceEnvironment.description | var description: String { get }
@@ -839,7 +829,9 @@ swift.property SubscriptionEnvironment.purchasePlatform | var purchasePlatform: 
 swift.property SubscriptionEnvironment.serviceEnvironment | var serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment
 swift.property SubscriptionExperiment.experimentCohort | let experimentCohort: String
 swift.property SubscriptionExperiment.experimentName | let experimentName: String
-swift.property SubscriptionFeatureFlags.defaultState | var defaultState: Bool { get }
+swift.property SubscriptionFeatures.isBackupTokenEnabled | var isBackupTokenEnabled: () -> Bool
+swift.property SubscriptionFeatures.isInternalUser | var isInternalUser: () -> Bool
+swift.property SubscriptionFeatures.isStripeProductsByPlanCountryEnabled | var isStripeProductsByPlanCountryEnabled: () -> Bool
 swift.property SubscriptionManager.currentEnvironment | var currentEnvironment: SubscriptionEnvironment { get }
 swift.property SubscriptionManager.currentStorefrontRegion | var currentStorefrontRegion: SubscriptionRegion { get }
 swift.property SubscriptionManager.hasAppStoreProductsAvailable | var hasAppStoreProductsAvailable: Bool { get }
@@ -925,9 +917,6 @@ swift.property TierProduct.entitlements | let entitlements: [TierFeature]
 swift.property TierProduct.productName | let productName: String
 swift.property TierProduct.regions | let regions: [String]
 swift.property TierProduct.tier | let tier: TierName
-swift.property TokenRecoveryContext.deadPrimary | let deadPrimary: TokenContainer?
-swift.property TokenRecoveryContext.trigger | let trigger: TokenRecoveryTrigger
-swift.property TokenRecoveryStrategy.method | var method: TokenRecoveryMethod { get }
 swift.property WinBackOfferFeatureFlagProvider.isWinBackOfferFeatureEnabled | var isWinBackOfferFeatureEnabled: Bool { get }
 swift.property WinBackOfferVisibilityManager.didDismissUrgencyMessage | var didDismissUrgencyMessage: Bool { get set }
 swift.property WinBackOfferVisibilityManager.isOfferAvailable | var isOfferAvailable: Bool { get }
@@ -965,7 +954,6 @@ swift.protocol SubscriptionProduct | protocol SubscriptionProduct
 swift.protocol SubscriptionProductIntroductoryOffer | protocol SubscriptionProductIntroductoryOffer
 swift.protocol SubscriptionTokenProvider | protocol SubscriptionTokenProvider
 swift.protocol SubscriptionUserScriptNavigationDelegate | protocol SubscriptionUserScriptNavigationDelegate : AnyObject
-swift.protocol TokenRecoveryStrategy | protocol TokenRecoveryStrategy
 swift.protocol WinBackOfferFeatureFlagProvider | protocol WinBackOfferFeatureFlagProvider
 swift.protocol WinBackOfferVisibilityManaging | protocol WinBackOfferVisibilityManaging
 swift.protocol WinbackOfferStoring | protocol WinbackOfferStoring
@@ -984,8 +972,10 @@ swift.struct FreeTrialBadgePersistor | struct FreeTrialBadgePersistor
 swift.struct GetTierProductsResponse | struct GetTierProductsResponse
 swift.struct PurchaseUpdate | struct PurchaseUpdate
 swift.struct SubscriptionAutomaticSignOutPixelData | struct SubscriptionAutomaticSignOutPixelData
+swift.struct SubscriptionConfiguration | struct SubscriptionConfiguration
 swift.struct SubscriptionEnvironment | struct SubscriptionEnvironment
 swift.struct SubscriptionExperiment | struct SubscriptionExperiment
+swift.struct SubscriptionFeatures | struct SubscriptionFeatures
 swift.struct SubscriptionOption | struct SubscriptionOption
 swift.struct SubscriptionOptionOffer | struct SubscriptionOptionOffer
 swift.struct SubscriptionTier | struct SubscriptionTier
@@ -993,7 +983,6 @@ swift.struct SubscriptionTierOptions | struct SubscriptionTierOptions
 swift.struct SubscriptionURL.PerformanceOptimizedPaywallPaths | struct PerformanceOptimizedPaywallPaths
 swift.struct TierFeature | struct TierFeature
 swift.struct TierProduct | struct TierProduct
-swift.struct TokenRecoveryContext | struct TokenRecoveryContext
 swift.struct WinbackOfferStore | struct WinbackOfferStore
 swift.struct WithdrawSubscriptionResponse | struct WithdrawSubscriptionResponse
 swift.struct WithdrawalEligibility | struct WithdrawalEligibility
@@ -1002,6 +991,7 @@ swift.type.method APIServiceFactory.makeAPIServiceForSubscription(withUserAgent:
 swift.type.method DefaultSubscriptionManager.loadEnvironmentFrom(userDefaults:) | static func loadEnvironmentFrom(userDefaults: UserDefaults) -> SubscriptionEnvironment?
 swift.type.method DefaultSubscriptionManager.save(subscriptionEnvironment:userDefaults:) | static func save(subscriptionEnvironment: SubscriptionEnvironment, userDefaults: UserDefaults)
 swift.type.method PurchaseUpdate.redirect(withToken:) | static func redirect(withToken token: String) -> PurchaseUpdate
+swift.type.method SubscriptionFactory.make(_:) | static func make(_ configuration: SubscriptionConfiguration) -> DefaultSubscriptionManager
 swift.type.method SubscriptionManager.loadEnvironmentFrom(userDefaults:) | static func loadEnvironmentFrom(userDefaults: UserDefaults) -> SubscriptionEnvironment?
 swift.type.method SubscriptionManager.save(subscriptionEnvironment:userDefaults:) | static func save(subscriptionEnvironment: SubscriptionEnvironment, userDefaults: UserDefaults)
 swift.type.method SubscriptionPurchaseFlowPath.contains(_:) | static func contains(_ path: String) -> Bool
@@ -1071,7 +1061,6 @@ swift.type.property os:Logger.subscriptionStripePurchaseFlow | static let subscr
 swift.type.property os:Logger.subscriptionTokensManagement | static let subscriptionTokensManagement: Logger
 swift.typealias AppStorePurchaseFlow.PurchaseResult | typealias PurchaseResult = (transactionJWS: TransactionJWS, isFreeTrial: Bool, accountCreationDuration: WideEvent.MeasuredInterval?)
 swift.typealias AppStorePurchaseFlow.TransactionJWS | typealias TransactionJWS = String
-swift.typealias FeatureFlaggerMapping.Mapping | typealias Mapping = (_ feature: Feature) -> Bool
 swift.typealias KeychainManager.KeychainAttributes | typealias KeychainAttributes = [CFString : Any]
 swift.typealias StorePurchaseManager.PurchasedTransaction | typealias PurchasedTransaction = (transactionJWS: TransactionJWS, isFreeTrial: Bool)
 swift.typealias StorePurchaseManager.TransactionJWS | typealias TransactionJWS = String

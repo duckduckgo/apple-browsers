@@ -549,40 +549,24 @@ final class MacPacketTunnelProvider: PacketTunnelProvider {
 
         // MARK: - Subscription
         let subscriptionUserDefaults = UserDefaults(suiteName: MacPacketTunnelProvider.subscriptionsAppGroup)!
-        let authService = EnvironmentResolvingOAuthService(apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent())) {
-            settings.selectedEnvironment == .production ? .production : .staging
-        }
         let tokenStore = NetworkProtectionKeychainTokenStore(keychainType: Bundle.keychainType,
                                                                  serviceName: Self.tokenContainerServiceName,
                                                                  errorEventsHandler: debugEvents)
         let connectionStatusBox = ConnectionStatusBox()
-        let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(
+        let subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+            environment: subscriptionEnvironment,
+            role: .vpnSystemExtension(tokenStorage: tokenStore,
+                                      serviceEnvironment: { settings.selectedEnvironment == .production ? .production : .staging }),
+            keychainType: Bundle.keychainType,
+            userDefaults: subscriptionUserDefaults,
+            userAgent: UserAgent.duckDuckGoUserAgent(),
+            pixelHandler: SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared),
             wideEvent: self.wideEvent,
-            isFeatureEnabled: { true },
-            shouldSuppressFailure: {
-                loopDetector.shouldSuppressCurrentAttemptTelemetry
-            },
-            netpIsRunningProvider: {
+            shouldSuppressTokenRefreshFailure: { loopDetector.shouldSuppressCurrentAttemptTelemetry },
+            isVPNConnected: {
                 if case .connected = connectionStatusBox.value { return true }
                 return false
-            })
-        let authClient = DefaultOAuthClient(tokensStorage: tokenStore,
-                                            authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
-
-        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())) {
-            settings.selectedEnvironment == .production ? SubscriptionEnvironment.ServiceEnvironment.production.url : SubscriptionEnvironment.ServiceEnvironment.staging.url
-        }
-        let pixelHandler = SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared)
-        let subscriptionManager = DefaultSubscriptionManager(oAuthClient: authClient,
-                                                               userDefaults: subscriptionUserDefaults,
-                                                               subscriptionEndpointService: subscriptionEndpointService,
-                                                               subscriptionEnvironment: subscriptionEnvironment,
-                                                               pixelHandler: pixelHandler,
-                                                               initForPurchase: false,
-                                                               wideEvent: self.wideEvent,
-                                                               isAuthV2WideEventEnabled: { settings.selectedEnvironment == .production },
-                                                               authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation)
+            }))
 
         let entitlementsCheck: (() async -> Result<Bool, Error>) = {
             Logger.networkProtection.log("Subscription Entitlements check...")

@@ -1,0 +1,184 @@
+//
+//  SubscriptionFactoryTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import XCTest
+import Common
+@_spi(Testing) @testable import Subscription
+@_spi(Testing) @testable import Networking
+@_spi(Testing) import WideEvent
+
+final class SubscriptionFactoryTests: XCTestCase {
+
+    private var userDefaults: UserDefaults!
+    private var isInternalUser = false
+
+    override func setUp() {
+        super.setUp()
+        userDefaults = UserDefaults(suiteName: "SubscriptionFactoryTests.\(UUID().uuidString)")!
+        isInternalUser = false
+    }
+
+    override func tearDown() {
+        userDefaults = nil
+        super.tearDown()
+    }
+
+    // MARK: - Roles
+
+    func testKeychainErrorSource_followsTheRole() {
+        XCTAssertEqual(SubscriptionConfiguration.Role.mainApp.keychainErrorSource, .browser)
+        XCTAssertEqual(SubscriptionConfiguration.Role.vpnAppExtension.keychainErrorSource, .vpn)
+        XCTAssertEqual(SubscriptionConfiguration.Role.vpnAgent.keychainErrorSource, .vpn)
+        XCTAssertEqual(SubscriptionConfiguration.Role.pirAgent.keychainErrorSource, .pir)
+        XCTAssertEqual(systemExtensionRole.keychainErrorSource, .vpn)
+    }
+
+    func testUnauthorizedResponses_areRetriedOnlyByTheAppAndTheAgents() {
+        XCTAssertTrue(SubscriptionConfiguration.Role.mainApp.refreshesTokenOnUnauthorizedResponse)
+        XCTAssertTrue(SubscriptionConfiguration.Role.vpnAgent.refreshesTokenOnUnauthorizedResponse)
+        XCTAssertTrue(SubscriptionConfiguration.Role.pirAgent.refreshesTokenOnUnauthorizedResponse)
+        XCTAssertFalse(SubscriptionConfiguration.Role.vpnAppExtension.refreshesTokenOnUnauthorizedResponse)
+        XCTAssertFalse(systemExtensionRole.refreshesTokenOnUnauthorizedResponse)
+    }
+
+    func testSystemExtension_usesItsOwnTokenStorage_andSetsUpNoRecovery() async throws {
+        let tokenStorage = MockTokenStorage()
+        let stored = OAuthTokensFactory.makeValidTokenContainer()
+        try tokenStorage.saveTokenContainer(stored)
+
+        let subscriptionManager = SubscriptionFactory.make(configuration(role: .vpnSystemExtension(tokenStorage: tokenStorage,
+                                                                                                    serviceEnvironment: { .staging })))
+
+        XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
+        let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .local)
+        XCTAssertEqual(tokenContainer, stored)
+    }
+
+    // MARK: - Unauthorized response
+
+    func testUnauthorizedResponse_withNoStoredToken_throws() async {
+        let authClient = MockOAuthClient()
+
+        do {
+            _ = try await SubscriptionFactory.accessTokenAfterUnauthorizedResponse(tokenStorage: MockTokenStorage(), authClient: authClient)
+            XCTFail("Expected an error")
+        } catch {
+            XCTAssertEqual(error as? OAuthClientError, .internalError("Missing refresh token"))
+        }
+        XCTAssertTrue(authClient.getTokensPolicies.isEmpty)
+    }
+
+    func testUnauthorizedResponse_withAnExpiredAccessToken_forcesARefreshTriggeredByTheBackend() async throws {
+        let tokenStorage = MockTokenStorage(tokenContainer: OAuthTokensFactory.makeExpiredTokenContainer())
+        let refreshed = OAuthTokensFactory.makeValidTokenContainer()
+        let authClient = MockOAuthClient()
+        authClient.getTokensResponse = .success(refreshed)
+
+        let accessToken = try await SubscriptionFactory.accessTokenAfterUnauthorizedResponse(tokenStorage: tokenStorage, authClient: authClient)
+
+        XCTAssertEqual(accessToken, refreshed.accessToken)
+        XCTAssertEqual(authClient.getTokensPolicies, [.localForceRefresh])
+        XCTAssertEqual(authClient.getTokensTriggers, [.backend])
+    }
+
+    func testUnauthorizedResponse_withAnUnexpiredAccessToken_retriesWithIt() async throws {
+        let stored = OAuthTokensFactory.makeValidTokenContainer()
+        let authClient = MockOAuthClient()
+
+        let accessToken = try await SubscriptionFactory.accessTokenAfterUnauthorizedResponse(tokenStorage: MockTokenStorage(tokenContainer: stored),
+                                                                                             authClient: authClient)
+
+        XCTAssertEqual(accessToken, stored.accessToken)
+        XCTAssertTrue(authClient.getTokensPolicies.isEmpty)
+    }
+
+    // MARK: - Purchase overrides
+
+    func testPurchaseOverrides_internalUserOnStaging_withNoOverride_areOff() {
+        isInternalUser = true
+        userDefaults.storefrontRegionOverride = nil
+
+        XCTAssertEqual(enabledOverrides(on: .staging), [])
+    }
+
+    func testPurchaseOverrides_internalUserOnStaging_followTheStoredOverrides() {
+        isInternalUser = true
+
+        userDefaults.storefrontRegionOverride = .usa
+        XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionUSARegionOverride])
+
+        userDefaults.storefrontRegionOverride = .restOfWorld
+        XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionROWRegionOverride])
+
+        userDefaults.storefrontRegionOverride = nil
+        userDefaults.noSubscriptionProductsOverride = true
+        XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionNoProductsOverride])
+    }
+
+    func testPurchaseOverrides_forANonInternalUser_areOff() {
+        userDefaults.storefrontRegionOverride = .usa
+        userDefaults.noSubscriptionProductsOverride = true
+
+        XCTAssertEqual(enabledOverrides(on: .staging), [])
+    }
+
+    func testPurchaseOverrides_onProduction_areOff() {
+        isInternalUser = true
+        userDefaults.storefrontRegionOverride = .restOfWorld
+        userDefaults.noSubscriptionProductsOverride = true
+
+        XCTAssertEqual(enabledOverrides(on: .production), [])
+    }
+
+    func testPurchaseOverrides_followTheInternalUserStateWhileRunning() {
+        userDefaults.storefrontRegionOverride = .usa
+        let flags = SubscriptionFactory.purchaseOverrideFlags(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .appStore),
+                                                              userDefaults: userDefaults,
+                                                              isInternalUser: { [unowned self] in isInternalUser })
+
+        XCTAssertFalse(flags.isFeatureOn(.useSubscriptionUSARegionOverride))
+        isInternalUser = true
+        XCTAssertTrue(flags.isFeatureOn(.useSubscriptionUSARegionOverride))
+        isInternalUser = false
+        XCTAssertFalse(flags.isFeatureOn(.useSubscriptionUSARegionOverride))
+    }
+
+    // MARK: - Helpers
+
+    private var systemExtensionRole: SubscriptionConfiguration.Role {
+        .vpnSystemExtension(tokenStorage: MockTokenStorage(), serviceEnvironment: { .production })
+    }
+
+    private func configuration(role: SubscriptionConfiguration.Role) -> SubscriptionConfiguration {
+        SubscriptionConfiguration(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe),
+                                  role: role,
+                                  keychainType: .dataProtection(.unspecified),
+                                  userDefaults: userDefaults,
+                                  userAgent: "test",
+                                  pixelHandler: MockPixelHandler(),
+                                  wideEvent: WideEventMock())
+    }
+
+    private func enabledOverrides(on serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment) -> [SubscriptionFeatureFlags] {
+        let flags = SubscriptionFactory.purchaseOverrideFlags(environment: SubscriptionEnvironment(serviceEnvironment: serviceEnvironment, purchasePlatform: .appStore),
+                                                              userDefaults: userDefaults,
+                                                              isInternalUser: { [unowned self] in isInternalUser })
+        let all: [SubscriptionFeatureFlags] = [.useSubscriptionUSARegionOverride, .useSubscriptionROWRegionOverride, .useSubscriptionNoProductsOverride]
+        return all.filter { flags.isFeatureOn($0) }
+    }
+}

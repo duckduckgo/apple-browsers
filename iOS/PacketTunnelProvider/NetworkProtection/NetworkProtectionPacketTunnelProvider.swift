@@ -515,60 +515,21 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         var tokenHandler: any SubscriptionTokenHandling
         var entitlementsCheck: (() async -> Result<Bool, Error>)
         Logger.networkProtection.log("Configure Subscription")
-        let authEnvironment: OAuthEnvironment = subscriptionEnvironment.serviceEnvironment == .production ? .production : .staging
-        let authService = DefaultOAuthService(baseURL: authEnvironment.url,
-                                              apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent))
-
-        let pixelHandler = SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared)
-        // keychain storage
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
-        let keychainType: KeychainType = .dataProtection(.named(subscriptionAppGroup))
-        let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType), pixelHandler: pixelHandler)
-        let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
-                                                            userDefaults: UserDefaults.standard) { accessType, error in
-            let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
-                              PixelParameters.subscriptionKeychainError: error.localizedDescription,
-                              PixelParameters.source: KeychainErrorSource.vpn.rawValue,
-                              PixelParameters.authVersion: "v2"]
-            PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
-                          frequency: .legacyDailyAndCount,
-                          options: .parameters(parameters))
-        }
-
-        let isAuthV2WideEventEnabled = {
-#if DEBUG
-            return true
-#else
-            return authEnvironment == .production
-#endif
-        }
         let connectionStatusBox = ConnectionStatusBox()
-        let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled,
-                                                                                    shouldSuppressFailure: {
-                                                                                        loopDetector.shouldSuppressCurrentAttemptTelemetry
-                                                                                    },
-                                                                                    netpIsRunningProvider: {
-                                                                                        if case .connected = connectionStatusBox.value { return true }
-                                                                                        return false
-                                                                                    })
-        let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
-                                            authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
-
-        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent),
-                                                                             baseURL: subscriptionEnvironment.serviceEnvironment.url)
-        let storePurchaseManager = DefaultStorePurchaseManager(subscriptionFeatureMappingCache: subscriptionEndpointService)
-        let subscriptionManager = DefaultSubscriptionManager(storePurchaseManager: storePurchaseManager,
-                                                             oAuthClient: authClient,
-                                                             userDefaults: UserDefaults.standard,
-                                                             subscriptionEndpointService: subscriptionEndpointService,
-                                                             subscriptionEnvironment: subscriptionEnvironment,
-                                                             pixelHandler: pixelHandler,
-                                                             initForPurchase: false,
-                                                             wideEvent: wideEvent,
-                                                             isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                             authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation)
+        let subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+            environment: subscriptionEnvironment,
+            role: .vpnAppExtension,
+            keychainType: .dataProtection(.named(subscriptionAppGroup)),
+            userDefaults: UserDefaults.standard,
+            userAgent: DefaultUserAgentManager.duckDuckGoUserAgent,
+            pixelHandler: SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared),
+            wideEvent: wideEvent,
+            shouldSuppressTokenRefreshFailure: { loopDetector.shouldSuppressCurrentAttemptTelemetry },
+            isVPNConnected: {
+                if case .connected = connectionStatusBox.value { return true }
+                return false
+            }))
         entitlementsCheck = {
             Logger.networkProtection.log("Subscription Entitlements check...")
             do {

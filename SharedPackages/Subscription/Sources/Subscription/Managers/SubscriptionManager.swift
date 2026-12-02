@@ -259,7 +259,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private let subscriptionCachingService: SubscriptionCachingService
     private let pixelHandler: SubscriptionPixelHandling
     /// Recovers the current token after a rejected refresh or when none is stored. When nil, no recovery is attempted.
-    public var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
+    var tokenRecoveryCoordinator: TokenRecoveryCoordinator?
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -272,18 +272,18 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
 
-    public convenience init(storePurchaseManager: StorePurchaseManager? = nil,
-                            oAuthClient: any OAuthClient,
-                            userDefaults: UserDefaults,
-                            subscriptionEndpointService: DefaultSubscriptionEndpointService,
-                            subscriptionEnvironment: SubscriptionEnvironment,
-                            pixelHandler: SubscriptionPixelHandling,
-                            initForPurchase: Bool = true,
-                            isInternalUserEnabled: @escaping () -> Bool = { false },
-                            wideEvent: WideEventManaging? = nil,
-                            isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
-                            authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
-                            isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
+    convenience init(storePurchaseManager: StorePurchaseManager? = nil,
+                     oAuthClient: any OAuthClient,
+                     userDefaults: UserDefaults,
+                     subscriptionEndpointService: DefaultSubscriptionEndpointService,
+                     subscriptionEnvironment: SubscriptionEnvironment,
+                     pixelHandler: SubscriptionPixelHandling,
+                     initForPurchase: Bool = true,
+                     isInternalUserEnabled: @escaping () -> Bool = { false },
+                     wideEvent: WideEventManaging? = nil,
+                     isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
+                     authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
+                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
         self.init(storePurchaseManager: storePurchaseManager,
                   oAuthClient: oAuthClient,
                   userDefaults: userDefaults,

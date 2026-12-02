@@ -29,99 +29,30 @@ import FeatureFlags_macOS
 import Networking
 import os.log
 
-extension DefaultSubscriptionManager {
-    // Init the SubscriptionManager using the standard dependencies and configuration, to be used only in the dependencies tree root
-    public convenience init(keychainType: KeychainType,
-                            environment: SubscriptionEnvironment,
-                            featureFlagger: FeatureFlagger? = nil,
-                            userDefaults: UserDefaults,
-                            pixelHandlingSource: SubscriptionPixelHandler.Source,
-                            source: KeychainErrorSource) {
+extension SubscriptionFactory {
 
-        let pixelHandler: SubscriptionPixelHandling = SubscriptionPixelHandler(source: pixelHandlingSource, pixelKit: PixelKit.shared)
-        let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType), pixelHandler: pixelHandler)
-        let authService = DefaultOAuthService(baseURL: environment.authEnvironment.url,
-                                              apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
-        let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
-                                                              userDefaults: userDefaults) { accessType, error in
-            PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
-                                                                             accessError: error,
-                                                                             source: source),
-                          frequency: .legacyDailyAndCount)
-        }
-
-        let featureFlagProvider: WideEventFeatureFlagProviding = featureFlagger.map {
-            WideEventFeatureFlagAdapter(featureFlagger: $0)
-        } ?? StaticWideEventFeatureFlagProvider()
-
+    /// Builds the subscription stack of a macOS helper agent, to be used only in the dependencies tree root.
+    /// - Parameters:
+    ///   - role: The agent, `.vpnAgent` or `.pirAgent`.
+    ///   - keychainType: The keychain holding the token container.
+    ///   - environment: The subscription environment.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - pixelHandlingSource: The process reported with the subscription pixels.
+    /// - Returns: The subscription manager.
+    static func makeHelperSubscriptionManager(role: SubscriptionConfiguration.Role,
+                                              keychainType: KeychainType,
+                                              environment: SubscriptionEnvironment,
+                                              userDefaults: UserDefaults,
+                                              pixelHandlingSource: SubscriptionPixelHandler.Source) -> DefaultSubscriptionManager {
         let wideEvent: WideEventManaging = WideEvent(isDevMode: !BuildFlags.isProductionBuild,
-                                                     featureFlagProvider: featureFlagProvider)
-        let isAuthV2WideEventEnabled = {
-#if DEBUG
-            return true
-#else
-            return environment.serviceEnvironment == .production
-#endif
-        }
-        let authV2RefreshInstrumentation = DefaultAuthV2TokenRefreshInstrumentation(wideEvent: wideEvent,
-                                                                                    isFeatureEnabled: isAuthV2WideEventEnabled)
-        let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
-                                            authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
-        var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
-        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,
-                                                                               baseURL: environment.serviceEnvironment.url)
-        apiServiceForSubscription.authorizationRefresherCallback = { _ in
-
-            guard let tokenContainer = try? tokenStorage.getTokenContainer() else {
-                Logger.subscriptionTokensManagement.error("Unauthorized response, but no current token can be read to refresh")
-                throw OAuthClientError.internalError("Missing refresh token")
-            }
-
-            if tokenContainer.decodedAccessToken.isExpired() {
-                Logger.subscriptionTokensManagement.log("Unauthorized response with an expired access token, refreshing it")
-                let tokens = try await authClient.getTokens(policy: .localForceRefresh, trigger: .backend)
-                return tokens.accessToken
-            } else {
-                Logger.subscriptionTokensManagement.log("Unauthorized response with an unexpired access token, retrying with it")
-                return tokenContainer.accessToken
-            }
-        }
-        let subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags> = FeatureFlaggerMapping { feature in
-            guard let featureFlagger else {
-                // With no featureFlagger provided there is no gating of features
-                return feature.defaultState
-            }
-
-            switch feature {
-            case .useSubscriptionUSARegionOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        environment.serviceEnvironment == .staging &&
-                        userDefaults.storefrontRegionOverride == .usa)
-            case .useSubscriptionROWRegionOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        environment.serviceEnvironment == .staging &&
-                        userDefaults.storefrontRegionOverride == .restOfWorld)
-            case .useSubscriptionNoProductsOverride:
-                return (featureFlagger.internalUserDecider.isInternalUser &&
-                        environment.serviceEnvironment == .staging &&
-                        userDefaults.noSubscriptionProductsOverride)
-            }
-        }
-        let isInternalUserEnabled = { featureFlagger?.internalUserDecider.isInternalUser ?? false }
-
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults,
-                                                                         pixelHandler: pixelHandler)
-        self.init(storePurchaseManager: DefaultStorePurchaseManager(subscriptionFeatureMappingCache: subscriptionEndpointService,
-                                                                    subscriptionFeatureFlagger: subscriptionFeatureFlagger,
-                                                                    pendingTransactionHandler: pendingTransactionHandler),
-                  oAuthClient: authClient,
-                  userDefaults: userDefaults,
-                  subscriptionEndpointService: subscriptionEndpointService,
-                  subscriptionEnvironment: environment,
-                  pixelHandler: pixelHandler,
-                  isInternalUserEnabled: isInternalUserEnabled,
-                  authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation)
+                                                     featureFlagProvider: StaticWideEventFeatureFlagProvider())
+        return make(SubscriptionConfiguration(environment: environment,
+                                              role: role,
+                                              keychainType: keychainType,
+                                              userDefaults: userDefaults,
+                                              userAgent: UserAgent.duckDuckGoUserAgent(),
+                                              pixelHandler: SubscriptionPixelHandler(source: pixelHandlingSource, pixelKit: PixelKit.shared),
+                                              wideEvent: wideEvent))
     }
 }
 

@@ -595,8 +595,8 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
     func updateFullScreenSnapshot(forTab tab: Tab) {
         guard !floatingUIManager.isFloatingUIEnabled else { return }
-        // Forcing a screen update is only safe for an on-screen hierarchy in an active app; otherwise
-        // keep the previous snapshot, and swipe-back falls back to the tab switcher thumbnail.
+        // Forcing a screen update is only safe for an on-screen hierarchy in an active app. Otherwise
+        // keep whatever was stored before; with nothing stored, swipe-back uses the tab switcher thumbnail.
         let superview = coordinator.superview
         guard superview.window != nil, !superview.bounds.isEmpty, applicationStateProvider() == .active else { return }
         // Tab-switcher entry can dismiss editing synchronously in the same run loop.

@@ -152,6 +152,10 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private(set) var isLoadingInstalledExtensions = false
 
+    /// Parsed extensions an update turned off, which have no context to read their icon and name from.
+    @MainActor
+    private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
+
     /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
@@ -963,7 +967,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             throw WebExtensionError.embeddedExtensionCannotBeDisabled
         }
         // A disabled extension can still be loaded when it was disabled while installed extensions were loading.
-        guard !installedExtension.isDisabled || context(for: identifier) != nil else { return }
+        // An explicit disable also replaces the state an update left behind.
+        guard !installedExtension.isDisabled || installedExtension.isDisabledByUpdate || context(for: identifier) != nil else { return }
 
         Logger.webExtensions.debug("🔄 Disabling extension '\(identifier)'")
         await unloadGuard.awaitSettled(context(for: identifier))
@@ -985,6 +990,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
         var disabledExtension = installedExtension
         disabledExtension.isDisabled = true
+        disabledExtension.isDisabledByUpdate = false
         installationStore.update(disabledExtension)
 
         // Unloading an extension that was disabled while loading doesn't change its state.
@@ -1048,6 +1054,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         try await validateStoreExtensionEnable(identifier: identifier, generation: generation, installed: installedExtension, ownedContext: enabledContext)
         var enabledExtension = installedExtension
         enabledExtension.isDisabled = false
+        enabledExtension.isDisabledByUpdate = false
         enabledExtension.needsInitialUpdateActivationValidation = false
         installationStore.update(enabledExtension)
         reportLifecycleEvent(.loaded(identifier: identifier, type: nil))
@@ -1331,7 +1338,19 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             }
         }
 
+        await cacheUpdateDisabledExtensions()
         notifyUpdate()
+    }
+
+    /// Parses the extensions an earlier update turned off, since they are never loaded.
+    @MainActor
+    private func cacheUpdateDisabledExtensions() async {
+        for installed in installationStore.installedExtensions where installed.isDisabledByUpdate && updateDisabledExtensionCache[installed.uniqueIdentifier] == nil {
+            guard let url = storageProvider.resolveInstalledExtension(identifier: installed.resourceIdentifier),
+                  let webExtension = try? await WKWebExtension.makeCopyingErrors(at: url),
+                  installationStore.installedExtension(withUniqueIdentifier: installed.uniqueIdentifier) == installed else { continue }
+            updateDisabledExtensionCache[installed.uniqueIdentifier] = webExtension
+        }
     }
 
     @MainActor
@@ -1494,6 +1513,14 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
     public func installedExtension(identifier: String) -> InstalledWebExtension? {
         installationStore.installedExtension(withUniqueIdentifier: identifier)
+    }
+
+    @MainActor
+    public var updateDisabledExtensions: [String: WKWebExtension] {
+        // The saved record decides, so enabling, disabling or removing the extension needs no cache upkeep.
+        updateDisabledExtensionCache.filter { identifier, _ in
+            installationStore.installedExtension(withUniqueIdentifier: identifier)?.isDisabledByUpdate == true && context(for: identifier) == nil
+        }
     }
 
     @MainActor
@@ -1980,6 +2007,7 @@ extension WebExtensionManager {
                                                     name: candidate.displayName, version: candidate.version, storeIdentity: installed.storeIdentity,
                                                     permissions: candidate.requiredPermissionNames,
                                                     matchPatterns: candidate.allRequestedMatchPatterns.map(\.string), isDisabled: disabled,
+                                                    isDisabledByUpdate: disabled && (installed.isDisabledByUpdate || !installed.isDisabled),
                                                     cpmOriginIdentifier: installed.cpmOriginIdentifier, packageIdentifier: prepared.identifier,
                                                     consumedVersionOverrideIdentifier: versionOverrideIdentifier,
                                                     needsInitialUpdateActivationValidation: true)
@@ -1987,6 +2015,7 @@ extension WebExtensionManager {
             try unloadForStoreUpdate(incumbent, installed: installed, generation: generation)
             // This is the sole publication point. No suspension or payload deletion separates the final check and update.
             installationStore.update(replacement)
+            updateDisabledExtensionCache[identifier] = replacement.isDisabledByUpdate ? candidate : nil
             _ = didCommitStoreUpdate(replacement, versionOverrideIdentifier)
             pixelFiring.fire(.updateApplied(extension: pixelExtension(for: replacement.storeIdentity)))
             if disabled, !installed.isDisabled {
@@ -2117,6 +2146,7 @@ extension WebExtensionManager {
     private func disableUnapprovedUpdate(_ current: InstalledWebExtension) {
         var disabled = current
         disabled.isDisabled = true
+        disabled.isDisabledByUpdate = !current.isDisabled || current.isDisabledByUpdate
         installationStore.update(disabled)
         if !current.isDisabled { reportUpdateDisabled(disabled) }
     }

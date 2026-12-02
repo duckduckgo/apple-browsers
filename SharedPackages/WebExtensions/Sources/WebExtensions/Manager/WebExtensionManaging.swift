@@ -185,6 +185,11 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @available(macOS 15.4, iOS 18.4, *)
     func installedExtension(identifier: String) -> InstalledWebExtension?
 
+    /// The extensions an update turned off because it needs more access, by identifier. They are not loaded.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var updateDisabledExtensions: [String: WKWebExtension] { get }
+
     /// Whether remote configuration disables the installed extension, so the user can't enable it.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor

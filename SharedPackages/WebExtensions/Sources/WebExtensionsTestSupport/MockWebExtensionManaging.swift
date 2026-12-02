@@ -107,6 +107,8 @@ public final class MockWebExtensionManaging: WebExtensionManaging {
         installedExtensions.first { $0.uniqueIdentifier == identifier }
     }
 
+    public var updateDisabledExtensions: [String: WKWebExtension] = [:]
+
     public func isRemotelyDisabled(identifier: String) -> Bool {
         remotelyDisabledIdentifiers.contains(identifier)
     }

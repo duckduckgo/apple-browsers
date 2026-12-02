@@ -18,9 +18,9 @@
 
 import AppKit
 import Combine
-import DDGSync
 import FeatureFlags_macOS
 import XCTest
+@testable import DDGSync
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor

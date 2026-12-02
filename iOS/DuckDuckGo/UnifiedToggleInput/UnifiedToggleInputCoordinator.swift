@@ -960,6 +960,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.unifiedInputState.debug("applyState for tab [\(self.currentTabUID ?? "nil")]: \(state.summary)")
 
         attachmentPrivacyNoticeSource?.clear()
+        footerController?.defaultModelNudgeLeftChat()
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
         isModelPickerForcedVisible = state.isModelPickerForcedVisible
@@ -2364,6 +2365,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.resetPasteConversation()
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
+        footerController?.defaultModelNudgeLeftChat()
         hasSubmittedPrompt = false
         // The context is a fresh chat now — a leftover `true` would read the settling
         // chatID-less URL as a chat exit and reset a prompt submitted in the meantime.
@@ -3309,6 +3311,7 @@ private extension UnifiedToggleInputCoordinator {
             // its URL never had a chatID yet, so there is no true → false transition to see.
             hasSubmittedPrompt = false
             multiTabPromotionSource?.startNewChat()
+            footerController?.defaultModelNudgeLeftChat()
             endChatOnlyModel()
             modelSelector.updateModelChipVisibility()
             syncHasSubmittedPromptToHandler()
@@ -3385,6 +3388,7 @@ private extension UnifiedToggleInputCoordinator {
         aiChatStatus = .unknown
         attachmentUsage = nil
         hasSubmittedPrompt = false
+        footerController?.defaultModelNudgeLeftChat()
         lastSyncedHasExistingChat = nil
         // Do not clear the model-picker pin here. It is stored per tab in TabInputState and
         // restored by applyState during activateForTab. bindToTab calls resetSessionState

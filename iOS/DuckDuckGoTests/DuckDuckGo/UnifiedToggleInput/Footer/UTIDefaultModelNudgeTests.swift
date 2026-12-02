@@ -253,6 +253,21 @@ final class UTIDefaultModelNudgeTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Once seen, it stays in its chat but does not follow the input to another chat",
+          .timeLimit(.minutes(1)))
+    func seenNudgeStaysInItsChat() {
+        pick(Self.otherModel)
+        pick(Self.thirdModel)
+        elapseSeenDelay()
+        #expect(isNudgeShown)
+
+        controller.defaultModelNudgeLeftChat()
+        startNewChat(on: Self.otherModel)
+
+        #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A flash shorter than the seen delay does not use it up", .timeLimit(.minutes(1)))
     func flashDoesNotCountAsShown() {
         pick(Self.otherModel)

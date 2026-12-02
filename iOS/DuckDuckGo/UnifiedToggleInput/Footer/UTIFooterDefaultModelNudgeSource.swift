@@ -62,7 +62,8 @@ final class UTIFooterDefaultModelNudgeSource {
     private let context: () -> UTIDefaultModelNudgeContext?
     private let schedule: Scheduler
     private var pendingSeen: DispatchWorkItem?
-    /// The store already says shown, but the nudge stays until this prompt is sent.
+    /// The store already says shown, but the nudge stays until this prompt is sent or the input
+    /// moves to another chat. The input is shared across tabs, so only the chat it was seen in keeps it.
     private var isSeenThisPrompt = false
 
     init(store: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore(),
@@ -97,14 +98,18 @@ final class UTIFooterDefaultModelNudgeSource {
     }
 
     func recordPromptSubmitted() {
+        leaveChat()
+    }
+
+    /// Another tab, page or new chat: the nudge seen in the previous one does not follow.
+    func leaveChat() {
         displayEnded()
         isSeenThisPrompt = false
     }
 
     /// The close button and the Settings link both retire it for good.
     func retire() {
-        displayEnded()
-        isSeenThisPrompt = false
+        leaveChat()
         store.markShown()
     }
 

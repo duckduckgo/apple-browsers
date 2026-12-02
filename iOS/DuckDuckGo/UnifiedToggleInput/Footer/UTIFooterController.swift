@@ -125,6 +125,13 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// The input moved to another tab, page or new chat, so a nudge seen in the previous one stays there.
+    func defaultModelNudgeLeftChat() {
+        guard let defaultModelNudge else { return }
+        defaultModelNudge.leaveChat()
+        applyCurrentState()
+    }
+
     func resetForPoseChange() {
         releaseWaitingMessages()
         measurement.inputSessionEnded()

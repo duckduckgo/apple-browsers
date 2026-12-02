@@ -17,5 +17,11 @@ cleanup it copies snapshots, the agent's stdout and stderr, and its unified log 
 stops the agent, deletes the VM copy and releases the VM. A token found in that log is redacted and the run is
 inconclusive.
 
+`scheduler seed` and `reseed` take `--target` too. The browser copy is registered with LaunchServices, Freemium is
+forced on in the VM's DEBUG settings (a fresh privacy configuration would offboard the seed), and the browser opens
+with the seed environment. The tool checks the listener on the VM's port 8474 against the recorded agent and reaches it
+through the tunnel. Cleanup boots the login item out of launchd. `observe` and `upgrade` stay local: each command
+reserves and resets the VM, so no store survives between commands.
+
 ssh to the VM runs outside Claude Code's sandbox. If a keychain dialog blocks the agent, answer it in the VM window
-(VM-SETUP.md step 4). Scheduler commands don't take `--target` yet.
+(VM-SETUP.md step 4).

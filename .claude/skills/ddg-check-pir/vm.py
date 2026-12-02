@@ -19,6 +19,9 @@ HARNESS = Path(".agents/skills/verify-macos-browser/scripts/verify.sh")
 CI_BUILD_SETTINGS = ["DEPLOYMENT_LOCATION=NO", "SWIFT_OPTIMIZATION_LEVEL=-Onone",
                      "OTHER_SWIFT_FLAGS=$(inherited) -DDEBUG -DPIR_DEBUG_TOOLING"]
 DEBUG_SYMBOLS = (b"DebugModeRunner", b"PIRDebugLaunchOptions", b"DebugActionSnapshots", b"StandalonePIRDebugServer")
+LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+DBP_DEFAULTS = ("$HOME/Library/Group Containers/HKE973VLUW.com.duckduckgo.macos.browser.dbp.debug/Library/Preferences/"
+                "HKE973VLUW.com.duckduckgo.macos.browser.dbp.debug.plist")
 SNAPSHOT_INTERVAL = 10
 UNIFIED_LOG_LIMIT = 5_000_000
 
@@ -42,6 +45,13 @@ ours "$@" || exit 0
 kill -TERM "$1"
 for _ in $(seq 50); do ours "$@" || exit 0; sleep 0.1; done
 exit 1'''
+LISTENER_SH = r'''export LC_ALL=C
+pids=$(lsof -nP -a -iTCP@127.0.0.1:"$1" -sTCP:LISTEN -t | sort -u)
+[[ $(wc -l <<< "$pids") -eq 1 && -n "$pids" ]] || exit 3
+# launchd starts a login item with its label as argv[0], so ps shows the label; lsof's first txt entry is the executable.
+printf "%s\n%s\n%s\n" "$pids" "$(ps -o lstart= -p "$pids" | xargs)" "$(lsof -a -p "$pids" -d txt -Fn | sed -n "s/^n//p" | head -1)"'''
+BOOTOUT_SH = 'launchctl bootout "gui/$(id -u)/$1" 2>/dev/null'
+HASH_SH = r'''shasum -a 256 "$1" | cut -d" " -f1; shasum -a 256 "$1.debug.dylib" 2>/dev/null | cut -d" " -f1'''
 
 
 class VMRuntime(Runtime):
@@ -67,6 +77,9 @@ class VMRuntime(Runtime):
         self._launched_at = None
         self._alive_checked = 0
         self._snapshots_copied = 0
+        self._receipt_remote = None
+        self._listener = None
+        self._agent = None
 
     # Build
 
@@ -154,8 +167,9 @@ class VMRuntime(Runtime):
         if result.returncode:
             raise RuntimeError(f"No VM reserved: {(result.stdout + result.stderr).strip().splitlines()[-1:]}")
         self.host = (self.harness_dir / "vm").read_text().strip()
-        # The reservation is exclusive, so any agent left in ~/verify/pir-* is from an attempt that died.
-        self._ssh('pkill -f "/verify/pir-[0-9a-f]*/" || true')
+        # The reservation is exclusive, so any agent left in ~/verify/pir-* or registered with launchd by a seed is from
+        # an attempt that died.
+        self._ssh(BOOTOUT_SH + '; pkill -f "/verify/pir-[0-9a-f]*/" || true', BUNDLES["macos"])
 
     def _copy(self, product):
         browser = Path(product["browserPath"])
@@ -169,6 +183,9 @@ class VMRuntime(Runtime):
             raise RuntimeError(f"Copying the CI browser to {self.host} failed")
         relative = Path(product["executable"]).relative_to(browser.parent)
         return f"{self.remote}/{relative.parent.parent.parent}", f"{self.remote}/{relative}"
+
+    def _remote_path(self, product, local):
+        return f"{self.remote}/{Path(local).relative_to(Path(product['browserPath']).parent)}"
 
     def _start_tunnel(self):
         self._tunnel = subprocess.Popen(["ssh", *SSH_OPTIONS, "-N", "-o", "ExitOnForwardFailure=yes",
@@ -228,6 +245,85 @@ class VMRuntime(Runtime):
                 "vm": {**runtime.json.loads(harness.read_text()), "topic": self.topic, "launchedAt": self._launched_at},
                 "sourceSHA256": metadata["sourceSHA256"], "pirEnvironment": self.pir_environment}
 
+    def launch_scheduler(self, mode, profile_json, brokers=()):
+        """Opens the copied browser in the VM to seed its PIR store; its login item then serves the debug API on the port."""
+        if mode not in ("seed", "reseed"):
+            raise RuntimeError("Managed scheduler launches require seed or reseed")
+        metadata, product = self._verified_build()
+        self._reserve_vm()
+        self._copy(product)
+        # SMAppService reports the embedded login item as not found until LaunchServices knows the copied bundle.
+        self._ssh(f'{LSREGISTER} -f -R "${{1/#\\~/$HOME}}"', self._remote_path(product, product["browserPath"])).check_returncode()
+        # The VM's fresh privacy configuration has Freemium off, and the browser offboards the seed's Freemium profile.
+        self._ssh(f'defaults write "{DBP_DEFAULTS}" freemium.dbp.feature.flag.override -bool true').check_returncode()
+        self._receipt_remote = self._remote_home(f"{self.remote}/scheduler-receipt.json")
+        self._agent = (product, self._remote_home(self._remote_path(product, product["executable"])))
+        environment = {"PIR_SCHEDULER_MODE": mode, "PIR_SCHEDULER_INSTANCE_ID": self.instance,
+                       "PIR_PROFILE_JSON": profile_json, "PIR_SCHEDULER_RECEIPT": self._receipt_remote}
+        if brokers:
+            environment["PIR_SCHEDULER_BROKERS"] = runtime.json.dumps(list(brokers))
+        if any("\n" in value for value in environment.values()):
+            raise RuntimeError("Scheduler launch values must fit on one line")
+        self._launch_attempted = True
+        opened = self._ssh(OPEN_SH, self._remote_path(product, product["browserPath"]), f"{self.remote}/agent.stdout.log",
+                           f"{self.remote}/agent.stderr.log",
+                           stdin="".join(f"{key}={value}\n" for key, value in environment.items()))
+        if opened.returncode:
+            raise RuntimeError(f"open in {self.host} failed: {opened.stderr[-300:]}")
+        self._launched_at = int(opened.stdout.split()[0])
+        found = self._ssh(IDENTITY_SH, self._remote_path(product, product["browserExecutable"]), timeout=90)
+        if found.returncode:
+            raise RuntimeError(f"No DEBUG browser process in {self.host} after 30 s")
+        pid, started, executable, sha = (found.stdout.splitlines() + [""] * 4)[:4]
+        self.app = {"pid": int(pid), "bundleId": runtime.BROWSER_BUNDLE}
+        self.identity = {"pid": int(pid), "started": started, "executable": executable}
+        if sha != product["browserSHA256"]:
+            raise RuntimeError("The browser copied to the VM does not match the recorded build")
+        self._start_tunnel()
+        harness = self.harness_dir / "vm.json"
+        return {"platform": "macos", "target": "vm", "instanceID": self.instance, "port": self.port,
+                "process": self.identity, "product": product,
+                "vm": {**runtime.json.loads(harness.read_text()), "topic": self.topic, "launchedAt": self._launched_at},
+                "sourceSHA256": metadata["sourceSHA256"]}
+
+    def scheduler_receipt(self):
+        deadline = time.monotonic() + runtime.SCHEDULER_SETUP_TIMEOUT
+        while time.monotonic() < deadline:
+            raw = self._ssh('cat -- "$1" 2>/dev/null', self._receipt_remote).stdout
+            if raw:
+                try:
+                    receipt = runtime.json.loads(raw)
+                except ValueError:
+                    receipt = None
+                if receipt is not None:
+                    (self.evidence / "scheduler-launch.json").write_text(raw)
+                    return receipt
+            identity = self.identity
+            if self._ssh(ALIVE_SH, identity["pid"], identity["started"], identity["executable"]).returncode:
+                raise RuntimeError("The DEBUG browser exited before reporting scheduler setup")
+            time.sleep(1)
+        raise RuntimeError(f"The DEBUG browser did not report scheduler setup within {runtime.SCHEDULER_SETUP_TIMEOUT} seconds")
+
+    def listener_identity(self, platform, port, deadline):
+        """The VM process on the debug port, checked against the recorded agent; local paths stand in for the VM's."""
+        if self._tunnel is not None and self._tunnel.poll() is not None:
+            raise RuntimeError(f"The ssh tunnel to {self.host} exited: {self._tunnel.stderr.read().decode(errors='replace')[-300:]}")
+        timeout = min(30, max(1, deadline - time.monotonic()))
+        found = self._ssh(LISTENER_SH, port, timeout=timeout)
+        if found.returncode:
+            raise RuntimeError("scheduler port does not identify one listening process in the VM")
+        pid, started, executable = (found.stdout.splitlines() + [""] * 3)[:3]
+        product, agent = self._agent
+        if executable != agent:
+            raise RuntimeError(f"scheduler listener in the VM is {executable!r}, not this attempt's PIR agent {agent!r}")
+        if self._listener is None or self._listener[:2] != (pid, started):
+            hashes = (self._ssh(HASH_SH, executable, timeout=120).stdout.splitlines() + [""] * 2)[:2]
+            if hashes != [product["sha256"], product.get("debugDylibSHA256", "")]:
+                raise RuntimeError("The PIR agent in the VM does not match the recorded build")
+            self._listener = (pid, started)
+        return {"pid": int(pid), "started": started, "executable": product["executable"], "vmExecutable": executable,
+                "bundleId": BUNDLES["macos"], "bundlePath": str(Path(product["executable"]).parents[2])}
+
     def _remote_home(self, path):
         home = self._ssh('printf %s "$HOME"').stdout.strip()
         return path.replace("~", home, 1)
@@ -277,7 +373,8 @@ class VMRuntime(Runtime):
         for stream, local in (("stdout", self.stdout), ("stderr", self.stderr)):
             local.write_text(self._safe(self._ssh(script, self.topic, stream).stdout))
         shown = self._ssh('/usr/bin/log show --start "$(date -r "$1" "+%Y-%m-%d %H:%M:%S")" --style compact '
-                          '--predicate "processID == $2"', self._launched_at, self.identity["pid"], timeout=300).stdout
+                          '--predicate "processID == $2 || processID == $3"', self._launched_at, self.identity["pid"],
+                          self._listener[0] if self._listener else self.identity["pid"], timeout=300).stdout
         if len(shown) > UNIFIED_LOG_LIMIT:
             shown = f"# truncated: kept the last {UNIFIED_LOG_LIMIT} characters of {len(shown)}\n" + shown[-UNIFIED_LOG_LIMIT:]
         leaked = self._token is not None and self._token in shown
@@ -311,6 +408,9 @@ class VMRuntime(Runtime):
                 elif self._launch_attempted:
                     self._ssh('pkill -f "/verify/$1/" || true', self.topic)
                     self._launch_attempted = False
+                if self._receipt_remote is not None:
+                    # The seed's browser registers its login item with launchd, which restarts a killed agent.
+                    self._ssh(BOOTOUT_SH + '; pkill -f "/verify/$2/" || true', BUNDLES["macos"], self.topic)
                 if not problems or self.app is None:
                     self._ssh('rm -rf "$HOME/verify/$1"', self.topic)
             if self._tunnel is not None:

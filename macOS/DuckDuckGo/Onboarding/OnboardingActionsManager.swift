@@ -404,21 +404,24 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
     /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
-    /// Each site without a favicon then gets the icon the page showed for it.
+    /// Each site without a favicon then gets the icon the page showed for it, under the URL its favorite is saved with.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
         var newFavorites: [WebsiteInfo] = []
+        var sitesToSeed: [OnboardingUserScript.FavoriteSite] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
+                sitesToSeed.append(OnboardingUserScript.FavoriteSite(id: site.id, url: bookmark.urlObject ?? site.url, title: site.title))
                 guard !bookmark.isFavorite else { continue }
                 bookmark.isFavorite = true
                 bookmarkManager.update(bookmark: bookmark)
             } else {
+                sitesToSeed.append(site)
                 newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
             }
         }
         bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
         Task { @MainActor [topSitesPickerFaviconSeeder] in
-            await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
+            await topSitesPickerFaviconSeeder.seedFavicons(for: sitesToSeed)
         }
     }
 

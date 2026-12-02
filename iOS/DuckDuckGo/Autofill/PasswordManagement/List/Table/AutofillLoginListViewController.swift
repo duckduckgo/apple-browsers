@@ -88,7 +88,7 @@ final class AutofillLoginListViewController: UIViewController {
                         action: #selector(addButtonPressed))
     }()
 
-    private lazy var moreBarButtonItem = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.moreApple, menu: moreMenu)
+    private lazy var moreBarButtonItem = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal, menu: moreMenu)
 
     private lazy var moreMenu: UIMenu = {
         if #available(iOS 18.2, *) {

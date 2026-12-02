@@ -712,7 +712,8 @@ final class AIChatOmnibarController {
     /// While new chats start on the last pick there is no new-chat default, so the nudge weighs picks
     /// against the one they would start on: the `/models` default for the tier, resolved the same way.
     var defaultModelNudgeBaseline: AIChatDefaultModelNudge.Baseline {
-        guard userDefaultModel?.modelId == nil else { return .userDefault }
+        // Without native storage the user's default lives only in the page, so it can't be ruled out.
+        guard let userDefaultModel, userDefaultModel.modelId == nil else { return .userDefault }
         if let newChatDefaultSelection {
             return .newChatDefault(modelId: newChatDefaultSelection.modelId)
         }

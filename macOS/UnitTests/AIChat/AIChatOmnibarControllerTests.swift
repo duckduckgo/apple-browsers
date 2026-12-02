@@ -4115,7 +4115,7 @@ extension AIChatOmnibarControllerTests {
 
     private func makeNudgeController(newChatDefaultFlag: Bool,
                                      isBurner: Bool = false,
-                                     userDefaultStorage: DuckAiNativeStorageHandling? = nil,
+                                     userDefaultStorage: DuckAiNativeStorageHandling? = try! DuckAiNativeStorageHandler(.memory()),
                                      nudgeKeyValueStore: MockKeyValueStore = MockKeyValueStore()) -> AIChatOmnibarController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = newChatDefaultFlag
         featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
@@ -4175,6 +4175,16 @@ extension AIChatOmnibarControllerTests {
         for newChatDefaultFlag in [true, false] {
             let controller = makeNudgeController(newChatDefaultFlag: newChatDefaultFlag,
                                                  userDefaultStorage: try makeUserDefaultStorage("luna"))
+            controller.onOmnibarActivated()
+            await waitForModels()
+
+            XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault, "new-chat default flag: \(newChatDefaultFlag)")
+        }
+    }
+
+    func testWithoutNativeStorageThenTheNudgeStaysAwayAsTheUsersDefaultCannotBeRead() async {
+        for newChatDefaultFlag in [true, false] {
+            let controller = makeNudgeController(newChatDefaultFlag: newChatDefaultFlag, userDefaultStorage: nil)
             controller.onOmnibarActivated()
             await waitForModels()
 

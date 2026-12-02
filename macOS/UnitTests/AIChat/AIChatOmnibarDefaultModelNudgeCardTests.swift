@@ -125,6 +125,7 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
             modelsService: StubModelsService(),
             subscriptionManager: SubscriptionManagerMock(),
             subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter(),
+            userDefaultModelStorage: try DuckAiNativeStorageHandler(.memory()),
             termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: MockKeyValueStore()),
             defaultModelNudgeStore: nudgeStore
         )

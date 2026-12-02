@@ -141,7 +141,7 @@ final class AIChatTabChatHeaderView: UIView {
                        accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
                        action: #selector(closeTapped))
     case .newTabActionsWithHomeButton:
-        makeIconButton(image: DesignSystemImages.Glyphs.Size24.home,
+        makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
                        accessibilityLabel: UserText.homeTabTitle,
                        action: #selector(homeTapped))
     case .newTabActions:

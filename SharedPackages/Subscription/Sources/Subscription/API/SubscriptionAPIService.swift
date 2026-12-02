@@ -23,7 +23,7 @@ import FoundationExtensions
 import os.log
 import Networking
 
-public enum APIServiceError: DDGError {
+enum APIServiceError: DDGError {
     case decodingError
     case encodingError
     case serverError(statusCode: Int, statusDescription: String?)
@@ -66,7 +66,7 @@ struct ErrorResponse: Decodable {
     let error: String
 }
 
-public protocol SubscriptionAPIService {
+protocol SubscriptionAPIService {
     func executeAPICall<T>(method: String, endpoint: String, headers: [String: String]?, body: Data?) async -> Result<T, APIServiceError> where T: Decodable
     func makeAuthorizationHeader(for token: String) -> [String: String]
 }
@@ -77,7 +77,7 @@ public enum APICachePolicy {
 
 }
 
-public struct DefaultSubscriptionAPIService: SubscriptionAPIService {
+struct DefaultSubscriptionAPIService: SubscriptionAPIService {
     private let baseURL: URL
     private let userAgent: String
     private let session: URLSession

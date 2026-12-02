@@ -21,15 +21,15 @@ import Common
 import FoundationExtensions
 import os.log
 
-public protocol SubscriptionTierOptionsProviding {
+protocol SubscriptionTierOptionsProviding {
     func subscriptionTierOptions(currentSubscription: DuckDuckGoSubscription?) async -> Result<SubscriptionTierOptions, Error>
 }
 
-public enum SubscriptionTierOptionsProviderError: Error {
+enum SubscriptionTierOptionsProviderError: Error {
     case tierOptionsNotAvailableForPlatform
 }
 
-public final class DefaultSubscriptionTierOptionsProvider: SubscriptionTierOptionsProviding {
+final class DefaultSubscriptionTierOptionsProvider: SubscriptionTierOptionsProviding {
 
     private let subscriptionEnvironmentPlatform: SubscriptionEnvironment.PurchasePlatform
     private let storePurchaseManager: StorePurchaseManager?

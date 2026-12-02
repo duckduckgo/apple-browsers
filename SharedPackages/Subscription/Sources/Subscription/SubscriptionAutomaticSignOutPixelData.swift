@@ -224,7 +224,7 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
         case readError = "read_error"
         case unavailableBeforeAttempt = "unavailable_before_attempt"
 
-        public init(before: LocalTokenSnapshot, after: LocalTokenSnapshot) {
+        init(before: LocalTokenSnapshot, after: LocalTokenSnapshot) {
             guard let tokenBeforeAttempt = before.tokenContainer else {
                 self = .unavailableBeforeAttempt
                 return
@@ -303,14 +303,14 @@ public struct SubscriptionAutomaticSignOutPixelData: Equatable {
     /// Derives every bucketed parameter from the state captured around a failed token request.
     /// `tokenBeforeAttempt` must have been snapshotted *before* the request, so that
     /// `storedRefreshTokenStateDuringAttempt` can tell whether the stored token rotated underneath it.
-    public init(recoveryOutcome: RecoveryOutcome,
-                backupOutcome: BackupRecoveryOutcome,
-                policy: AuthTokensCachePolicy,
-                tokenBeforeAttempt: LocalTokenSnapshot,
-                tokenAfterAttempt: LocalTokenSnapshot,
-                cachedSubscription: DuckDuckGoSubscription?,
-                localTokenStateAfterSignOut: LocalSubscriptionTokenState,
-                now: Date) {
+    init(recoveryOutcome: RecoveryOutcome,
+         backupOutcome: BackupRecoveryOutcome,
+         policy: AuthTokensCachePolicy,
+         tokenBeforeAttempt: LocalTokenSnapshot,
+         tokenAfterAttempt: LocalTokenSnapshot,
+         cachedSubscription: DuckDuckGoSubscription?,
+         localTokenStateAfterSignOut: LocalSubscriptionTokenState,
+         now: Date) {
         let tokenContainerBefore = tokenBeforeAttempt.tokenContainer
         self.init(
             recoveryOutcome: recoveryOutcome,

@@ -21,7 +21,7 @@ import StoreKit
 
 /// A protocol for types that can fetch subscription products.
 @available(iOS 15.0, *)
-public protocol ProductFetching {
+protocol ProductFetching {
     /// Fetches products for the specified identifiers.
     /// - Parameter identifiers: An array of product identifiers to fetch.
     /// - Returns: An array of subscription products.
@@ -31,7 +31,7 @@ public protocol ProductFetching {
 
 /// A default implementation of ProductFetching that uses StoreKit's standard product fetching.
 @available(iOS 15.0, *)
-public final class DefaultProductFetcher: ProductFetching {
+final class DefaultProductFetcher: ProductFetching {
     /// Initializes a new DefaultProductFetcher instance.
     public init() {}
 

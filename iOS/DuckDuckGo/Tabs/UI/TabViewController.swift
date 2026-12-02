@@ -3045,8 +3045,11 @@ extension TabViewController: PageTranslationProgress {
         progressWorker.didStartLoading(.translation)
     }
 
-    func translationDidProgress(_ fraction: Double) {
-        progressWorker.progressDidChange(fraction, for: .translation)
+    func translationDidProgress(_ progress: PageTranslationSession.Progress) {
+        switch progress {
+        case .downloading(let fraction), .translating(let fraction):
+            progressWorker.progressDidChange(fraction, for: .translation)
+        }
     }
 
     func translationDidFinish() {

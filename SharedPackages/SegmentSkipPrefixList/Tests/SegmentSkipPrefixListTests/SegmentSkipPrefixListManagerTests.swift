@@ -51,7 +51,8 @@ final class SegmentSkipPrefixListManagerTests {
             },
             now: { environment.now },
             jitter: { jitter },
-            sleep: { _ in try await Task.sleep(nanoseconds: 3_600_000_000_000) })
+            // Due timers fire right away; others never fire on their own.
+            sleep: { delay in try await Task.sleep(nanoseconds: delay > 0 ? 3_600_000_000_000 : 0) })
     }()
 
     private var now: Date { environment.now }
@@ -105,6 +106,19 @@ final class SegmentSkipPrefixListManagerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Waking after the scheduled check came due runs it right away", .timeLimit(.minutes(1)))
+    func wakeAfterScheduledCheckCameDue() async {
+        setLastChecks(minutesAgo: 10)
+        await manager.start()
+        #expect(environment.checkCount == 0)
+
+        environment.now += 3600
+        await manager.systemDidWake()
+        while environment.checkCount == 0 { await Task.yield() }
+        #expect(await manager.lastSuccessfulCheckDate == now)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Cancelling a background check stops the download without counting a failure", .timeLimit(.minutes(1)))
     func backgroundCheckCancelled() async {
         environment.checkWaitsForCancellation = true
@@ -134,7 +148,8 @@ final class SegmentSkipPrefixListManagerTests {
         let manager = SegmentSkipPrefixListManager(store: freshStore, keyValueStore: keyValueStore, isEnabled: { true },
                                                    runCheck: { [environment] in environment.checkCount += 1 },
                                                    now: { [environment] in environment.now }, jitter: { 0 },
-                                                   sleep: { _ in try await Task.sleep(nanoseconds: 3_600_000_000_000) })
+                                                   // Due timers fire right away; others never fire on their own.
+            sleep: { delay in try await Task.sleep(nanoseconds: delay > 0 ? 3_600_000_000_000 : 0) })
         await manager.appDidBecomeActive()
         #expect(manager.revision == 6)
         #expect(environment.checkCount == 1)

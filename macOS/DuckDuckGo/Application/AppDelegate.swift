@@ -2740,6 +2740,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .filter { $0.0 == .segmentSkip }
             .sink { _ in enabledStateDidChange() }
             .store(in: &segmentSkipPrefixListCancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [segmentSkipPrefixList] _ in
+                Task { await segmentSkipPrefixList.systemDidWake() }
+            }
+            .store(in: &segmentSkipPrefixListCancellables)
     }
 
     private func subscribeToEmailProtectionStatusNotifications() {

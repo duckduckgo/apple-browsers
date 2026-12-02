@@ -124,6 +124,13 @@ public actor SegmentSkipPrefixListManager {
         await handleEnabledStateChange()
     }
 
+    /// Call when the computer wakes from sleep. The timer does not count time asleep, so a check that came due runs now.
+    public func systemDidWake() {
+        // A running check sets the timer again when it ends; setting it now would cancel that check.
+        guard checkTask == nil else { return }
+        armTimer()
+    }
+
     /// Runs a catch-up check from an OS background task, if one is due.
     public func performBackgroundCheck() async {
         await start()

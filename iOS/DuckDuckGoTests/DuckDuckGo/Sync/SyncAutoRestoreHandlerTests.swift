@@ -18,24 +18,38 @@
 //
 
 import XCTest
+import FeatureFlags_iOS
 @testable import DDGSync
 @testable import DuckDuckGo
+@_spi(Testing) import WideEvent
 
+@MainActor
 final class SyncAutoRestoreHandlerTests: XCTestCase {
 
     private var mockDecisionManager: MockSyncAutoRestoreDecisionManager!
     private var mockSyncService: MockSyncAutoRestoreSyncService!
+    private var wideEvent: WideEventMock!
+    private var isWideEventEnabled = true
+    private var tracker: SyncSetupAttemptTracker!
     private var sut: SyncAutoRestoreHandler!
 
     override func setUp() {
         super.setUp()
         mockDecisionManager = MockSyncAutoRestoreDecisionManager()
         mockSyncService = MockSyncAutoRestoreSyncService()
-        sut = SyncAutoRestoreHandler(decisionManager: mockDecisionManager, syncService: mockSyncService)
+        wideEvent = WideEventMock()
+        isWideEventEnabled = true
+        tracker = SyncSetupAttemptTracker(wideEvent: wideEvent, isEnabled: { [unowned self] in isWideEventEnabled })
+        sut = SyncAutoRestoreHandler(decisionManager: mockDecisionManager,
+                                     syncService: mockSyncService,
+                                     syncSetupAttemptTracker: tracker,
+                                     featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncCanUseV2ConnectFlow]))
     }
 
     override func tearDown() {
         sut = nil
+        tracker = nil
+        wideEvent = nil
         mockSyncService = nil
         mockDecisionManager = nil
         super.tearDown()
@@ -129,6 +143,81 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         }
 
         XCTAssertEqual(mockSyncService.enableSyncFromPreservedAccountCallCount, 1)
+    }
+
+    func testOnboardingRestoreSendsSessionRestoreAttemptAsSuccessWhenSyncTurnsOn() async throws {
+        mockSyncService.account = makeAccount()
+
+        try await sut.restoreFromPreservedAccount(source: .onboarding)
+
+        XCTAssertEqual(wideEvent.started.count, 1)
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .success)
+        XCTAssertEqual(event.parameters["context.name"], "session_restore")
+        XCTAssertEqual(event.parameters["feature.data.ext.setup_mode"], "recovery")
+        XCTAssertEqual(event.parameters["feature.data.ext.initial_setup_mode"], "recovery")
+        XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,preparing_sync")
+        XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
+        XCTAssertEqual(event.parameters["feature.data.ext.existing_account"], "true")
+        XCTAssertEqual(event.parameters["feature.data.ext.flow_version"], "v2")
+        XCTAssertEqual(event.parameters["feature.data.ext.ui_version"], "v2")
+        XCTAssertNotNil(event.parameters["feature.data.ext.preparing_sync_latency_ms_bucketed"])
+        XCTAssertNil(event.parameters["feature.data.ext.status_reason"])
+    }
+
+    func testOnboardingRestoreSendsFailureWithErrorWhenSyncFailsToTurnOn() async throws {
+        mockSyncService.enableSyncFromPreservedAccountError = NSError(domain: "TestDomain", code: 9)
+
+        try? await sut.restoreFromPreservedAccount(source: .onboarding)
+
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .failure)
+        XCTAssertEqual(event.parameters["context.name"], "session_restore")
+        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "unexpected_failure")
+        XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
+        XCTAssertEqual(event.parameters["feature.data.ext.error.domain"], "TestDomain")
+        XCTAssertEqual(event.parameters["feature.data.ext.error.code"], "9")
+    }
+
+    func testSettingsRestoreEndsTheOpenSettingsAttemptAsSuccessInRecovery() async throws {
+        tracker.start(entryPoint: "settings_page", setupMode: .singleDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        tracker.recordStep(.restoreOffer)
+        tracker.switchMode(to: .recovery)
+
+        try await sut.restoreFromPreservedAccount(source: .settings)
+
+        XCTAssertEqual(wideEvent.started.count, 1)
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .success)
+        XCTAssertEqual(event.parameters["context.name"], "settings_page")
+        XCTAssertEqual(event.parameters["feature.data.ext.setup_mode"], "recovery")
+        XCTAssertEqual(event.parameters["feature.data.ext.initial_setup_mode"], "single_device")
+        XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,restore_offer,preparing_sync")
+    }
+
+    func testSettingsRestoreDoesNotStartAnAttemptOfItsOwn() async throws {
+        try await sut.restoreFromPreservedAccount(source: .settings)
+
+        XCTAssertTrue(wideEvent.started.isEmpty)
+        XCTAssertTrue(wideEvent.completions.isEmpty)
+    }
+
+    func testOnboardingRestoreSendsNothingWithTheFlagOff() async throws {
+        isWideEventEnabled = false
+
+        try await sut.restoreFromPreservedAccount(source: .onboarding)
+
+        XCTAssertTrue(wideEvent.started.isEmpty)
+        XCTAssertTrue(wideEvent.completions.isEmpty)
+    }
+
+    private func sentEvent() throws -> (status: WideEventStatus, parameters: [String: String]) {
+        XCTAssertEqual(wideEvent.completions.count, 1)
+        let (data, status) = try XCTUnwrap(wideEvent.completions.last)
+        let parameters = data.pixelParameters()
+            .merging(data.contextData.pixelParameters()) { _, new in new }
+            .merging(data.errorData?.pixelParameters() ?? [:]) { _, new in new }
+        return (status, parameters)
     }
 
     private func makeAccount() -> SyncAccount {

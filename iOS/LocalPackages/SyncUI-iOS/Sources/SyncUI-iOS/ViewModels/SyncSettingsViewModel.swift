@@ -783,7 +783,7 @@ public class SyncSettingsViewModel: ObservableObject {
     @MainActor
     private func authenticateAutoRestore() async -> Bool {
         guard isFlowAuthenticationDeferred else {
-            return await commonAuthenticate()
+            return await commonAuthenticate(setupSource: .sessionRestore)
         }
         return await authenticateDeferredFlowIfNeeded(setupSource: .sessionRestore)
     }

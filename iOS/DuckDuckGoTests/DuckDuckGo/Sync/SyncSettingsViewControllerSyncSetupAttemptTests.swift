@@ -259,53 +259,23 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Failing to remove the preserved account when syncing this device only keeps the attempt for a retry",
+    @Test("Failing to remove the preserved account when syncing this device only ends as FAILURE local_storage_failed",
           .timeLimit(.minutes(1)))
-    func failingToRemovePreservedAccountThenRetrying() async throws {
+    func failingToRemovePreservedAccountWhenSyncingThisDeviceOnly() async throws {
         ddgSyncing.account = makeAccount()
         ddgSyncing.removePreservedSyncAccountError = NSError(domain: "test.local-remove", code: 7)
         let vc = makeViewController(source: Constants.settingsPage)
         vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
         vc.needsPreservedAccountCleanupBeforeServerOperation = true
 
-        vc.viewModel.isBusy = true
-        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
-        while vc.viewModel.isBusy {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        #expect(try startedAttempt().steps.last == .errorScreen)
-        #expect(wideEvent.completions.isEmpty)
-
-        ddgSyncing.removePreservedSyncAccountError = nil
         vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
 
         let event = try await nextSentEvent()
-        #expect(event.status == .success)
-        #expect(event.parameters["feature.data.ext.steps"] == "started,error_screen,preparing_sync,account_created,recovery_code_shown")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the choice prompt after failing to remove the preserved account ends as FAILURE local_storage_failed",
-          .timeLimit(.minutes(1)))
-    func failingToRemovePreservedAccountThenClosing() async throws {
-        ddgSyncing.account = makeAccount()
-        ddgSyncing.removePreservedSyncAccountError = NSError(domain: "test.local-remove", code: 7)
-        let vc = makeViewController(source: Constants.settingsPage)
-        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
-        vc.needsPreservedAccountCleanupBeforeServerOperation = true
-
-        vc.viewModel.isBusy = true
-        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
-        while vc.viewModel.isBusy {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        #expect(try startedAttempt().steps.last == .errorScreen)
-        vc.viewModel.dismissAnotherDevicePrompt()
-
-        let event = try sentEvent()
         #expect(event.status == .failure)
         #expect(event.parameters["feature.data.ext.status_reason"] == "local_storage_failed")
         #expect(event.parameters["feature.data.ext.error.domain"] == "test.local-remove")
+        #expect(event.parameters["feature.data.ext.last_step"] == "started")
+        #expect(vc.viewModel.connectingSheetPhase == nil)
     }
 
     @available(iOS 16, macOS 13, *)

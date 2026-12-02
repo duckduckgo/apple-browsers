@@ -481,6 +481,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         if let exchangeKey = syncCode.exchangeKey {
             let setupRole: SyncSetupRole = .receiver(.exchange, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -489,6 +490,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let connectKey = syncCode.connect {
             let setupRole: SyncSetupRole = .receiver(.connect, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .connect, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -563,6 +565,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         if let exchangeKey = syncCode.exchangeKey {
             let setupRole: SyncSetupRole = .receiver(.exchange, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -573,6 +576,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let connectKey = syncCode.connect {
             let setupRole: SyncSetupRole = .receiver(.connect, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .connect, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -612,11 +616,11 @@ public class SyncConnectionController: SyncConnectionControlling {
             return false
         }
         await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v2)
+        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
         guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
             return false
         }
 
-        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
         let flow = await state.prepareForNewFlow()
         let coordinator = makePairingV2Coordinator()
         await state.replacePairingV2Coordinator(with: coordinator)
@@ -1062,6 +1066,11 @@ public class SyncConnectionController: SyncConnectionControlling {
     private func reportV1CodePreparation() async {
         await attemptTracker?.recordFlowVersion(.v1)
         await attemptTracker?.recordStep(.preparingCode)
+    }
+
+    private func reportV1CodeRecognized(codeSource: SyncCodeSource) async {
+        await attemptTracker?.recordFlowVersion(.v1)
+        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
     }
 
     private func reportV1Peer(role: SyncSetupWideEventData.Role, connectMethod: SyncSetupWideEventData.ConnectMethod) async {

@@ -2595,6 +2595,36 @@ final class SyncConnectionControllerTests: XCTestCase {
     }
 
     @MainActor
+    func test_attempt_v1CodeBlockedBeforeServerOperation_recordsConnectMethodAndV1() async throws {
+        for code in [Self.validExchangeCode, Self.validConnectCode] {
+            startAttempt()
+            delegate.shouldContinueServerSyncOperation = false
+
+            let result = await controller.syncCodeEntered(code: code, canScanLegacyURLBarcodes: true, codeSource: .pastedCode)
+
+            XCTAssertFalse(result)
+            let attempt = try XCTUnwrap(attemptWideEvent.started.last as? SyncSetupWideEventData)
+            XCTAssertEqual(attempt.connectMethod, .pasteCode)
+            XCTAssertEqual(attempt.flowVersion, .v1)
+        }
+    }
+
+    @MainActor
+    func test_attempt_v2CodeBlockedBeforeServerOperation_recordsConnectMethod() async throws {
+        startAttempt()
+        let (_, peerKeyPair) = try givenPairingV2Joiner()
+        delegate.shouldContinueServerSyncOperation = false
+        let url = try pairingV2URL(version: PairingV2ProtocolVersion.v2.rawValue, peerKeyPair: peerKeyPair)
+
+        let result = await controller.syncCodeEntered(code: url, canScanLegacyURLBarcodes: true, codeSource: .qrCode)
+
+        XCTAssertFalse(result)
+        let attempt = try XCTUnwrap(attemptWideEvent.started.last as? SyncSetupWideEventData)
+        XCTAssertEqual(attempt.connectMethod, .scanCode)
+        XCTAssertEqual(attempt.flowVersion, .v21)
+    }
+
+    @MainActor
     func test_attempt_v2JoinerWithRecoveryCodeReleasedBeforeConfirming_goesStraightToPreparingSync() async throws {
         startAttempt()
         let (messageExchanger, peerKeyPair) = try givenPairingV2Joiner()

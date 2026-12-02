@@ -222,11 +222,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     @Published private var pendingLoginActivity: [PendingDeviceActivity] = []
 
     var pendingDeviceActivity: [PendingDeviceActivity] {
-        canShowNewDeviceCard ? pendingLoginActivity : []
-    }
-
-    private var canShowNewDeviceCard: Bool {
-        featureFlagger.isFeatureOn(.syncLoginAuditLog) && featureFlagger.isFeatureOn(.syncLoginNotification)
+        featureFlagger.isFeatureOn(.syncLoginAuditLog) ? pendingLoginActivity : []
     }
 
     private let syncPausedStateManager: any SyncPausedStateManaging
@@ -506,7 +502,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     }
 
     func dismissPendingDeviceActivity(withIDs ids: Set<String>, for accountID: String) {
-        guard !ids.isEmpty, canShowNewDeviceCard else { return }
+        guard !ids.isEmpty, featureFlagger.isFeatureOn(.syncLoginAuditLog) else { return }
         do {
             guard try syncService.auditLogAccountIdentifier() == accountID else { return }
             try syncService.dismissPendingLoginEvents(withIDs: ids)

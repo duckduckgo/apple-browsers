@@ -252,7 +252,7 @@ final class SyncPreferencesTests: XCTestCase {
         }
     }
 
-    func testNewDeviceCardRequiresBothFlagsAndPreservesDeviceNames() {
+    func testNewDeviceCardRequiresOnlyAuditLogFlagAndPreservesDeviceNames() {
         let event = SyncLoginEvent(id: "login", occurredAt: Date(), deviceName: "iPad")
         ddgSyncing.pendingLoginActivity = [event]
 
@@ -260,8 +260,6 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertTrue(syncPreferences.pendingDeviceActivity.isEmpty)
         featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = false
         featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
-        XCTAssertTrue(syncPreferences.pendingDeviceActivity.isEmpty)
-        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
         XCTAssertEqual(syncPreferences.pendingDeviceActivity, [PendingDeviceActivity(id: "login", deviceName: "iPad")])
     }
 
@@ -290,9 +288,9 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
     }
 
-    func testDismissalSkipsDisabledNotificationFlag() {
+    func testDismissalSkipsDisabledAuditLogFlag() {
         enableDeviceActivity(for: "user")
-        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = false
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
         syncPreferences.dismissPendingDeviceActivity(withIDs: ["event"], for: "user")
         XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
     }

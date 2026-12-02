@@ -42,12 +42,13 @@ final class DBPService: NSObject {
          contentBlocking: ContentBlocking,
          freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
          onboardingActivationRecorder: SubscriptionOnboardingActivationRecording) {
-        let dbpSubscriptionManager = DataBrokerProtectionSubscriptionManager(
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-            runTypeProvider: appDependencies.dbpSettings)
-        let authManager = DataBrokerProtectionAuthenticationManager(subscriptionManager: dbpSubscriptionManager)
         let featureFlagger = DBPFeatureFlagger(appDependencies: appDependencies,
                                                freemiumPIRDebugSettings: freemiumPIRDebugSettings)
+        let dbpSubscriptionManager = DataBrokerProtectionSubscriptionManager(
+            subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
+            runTypeProvider: appDependencies.dbpSettings,
+            featureFlagger: featureFlagger)
+        let authManager = DataBrokerProtectionAuthenticationManager(subscriptionManager: dbpSubscriptionManager)
         let freemiumDBPUserStateManager = DefaultFreemiumDBPUserStateManager(
             userDefaults: .dbp,
             isUserAuthenticated: { [authManager] in await authManager.isUserAuthenticated },
@@ -267,6 +268,10 @@ final class DBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeatureFlagging {
     }
 
     var isUserAssistanceOn: Bool { false }
+
+    var isEntitlementCheckErrorHandlingOn: Bool {
+        appDependencies.featureFlagger.isFeatureOn(.dbpEntitlementCheckErrorHandling)
+    }
 
     var isChallengeSolverOn: Bool {
         // The challenge solver is macOS-only.

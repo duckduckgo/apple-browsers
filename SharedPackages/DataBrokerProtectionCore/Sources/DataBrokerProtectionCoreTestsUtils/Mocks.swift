@@ -2256,6 +2256,7 @@ public final class MockDBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeature
     public let isExtractedProfileRefreshOn: Bool
     public var isUserAssistanceOn: Bool
     public let isChallengeSolverOn: Bool
+    public let isEntitlementCheckErrorHandlingOn: Bool
 
     public init(isForegroundRunningOnAppActiveFeatureOn: Bool = true,
                 isContinuedProcessingFeatureOn: Bool = true,
@@ -2264,7 +2265,8 @@ public final class MockDBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeature
                 isFreemiumPIREnabled: Bool = false,
                 isExtractedProfileRefreshOn: Bool = true,
                 isChallengeSolverOn: Bool = false,
-                isUserAssistanceOn: Bool = false) {
+                isUserAssistanceOn: Bool = false,
+                isEntitlementCheckErrorHandlingOn: Bool = true) {
         self.isForegroundRunningOnAppActiveFeatureOn = isForegroundRunningOnAppActiveFeatureOn
         self.isContinuedProcessingFeatureOn = isContinuedProcessingFeatureOn
         self.isCustomWebViewUserAgentOn = isCustomWebViewUserAgentOn
@@ -2273,6 +2275,7 @@ public final class MockDBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeature
         self.isExtractedProfileRefreshOn = isExtractedProfileRefreshOn
         self.isChallengeSolverOn = isChallengeSolverOn
         self.isUserAssistanceOn = isUserAssistanceOn
+        self.isEntitlementCheckErrorHandlingOn = isEntitlementCheckErrorHandlingOn
     }
 }
 
@@ -2518,11 +2521,8 @@ public final class MockAuthenticationManager: DataBrokerProtectionAuthentication
     public var isUserAuthenticatedValue = false
     public var isUserEligibleForFreeTrialValue = false
     public var accessTokenValue: String? = "fake token"
-    public var shouldAskForInviteCodeValue = false
-    public var redeemCodeCalled = false
     public var authHeaderValue: String? = "fake auth header"
-    public var hasValidEntitlementValue = false
-    public var shouldThrowEntitlementError = false
+    public var entitlementStatusValue: DataBrokerProtectionEntitlementStatus = .disabled
 
     public var isUserAuthenticated: Bool { isUserAuthenticatedValue }
 
@@ -2530,29 +2530,15 @@ public final class MockAuthenticationManager: DataBrokerProtectionAuthentication
 
     public func accessToken() async -> String? { accessTokenValue }
 
-    public func hasValidEntitlement() async throws -> Bool {
-        if shouldThrowEntitlementError {
-            throw NSError(domain: "duck.com", code: 0, userInfo: [NSLocalizedDescriptionKey: "Error"])
-        }
-        return hasValidEntitlementValue
-    }
-
-    func shouldAskForInviteCode() -> Bool { shouldAskForInviteCodeValue }
-
-    func redeem(inviteCode: String) async throws {
-        redeemCodeCalled = true
-    }
+    public func entitlementStatus() async -> DataBrokerProtectionEntitlementStatus { entitlementStatusValue }
 
     public func getAuthHeader() -> String? { authHeaderValue }
 
     public func reset() {
         isUserAuthenticatedValue = false
         accessTokenValue = "fake token"
-        shouldAskForInviteCodeValue = false
-        redeemCodeCalled = false
         authHeaderValue = "fake auth header"
-        hasValidEntitlementValue = false
-        shouldThrowEntitlementError = false
+        entitlementStatusValue = .disabled
     }
 }
 

@@ -232,7 +232,8 @@ final class DataBrokerProtectionAgentManagerTests: XCTestCase {
                                                                    entitlementMonitor: DataBrokerProtectionEntitlementMonitor(),
                                                                    authenticationManager: MockAuthenticationManager(),
                                                                    pixelHandler: mockPixelHandler,
-                                                                   stopAction: mockStopAction, freemiumDBPUserStateManager: MockFreemiumDBPUserStateManager())
+                                                                   stopAction: mockStopAction, freemiumDBPUserStateManager: MockFreemiumDBPUserStateManager(),
+                                                                   featureFlagger: MockDBPFeatureFlagger())
         sut = DataBrokerProtectionAgentManager(
             eventsHandler: mockEventsHandler,
             activityScheduler: mockActivityScheduler,

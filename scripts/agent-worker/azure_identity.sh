@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Keeps a fresh GitHub identity token on disk for the artifacts identity, so auto's upload-evidence can write the
-# agent's evidence to auto's artifact storage. auto signs in with the Azure SDK's ManagedIdentityCredential, which
+# Keeps a fresh GitHub identity token on disk for the artifacts identity, so dstack's upload-evidence can write the
+# agent's evidence to dstack's artifact storage. dstack signs in with the Azure SDK's ManagedIdentityCredential, which
 # exchanges the token in AZURE_FEDERATED_TOKEN_FILE when AZURE_CLIENT_ID and AZURE_TENANT_ID are set. A background
 # loop refreshes the token every 4 minutes. Only that loop can request tokens: the agent's environment drops
 # ACTIONS_ID_TOKEN_REQUEST_URL and _TOKEN

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finds text the agent copied from its instructions (auto's skills and the worker prompts) into what gets published.
+"""Finds text the agent copied from its instructions (dstack's skills and the worker prompts) into what gets published.
 
 Used by pr_audit.py on what the agent published. Env: LEAK_CORPUS, colon-separated files or directories whose .md files
 the agent was given
@@ -30,7 +30,7 @@ def corpus(paths=None):
         if os.path.isfile(p):
             files.append(p)
         for root, dirs, names in os.walk(p):
-            # auto's npm dependencies ship READMEs and license texts the agent never reads, and license text matches
+            # dstack's npm dependencies ship READMEs and license texts the agent never reads, and license text matches
             # the repo's own file headers
             dirs[:] = [d for d in dirs if d != "node_modules"]
             files += [os.path.join(root, n) for n in names if n.endswith(".md")]

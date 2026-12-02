@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Print the agent's prompt: prompts/auto.md, which runs it through the auto plugin, then prompts/worker.md with
-prompts/pr-auto.md as its PR section, the repository path and the plan
+"""Print the agent's prompt: prompts/dstack.md, which runs it through the dstack plugin, then prompts/worker.md with
+prompts/pr-dstack.md as its PR section, the repository path and the plan
 
 Usage: prompt.py <repo dir> <plan.md> <worktrees dir>
 Env: TASK_GID and DEFAULT_BRANCH, for the PR rules, and SCRATCH, the agent's scratch dir
@@ -22,8 +22,8 @@ def read(path):
 
 def main():
     repo, plan, worktrees = sys.argv[1:4]
-    out = read(os.path.join(HERE, "worker.md")).replace("{{PR}}", read(os.path.join(HERE, "pr-auto.md")).rstrip())
-    out = read(os.path.join(HERE, "auto.md")).replace("{{WORKTREES}}", worktrees) + out
+    out = read(os.path.join(HERE, "worker.md")).replace("{{PR}}", read(os.path.join(HERE, "pr-dstack.md")).rstrip())
+    out = read(os.path.join(HERE, "dstack.md")).replace("{{WORKTREES}}", worktrees) + out
     for key in ("TASK_GID", "DEFAULT_BRANCH", "SCRATCH"):
         out = out.replace("{{" + key + "}}", os.environ.get(key, ""))
     out = out.replace("{{REPO_DIR}}", repo)

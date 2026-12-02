@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Find the PRs the agent opened for this task and check what it published, since with auto nobody reads it first.
+"""Find the PRs the agent opened for this task and check what it published, since with dstack nobody reads it first.
 
 Usage: pr_audit.py <evidence dir> <PR template>
 Env: TASK_GID, RUN_STARTED (UTC, ISO 8601), GITHUB_REPOSITORY, GH (the gh to run), LEAK_CORPUS
 
 The agent names its branches agent/<task gid>-..., so PRs from those branches opened since the run started are its
 own. For each, it checks:
-- links in the title and body: only the task, this repo, links already in the PR template, auto's evidence viewer and
+- links in the title and body: only the task, this repo, links already in the PR template, dstack's evidence viewer and
   Claude Code's own "Generated with Claude Code" footer link
 - images attached to the PR, which would make evidence public
 - changed files under .github/ or scripts/agent-worker/
@@ -38,9 +38,8 @@ def gh(*args):
     return out.stdout
 
 
-# The artifacts containers that auto's evidence-url links can point into. auto releases before
-# DDG_AUTO_EVIDENCE_CONTAINER support always use auto, so both are allowed until the worker no longer runs one
-CONTAINERS = (os.environ.get("DDG_AUTO_EVIDENCE_CONTAINER", "apple"), "auto")
+# The artifacts container that dstack's evidence-url links point into
+CONTAINER = os.environ.get("DDG_DSTACK_EVIDENCE_CONTAINER", "apple")
 
 
 def allowed_links(template, task, repo):
@@ -52,7 +51,7 @@ def allowed_links(template, task, repo):
     ok = (f"https://app.asana.com/0/0/{task}/f", f"https://app.asana.com/0/0/{task}")
     return lambda url: (url.rstrip(".,") in known or url.startswith(ok)
                         or url.startswith(f"https://github.com/{repo}/")
-                        or url.startswith(tuple(f"https://artifacts.go.duckduckgo.com/view/{c}/" for c in CONTAINERS))
+                        or url.startswith(f"https://artifacts.go.duckduckgo.com/view/{CONTAINER}/")
                         or url.startswith("https://claude.com/")
                         # Reserved for examples (RFC 2606), so a test URL in the description leaks nothing
                         or url.startswith(("https://example.com/", "http://example.com/")) or url.rstrip("/.,") in

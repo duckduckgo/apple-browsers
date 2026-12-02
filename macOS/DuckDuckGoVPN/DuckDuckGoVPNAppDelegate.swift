@@ -62,11 +62,15 @@ final class DuckDuckGoVPNApplication: NSApplication {
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
         let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
-        subscriptionManager = SubscriptionFactory.makeHelperSubscriptionManager(role: .vpnAgent,
-                                                                                keychainType: keychainType,
-                                                                                environment: subscriptionEnvironment,
-                                                                                userDefaults: subscriptionUserDefaults,
-                                                                                pixelHandlingSource: .vpnApp)
+        subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+            environment: subscriptionEnvironment,
+            role: .vpnAgent,
+            keychainType: keychainType,
+            userDefaults: subscriptionUserDefaults,
+            userAgent: UserAgent.duckDuckGoUserAgent(),
+            pixelHandler: SubscriptionPixelHandler(source: .vpnApp, pixelKit: PixelKit.shared),
+            wideEvent: WideEvent(isDevMode: !BuildFlags.isProductionBuild,
+                                 featureFlagProvider: AllEnabledWideEventFeatureFlagProvider())))
 
         _delegate = DuckDuckGoVPNAppDelegate(subscriptionManager: subscriptionManager,
                                              subscriptionEnvironment: subscriptionEnvironment)

@@ -175,7 +175,9 @@ private struct CategoryPicker<Category: FeedbackCategoryProviding, Content: View
                     Text(option.displayName).tag(option.rawValue)
                 }
             }, label: {})
+            .labelsHidden()
             .controlSize(.large)
+            .frame(maxWidth: .infinity)
             .padding(.bottom, 0)
 
             if Category(rawValue: selection.wrappedValue) == .prompt {

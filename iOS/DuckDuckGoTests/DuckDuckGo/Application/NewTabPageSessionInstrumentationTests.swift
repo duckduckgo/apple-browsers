@@ -72,13 +72,13 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
-    @Test("Redesign flag is read at visit start and reaches the started visit", .timeLimit(.minutes(1)))
+    @Test("Redesign state passed at visit start reaches the started visit", .timeLimit(.minutes(1)))
     func redesignEnabledIsAppliedToVisit() {
         for expected in [true, false] {
             let wideEvent = WideEventMock()
-            let sut = DefaultNewTabPageSessionInstrumentation(wideEvent: wideEvent, redesignEnabled: { expected })
+            let sut = DefaultNewTabPageSessionInstrumentation(wideEvent: wideEvent)
 
-            sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: true)
+            sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: true, redesignEnabled: expected)
 
             let visit = wideEvent.started.last as? NewTabPageSessionWideEventData
             #expect(visit?.redesignEnabled == expected)

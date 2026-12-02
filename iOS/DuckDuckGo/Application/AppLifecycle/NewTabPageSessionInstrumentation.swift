@@ -36,7 +36,8 @@ protocol NewTabPageSessionInstrumentation: AnyObject {
     /// The New Tab Page was displayed. Supersedes any visit still open.
     func visitStarted(trigger: NewTabPageSessionWideEventData.Trigger,
                       launchKeyboardMode: NewTabPageSessionWideEventData.LaunchKeyboardMode,
-                      toggleEnabled: Bool)
+                      toggleEnabled: Bool,
+                      redesignEnabled: Bool)
 
     /// Updates the New Tab page's recorded starting keyboard state to `.up`.
     /// Use when the app shows the keyboard after the page appears, such as when the app opens.
@@ -146,9 +147,6 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
     /// Also read per visit, so a rate change lands without a relaunch.
     private let sampleRate: () -> Float
 
-    /// Read per visit, so the value reflects the flag as it stands when the page appears.
-    private let redesignEnabled: () -> Bool
-
     /// Held in memory rather than read back per action, so the number of actions in a visit
     /// does not affect how often storage is touched. Storage is synchronous.
     private var activeVisit: NewTabPageSessionWideEventData?
@@ -171,18 +169,17 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
     init(wideEvent: WideEventManaging,
          dateProvider: @escaping () -> Date = { Date() },
          isEnabled: @escaping () -> Bool = { true },
-         sampleRate: @escaping () -> Float = { NewTabPageSessionSampleRate.fullRate },
-         redesignEnabled: @escaping () -> Bool = { false }) {
+         sampleRate: @escaping () -> Float = { NewTabPageSessionSampleRate.fullRate }) {
         self.wideEvent = wideEvent
         self.dateProvider = dateProvider
         self.isEnabled = isEnabled
         self.sampleRate = sampleRate
-        self.redesignEnabled = redesignEnabled
     }
 
     func visitStarted(trigger: NewTabPageSessionWideEventData.Trigger,
                       launchKeyboardMode: NewTabPageSessionWideEventData.LaunchKeyboardMode,
-                      toggleEnabled: Bool) {
+                      toggleEnabled: Bool,
+                      redesignEnabled: Bool = false) {
         // The only gate needed: with no visit open, every action and terminal already
         // no-ops on its `activeVisit` guard.
         guard isEnabled() else { return }
@@ -218,7 +215,7 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
                                                   toggleEnabled: toggleEnabled,
                                                   startedAt: dateProvider(),
                                                   globalData: WideEventGlobalData(sampleRate: sampleRate()))
-        visit.redesignEnabled = redesignEnabled()
+        visit.redesignEnabled = redesignEnabled
         activeVisit = visit
         lastRecordedAction = nil
         isAwaitingReturnFromAnotherScreen = false

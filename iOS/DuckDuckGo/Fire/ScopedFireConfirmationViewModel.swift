@@ -128,12 +128,21 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
-        let isSlideToDeleteEnabled = featureFlagger.isFeatureOn(.slideToDelete)
-        let onButtonConfirm: (FireRequest) -> Void
-        if case .default = fireContext, isSlideToDeleteEnabled, !isSingleChatConfirmation {
-            onButtonConfirm = onConfirmBeforeDismiss ?? onConfirm
+        let confirmationUI: FireRequest.ConfirmationUI?
+        if case .default = fireContext, !isSingleChatConfirmation {
+            confirmationUI = featureFlagger.isFeatureOn(.slideToDelete) ? .slide : .legacy
         } else {
-            onButtonConfirm = onConfirm
+            confirmationUI = nil
+        }
+        let confirm = confirmationUI == .slide && appSettings.currentFireButtonAnimation != .none
+            ? onConfirmBeforeDismiss ?? onConfirm
+            : onConfirm
+        let onButtonConfirm: (FireRequest) -> Void = { request in
+            confirm(FireRequest(options: request.options,
+                                trigger: request.trigger,
+                                scope: request.scope,
+                                source: request.source,
+                                confirmationUI: confirmationUI))
         }
         let buttons = Self.makeButtons(fireContext: fireContext,
                                         tabViewModel: tabViewModel,
@@ -144,7 +153,7 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
                                         onConfirm: onButtonConfirm,
                                         onCancel: onCancel)
-        if case .default = fireContext, isSlideToDeleteEnabled {
+        if confirmationUI == .slide {
             self.buttons = buttons.map { button in
                 guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
                 return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,

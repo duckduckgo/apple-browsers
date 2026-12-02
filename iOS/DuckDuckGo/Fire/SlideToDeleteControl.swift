@@ -25,7 +25,7 @@ struct SlideToDeleteState {
     static let completionThreshold: CGFloat = 0.95
 
     private(set) var isComplete = false
-    private(set) var isAtCompletionThreshold = false
+    private var isAtCompletionThreshold = false
 
     func progress(translation: CGFloat, travel: CGFloat) -> CGFloat {
         guard travel > 0 else { return 0 }

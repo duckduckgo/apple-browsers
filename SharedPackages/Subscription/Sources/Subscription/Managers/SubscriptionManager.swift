@@ -19,6 +19,7 @@
 import Foundation
 import Combine
 import Common
+import DDGError
 import FoundationExtensions
 import os.log
 import Networking
@@ -880,7 +881,11 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     // MARK: - Token recovery
 
     /// No recovery ran: no coordinator is set, or no recovery strategy applies.
-    private struct TokenRecoveryNotAttempted: Error {}
+    private struct TokenRecoveryNotAttempted: DDGError {
+        static var errorDomain: String { "com.duckduckgo.subscription.SubscriptionManagerError" }
+        var errorCode: Int { 12006 }
+        var description: String { "Token recovery was not attempted" }
+    }
 
     /// Runs `tokenRecoveryCoordinator` for `trigger` and returns the token it stored.
     /// - Parameters:

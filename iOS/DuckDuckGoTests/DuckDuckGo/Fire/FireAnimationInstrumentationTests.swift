@@ -133,6 +133,7 @@ final class FireAnimationInstrumentationTests: XCTestCase {
             nil,
             ["elapsed": "1"]
         ])
+        XCTAssertTrue(pixels.actualFireCalls.allSatisfy { $0.pixel.error == nil })
     }
 
     private func makeInstrumentation() -> DefaultFireAnimationInstrumentation {

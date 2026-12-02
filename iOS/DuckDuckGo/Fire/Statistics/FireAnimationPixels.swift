@@ -26,6 +26,7 @@ enum FireAnimationPixels: PixelKit.Event {
     case burnCompletedAfterAnimation(elapsed: DataClearingPixels.ElapsedBucket)
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
+    var error: NSError? { nil }
 
     var name: String {
         switch self {

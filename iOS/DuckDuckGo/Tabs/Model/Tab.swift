@@ -36,11 +36,23 @@ protocol TabObserver: AnyObject {
 final class ExternalPDF {
     let url: URL
     private let hasSecurityScope: Bool
+    private let importedCopyDirectory: URL?
+    private let fileManager: FileManager
 
-    init?(url: URL) {
+    init?(url: URL, browsingMode: BrowsingMode? = nil, fileManager: FileManager = .default) {
         guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return nil }
-        self.url = url
-        hasSecurityScope = url.startAccessingSecurityScopedResource()
+        self.fileManager = fileManager
+        let openedURL: URL
+        if let browsingMode, ExternalPDFImport.isInboxPDF(url, fileManager: fileManager) {
+            guard let imported = try? ExternalPDFImport.takeInboxPDF(url, in: browsingMode, fileManager: fileManager) else { return nil }
+            openedURL = imported
+            importedCopyDirectory = imported.deletingLastPathComponent()
+        } else {
+            openedURL = url
+            importedCopyDirectory = nil
+        }
+        self.url = openedURL
+        hasSecurityScope = openedURL.startAccessingSecurityScopedResource()
     }
 
     convenience init?(sessionBookmark: Data) {
@@ -59,6 +71,9 @@ final class ExternalPDF {
     deinit {
         if hasSecurityScope {
             url.stopAccessingSecurityScopedResource()
+        }
+        if let importedCopyDirectory {
+            try? fileManager.removeItem(at: importedCopyDirectory)
         }
     }
 }
@@ -118,12 +133,23 @@ public class Tab: NSObject, NSCoding {
     var wasInputFocusedBeforeTabSwitch = false
     var delegateSessionFindInPageQuery = ""
     var externalPDF: ExternalPDF? {
-        didSet { externalPDFSessionBookmark = nil }
+        didSet {
+            externalPDFSessionBookmark = nil
+            if externalPDF?.url != oldValue?.url {
+                externalPDFHistoryHost = nil
+            }
+        }
     }
     var externalPDFSessionBookmark: Data?
+    var externalPDFHistoryHost: String?
+
+    var isShowingExternalPDF: Bool {
+        guard let url = link?.url else { return false }
+        return url == externalPDF?.url
+    }
 
     var externalPDFContentURL: URL? {
-        URL(string: "\(ExternalPDFSchemeHandler.scheme)://\(uid.lowercased())/document.pdf")
+        URL(string: "\(ExternalPDFSchemeHandler.scheme)://\(externalPDFHistoryHost ?? uid.lowercased())/document.pdf")
     }
 
     func externalPDF(forContentURL url: URL?) -> ExternalPDF? {

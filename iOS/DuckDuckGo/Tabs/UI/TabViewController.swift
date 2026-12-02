@@ -3120,7 +3120,7 @@ extension TabViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         if webView === self.webView {
             userScripts?.aiChatUserScript.browserToolsDocumentDidCommit()
-            browserToolsService?.ownerDidNavigate(tabID: tabModel.uid, url: webView.url)
+            browserToolsService?.ownerDidNavigate(tabID: tabModel.uid, url: displayedURL(for: webView.url))
             firstPaintCover.didCommit(navigation)
             signpostSearchCommit(url: webView.url)
             pageTranslationBridge?.documentDidChange()
@@ -3664,6 +3664,7 @@ extension TabViewController: WKNavigationDelegate {
                 return
             }
 
+            let navigationID = pageContextNavigationID
             previewSnapshotCapturer.capture(webView: webView,
                                             rect: visibleRect,
                                             timeout: WebViewPreviewSnapshotPolicy.timeout,
@@ -3671,7 +3672,7 @@ extension TabViewController: WKNavigationDelegate {
                 if reportTimeout, result.isTimeout {
                     self?.freezeMonitor.previewSnapshotTimedOut(result: result)
                 }
-                completion(image)
+                completion(self?.pageContextNavigationID == navigationID ? image : nil)
             }
         }
     }
@@ -3693,12 +3694,13 @@ extension TabViewController: WKNavigationDelegate {
             return
         }
 
+        let navigationID = pageContextNavigationID
         previewSnapshotCapturer.capture(webView: webView,
                                         rect: rect,
                                         timeout: WebViewPreviewSnapshotPolicy.timeout,
-                                        waitForScreenUpdates: false) { image, _ in
+                                        waitForScreenUpdates: false) { [weak self] image, _ in
             DispatchQueue.main.async {
-                completion(image)
+                completion(self?.pageContextNavigationID == navigationID ? image : nil)
             }
         }
     }

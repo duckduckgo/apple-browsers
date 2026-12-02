@@ -3261,8 +3261,20 @@ class MainViewController: UIViewController {
     /// A link another app asked the browser to open.
     func loadExternalLinkInNewTab(_ url: URL) {
         guard url.isDuckAIURL else {
-            loadUrlInNewTab(url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true, entrance: .fromOutsideTheApp,
-                            externalPDF: ExternalPDF(url: url))
+            let isInboxPDF = ExternalPDFImport.isInboxPDF(url)
+            if isInboxPDF, clearInProgress {
+                let path = url.resolvingSymlinksInPath().path
+                ExternalPDFImport.queuedInboxPDFPaths.insert(path)
+                deferUntilDataClearEnds { [weak self] in
+                    ExternalPDFImport.queuedInboxPDFPaths.remove(path)
+                    self?.loadExternalLinkInNewTab(url)
+                }
+                return
+            }
+            let externalPDF = ExternalPDF(url: url, browsingMode: tabManager.currentBrowsingMode)
+            guard !isInboxPDF || externalPDF != nil else { return }
+            loadUrlInNewTab(externalPDF?.url ?? url, reuseExisting: .any, inheritedAttribution: nil, fromExternalLink: true,
+                            entrance: .fromOutsideTheApp, externalPDF: externalPDF)
             return
         }
         // Mirrors the reuse order in `loadUrlInNewTab`: a tab already on the URL is only selected, nothing loads.

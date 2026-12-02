@@ -747,8 +747,13 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         let model = source.tabModel.fireTab ? fireModeTabsModel : normalTabsModel
         let tab = Tab(link: source.tabModel.link, desktop: source.tabModel.isDesktop, fireTab: source.tabModel.fireTab)
         tab.externalPDF = source.tabModel.externalPDF
+        let preserveHistory = !source.tabModel.isShowingExternalPDF
+        if preserveHistory, tab.externalPDF != nil || source.tabModel.externalPDFSessionBookmark != nil {
+            tab.externalPDFSessionBookmark = source.tabModel.externalPDFSessionBookmark
+            tab.externalPDFHistoryHost = source.tabModel.externalPDFContentURL?.host
+        }
         let controller = buildController(forTab: tab, url: source.url, inheritedAttribution: nil,
-                                         interactionState: tab.externalPDF == nil ? source.webView.interactionState as? Data : nil)
+                                         interactionState: preserveHistory ? source.webView.interactionState as? Data : nil)
         current()?.dismiss()
         model.insert(tab: tab, placement: .afterCurrentTab, selectNewTab: false)
         tab.viewed = true

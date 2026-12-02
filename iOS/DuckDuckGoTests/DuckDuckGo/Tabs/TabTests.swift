@@ -92,7 +92,7 @@ class TabTests: XCTestCase {
         try original.write(to: source)
         defer { try? FileManager.default.removeItem(at: source) }
 
-        var pdf = ExternalPDF(url: source)
+        var pdf = ExternalPDF(url: source, browsingMode: .normal)
         XCTAssertEqual(pdf?.url, source)
 
         pdf = nil

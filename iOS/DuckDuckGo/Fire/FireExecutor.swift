@@ -224,6 +224,7 @@ class FireExecutor: FireExecuting {
         self.aiChatDeleter = aiChatDeleter
         self.fireWorkers = [
             URLCacheFireWorker(dataClearingWideEventService: dataClearingWideEventService),
+            ExternalPDFImportFireWorker(),
             WebsiteDataFireWorker(websiteDataManager: websiteDataManager,
                                   dataStore: dataStore,
                                   dataClearingWideEventService: dataClearingWideEventService),

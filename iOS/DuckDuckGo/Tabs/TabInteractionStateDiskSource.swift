@@ -112,6 +112,7 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
             tab.externalPDF = ExternalPDF(sessionBookmark: saved.bookmark)
         }
         tab.externalPDFSessionBookmark = saved.bookmark
+        tab.externalPDFHistoryHost = saved.historyHost
         return saved.interactionState
     }
 
@@ -123,7 +124,8 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
 
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        return try PDFSessionState.header + encoder.encode(PDFSessionState(interactionState: state, bookmark: bookmark))
+        return try PDFSessionState.header + encoder.encode(PDFSessionState(interactionState: state, bookmark: bookmark,
+                                                                          historyHost: tab.externalPDFHistoryHost))
     }
 
     func removeStateForTab(_ tab: Tab) {
@@ -190,6 +192,7 @@ final class TabInteractionStateDiskSource: TabInteractionStateSource, TabInterac
 
         let interactionState: Data
         let bookmark: Data
+        let historyHost: String?
     }
 }
 

@@ -80,7 +80,7 @@ class DefaultTabPreviewsSource: TabPreviewsSource {
     
     func update(preview: UIImage, forTab tab: Tab) {
         cache.setObject(preview, forKey: tab.uid as NSString)
-        if tab.externalPDF == nil {
+        if !tab.isShowingExternalPDF {
             store(preview: preview, forTab: tab)
         }
         tab.didUpdatePreview()
@@ -283,7 +283,7 @@ class DefaultTabPreviewsSource: TabPreviewsSource {
 
     func updateFullScreenSnapshot(_ snapshot: UIImage, forTab tab: Tab) {
         fullScreenCache.setObject(snapshot, forKey: tab.uid as NSString)
-        if tab.externalPDF == nil {
+        if !tab.isShowingExternalPDF {
             storeFullScreenSnapshot(snapshot, forTabUID: tab.uid)
         }
     }

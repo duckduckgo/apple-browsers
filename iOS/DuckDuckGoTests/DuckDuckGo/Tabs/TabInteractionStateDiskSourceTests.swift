@@ -68,6 +68,7 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
         try Data("%PDF-1.4".utf8).write(to: original)
         let tab = Tab.mock()
         tab.externalPDF = try XCTUnwrap(ExternalPDF(url: original))
+        tab.externalPDFHistoryHost = UUID().uuidString.lowercased()
         let state = Data.random()
 
         sut.saveState(state, for: tab)
@@ -76,6 +77,50 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: testPathForTab(tab)))
         XCTAssertEqual(sut.popLastStateForTab(restored), state)
         XCTAssertEqual(restored.externalPDF?.url.resolvingSymlinksInPath(), original.resolvingSymlinksInPath())
+        XCTAssertEqual(restored.externalPDFContentURL, tab.externalPDFContentURL)
+    }
+
+    func testInboxPDFFollowsTheLifetimeOfItsLastTab() throws {
+        let inboxPDF = try makeInboxFile(named: "External.pdf")
+        var first = ExternalPDF(url: inboxPDF, browsingMode: .normal, fileManager: mockFileManager)
+        var last = first
+        let ownedURL = try XCTUnwrap(last?.url)
+
+        XCTAssertFalse(mockFileManager.fileExists(atPath: inboxPDF.path))
+        XCTAssertEqual(ownedURL.lastPathComponent, inboxPDF.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: ownedURL), Data("external fixture".utf8))
+
+        first = nil
+        XCTAssertTrue(mockFileManager.fileExists(atPath: ownedURL.path))
+        last = nil
+        XCTAssertFalse(mockFileManager.fileExists(atPath: ownedURL.path))
+    }
+
+    @MainActor
+    func testFireClearsOwnedCopiesAndOrphanedInboxPDFsWithinItsScope() async throws {
+        let normalInboxPDF = try makeInboxFile(named: "Normal.pdf")
+        let fireInboxPDF = try makeInboxFile(named: "Fire.pdf")
+        let normal = try XCTUnwrap(ExternalPDF(url: normalInboxPDF, browsingMode: .normal, fileManager: mockFileManager))
+        let fire = try XCTUnwrap(ExternalPDF(url: fireInboxPDF, browsingMode: .fire, fileManager: mockFileManager))
+        let orphan = try makeInboxFile(named: "Orphan.PDF")
+        let queued = try makeInboxFile(named: "Queued.pdf").resolvingSymlinksInPath()
+        let unrelated = try makeInboxFile(named: "Other.txt")
+        let original = mockFileManager.documentsRoot.appendingPathComponent("Original.pdf")
+        try Data("original".utf8).write(to: original)
+        let worker = ExternalPDFImportFireWorker(fileManager: mockFileManager)
+        ExternalPDFImport.queuedInboxPDFPaths.insert(queued.path)
+        defer { ExternalPDFImport.queuedInboxPDFPaths.remove(queued.path) }
+
+        await worker.burnNormalModeData()
+        XCTAssertFalse(mockFileManager.fileExists(atPath: normal.url.path))
+        XCTAssertFalse(mockFileManager.fileExists(atPath: orphan.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: fire.url.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: queued.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: unrelated.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: original.path))
+
+        await worker.burnFireModeData()
+        XCTAssertFalse(mockFileManager.fileExists(atPath: fire.url.path))
     }
 
     func testUnavailablePDFBookmarkDoesNotDiscardInteractionState() {
@@ -165,6 +210,14 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
             .appendingPathComponent(tab.uid)
     }
 
+    private func makeInboxFile(named name: String) throws -> URL {
+        let inbox = mockFileManager.documentsRoot.appendingPathComponent("Inbox", isDirectory: true)
+        try mockFileManager.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let url = inbox.appendingPathComponent(name)
+        try Data("external fixture".utf8).write(to: url)
+        return url
+    }
+
     private func testDirectory() -> String {
         mockFileManager.cacheRoot.path
             .appendingPathComponent(Bundle.main.bundleIdentifier!)
@@ -183,10 +236,13 @@ private final class MockFileManager: FileManager {
         .appendingPathComponent(UUID().uuidString, isDirectory: true)
     var lastURLsDirectoryParameter: FileManager.SearchPathDirectory?
     var lastDomainMaskParameter: FileManager.SearchPathDomainMask?
+    var documentsRoot: URL { cacheRoot.appendingPathComponent("Documents", isDirectory: true) }
+    override var temporaryDirectory: URL { cacheRoot.appendingPathComponent("Temporary", isDirectory: true) }
+
     override func urls(for directory: FileManager.SearchPathDirectory, in domainMask: FileManager.SearchPathDomainMask) -> [URL] {
         lastURLsDirectoryParameter = directory
         lastDomainMaskParameter = domainMask
 
-        return [cacheRoot]
+        return [directory == .documentDirectory ? documentsRoot : cacheRoot]
     }
 }

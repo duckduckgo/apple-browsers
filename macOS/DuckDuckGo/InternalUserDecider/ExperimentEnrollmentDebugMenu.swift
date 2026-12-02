@@ -64,7 +64,11 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
         self.experiments = experiments
         super.init(title: "")
         delegate = self
-        rebuildItems()
+        // Built when opened, not at launch: reading an experiment's state can store its rollout decision.
+        // The placeholder keeps the submenu non-empty so AppKit doesn't disable its parent item.
+        let placeholder = NSMenuItem(title: "Loading…")
+        placeholder.isEnabled = false
+        items = [placeholder]
     }
 
     required init(coder: NSCoder) {
@@ -77,11 +81,8 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
 
     private func rebuildItems() {
         let enrollments = cohortsManager.experiments ?? [:]
-        let config = privacyConfigurationManager.privacyConfig
         items = experiments.map { experiment in
-            let state = config.stateFor(subfeatureID: experiment.rawValue, parentFeatureID: experiment.parent.rawValue)
-            let isActive = state == .enabled || state == .disabled(.targetDoesNotMatch)
-            let offeredCohorts = isActive ? config.cohorts(for: experiment)?.map(\.name) ?? [] : []
+            let offeredCohorts = offeredCohorts(for: experiment)
             let item = NSMenuItem(title: experiment.rawValue)
             if let enrollment = enrollments[experiment.rawValue] {
                 item.title = enrolledTitle(for: experiment, enrollment: enrollment, offeredCohorts: offeredCohorts)
@@ -94,6 +95,14 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
             }
             return item
         }
+    }
+
+    /// Matches what `allActiveExperiments` accepts, so an enrollment made from the menu gets metric pixels.
+    private func offeredCohorts(for experiment: any PrivacySubfeature) -> [CohortID] {
+        let config = privacyConfigurationManager.privacyConfig
+        let state = config.stateFor(subfeatureID: experiment.rawValue, parentFeatureID: experiment.parent.rawValue)
+        guard state == .enabled || state == .disabled(.targetDoesNotMatch) else { return [] }
+        return config.cohorts(for: experiment)?.map(\.name) ?? []
     }
 
     private func enrolledTitle(for experiment: any PrivacySubfeature, enrollment: ExperimentData, offeredCohorts: [CohortID]) -> String {
@@ -120,6 +129,7 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
 
     @objc private func enroll(_ sender: NSMenuItem) {
         guard let request = sender.representedObject as? EnrollmentRequest,
+              offeredCohorts(for: request.subfeature).contains(request.cohortID),
               let enrollmentDate = Calendar.current.date(byAdding: .day, value: -request.daysAgo, to: Date()) else { return }
         let enrollment = ExperimentData(parentID: request.subfeature.parent.rawValue, cohortID: request.cohortID, enrollmentDate: enrollmentDate)
         cohortsManager.enroll(in: request.subfeature.rawValue, experiment: enrollment)

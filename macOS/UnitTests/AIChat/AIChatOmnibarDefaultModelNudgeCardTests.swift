@@ -35,6 +35,8 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
 
     private var nudgeKeyValueStore: MockKeyValueStore!
     private var tabOpener: MockAIChatTabOpener!
+    /// The card's callbacks hold the container weakly, so a test that only keeps the card needs it here.
+    private var container: AIChatOmnibarContainerViewController?
 
     override func setUp() {
         super.setUp()
@@ -45,6 +47,7 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
     override func tearDown() {
         nudgeKeyValueStore = nil
         tabOpener = nil
+        container = nil
         super.tearDown()
     }
 
@@ -129,6 +132,7 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
                                                              omnibarController: omnibarController,
                                                              duckAiNativeStorageHandler: nil,
                                                              burnerMode: .regular)
+        self.container = container
         container.view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
 
         omnibarController.onOmnibarActivated()

@@ -883,6 +883,12 @@ class TabViewController: UIViewController {
     private(set) var pageTranslationOffer: PageTranslationOffer?
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
+    /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
+    // Never pruned; each entry is tiny, and a tab rarely translates many pages.
+    private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
+    private var translatedPageID: String?
+    /// A restored page has no session.
+    private var restoredTranslationState: PageTranslationSession.State?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     var tabAttachmentSource: MultiTabAttachmentSource?
 
@@ -3048,6 +3054,7 @@ extension TabViewController: PageTranslationProgress {
     }
 
     func translationStateDidChange(_ state: PageTranslationSession.State) {
+        rememberTranslatedPage(state)
         delegate?.tabDidChangePageTranslationState(self)
     }
 }
@@ -3239,8 +3246,14 @@ extension TabViewController: WKNavigationDelegate {
 
         let pageLoad = pageLoads
         Task { [weak self, weak webView] in
+            guard let webView else { return }
+            // Detecting the language of translated text would offer the wrong translation.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id] {
+                restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
+                return
+            }
             // Dropped if another page started loading while detecting; a URL change within the page, such as replaceState, keeps it.
-            guard let webView, let pageOffer = await provider.offer(in: webView),
+            guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
             if pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) {
@@ -3296,7 +3309,7 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     var pageTranslationState: PageTranslationSession.State {
-        pageTranslationSession?.state ?? .idle
+        pageTranslationSession?.state ?? restoredTranslationState ?? .idle
     }
 
     var isPageTranslated: Bool {
@@ -3356,6 +3369,27 @@ extension TabViewController: WKNavigationDelegate {
         pageTranslationSession?.cancel()
         pageTranslationSession = nil
         progressWorker.didCancelLoading(.translation)
+        if restoredTranslationState != nil {
+            restoredTranslationState = nil
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
+
+    private func rememberTranslatedPage(_ state: PageTranslationSession.State) {
+        guard state == .partiallyTranslated || state == .fullyTranslated, let pageTranslationOffer, let webView else { return }
+        let id = translatedPageID ?? UUID().uuidString
+        if translatedPageID == nil {
+            translatedPageID = id
+            webView.markTranslatedPage(id)
+        }
+        translatedPages[id] = (pageTranslationOffer, state)
+    }
+
+    private func restoreTranslatedPage(id: String, offer: PageTranslationOffer, state: PageTranslationSession.State) {
+        translatedPageID = id
+        pageTranslationOffer = offer
+        restoredTranslationState = state
+        delegate?.tabDidChangePageTranslationState(self)
     }
 
     /// `nil` unless the last observed main-frame response was for this URL.
@@ -3475,6 +3509,7 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: false)
             cancelPageTranslation()
             pageTranslationOffer = nil
+            translatedPageID = nil
         }
         if webView === self.webView, case .available = aiChatContextualAttachMoreTabsFeature.state {
             if initialAIChatPromptSession.didStartNavigation(navigation) {

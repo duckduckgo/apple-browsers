@@ -92,6 +92,25 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertTrue(TabViewController.showsTranslationBanner(at: URL(string: "https://a.fr/q")!, reverted: page))
     }
 
+    func testTheTranslatedPageMarkStaysInOurScriptWorldUntilThePageLoadsAgain() async throws {
+        let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
+        let unmarked = await webView.translatedPageID()
+        XCTAssertNil(unmarked)
+
+        webView.markTranslatedPage("page-1")
+        let marked = await webView.translatedPageID()
+        XCTAssertEqual(marked, "page-1")
+        let seenByThePage = try await webView.evaluateJavaScript("String(window.ddgTranslatedPageID)", in: nil, contentWorld: .page) as? String
+        XCTAssertEqual(seenByThePage, "undefined")
+
+        let navigationDelegate = FinishedLoading()
+        webView.navigationDelegate = navigationDelegate
+        webView.loadHTMLString("<html><body><p>\(Self.french)</p></body></html>", baseURL: URL(string: "https://example.fr/")!)
+        await fulfillment(of: [navigationDelegate.finished], timeout: 10)
+        let reloaded = await webView.translatedPageID()
+        XCTAssertNil(reloaded)
+    }
+
     func testNoOfferOnASiteInTheFeatureExceptions() async throws {
         let manager = MockPrivacyConfigurationManager()
         manager.privacyConfig = try WebPageTranslationSettingsTests.config(settings: "{}", exceptions: ["example.fr"])

@@ -175,6 +175,8 @@
 		548936935367B1D7D3E186AB /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */; };
 		5641734B2CFE168700F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734A2CFE168700F4B716 /* PixelExperimentKit */; };
 		5641734D2CFE169400F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734C2CFE169400F4B716 /* PixelExperimentKit */; };
+		5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000001 /* SegmentSkipPrefixList */; };
+		5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000002 /* SegmentSkipPrefixList */; };
 		5FFB5A9B02EB884EACEB7FFD /* (null) in Sources */ = {isa = PBXBuildFile; };
 		66B5363703F4659F13AC8922 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = BF3F0F4DE57A5A76B79334EB /* WideEvent */; };
 		75BF6C0B86A0D5DD00631347 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = D854723383E90F0652D58F43 /* WideEvent */; };
@@ -397,9 +399,7 @@
 		F1E720B32E9D585E00654B4E /* AttributedMetric in Frameworks */ = {isa = PBXBuildFile; productRef = F1E720B22E9D585E00654B4E /* AttributedMetric */; };
 		F1E720B52E9D586700654B4E /* AttributedMetric in Frameworks */ = {isa = PBXBuildFile; productRef = F1E720B42E9D586700654B4E /* AttributedMetric */; };
 		FA57C0DE0000000000000012 /* HangMetrics in Frameworks */ = {isa = PBXBuildFile; productRef = FA57C0DE0000000000000010 /* HangMetrics */; };
-		5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000001 /* SegmentSkipPrefixList */; };
 		FA57C0DE0000000000000013 /* HangMetrics in Frameworks */ = {isa = PBXBuildFile; productRef = FA57C0DE0000000000000011 /* HangMetrics */; };
-		5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000002 /* SegmentSkipPrefixList */; };
 		FD8C554D30455000D23DB903 /* EventHub in Frameworks */ = {isa = PBXBuildFile; productRef = CA7335A53836D5A56E2F5B4A /* EventHub */; };
 /* End PBXBuildFile section */
 
@@ -606,6 +606,7 @@
 		4BCB82792E92E25F004B7543 /* AttributedMetric */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AttributedMetric; path = ../SharedPackages/AttributedMetric; sourceTree = SOURCE_ROOT; };
 		4BE4D0BA2D8D2DE400D63840 /* BrowserServicesKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = BrowserServicesKit; path = ../SharedPackages/BrowserServicesKit; sourceTree = SOURCE_ROOT; };
 		565E46DD2B2725DC0013AC2A /* SyncE2EUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SyncE2EUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E65E7100000000000000006 /* SegmentSkipPrefixList */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SegmentSkipPrefixList; path = ../SharedPackages/SegmentSkipPrefixList; sourceTree = SOURCE_ROOT; };
 		7B25FE322AD12C990012AFAB /* NetworkProtectionMac */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = NetworkProtectionMac; sourceTree = "<group>"; };
 		7B2E365F2D6DEFBB00A08CB7 /* com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = "com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension"; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B3A16402D4B798000D4C869 /* AppInfoRetriever */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AppInfoRetriever; sourceTree = "<group>"; };
@@ -649,7 +650,6 @@
 		D65D0FA22E7239740075A784 /* PerformanceTest */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = PerformanceTest; sourceTree = "<group>"; };
 		F19EDA9F2FB3B0E20065427A /* Waitlist-macOS */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = "Waitlist-macOS"; sourceTree = "<group>"; };
 		FA57C0DE0000000000000017 /* HangMetrics */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = HangMetrics; path = ../SharedPackages/HangMetrics; sourceTree = SOURCE_ROOT; };
-		5E65E7100000000000000006 /* SegmentSkipPrefixList */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SegmentSkipPrefixList; path = ../SharedPackages/SegmentSkipPrefixList; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -4673,6 +4673,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/EventHub;
 		};
+		5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedPackages/SegmentSkipPrefixList;
+		};
 		7B11B30C2EF304B6005F0687 /* XCLocalSwiftPackageReference "../SharedPackages/AutomationServer" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/AutomationServer;
@@ -4716,10 +4720,6 @@
 		FA57C0DE0000000000000015 /* XCLocalSwiftPackageReference "../SharedPackages/HangMetrics" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/HangMetrics;
-		};
-		5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../SharedPackages/SegmentSkipPrefixList;
 		};
 		FCFC00012F00000000010001 /* XCLocalSwiftPackageReference "../SharedPackages/DDGError" */ = {
 			isa = XCLocalSwiftPackageReference;
@@ -5509,6 +5509,16 @@
 		5AE9295C2BD02B4D08BA79E4 /* WideEvent */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WideEvent;
+		};
+		5E65E7100000000000000001 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
+		};
+		5E65E7100000000000000002 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
 		};
 		75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -6415,20 +6425,10 @@
 			package = FA57C0DE0000000000000015 /* XCLocalSwiftPackageReference "../SharedPackages/HangMetrics" */;
 			productName = HangMetrics;
 		};
-		5E65E7100000000000000001 /* SegmentSkipPrefixList */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
-			productName = SegmentSkipPrefixList;
-		};
 		FA57C0DE0000000000000011 /* HangMetrics */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = FA57C0DE0000000000000015 /* XCLocalSwiftPackageReference "../SharedPackages/HangMetrics" */;
 			productName = HangMetrics;
-		};
-		5E65E7100000000000000002 /* SegmentSkipPrefixList */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
-			productName = SegmentSkipPrefixList;
 		};
 		FBC1C50F9D49079832EBBECE /* WideEvent */ = {
 			isa = XCSwiftPackageProductDependency;

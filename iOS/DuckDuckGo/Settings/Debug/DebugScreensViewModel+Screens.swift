@@ -108,7 +108,7 @@ extension DebugScreensViewModel {
             .view(title: "Ad Blocking", { d in
                 AdBlockingDebugView(keyValueStore: d.keyValueStore)
             }),
-            .view(title: "Segment Skip Prefix List", { d in
+            .view(title: "Segment Skip", { d in
                 SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
             }),
             .view(title: "AI Chat", { dependencies in

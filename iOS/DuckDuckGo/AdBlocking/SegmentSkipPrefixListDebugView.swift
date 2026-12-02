@@ -35,6 +35,8 @@ struct SegmentSkipPrefixListDebugView: View {
                 row("Revision", revision.map(String.init) ?? "No list stored")
                 row("Last check attempt", format(lastCheckAttempt))
                 row("Last successful check", format(lastSuccessfulCheck))
+            } header: {
+                Text(verbatim: "Prefix List Status")
             }
             Section {
                 Button {
@@ -45,7 +47,7 @@ struct SegmentSkipPrefixListDebugView: View {
                         await refresh()
                     }
                 } label: {
-                    Text(verbatim: isRefreshing ? "Refreshing…" : "Force refresh")
+                    Text(verbatim: isRefreshing ? "Refreshing…" : "Force refresh prefix list")
                 }
                 .disabled(isRefreshing)
                 Button(role: .destructive) {
@@ -54,13 +56,13 @@ struct SegmentSkipPrefixListDebugView: View {
                         await refresh()
                     }
                 } label: {
-                    Text(verbatim: "Clear stored list")
+                    Text(verbatim: "Clear stored prefix list")
                 }
             } footer: {
                 Text(verbatim: "Force refresh checks now, even with the feature off. Without a stored list no segment lookup is made.")
             }
         }
-        .navigationTitle(Text(verbatim: "Segment Skip Prefix List"))
+        .navigationTitle(Text(verbatim: "Segment Skip"))
         .task { await refresh() }
     }
 

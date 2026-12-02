@@ -37,7 +37,8 @@ struct FireConfirmationPresenter {
                                  isSingleTab: Bool = false,
                                  browsingMode: BrowsingMode,
                                  onConfirm: @escaping (FireRequest) -> Void,
-                                 onCancel: @escaping () -> Void) {
+                                 onCancel: @escaping () -> Void,
+                                 onOpenSettings: (() -> Void)? = nil) {
         let sourceRect = (source as? UIView)?.bounds ?? .zero
         presentScopeConfirmationSheet(on: viewController,
                                       from: source,
@@ -49,7 +50,8 @@ struct FireConfirmationPresenter {
                                       isSingleTab: isSingleTab,
                                       browsingMode: browsingMode,
                                       onConfirm: onConfirm,
-                                      onCancel: onCancel)
+                                      onCancel: onCancel,
+                                      onOpenSettings: onOpenSettings)
     }
 
     @MainActor
@@ -82,7 +84,8 @@ struct FireConfirmationPresenter {
                                                isSingleTab: Bool,
                                                browsingMode: BrowsingMode,
                                                onConfirm: @escaping (FireRequest) -> Void,
-                                               onCancel: @escaping () -> Void) {
+                                               onCancel: @escaping () -> Void,
+                                               onOpenSettings: (() -> Void)? = nil) {
         let viewModel = ScopedFireConfirmationViewModel(tabViewModel: tabViewModel,
                                                         source: pixelSource,
                                                         fireContext: fireContext,
@@ -97,6 +100,18 @@ struct FireConfirmationPresenter {
                                                             viewController?.dismiss(animated: true) {
                                                                 onCancel()
                                                             }
+                                                        },
+                                                        onOpenSettings: onOpenSettings.map { onOpenSettings in
+                                                            { [weak viewController] in
+                                                                viewController?.dismiss(animated: true) {
+                                                                    onOpenSettings()
+                                                                }
+                                                            }
+                                                        },
+                                                        onConfirmBeforeDismiss: { [weak viewController] fireRequest in
+                                                            guard let viewController else { return }
+                                                            onConfirm(fireRequest)
+                                                            viewController.dismiss(animated: false)
                                                         })
 
         // Capture the presenting context's true size class; it's reset to `.compact` inside the popover container.

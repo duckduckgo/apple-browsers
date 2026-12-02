@@ -25,6 +25,7 @@ import Foundation
 import FoundationExtensions
 import Persistence
 import PrivacyConfig
+import SitePermissions
 
 @MainActor
 final class AIChatBrowserToolsService {
@@ -52,8 +53,9 @@ final class AIChatBrowserToolsService {
             guard let self else { return .unavailable }
             return self.permissionAdmissionFailure(toolName: toolName, requiresRequestAccess: requiresRequestAccess, from: source)
         })
-    let permissions: BrowserToolPermissionStoring
+    let permissions: BrowserToolSitePermissions
     let clientToolPermissions: ClientToolPermissionCoordinator
+    private let bookmarksDatabase: CoreDataDatabase?
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
 
@@ -62,21 +64,27 @@ final class AIChatBrowserToolsService {
         .switchToTab,
         .readTabContent,
         .searchHistory,
-        .findInPage
+        .findInPage,
+        .searchBookmarks,
+        .openTab,
+        .closeTabs
     ]
 
     init(featureFlagger: any FeatureFlagger,
          historyManager: HistoryManaging,
+         bookmarksDatabase: CoreDataDatabase? = nil,
          scopeProvider: BrowserToolScopeProvider? = nil,
-         permissionStorage: any KeyedStoring<BrowserToolPermissionStorageKeys> = UserDefaults.standard.keyedStoring(),
+         sitePermissionsStore: SitePermissionsStore? = nil,
          capabilities: [ClientToolCapability]? = nil) {
+        self.bookmarksDatabase = bookmarksDatabase
         self.historyManager = historyManager
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         injectedScopeProvider = scopeProvider
         if let capabilities {
             self.supportedCapabilities = capabilities
         }
-        let permissions = BrowserToolPermissionStore(storage: permissionStorage) { true }
+        let store = sitePermissionsStore ?? SitePermissionsStore(storage: UserDefaults.standard.keyedStoring())
+        let permissions = BrowserToolSitePermissions(store: store)
         self.permissions = permissions
         clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
         lastClientToolsConfiguration = clientToolsConfiguration
@@ -92,13 +100,22 @@ final class AIChatBrowserToolsService {
             self?.scope(for: context)
         }
         let reader = BrowserToolPageContentReader()
-        return [
+        var tools: [any BrowserTool] = [
             ListOpenTabsBrowserTool(scopeProvider: scopeProvider),
             SwitchToTabBrowserTool(scopeProvider: scopeProvider),
             ReadTabContentBrowserTool(scopeProvider: scopeProvider, reader: reader),
             SearchHistoryBrowserTool(historyManager: historyManager, scopeProvider: scopeProvider),
             FindInPageBrowserTool(scopeProvider: scopeProvider, reader: reader)
         ]
+        if let bookmarksDatabase {
+            tools.append(SearchBookmarksBrowserTool(bookmarksDatabase: bookmarksDatabase) { [weak self] context in
+                guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchBookmarks.name) else { return nil }
+                return self.scope(for: context)
+            })
+        }
+        tools.append(OpenTabBrowserTool(scopeProvider: scopeProvider))
+        tools.append(CloseTabsBrowserTool(scopeProvider: scopeProvider))
+        return tools
     }
 }
 
@@ -108,11 +125,7 @@ extension AIChatBrowserToolsService {
     var isEnabled: Bool { configuration.isEnabled }
 
     var clientToolsConfiguration: ClientToolsConfiguration? {
-        let capabilities = catalog.enabledClientToolCapabilities
-        guard !capabilities.isEmpty,
-              let configuration = try? ClientToolsConfiguration(capabilities: capabilities),
-              ClientToolPayloadLimits.fits(configuration, within: ClientToolPayloadLimits.configBytes) else { return nil }
-        return configuration
+        catalog.clientToolsConfiguration
     }
 
     func configuration(for source: AIChatUserScript) -> ClientToolsConfiguration? {
@@ -476,8 +489,14 @@ private final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
             .aiChatBrowserToolSearchHistory
         case .findInPage:
             .aiChatBrowserToolFindInPage
+        case .searchBookmarks:
+            .aiChatBrowserToolSearchBookmarks
+        case .openTab:
+            .aiChatBrowserToolOpenTab
+        case .closeTabs:
+            .aiChatBrowserToolCloseTabs
         case .featureEnabled, .highlightInPage,
-             .pinTab, .openTab, .closeTabs, .bookmarkTab, .searchDownloads, .searchBookmarks, .requestAccess:
+             .pinTab, .bookmarkTab, .searchDownloads, .requestAccess:
             nil
         }
     }

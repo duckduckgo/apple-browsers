@@ -689,7 +689,9 @@ struct DuckAIWideEventInstrumentationTests {
 
         clock.advance(by: 1.0)
         sut.promptInterpretedAsURL(scope: .tab(Self.activeTab))
+        sut.promptDeliveryUpdated(scope: .tab(Self.activeTab), wasQueued: false, didSendBridgeMessage: nil)
 
+        #expect(wideEvent.completions.count == 1)
         guard let completion = lastCompletion(wideEvent) else {
             Issue.record("Expected a cancellation completion")
             return

@@ -47,10 +47,7 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
 
     var hasInlineSearchInput: Bool { true }
 
-    var inlineToggleMode: TextEntryMode? {
-        guard let searchInputModel, searchInputModel.settings.isModeToggleShown else { return nil }
-        return searchInputModel.textEntryMode
-    }
+    var selectedInputMode: TextEntryMode?
 
     private let onboardingCoordinator: NewTabPageOnboardingCoordinator?
     var isPresentingOnboardingDialog: Bool { onboardingCoordinator?.isPresentingDialog == true }
@@ -59,8 +56,6 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
     private let favoritesModel: FavoritesViewModel?
     private let pageModel: NewTabPageViewModel?
     private let messagesModel: NewTabPageMessagesModel?
-    private let searchInputModel: NewTabPageSearchInputModel?
-    private let isStickyInputEnabled: Bool
     private let returnSettings: NewTabPageReturnSettings
     private let customizationStateReporter = NewTabPageCustomizationStateReporter()
     private var isRemoteMessageSurfacePresented = false
@@ -140,8 +135,6 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
          favoritesModel: FavoritesViewModel? = nil,
          pageModel: NewTabPageViewModel? = nil,
          messagesModel: NewTabPageMessagesModel? = nil,
-         searchInputModel: NewTabPageSearchInputModel? = nil,
-         isStickyInputEnabled: Bool = false,
          returnSettings: NewTabPageReturnSettings,
          onboardingCoordinator: NewTabPageOnboardingCoordinator? = nil) {
         self.onboardingCoordinator = onboardingCoordinator
@@ -149,8 +142,6 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         self.favoritesModel = favoritesModel
         self.pageModel = pageModel
         self.messagesModel = messagesModel
-        self.searchInputModel = searchInputModel
-        self.isStickyInputEnabled = isStickyInputEnabled
         self.returnSettings = returnSettings
         super.init(nibName: nil, bundle: nil)
         onboardingCoordinator?.page = self
@@ -177,11 +168,9 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         blocksStackView.onLayout = { [weak self] in
             self?.updateStickySearchInput()
         }
-        if isStickyInputEnabled {
-            // The bottom safe area is applied by hand, so it cannot change under the scroll view while the input is focused.
-            scrollView.contentInsetAdjustmentBehavior = .never
-            applyScrollInsets()
-        }
+        // The bottom safe area is applied by hand, so it cannot change under the scroll view while the input is focused.
+        scrollView.contentInsetAdjustmentBehavior = .never
+        applyScrollInsets()
         observeTheme()
         // Load once per page, after the caller has supplied the initial escape-hatch context.
         messagesModel?.load()
@@ -336,14 +325,9 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         view.addSubview(contentContainerView)
         contentContainerView.addSubview(scrollView)
         scrollView.addSubview(blocksStackView)
-        let customizeButtonHost: UIView = isStickyInputEnabled ? scrollView : contentContainerView
-        let customizeButtonTopAnchor = isStickyInputEnabled
-            ? scrollView.contentLayoutGuide.topAnchor
-            : contentContainerView.safeAreaLayoutGuide.topAnchor
-        let customizeButtonTrailingAnchor = isStickyInputEnabled
-            ? scrollView.frameLayoutGuide.trailingAnchor
-            : contentContainerView.safeAreaLayoutGuide.trailingAnchor
-        customizeButtonHost.addSubview(customizeButton)
+        let customizeButtonTopAnchor = scrollView.contentLayoutGuide.topAnchor
+        let customizeButtonTrailingAnchor = scrollView.frameLayoutGuide.trailingAnchor
+        scrollView.addSubview(customizeButton)
 
         contentContainerView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -387,14 +371,14 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             blocksStackView.addArrangedSubview(blockController.view)
             blockController.didMove(toParent: self)
         }
-        if isStickyInputEnabled, let searchInputView {
+        if let searchInputView {
             blocksStackView.bringSubviewToFront(searchInputView)
         }
     }
 
     /// Keeps the search input just below the top of the visible page once scrolling would carry it offscreen, including while it is focused.
     private func updateStickySearchInput() {
-        guard isStickyInputEnabled, let searchInputView else { return }
+        guard let searchInputView else { return }
         // Center and bounds ignore the pinning transform, so they give the resting position.
         let pinning = StickyInputPinning(restingMinY: searchInputView.center.y - searchInputView.bounds.height / 2,
                                          height: searchInputView.bounds.height,
@@ -411,20 +395,8 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         searchInputView?.transform = CGAffineTransform(translationX: 0, y: stickySearchInputTranslation + focusedOffset)
     }
 
-    func refreshSearchInputSettings() {
-        searchInputModel?.refreshSettings()
-    }
-
-    func beginSearch(textEntryMode: TextEntryMode) {
-        delegate?.newTabPageDidRequestSearch(self, textEntryMode: textEntryMode)
-    }
-
-    func beginVoiceSearch(textEntryMode: TextEntryMode) {
-        delegate?.newTabPageDidRequestVoiceSearch(self, textEntryMode: textEntryMode)
-    }
-
-    func duckAIMenu() -> UIMenu? {
-        delegate?.newTabPageDuckAIMenu(self)
+    var inputSlot: NewTabPageInputSlotViewController? {
+        blocks.lazy.compactMap { $0 as? NewTabPageInputSlotBlock }.first?.slot
     }
 
     func dismiss() {
@@ -531,12 +503,13 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
 
     var canAnimateSearchInput: Bool { !isPresentingOnboardingDialog }
 
-    var searchInputView: UIView? {
-        blocks.first { $0.id == .searchInput }?.viewController.view
+    private var searchInputView: UIView? {
+        inputSlot?.view
     }
 
     func searchInputTransitionFrame(in targetView: UIView) -> CGRect? {
-        searchInputFrame(in: targetView, scrolledBy: 0)
+        // Once the page has scrolled, the slot's place is no longer where it was when focus began.
+        searchInputFrame(in: targetView, scrolledBy: 0, usesFocusStartFrame: scrollDistanceSinceEditingBegan == 0)
     }
 
     func focusedPoseSearchInputFrame(in targetView: UIView) -> CGRect? {
@@ -545,10 +518,13 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
                          pinnedBy: inputEditingLayout?.stickySearchInputTranslation)
     }
 
-    private func searchInputFrame(in targetView: UIView, scrolledBy scrollDistance: CGFloat, pinnedBy pinnedTranslation: CGFloat? = nil) -> CGRect? {
+    private func searchInputFrame(in targetView: UIView,
+                                  scrolledBy scrollDistance: CGFloat,
+                                  pinnedBy pinnedTranslation: CGFloat? = nil,
+                                  usesFocusStartFrame: Bool = true) -> CGRect? {
         guard canAnimateSearchInput else { return nil }
         guard let window = view.window else { return nil }
-        if let inputEditingLayout, inputEditingLayout.isGeometryValid, inputEditingLayout.windowBounds == window.bounds {
+        if usesFocusStartFrame, let inputEditingLayout, inputEditingLayout.isGeometryValid, inputEditingLayout.windowBounds == window.bounds {
             return inputEditingLayout.inputFrameInWindow.map { targetView.convert($0, from: window) }
         }
         guard let frame = visibleSearchInputFrameInWindow(scrolledBy: scrollDistance, pinnedBy: pinnedTranslation) else { return nil }
@@ -570,7 +546,7 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
     }
 
     func setFocusedPose(_ pose: NewTabPageFocusedPose?) {
-        inputEditingLayout?.isLeavingFocus = isStickyInputEnabled && pose == nil
+        inputEditingLayout?.isLeavingFocus = pose == nil
         if pose == nil {
             UIView.performWithoutAnimation { unsettleFocusedPose() }
             restorePinnedEditingContentOffset()
@@ -580,7 +556,7 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         favoritesModel?.isFocussedState = pose != nil
         focusedModeSwitchSwipeController.isEnabled = pose?.showsModules == true
         if isFocusedPoseSettled {
-            updateFocusedScrollInset(keyboardTop: view.keyboardLayoutGuide.layoutFrame.minY)
+            updateFocusedScrollInset(keyboardTop: keyboardTopInView)
         }
         applyFocusedPose()
         applyAccessibilityReach()
@@ -592,7 +568,7 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
     func settleFocusedPose() {
         guard focusedPose != nil, !isFocusedPoseSettled else { return }
         isFocusedPoseSettled = true
-        updateFocusedScrollInset(keyboardTop: view.keyboardLayoutGuide.layoutFrame.minY)
+        updateFocusedScrollInset(keyboardTop: keyboardTopInView)
         focusedKeyboardObserver = NotificationCenter.default.addObserver(
             forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { [weak self] notification in
             guard let self, let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
@@ -625,6 +601,12 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         return inputEditingLayout.contentOffset
     }
 
+    /// Read from the host's guide: this view's own guide would hold the page's bottom edge against the input anchored above the keyboard.
+    private var keyboardTopInView: CGFloat {
+        guard let hostView = parent?.view else { return view.bounds.maxY }
+        return view.convert(hostView.keyboardLayoutGuide.layoutFrame, from: hostView).minY
+    }
+
     private func updateFocusedScrollInset(keyboardTop: CGFloat) {
         let keyboardOverlap = max(0, view.bounds.maxY - keyboardTop)
         focusedScrollInsetBottom = keyboardOverlap + (focusedPose?.modulesOffset ?? 0) + (focusedPose?.bottomInputHeight ?? 0)
@@ -633,7 +615,6 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
 
     /// The bottom safe area, such as the floating toolbar's, kept from shrinking below its pre-focus value while the input is focused.
     private var scrollBottomSafeAreaInset: CGFloat {
-        guard isStickyInputEnabled else { return 0 }
         if let inputEditingLayout, inputEditingLayout.isGeometryValid {
             // A shrinking inset clamps the scroll offset and makes the page jump, while a growing one must apply.
             return max(inputEditingLayout.bottomSafeAreaInset, view.safeAreaInsets.bottom)
@@ -643,7 +624,7 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
 
     /// While the input is focused the page cannot scroll back past where the modules sit right under the focused card.
     private var editingTopContentInset: CGFloat {
-        guard isStickyInputEnabled, let inputEditingLayout, inputEditingLayout.isGeometryValid else { return 0 }
+        guard let inputEditingLayout, inputEditingLayout.isGeometryValid else { return 0 }
         return -inputEditingLayout.scrolledInputDistance
     }
 
@@ -741,11 +722,11 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
                                                     scrolledInputDistance: scrollView.contentOffset.y + scrollView.adjustedContentInset.top
                                                         - stickySearchInputTranslation,
                                                     stickySearchInputTranslation: stickySearchInputTranslation)
-        } else if !isEditing, let savedLayout = inputEditingLayout {
+        } else if !isEditing, inputEditingLayout != nil {
             setFocusedPose(nil)
             inputEditingLayout = nil
             applyScrollInsets()
-            restoreScrollPosition(savedLayout.isGeometryValid && !isStickyInputEnabled ? savedLayout.contentOffset : scrollView.contentOffset)
+            restoreScrollPosition(scrollView.contentOffset)
         }
         searchInputView?.alpha = isEditing ? 0 : 1
         applyAccessibilityReach()

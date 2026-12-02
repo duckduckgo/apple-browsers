@@ -24,8 +24,8 @@ import Foundation
 @MainActor
 final class BookmarkTabBrowserTool: BrowserTool {
 
-    static let maxFolderDepth = 10
-    static let maxFolderNameLength = 256
+    static let maxFolderDepth = BrowserToolBookmarkFolder.maxDepth
+    static let maxFolderNameLength = BrowserToolBookmarkFolder.maxNameLength
 
     let name = "bookmarkTab"
     let permissionMode = BrowserToolPermissionMode.ask
@@ -57,7 +57,7 @@ final class BookmarkTabBrowserTool: BrowserTool {
     func permissionTarget(arguments: JSONValue?, context: BrowserToolCallContext) -> String? {
         guard case .resolved(let tabID, let collection) = BrowserToolTargetTab.resolve(tabIDArgument: arguments?["tabId"], context: context,
                                                                                        in: windowControllersManager) else { return nil }
-        return BrowserToolTargetTab.actionableTab(withID: tabID, ownerTabID: context.ownerTabID, in: collection)?
+        return BrowserToolTargetTab.actionableTab(withID: tabID, in: collection)?
             .content.userEditableUrl?.absoluteString
     }
 
@@ -75,13 +75,13 @@ final class BookmarkTabBrowserTool: BrowserTool {
 
     private func bookmark(arguments: JSONValue?, context: BrowserToolCallContext) async -> BrowserToolResult {
         guard !context.isBurner else { return .failure(.unavailable) }
-        guard let folderPath = Self.folderPath(from: arguments) else { return .failure(.invalidArguments) }
+        guard let folderPath = BrowserToolBookmarkFolder.folderPath(from: arguments) else { return .failure(.invalidArguments) }
 
         let tab: AnyTab
         switch BrowserToolTargetTab.resolve(tabIDArgument: arguments?["tabId"], context: context, in: windowControllersManager) {
         case .failure(let failure): return .failure(failure)
         case .resolved(let tabID, let collection):
-            guard let resolvedTab = BrowserToolTargetTab.actionableTab(withID: tabID, ownerTabID: context.ownerTabID, in: collection) else {
+            guard let resolvedTab = BrowserToolTargetTab.actionableTab(withID: tabID, in: collection) else {
                 return .failure(.notFound)
             }
             tab = resolvedTab
@@ -94,8 +94,9 @@ final class BookmarkTabBrowserTool: BrowserTool {
         do {
             let (folder, folderCreated) = try await folder(at: folderPath, in: list)
             try Task.checkCancellation()
-            let alreadyBookmarked = try await save(url, title: tab.title ?? url.host ?? url.absoluteString,
-                                                   in: folder, moving: !folderPath.isEmpty)
+            // A page sets its own title, so it is capped like every other name the tools write.
+            let title = BrowserToolOutputLimits.clip(tab.title ?? url.host ?? url.absoluteString, to: BrowserToolOutputLimits.title)
+            let alreadyBookmarked = try await save(url, title: title, in: folder, moving: !folderPath.isEmpty)
             return .success([
                 "tabId": .string(tab.uuid),
                 "alreadyBookmarked": .bool(alreadyBookmarked),
@@ -164,15 +165,5 @@ final class BookmarkTabBrowserTool: BrowserTool {
         entities.contains { entity in
             entity.id == folderID || (entity as? BookmarkFolder).map { contains(folderID, in: $0.children) } == true
         }
-    }
-
-    static func folderPath(from arguments: JSONValue?) -> [String]? {
-        guard let value = arguments?["folder"], value != .null else { return [] }
-        guard let values = value.arrayValue, (1...maxFolderDepth).contains(values.count) else { return nil }
-        let names = values.compactMap { value -> String? in
-            guard let name = value.stringValue, (1...maxFolderNameLength).contains(name.unicodeScalars.count) else { return nil }
-            return name
-        }
-        return names.count == values.count ? names : nil
     }
 }

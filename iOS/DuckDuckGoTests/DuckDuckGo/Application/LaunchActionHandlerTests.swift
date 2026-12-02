@@ -71,6 +71,7 @@ final class MockKeyboardPresenter: KeyboardPresenting {
 
     var showKeyboardOnLaunchCalled = false
     var showKeyboardOnNewTabPageCreatedCallCount = 0
+    var appOpenKeyboardDeclinedCallCount = 0
     var lastBackgroundDate: Date?
     var isAfterIdleReturn = false
     var hasCompletedAuthentication = true
@@ -84,6 +85,10 @@ final class MockKeyboardPresenter: KeyboardPresenting {
 
     func showKeyboardOnNewTabPageCreated() {
         showKeyboardOnNewTabPageCreatedCallCount += 1
+    }
+
+    func appOpenKeyboardDeclined() {
+        appOpenKeyboardDeclinedCallCount += 1
     }
 
 }
@@ -402,6 +407,7 @@ final class LaunchActionHandlerTests {
         #expect(!idleReturnDelegate.markLastUsedTabAsResumedAfterIdleCalled)
         #expect(!keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 1)
         #expect(idleReturnDelegate.lastIsFirstForeground == false)
     }
 
@@ -434,6 +440,7 @@ final class LaunchActionHandlerTests {
         #expect(!keyboardPresenter.hasCompletedAuthentication)
         #expect(!keyboardPresenter.isAfterIdleReturn)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -453,6 +460,7 @@ final class LaunchActionHandlerTests {
 
         #expect(!keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 1)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -488,6 +496,7 @@ final class LaunchActionHandlerTests {
         #expect(keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.lastBackgroundDate == date)
         #expect(keyboardPresenter.isAfterIdleReturn)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -509,6 +518,7 @@ final class LaunchActionHandlerTests {
         #expect(keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.lastBackgroundDate == date)
         #expect(!keyboardPresenter.isAfterIdleReturn)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -578,6 +588,7 @@ final class LaunchActionHandlerTests {
         #expect(idleReturnDelegate.releaseHeldNewTabPageCalled)
         #expect(!idleReturnDelegate.recordNewTabPageDrawnAtLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 1)
     }
 
     @available(iOS 16, *)
@@ -602,4 +613,47 @@ final class LaunchActionHandlerTests {
         #expect(!idleReturnDelegate.releaseHeldNewTabPageCalled)
     }
 
+}
+
+@MainActor
+struct IdleReturnForegroundScreenTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A screen or page opened during the launch wait counts as the user acting", .timeLimit(.minutes(1)))
+    func userActedDuringLaunchWait() {
+        let screenLeftOpen = UIViewController()
+        let onNewTabPage = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: true, isProtectionEnabled: true)
+        let withScreenLeftOpen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: false, isProtectionEnabled: true)
+
+        #expect(!onNewTabPage.userActed(presented: nil, isOnNewTabPage: true))
+        #expect(onNewTabPage.userActed(presented: UIViewController(), isOnNewTabPage: true))
+        #expect(onNewTabPage.userActed(presented: nil, isOnNewTabPage: false))
+        #expect(!withScreenLeftOpen.userActed(presented: screenLeftOpen, isOnNewTabPage: false))
+        #expect(!withScreenLeftOpen.userActed(presented: nil, isOnNewTabPage: true))
+        #expect(withScreenLeftOpen.userActed(presented: UIViewController(), isOnNewTabPage: false))
+        withExtendedLifetime(screenLeftOpen) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection on, the screen left open is the one captured at foreground", .timeLimit(.minutes(1)))
+    func screenLeftOpenWithProtectionOn() {
+        let screenLeftOpen = UIViewController()
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: true)
+
+        #expect(screen.screenLeftOpen(current: UIViewController()) === screenLeftOpen)
+        withExtendedLifetime(screenLeftOpen) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection off, nothing counts as acting and the current screen is the one closed",
+          .timeLimit(.minutes(1)))
+    func protectionOff() {
+        let screenLeftOpen = UIViewController()
+        let openedDuringWait = UIViewController()
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: false)
+
+        #expect(!screen.userActed(presented: openedDuringWait, isOnNewTabPage: false))
+        #expect(screen.screenLeftOpen(current: openedDuringWait) === openedDuringWait)
+        withExtendedLifetime(screenLeftOpen) {}
+    }
 }

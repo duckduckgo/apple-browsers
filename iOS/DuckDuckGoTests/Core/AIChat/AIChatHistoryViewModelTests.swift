@@ -144,32 +144,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.didRequestChatProtection)
     }
 
-    func testOpenDuckAISettings_notifiesDelegateAndRecordsWhereItWasOpened() {
-        let instrumentation = MockAIChatHistoryInstrumentation()
-        let sut = makeSUT(chats: [], instrumentation: instrumentation)
-        let delegate = MockDelegate()
-        sut.delegate = delegate
-
-        sut.openDuckAISettings(source: .headerButton)
-
-        XCTAssertTrue(delegate.didRequestDuckAISettings)
-        XCTAssertEqual(instrumentation.duckAISettingsSources, [.headerButton])
-    }
-
-    func testShowsDuckAISettingsButton_followsSimplifiedPromptBoxFlag() {
-        let flagOn = makeSUT(chats: [], featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [
-            .aiChatHistoryMultiselect, .unifiedToggleInputSimplifiedPromptBox
-        ]))
-        let flagOff = makeSUT(chats: [], featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatHistoryMultiselect]))
-        let redesignOff = makeSUT(chats: [], featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [
-            .unifiedToggleInputSimplifiedPromptBox
-        ]))
-
-        XCTAssertTrue(flagOn.showsDuckAISettingsButton)
-        XCTAssertFalse(flagOff.showsDuckAISettingsButton)
-        XCTAssertFalse(redesignOff.showsDuckAISettingsButton, "The button sits next to the overflow menu, which only the redesign has")
-    }
-
     func testChatId_forValidIndexPath_returnsChatId() {
         let sut = makeSUT(chats: [
             chat(id: "p1", pinned: true),
@@ -216,6 +190,25 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         // beyond that.
         sut.deleteChat(chatId: "p1")
         processMainQueue()
+    }
+
+    func testDeleteChat_failedBurn_stillCallsOnFinishedAndSkipsSync() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        fireExecutor.burnChatResult = .failure(NSError(domain: "test", code: 1))
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor)
+
+        let finished = expectation(description: "onFinished")
+        sut.deleteChat(chatId: "p1") { finished.fulfill() }
+        wait(for: [finished], timeout: 1)
+
+        XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 0, "a failed delete must not flush sync")
+    }
+
+    func testDeleteChat_noFireExecutor_stillCallsOnFinished() {
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: nil)
+        var finished = false
+        sut.deleteChat(chatId: "p1") { finished = true }
+        XCTAssertTrue(finished)
     }
 
     func testBurnAllChats_invokesFireExecutorAndFlushesSync() {
@@ -816,8 +809,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         func viewModelDidExportChats(count: Int) { exportedChatCounts.append(count) }
         func viewModelDidFailExport() { didFailExport = true }
         func viewModelDidRequestChatProtection() { didRequestChatProtection = true }
-        private(set) var didRequestDuckAISettings = false
-        func viewModelDidRequestDuckAISettings() { didRequestDuckAISettings = true }
+        func viewModelDidRequestDataClearingSettings() {}
         func viewModelWillClose() {}
     }
 
@@ -828,6 +820,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var burnedIsFireMode: [Bool] = []
         private(set) var burnedAllChatsIsFireMode: [Bool] = []
         private(set) var scheduleSyncCallCount = 0
+        var burnChatResult: Result<Void, Error> = .success(())
 
         func prepare(for request: FireRequest) { }
         func burn(request: FireRequest, applicationState: DataStoreWarmup.ApplicationState) async { }
@@ -835,7 +828,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         func burnChat(chatID: String, isFireMode: Bool) async -> Result<Void, Error> {
             burnedChatIds.append(chatID)
             burnedIsFireMode.append(isFireMode)
-            return .success(())
+            return burnChatResult
         }
         private(set) var burnedChatsBatches: [[String]] = []
         @discardableResult
@@ -900,7 +893,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var chatProtectionTappedCount = 0
         private(set) var editModeEnteredCount = 0
         private(set) var newChatTappedCount = 0
-        private(set) var duckAISettingsSources: [AIChatHistorySettingsSource] = []
         private(set) var loadFailedErrors: [Error] = []
         private(set) var pinToggleFailedErrors: [Error] = []
         private(set) var downloadFailedErrors: [Error] = []
@@ -921,7 +913,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         func chatProtectionTapped() { chatProtectionTappedCount += 1 }
         func editModeEntered() { editModeEnteredCount += 1 }
         func newChatTapped() { newChatTappedCount += 1 }
-        func duckAISettingsTapped(source: AIChatHistorySettingsSource) { duckAISettingsSources.append(source) }
         func loadFailed(error: Error) { loadFailedErrors.append(error) }
         func pinToggleFailed(error: Error) { pinToggleFailedErrors.append(error) }
         func downloadFailed(error: Error) { downloadFailedErrors.append(error) }

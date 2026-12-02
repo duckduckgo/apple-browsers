@@ -2,6 +2,7 @@
     "data-clearing-started-by-legacy-ui": {
         "description": "Fires when an accepted manual burn starts from the standard Fire confirmation without the Slide To Delete All control.",
         "owners": ["brindy"],
+        "expires": "2027-01-15",
         "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]
@@ -9,6 +10,7 @@
     "data-clearing-started-by-slide-ui": {
         "description": "Fires when an accepted manual burn starts from the standard Fire confirmation with the Slide To Delete All control. Includes Delete This Tab from the same confirmation.",
         "owners": ["brindy"],
+        "expires": "2027-01-15",
         "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion"]

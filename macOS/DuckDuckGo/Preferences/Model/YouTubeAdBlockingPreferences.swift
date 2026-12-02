@@ -181,6 +181,12 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
     }
 
     @MainActor
+    func openSegmentSkipLearnMoreURL() {
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics") else { return }
+        Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
     func openAdBlockingHelpURL() {
         guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/ad-blocking") else { return }
         Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)

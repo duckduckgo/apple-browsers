@@ -79,7 +79,7 @@ struct SettingsYouTubeAdBlockingView: View {
             }
 
             if viewModel.isSegmentSkipAvailable {
-                Section(footer: Text(Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)"))) {
+                Section(footer: Text(Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)", url: Self.segmentSkipLearnMoreURL))) {
                     SettingsPickerCellView(label: UserText.segmentSkipTitle,
                                            options: SegmentSkipSetting.allCases,
                                            selectedOption: viewModel.segmentSkipSetting)
@@ -139,19 +139,19 @@ struct SettingsYouTubeAdBlockingView: View {
     }
 
     private static let adBlockingHelpURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/ad-blocking"
-    private static let learnMoreURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously"
-    private static let learnMoreURL = URL(string: learnMoreURLString)
+    private static let youTubeAdBlockingLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously")
+    private static let segmentSkipLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics")
 
     private var footerAttributedString: AttributedString {
-        Self.appendingLearnMoreLink(to: UserText.youTubeAdBlockingToggleFooter)
+        Self.appendingLearnMoreLink(to: UserText.youTubeAdBlockingToggleFooter, url: Self.youTubeAdBlockingLearnMoreURL)
     }
 
-    private static func appendingLearnMoreLink(to text: String) -> AttributedString {
+    private static func appendingLearnMoreLink(to text: String, url: URL?) -> AttributedString {
         var base = AttributedString(text)
         base.append(AttributedString(" "))
         var link = AttributedString(UserText.youTubeAdBlockingLearnMoreButton)
         link.foregroundColor = Color(designSystemColor: .accentPrimary)
-        link.link = Self.learnMoreURL
+        link.link = url
         base.append(link)
         return base
     }

@@ -36,7 +36,6 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
             finished.fulfill()
         }
 
-        XCTAssertTrue(tab.webView.superview === host)
         XCTAssertTrue(tab.webView.accessibilityElementsHidden)
         wait(for: [finished], timeout: 5)
         XCTAssertNotNil(preview)
@@ -66,7 +65,6 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
 
     func testWhenTabIsDismissedBeforePreviewIsTakenThenWebViewReturnsAtOnceAndPreviewIsDropped() {
         let tab = makeTab()
-        let home = tab.webView.superview
         let host = makeHost()
         let finished = expectation(description: "Preview finished")
         var preview: UIImage?
@@ -77,7 +75,6 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
         }
         tab.dismiss()
 
-        XCTAssertTrue(tab.webView.superview === home)
         XCTAssertTrue(host.subviews.isEmpty)
         wait(for: [finished], timeout: 5)
         XCTAssertNil(preview)

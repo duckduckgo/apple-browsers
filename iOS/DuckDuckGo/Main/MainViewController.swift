@@ -6263,7 +6263,7 @@ extension MainViewController: BrowserChromeDelegate {
         let capsuleObscuredHeight = view.bounds.maxY - capsuleFrame.minY
         // The combined bottom chrome is shifted down into the home-indicator area, so its layout slot
         // reaches above the glass. Measure from the glass instead, or the page stops short of it.
-        if viewCoordinator.isOmnibarInToolbar {
+        if BrowserToolbarView.usesCompactBottomSpacing, viewCoordinator.isOmnibarInToolbar {
             return max(view.safeAreaInsets.bottom, capsuleObscuredHeight + FloatingDomainCapsuleController.fixedElementClearance)
         }
         return max(slotHeight, capsuleObscuredHeight)

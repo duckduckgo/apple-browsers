@@ -133,6 +133,11 @@ final class BrowserToolbarViewTests: XCTestCase {
         }
     }
 
+    override func tearDown() {
+        BrowserToolbarView.usesCompactBottomSpacing = true
+        super.tearDown()
+    }
+
     func testWhenToolbarButtonsAreUnchangedThenTheyStayAttached() throws {
         let sut = makeSUT(embeddedOmnibar: false)
         let buttons = (0..<5).map { _ in SuperviewTrackingView() }
@@ -429,6 +434,20 @@ final class BrowserToolbarViewTests: XCTestCase {
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
             124,
             accuracy: 0.01)
+    }
+
+    func testWhenCompactSpacingIsKilledThenCombinedChromeUsesThePreviousSpacing() {
+        BrowserToolbarView.usesCompactBottomSpacing = false
+
+        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 16)
+        XCTAssertEqual(
+            BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
+            134,
+            accuracy: 0.01)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedAddressBarIconInset,
+                       BrowserToolbarView.floatingStandaloneButtonIconInset)
     }
 
     func testWhenFloatingWithoutEmbeddedOmnibarThenStandaloneButtonHeightIsUnchanged() {

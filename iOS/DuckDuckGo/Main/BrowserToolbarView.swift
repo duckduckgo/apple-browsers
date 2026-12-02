@@ -159,16 +159,23 @@ final class BrowserToolbarView: UIView {
     /// Mirrors `DefaultOmniBarView`'s text-area padding.
     private static let embeddedAddressBarTextAreaPadding: CGFloat = 16
 
+    /// Killswitch for the compact bottom chrome spacing (`FeatureFlag.compactBottomAddressBarSpacing`).
+    /// Set once at launch so the layout can't change mid-session.
+    static var usesCompactBottomSpacing = true
+
     /// Distance from the glass edge to the centre of the outermost icon in either row of the
     /// combined bottom chrome: the address field's padding plus its leading icon's centre.
-    static let floatingEmbeddedAddressBarIconInset =
-        embeddedAddressBarTextAreaPadding + OmniBarMetrics.leadingItemCenterFromFieldEdge
+    static var floatingEmbeddedAddressBarIconInset: CGFloat {
+        guard usesCompactBottomSpacing else { return floatingStandaloneButtonIconInset }
+        return embeddedAddressBarTextAreaPadding + OmniBarMetrics.leadingItemCenterFromFieldEdge
+    }
 
     /// Inset for the combined (bottom) floating button row, so its outer buttons' centres line up
     /// with the address field's outer icons. Fire stays centred: the row is symmetric and its
     /// buttons are spaced by their centres.
-    static let floatingEmbeddedButtonRowHorizontalPadding =
+    static var floatingEmbeddedButtonRowHorizontalPadding: CGFloat {
         floatingEmbeddedAddressBarIconInset - horizontalEdgePadding - BrowserChromeButton.toolbarButtonSize / 2
+    }
 
     /// Distance from the glass edge to the centre of the outer buttons of the buttons-only pill.
     static let floatingStandaloneButtonIconInset =
@@ -248,8 +255,8 @@ final class BrowserToolbarView: UIView {
     /// Inner padding of the combined bottom floating chrome (address field + buttons). The standalone
     /// floating toolbar used in top-address-bar mode keeps the original 2pt padding.
     static let floatingEmbeddedTopContentPadding: CGFloat = 14
-    static let floatingEmbeddedBottomContentPadding: CGFloat = 12
-    private static let floatingEmbeddedOmnibarToButtonsSpacing: CGFloat = 6
+    static var floatingEmbeddedBottomContentPadding: CGFloat { usesCompactBottomSpacing ? 12 : 16 }
+    private static var floatingEmbeddedOmnibarToButtonsSpacing: CGFloat { usesCompactBottomSpacing ? 6 : 12 }
     private static let defaultVerticalContentPadding: CGFloat = 2
     private static let defaultOmnibarToButtonsSpacing: CGFloat = 2
     private static let expandedContentToOmnibarSpacing: CGFloat = 8
@@ -487,7 +494,7 @@ final class BrowserToolbarView: UIView {
 
     /// Square corners leave no home-indicator inset; nil (no window yet) assumes rounded corners.
     static func floatingEmbeddedOuterInset(windowSafeAreaBottom: CGFloat?) -> CGFloat {
-        guard let windowSafeAreaBottom, windowSafeAreaBottom <= 0 else { return floatingEmbeddedHorizontalInset }
+        guard usesCompactBottomSpacing, let windowSafeAreaBottom, windowSafeAreaBottom <= 0 else { return floatingEmbeddedHorizontalInset }
         return floatingEmbeddedSquareCornerInset
     }
 

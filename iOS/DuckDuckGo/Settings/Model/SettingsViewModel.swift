@@ -1677,6 +1677,7 @@ extension SettingsViewModel {
 
     @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true) {
         state.syncSource = source
+        defer { state.syncSource = nil }
         presentLegacyView(.sync(nil), animated: animated)
     }
 

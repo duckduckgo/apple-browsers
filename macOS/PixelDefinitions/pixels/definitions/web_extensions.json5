@@ -24,6 +24,13 @@
             "channel"
         ]
     },
+    "web_extension_update_disabled_macos": {
+        "description": "Fires each time an update turns off an enabled Chrome Web Store catalog extension because the new version lacks the user's approval, either when the update is committed or when it fails its first load. Extensions the catalog doesn't list never fire it. Reports the new version.",
+        "owners": ["ayoy"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": [],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "web_extension_version", "channel"]
+    },
     "web_extension_update_download_failed_macos": {
         "description": "Fires when downloading an extension update fails, excluding cancellation. Daily counts affected installations; count counts failures. No package URL, hash or version is sent.",
         "owners": ["diegoreymendez"],

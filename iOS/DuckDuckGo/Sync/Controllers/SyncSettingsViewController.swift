@@ -54,6 +54,8 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             passwordsImportPromotion, settingsPage, remoteMessage, aiChat, aiChatHistory
         ]
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
+        static let pairingFromDuckCom = "typed_url_duck_com"
+        static let pairingFromDuckAI = "typed_url_duck_ai"
     }
 
     enum AutoRestorePromptSource: String {
@@ -164,6 +166,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         var parameters = uiVersionParameters
         parameters[PixelParameters.source] = classicPixelSource
         return parameters
+    }
+
+    var settingsLaunchSource: String {
+        guard let source else { return "other" }
+        let knownSources = [SourceConstants.startSyncFlow, SourceConstants.startBackupFlow,
+                            SourceConstants.dataImportSummary, SourceConstants.dataImportSummarySyncPromotion,
+                            SourceConstants.bookmarksPromotion, SourceConstants.passwordsPromotion,
+                            SourceConstants.aiChatPromotion, SourceConstants.bookmarksAnotherDevicePromotion,
+                            SourceConstants.passwordsAnotherDevicePromotion,
+                            SourceConstants.pairingFromDuckCom, SourceConstants.pairingFromDuckAI]
+        return knownSources.contains(source) ? source : "other"
     }
 
     // For some reason, on iOS 14, the viewDidLoad wasn't getting called so do some setup here
@@ -388,16 +401,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        PixelKit.fire(Pixel.Event.settingsSyncOpen, options: .parameters([
+        pixelFiring?.fire(Pixel.Event.settingsSyncOpen, options: .parameters([
             "is_enabled": isSyncEnabled ? "1" : "0",
-            PixelParameters.uiVersion: syncUIVersion
+            PixelParameters.uiVersion: syncUIVersion,
+            PixelParameters.source: hasHandledFirstAppearance ? "other" : settingsLaunchSource
         ]))
 
         startPairingIfNecessary()
 
         if !hasHandledFirstAppearance {
             hasHandledFirstAppearance = true
-            startSyncWithAnotherDeviceFromPromoIfNecessary()
+            startPairingFromSourceIfNecessary()
         }
     }
 
@@ -518,12 +532,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         }
     }
 
-    private func startSyncWithAnotherDeviceFromPromoIfNecessary() {
-        let anotherDevicePromotionSources = [SourceConstants.bookmarksAnotherDevicePromotion, SourceConstants.passwordsAnotherDevicePromotion]
-        guard let source, anotherDevicePromotionSources.contains(source), syncService.authState != .inactive else {
-            return
+    private func startPairingFromSourceIfNecessary() {
+        guard let source else { return }
+        switch source {
+        case SourceConstants.pairingFromDuckCom, SourceConstants.pairingFromDuckAI:
+            viewModel.beginPairingFlow()
+        case SourceConstants.bookmarksAnotherDevicePromotion, SourceConstants.passwordsAnotherDevicePromotion:
+            guard syncService.authState != .inactive else { return }
+            viewModel.beginPairingFlow()
+        default:
+            break
         }
-        viewModel.beginPairingFlow()
     }
 
     private func askForAuthThenStartPairing() {

@@ -196,7 +196,6 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 favicons: Favicons(),
                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                 websiteDataManager: self.mockWebsiteDataManager,
-                appDidFinishLaunchingStartTime: nil,
                 maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
                 aiChatSettings: aiChatSettings,
                 aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger,

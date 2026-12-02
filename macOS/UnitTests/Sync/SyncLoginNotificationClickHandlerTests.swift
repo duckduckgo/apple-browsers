@@ -45,6 +45,38 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
         XCTAssertTrue(opened)
     }
 
+    func testRestoresOnlyTargetWhenAllWindowsAreMinimized() async {
+        let handler = makeHandler()
+        let otherWindow = makeWindow()
+        let targetWindow = makeWindow()
+        defer {
+            targetWindow.close()
+            otherWindow.close()
+        }
+
+        let windows = [otherWindow, targetWindow]
+        let minimized = windows.map {
+            expectation(forNotification: NSWindow.didMiniaturizeNotification, object: $0)
+        }
+        for window in windows {
+            window.orderFront(nil)
+            window.miniaturize(nil)
+        }
+        await fulfillment(of: minimized, timeout: 3)
+        XCTAssertTrue(otherWindow.isMiniaturized)
+        XCTAssertTrue(targetWindow.isMiniaturized)
+
+        let restored = expectation(forNotification: NSWindow.didDeminiaturizeNotification, object: targetWindow)
+        var opened = false
+        handler.openWhenReady(for: "user", in: targetWindow) { opened = true }
+
+        await fulfillment(of: [restored], timeout: 3)
+        XCTAssertTrue(opened)
+        XCTAssertFalse(targetWindow.isMiniaturized)
+        XCTAssertTrue(targetWindow.isVisible)
+        XCTAssertTrue(otherWindow.isMiniaturized)
+    }
+
     func testWaitsForCurrentSheetToClose() async {
         let handler = makeHandler()
         let window = makeWindow()
@@ -89,7 +121,7 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         return window
     }

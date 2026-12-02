@@ -79,7 +79,9 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
         let enrollments = cohortsManager.experiments ?? [:]
         let config = privacyConfigurationManager.privacyConfig
         items = experiments.map { experiment in
-            let offeredCohorts = config.cohorts(for: experiment)?.map(\.name) ?? []
+            let state = config.stateFor(subfeatureID: experiment.rawValue, parentFeatureID: experiment.parent.rawValue)
+            let isActive = state == .enabled || state == .disabled(.targetDoesNotMatch)
+            let offeredCohorts = isActive ? config.cohorts(for: experiment)?.map(\.name) ?? [] : []
             let item = NSMenuItem(title: experiment.rawValue)
             if let enrollment = enrollments[experiment.rawValue] {
                 item.title = enrolledTitle(for: experiment, enrollment: enrollment, offeredCohorts: offeredCohorts)
@@ -95,14 +97,14 @@ final class ExperimentEnrollmentDebugMenu: NSMenu, NSMenuDelegate {
     }
 
     private func enrolledTitle(for experiment: any PrivacySubfeature, enrollment: ExperimentData, offeredCohorts: [CohortID]) -> String {
-        let missingFromConfig = offeredCohorts.contains(enrollment.cohortID) ? "" : ", not in privacy config"
+        let missingFromConfig = offeredCohorts.contains(enrollment.cohortID) ? "" : ", not enabled in privacy config"
         return "\(experiment.rawValue) (\(enrollment.cohortID), \(dateFormatter.string(from: enrollment.enrollmentDate))\(missingFromConfig))"
     }
 
     private func enrollSubmenu(for experiment: any PrivacySubfeature, offeredCohorts: [CohortID]) -> NSMenu {
         let menu = NSMenu(title: "")
         guard !offeredCohorts.isEmpty else {
-            let item = NSMenuItem(title: "Not in privacy config")
+            let item = NSMenuItem(title: "Not enabled in privacy config")
             item.isEnabled = false
             menu.addItem(item)
             return menu

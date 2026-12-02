@@ -397,7 +397,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private var keyRotator: KeyRotator!
     private var accessRevocationHandler: AccessRevocationHandler!
-    @MainActor private let onDemandController = OnDemandController()
 
     @MainActor
     func resetRegistrationKey() {
@@ -626,7 +625,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             defaults: defaults,
             startupGuard: startupGuard,
             notificationsPresenter: notificationsPresenter,
-            onDemandController: onDemandController,
+            onDemandController: OnDemandController(),
             hasStartedSuccessfully: { [weak self] in
                 self?.hasStartedSuccessfully ?? false
             },
@@ -1570,16 +1569,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                                             reassert: false,
                                             regenerateKey: false,
                                             attemptSource: .adapterRestart)
-    }
-
-    /// Disables on-demand if the OS supports it.
-    ///
-    /// iOS 17+ supports it, but macOS does not - to the best of our knowledge.  Still, we encourage calling this method
-    /// in macOS too in case this feature is ever implemented.
-    ///
-    @MainActor
-    public func disableOnDemandIfSupportedByOS() async throws {
-        try await onDemandController.disableOnDemandIfSupportedByOS()
     }
 
     // MARK: - Adapter start completion handling

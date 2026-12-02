@@ -223,6 +223,9 @@ public extension SyncConnectionError {
                 .unsupportedThirdPartyRecoveryCode,
                 .updateRequired(detectedDuring: .codeRead):
             return Outcome(status: .cancelled, statusReason: StatusReason.codeRejected)
+        case .updateRequired(detectedDuring: .pairingSession),
+                .peerRecoveryCodeUnavailable:
+            return Outcome(status: .cancelled, statusReason: syncSetupFailureReason)
         case .thirdPartyAccountAlreadyUpgraded:
             return Outcome(status: .cancelled, statusReason: StatusReason.alreadyUpgraded)
         case .syncCancelledFromOtherDevice:

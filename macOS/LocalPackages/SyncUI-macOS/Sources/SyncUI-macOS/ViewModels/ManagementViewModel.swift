@@ -29,6 +29,7 @@ public protocol ManagementViewModel: ObservableObject {
     var isAIChatSyncEnabled: Bool { get }
     var isImprovedPairingFlowEnabled: Bool { get }
     var deviceActivityAccountID: String? { get }
+    var pendingDeviceActivity: [PendingDeviceActivity] { get }
 
     var isSyncEnabled: Bool { get }
     var isSyncPaused: Bool { get }
@@ -69,9 +70,8 @@ public protocol ManagementViewModel: ObservableObject {
     func presentDeleteAccount() async
     func presentDeviceDetails(_ device: SyncDevice) async
     func presentRemoveDevice(_ device: SyncDevice)
-    func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch
-    func deviceActivityReviewState(for accountID: String) throws -> DeviceActivityReviewState
-    func saveDeviceActivityReview(through date: Date?, for accountID: String) throws
+    func makeDeviceActivityViewModel(dismissing ids: Set<String>) -> DeviceActivityViewModel?
+    func dismissPendingDeviceActivity(withIDs ids: Set<String>, for accountID: String)
 
     func saveRecoveryPDF()
     func refreshDevices()

@@ -198,12 +198,22 @@ class MockDDGSyncing: DDGSyncing {
 
     private var auditLogReviewStates = [String: SyncAuditLogReviewState]()
 
-    var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> { Just([]).eraseToAnyPublisher() }
-    func pendingLoginEvents() throws -> [SyncLoginEvent] { [] }
-    func dismissPendingLoginEvents(withIDs ids: Set<String>) throws {}
+    @Published var pendingLoginActivity: [SyncLoginEvent] = []
+    private(set) var dismissedPendingLoginEventIDs: [Set<String>] = []
+    var auditLogReviewStateError: Error?
+
+    var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> { $pendingLoginActivity.eraseToAnyPublisher() }
+
+    func pendingLoginEvents() throws -> [SyncLoginEvent] { pendingLoginActivity }
+
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) throws {
+        dismissedPendingLoginEventIDs.append(ids)
+        pendingLoginActivity.removeAll { ids.contains($0.id) }
+    }
 
     func auditLogReviewState(for accountID: String) throws -> SyncAuditLogReviewState? {
-        auditLogReviewStates[accountID]
+        if let auditLogReviewStateError { throw auditLogReviewStateError }
+        return auditLogReviewStates[accountID]
     }
 
     func setAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws {

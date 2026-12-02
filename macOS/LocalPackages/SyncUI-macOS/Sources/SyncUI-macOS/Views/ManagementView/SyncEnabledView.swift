@@ -30,9 +30,12 @@ import UIComponents
 
 struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
     @EnvironmentObject var model: ViewModel
-    let openDeviceActivity: () -> Void
+    let openDeviceActivity: (Set<String>) -> Void
 
     var body: some View {
+        let pendingActivity = model.pendingDeviceActivity
+        let pendingActivityIDs = Set(pendingActivity.map(\.id))
+
         // Errors
         VStack(alignment: .leading, spacing: 16) {
             syncUnavailableView()
@@ -68,6 +71,14 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
         // Intro text
         SyncUIViews.LeadingSecondaryBody(text: model.isAIChatSyncEnabled ? UserText.syncEnabledFooter : UserText.syncEnabledFooterWithoutAIChat)
 
+        if let accountID = model.deviceActivityAccountID, !pendingActivity.isEmpty {
+            newDeviceCard(pendingActivity) {
+                openDeviceActivity(pendingActivityIDs)
+            } onDismiss: {
+                model.dismissPendingDeviceActivity(withIDs: pendingActivityIDs, for: accountID)
+            }
+        }
+
         // My Devices
         PreferencePaneSection(UserText.myDevices) {
             SyncedDevicesView<ViewModel>()
@@ -76,7 +87,9 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
             SyncUIViews.LeadingSecondaryBody(text: UserText.myDevicesFooter)
 
             if model.deviceActivityAccountID != nil {
-                Button(UserText.deviceActivityButtonTitle, action: openDeviceActivity)
+                Button(UserText.deviceActivityButtonTitle) {
+                    openDeviceActivity(pendingActivityIDs)
+                }
                 .accessibilityIdentifier("SyncSettings.deviceActivity")
             }
         }
@@ -108,6 +121,44 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                     .foregroundColor(Color(designSystemColor: .destructivePrimary))
             }
         }
+    }
+
+    private func newDeviceCard(
+        _ events: [PendingDeviceActivity],
+        onReview: @escaping () -> Void,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        let cardText = NewSyncedDeviceCardText(events: events)
+
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(cardText.title).fontWeight(.semibold)
+                    Text(cardText.message)
+                        .foregroundStyle(.secondary)
+                        .fixMultilineScrollableText()
+                }
+                Button(UserText.deviceActivityReviewButton, action: onReview)
+                    .accessibilityIdentifier("SyncSettings.reviewDeviceActivity")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+
+            CloseButton(icon: DesignSystemImages.Glyphs.Size12.close, size: 32, action: onDismiss)
+                .overlay {
+                    Circle()
+                        .strokeBorder(Color(designSystemColor: .surfaceDecorationPrimary))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Circle())
+                .accessibilityLabel(Text(UserText.dismissNewSyncedDevices))
+                .accessibilityIdentifier("SyncSettings.dismissNewSyncedDevices")
+        }
+        .padding(.top, 12)
+        .padding(.trailing, 12)
+        .padding(.bottom, 20)
+        .padding(.leading, 20)
+        .syncRoundedBorder(cornerRadius: 16)
     }
 
     private func bookmarkOption(title: String, caption: String, isOn: Binding<Bool>) -> some View {
@@ -313,7 +364,7 @@ struct SyncEnabledView_Previews: PreviewProvider {
             ScrollView {
                 PreferencePane {
                     StatusIndicatorView(status: .on, isLarge: true)
-                    SyncEnabledView<PreviewManagementViewModel>(openDeviceActivity: {})
+                    SyncEnabledView<PreviewManagementViewModel>(openDeviceActivity: { _ in })
                         .environmentObject(model)
                 }
                 .padding()

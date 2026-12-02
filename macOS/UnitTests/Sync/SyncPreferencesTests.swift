@@ -252,6 +252,86 @@ final class SyncPreferencesTests: XCTestCase {
         }
     }
 
+    func testNewDeviceCardRequiresBothFlagsAndPreservesDeviceNames() {
+        let event = SyncLoginEvent(id: "login", occurredAt: Date(), deviceName: "iPad")
+        ddgSyncing.pendingLoginActivity = [event]
+
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
+        XCTAssertTrue(syncPreferences.pendingDeviceActivity.isEmpty)
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = false
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        XCTAssertTrue(syncPreferences.pendingDeviceActivity.isEmpty)
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
+        XCTAssertEqual(syncPreferences.pendingDeviceActivity, [PendingDeviceActivity(id: "login", deviceName: "iPad")])
+    }
+
+    func testOpeningDeviceActivityDismissesOnlyDisplayedEvents() throws {
+        enableDeviceActivity(for: "user")
+        ddgSyncing.pendingLoginActivity = [
+            .init(id: "shown", occurredAt: Date(), deviceName: "iPad"),
+            .init(id: "later", occurredAt: Date(), deviceName: "iPhone")
+        ]
+
+        XCTAssertNotNil(syncPreferences.makeDeviceActivityViewModel(dismissing: ["shown"]))
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [Set(["shown"])])
+        XCTAssertEqual(syncPreferences.pendingDeviceActivity, [PendingDeviceActivity(id: "later", deviceName: "iPhone")])
+        XCTAssertNil(try ddgSyncing.auditLogReviewState(for: "user"))
+    }
+
+    func testDismissalSkipsEmptyIDs() {
+        enableDeviceActivity(for: "user")
+        syncPreferences.dismissPendingDeviceActivity(withIDs: [], for: "user")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testDismissalSkipsPreviousAccount() {
+        enableDeviceActivity(for: "user")
+        syncPreferences.dismissPendingDeviceActivity(withIDs: ["event"], for: "previous-account")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testDismissalSkipsDisabledNotificationFlag() {
+        enableDeviceActivity(for: "user")
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = false
+        syncPreferences.dismissPendingDeviceActivity(withIDs: ["event"], for: "user")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testReviewStateDistinguishesUninitializedEmptyAndUnreadable() throws {
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .uninitialized)
+        try ddgSyncing.setAuditLogReviewState(.init(reviewedThrough: nil, isInitialized: false), for: "user")
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .uninitialized)
+        try ddgSyncing.setAuditLogReviewState(.init(reviewedThrough: nil, isInitialized: true), for: "user")
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .reviewed(through: nil))
+
+        ddgSyncing.auditLogReviewStateError = CocoaError(.fileReadNoPermission)
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .unavailable)
+    }
+
+    func testReviewSaveRejectsAccountChangesAndDisabledAuditLog() throws {
+        enableDeviceActivity(for: "user")
+        let date = Date()
+        XCTAssertThrowsError(try syncPreferences.saveDeviceActivityReview(through: date, for: "previous-account")) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        try syncPreferences.saveDeviceActivityReview(through: date, for: "user")
+        XCTAssertEqual(try ddgSyncing.auditLogReviewState(for: "user")?.reviewedThrough, date)
+
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
+        XCTAssertThrowsError(try syncPreferences.saveDeviceActivityReview(through: date.addingTimeInterval(1), for: "user")) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        XCTAssertEqual(try ddgSyncing.auditLogReviewState(for: "user")?.reviewedThrough, date)
+    }
+
+    private func enableDeviceActivity(for userID: String) {
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
+        ddgSyncing.account = SyncAccount(deviceId: "mac", deviceName: "Mac", deviceType: "desktop", userId: userID,
+                                         primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        syncPreferences.settingsScreenDidAppear()
+    }
+
     // MARK: - SYNC ERRORS
     func test_WhenSyncPausedIsTrue_andChangePublished_isSyncPausedIsUpdated() async {
         let expectation2 = XCTestExpectation(description: "isSyncPaused received the update")

@@ -36,7 +36,7 @@ enum Const {
 
 public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewModel {
     @ObservedObject public var model: ViewModel
-    @State private var activityVisit: DeviceActivityViewModel?
+    @State private var deviceActivityViewModel: DeviceActivityViewModel?
 
     private var syncStatus: StatusIndicator {
         model.isSyncEnabled ? .on : .off
@@ -53,10 +53,10 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
 
             syncContent
         }
-        .sheet(item: $activityVisit) { visit in
-            DeviceActivityView(model: visit, isSingleDevice: model.isOnlyCurrentDevice)
+        .sheet(item: $deviceActivityViewModel) { viewModel in
+            DeviceActivityView(model: viewModel, isSingleDevice: model.isOnlyCurrentDevice)
         }
-        .onChange(of: model.deviceActivityAccountID) { _ in activityVisit = nil }
+        .onChange(of: model.deviceActivityAccountID) { _ in deviceActivityViewModel = nil }
         .onAppear {
             model.settingsScreenDidAppear()
         }
@@ -67,13 +67,8 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
         StatusIndicatorView(status: syncStatus, isLarge: true)
 
         if model.isSyncEnabled {
-            SyncEnabledView<ViewModel> {
-                guard let accountID = model.deviceActivityAccountID else { return }
-                activityVisit = DeviceActivityViewModel(
-                    makePageFetcher: model.makeDeviceActivityPageFetcher,
-                    reviewState: try? model.deviceActivityReviewState(for: accountID),
-                    saveReview: { try model.saveDeviceActivityReview(through: $0, for: accountID) }
-                )
+            SyncEnabledView<ViewModel> { displayedEventIDs in
+                deviceActivityViewModel = model.makeDeviceActivityViewModel(dismissing: displayedEventIDs)
             }
             .environmentObject(model)
         } else {

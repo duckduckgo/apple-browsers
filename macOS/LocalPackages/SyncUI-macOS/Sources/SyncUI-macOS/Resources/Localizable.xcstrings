@@ -9419,6 +9419,78 @@
         }
       }
     },
+    "sync.new-synced-device.title" : {
+      "comment" : "Title of the new device card for one device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New synced device"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.title" : {
+      "comment" : "Title of the new device card for multiple devices",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New synced devices"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.more" : {
+      "comment" : "Last item in the device names list; placeholder is the number of additional devices",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%d more"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.message" : {
+      "comment" : "Description of the new device card. Placeholder is the device name or a localized list of names.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This computer has synced with %@."
+          }
+        }
+      }
+    },
+    "sync.device.activity.review-activity" : {
+      "comment" : "Button that opens Device Activity from the new device card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Review Activity"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.dismiss" : {
+      "comment" : "Accessibility label for the button that dismisses the new device card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
     "sync.device.activity.not.yet.reviewed" : {
       "comment" : "Accessibility value for an unreviewed device activity row",
       "extractionState" : "extracted_with_value",

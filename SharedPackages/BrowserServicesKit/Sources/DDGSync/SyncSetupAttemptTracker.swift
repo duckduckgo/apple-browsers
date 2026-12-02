@@ -38,6 +38,14 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
+    public struct AttemptID: Equatable {
+        fileprivate let attempt: SyncSetupWideEventData
+
+        public static func == (lhs: AttemptID, rhs: AttemptID) -> Bool {
+            lhs.attempt === rhs.attempt
+        }
+    }
+
     private let wideEvent: WideEventManaging
     private let isEnabled: () -> Bool
     private let now: () -> Date
@@ -75,6 +83,10 @@ public final class SyncSetupAttemptTracker {
         self.attempt = attempt
         supportedFlowVersion = flowVersion
         wideEvent.startFlow(attempt)
+    }
+
+    public var currentAttemptID: AttemptID? {
+        attempt.map(AttemptID.init(attempt:))
     }
 
     public func recordStep(_ step: Step) {
@@ -188,6 +200,15 @@ public final class SyncSetupAttemptTracker {
     public func succeed(_ successStep: SuccessStep) {
         recordStep(successStep.step)
         end(Outcome(status: .success))
+    }
+
+    public func end(with error: SyncConnectionError, underlyingError: Error?, ifCurrentAttemptIs attemptID: AttemptID?) {
+        end(error.syncSetupWideEventOutcome, underlyingError: underlyingError, ifCurrentAttemptIs: attemptID)
+    }
+
+    public func end(_ outcome: Outcome, underlyingError: Error? = nil, ifCurrentAttemptIs attemptID: AttemptID?) {
+        guard let attemptID, attemptID == currentAttemptID else { return }
+        end(outcome, underlyingError: underlyingError)
     }
 
     public func end(_ outcome: Outcome, underlyingError: Error? = nil) {

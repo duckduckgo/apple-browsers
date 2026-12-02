@@ -70,6 +70,35 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Ending a replaced attempt by its ID leaves the new attempt open", .timeLimit(.minutes(1)))
+    func endingReplacedAttemptByIDLeavesNewAttemptOpen() {
+        start(entryPoint: "settings_page")
+        let replacedAttemptID = tracker.currentAttemptID
+        start(entryPoint: "deep_link")
+
+        tracker.end(SyncSetupWideEventData.Outcome(status: .success), ifCurrentAttemptIs: replacedAttemptID)
+        tracker.end(with: .unexpectedFailure, underlyingError: nil, ifCurrentAttemptIs: replacedAttemptID)
+
+        #expect(sent.count == 1)
+        #expect(sent.first?.status == .unknown(reason: "duplicated"))
+        #expect(tracker.currentAttemptID != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Ending the current attempt by its ID ends it", .timeLimit(.minutes(1)))
+    func endingCurrentAttemptByID() {
+        start()
+        let attemptID = tracker.currentAttemptID
+
+        tracker.end(with: .unexpectedFailure, underlyingError: nil, ifCurrentAttemptIs: attemptID)
+
+        #expect(sent.count == 1)
+        #expect(sent.first?.status == .failure)
+        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "unexpected_failure")
+        #expect(tracker.currentAttemptID == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("With the flag off, nothing is sent", .timeLimit(.minutes(1)))
     func flagOffSendsNothing() {
         isEnabled = false

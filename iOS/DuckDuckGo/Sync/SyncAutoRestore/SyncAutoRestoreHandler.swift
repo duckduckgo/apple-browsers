@@ -92,12 +92,13 @@ final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
                                           uiVersion: .v2)
         }
         syncSetupAttemptTracker.recordStep(.preparingSync)
+        let attemptID = syncSetupAttemptTracker.currentAttemptID
         do {
             try await syncService.enableSyncFromPreservedAccount()
-            syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success))
+            syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success), ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreSuccess, options: .parameters([PixelParameters.source: source.rawValue]))
         } catch {
-            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error)
+            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error, ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreFailure.withError(error), options: .parameters([PixelParameters.source: source.rawValue]))
             throw error
         }

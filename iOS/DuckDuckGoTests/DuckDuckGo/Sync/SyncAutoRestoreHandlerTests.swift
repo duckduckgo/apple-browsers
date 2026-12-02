@@ -195,6 +195,39 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,restore_offer,preparing_sync")
     }
 
+    func testSettingsRestoreThatFinishesAfterANewAttemptStartedLeavesTheNewAttemptOpen() async throws {
+        tracker.start(entryPoint: "settings_page", setupMode: .singleDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        tracker.recordStep(.restoreOffer)
+        mockSyncService.onEnableSyncFromPreservedAccount = { [unowned self] in
+            tracker.start(entryPoint: "settings_page", setupMode: .multiDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        }
+
+        try await sut.restoreFromPreservedAccount(source: .settings)
+
+        XCTAssertEqual(wideEvent.started.count, 2)
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .unknown(reason: "duplicated"))
+        XCTAssertNotNil(tracker.currentAttemptID)
+    }
+
+    func testSettingsRestoreThatFailsAfterANewAttemptStartedLeavesTheNewAttemptOpen() async throws {
+        tracker.start(entryPoint: "settings_page", setupMode: .singleDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        tracker.recordStep(.restoreOffer)
+        mockSyncService.enableSyncFromPreservedAccountError = HandlerTestError.expected
+        mockSyncService.onEnableSyncFromPreservedAccount = { [unowned self] in
+            tracker.start(entryPoint: "settings_page", setupMode: .multiDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        }
+
+        do {
+            try await sut.restoreFromPreservedAccount(source: .settings)
+            XCTFail("Expected the restore to throw")
+        } catch {}
+
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .unknown(reason: "duplicated"))
+        XCTAssertNotNil(tracker.currentAttemptID)
+    }
+
     func testSettingsRestoreDoesNotStartAnAttemptOfItsOwn() async throws {
         try await sut.restoreFromPreservedAccount(source: .settings)
 
@@ -271,10 +304,12 @@ private final class MockSyncAutoRestoreSyncService: SyncAutoRestoreSyncing {
     var account: SyncAccount?
     var authState: SyncAuthState = .inactive
     var enableSyncFromPreservedAccountError: Error?
+    var onEnableSyncFromPreservedAccount: (@MainActor () -> Void)?
     private(set) var enableSyncFromPreservedAccountCallCount = 0
 
     func enableSyncFromPreservedAccount() async throws {
         enableSyncFromPreservedAccountCallCount += 1
+        await onEnableSyncFromPreservedAccount?()
 
         if let enableSyncFromPreservedAccountError {
             throw enableSyncFromPreservedAccountError

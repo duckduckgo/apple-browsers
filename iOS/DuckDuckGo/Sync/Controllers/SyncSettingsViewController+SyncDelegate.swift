@@ -187,7 +187,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         Task { @MainActor in
             defer { optionsViewModel.isBusy = false }
             do {
-                guard await self.performDeferredPreservedAccountCleanupIfNeeded() else {
+                guard await self.performDeferredPreservedAccountCleanupIfNeeded(offersRetryOnFailure: true) else {
                     optionsViewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
                     return
                 }
@@ -476,6 +476,11 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             syncSetupAttemptTracker.recordStep(.choiceScreen)
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptShown,
                               options: .parameters(uiVersionParameters))
+        case .anotherDevicePromptOptionAccepted(let option):
+            switch option {
+            case .syncAnotherDevice: syncSetupAttemptTracker.switchMode(to: .multiDevice)
+            case .thisDeviceOnly: syncSetupAttemptTracker.switchMode(to: .singleDevice)
+            }
         case .anotherDevicePromptOptionTapped(let option):
             var parameters = uiVersionParameters
             parameters[PixelParameters.syncPromptOption] = option.rawValue
@@ -514,10 +519,11 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     @MainActor
-    func performDeferredPreservedAccountCleanupIfNeeded() async -> Bool {
+    func performDeferredPreservedAccountCleanupIfNeeded(offersRetryOnFailure: Bool = false) async -> Bool {
         guard needsPreservedAccountCleanupBeforeServerOperation else {
             return true
         }
+        let attemptID = syncSetupAttemptTracker.currentAttemptID
 
         if let preservedDeviceId = syncService.account?.deviceId {
             do {
@@ -533,7 +539,14 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         } catch {
             pixelFiring?.fire(Pixel.Event.syncAutoRestorePreservedAccountClearFailed.withError(error), options: .parameters(autoRestorePromptSourceParameters))
             Logger.sync.error("Failed to clear preserved sync account before server operation: \(error.localizedDescription, privacy: .public)")
-            presentPreservedAccountCleanupFailureAlert()
+            if offersRetryOnFailure {
+                if attemptID != nil, syncSetupAttemptTracker.currentAttemptID == attemptID {
+                    syncSetupAttemptTracker.recordErrorScreen(for: .localStorageFailed, underlyingError: error)
+                }
+            } else {
+                syncSetupAttemptTracker.end(with: .localStorageFailed, underlyingError: error, ifCurrentAttemptIs: attemptID)
+            }
+            presentPreservedAccountCleanupFailureAlert(keepingPresentedSheet: offersRetryOnFailure)
             return false
         }
 
@@ -974,10 +987,14 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     @MainActor
-    private func presentPreservedAccountCleanupFailureAlert() {
+    private func presentPreservedAccountCleanupFailureAlert(keepingPresentedSheet: Bool) {
         let alertController = UIAlertController(title: SyncErrorMessage.unknownError.title, message: SyncErrorMessage.unknownError.description, preferredStyle: .alert)
         alertController.addAction(UIAlertAction(title: UserText.syncPausedAlertOkButton, style: .default))
 
+        guard !keepingPresentedSheet else {
+            topmostPresentedViewController().present(alertController, animated: true)
+            return
+        }
         dismissPresentedViewController { [weak self] in
             self?.present(alertController, animated: true)
         }
@@ -1152,6 +1169,7 @@ extension SyncSettingsViewController {
     }
 
     fileprivate func endSyncSetupAttemptAsSetupSheetClosed() {
+        syncSetupAttemptTracker.closeErrorScreen()
         syncSetupAttemptTracker.end(syncSetupDeviceAuthFailure?.outcome ?? .userClosed,
                                     underlyingError: syncSetupDeviceAuthFailure?.error)
     }

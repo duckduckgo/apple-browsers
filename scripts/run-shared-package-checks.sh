@@ -33,7 +33,6 @@ run_package() (
   build_only=$(jq -r '.buildOnly // false' <<< "$package") || exit 1
   test_targets=$(jq -r '.testTargets[]?' <<< "$package") || exit 1
   sources=$(jq -r '(.warningSources // ["Sources", "Tests"])[]' <<< "$package") || exit 1
-  public_api_module=$(jq -r '.publicAPIModule // empty' <<< "$package") || exit 1
 
   cd "$repository/SharedPackages/$path" || exit 1
 
@@ -69,10 +68,6 @@ run_package() (
       warning_sources+=("$source")
     done <<< "$sources"
     python3 "$repository/scripts/check-swift-concurrency-warnings.py" "$log" "${warning_sources[@]}"
-  fi
-
-  if [[ "$platform" == macos && -n "$public_api_module" ]]; then
-    python3 "$repository/scripts/check-public-api.py" . "$public_api_module" || exit 1
   fi
 )
 

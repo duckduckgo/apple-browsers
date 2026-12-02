@@ -680,9 +680,8 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         guard let item = coordinator.items.first,
               let tab = item.dragItem.localObject as? Tab,
               let sourceRow = tabsModel.indexOf(tab: tab),
-              let destinationRow = Self.reorderDestinationRow(proposedRow: coordinator.destinationIndexPath?.row,
-                                                              isAboveFirstTab: isAboveFirstTab(coordinator.session.location(in: collectionView)),
-                                                              tabCount: tabsModel.count)
+              let destinationRow = reorderDestinationRow(proposedRow: coordinator.destinationIndexPath?.row,
+                                                         location: coordinator.session.location(in: collectionView))
         else {
             unchangedReorderOutcome = .failed
             return
@@ -735,18 +734,31 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         coordinator.drop(item.dragItem, toItemAt: destination)
     }
 
-    /// Row a dropped tab moves to. A drop on empty space has no proposed row, which used to discard
-    /// the drop and snap the tab back. It goes to the start above the first tab (e.g. over the
-    /// tracker count header) and to the end anywhere else (e.g. next to the last tab).
-    static func reorderDestinationRow(proposedRow: Int?, isAboveFirstTab: Bool, tabCount: Int) -> Int? {
+    /// Row a dropped tab moves to. Past the last tab (e.g. the empty slot next to it) it goes to the end:
+    /// UIKit then proposes the row before the last tab, or none, and either used to snap the tab back.
+    /// Above the first tab (e.g. over the tracker count header) with no proposed row it goes to the start.
+    private func reorderDestinationRow(proposedRow: Int?, location: CGPoint) -> Int? {
+        let tabCount = tabsModel.count
         guard tabCount > 0 else { return nil }
-        let fallbackRow = isAboveFirstTab ? 0 : tabCount - 1
-        return min(max(proposedRow ?? fallbackRow, 0), tabCount - 1)
+        let lastRow = tabCount - 1
+        if let lastTabFrame = frameOfTab(at: lastRow) {
+            let isRightToLeft = collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let isPastInRow = isRightToLeft ? location.x < lastTabFrame.minX : location.x > lastTabFrame.maxX
+            if location.y > lastTabFrame.maxY || (location.y >= lastTabFrame.minY && isPastInRow) {
+                return lastRow
+            }
+        }
+        if let proposedRow {
+            return min(max(proposedRow, 0), lastRow)
+        }
+        if let firstTabFrame = frameOfTab(at: 0), location.y < firstTabFrame.minY {
+            return 0
+        }
+        return lastRow
     }
 
-    private func isAboveFirstTab(_ location: CGPoint) -> Bool {
-        guard let firstTabFrame = collectionView.layoutAttributesForItem(at: IndexPath(row: 0, section: 0))?.frame else { return false }
-        return location.y < firstTabFrame.minY
+    private func frameOfTab(at row: Int) -> CGRect? {
+        collectionView.layoutAttributesForItem(at: IndexPath(row: row, section: 0))?.frame
     }
 }
 

@@ -65,6 +65,26 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
+    func testWhenTabIsDroppedOnEmptySpaceAfterLastTabWithProposedRowThenItMovesToTheEnd() throws {
+        // On device UIKit proposes the row before the last tab while the finger is over the empty slot after it.
+        let dragged = try XCTUnwrap(model.get(tabAt: 2))
+        let lastTabFrame = try frameOfTab(at: 4)
+
+        drag(from: 2, droppingAt: 3, location: CGPoint(x: page.collectionView.bounds.maxX - 1, y: lastTabFrame.midY))
+
+        XCTAssertIdentical(model.get(tabAt: 4), dragged)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+    }
+
+    func testWhenTabIsDroppedBelowLastTabThenItMovesToTheEnd() throws {
+        let dragged = try XCTUnwrap(model.get(tabAt: 1))
+        let lastTabFrame = try frameOfTab(at: 4)
+
+        drag(from: 1, droppingAt: 4, location: CGPoint(x: lastTabFrame.midX, y: lastTabFrame.maxY + 1))
+
+        XCTAssertIdentical(model.get(tabAt: 4), dragged)
+    }
+
     func testWhenTabIsDroppedOnEmptySpaceAboveFirstTabThenItMovesToTheStart() throws {
         let dragged = try XCTUnwrap(model.get(tabAt: 3))
         let firstTabFrame = try frameOfTab(at: 0)

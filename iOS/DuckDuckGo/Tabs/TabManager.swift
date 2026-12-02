@@ -194,6 +194,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         featureFlagger: featureFlagger,
         historyManager: historyManager,
         bookmarksDatabase: bookmarksDatabase,
+        bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore
     )
 

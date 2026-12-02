@@ -16,7 +16,6 @@
 //  limitations under the License.
 //
 
-import ConcurrencyExtensions
 import Foundation
 import XCTest
 @testable import VPN
@@ -68,18 +67,36 @@ final class SnoozeControllerTests: XCTestCase {
         XCTAssertTrue(fixture.controller.snoozeJustEnded)
     }
 
-    func testTimerExpiryDoesNotCancelTunnelRestart() async {
-        let fixture = Fixture(useRealTimer: true)
+    func testDefaultTimerExpiryDoesNotCancelTunnelRestart() async {
+        let suiteName = "SnoozeControllerTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = NetworkProtectionSnoozeTimingStore(userDefaults: defaults)
         let restarted = XCTestExpectation(description: "Tunnel restarted")
-        fixture.state.restarted = restarted
+        var restartCount = 0
+        var restartWasCancelled = false
+        let controller = SnoozeController(
+            timingStore: store,
+            notificationsPresenter: Notifications(),
+            prepareForSnooze: {},
+            snoozeAdapter: { completion in completion(nil) },
+            didStartSnooze: {},
+            didFailSnooze: {},
+            isSnoozing: { true },
+            restartTunnel: {
+                restartCount += 1
+                restartWasCancelled = Task.isCancelled
+                restarted.fulfill()
+            }
+        )
 
-        await fixture.controller.startSnooze(duration: -1)
+        await controller.startSnooze(duration: -1)
         await fulfillment(of: [restarted], timeout: 2)
 
-        XCTAssertEqual(fixture.state.restartCount, 1)
-        XCTAssertFalse(fixture.state.restartWasCancelled)
-        XCTAssertNil(fixture.store.activeTiming)
-        XCTAssertEqual(fixture.state.timer?.isCancelled, true)
+        XCTAssertEqual(restartCount, 1)
+        XCTAssertFalse(restartWasCancelled)
+        XCTAssertNil(store.activeTiming)
+        XCTAssertTrue(controller.snoozeJustEnded)
     }
 
     func testManualCancelRestartsTunnelAndCancelsTimer() async {
@@ -167,6 +184,7 @@ final class SnoozeControllerTests: XCTestCase {
 
         await fixture.controller.startSnooze(duration: 120)
         await fixture.controller.cancelSnooze()
+        fixture.store.activeTiming = .init(startDate: Date().addingTimeInterval(-120), duration: 60)
         await tick()
 
         XCTAssertTrue(fixture.controller.snoozeJustEnded)
@@ -209,6 +227,10 @@ final class SnoozeControllerTests: XCTestCase {
 
         XCTAssertNil(fixture.store.activeTiming)
         XCTAssertEqual(fixture.state.timer?.isCancelled, true)
+
+        await fixture.controller.cancelSnooze()
+        XCTAssertEqual(fixture.state.restartCount, 1)
+
         await fixture.controller.startSnooze(duration: 120)
         XCTAssertEqual(fixture.notifications.durations, [60, 120])
     }
@@ -234,7 +256,7 @@ private extension SnoozeControllerTests {
         let state = State()
         var controller: SnoozeController!
 
-        init(useRealTimer: Bool = false) {
+        init() {
             defaults = UserDefaults(suiteName: suiteName)!
             store = NetworkProtectionSnoozeTimingStore(userDefaults: defaults)
             let state = state
@@ -262,18 +284,12 @@ private extension SnoozeControllerTests {
                     await state.restartGate?.wait()
                     if state.restartFails { throw TestError.failed }
                     state.isSnoozing = false
-                    state.restarted?.fulfill()
                 },
                 scheduleTimer: { tick in
                     state.tick = tick
-                    let timer: Task<Never, Error>
-                    if useRealTimer {
-                        timer = Task.periodic(interval: 1) { await tick() }
-                    } else {
-                        timer = Task<Never, Error> {
-                            try await Task.sleep(nanoseconds: UInt64.max)
-                            throw CancellationError()
-                        }
+                    let timer = Task<Never, Error> {
+                        try await Task.sleep(nanoseconds: UInt64.max)
+                        throw CancellationError()
                     }
                     state.timer = timer
                     return timer
@@ -294,7 +310,6 @@ private extension SnoozeControllerTests {
         var restartFails = false
         var restartCount = 0
         var restartWasCancelled = false
-        var restarted: XCTestExpectation?
         var tick: (@MainActor @Sendable () async -> Void)?
         var timer: Task<Never, Error>?
         var prepareGate: Gate?

@@ -80,5 +80,8 @@ struct SettingsTranslationsView: View {
         .onAppear {
             viewModel.reload()
         }
+        .onDisappear {
+            viewModel.isEditing = false
+        }
     }
 }

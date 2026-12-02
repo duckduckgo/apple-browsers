@@ -45,7 +45,14 @@ typealias PackDeletedToastPresenter = @MainActor (_ undo: @escaping () -> Void, 
 @MainActor
 final class TranslationSettingsViewModel: ObservableObject {
 
-    @Published private(set) var packs: [TranslationPack] = []
+    @Published private(set) var packs: [TranslationPack] = [] {
+        // With nothing left to edit, the Done button disappears, so Edit mode has to end here.
+        didSet {
+            if packs.isEmpty {
+                isEditing = false
+            }
+        }
+    }
     @Published var isEditing = false
     @Published var askToTranslatePages: Bool {
         didSet { appSettings.askToTranslatePages = askToTranslatePages }
@@ -89,9 +96,6 @@ final class TranslationSettingsViewModel: ObservableObject {
         let undo = UndoState()
         pendingDeletes.insert(pairID)
         packs.removeAll { $0.id == pairID }
-        if packs.isEmpty {
-            isEditing = false
-        }
 
         presentToast({ [weak self] in
             undo.isUndone = true

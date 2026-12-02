@@ -5404,6 +5404,9 @@ Take back control of your personal information with the browser designed for dat
 /* Shown in the Language Packs section when none are downloaded */
 "settings.translations.no.language.packs" = "No language packs downloaded yet";
 
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Language pack couldn’t be deleted";
+
 /* Toast after deleting a language pack, with Undo */
 "settings.translations.pack.deleted" = "Language pack deleted";
 

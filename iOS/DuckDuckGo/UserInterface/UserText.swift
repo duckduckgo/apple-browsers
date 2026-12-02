@@ -1792,6 +1792,7 @@ public struct UserText {
     public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
     public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
     public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")
+    public static let settingsTranslationsPackDeleteFailed = NSLocalizedString("settings.translations.pack.delete-failed", value: "Language pack couldn’t be deleted", comment: "Toast when deleting a language pack failed, so it's still installed")
     public static let settingsTranslationsPackDeleted = NSLocalizedString("settings.translations.pack.deleted", value: "Language pack deleted", comment: "Toast after deleting a language pack, with Undo")
     public static let settingsTranslationsNoLanguagePacks = NSLocalizedString("settings.translations.no.language.packs", value: "No language packs downloaded yet", comment: "Shown in the Language Packs section when none are downloaded")
 

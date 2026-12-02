@@ -29,7 +29,6 @@ struct SlideToDeleteDebugView: View {
     @State private var completed = false
     @State private var hapticRequests = 0
     @State private var touchRequests = 0
-    @State private var labelReveals = 0
     @StateObject private var feedback = SlideToDeleteFeedback()
 
     private var title: String {
@@ -95,8 +94,7 @@ struct SlideToDeleteDebugView: View {
                                      variant: variant,
                                      style: style,
                                      onHapticRequest: { hapticRequests += 1 },
-                                     onTouchHapticRequest: { touchRequests += 1 },
-                                     onCompletionLabelReveal: { labelReveals += 1 }) {
+                                     onTouchHapticRequest: { touchRequests += 1 }) {
                     completed = true
                 }
                 .id(previewID)
@@ -106,7 +104,7 @@ struct SlideToDeleteDebugView: View {
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .accessibilityIdentifier("SlideToDelete.Debug.Status")
-                Text(verbatim: "Haptic requests: \(hapticRequests) · Label reveals: \(labelReveals)")
+                Text(verbatim: "Haptic requests: \(hapticRequests)")
                     .font(.footnote)
                     .accessibilityIdentifier("SlideToDelete.Debug.Diagnostics")
                 Text(verbatim: "Touch requests: \(touchRequests)")
@@ -128,7 +126,7 @@ struct SlideToDeleteDebugView: View {
             } header: {
                 Text(verbatim: "Safe preview")
             } footer: {
-                Text(verbatim: "No data is deleted here. Hold at the end to reveal Shimmer’s label; release to complete immediately. Feel a light tap on touch and a firmer tick near the end. Diagnostics show requests, not vibrations felt. Test on an iPhone with System Haptics and Accessibility > Touch > Vibration enabled.")
+                Text(verbatim: "No data is deleted here. The gradient appears as you slide; release at the end to complete. Feel a light tap on touch and a firmer tick near the end. Diagnostics show requests, not vibrations felt. Test on an iPhone with System Haptics and Accessibility > Touch > Vibration enabled.")
             }
         }
         .navigationTitle(Text(verbatim: "Slide to Delete"))
@@ -141,7 +139,6 @@ struct SlideToDeleteDebugView: View {
         completed = false
         hapticRequests = 0
         touchRequests = 0
-        labelReveals = 0
         previewID = UUID()
     }
 }

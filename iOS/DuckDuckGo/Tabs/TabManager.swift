@@ -35,6 +35,7 @@ import PrivacyConfig
 import SitePermissions
 import WebExtensions
 import PixelKit
+import WebPageTranslation
 
 protocol TabManaging {
     @MainActor var browserToolsService: AIChatBrowserToolsService { get }
@@ -153,6 +154,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private let featureFlagger: FeatureFlagger
     private let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let pageTranslationOfferProvider: PageTranslationOfferProvider?
+    private let pageTranslator: PageTranslating?
     private let tabTerminationErrorPageDetector: any TabTerminationErrorPageDetecting
     private let tabEvictionSettings: TabEvictionSettings
     private let applicationState: @MainActor () -> UIApplication.State
@@ -187,7 +190,12 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     let isSitePermissionsEnabled: Bool
     let sitePermissionsPixelHandler = SitePermissionsPixelHandler()
 
-    @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(featureFlagger: featureFlagger)
+    @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(
+        featureFlagger: featureFlagger,
+        historyManager: historyManager,
+        bookmarksDatabase: bookmarksDatabase,
+        sitePermissionsStore: sitePermissionsStore
+    )
 
     @MainActor
     lazy var sitePermissionsStore = SitePermissionsStore(storage: UserDefaults.app.keyedStoring())
@@ -277,6 +285,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
          tabTerminationErrorPageDetector: (any TabTerminationErrorPageDetecting)? = nil,
          applicationState: (@MainActor () -> UIApplication.State)? = nil,
          isPad: Bool? = nil,
+         pageTranslationOfferProvider: PageTranslationOfferProvider? = nil,
+         pageTranslator: PageTranslating? = nil,
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
          }
@@ -302,6 +312,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             ?? featureFlagger.isFloatingUIFeatureEnabled()
         self.isSitePermissionsEnabled = sitePermissionsEnabled
         self.clearAppSwitcherSnapshots = clearAppSwitcherSnapshots
+        self.pageTranslationOfferProvider = pageTranslationOfferProvider
+        self.pageTranslator = pageTranslator
         self.tabEvictionSettings = TabEvictionSettings(privacyConfigurationManager: privacyConfigurationManager)
         self.tabTerminationErrorPageDetector = tabTerminationErrorPageDetector ?? TabTerminationErrorPageDetector(
             privacyConfigurationManager: privacyConfigurationManager)
@@ -369,7 +381,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     @MainActor
     func makeBrowserToolScope(for owner: Tab) -> BrowserToolScope? {
         let mode = owner.mode
-        guard tabsModel(for: mode).tabs.contains(where: { $0 === owner }) else { return nil }
+        let ownerModel = tabsModel(for: mode)
+        guard ownerModel.indexOf(tab: owner) != nil else { return nil }
         return BrowserToolScope(owner: owner, source: makeTabAttachmentSource(for: owner), selectedTabID: { [weak self] in
             self?.tabsModel(for: mode).currentTab?.uid
         }, selectTab: { [weak self] target in
@@ -378,7 +391,42 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                   let mainController = self.delegate as? MainViewController else { return false }
             mainController.selectTab(target)
             return self.currentTabsModel.currentTab === target
+        }, openTab: { [weak self, weak owner] url in
+            guard let self, let owner, owner.mode == .normal, self.currentBrowsingMode == .normal else { return nil }
+            let ownerModel = self.tabsModel(for: owner.mode)
+            guard ownerModel.indexOf(tab: owner) != nil else { return nil }
+
+            let controller = self.add(url: url, inBackground: true, inheritedAttribution: nil, in: ownerModel)
+            let tab = controller.tabModel
+            guard ownerModel.indexOf(tab: tab) != nil else { return nil }
+            (self.delegate as? MainViewController)?.refreshTabsAfterBrowserToolOpen()
+            return tab.uid
+        }, resolveTabsToClose: { [weak self, weak owner] requestedIDs in
+            guard let self, let owner, owner.mode == .normal,
+                  self.currentBrowsingMode == .normal, self.normalTabsModel === ownerModel,
+                  ownerModel.indexOf(tab: owner) != nil else {
+                return .failure(.unavailable)
+            }
+
+            let tabs = requestedIDs.compactMap { id in
+                ownerModel.tabs.first { $0.uid == id && Self.isEligibleForBrowserToolClose($0) }
+            }
+            guard tabs.count == requestedIDs.count else { return .failure(.notFound) }
+
+            guard let mainController = self.delegate as? MainViewController else { return .failure(.unavailable) }
+            return .success(CloseTabsBrowserTool.PreparedBatch(ids: tabs.map(\.uid)) {
+                mainController.closeTabsForBrowserTool(tabs, in: ownerModel) { tab in
+                    self.currentBrowsingMode == .normal && self.normalTabsModel === ownerModel &&
+                        owner.mode == .normal && ownerModel.indexOf(tab: owner) != nil &&
+                        ownerModel.indexOf(tab: tab) != nil && Self.isEligibleForBrowserToolClose(tab)
+                }
+            })
         })
+    }
+
+    private static func isEligibleForBrowserToolClose(_ tab: Tab) -> Bool {
+        guard tab.mode == .normal, let url = tab.link?.url, let scheme = url.scheme?.lowercased() else { return false }
+        return (scheme == "http" || scheme == "https") && !url.isDuckAIURL
     }
 
     @MainActor
@@ -504,6 +552,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.pageTranslationOfferProvider = pageTranslationOfferProvider
+        controller.pageTranslator = pageTranslator
         controller.browserToolScopeFactory = { [weak self, weak tab] in
             guard let self, let tab else { return nil }
             return self.makeBrowserToolScope(for: tab)
@@ -662,6 +712,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.pageTranslationOfferProvider = pageTranslationOfferProvider
+        controller.pageTranslator = pageTranslator
         let owner = controller.tabModel
         controller.browserToolScopeFactory = { [weak self, weak owner] in
             guard let self, let owner else { return nil }

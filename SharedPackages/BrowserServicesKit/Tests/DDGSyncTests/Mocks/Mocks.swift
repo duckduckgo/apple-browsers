@@ -84,9 +84,11 @@ class AccountManagingMock: AccountManaging {
     var loginError: Error?
     var loginSpy: (SyncCode.RecoveryKey, String, String) -> Void = { _, _, _ in }
     var loginCalled: Bool = false
+    var loginHandler: (() async throws -> Void)?
     func login(_ recoveryKey: SyncCode.RecoveryKey, deviceName: String, deviceType: String) async throws -> LoginResult {
         loginCalled = true
         loginSpy(recoveryKey, deviceName, deviceType)
+        try await loginHandler?()
         if let error = loginError {
             throw error
         }
@@ -827,7 +829,9 @@ final class MockExchangeRecoveryKeyTransmitting: ExchangeRecoveryKeyTransmitting
 
     var sendCalled = 0
     var sendError: Error?
+    var sendHandler: (() async -> Void)?
     func send() async throws {
+        await sendHandler?()
         guard sendError == nil else { throw sendError! }
         sendCalled += 1
     }
@@ -993,17 +997,17 @@ class SyncGzipPayloadCompressorMock: SyncPayloadCompressing {
     }
 }
 
-struct CryptingMock: CryptingInternal {
+struct CryptingMock: CryptingInternal, Sendable {
 
-    var _encryptAndBase64Encode: (String) throws -> String = { "encrypted_\($0)" }
-    var _base64DecodeAndDecrypt: (String) throws -> String = { $0.dropping(prefix: "encrypted_") }
-    var _extractLoginInfo: (SyncCode.RecoveryKey) throws -> ExtractedLoginInfo = { _ in
+    var _encryptAndBase64Encode: @Sendable (String) throws -> String = { "encrypted_\($0)" }
+    var _base64DecodeAndDecrypt: @Sendable (String) throws -> String = { $0.dropping(prefix: "encrypted_") }
+    var _extractLoginInfo: @Sendable (SyncCode.RecoveryKey) throws -> ExtractedLoginInfo = { _ in
         ExtractedLoginInfo(userId: "user", primaryKey: Data(), passwordHash: Data(), stretchedPrimaryKey: Data())
     }
-    var _createAccountCreationKeys: (String, String) throws -> AccountCreationKeys = { _, _ in
+    var _createAccountCreationKeys: @Sendable (String, String) throws -> AccountCreationKeys = { _, _ in
         AccountCreationKeys(primaryKey: Data(), secretKey: Data(), protectedSecretKey: Data(), passwordHash: Data())
     }
-    var _extractSecretKey: (Data, Data) throws -> Data = { _, _ in Data() }
+    var _extractSecretKey: @Sendable (Data, Data) throws -> Data = { _, _ in Data() }
 
     func fetchSecretKey() throws -> Data {
         .init()

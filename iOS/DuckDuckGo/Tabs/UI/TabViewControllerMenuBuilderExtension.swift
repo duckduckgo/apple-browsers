@@ -74,13 +74,12 @@ extension TabViewController {
         return entries
     }
 
-    func buildShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsEntries(state: .newTab)
+    func buildShortcutsMenu(clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
+        buildShortcutsEntries(state: .newTab) + [.separator, buildClearDataEntry(clearTabsAndData: clearTabsAndData)]
     }
 
     func buildSheetBrowsingMenu(context: BrowsingMenuContext,
                                 with bookmarksInterface: MenuBookmarksInteracting,
-                                mobileCustomization: MobileCustomization,
                                 browsingMenuSheetCapability: BrowsingMenuSheetCapable,
                                 clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
         
@@ -90,13 +89,11 @@ extension TabViewController {
         return builder.buildMenu(
             context: context,
             bookmarksInterface: bookmarksInterface,
-            mobileCustomization: mobileCustomization,
             clearTabsAndData: clearTabsAndData
         )
     }
 
     func buildBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                           mobileCustomization: MobileCustomization,
                            clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         
         var entries = [BrowsingMenuEntry]()
@@ -118,10 +115,8 @@ extension TabViewController {
         }
 
         if link != nil {
-            if mobileCustomization.isEnabled && !mobileCustomization.hasFireButton {
-                entries.append(.separator)
-                entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
-            }
+            entries.append(.separator)
+            entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
         }
 
         // Do not add separator if there are no entries so far
@@ -177,6 +172,11 @@ extension TabViewController {
 
             entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon))
 
+            if let vpnEntry = makeVPNEntry(useSmallIcon: useSmallIcon, origin: .aiChatMenu) {
+                entries.append(.separator)
+                entries.append(vpnEntry)
+            }
+
             return entries
         }
 
@@ -199,6 +199,11 @@ extension TabViewController {
         if separateUtilityItems {
             entries.append(.separator)
             entries.append(buildPrintEntry(withSmallIcon: useSmallIcon))
+        }
+
+        if let vpnEntry = makeVPNEntry(useSmallIcon: useSmallIcon, origin: .aiChatMenu) {
+            entries.append(.separator)
+            entries.append(vpnEntry)
         }
 
         entries.append(.separator)
@@ -313,8 +318,8 @@ extension TabViewController {
 
         entries.append(buildDownloadsEntry())
 
-        if state == .newTab, featureFlagger.isFeatureOn(.vpnMenuItem), AppDependencyProvider.shared.subscriptionManager.hasAppStoreProductsAvailable {
-            entries.append(buildVPNEntry(showPromoBadge: false))
+        if state == .newTab, let vpnEntry = makeVPNEntry(useSmallIcon: true) {
+            entries.append(vpnEntry)
         }
 
         entries.append(buildSettingsEntry())
@@ -979,8 +984,9 @@ extension TabViewController {
     /// Only the sheet menu can render badges; the legacy popover cell falls back to the notification dot.
     private func buildVPNEntry(useSmallIcon: Bool = true,
                                showStatusStringInDetail: Bool = false,
-                               showPromoBadge: Bool) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
+                               showPromoBadge: Bool,
+                               origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1059,10 +1065,6 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         return link
     }
     
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsMenu()
-    }
-    
     func makeAITabMenu() -> [BrowsingMenuEntry] {
         buildAITabMenu(useSmallIcon: false,
                        includeSettings: unifiedToggleInputFeature.isAvailable,
@@ -1080,10 +1082,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         buildBrowsingMenu(with: bookmarksInterface,
-                         mobileCustomization: mobileCustomization,
                          clearTabsAndData: clearTabsAndData)
     }
     
@@ -1164,9 +1164,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildOpenBookmarksEntry(useSmallIcon: false)
     }
 
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? {
-        guard mobileCustomization.isEnabled && !mobileCustomization.hasFireButton else { return nil }
-        return buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry {
+        buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
     }
     
     
@@ -1176,11 +1175,18 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeVPNEntry() -> BrowsingMenuEntry? {
+        makeVPNEntry(useSmallIcon: false)
+    }
+
+    private func makeVPNEntry(useSmallIcon: Bool, origin: SubscriptionFunnelOrigin = .newTabMenu) -> BrowsingMenuEntry? {
         guard featureFlagger.isFeatureOn(.vpnMenuItem),
               AppDependencyProvider.shared.subscriptionManager.hasAppStoreProductsAvailable else {
             return nil
         }
-        return buildVPNEntry(useSmallIcon: false, showStatusStringInDetail: true, showPromoBadge: true)
+        return buildVPNEntry(useSmallIcon: useSmallIcon,
+                             showStatusStringInDetail: !useSmallIcon,
+                             showPromoBadge: !useSmallIcon,
+                             origin: origin)
     }
     
     func makeBookmarkEntries(with bookmarksInterface: MenuBookmarksInteracting) -> (bookmark: BrowsingMenuEntry, favorite: BrowsingMenuEntry)? {

@@ -100,10 +100,11 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
          preferences: AutoconsentPreferences = AppUserDefaults(),
          ignoreNonHTTPURLs: Bool = true,
          webExtensionAvailability: WebExtensionAvailabilityProviding? = nil,
-         featureFlagger: FeatureFlagger? = nil) {
+         featureFlagger: FeatureFlagger? = nil,
+         isBlankFrameOptimized: Bool = false) {
         Logger.autoconsent.debug("Initialising autoconsent userscript")
         do {
-            source = try Self.loadJS("autoconsent-bundle", from: .main, withReplacements: [:])
+            source = try Self.loadJS(Self.scriptName(isBlankFrameOptimized: isBlankFrameOptimized), from: .main, withReplacements: [:])
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()
@@ -116,6 +117,10 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
         self.webExtensionAvailability = webExtensionAvailability
         self.featureFlagger = featureFlagger
         super.init()
+    }
+
+    private static func scriptName(isBlankFrameOptimized: Bool) -> String {
+        isBlankFrameOptimized ? "autoconsent-bundle-skip-blank-frames" : "autoconsent-bundle"
     }
 
     @MainActor
@@ -380,7 +385,9 @@ extension AutoconsentUserScript {
                 "isMainWorld": false,
                 "enableHeuristicDetection": true,
                 "heuristicMode": consentHeuristicMode ?? "off",
-                "enableHeuristicHitTest": featureFlagger?.isFeatureOn(.heuristicHitTest) ?? false
+                "enableHeuristicHitTest": featureFlagger?.isFeatureOn(.heuristicHitTest) ?? false,
+                "enablePopupMutationObserver": featureFlagger?.isFeatureOn(.popupMutationObserver) ?? false,
+                "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig)
             ] as [String: Any?]
         ] as [String: Any?], nil)
     }
@@ -665,6 +672,15 @@ extension AutoconsentUserScript {
         let isEnabled = featureFlagger.isFeatureOn(.heuristicAction)
         Logger.autoconsent.debug("heuristic action enabled: \(isEnabled)")
         return isEnabled
+    }
+
+    static let defaultHeuristicPopupSearchTimeout = 100
+
+    static func heuristicPopupSearchTimeout(from settings: PrivacyConfigurationData.PrivacyFeature.FeatureSettings) -> Int {
+        guard let timeout = settings["heuristicPopupSearchTimeout"] as? Int, timeout > 0 else {
+            return defaultHeuristicPopupSearchTimeout
+        }
+        return timeout
     }
 
     @MainActor

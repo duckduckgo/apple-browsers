@@ -21,7 +21,7 @@ import AppKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
 
-/// A file (PDF etc.) card for the duck.ai omnibar carousel, sharing `AIChatTabAttachmentCardView`'s geometry so mixed rows line up.
+/// A file (PDF etc.) or pasted-text card for the duck.ai omnibar carousel, sharing `AIChatTabAttachmentCardView`'s geometry so mixed rows line up.
 final class AIChatFileAttachmentCardView: NSView {
 
     private enum Constants {
@@ -74,7 +74,7 @@ final class AIChatFileAttachmentCardView: NSView {
         return view
     }()
 
-    private let filePreviewView = AIChatFilePagePreviewView()
+    private let thumbnailView: AIChatAttachmentThumbnailTileView
 
     private let titleLabel: NSTextField = {
         let label = NSTextField(labelWithString: "")
@@ -85,6 +85,41 @@ final class AIChatFileAttachmentCardView: NSView {
         label.font = .systemFont(ofSize: 14, weight: .semibold)
         return label
     }()
+
+    private let characterCountLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.font = .systemFont(ofSize: 11)
+        label.isHidden = true
+        return label
+    }()
+
+    /// Title over the count, centred as one block so the title stays centred while the count is hidden.
+    private lazy var textStackView: NSStackView = {
+        let stack = NSStackView(views: [titleLabel, characterCountLabel])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
+        return stack
+    }()
+
+    /// A pasted text's own length; `nil` for files, which never show a count.
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String
+
+    /// Shows a pasted text's own length while the prompt is over its limit.
+    var showsCharacterCount = false {
+        didSet {
+            guard let characterCount, showsCharacterCount != oldValue else { return }
+            characterCountLabel.isHidden = !showsCharacterCount
+            setAccessibilityLabel(showsCharacterCount
+                                  ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(characterCount))"
+                                  : baseAccessibilityLabel)
+        }
+    }
 
     private let removeButton: PointingHandButton = {
         let button = PointingHandButton()
@@ -98,22 +133,61 @@ final class AIChatFileAttachmentCardView: NSView {
         return button
     }()
 
-    init(attachment: AIChatFileAttachment) {
-        self.attachmentId = attachment.id
+    convenience init(attachment: AIChatFileAttachment) {
+        let filePreviewView = AIChatFilePagePreviewView()
+        filePreviewView.kindLabel = Self.kindLabel(for: attachment.mimeType)
+        self.init(attachmentId: attachment.id,
+                  thumbnailView: filePreviewView,
+                  title: attachment.fileName,
+                  toolTip: attachment.fileName, // the label truncates; the tooltip carries the full name
+                  accessibilityLabel: String(format: UserText.aiChatFileAttachmentAccessibilityFormat, attachment.fileName),
+                  characterCount: nil)
+    }
+
+    convenience init(pastedText: AIChatPastedText) {
+        self.init(attachmentId: pastedText.id,
+                  thumbnailView: AIChatPastedTextThumbnailView(),
+                  title: UserText.aiChatPastedTextAttachmentTitle,
+                  toolTip: UserText.aiChatPastedTextAttachmentTooltip,
+                  accessibilityLabel: pastedText.spokenAccessibilityLabel,
+                  characterCount: pastedText.length)
+        removeButton.toolTip = UserText.aiChatRemovePastedTextButton
+        removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
+    }
+
+    /// An edited paste keeps its card, and so its place among the siblings VoiceOver walks.
+    func update(with pastedText: AIChatPastedText) {
+        characterCount = pastedText.length
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(pastedText.length))"
+                              : baseAccessibilityLabel)
+    }
+
+    private init(attachmentId: UUID, thumbnailView: AIChatAttachmentThumbnailTileView, title: String, toolTip: String, accessibilityLabel: String,
+                 characterCount: Int?) {
+        self.attachmentId = attachmentId
+        self.thumbnailView = thumbnailView
+        self.characterCount = characterCount
+        self.baseAccessibilityLabel = accessibilityLabel
         super.init(frame: .zero)
 
         translatesAutoresizingMaskIntoConstraints = false
         addSubview(shadowBackingView)
         addSubview(cardView)
-        cardView.addSubview(filePreviewView)
-        cardView.addSubview(titleLabel)
+        cardView.addSubview(thumbnailView)
+        cardView.addSubview(textStackView)
         addSubview(removeButton) // outside the card so its overflow can clip past the corner.
 
-        titleLabel.stringValue = attachment.fileName
-        toolTip = attachment.fileName // the label truncates; the tooltip carries the full name
-        setAccessibilityLabel(String(format: UserText.aiChatFileAttachmentAccessibilityFormat, attachment.fileName))
-
-        filePreviewView.kindLabel = Self.kindLabel(for: attachment.mimeType)
+        titleLabel.stringValue = title
+        if let characterCount {
+            characterCountLabel.stringValue = UserText.aiChatCharacterCount(characterCount)
+        }
+        self.toolTip = toolTip
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
+        setAccessibilityLabel(accessibilityLabel)
 
         removeButton.image = DesignSystemImages.Glyphs.Size16.clearSolid
         removeButton.imageScaling = .scaleNone
@@ -137,14 +211,14 @@ final class AIChatFileAttachmentCardView: NSView {
             shadowBackingView.topAnchor.constraint(equalTo: cardView.topAnchor),
             shadowBackingView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
 
-            filePreviewView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: Constants.leadingPadding),
-            filePreviewView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
-            filePreviewView.widthAnchor.constraint(equalToConstant: Constants.thumbnailSize),
-            filePreviewView.heightAnchor.constraint(equalToConstant: Constants.thumbnailSize),
+            thumbnailView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: Constants.leadingPadding),
+            thumbnailView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
+            thumbnailView.widthAnchor.constraint(equalToConstant: Constants.thumbnailSize),
+            thumbnailView.heightAnchor.constraint(equalToConstant: Constants.thumbnailSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: filePreviewView.trailingAnchor, constant: Constants.spacingAfterThumbnail),
-            titleLabel.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
-            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.trailingPadding),
+            textStackView.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: Constants.spacingAfterThumbnail),
+            textStackView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
+            textStackView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.trailingPadding),
 
             removeButton.centerXAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -Constants.removeButtonInset),
             removeButton.centerYAnchor.constraint(equalTo: cardView.topAnchor, constant: Constants.removeButtonInset),
@@ -159,6 +233,22 @@ final class AIChatFileAttachmentCardView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    /// Set on pasted-text cards only: a click on the card, or its VoiceOver press, opens the editor.
+    var onEdit: ((UUID) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onEdit else { return super.mouseDown(with: event) }
+        // In a draggable prompt bar a press may be a window drag, so open the editor only on a click.
+        guard let window, window.isMovableByWindowBackground else { return onEdit(attachmentId) }
+        window.dragOrClick { onEdit(attachmentId) }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onEdit else { return false }
+        onEdit(attachmentId)
+        return true
     }
 
     @objc private func removeButtonClicked() {
@@ -221,7 +311,7 @@ final class AIChatFileAttachmentCardView: NSView {
 
     // MARK: - Appearance
 
-    private func updateAppearance() {
+    func updateAppearance() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let surfaceColor = NSColor(designSystemColor: .surfaceSecondary)
             let removeButtonBackgroundColor = NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white
@@ -232,8 +322,9 @@ final class AIChatFileAttachmentCardView: NSView {
             removeButton.layer?.backgroundColor = removeButtonBackgroundColor.cgColor
             removeButton.layer?.borderColor = removeButtonBackgroundColor.cgColor
             removeButton.contentTintColor = removeButtonIconColor
+            characterCountLabel.textColor = NSColor(designSystemColor: .destructivePrimary)
         }
-        filePreviewView.refreshAppearance()
+        thumbnailView.refreshAppearance()
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -242,14 +333,68 @@ final class AIChatFileAttachmentCardView: NSView {
     }
 }
 
-// MARK: - File preview thumbnail
+// MARK: - Thumbnails
 
-/// A 36×36 document thumbnail: two text bars and a red file-kind badge, in flipped-Y coordinates.
-private final class AIChatFilePagePreviewView: NSView {
+/// The 36×36 rounded `surfaceTertiary` tile behind a card's leading thumbnail.
+private class AIChatAttachmentThumbnailTileView: NSView {
 
     private enum Layout {
         static let size: CGFloat = 36
         static let cornerRadius: CGFloat = 6
+    }
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: Layout.size, height: Layout.size))
+
+        translatesAutoresizingMaskIntoConstraints = false // the card positions us with Auto Layout
+
+        wantsLayer = true
+        layer?.cornerRadius = Layout.cornerRadius
+        layer?.masksToBounds = true
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func refreshAppearance() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor(designSystemColor: .surfaceTertiary).cgColor
+        }
+        needsDisplay = true
+    }
+}
+
+/// The pasted-text thumbnail: the clipboard-and-pencil icon centered on the tile.
+private final class AIChatPastedTextThumbnailView: AIChatAttachmentThumbnailTileView {
+
+    private let iconView: NSImageView = {
+        let imageView = NSImageView(image: DesignSystemImages.Color.Size16.survey)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        return imageView
+    }()
+
+    override init() {
+        super.init()
+
+        addSubview(iconView)
+        NSLayoutConstraint.activate([
+            iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+
+        refreshAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+/// A 36×36 document thumbnail: two text bars and a red file-kind badge, in flipped-Y coordinates.
+private final class AIChatFilePagePreviewView: AIChatAttachmentThumbnailTileView {
+
+    private enum Layout {
         static let bar1Rect = NSRect(x: 5, y: 6, width: 16, height: 2)
         static let bar2Rect = NSRect(x: 5, y: 11, width: 10, height: 2)
         static let badgeRect = NSRect(x: 5, y: 18, width: 26, height: 13)
@@ -275,14 +420,8 @@ private final class AIChatFilePagePreviewView: NSView {
 
     override var isFlipped: Bool { true }
 
-    init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: Layout.size, height: Layout.size))
-
-        translatesAutoresizingMaskIntoConstraints = false // the card positions us with Auto Layout
-
-        wantsLayer = true
-        layer?.cornerRadius = Layout.cornerRadius
-        layer?.masksToBounds = true
+    override init() {
+        super.init()
 
         addSubview(label)
         NSLayoutConstraint.activate([
@@ -309,12 +448,5 @@ private final class AIChatFilePagePreviewView: NSView {
             NSColor(baseColor: .red50).setFill()
             NSBezierPath(roundedRect: Layout.badgeRect, xRadius: Layout.badgeCornerRadius, yRadius: Layout.badgeCornerRadius).fill()
         }
-    }
-
-    func refreshAppearance() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor(designSystemColor: .surfaceTertiary).cgColor
-        }
-        needsDisplay = true
     }
 }

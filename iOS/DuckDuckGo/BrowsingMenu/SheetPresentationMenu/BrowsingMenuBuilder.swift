@@ -46,14 +46,12 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
     func buildMenu(
         context: BrowsingMenuContext,
         bookmarksInterface: MenuBookmarksInteracting,
-        mobileCustomization: MobileCustomization,
         clearTabsAndData: @escaping () -> Void
     ) -> BrowsingMenuModel? {
 
         switch context {
         case .newTabPage:
-            return buildNewTabPageMenu(mobileCustomization: mobileCustomization,
-                                       clearTabsAndData: clearTabsAndData)
+            return buildNewTabPageMenu(clearTabsAndData: clearTabsAndData)
 
         case .aiChatTab:
             return buildAIChatMenu()
@@ -61,7 +59,6 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
         case .website:
             return buildWebsiteMenu(
                 bookmarksInterface: bookmarksInterface,
-                mobileCustomization: mobileCustomization,
                 clearTabsAndData: clearTabsAndData
             )
         }
@@ -81,8 +78,7 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
 
     // MARK: - New Tab Page
 
-    private func buildNewTabPageMenu(mobileCustomization: MobileCustomization,
-                                     clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
+    private func buildNewTabPageMenu(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
         guard let entryBuilder = entryBuilder else { return nil }
 
         // MARK: Header
@@ -106,7 +102,7 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
         let privacyItems: [BrowsingMenuModel.Entry] = [
             .init(entryBuilder.makeVPNEntry()),
             .init(entryBuilder.makeUseNewDuckAddressEntry()),
-            .init(entryBuilder.makeClearDataEntry(mobileCustomization: mobileCustomization, clearTabsAndData: clearTabsAndData))
+            .init(entryBuilder.makeClearDataEntry(clearTabsAndData: clearTabsAndData))
         ].compactMap { $0 }
 
         var sections = [BrowsingMenuModel.Section]()
@@ -130,7 +126,6 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
 
     private func buildWebsiteMenu(
         bookmarksInterface: MenuBookmarksInteracting,
-        mobileCustomization: MobileCustomization,
         clearTabsAndData: @escaping () -> Void
     ) -> BrowsingMenuModel? {
         guard let entryBuilder = entryBuilder else { return nil }
@@ -209,7 +204,7 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
             .init(entryBuilder.makeVPNEntry()),
             .init(entryBuilder.makeUseNewDuckAddressEntry()),
             .init(entryBuilder.makeKeepSignInEntry()),
-            .init(entryBuilder.makeClearDataEntry(mobileCustomization: mobileCustomization, clearTabsAndData: clearTabsAndData), tag: .fire)
+            .init(entryBuilder.makeClearDataEntry(clearTabsAndData: clearTabsAndData), tag: .fire)
         ].compactMap { $0 }
 
         if !privacyItems.isEmpty {

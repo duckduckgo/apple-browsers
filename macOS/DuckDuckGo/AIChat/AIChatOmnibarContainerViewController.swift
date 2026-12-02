@@ -124,6 +124,13 @@ private final class BottomEdgeStrokeView: NSView {
     }
 }
 
+/// Root view of the omnibar panels. `MouseOverView` is a cell-less `NSControl`, which AppKit exposes to accessibility without its subviews.
+final class AIChatOmnibarRootView: MouseOverView {
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: subviews.filter { !$0.isHidden })
+    }
+}
+
 final class AIChatOmnibarContainerViewController: NSViewController {
 
     private enum Constants {
@@ -148,17 +155,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         static let attachmentsBottomSpacing: CGFloat = 16
         static let attachmentsRowHeight: CGFloat = AIChatImageAttachmentThumbnailView.totalHeight
         static let attachmentsErrorHeight: CGFloat = 18
-        /// Carousel's outer height when populated — includes the row content height plus an
-        /// internal shadow-margin band on top and bottom, so card shadows render without clipping.
-        static let attachmentsCarouselRowHeight: CGFloat = AIChatAttachmentsCarouselView.expandedHeight
         /// Visible vertical spacing between the cards' bottom edge and the tools row.
         static let attachmentsCarouselBottomSpacing: CGFloat = 8
         /// Anchor offset for the carousel's bottom: the carousel's lower shadow-margin band
         /// already provides part of the visual spacing, so the actual constraint constant is the
         /// remaining gap = `bottomSpacing - shadowMargin`. Negated for the layout API.
         static let attachmentsCarouselBottomAnchorOffset: CGFloat = -(attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin)
-        /// Total panel height the carousel + below-spacing reserves when populated.
-        static let attachmentsCarouselTotalPanelReservation: CGFloat = AIChatAttachmentsCarouselView.expandedHeight + (attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin)
         static let containerTopPadding: CGFloat = 5
         static let contentLeadingInset: CGFloat = 2
         /// Also the difference between the two borders' radii — see `innerBorderCornerRadius(for:)`.
@@ -228,6 +230,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// required messages stack.
     private var usageWarningReservation: CGFloat = 0
     private var createImageModelSwitchNotice: AIChatCreateImageModelSwitchNotice?
+    /// The excess the notice and cards last showed, so typing re-resolves the notice only when it moves.
+    private var renderedPromptOverLimitExcess: Int?
 
     /// Widens the send button while it reads "Ask" in place of its arrow.
     private lazy var submitButtonWidthConstraint = submitButton.widthAnchor.constraint(equalToConstant: Constants.submitButtonSize)
@@ -278,7 +282,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     /// Unified attachments carousel height constraint — 0 when both image and tab attachment
-    /// lists are empty, `attachmentsCarouselRowHeight + attachmentsCarouselBottomSpacing` otherwise.
+    /// lists are empty, the carousel's `expandedHeight` otherwise.
     /// (Named `attachmentsCarouselHeightConstraint` for the property's introduction history; it now
     /// drives the combined image + tab row.)
     private var attachmentsCarouselHeightConstraint: NSLayoutConstraint?
@@ -303,7 +307,26 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Sticky error from the most recent file pick that was rejected at pick-time (too large, too
     /// many pages, encrypted/unreadable, unsupported, or over the count limit). Shown in the
     /// attachments error label and cleared when the user next changes attachments or the model.
-    private var lastAttachmentError: String?
+    private var lastAttachmentError: String? {
+        didSet { scheduleAttachmentErrorExpiry() }
+    }
+
+    /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
+    var temporaryAttachmentErrorLifetime: TimeInterval = 6
+    private var attachmentErrorExpiryTask: Task<Void, Never>?
+    private var renderedAttachmentNotice: String?
+
+    private func scheduleAttachmentErrorExpiry() {
+        attachmentErrorExpiryTask?.cancel()
+        attachmentErrorExpiryTask = nil
+        guard omnibarController.isPasteTextEnabled, lastAttachmentError != nil else { return }
+        attachmentErrorExpiryTask = Task { [weak self, lifetime = temporaryAttachmentErrorLifetime] in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.lastAttachmentError = nil
+            self.updateAttachmentsLayout()
+        }
+    }
 
     private var customizeResponsesModal: CustomizeResponsesModalController?
 
@@ -320,6 +343,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     var themeUpdateCancellable: AnyCancellable?
     private var appearanceCancellable: AnyCancellable?
     private var textChangeCancellable: AnyCancellable?
+    private var featureFlagsCancellable: AnyCancellable?
     private var toolsVisibilityCancellable: AnyCancellable?
     private var modelsCancellable: AnyCancellable?
     private var windowFrameObserver: AnyCancellable?
@@ -427,7 +451,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The carousel filters out attachments the model can't accept, so its `attachments`
         // count reflects what the user actually sees.
         if !attachmentsCarouselView.attachments.isEmpty {
-            height += Constants.attachmentsCarouselTotalPanelReservation
+            height += attachmentsCarouselView.expandedHeight + Constants.attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin
         }
         if shouldShowAttachmentError {
             height += Constants.attachmentsErrorHeight
@@ -438,7 +462,33 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Whether the attachments error label should be visible — either a sticky pick-time rejection
     /// or a live count-excess cue (one over the cap).
     private var shouldShowAttachmentError: Bool {
-        lastAttachmentError != nil || hasVisibleImageExcess || hasVisibleFileExcess || hasVisibleTabExcess
+        !omnibarController.isPasteTextEnabled && attachmentErrorText != nil
+    }
+
+    /// An over-cap count, which stays until fixed. File excess wins over image excess as the more
+    /// recently introduced, and tab excess falls last.
+    private var persistentAttachmentError: String? {
+        if hasVisibleFileExcess {
+            // API-driven so the copy names the real per-conversation cap (3 free / 5 paid).
+            return UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: omnibarController.maxFileAttachments)
+        }
+        if hasVisibleImageExcess {
+            return UserText.aiChatAttachmentImageTurnLimit(maxImagesPerTurn: omnibarController.maxImageAttachments)
+        }
+        if hasVisibleTabExcess {
+            return UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)
+        }
+        return nil
+    }
+
+    /// A sticky pick-time rejection names the precise reason the file just chosen wasn't added, so it wins.
+    private var attachmentErrorText: String? {
+        lastAttachmentError ?? persistentAttachmentError
+    }
+
+    /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
+    private var attachmentNotice: String? {
+        omnibarController.isPasteTextEnabled ? attachmentErrorText : nil
     }
 
     /// Extra height needed beyond text and suggestions for dynamic content like attachments.
@@ -496,7 +546,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     override func loadView() {
-        view = MouseOverView()
+        view = AIChatOmnibarRootView()
     }
 
     override func viewDidLoad() {
@@ -507,6 +557,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         setupUsageWarningCard()
         subscribeToThemeChanges()
         subscribeToTextChanges()
+        subscribeToFeatureFlagChanges()
         subscribeToToolsVisibilityChanges()
         subscribeToImageGenModeChanges()
         setupAttachmentsProvider()
@@ -553,12 +604,35 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .sink { [weak self] text in
                 guard let self else { return }
                 self.updateSubmitButtonState(for: text)
-                // A file rejected at pick time leaves no card, so editing is the only way to clear its error.
-                if self.lastAttachmentError != nil {
+                self.refreshPromptOverLimitIfChanged()
+                // A file rejected at pick time leaves no card, so editing is the only way to clear its error
+                // from the label. In the notice area it expires on its own.
+                if self.lastAttachmentError != nil, !self.omnibarController.isPasteTextEnabled {
                     self.lastAttachmentError = nil
                     self.updateAttachmentsLayout()
                 }
             }
+    }
+
+    /// Turning paste-text off lifts the limit with no text or attachment change to report it.
+    private func subscribeToFeatureFlagChanges() {
+        featureFlagsCancellable = omnibarController.featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                self.applyChipRedesignFlag()
+                guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
+                // A shown rejection swaps between the label and the notice with the flag, so both repaint.
+                self.scheduleAttachmentErrorExpiry()
+                self.updateAttachmentsLayout()
+            }
+    }
+
+    private func applyChipRedesignFlag() {
+        let usesPills = omnibarController.featureFlagger.isFeatureOn(.aiChatChipRedesign)
+        guard usesPills != attachmentsCarouselView.usesPills else { return }
+        attachmentsCarouselView.usesPills = usesPills
+        updateAttachmentsLayout()
     }
 
     private func subscribeToToolsVisibilityChanges() {
@@ -584,7 +658,15 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 // Re-evaluate the submit button so voice mode is suppressed/restored when
                 // image-generation toggles (voice mode is hidden while image-gen is active).
                 self.updateSubmitButtonState(for: self.omnibarController.currentText)
+                // Create Image decides whether a staged image ships, which can lower the limit.
+                self.refreshPromptOverLimitIfChanged()
             }
+    }
+
+    private func refreshPromptOverLimitIfChanged() {
+        guard omnibarController.promptOverLimitExcess != renderedPromptOverLimitExcess
+                || attachmentNotice != renderedAttachmentNotice else { return }
+        applyUsageWarning(omnibarController.usageWarningViewModel?.warning)
     }
 
     /// What the submit button does on click. Driven by whether the input has text — empty
@@ -604,6 +686,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let fileBlockingExcess = omnibarController.selectedModelSupportsFileUpload && hasExcessFileAttachments
         let tabBlockingExcess = omnibarController.hasExcessTabAttachments
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
+            || omnibarController.promptOverLimitExcess != nil
 
         // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
@@ -1015,6 +1098,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         containerView.addSubview(attachmentsErrorLabel)
 
         attachmentsCarouselView.translatesAutoresizingMaskIntoConstraints = false
+        attachmentsCarouselView.usesPills = omnibarController.featureFlagger.isFeatureOn(.aiChatChipRedesign)
         attachmentsCarouselView.onAttachmentsChanged = { [weak self] in
             self?.updateAttachmentsCarouselLayout()
         }
@@ -1047,6 +1131,15 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self?.omnibarController.pixelHandler.fire(.fileRemoved)
             self?.lastAttachmentError = nil
             self?.omnibarController.removeFileAttachmentFromActiveTab(id: id)
+        }
+        attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
+            self?.omnibarController.pixelHandler.fire(.pastedTextRemoved)
+            self?.omnibarController.removePastedTextFromActiveTab(id: id)
+        }
+        attachmentsCarouselView.onPastedTextEditRequested = { [weak self] id in
+            guard let self, let viewModel = omnibarController.pastedTextEditorViewModel(id: id) else { return }
+            omnibarController.pixelHandler.fire(.pastedTextDialogOpened)
+            AIChatPastedTextEditorModal(viewModel: viewModel).show(in: view.window)
         }
         containerView.addSubview(attachmentsCarouselView)
 
@@ -1115,7 +1208,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             attachmentsErrorLabel.bottomAnchor.constraint(equalTo: attachmentsCarouselView.topAnchor, constant: -2),
         ])
 
-        // Carousel height: 0 when empty, `attachmentsCarouselRowHeight` when there's at least one
+        // Carousel height: 0 when empty, the carousel's `expandedHeight` when there's at least one
         // image thumbnail or tab card. The row collapses to nothing when both kinds are empty.
         attachmentsCarouselHeightConstraint = attachmentsCarouselView.heightAnchor.constraint(equalToConstant: 0)
         attachmentsCarouselHeightConstraint?.isActive = true
@@ -1351,6 +1444,32 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         defer { applyTermsOfServiceDisclaimerState() }
         isShowingLauncherPromo = false
 
+        let promptOverLimitExcess = omnibarController.promptOverLimitExcess
+        renderedPromptOverLimitExcess = promptOverLimitExcess
+        renderedAttachmentNotice = attachmentNotice
+        attachmentsCarouselView.isPastedTextOverLimit = promptOverLimitExcess != nil
+        // Below out of usage, which disables Send for its own reason, and above everything else.
+        if let promptOverLimitExcess, warning?.blocksInput != true {
+            // A rejection covers the prompt error for its few seconds, but never the ToS.
+            if omnibarController.isPasteTextEnabled, !omnibarController.termsOfServiceDisclaimer.isRequired, let rejection = lastAttachmentError {
+                usageWarningCardView.updateForError(rejection)
+            } else {
+                usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
+            }
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+
+        // Over a cap, it stays until fixed and replaces the disclosures like the prompt error. A rejection
+        // is gone in seconds, so it never covers a required one.
+        if warning?.blocksInput != true, omnibarController.isPasteTextEnabled, let persistentError = persistentAttachmentError {
+            usageWarningCardView.updateForError(persistentError)
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+
         if let launcherIntroductionShortcut, !omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForLauncherIntroduction(shortcut: launcherIntroductionShortcut)
             currentUsageWarningExposure = nil
@@ -1377,6 +1496,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
         if shouldShowAttachmentPrivacyDisclosure {
             usageWarningCardView.updateForAttachmentPrivacy()
+            currentUsageWarningExposure = nil
+            setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
+            return
+        }
+        // After both required disclosures, so a rejection never hides one. Checked here because asking
+        // the attachment privacy gate to show claims its one display.
+        if omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
+            usageWarningCardView.updateForError(rejection)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1643,12 +1770,17 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The pick-time rejection error is transient panel UI, so drop it on teardown rather than
         // letting it resurface when the panel is reopened.
         lastAttachmentError = nil
+        // Teardown renders nothing, so a later update must not re-render the closed panel for it.
+        renderedAttachmentNotice = attachmentNotice
         createImageModelSwitchNotice = nil
 
         // Restore model picker to persisted value
         modelPickerButton.modelName = persistedModelShortName
 
         omnibarController.cleanup()
+        // Clearing the text re-fires the sinks next turn; without this they would re-resolve the card,
+        // and show the launcher promo, on a hidden panel. Activation re-resolves it anyway.
+        renderedPromptOverLimitExcess = omnibarController.promptOverLimitExcess
 
         // Reset cached height state so the next open doesn't reuse stale values from the previous session.
         // Without this, switching tabs after suggestions loaded leaves `lastKnownSuggestionsHeight` > 0,
@@ -2476,37 +2608,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // jointly through `updateAttachmentsCarouselLayout()` (single source of truth for the row).
         updateAttachmentsCarouselLayout()
 
-        // Gate the error label on model support — same `hasVisibleImageExcess` /
-        // `hasVisibleFileExcess` predicates that `attachmentRowReservation` already uses for
-        // the height reservation. Using the raw `hasExcess*` checks here would leave the label
-        // shown when the current model doesn't accept the kind of attachment in excess (cards
-        // get filtered out of the carousel but the excess persists in shared state from a
-        // prior model), and because no row height is reserved in that case the label would
-        // overlap the tools row below. Keeping the two decisions in sync prevents that.
-        let visibleImageExcess = hasVisibleImageExcess
-        let visibleFileExcess = hasVisibleFileExcess
-        let visibleTabExcess = hasVisibleTabExcess
-        // A sticky pick-time rejection (size / pages / unsupported / count) takes priority — it
-        // names the precise reason the file the user just chose wasn't added. Otherwise fall back
-        // to the live count-excess copy; file excess wins over image excess as it's the more
-        // recently introduced and likely thing the user has just done, and tab excess falls last.
+        // `shouldShowAttachmentError` and the excess predicates it reads share the model-support gating
+        // that `attachmentRowReservation` uses, so the label never shows where no row height is reserved.
         attachmentsErrorLabel.isHidden = !shouldShowAttachmentError
-        if let lastAttachmentError {
-            attachmentsErrorLabel.stringValue = lastAttachmentError
-        } else if visibleFileExcess {
-            // API-driven so the copy names the real per-conversation cap (3 free / 5 paid) rather
-            // than a hardcoded "3 files".
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentFileCountLimit(
-                maxFilesPerConversation: omnibarController.maxFileAttachments
-            )
-        } else if visibleImageExcess {
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentImageTurnLimit(
-                maxImagesPerTurn: omnibarController.maxImageAttachments
-            )
-        } else if visibleTabExcess {
-            attachmentsErrorLabel.stringValue = UserText.aiChatAttachmentTabCountLimit(
-                maxTabs: AIChatOmnibarController.maxTabAttachments
-            )
+        if let attachmentErrorText {
+            attachmentsErrorLabel.stringValue = attachmentErrorText
         }
 
         // Disable the upload button only when *no* attach path can accept one more attachment.
@@ -2554,7 +2660,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 return omnibarController.selectedModelSupportsImageUpload || omnibarController.isImageGenerationMode
             case .file:
                 return omnibarController.selectedModelSupportsFileUpload
-            case .tab:
+            case .tab, .pastedText:
                 // Tab attachments are page content, not model-typed payloads — always renderable.
                 return true
             }
@@ -2586,7 +2692,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // reserve the expanded height for zero visible cards in that filtered-out scenario.
         let hasAnyVisibleAttachment = !attachmentsCarouselView.attachments.isEmpty
         attachmentsCarouselHeightConstraint?.constant = hasAnyVisibleAttachment
-            ? Constants.attachmentsCarouselRowHeight
+            ? attachmentsCarouselView.expandedHeight
             : 0
         // Adding/removing a tab attachment changes whether suggestions should be visible —
         // mirroring the behavior of the image attachments path. (`shouldSuppressSuggestions`
@@ -2972,6 +3078,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let panelRadius = barStyleProvider.addressBarActiveBackgroundViewRadiusWithSuggestions
         usageWarningCardView.apply(hostDrawsChrome ? .hostPaintsSurface : .ownSurface)
         usageWarningCardView.applyThemeStyle()
+        attachmentsCarouselView.applyThemeStyle()
         usageWarningCardView.applyPanelCornerRadius(panelRadius)
         usageWarningTopConstraint?.constant = -usageWarningOverlap
         panelBottomEdgeStrokeView.cornerRadius = panelRadius

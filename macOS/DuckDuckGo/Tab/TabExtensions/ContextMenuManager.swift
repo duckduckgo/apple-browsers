@@ -42,6 +42,7 @@ final class ContextMenuManager: NSObject {
     private let isLoadedInSidebar: Bool
     private let internalUserDecider: InternalUserDecider
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    private let aiChatLinkContextAttacher: AIChatLinkContextAttaching?
     private let tld: TLD
 
     private var isEmailAddress: Bool {
@@ -70,12 +71,14 @@ final class ContextMenuManager: NSObject {
          isLoadedInSidebar: Bool = false,
          internalUserDecider: InternalUserDecider,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
+         aiChatLinkContextAttacher: AIChatLinkContextAttaching? = nil,
          tld: TLD
     ) {
         self.tabsPreferences = tabsPreferences
         self.isLoadedInSidebar = isLoadedInSidebar
         self.internalUserDecider = internalUserDecider
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
+        self.aiChatLinkContextAttacher = aiChatLinkContextAttacher
         self.tld = tld
         super.init()
 
@@ -122,6 +125,13 @@ extension ContextMenuManager {
         .openFrameInNewWindow: handleOpenFrameInNewWindowItem,
         .inspectElement: handleInspectElementItem,
         .shareMenu: handleShareItem
+    ]
+
+    private static let menuItemsHiddenWhileLocked: Set<WKMenuItemIdentifier> = [
+        .goBack, .goForward, .reload,
+        .openLink, .openLinkInNewWindow, .openImageInNewWindow, .openFrameInNewWindow, .openMediaInNewWindow,
+        .downloadLinkedFile, .downloadImage, .downloadMedia,
+        .searchWeb, .shareMenu
     ]
 
     private var mainViewController: MainViewController? {
@@ -200,6 +210,13 @@ extension ContextMenuManager {
         if selectedText?.isEmpty == false {
             menu.insertItem(.separator(), at: currentIndex)
             menu.insertItem(self.copySelectionMenuItem(), at: currentIndex + 1)
+            currentIndex += 2
+        }
+
+        if let askAboutLinkURL {
+            menu.insertItem(.separator(), at: currentIndex)
+            menu.insertItem(duckAISectionHeaderMenuItem(), at: currentIndex + 1)
+            menu.insertItem(askAboutLinkMenuItem(for: askAboutLinkURL), at: currentIndex + 2)
         }
     }
 
@@ -282,6 +299,18 @@ extension ContextMenuManager {
         }
     }
 
+    private var askAboutLinkURL: URL? {
+        guard !isLoadedInSidebar,
+              case .url(let tabURL, _, _) = tabContent,
+              LinkedPageContextLoader.isSupported(tabURL),
+              let url = linkURL.flatMap(URL.init(string:)),
+              LinkedPageContextLoader.isSupported(url),
+              aiChatMenuConfiguration.shouldDisplayAskAboutLinkMenuItem(onSERP: tabURL.isDuckDuckGoSearch) else {
+            return nil
+        }
+        return url
+    }
+
     private var shouldShowAttachSelection: Bool {
         switch tabContent {
         case .aiChat:
@@ -336,6 +365,14 @@ extension ContextMenuManager: WebViewContextMenuDelegate {
 private extension ContextMenuManager {
 
     func refreshMenuItems(menu: NSMenu) {
+        // While onboarding locks the window, the page menu only offers items that stay on the page.
+        if mainViewController?.allowsUserInteraction == false {
+            menu.items
+                .filter { $0.identifier.flatMap(WKMenuItemIdentifier.init).map(Self.menuItemsHiddenWhileLocked.contains) == true }
+                .forEach(menu.removeItem)
+            return
+        }
+
         for (index, item) in menu.items.enumerated().reversed() {
             guard let identifier = item.identifier.flatMap(WKMenuItemIdentifier.init) else { continue }
             Self.menuItemHandlers[identifier]?(self)(item, index, menu)
@@ -444,6 +481,22 @@ private extension ContextMenuManager {
             .withImage(DesignSystemImages.Glyphs.Size12.textSelectedRight, visibleOnMacOS27: true)
     }
 
+    func duckAISectionHeaderMenuItem() -> NSMenuItem {
+        if #available(macOS 14.0, *) {
+            return .sectionHeader(title: UserText.aiChatTitle)
+        }
+        let item = NSMenuItem(title: UserText.aiChatTitle)
+        item.isEnabled = false
+        return item
+    }
+
+    /// `linkURL` is gone by the time the item is clicked, so the item carries the link.
+    func askAboutLinkMenuItem(for url: URL) -> NSMenuItem {
+        NSMenuItem(title: UserText.aiChatMenuAskAboutPage, action: #selector(askAboutLink), target: self, representedObject: url)
+            .withImage(DesignSystemImages.Glyphs.Size12.aiChat, visibleOnMacOS27: true)
+            .withAccessibilityIdentifier("ContextMenuManager.askAboutLinkMenuItem")
+    }
+
     private func makeMenuItem(withTitle title: String, action: Selector, from item: NSMenuItem, with identifier: WKMenuItemIdentifier, keyEquivalent: String? = nil) -> NSMenuItem {
         return makeMenuItem(withTitle: title, action: action, from: item, withIdentifierIn: [identifier], keyEquivalent: keyEquivalent)
     }
@@ -517,6 +570,15 @@ private extension ContextMenuManager {
         }
 
         mainViewController?.aiChatSelectionContextAttacher.attach(text: selectedText, url: webView?.url, source: .contextMenu)
+    }
+
+    func askAboutLink(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else {
+            assertionFailure("Ask About Page item without a link")
+            return
+        }
+        let linkType: AIChatLinkAskAboutPageType = tabContent?.urlForWebView?.isDuckDuckGoSearch == true ? .serp : .other
+        (aiChatLinkContextAttacher ?? mainViewController?.aiChatLinkContextAttacher)?.askAboutLink(url, linkType: linkType, source: .contextMenu)
     }
 
     func translate(_ sender: NSMenuItem) {

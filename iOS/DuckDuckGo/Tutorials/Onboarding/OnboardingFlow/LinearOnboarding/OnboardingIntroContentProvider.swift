@@ -40,6 +40,8 @@ protocol OnboardingIntroContentProviding {
     var searchExperienceContent: OnboardingSearchExperienceContent { get }
     var duckAIQueryContent: OnboardingDuckAIQueryContent { get }
     var tryVPNContent: OnboardingTryVPNContent { get }
+    var vpnActivationContent: OnboardingVPNActivationContent { get }
+    var subscriptionReminderContent: OnboardingSubscriptionReminderContent { get }
 }
 
 struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
@@ -51,19 +53,31 @@ struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
     private let downloadReasonProvider: () -> OnboardingDownloadReason?
     /// Read on demand: enrollment happens when the user starts onboarding, after this provider is built.
     private let isVPNDownloadReasonAvailable: () -> Bool
+    /// Where the user installed and opened the app from: the App Store page (`.default`) or an App Store custom product page (e.g. `.duckAICPP`).
+    private let onboardingSourceProvider: () -> OnboardingSource?
 
     init(
         flowType: OnboardingFlowType,
         featureFlagger: FeatureFlagger,
         searchExperienceProvider: OnboardingSearchExperienceProvider = OnboardingSearchExperience(),
         downloadReasonProvider: @escaping () -> OnboardingDownloadReason? = { nil },
-        isVPNDownloadReasonAvailable: @escaping () -> Bool = { false }
+        isVPNDownloadReasonAvailable: @escaping () -> Bool = { false },
+        onboardingSourceProvider: @escaping () -> OnboardingSource? = { nil }
     ) {
         self.flowType = flowType
         self.featureFlagger = featureFlagger
         self.searchExperienceProvider = searchExperienceProvider
         self.downloadReasonProvider = downloadReasonProvider
         self.isVPNDownloadReasonAvailable = isVPNDownloadReasonAvailable
+        self.onboardingSourceProvider = onboardingSourceProvider
+    }
+}
+
+private extension OnboardingIntroContentProvider {
+
+    /// Duck.ai CPP install with the AI chat reason preset. The reason is preset only on iPhone, so iPad is excluded.
+    var isDuckAICPPInstallWithAIChatReason: Bool {
+        onboardingSourceProvider() == .duckAICPP && downloadReasonProvider() == .privateAIChat
     }
 }
 
@@ -115,6 +129,7 @@ extension OnboardingIntroContentProvider {
 
     var introStepContent: OnboardingIntroStepContent {
         let introMessage = switch flowType {
+        case .default where isDuckAICPPInstallWithAIChatReason: UserText.Onboarding.DuckAICPP.Intro.message
         case .default: UserText.Onboarding.Rebranding.Intro.message
         case .duckAI: UserText.Onboarding.DuckAICPP.Intro.message
         }
@@ -407,6 +422,8 @@ struct OnboardingComparisonContent: Equatable {
     /// When set, renders a secondary skip button below the primary CTA.
     let secondaryCTA: String?
     let daxAnimation: DaxAnimation?
+    /// When false, checkmarks spring in already drawn, matching the subscription badges.
+    let drawsCheckmarks: Bool
 
     init(
         title: String,
@@ -416,7 +433,8 @@ struct OnboardingComparisonContent: Equatable {
         footer: String? = nil,
         primaryCTA: String,
         secondaryCTA: String?,
-        daxAnimation: DaxAnimation?
+        daxAnimation: DaxAnimation?,
+        drawsCheckmarks: Bool
     ) {
         self.title = title
         self.subHeader = subHeader
@@ -426,6 +444,7 @@ struct OnboardingComparisonContent: Equatable {
         self.primaryCTA = primaryCTA
         self.secondaryCTA = secondaryCTA
         self.daxAnimation = daxAnimation
+        self.drawsCheckmarks = drawsCheckmarks
     }
 }
 
@@ -445,7 +464,8 @@ extension OnboardingIntroContentProvider {
             features: RebrandedComparisonTableModel.defaultBrowserFeatures,
             primaryCTA: UserText.Onboarding.BrowsersComparison.cta,
             secondaryCTA: UserText.onboardingSkip,
-            daxAnimation: .wingBottom
+            daxAnimation: .wingBottom,
+            drawsCheckmarks: true
         )
     }
 
@@ -458,8 +478,10 @@ extension OnboardingIntroContentProvider {
         guard let reason = downloadReasonProvider() else { return defaultSetDefaultBrowserContent }
 
         let title = switch reason {
-        case .browserPrivately, .privateAIChat, .vpn:
+        case .browserPrivately, .privateAIChat:
             UserText.Onboarding.BrowsersComparison.titleGenericDownloadReasonExperiment
+        case .vpn:
+            UserText.Onboarding.BrowsersComparison.titleVPNDownloadReasonExperiment
         case .noAI:
             UserText.Onboarding.BrowsersComparison.titleNoAIDownloadReasonExperiment
         case .blockAds:
@@ -485,7 +507,8 @@ extension OnboardingIntroContentProvider {
             footer: reason == .vpn ? UserText.Onboarding.BrowsersComparison.vpnSubscriptionFooter : nil,
             primaryCTA: UserText.Onboarding.BrowsersComparison.cta,
             secondaryCTA: UserText.onboardingSkip,
-            daxAnimation: nil
+            daxAnimation: nil,
+            drawsCheckmarks: reason != .vpn
         )
     }
 
@@ -497,7 +520,8 @@ extension OnboardingIntroContentProvider {
             features: RebrandedComparisonTableModel.defaultAIFeatures,
             primaryCTA: UserText.Onboarding.DuckAICPP.AIComparison.cta,
             secondaryCTA: nil,
-            daxAnimation: .wingBottom
+            daxAnimation: .wingBottom,
+            drawsCheckmarks: true
         )
     }
 
@@ -527,6 +551,47 @@ extension OnboardingIntroContentProvider {
         )
     }
 
+    var vpnActivationContent: OnboardingVPNActivationContent {
+        OnboardingVPNActivationContent(
+            offTitle: UserText.subscriptionOnboardingVPNActivationOffTitle,
+            onTitle: UserText.subscriptionOnboardingVPNActivationOnTitle,
+            turnOnCTA: UserText.subscriptionOnboardingVPNActivationTurnOnButton,
+            tryAgainCTA: UserText.subscriptionOnboardingVPNActivationTryAgainButton,
+            skipCTA: UserText.onboardingSkip,
+            nextCTA: UserText.subscriptionOnboardingVPNActivationNextButton,
+            daxAnimation: .wingLeft
+        )
+    }
+
+    var subscriptionReminderContent: OnboardingSubscriptionReminderContent {
+        OnboardingSubscriptionReminderContent(
+            title: UserText.Onboarding.SubscriptionReminder.title,
+            message: (try? AttributedString(markdown: UserText.Onboarding.SubscriptionReminder.message))
+                ?? AttributedString(UserText.Onboarding.SubscriptionReminder.message),
+            cta: UserText.Onboarding.SubscriptionReminder.cta,
+            daxAnimation: .wingLeft
+        )
+    }
+
+}
+
+// MARK: - Content Provider + Try VPN follow-up
+
+struct OnboardingVPNActivationContent: Equatable {
+    let offTitle: String
+    let onTitle: String
+    let turnOnCTA: String
+    let tryAgainCTA: String
+    let skipCTA: String
+    let nextCTA: String
+    let daxAnimation: DaxAnimation?
+}
+
+struct OnboardingSubscriptionReminderContent: Equatable {
+    let title: String
+    let message: AttributedString
+    let cta: String
+    let daxAnimation: DaxAnimation?
 }
 
 // MARK: - Content Provider + Add to Dock (Add me to your Dock!)

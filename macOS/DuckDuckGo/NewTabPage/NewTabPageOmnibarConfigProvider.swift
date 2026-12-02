@@ -99,7 +99,12 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private let remoteSettings: AIChatRemoteSettings
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let firePixel: (PixelKit.Event) -> Void
-    private var aiChatPreferencesPersistor: AIChatPreferencesPersisting
+    /// The persisted global pick; with new chats on the default, none, as each New Tab Page tab keeps its own.
+    private let modelPick: DuckAIPublishingModelPickStoring
+    let isModelPickPerTab: Bool
+    let userDefaultModelChangesPublisher: AnyPublisher<Void, Never>
+    /// Set while new chats start on the default.
+    private let newChatDefaults: AIChatNewChatDefaultSource?
     private let searchPreferences: SearchPreferences
     private let windowControllersManager: WindowControllersManagerProtocol?
     private let duckAiStorageHandlerProvider: (BurnerMode) -> DuckAiNativeStorageHandling?
@@ -123,6 +128,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private var customizeResponsesChangeObserver: NSObjectProtocol?
     private var attachmentPrivacyChangeObserver: NSObjectProtocol?
 
+    @MainActor
     init(keyValueStore: ThrowingKeyValueStoring,
          aiChatShortcutSettingProvider: NewTabPageAIChatShortcutSettingProviding,
          featureFlagger: FeatureFlagger,
@@ -138,6 +144,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          duckAiLauncherPromo: DuckAiLauncherPromo? = nil,
          userTierProvider: @escaping () -> AIChatUserTier = { .free },
          availableModelsProvider: @escaping () -> [AIChatModel] = { [] },
+         newChatDefaults: AIChatNewChatDefaultSource = AIChatNewChatDefaultSource(),
          isTrialEligibleProvider: @escaping () -> Bool = { false },
          allowsSubscriptionUpsellProvider: @escaping () -> Bool = { true },
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
@@ -146,7 +153,16 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         self.featureFlagger = featureFlagger
         self.remoteSettings = remoteSettings
         self.privacyConfigurationManager = privacyConfigurationManager
-        self.aiChatPreferencesPersistor = aiChatPreferencesPersistor
+        var aiChatPreferencesPersistor = aiChatPreferencesPersistor
+        Self.migrateLegacySelectedModelIdIfNeeded(from: keyValueStore, into: &aiChatPreferencesPersistor)
+        let startsNewChatsOnDefault = featureFlagger.isFeatureOn(.aiChatNewChatDefaultModel)
+        self.isModelPickPerTab = startsNewChatsOnDefault
+        self.modelPick = startsNewChatsOnDefault ? WebKeptModelPickStore() : PersistedModelPickStore(preferences: aiChatPreferencesPersistor)
+        self.newChatDefaults = startsNewChatsOnDefault ? newChatDefaults : nil
+        // One provider serves every page, so a Fire Window's page never re-points it.
+        let userDefaultModel = startsNewChatsOnDefault ? duckAiStorageHandlerProvider(.regular).map(DuckAiUserDefaultModelStore.init(storage:)) : nil
+        self.userDefaultModelChangesPublisher = userDefaultModel?.changes.receive(on: DispatchQueue.main).eraseToAnyPublisher()
+            ?? Empty().eraseToAnyPublisher()
         self.searchPreferences = searchPreferences
         self.windowControllersManager = windowControllersManager
         self.duckAiStorageHandlerProvider = duckAiStorageHandlerProvider
@@ -160,7 +176,9 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         self.allowsSubscriptionUpsellProvider = allowsSubscriptionUpsellProvider
         self.firePixel = firePixel
 
-        Self.migrateLegacySelectedModelIdIfNeeded(from: keyValueStore, into: &self.aiChatPreferencesPersistor)
+        defaultChangesCancellable = self.newChatDefaults?.defaultChanges
+            .sink { [weak self] in self?.usageLimitsChangedSubject.send(()) }
+        self.newChatDefaults?.observeUserDefaultModel(userDefaultModel, receivingUpdatesOn: DispatchQueue.main)
 
         // Address-bar Customize Responses changes (modal or toggle) post this; re-push config so open
         // NTPs update without waiting for their own toggle. The NTP's own paths notify directly.
@@ -274,35 +292,71 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         featureFlagger.isFeatureOn(.aiChatNtpChatTools)
     }
 
+    /// The shared pick, else the new-chat default; with per-tab picks, always the default. Web echoes it back.
     var selectedModelId: String? {
         get {
-            aiChatPreferencesPersistor.selectedModelId
+            modelPick.modelId ?? newChatDefaultSelection?.modelId
         }
         set {
-            guard newValue != aiChatPreferencesPersistor.selectedModelId else { return }
-            // The drawer's CTA by another route, so it settles the message too. Before the write:
-            // it needs the model we were on.
+            guard newValue != selectedModelId else { return }
+            // Before the write: settling the usage message needs the model we were on.
             if let newValue {
-                usageWarningViewModel?.userSwitchedModel(from: aiChatPreferencesPersistor.selectedModelId, to: newValue)
+                modelPicked(modelId: newValue, previousModelId: selectedModelId)
             }
-            aiChatPreferencesPersistor.selectedModelId = newValue
-            if newValue != nil {
-                PixelKit.fire(AIChatPixel.aiChatNtpModelSelected, frequency: .dailyAndCount, includeAppVersionParameter: true)
-            }
+            modelPick.modelId = newValue
         }
     }
 
     var selectedModelIdPublisher: AnyPublisher<String?, Never> {
-        aiChatPreferencesPersistor.selectedModelIdPublisher
+        modelPick.modelIdPublisher
     }
 
     var selectedModelShortName: String? {
         get {
-            aiChatPreferencesPersistor.selectedModelShortName
+            modelPick.modelShortName ?? newChatDefaultModel?.shortName
         }
         set {
-            aiChatPreferencesPersistor.selectedModelShortName = newValue
+            modelPick.modelShortName = newValue
         }
+    }
+
+    /// Sent only while new chats start on the default. Every New Tab Page prompt opens a new chat, and its tab
+    /// kept the pick, so anything sent other than the default counts as picked.
+    func newChatModelPixelParameters(sentModelId: String?,
+                                     sentReasoningEffort: String?,
+                                     isImageGeneration: Bool = false) -> DuckAINewChatModelPixelParameters? {
+        guard newChatDefaults != nil else { return nil }
+        return DuckAINewChatModelPixelParameters(sentModelId: sentModelId,
+                                                 sentReasoningEffort: sentReasoningEffort,
+                                                 isModelPicked: sentModelId != newChatDefaultSelection?.modelId,
+                                                 pickedReasoningEffort: sentReasoningEffort,
+                                                 newChatDefault: newChatDefaultSelection,
+                                                 isImageGeneration: isImageGeneration)
+    }
+
+    /// The drawer's CTA by another route, so it settles the message too.
+    func modelPicked(modelId: String, previousModelId: String?) {
+        usageWarningViewModel?.userSwitchedModel(from: previousModelId, to: modelId)
+        PixelKit.fire(AIChatPixel.aiChatNtpModelSelected, frequency: .dailyAndCount, includeAppVersionParameter: true)
+    }
+
+    func reasoningEffortPicked(_ reasoningEffort: String) {
+        guard isReasoningEffortEnabled else { return }
+        PixelKit.fire(AIChatPixel.aiChatNtpReasoningEffortSelected, frequency: .dailyAndCount, includeAppVersionParameter: true)
+    }
+
+    /// The model and effort a new chat starts on when nothing was picked; `nil` while new chats start on the last pick.
+    private var newChatDefaultSelection: AIChatNewChatSelection? {
+        newChatDefaults?.selectionOrLocalDefaultBeforeModelsLoad
+    }
+
+    private var newChatDefaultModel: AIChatModel? {
+        guard let modelId = newChatDefaultSelection?.modelId else { return nil }
+        return availableModelsProvider().first { $0.id == modelId }
+    }
+
+    private var newChatDefaultReasoningEffort: String? {
+        newChatDefaultSelection?.reasoningEffort(onModelId: selectedModelId)?.rawValue
     }
 
     var isReasoningEffortEnabled: Bool {
@@ -314,20 +368,20 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     var selectedReasoningEffort: String? {
         get {
             guard isReasoningEffortEnabled else { return nil }
-            return aiChatPreferencesPersistor.selectedReasoningEffort
+            return modelPick.reasoningEffort ?? newChatDefaultReasoningEffort
         }
         set {
             guard isReasoningEffortEnabled else { return }
-            guard newValue != aiChatPreferencesPersistor.selectedReasoningEffort else { return }
-            aiChatPreferencesPersistor.selectedReasoningEffort = newValue
-            if newValue != nil {
-                PixelKit.fire(AIChatPixel.aiChatNtpReasoningEffortSelected, frequency: .dailyAndCount, includeAppVersionParameter: true)
+            guard newValue != selectedReasoningEffort else { return }
+            modelPick.reasoningEffort = newValue
+            if let newValue {
+                reasoningEffortPicked(newValue)
             }
         }
     }
 
     var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> {
-        aiChatPreferencesPersistor.selectedReasoningEffortPublisher
+        modelPick.reasoningEffortPublisher
     }
 
     var isImageGenerationEnabled: Bool {
@@ -341,22 +395,29 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     @MainActor
     var imageGenerationModelId: String? {
         guard isUpdatedCreateImageEnabled else { return nil }
-        return imageGenerationModel(in: availableModelsProvider())?.id
+        let models = availableModelsProvider()
+        return imageGenerationModel(replacing: models.first(where: { $0.id == selectedModelId }), in: models)?.id
     }
 
     @MainActor
-    func activateImageGeneration() -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? {
+    var preferredImageGenerationModelId: String? {
+        AIChatModel.preferredImageGenerationModel(in: availableModelsProvider())?.id
+    }
+
+    /// With per-tab picks the store keeps nothing, so only the notice comes out of this; web switches the tab.
+    @MainActor
+    func activateImageGeneration(fromModelId: String?) -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? {
         guard isUpdatedCreateImageEnabled else { return nil }
 
         let models = availableModelsProvider()
-        let previousModel = models.first(where: { $0.id == aiChatPreferencesPersistor.selectedModelId })
-        guard let imageModel = imageGenerationModel(in: models),
+        let previousModel = models.first(where: { $0.id == (fromModelId ?? selectedModelId) })
+        guard let imageModel = imageGenerationModel(replacing: previousModel, in: models),
               previousModel?.id != imageModel.id else {
             return nil
         }
 
-        aiChatPreferencesPersistor.selectedModelId = imageModel.id
-        aiChatPreferencesPersistor.selectedModelShortName = imageModel.shortName
+        modelPick.modelId = imageModel.id
+        modelPick.modelShortName = imageModel.shortName
         clearReasoningEffortIfUnsupported(by: imageModel)
 
         guard let previousModel else { return nil }
@@ -367,23 +428,21 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         )
     }
 
-    private func imageGenerationModel(in models: [AIChatModel]) -> AIChatModel? {
-        if let selectedModel = models.first(where: { $0.id == aiChatPreferencesPersistor.selectedModelId }),
-           selectedModel.entityHasAccess,
-           selectedModel.supportsTool(.imageGeneration) {
-            return selectedModel
+    private func imageGenerationModel(replacing currentModel: AIChatModel?, in models: [AIChatModel]) -> AIChatModel? {
+        if let currentModel, currentModel.entityHasAccess, currentModel.supportsTool(.imageGeneration) {
+            return currentModel
         }
         return AIChatModel.preferredImageGenerationModel(in: models)
     }
 
     private func clearReasoningEffortIfUnsupported(by model: AIChatModel) {
-        guard let rawValue = aiChatPreferencesPersistor.selectedReasoningEffort else { return }
+        guard let rawValue = modelPick.reasoningEffort else { return }
         guard let effort = AIChatReasoningEffort(rawValue: rawValue) else {
-            aiChatPreferencesPersistor.selectedReasoningEffort = nil
+            modelPick.reasoningEffort = nil
             return
         }
         guard !model.supportedReasoningEffort.contains(effort) else { return }
-        aiChatPreferencesPersistor.selectedReasoningEffort = nil
+        modelPick.reasoningEffort = nil
     }
 
     var isWebSearchEnabled: Bool {
@@ -411,6 +470,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private(set) var usageWarningViewModel: DuckAiUsageWarningViewModel?
     private var highUsageNoticeSource: AIChatHighUsageNoticeSource?
     private var usageLimitsCancellables = Set<AnyCancellable>()
+    private var defaultChangesCancellable: AnyCancellable?
 
     var usageLimitsPublisher: AnyPublisher<Void, Never> {
         usageLimitsChangedSubject.eraseToAnyPublisher()
@@ -426,14 +486,14 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         usageWarningViewModel = store.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: availableModelsProvider,
-                currentModelIdProvider: { [aiChatPreferencesPersistor] in aiChatPreferencesPersistor.selectedModelId }
+                currentModelIdProvider: { [weak self] in self?.selectedModelId }
             ),
             isTrialEligible: isTrialEligibleProvider,
             allowsSubscriptionUpsell: allowsSubscriptionUpsellProvider,
             isFireMode: { burnerMode.isBurner }
         )
-        highUsageNoticeSource = store.makeHighUsageNoticeSource(modelProvider: { [aiChatPreferencesPersistor] in
-            (aiChatPreferencesPersistor.selectedModelId, aiChatPreferencesPersistor.selectedModelShortName)
+        highUsageNoticeSource = store.makeHighUsageNoticeSource(modelProvider: { [weak self] in
+            (self?.selectedModelId, self?.selectedModelShortName)
         })
         usageWarningViewModel?.onAction = { [weak self, store] action in
             switch action {
@@ -452,6 +512,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         store.snapshotUpdates?
             .sink { [weak self] in self?.usageWarningViewModel?.refresh() }
             .store(in: &usageLimitsCancellables)
+        observeOverLimitNewChatDefault(in: store)
         // After the first resolve, so entering Duck.ai mode doesn't push an update on top of the
         // `getConfig` response that triggered it.
         usageWarningViewModel?.$warning
@@ -459,6 +520,11 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             .removeDuplicates()
             .sink { [weak self] _ in self?.usageLimitsChangedSubject.send(()) }
             .store(in: &usageLimitsCancellables)
+    }
+
+    /// Over the usage limit, new chats start on the default web sends in the usage-limits snapshot.
+    private func observeOverLimitNewChatDefault(in store: DuckAiUsageLimitsStore) {
+        newChatDefaults?.observeOverLimitDefaults(store.overLimitNewChatDefaultPublisher(receivingUpdatesOn: ImmediateScheduler.shared))
     }
 
     @MainActor
@@ -512,15 +578,15 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             ? availableModelsProvider().filter { !$0.isAdvanced }
             : availableModelsProvider()
         let accessible = AIChatModelSectionBuilder.groupByAccess(models: models).accessible
-            .filter { $0.id != aiChatPreferencesPersistor.selectedModelId }
+            .filter { $0.id != selectedModelId }
         let byLabel = AIChatModelSectionBuilder.groupByRecommendationLabel(models: accessible)
         return byLabel.withLabel + byLabel.withoutLabel
     }
 
     private func applyModelSwitch(toModelId modelId: String, shortName: String?) {
         // Both, or the picker label keeps showing the model we just switched away from.
-        aiChatPreferencesPersistor.selectedModelId = modelId
-        aiChatPreferencesPersistor.selectedModelShortName = shortName
+        modelPick.modelId = modelId
+        modelPick.modelShortName = shortName
         guard let model = availableModelsProvider().first(where: { $0.id == modelId }) else { return }
         clearReasoningEffortIfUnsupported(by: model)
     }

@@ -78,6 +78,7 @@ final class AppContentBlocking {
         configurationStore: ConfigurationStore,
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
+        onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -98,7 +99,8 @@ final class AppContentBlocking {
         webExtensionAvailability: WebExtensionAvailabilityProviding?,
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
-        installDateProvider: @escaping () -> Date
+        installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) {
         let buildType = StandardApplicationBuildType()
         // When TEST_PRIVACY_CONFIG_PATH is set, skip cached config to use embedded (test) config
@@ -123,6 +125,7 @@ final class AppContentBlocking {
             configurationStore: configurationStore,
             contentScopeExperimentsManager: contentScopeExperimentsManager(),
             onboardingNavigationDelegate: onboardingNavigationDelegate,
+            onboardingPathStarter: onboardingPathStarter,
             appearancePreferences: appearancePreferences,
             themeManager: themeManager,
             startupPreferences: startupPreferences,
@@ -143,7 +146,8 @@ final class AppContentBlocking {
             webExtensionAvailability: webExtensionAvailability,
             dockCustomization: dockCustomization,
             reinstallUserDetection: reinstallUserDetection,
-            installDateProvider: installDateProvider
+            installDateProvider: installDateProvider,
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder
         )
     }
 
@@ -155,6 +159,7 @@ final class AppContentBlocking {
         configurationStore: ConfigurationStore,
         contentScopeExperimentsManager: @autoclosure @escaping () -> ContentScopeExperimentsManaging,
         onboardingNavigationDelegate: OnboardingNavigating,
+        onboardingPathStarter: @escaping () -> ContextualOnboardingPathStarting,
         appearancePreferences: AppearancePreferences,
         themeManager: ThemeManaging,
         startupPreferences: StartupPreferences,
@@ -175,7 +180,8 @@ final class AppContentBlocking {
         webExtensionAvailability: WebExtensionAvailabilityProviding?,
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
-        installDateProvider: @escaping () -> Date
+        installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.tld = tld
@@ -211,6 +217,7 @@ final class AppContentBlocking {
                                                   tld: tld,
                                                   featureFlagger: featureFlagger,
                                                   onboardingNavigationDelegate: onboardingNavigationDelegate,
+                                                  onboardingPathStarter: onboardingPathStarter,
                                                   appearancePreferences: appearancePreferences,
                                                   themeManager: themeManager,
                                                   startupPreferences: startupPreferences,
@@ -227,7 +234,8 @@ final class AppContentBlocking {
                                                   webExtensionAvailability: webExtensionAvailability,
                                                   dockCustomization: dockCustomization,
                                                   reinstallUserDetection: reinstallUserDetection,
-                                                  installDateProvider: installDateProvider)
+                                                  installDateProvider: installDateProvider,
+                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,
                                                                           compiledRulesSource: contentBlockingManager,

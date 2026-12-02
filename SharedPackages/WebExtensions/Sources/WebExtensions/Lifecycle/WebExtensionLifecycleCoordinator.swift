@@ -20,21 +20,30 @@ import Foundation
 import ConcurrencyExtensions
 import os.log
 
-public typealias WebExtensionInitialLoadWaiter = @MainActor () async -> Void
+/// How a wait on the shared startup gate ended.
+public enum WebExtensionInitialLoadResult: Sendable {
+    /// The startup finished, or the wait was cancelled or not needed.
+    case ready
+    /// The startup deadline released the wait before the startup finished.
+    case timedOut
+}
+
+public typealias WebExtensionInitialLoadWaiter = @MainActor () async -> WebExtensionInitialLoadResult
 
 /// Delays main-frame web navigations while the coordinator's shared startup gate is pending.
 public struct WebExtensionNavigationGate {
     public init() {}
 
+    @discardableResult
     public func waitIfNeeded(isMainFrame: Bool,
                              url: URL?,
-                             initialLoadWaiter: WebExtensionInitialLoadWaiter?) async {
+                             initialLoadWaiter: WebExtensionInitialLoadWaiter?) async -> WebExtensionInitialLoadResult {
         guard isMainFrame,
               let scheme = url?.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
-              let initialLoadWaiter else { return }
+              let initialLoadWaiter else { return .ready }
 
-        await initialLoadWaiter()
+        return await initialLoadWaiter()
     }
 }
 
@@ -66,57 +75,73 @@ public final class WebExtensionLifecycleCoordinator {
     /// document-start scripts to inject.
     private var initialLoadAndSync: Task<Void, Never>?
     private var didEnqueueInitialLoadAndSync = false
+    /// Until a full load has run, nothing is loaded by design, so a consistency check would report every
+    /// expected type as missing. A sync that runs first (e.g. from a config update) must not report.
+    private var hasLoadedInstalledExtensions = false
     // Pending from construction, including iOS's deferred load before protected data is available.
     private var isInitialLoadGateOpen = false
     private let initialLoadTimeout: TimeInterval
     private var initialLoadTimeoutTask: Task<Void, Never>?
-    private var initialLoadAndSyncWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
-    private var backgroundNavigationReadiness: (startup: Task<Void, Never>, wait: Task<Void, Never>)?
+    private var initialLoadAndSyncWaiters: [UUID: CheckedContinuation<WebExtensionInitialLoadResult, Never>] = [:]
+    private var backgroundNavigationReadiness: (startup: Task<Void, Never>, wait: Task<WebExtensionInitialLoadResult, Never>)?
 
     var isInitialLoadAndSyncPending: Bool {
         initialLoadAndSync != nil
+    }
+
+    /// Whether the launch `loadAndSync()` has been requested. Until then nothing is loaded, and a
+    /// data-clearing `reload()` would fall back to a full load that skips the host app's launch deferral.
+    public var hasRequestedInitialLoadAndSync: Bool {
+        didEnqueueInitialLoadAndSync
     }
 
     public var initialLoadWaiter: WebExtensionInitialLoadWaiter? {
         guard initialLoadGateEnabledProvider() else { return nil }
         guard isInitialLoadGateOpen else {
             return { [weak self] in
-                await self?.waitOnInitialLoadAndSync()
+                await self?.waitOnInitialLoadAndSync() ?? .ready
             }
         }
         guard let startup = manager.prepareEmbeddedBackgroundForNavigation() else { return nil }
         if let readiness = backgroundNavigationReadiness, readiness.startup == startup {
-            return { await Self.waitForCompletion(of: readiness.wait) }
+            return { await Self.waitForCompletion(of: readiness.wait) ?? .ready }
         }
         let timeout = initialLoadTimeout
         // One deadline belongs to the shared startup, not to every navigation. Keep the completed
         // wait after a timeout so later navigations bypass that same hung WebKit operation.
-        let wait = Task { @MainActor in
+        let wait = Task { @MainActor () -> WebExtensionInitialLoadResult in
             do {
                 try await withTimeout(timeout) {
                     await Self.waitForCompletion(of: startup)
                 }
+                return .ready
             } catch {
                 if !Task.isCancelled {
                     Logger.webExtensions.info("[CPM Background] Navigation wait released: \(String(describing: error), privacy: .public)")
                 }
+                return .timedOut
             }
         }
         backgroundNavigationReadiness = (startup, wait)
-        return { await Self.waitForCompletion(of: wait) }
+        return { await Self.waitForCompletion(of: wait) ?? .ready }
     }
 
-    private static func waitForCompletion(of task: Task<Void, Never>) async {
-        guard !Task.isCancelled else { return }
+    /// Returns nil when this caller is cancelled before the task completes.
+    @discardableResult
+    private static func waitForCompletion<Value: Sendable>(of task: Task<Value, Never>) async -> Value? {
+        guard !Task.isCancelled else { return nil }
         // Task.value ignores cancellation. The stream releases this caller without cancelling the
         // shared startup or another navigation's wait, including when WebKit never calls back.
-        let completion = AsyncStream<Void> { continuation in
+        let completion = AsyncStream<Value> { continuation in
             Task { @MainActor in
-                await task.value
+                continuation.yield(await task.value)
                 continuation.finish()
             }
         }
-        for await _ in completion { }
+        for await value in completion {
+            return value
+        }
+        return nil
     }
 
     public init(manager: WebExtensionManaging,
@@ -144,6 +169,7 @@ public final class WebExtensionLifecycleCoordinator {
                            }) { [weak self] in
             guard let self else { return }
             await self.loadAndSyncInstalledExtensions()
+            self.hasLoadedInstalledExtensions = true
             guard !Task.isCancelled else { return }
             if isInitialLoadAndSync, self.initialLoadGateEnabledProvider(), !self.isInitialLoadGateOpen {
                 // WebKit's callback may never arrive. Only the bounded gate wait belongs on the
@@ -177,9 +203,16 @@ public final class WebExtensionLifecycleCoordinator {
         await manager.syncEmbeddedExtensions(enabledTypes: enabledTypesProvider())
     }
 
-    /// Embedded sync only. Appearance / YouTube / feature-flag triggers.
+    /// Embedded sync only. Appearance / YouTube / feature-flag triggers. No-op until `loadAndSync()` is requested.
     @discardableResult
     public func sync() -> Task<Void, Never> {
+        guard didEnqueueInitialLoadAndSync else {
+            // A config update or settings change can arrive before the host app's deferred launch load, e.g.
+            // in the background. Syncing then installs without loading; the launch `loadAndSync()` syncs
+            // with the state current at that point instead.
+            Logger.webExtensions.debug("⏭️ Skipping embedded sync — the initial load has not been requested yet")
+            return Task {}
+        }
         if let pendingSync { return pendingSync }
         let task = enqueue(clearPendingOnStart: { [weak self] in self?.pendingSync = nil }) { [weak self] in
             guard let self else { return }
@@ -197,6 +230,7 @@ public final class WebExtensionLifecycleCoordinator {
         enqueue { [weak self] in
             guard let self else { return }
             await self.manager.loadInstalledExtensions()
+            self.hasLoadedInstalledExtensions = true
             guard !Task.isCancelled else { return }
             self.reportConsistency()
         }
@@ -230,6 +264,10 @@ public final class WebExtensionLifecycleCoordinator {
 
     /// Compares enabled embedded types against loaded ones and fires pixels. Runs on the chain.
     private func reportConsistency() {
+        guard hasLoadedInstalledExtensions else {
+            Logger.webExtensions.debug("🩺 Skipping web extension state check — installed extensions have not been loaded yet")
+            return
+        }
         let expected = enabledTypesProvider()
         let loaded = manager.loadedEmbeddedExtensionTypes
 
@@ -271,22 +309,23 @@ public final class WebExtensionLifecycleCoordinator {
         openInitialLoadGate()
     }
 
-    private func openInitialLoadGate() {
+    private func openInitialLoadGate(result: WebExtensionInitialLoadResult = .ready) {
         if !isInitialLoadGateOpen, let startup = manager.pendingEmbeddedBackgroundStartup {
             // The launch deadline already paid for this exact startup. A later navigation must
             // not start another timeout while the same WebKit callback remains outstanding.
-            backgroundNavigationReadiness = (startup, Task {})
+            backgroundNavigationReadiness = (startup, Task { .ready })
         }
         isInitialLoadGateOpen = true
         initialLoadTimeoutTask?.cancel()
         initialLoadTimeoutTask = nil
         let waiters = Array(initialLoadAndSyncWaiters.values)
         initialLoadAndSyncWaiters.removeAll()
-        waiters.forEach { $0.resume() }
+        waiters.forEach { $0.resume(returning: result) }
     }
 
-    private func waitOnInitialLoadAndSync() async {
-        guard !isInitialLoadGateOpen, !Task.isCancelled else { return }
+    @discardableResult
+    private func waitOnInitialLoadAndSync() async -> WebExtensionInitialLoadResult {
+        guard !isInitialLoadGateOpen, !Task.isCancelled else { return .ready }
         if initialLoadTimeoutTask == nil {
             // One deadline for every tab and the lifecycle chain, starting with the first wait.
             initialLoadTimeoutTask = Task { @MainActor [weak self, initialLoadTimeout] in
@@ -295,22 +334,22 @@ public final class WebExtensionLifecycleCoordinator {
                 } catch {
                     return
                 }
-                self?.openInitialLoadGate()
+                self?.openInitialLoadGate(result: .timedOut)
             }
         }
         let waiterID = UUID()
         // Cancelling one navigation must not cancel the shared load or release other waiters.
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<WebExtensionInitialLoadResult, Never>) in
                 guard !isInitialLoadGateOpen, !Task.isCancelled else {
-                    continuation.resume()
+                    continuation.resume(returning: .ready)
                     return
                 }
                 initialLoadAndSyncWaiters[waiterID] = continuation
             }
         } onCancel: {
             Task { @MainActor [weak self] in
-                self?.initialLoadAndSyncWaiters.removeValue(forKey: waiterID)?.resume()
+                self?.initialLoadAndSyncWaiters.removeValue(forKey: waiterID)?.resume(returning: .ready)
             }
         }
     }

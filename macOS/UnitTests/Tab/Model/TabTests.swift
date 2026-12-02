@@ -921,6 +921,12 @@ final class TabTests: XCTestCase {
         XCTAssertFalse(tab.canReportBrokenSite)
     }
 
+    @MainActor func testOpeningSettingsAgainClearsSyncSourceAndPreservesPane() {
+        tab = Tab(content: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: .typedURLDuckCom)))
+        tab.setContent(.settings(pane: nil))
+        XCTAssertEqual(tab.content, .settings(pane: .sync))
+    }
+
     @MainActor func testCanReportBrokenSiteIsFalseForSettingsContent() {
         tab = Tab(content: .settings(pane: nil))
         XCTAssertFalse(tab.canReportBrokenSite)
@@ -1018,6 +1024,10 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func extensionPermissions(for identifier: String) -> [String] { [] }
     func extensionMatchPatterns(for identifier: String) -> [String] { [] }
     func hasAccessToPrivateData(for identifier: String) -> Bool? { nil }
+    @MainActor func hasHitNativeMessagingLimitation(identifier: String) -> Bool { false }
+    @MainActor func isNativeMessagingAlertSuppressed(identifier: String) -> Bool { false }
+    @MainActor func suppressNativeMessagingAlert(identifier: String) {}
+    @MainActor func pixelExtension(identifier: String) -> WebExtensionPixelExtension { .other }
     func setHasAccessToPrivateData(_ allowed: Bool, for identifier: String) throws {}
     func extensionContext(for url: URL) -> WKWebExtensionContext? { context }
     func context(for identifier: String) -> WKWebExtensionContext? { nil }

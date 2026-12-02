@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import Combine
 import Foundation
 
 typealias BrowserToolScopeProvider = @MainActor (BrowserToolCallContext) -> BrowserToolScope?
@@ -30,17 +31,24 @@ final class BrowserToolScope {
     let source: MultiTabAttachmentSource
     let selectedTabID: () -> String?
     let selectTab: (Tab) -> Bool
+    let openTab: (@MainActor (URL) -> String?)?
+    let resolveTabsToClose: (@MainActor ([String]) -> Result<CloseTabsBrowserTool.PreparedBatch, BrowserToolFailure>)?
     private weak var owner: Tab?
     private var isRevoked = false
+    let revocations = PassthroughSubject<Void, Never>()
 
     init(owner: Tab, source: MultiTabAttachmentSource, selectedTabID: @escaping () -> String?,
-         selectTab: @escaping (Tab) -> Bool = { _ in false }) {
+         selectTab: @escaping (Tab) -> Bool = { _ in false },
+         openTab: (@MainActor (URL) -> String?)? = nil,
+         resolveTabsToClose: (@MainActor ([String]) -> Result<CloseTabsBrowserTool.PreparedBatch, BrowserToolFailure>)? = nil) {
         self.owner = owner
         self.ownerTabID = owner.uid
         self.isBurner = owner.mode == .fire
         self.source = source
         self.selectedTabID = selectedTabID
         self.selectTab = selectTab
+        self.openTab = openTab
+        self.resolveTabsToClose = resolveTabsToClose
     }
 
     var isValid: Bool {
@@ -56,7 +64,14 @@ final class BrowserToolScope {
         isValid && tab.mode == .normal && source.tabsProvider().contains { $0 === tab }
     }
 
+    func canRead(_ tab: Tab) -> Bool {
+        guard contains(tab), let url = tab.link?.url else { return false }
+        return !AIChatTabMetadata.shouldExcludeFromTabPicker(url)
+    }
+
     func revoke() {
+        guard !isRevoked else { return }
         isRevoked = true
+        revocations.send(())
     }
 }

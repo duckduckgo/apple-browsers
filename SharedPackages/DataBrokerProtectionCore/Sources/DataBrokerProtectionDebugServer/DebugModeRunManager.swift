@@ -20,6 +20,7 @@ import DataBrokerProtectionCore
 import DataBrokerProtectionDebugServer
 import Foundation
 import os.log
+import WebKit
 
 public final class DebugModeRunManager: DataBrokerProtectionDebugModeRunning, @unchecked Sendable {
 
@@ -61,6 +62,20 @@ public final class DebugModeRunManager: DataBrokerProtectionDebugModeRunning, @u
             self?.addEventToActiveRun(summary: "Email confirmation", details: message)
         }
     }
+
+    #if DEBUG
+    public func applyingDebugPIRSettings(to result: DebugPrerequisiteResult) -> DebugPrerequisiteResult {
+        let settings = runner.settings
+        var endpoint = URLComponents(url: settings.endpointURL, resolvingAgainstBaseURL: false)
+        endpoint?.user = nil
+        endpoint?.password = nil
+        endpoint?.query = nil
+        endpoint?.fragment = nil
+        return DebugPrerequisiteResult(status: result.status, backend: result.backend, environment: result.environment,
+                                       pirEnvironment: settings.selectedEnvironment.rawValue, pirEndpoint: endpoint?.string,
+                                       authenticated: result.authenticated, errorCode: result.errorCode)
+    }
+    #endif
 
     // MARK: - DataBrokerProtectionDebugModeRunning
 
@@ -169,13 +184,33 @@ public final class DebugModeRunManager: DataBrokerProtectionDebugModeRunning, @u
 
     private func optOut(_ scanResult: DebugScanResult, resultId: String, showWebView: Bool, runId: String) async {
         let label = DebugModeRunner.profileQueryText(for: scanResult.profileQuery)
+        guard !scanResult.dataBroker.performsOptOutWithinParent() else {
+            setOptOutStatus(.optsOutInParent, resultId: resultId, runId: runId)
+            addEvent(runId, kind: .history, profileQuery: label,
+                     summary: "Opt-out skipped: broker opts out in parent",
+                     details: scanResult.dataBroker.parent ?? "")
+            return
+        }
         addHistoryEvent(.optOutStarted, runId: runId, profileQuery: label)
+        // Without an observer, a headless run of an assisted broker fails at once with userAssistanceRequired.
+        var assistanceObserver: DebugAssistanceObserver?
+        if showWebView, scanResult.dataBroker.requiresUserAssistance {
+            assistanceObserver = await MainActor.run {
+                DebugAssistanceObserver(onUserTurn: { [weak self] webView, step in
+                    self?.addEvent(runId, kind: .history, profileQuery: label, summary: "Waiting for the user", details: step ?? "")
+                    #if os(macOS)
+                    webView?.window?.orderFrontRegardless()
+                    #endif
+                })
+            }
+        }
         do {
             let requiresEmailConfirmation = try await runner.optOut(scanResult,
                                                                     dataBroker: scanResult.dataBroker,
                                                                     showWebView: showWebView,
                                                                     timeout: optOutTimeout,
-                                                                    stageCalculator: stageCalculator(runId: runId, stepType: .optOut, broker: scanResult.dataBroker, profileQuery: label))
+                                                                    stageCalculator: stageCalculator(runId: runId, stepType: .optOut, broker: scanResult.dataBroker, profileQuery: label),
+                                                                    assistanceObserver: assistanceObserver)
             if requiresEmailConfirmation {
                 setOptOutStatus(.awaitingEmailConfirmation, resultId: resultId, runId: runId)
                 addHistoryEvent(.optOutSubmittedAndAwaitingEmailConfirmation, runId: runId, profileQuery: label)

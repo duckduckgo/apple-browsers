@@ -91,6 +91,7 @@ final class ScriptSourceProviderTests: XCTestCase {
             tld: Application.appDelegate.tld,
             featureFlagger: featureFlagger,
             onboardingNavigationDelegate: CapturingOnboardingNavigation(),
+            onboardingPathStarter: { CapturingPathStarter() },
             appearancePreferences: appearancePreferences,
             themeManager: MockThemeManager(),
             startupPreferences: startupPreferences,
@@ -107,7 +108,8 @@ final class ScriptSourceProviderTests: XCTestCase {
             webExtensionAvailability: nil,
             dockCustomization: DockCustomizerMock(),
             reinstallUserDetection: MockReinstallingUserDetecting(),
-            installDateProvider: { Date() }
+            installDateProvider: { Date() },
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder()
         )
 
         let cohorts = try XCTUnwrap(sourceProvider.currentCohorts)

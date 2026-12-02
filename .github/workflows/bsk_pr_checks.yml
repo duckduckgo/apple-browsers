@@ -36,7 +36,6 @@ on:
       - '.github/shared-package-checks.json'
       - 'scripts/run-shared-package-checks.sh'
       - 'scripts/check-swift-concurrency-warnings.py'
-      - 'scripts/check-public-api.py'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request
     # We're also adding ready_for_review to run checks when a draft PR becomes ready for review.
@@ -58,7 +57,6 @@ jobs:
         .github/shared-package-checks.json
         scripts/run-shared-package-checks.sh
         scripts/check-swift-concurrency-warnings.py
-        scripts/check-public-api.py
         .github/workflows/should_run_pr_checks.yml
         .github/actions/**
         .xcode-version

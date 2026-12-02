@@ -93,9 +93,12 @@ final class SegmentSkipPrefixListService {
                 backgroundTask.setTaskCompleted(success: true)
                 return
             }
-            let check = Task { [manager] in
+            let check = Task { @MainActor [manager] in
                 await manager.performBackgroundCheck()
-                backgroundTask.setTaskCompleted(success: true)
+                // After expiry the task is already completed as failed.
+                if !Task.isCancelled {
+                    backgroundTask.setTaskCompleted(success: true)
+                }
                 self.updateBackgroundTask()
             }
             backgroundTask.expirationHandler = {

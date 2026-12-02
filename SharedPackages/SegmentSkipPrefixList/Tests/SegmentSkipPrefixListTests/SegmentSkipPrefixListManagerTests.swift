@@ -29,6 +29,7 @@ final class SegmentSkipPrefixListManagerTests {
         var isEnabled = true
         var checkCount = 0
         var checkError: Error?
+        var checkWaitsForCancellation = false
     }
 
     private typealias Fixtures = PrefixListFixtures
@@ -45,6 +46,7 @@ final class SegmentSkipPrefixListManagerTests {
             isEnabled: { environment.isEnabled },
             runCheck: {
                 environment.checkCount += 1
+                if environment.checkWaitsForCancellation { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
                 if let error = environment.checkError { throw error }
             },
             now: { environment.now },
@@ -100,6 +102,20 @@ final class SegmentSkipPrefixListManagerTests {
         await manager.start()
         #expect(environment.checkCount == 1)
         #expect(!FileManager.default.fileExists(atPath: store.fileURL.path))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Cancelling a background check stops the download without counting a failure", .timeLimit(.minutes(1)))
+    func backgroundCheckCancelled() async {
+        environment.checkWaitsForCancellation = true
+        let manager = self.manager
+        let backgroundCheck = Task { await manager.performBackgroundCheck() }
+        while environment.checkCount == 0 { await Task.yield() }
+
+        backgroundCheck.cancel()
+        await backgroundCheck.value
+        #expect(await manager.schedule.failedAttempts == 0)
+        #expect(await manager.lastSuccessfulCheckDate == nil)
     }
 
     @available(iOS 16, macOS 13, *)

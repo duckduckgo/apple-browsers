@@ -187,7 +187,7 @@ public actor SegmentSkipPrefixListManager {
     private func performCheck(isRetry: Bool) async {
         // Callers arriving during a check share its result.
         if let checkTask {
-            await checkTask.value
+            await Self.waitForCheck(checkTask)
             return
         }
         if !isRetry {
@@ -198,9 +198,18 @@ public actor SegmentSkipPrefixListManager {
 
         let task = Task { await runAndRecordCheck() }
         checkTask = task
-        await task.value
+        await Self.waitForCheck(task)
         checkTask = nil
         armTimer()
+    }
+
+    /// Cancelling the caller cancels the check, e.g. when an iOS background task runs out of time.
+    private static func waitForCheck(_ task: Task<Void, Never>) async {
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func runAndRecordCheck() async {

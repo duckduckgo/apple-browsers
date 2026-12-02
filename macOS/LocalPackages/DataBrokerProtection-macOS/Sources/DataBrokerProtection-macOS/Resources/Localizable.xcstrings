@@ -86,25 +86,25 @@
       }
     },
     "pir.assisted.stop-confirmation.detail": {
-      "comment": "Explains what closing an unfinished removal window does.",
+      "comment": "Explains what stopping an unfinished removal does.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Closing this window stops the request. You can start it again from the dashboard."
+            "value": "This stops the request. You can start it again from the dashboard."
           }
         }
       }
     },
     "pir.assisted.stop-confirmation.title": {
-      "comment": "Title of the confirmation shown when closing an unfinished removal window. %@ is the data broker name.",
+      "comment": "Title of the confirmation shown before stopping an unfinished removal. %@ is the data broker name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop removing you from %@?"
+            "value": "Stop removing your info from %@?"
           }
         }
       }

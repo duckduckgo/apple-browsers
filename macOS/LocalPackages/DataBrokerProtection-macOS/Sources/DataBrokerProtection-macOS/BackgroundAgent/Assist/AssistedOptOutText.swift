@@ -109,14 +109,14 @@ enum AssistedOptOutText {
 
     static func stopConfirmationTitle(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.stop-confirmation.title", bundle: .module,
-                                      value: "Stop removing you from %@?",
-                                      comment: "Title of the confirmation shown when closing an unfinished removal window. %@ is the data broker name.")
+                                      value: "Stop removing your info from %@?",
+                                      comment: "Title of the confirmation shown before stopping an unfinished removal. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
 
     static let stopConfirmationDetail = NSLocalizedString("pir.assisted.stop-confirmation.detail", bundle: .module,
-                                                 value: "Closing this window stops the request. You can start it again from the dashboard.",
-                                                 comment: "Explains what closing an unfinished removal window does.")
+                                                 value: "This stops the request. You can start it again from the dashboard.",
+                                                 comment: "Explains what stopping an unfinished removal does.")
 
     static let keepGoing = NSLocalizedString("pir.assisted.keep-going", bundle: .module,
                                                  value: "Keep Going",

@@ -185,6 +185,32 @@ final class TranslationSettingsViewModelTests {
         #expect(store.deleted == ["es-en"])
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func deletingTheLastPackLeavesEditMode() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+        viewModel.isEditing = true
+
+        viewModel.delete(viewModel.packs[0])
+
+        #expect(!viewModel.isEditing)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func editModeStaysWhilePacksRemain() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1]), try pack("fr-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+        viewModel.isEditing = true
+
+        viewModel.delete(viewModel.packs[0])
+        #expect(viewModel.isEditing)
+
+        viewModel.delete(viewModel.packs[0])
+        #expect(!viewModel.isEditing)
+    }
+
     private let toasts = FakeToasts()
 
     private func makeViewModel(_ store: FakePacksStore, appSettings: AppSettings = AppSettingsMock()) -> TranslationSettingsViewModel {

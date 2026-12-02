@@ -28,17 +28,19 @@ struct SettingsTranslationsView: View {
 
     var body: some View {
         List {
-            let description = SettingsDescription(image: DesignSystemImages.Color.Size96.translate,
-                                                  title: UserText.settingsTranslations,
-                                                  status: nil,
-                                                  explanation: UserText.settingsTranslationsDescription)
-            SettingsDescriptionView(content: description)
+            if !viewModel.isEditing {
+                let description = SettingsDescription(image: DesignSystemImages.Color.Size96.translate,
+                                                      title: UserText.settingsTranslations,
+                                                      status: nil,
+                                                      explanation: UserText.settingsTranslationsDescription)
+                SettingsDescriptionView(content: description)
 
-            Section {
-                SettingsCellView(label: UserText.settingsTranslationsAskToTranslate,
-                                 accessory: .toggle(isOn: $viewModel.askToTranslatePages))
-            } footer: {
-                Text(UserText.settingsTranslationsAskToTranslateFooter)
+                Section {
+                    SettingsCellView(label: UserText.settingsTranslationsAskToTranslate,
+                                     accessory: .toggle(isOn: $viewModel.askToTranslatePages))
+                } footer: {
+                    Text(UserText.settingsTranslationsAskToTranslateFooter)
+                }
             }
 
             Section {
@@ -52,6 +54,10 @@ struct SettingsTranslationsView: View {
                     ForEach(viewModel.packs) { pack in
                         SettingsCellView(label: pack.name, accessory: .rightDetail(pack.size))
                     }
+                    // Swipe to delete, and the red delete controls in Edit mode.
+                    .onDelete { offsets in
+                        offsets.map { viewModel.packs[$0] }.forEach(viewModel.delete)
+                    }
                 }
             } header: {
                 Text(UserText.settingsTranslationsLanguagePacks)
@@ -61,6 +67,16 @@ struct SettingsTranslationsView: View {
                                     displayMode: .inline,
                                     viewModel: settingsViewModel)
         .background(Color(designSystemColor: .background))
+        .environment(\.editMode, .constant(viewModel.isEditing ? .active : .inactive))
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if !viewModel.packs.isEmpty {
+                    Button(viewModel.isEditing ? UserText.navigationTitleDone : UserText.navigationTitleEdit) {
+                        viewModel.isEditing.toggle()
+                    }
+                }
+            }
+        }
         .onAppear {
             viewModel.reload()
         }

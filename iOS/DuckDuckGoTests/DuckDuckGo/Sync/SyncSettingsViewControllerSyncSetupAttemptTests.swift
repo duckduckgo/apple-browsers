@@ -677,7 +677,7 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
           .timeLimit(.minutes(1)),
           arguments: [
             (SyncSettingsViewModel.PreservedAccountContinuation.setup(.simplifiedToggle), SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
-            (.setup(.pairing), .newlySyncing, "success_screen_shown"),
+            (.setup(.pairing), .newlySyncing, "recovery_code_shown"),
             (.setup(.pairing), .alreadySyncing, "success_screen_shown"),
             (.recover, .recovery, "success_screen_shown")
           ])

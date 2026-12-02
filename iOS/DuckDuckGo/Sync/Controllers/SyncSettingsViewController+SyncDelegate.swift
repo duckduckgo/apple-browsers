@@ -1130,8 +1130,7 @@ extension SyncSettingsViewController {
     }
 
     func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
-        let isBackup = destination == .newlySyncing && syncSetupAttemptTracker.currentSetupMode == .singleDevice
-        syncSetupAttemptTracker.succeed(isBackup ? .recoveryCodeShown : .successScreenShown)
+        syncSetupAttemptTracker.succeed(destination == .newlySyncing ? .recoveryCodeShown : .successScreenShown)
     }
 
     fileprivate func endSyncSetupAttemptIfDeviceAuthDidNotPass(_ result: SyncSettingsViewModel.SetupAuthenticationResult) {

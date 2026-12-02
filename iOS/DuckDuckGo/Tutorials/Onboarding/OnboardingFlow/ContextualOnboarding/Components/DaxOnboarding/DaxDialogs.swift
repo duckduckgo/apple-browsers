@@ -765,6 +765,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         return homeScreenSpec
     }
 
+    private var subscriptionPromotionIfEligible: HomeScreenSpec? {
+        onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen ? .subscriptionPromotion : nil
+    }
+
     private func peekNextHomeScreenMessageExperiment() -> HomeScreenSpec? {
         if nextHomeScreenMessageOverride != nil {
             return nextHomeScreenMessageOverride
@@ -773,14 +777,7 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         guard isEnabled else { return nil }
 
         // If the user has already seen the end of journey dialog we want to check if the user is eligible to purchase Subscription and if so, display an additional Subscription promotion dialog.
-        guard !finalDaxDialogSeen else {
-
-            if onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen {
-                return .subscriptionPromotion
-            }
-
-            return nil
-        }
+        guard !finalDaxDialogSeen else { return subscriptionPromotionIfEligible }
 
         // Chat-first path: visit-site and trackers-blocked steps come after fire, so EOJ is
         // delivered via presentChatPathOnboardingCompletionIfNeeded — suppress .final here.

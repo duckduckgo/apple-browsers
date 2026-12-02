@@ -297,126 +297,17 @@ final class AssistedOptOutPageLockView: NSView {
     }
 }
 
-/// Draws a pulsing yellow glow around the page edge while the user has a step to do.
-@MainActor
-final class AssistedOptOutEdgeOverlayView: NSView {
-    enum Edge {
-        case none
-        case user
-    }
-
-    private static let edgeWidth: CGFloat = 3
-    private static let glowRadius: CGFloat = 16
-    private static let pulseKey = "pulse"
-
-    private let edgeLayer = CALayer()
-    private let innerShadowLayer = CAShapeLayer()
-    private var edge = Edge.none
-    private var reduceMotionObservation: NSObjectProtocol?
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.masksToBounds = true
-        innerShadowLayer.fillRule = .evenOdd
-        innerShadowLayer.fillColor = NSColor.clear.cgColor
-        innerShadowLayer.shadowOffset = .zero
-        innerShadowLayer.shadowRadius = Self.glowRadius
-        innerShadowLayer.shadowOpacity = 0
-        edgeLayer.borderWidth = Self.edgeWidth
-        edgeLayer.borderColor = NSColor.clear.cgColor
-        layer?.addSublayer(innerShadowLayer)
-        layer?.addSublayer(edgeLayer)
-        reduceMotionObservation = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.applyEdge() }
-        }
-    }
-
-    deinit {
-        reduceMotionObservation.map(NSWorkspace.shared.notificationCenter.removeObserver)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        nil
-    }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        edgeLayer.frame = bounds
-        innerShadowLayer.frame = bounds
-        innerShadowLayer.path = Self.ringPath(outside: bounds, width: Self.glowRadius * 3)
-        CATransaction.commit()
-    }
-
-    private static func ringPath(outside rect: CGRect, width: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.addRect(rect.insetBy(dx: -width, dy: -width))
-        path.addRect(rect)
-        return path
-    }
-
-    func setEdge(_ edge: Edge) {
-        guard edge != self.edge else { return }
-        self.edge = edge
-        applyEdge()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        applyEdge()
-    }
-
-    private func applyEdge() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            updateEdgeColors()
-        }
-    }
-
-    private func updateEdgeColors() {
-        innerShadowLayer.removeAnimation(forKey: Self.pulseKey)
-        guard edge == .user else {
-            edgeLayer.borderColor = NSColor.clear.cgColor
-            innerShadowLayer.fillColor = NSColor.clear.cgColor
-            innerShadowLayer.shadowOpacity = 0
-            return
-        }
-        let color = NSColor(designSystemColor: .statusYellowPrimary, palette: .default)
-        edgeLayer.borderColor = color.cgColor
-        innerShadowLayer.fillColor = color.cgColor
-        innerShadowLayer.shadowColor = color.cgColor
-        innerShadowLayer.shadowOpacity = 0.5
-
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let pulse = CABasicAnimation(keyPath: "shadowOpacity")
-        pulse.fromValue = 0.8
-        pulse.toValue = 0.3
-        pulse.duration = 0.8
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        innerShadowLayer.add(pulse, forKey: Self.pulseKey)
-    }
-}
-
-/// Covers the page area until the broker page loads. It shows the intro before the user starts, then a loading placeholder.
 @MainActor
 struct AssistedOptOutPageCover: View {
     @Environment(\.designSystemPalette) private var palette
     @ObservedObject var session: AssistedOptOutSession
+    let close: () -> Void
+    let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
 
     var body: some View {
         Group {
             if session.phase == .ready {
-                AssistedOptOutIntroView(session: session)
+                AssistedOptOutIntroView(session: session, close: close, loadFavicon: loadFavicon)
             } else {
                 loadingPlaceholder
             }

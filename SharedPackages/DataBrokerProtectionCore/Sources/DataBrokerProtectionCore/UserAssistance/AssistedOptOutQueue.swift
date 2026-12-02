@@ -100,9 +100,17 @@ public final class AssistedOptOutQueue {
     }
 
     public func start(id: AssistedOptOutID) async throws {
+        if let session, session.id == id, session.phase == .failed { invalidate() }
         guard let candidates = try await availableSnapshot()?.candidates else { return }
         if let session, !session.isFinished || session.id == id {
+            let isRetry = session.id == id && session.phase == .failed
+            if isRetry, !candidates.contains(where: { $0.id == id && needsUser($0) }) {
+                self.session = nil
+                presenter?.dismiss(session)
+                return
+            }
             presenter?.present(session)
+            if isRetry { session.begin() }
             return
         }
         guard let candidate = candidates.first(where: { $0.id == id && needsUser($0) }),
@@ -188,7 +196,7 @@ public final class AssistedOptOutQueue {
 
     private func run(_ session: AssistedOptOutSession, candidate: Candidate,
                      cancellation: AttemptCancellation) async -> AssistedOptOutOutcome {
-        guard await dependencies.isAuthenticatedUser() else { return .failed }
+        guard await dependencies.isAuthenticatedUser() else { return cancellation.outcome ?? .failed }
         if let outcome = cancellation.outcome { return outcome }
         let subJob = BrokerProfileOptOutSubJob(dependencies: dependencies)
         do {
@@ -280,5 +288,5 @@ private final class AttemptCancellation: @unchecked Sendable {
         lock.withLock { cancelledByUser.map { $0 ? .cancelled : .failed } }
     }
 
-    func cancel(byUser: Bool) { lock.withLock { if cancelledByUser == nil { cancelledByUser = byUser } } }
+    func cancel(byUser: Bool) { lock.withLock { if byUser || cancelledByUser == nil { cancelledByUser = byUser } } }
 }

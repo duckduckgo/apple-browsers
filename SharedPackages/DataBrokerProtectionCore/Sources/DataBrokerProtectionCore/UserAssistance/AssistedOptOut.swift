@@ -64,6 +64,7 @@ public struct AssistedOptOut: Codable, Equatable, Sendable {
         case userInControl
         /// The opt-out request was sent to the broker.
         case submitted
+        case failed
     }
 
     /// Progress through the broker's opt-out steps, shown while the attempt runs. `index` counts from zero.
@@ -135,14 +136,13 @@ public enum AssistedAttemptPhase: Equatable, Sendable {
 }
 
 public extension AssistedOptOut.State {
-    /// `ready`, `userTurn` and `failed` all wait on the user. If the window is in front they are already on it (`userInControl`),
-    /// otherwise the dashboard has to bring them back (`needsUser`).
     init(phase: AssistedAttemptPhase, isWindowKey: Bool) {
         switch phase {
-        case .ready, .userTurn, .failed: self = isWindowKey ? .userInControl : .needsUser
+        case .ready, .userTurn: self = isWindowKey ? .userInControl : .needsUser
         case .queued: self = .waiting
         case .agentInControl: self = .agentInControl
         case .submitted: self = .submitted
+        case .failed: self = .failed
         }
     }
 }

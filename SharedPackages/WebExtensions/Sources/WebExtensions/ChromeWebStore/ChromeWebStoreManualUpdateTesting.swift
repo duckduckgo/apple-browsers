@@ -63,7 +63,7 @@ public struct ChromeWebStoreManualUpdateTesting {
     func serverStatus() async throws -> (version: String, processIdentifier: Int32) {
         let data = try await localData(at: "status")
         let status = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let version = status?["version"] as? String, ["1.0", "2.0"].contains(version),
+        guard let version = status?["version"] as? String, ["1.0", "2.0", "3.0"].contains(version),
               let identifier = status?["pid"] as? NSNumber, identifier.int32Value > 0 else {
             throw CocoaError(.coderReadCorrupt)
         }
@@ -186,7 +186,7 @@ private final class ManualUpdateURLProtocol: URLProtocol, URLSessionTaskDelegate
             return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                 .first(where: { $0.name == "x" })?.value?.contains("id=" + ChromeWebStoreManualUpdateTesting.extensionID) == true
         }
-        return ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip"].contains(url.path)
+        return ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip", "/manual-extension-test/v3.zip"].contains(url.path)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -262,6 +262,8 @@ extension ChromeWebStoreManualUpdateTesting {
     10. Restart the app.
     11. Open the popup.
         Expect: version 2.0 and the saved counter value.
+    12. To test a permission increase, select Offer v3 (3.0) and repeat steps 8–11.
+        v3 also requests the tabs permission and access to https://duckduckgo.com/*.
 
     Console filter: s:WebExtensions m:update
     Stop Local Server, closing the app, or releasing the menu stops the server and removes its temporary files.
@@ -331,7 +333,7 @@ extension ChromeWebStoreManualUpdateTesting {
     button:focus-visible{outline:2px solid Highlight;outline-offset:3px}code{font-size:14px}
     </style></head><body><h1>Extension Update Testing</h1><p>Currently offered version</p>
     <p class="version">__OFFERED_VERSION__</p><form class="buttons" method="post" action="/offer">
-    <button name="version" value="1.0">Offer v1 (1.0)</button><button name="version" value="2.0">Offer v2 (2.0)</button>
+    <button name="version" value="1.0">Offer v1 (1.0)</button><button name="version" value="2.0">Offer v2 (2.0)</button><button name="version" value="3.0">Offer v3 (3.0, extra permissions)</button>
     </form><p>This controls what the local server offers. It does not install an update.</p>
     <p>After offering v2, open <code>Debug → Web Extensions → Check for Updates…</code>,
     then click <code>Check for Updates</code> in the window.
@@ -355,10 +357,13 @@ extension ChromeWebStoreManualUpdateTesting {
 
     def make_packages():
         icon = make_icon()
-        for version, filename in [("1.0", "v1.zip"), ("2.0", "v2.zip")]:
+        for version, filename in [("1.0", "v1.zip"), ("2.0", "v2.zip"), ("3.0", "v3.zip")]:
             manifest = {"manifest_version": 3, "name": "Extension Update Test", "version": version,
                         "permissions": ["storage"], "icons": {"64": "icon.png"},
                         "action": {"default_popup": "popup.html", "default_icon": "icon.png"}}
+            if version == "3.0":
+                manifest["permissions"].append("tabs")
+                manifest["host_permissions"] = ["https://duckduckgo.com/*"]
             with zipfile.ZipFile(ROOT / filename, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("manifest.json", json.dumps(manifest))
                 archive.writestr("popup.html", HTML)
@@ -398,7 +403,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 if tuple(map(int, installed.split("."))) >= tuple(map(int, version.split("."))):
                     update = '<updatecheck status="noupdate"/>'
                 else:
-                    filename = "v1.zip" if version == "1.0" else "v2.zip"
+                    filename = "v" + version.split(".")[0] + ".zip"
                     package = (ROOT / filename).read_bytes()
                     url = "https://clients2.google.com/manual-extension-test/" + filename
                     update = (f'<updatecheck status="ok" version="{version}" codebase="{url}" '
@@ -406,7 +411,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 xml = (f'<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">'
                        f'<app appid="{EXTENSION_ID}" status="ok">{update}</app></gupdate>')
                 self.send(xml.encode(), "application/xml")
-            elif request.path in ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip"]:
+            elif request.path in ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip", "/manual-extension-test/v3.zip"]:
                 self.send((ROOT / request.path.rsplit("/", 1)[1]).read_bytes(), "application/zip")
             else:
                 self.send_error(404)
@@ -427,7 +432,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 self.send_error(400)
                 return
             values = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"))
-            if values.get("version") not in [["1.0"], ["2.0"]]:
+            if values.get("version") not in [["1.0"], ["2.0"], ["3.0"]]:
                 self.send_error(400)
                 return
             offer(values["version"][0])
@@ -439,18 +444,18 @@ extension ChromeWebStoreManualUpdateTesting {
     def main():
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("command", choices=["serve", "prepare", "offer"], nargs="?", default="serve")
-        parser.add_argument("version", choices=["1.0", "2.0"], nargs="?")
+        parser.add_argument("version", choices=["1.0", "2.0", "3.0"], nargs="?")
         arguments = parser.parse_args()
         if arguments.command == "offer":
             if arguments.version is None:
-                parser.error("offer requires 1.0 or 2.0")
+                parser.error("offer requires 1.0, 2.0 or 3.0")
             offer(arguments.version)
             print("Offering version " + arguments.version)
             return
         make_packages()
         if arguments.command == "prepare":
             offer("1.0")
-            print("Prepared v1.zip and v2.zip")
+            print("Prepared v1.zip, v2.zip and v3.zip")
             return
         if not STATE.exists():
             offer("1.0")

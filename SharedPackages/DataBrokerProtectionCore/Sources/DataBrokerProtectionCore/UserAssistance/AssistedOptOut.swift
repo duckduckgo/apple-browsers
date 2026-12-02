@@ -30,6 +30,27 @@ public struct AssistedOptOut: Codable, Equatable, Sendable {
         }
     }
 
+    /// The broker's listing being removed, as the attempt window describes it.
+    public struct Record: Equatable, Sendable {
+        public let name: String
+        /// The listing's first city and state, such as "Phoenix, AZ".
+        public let location: String?
+        public let age: String?
+
+        public init(name: String, location: String?, age: String?) {
+            self.name = name
+            self.location = location
+            self.age = age
+        }
+
+        public init?(_ profile: ExtractedProfile) {
+            guard let name = profile.name ?? profile.fullName, !name.isEmpty else { return nil }
+            self.init(name: name,
+                      location: profile.addresses?.first.map { "\($0.city), \($0.state)" },
+                      age: profile.age)
+        }
+    }
+
     /// What the dashboard shows for an entry. A running attempt tracks its own `AssistedAttemptPhase`,
     /// and `init(phase:isWindowKey:)` turns that into the state shown here.
     public enum State: String, Codable, Sendable {

@@ -26,6 +26,7 @@ import WebKit
 public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObserving, Identifiable {
     public let id: AssistedOptOutID
     public let broker: AssistedOptOut.DataBroker
+    public let record: AssistedOptOut.Record?
     public let steps: AssistedOptOutSteps
 
     @Published public private(set) var phase: AssistedAttemptPhase = .ready
@@ -49,10 +50,11 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     private var userTurnActionID: String?
     public private(set) var isCancelled = false
 
-    public init(id: AssistedOptOutID, broker: AssistedOptOut.DataBroker, steps: AssistedOptOutSteps,
+    public init(id: AssistedOptOutID, broker: AssistedOptOut.DataBroker, record: AssistedOptOut.Record? = nil, steps: AssistedOptOutSteps,
                 instrumentation: AssistedOptOutInstrumentation? = nil, now: @escaping () -> Date = Date.init) {
         self.id = id
         self.broker = broker
+        self.record = record
         self.steps = steps
         self.instrumentation = instrumentation
         self.now = now

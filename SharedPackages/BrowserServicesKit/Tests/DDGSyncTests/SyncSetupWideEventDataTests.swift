@@ -243,6 +243,20 @@ struct SyncSetupWideEventDataTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("An app_restart during preparing_sync leaves out the preparing sync latency", .timeLimit(.minutes(1)))
+    func appLaunchDuringPreparingSyncLeavesOutPreparingSyncLatency() async {
+        let data = SyncSetupWideEventData(existingAccount: false, flowVersion: .v21, uiVersion: .v2,
+                                          startedAt: Date().addingTimeInterval(-700),
+                                          launchID: "previous-launch", contextData: WideEventContextData())
+        data.recordStep(.preparingSync, at: Date().addingTimeInterval(-690))
+
+        _ = await data.completionDecision(for: .appLaunch)
+
+        #expect(params(data)["feature.data.ext.last_step"] == "preparing_sync")
+        #expect(params(data)["feature.data.ext.preparing_sync_latency_ms_bucketed"] == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A host that sent its recovery code and was still waiting for its joiner completes as SUCCESS at the next launch",
           .timeLimit(.minutes(1)))
     func appLaunchCompletesWaitingHostAsSuccess() async {

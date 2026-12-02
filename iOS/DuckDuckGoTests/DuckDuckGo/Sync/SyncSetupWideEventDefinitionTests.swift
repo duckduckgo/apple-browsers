@@ -69,7 +69,7 @@ struct SyncSetupWideEventDefinitionTests {
 
     private static let outcomes: [Event.Outcome] = connectionErrors.map(\.syncSetupWideEventOutcome) + [
         .alreadyPaired, .accountSwitchBlocked, .userClosed, .userClosedSyncThisDeviceFallback, .deviceAuthCancelled,
-        .deviceAuthUnavailable, .deviceAuthError, .syncConfirmationDenied, .accountSwitchDeclined
+        .deviceAuthUnavailable, .deviceAuthError, .syncConfirmationDenied, .accountSwitchDeclined, .alreadySignedIn
     ]
 
     @available(iOS 16, *)

@@ -203,7 +203,11 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
                 optionsViewModel.showSuccess(recoveryCode: self.recoveryCode, destination: .newlySyncing)
             } catch {
-                syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
+                if (error as? SyncError) == .accountAlreadyExists {
+                    syncSetupAttemptTracker.end(.alreadySignedIn, underlyingError: error)
+                } else {
+                    syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
+                }
                 optionsViewModel.connectingSheetPhase = nil
                 self.firePixelIfNeededFor(event: .syncSignupError, error: error)
                 ActionMessageView.present(message: UserText.simplifiedSyncSetupFailedToast)
@@ -1111,7 +1115,7 @@ extension SyncSettingsViewController {
         syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: syncSetupContextName,
                                       setupMode: SyncSetupWideEventData.SetupMode(continuation),
-                                      existingAccount: isSyncEnabled,
+                                      existingAccount: syncService.authState != .inactive,
                                       flowVersion: syncSetupFlowVersion,
                                       uiVersion: syncSetupUIVersion)
     }
@@ -1120,13 +1124,14 @@ extension SyncSettingsViewController {
         syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLinkContextName,
                                       setupMode: .multiDevice,
-                                      existingAccount: isSyncEnabled,
+                                      existingAccount: syncService.authState != .inactive,
                                       flowVersion: flowVersion,
                                       uiVersion: syncSetupUIVersion)
     }
 
     func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
-        syncSetupAttemptTracker.succeed(destination == .newlySyncing ? .recoveryCodeShown : .successScreenShown)
+        let isBackup = destination == .newlySyncing && syncSetupAttemptTracker.currentSetupMode == .singleDevice
+        syncSetupAttemptTracker.succeed(isBackup ? .recoveryCodeShown : .successScreenShown)
     }
 
     fileprivate func endSyncSetupAttemptIfDeviceAuthDidNotPass(_ result: SyncSettingsViewModel.SetupAuthenticationResult) {

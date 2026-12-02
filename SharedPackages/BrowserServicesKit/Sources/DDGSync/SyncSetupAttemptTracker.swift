@@ -90,6 +90,10 @@ public final class SyncSetupAttemptTracker {
         attempt.map(AttemptID.init(attempt:))
     }
 
+    public var currentSetupMode: SetupMode? {
+        attempt?.setupMode
+    }
+
     public func recordStep(_ step: Step) {
         update { $0.recordStep(step, at: now()) }
     }

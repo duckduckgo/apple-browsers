@@ -158,7 +158,7 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         XCTAssertEqual(event.parameters["feature.data.ext.initial_setup_mode"], "recovery")
         XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,preparing_sync")
         XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
-        XCTAssertEqual(event.parameters["feature.data.ext.existing_account"], "true")
+        XCTAssertEqual(event.parameters["feature.data.ext.existing_account"], "false")
         XCTAssertEqual(event.parameters["feature.data.ext.flow_version"], "v2")
         XCTAssertEqual(event.parameters["feature.data.ext.ui_version"], "v2")
         XCTAssertNotNil(event.parameters["feature.data.ext.preparing_sync_latency_ms_bucketed"])

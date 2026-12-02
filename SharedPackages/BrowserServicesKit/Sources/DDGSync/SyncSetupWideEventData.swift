@@ -123,6 +123,9 @@ public final class SyncSetupWideEventData: WideEventData {
         case .appLaunch:
             guard launchID != Self.currentLaunchID else { return .keepPending }
             closedAtColdLaunch = true
+            if preparingSyncDuration?.end == nil {
+                preparingSyncDuration = nil
+            }
             end(at: Date())
             guard !hasHostSentRecoveryCode else { return .complete(.success) }
             return .complete(.unknown(reason: StatusReason.appRestart))
@@ -167,6 +170,7 @@ extension SyncSetupWideEventData {
         public static let alreadyPaired = "already_paired"
         public static let accountSwitchBlocked = "account_switch_blocked"
         public static let peerLeft = "peer_left"
+        public static let alreadySignedIn = "already_signed_in"
     }
 
     public struct Outcome: Equatable {
@@ -189,6 +193,7 @@ extension SyncSetupWideEventData {
         public static let deviceAuthError = Outcome(status: .failure, statusReason: StatusReason.deviceAuthError)
         public static let syncConfirmationDenied = Outcome(status: .cancelled, statusReason: StatusReason.syncConfirmationDenied)
         public static let accountSwitchDeclined = Outcome(status: .cancelled, statusReason: StatusReason.accountSwitchDeclined)
+        public static let alreadySignedIn = Outcome(status: .failure, statusReason: StatusReason.alreadySignedIn)
     }
 
     public enum SetupMode: String, Codable, CaseIterable {

@@ -87,7 +87,7 @@ final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
         if source == .onboarding {
             syncSetupAttemptTracker.start(entryPoint: Self.sessionRestoreContextName,
                                           setupMode: .recovery,
-                                          existingAccount: syncService.account != nil,
+                                          existingAccount: syncService.authState != .inactive,
                                           flowVersion: featureFlagger.syncSetupFlowVersion,
                                           uiVersion: .v2)
         }

@@ -115,14 +115,21 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("existing_account reflects whether the device had a Sync account", .timeLimit(.minutes(1)), arguments: [false, true])
-    func existingAccountReflectsSyncAccount(hasAccount: Bool) throws {
-        ddgSyncing.account = hasAccount ? makeAccount() : nil
+    @Test("existing_account is true only when Sync was on when the attempt started",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (SyncAuthState.inactive, false, false),
+            (.inactive, true, false),
+            (.active, true, true)
+          ])
+    func existingAccountReflectsWhetherSyncWasOn(authState: SyncAuthState, hasStoredAccount: Bool, expected: Bool) throws {
+        ddgSyncing.authState = authState
+        ddgSyncing.account = hasStoredAccount ? makeAccount() : nil
         let vc = makeViewController(source: Constants.settingsPage)
 
         vc.startSyncSetupAttempt(for: .setup(.pairing))
 
-        #expect(try startedAttempt().existingAccount == hasAccount)
+        #expect(try startedAttempt().existingAccount == expected)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -309,6 +316,21 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.last_step"] == "preparing_sync")
         #expect(event.parameters["feature.data.ext.error.domain"] == "TestDomain")
         #expect(vc.viewModel.connectingSheetPhase == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Backing up while an account is already stored ends as FAILURE already_signed_in", .timeLimit(.minutes(1)))
+    func syncingThisDeviceOnlyWithStoredAccountFails() async throws {
+        ddgSyncing.createAccountError = SyncError.accountAlreadyExists
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+
+        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "already_signed_in")
+        #expect(event.parameters["feature.data.ext.last_step"] == "preparing_sync")
     }
 
     @available(iOS 16, macOS 13, *)
@@ -652,13 +674,16 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     @Test("The success screen ends as SUCCESS with the step it shows",
           .timeLimit(.minutes(1)),
           arguments: [
-            (SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
-            (.alreadySyncing, "success_screen_shown"),
-            (.recovery, "success_screen_shown")
+            (SyncSettingsViewModel.PreservedAccountContinuation.setup(.simplifiedToggle), SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
+            (.setup(.pairing), .newlySyncing, "success_screen_shown"),
+            (.setup(.pairing), .alreadySyncing, "success_screen_shown"),
+            (.recover, .recovery, "success_screen_shown")
           ])
-    func successScreen(destination: SyncSettingsViewModel.SuccessDestination, expectedLastStep: String) throws {
+    func successScreen(continuation: SyncSettingsViewModel.PreservedAccountContinuation,
+                       destination: SyncSettingsViewModel.SuccessDestination,
+                       expectedLastStep: String) throws {
         let vc = makeViewController(source: Constants.settingsPage)
-        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.startSyncSetupAttempt(for: continuation)
 
         vc.presentSuccessScreen(destination: destination)
 

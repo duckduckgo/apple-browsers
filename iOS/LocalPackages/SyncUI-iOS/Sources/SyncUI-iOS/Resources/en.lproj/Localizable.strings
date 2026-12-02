@@ -143,7 +143,7 @@
 "sync.pairing-url.scan.heading" = "Scan QR Code to Sync";
 
 /* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
-"sync.pairing-url.scan.instruction" = "go to %@";
+"sync.pairing-url.scan.instruction" = "go to %@ to get the QR Code.";
 
 /* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
 "sync.pairing-url.scan.open-app" = "Open %@,";

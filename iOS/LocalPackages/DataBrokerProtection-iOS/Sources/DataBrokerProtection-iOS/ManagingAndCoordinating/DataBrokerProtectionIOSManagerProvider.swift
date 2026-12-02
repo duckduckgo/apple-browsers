@@ -150,7 +150,8 @@ public class DataBrokerProtectionIOSManagerProvider {
         let operationQueue = OperationQueue()
         let jobProvider = BrokerProfileJobProvider()
         let mismatchCalculator = DefaultMismatchCalculator(database: database,
-                                                           pixelHandler: sharedPixelsHandler)
+                                                           pixelHandler: sharedPixelsHandler,
+                                                           settings: dbpSettings)
 
         let queueManager = JobQueueManager(jobQueue: operationQueue,
                                            jobProvider: jobProvider,

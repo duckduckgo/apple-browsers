@@ -41,17 +41,20 @@ final class PageTranslationOfferProvider {
     private let capability: WebPageTranslationCapable
     private let settings: WebPageTranslationSettings
     private let deviceLanguages: () -> [String]
+    private let asksToTranslate: () -> Bool
 
     init(detector: PageLanguageDetector,
          manifest: @escaping () -> TranslationManifest?,
          capability: WebPageTranslationCapable,
          settings: WebPageTranslationSettings,
-         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+         asksToTranslate: @escaping () -> Bool = { true }) {
         self.detector = detector
         self.manifest = manifest
         self.capability = capability
         self.settings = settings
         self.deviceLanguages = deviceLanguages
+        self.asksToTranslate = asksToTranslate
     }
 
     /// Read live, so turning the flag off remotely stops detection on the next page load.
@@ -84,10 +87,11 @@ final class PageTranslationOfferProvider {
     }
 
     /// The page's offer, banner or menu-only; nil when there's none.
+    /// With "Ask to Translate Pages" off, a banner offer is shown in the menu only.
     func offer(in webView: WKWebView) async -> PageTranslationOffer? {
         guard let url = webView.url else { return nil }
         switch await decision(in: webView) {
-        case .banner(let offer): return PageTranslationOffer(offer: offer, showsBanner: true, url: url)
+        case .banner(let offer): return PageTranslationOffer(offer: offer, showsBanner: asksToTranslate(), url: url)
         case .menuOnly(let offer): return PageTranslationOffer(offer: offer, showsBanner: false, url: url)
         case .noOffer, nil: return nil
         }

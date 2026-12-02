@@ -122,6 +122,22 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     @discardableResult
     func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 
+    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
+    /// When no token is stored, restores it from the backup if possible.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the stored token can't be read right now.
+    func account() async throws(SubscriptionTokenError) -> SubscriptionAccount
+
+    /// Returns the entitlements of a valid token, refreshing the token when it has expired or is about to.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no valid token can be returned right now.
+    func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement]
+
+    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
+    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
+    /// refresh, which goes through token recovery as any other refresh does.
+    func refreshEntitlements() async
+
     // MARK: - Token recovery
 
     /// Restores the current token from the backup when none is stored, then refreshes the cached subscription.
@@ -1124,8 +1140,23 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 }
 
 extension DefaultSubscriptionManager: SubscriptionTokenProvider {
-    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
         try await getTokenContainer(policy: .localValid).accessToken
+    }
+}
+
+extension DefaultSubscriptionManager {
+
+    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        SubscriptionAccount(try await getTokenContainer(policy: .local))
+    }
+
+    public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
+        try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
+    }
+
+    public func refreshEntitlements() async {
+        _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 }
 

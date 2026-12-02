@@ -59,7 +59,7 @@ public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtection
                 assertionFailure("No environment token")
             }
         }
-        return try? await subscriptionManager.getAccessToken()
+        return try? await subscriptionManager.accessToken()
     }
 
     /// Returns whether the user is eligible for a free trial
@@ -125,8 +125,7 @@ extension DataBrokerProtectionSubscriptionManager {
     public func debugEntitlement() async throws -> Bool {
         guard !isDebugAccessTokenProvided, !isEntitlementCheckBypassed else { return false }
         guard subscriptionManager.isUserAuthenticated else { return false }
-        let container = try await subscriptionManager.getTokenContainer(policy: .localValid)
-        return container.decodedAccessToken.subscriptionEntitlements.contains(.dataBrokerProtection)
+        return try await subscriptionManager.entitlements().contains(.dataBrokerProtection)
     }
 
     public var isEntitlementCheckBypassed: Bool {

@@ -170,6 +170,33 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         }
     }
 
+    /// When set, `account()` returns or throws its result instead of reading the token with the `.local` policy.
+    public var accountResult: Result<SubscriptionAccount, SubscriptionTokenError>?
+    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        if let accountResult {
+            return try accountResult.get()
+        }
+        return SubscriptionAccount(try await getTokenContainer(policy: .local))
+    }
+
+    /// When set, `entitlements()` returns or throws its result instead of reading the token with the `.localValid` policy.
+    public var entitlementsResult: Result<[SubscriptionEntitlement], SubscriptionTokenError>?
+    public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
+        if let entitlementsResult {
+            return try entitlementsResult.get()
+        }
+        return try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
+    }
+
+    public private(set) var refreshEntitlementsCallCount = 0
+    /// Runs when `refreshEntitlements()` is called, before it requests the token with the `.localForceRefresh` policy.
+    public var onRefreshEntitlements: (() -> Void)?
+    public func refreshEntitlements() async {
+        refreshEntitlementsCallCount += 1
+        onRefreshEntitlements?()
+        _ = try? await getTokenContainer(policy: .localForceRefresh)
+    }
+
     public func signOut(notifyUI: Bool, userInitiated: Bool) async {
         resultTokenContainer = nil
     }
@@ -256,9 +283,9 @@ public final class SubscriptionManagerMock: SubscriptionManager {
 
     // MARK: - Subscription Token Provider
 
-    public private(set) var getAccessTokenCallCount = 0
-    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
-        getAccessTokenCallCount += 1
+    public private(set) var accessTokenCallCount = 0
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
+        accessTokenCallCount += 1
         guard let accessToken = resultTokenContainer?.accessToken else {
             throw SubscriptionTokenError.noTokenAvailable
         }

@@ -485,8 +485,7 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
     }
 
     @MainActor func fetchEmail() async {
-        let tokenContainer = try? await subscriptionManager.getTokenContainer(policy: .local)
-        email = tokenContainer?.decodedAccessToken.email
+        email = (try? await subscriptionManager.account())?.email
     }
 
     @MainActor

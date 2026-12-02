@@ -101,7 +101,8 @@ struct TranslationBannerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            trailing
+            // In a container, so the ring and the check animate in and out rather than swap at once.
+            ZStack { trailing }
                 .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.5),
                            value: state == .translated)
         }

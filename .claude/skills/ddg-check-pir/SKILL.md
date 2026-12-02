@@ -79,7 +79,7 @@ python3 "$P" run --platform ios --config ~/pir-runs/example/config.json \
   --token-file /local/path/to/token --check-config
 ```
 
-Use `--platform macos` for the macOS PIR agent and `--device ipad` on iOS build and run commands for an iPad.
+Use `--platform macos` for the macOS PIR agent (VM: `vm.md`) and `--device ipad` on iOS build and run commands.
 
 `build` records the source fingerprint and executable hash; later commands reject a stale build, so rebuild after source
 changes. On macOS it turns on debug deployment, builds a private DEBUG browser under `DerivedData/ddg-check-pir/macos/`
@@ -91,32 +91,6 @@ writes the usual report and stops. It only reads local endpoints and proves noth
 brokers, captcha, email or removal. Evidence or cleanup failures make it inconclusive.
 
 `--check-config` validates the configuration, inputs and token source without building, launching or sending requests.
-
-### macOS in a VM
-
-`--target vm-1` (or `vm` for the first free VM) runs the macOS `selftest` and `run` in a local VM set up as
-`.agents/skills/verify-macos-browser/VM-SETUP.md` describes, so runs stay off your screen and two can run at once. Turn
-the VM's screen saver off too (`ssh vm-1 'defaults -currentHost write com.apple.screensaver idleTime -int 0'`): runs last
-10 minutes or more.
-
-```sh
-python3 "$P" build --platform macos --target vm
-python3 "$P" selftest --platform macos --target vm-1 --evidence-dir ~/pir-runs/evidence
-```
-
-`build --target vm` builds the CI configuration, signed with Developer ID, under `DerivedData/ddg-check-pir/vm/`, with
-DEBUG, `PIR_DEBUG_TOOLING` and `-Onone` passed to every target, and refuses an agent without the debug tooling. Each
-attempt reserves and resets the VM through the harness's `verify.sh vm`, copies the browser over ssh, opens the
-embedded agent in the VM's GUI session with the local flags and `PIR_DEBUG_*` environment, and forwards the debug port
-with `ssh -L`. The environment, and a supplied token with it, goes over ssh's stdin, never into ssh arguments. Before
-cleanup it copies snapshots, the agent's stdout and stderr, and its unified log (`vm-agent-unified.log`) back, then
-stops the agent, deletes the VM copy and releases the VM. A token found in that log is redacted and the run is
-inconclusive.
-
-The VM reaches this Mac's services only through a tunnel. For pir-fake-broker on ports 3000 and 3001, keep
-`ssh -N -R 3000:localhost:3000 -R 3001:localhost:3001 vm-1` open during the run. ssh to the VM runs outside Claude
-Code's sandbox. If a keychain dialog blocks the agent, answer it in the VM window (VM-SETUP.md step 4). Scheduler
-commands don't take `--target` yet.
 
 ## 4. Run
 

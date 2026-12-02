@@ -202,6 +202,8 @@ struct AssistedOptOutStatus: View {
 /// The light blue capsule shown while DuckDuckGo works on the page, with a ring that keeps pulsing out of its edge.
 @MainActor
 private struct AssistedOptOutAgentPill: View {
+    /// The height of the toolbar's glass capsules, so the pill lines up with the address beside it.
+    private static let height: CGFloat = 36
     private static let pulseSpread: CGFloat = 6
     private static let pulseCycle: TimeInterval = 2.4
     private static let pulseActiveFraction = 0.7
@@ -223,7 +225,7 @@ private struct AssistedOptOutAgentPill: View {
         }
         .padding(.leading, 8)
         .padding(.trailing, 12)
-        .padding(.vertical, 4)
+        .frame(height: Self.height)
         .background(Capsule().fill(accent.opacity(0.1)))
         .overlay(Capsule().strokeBorder(accent.opacity(0.25), lineWidth: 1))
         .background(pulse(accent))

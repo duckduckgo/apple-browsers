@@ -132,7 +132,7 @@ struct AssistedOptOutStepsPanel: View {
 
     private var subtitle: String {
         switch session.phase {
-        case .ready: return AssistedOptOutText.readySubtitle(session.broker.name)
+        case .ready: return AssistedOptOutText.readySubtitle
         case .submitted: return AssistedOptOutText.submittedSubtitle
         case .userTurn: return AssistedOptOutText.userSubtitle(session.broker.name)
         case .queued: return AssistedOptOutText.openingBroker(session.broker.name)
@@ -173,16 +173,9 @@ struct AssistedOptOutStepsPanel: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             HStack(alignment: .top, spacing: 8) {
-                Circle()
-                    .strokeBorder(Color(designSystemColor: .containerBorderSecondary, palette: palette), lineWidth: 1)
-                    .overlay(
-                        Image(nsImage: DesignSystemImages.Glyphs.Size12.check)
-                            .renderingMode(.template)
-                            .resizable()
-                            .frame(width: 10, height: 10)
-                            .foregroundColor(Color(designSystemColor: .iconsPrimary, palette: palette))
-                    )
+                AssistedOptOutStepMarker(state: .done)
                     .frame(width: 16, height: 16)
+                    .accessibilityHidden(true)
                 Text(AssistedOptOutText.followUp)
                     .font(.system(size: 12))
                     .lineSpacing(2)
@@ -192,17 +185,43 @@ struct AssistedOptOutStepsPanel: View {
         }
     }
 
-    private var feedbackNote: some View {
+    private var feedbackBox: some View {
         var note = AttributedString(AssistedOptOutText.experimentalNote + " ")
         var link = AttributedString(AssistedOptOutText.sendFeedback)
         link.link = DataBrokerProtectionNotificationCommand.showFeedbackForm.url
+        link.font = .system(size: 12, weight: .medium)
         note.append(link)
-        return Text(note)
-            .font(.system(size: 12))
-            .lineSpacing(2)
-            .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-            .tint(Color(designSystemColor: .textLink, palette: palette))
-            .fixedSize(horizontal: false, vertical: true)
+        return HStack(alignment: .top, spacing: 10) {
+            Image(nsImage: DesignSystemImages.Glyphs.Size16.feedback)
+                .renderingMode(.template)
+                .foregroundColor(Color(designSystemColor: .accentPrimary, palette: palette))
+                .accessibilityHidden(true)
+            Text(note)
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+                .tint(Color(designSystemColor: .textLink, palette: palette))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
+    }
+
+    private var closingNote: some View {
+        HStack(spacing: 6) {
+            Image(nsImage: DesignSystemImages.Glyphs.Size16.info)
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 13, height: 13)
+                .accessibilityHidden(true)
+            Text(AssistedOptOutText.closingStops)
+                .font(.system(size: 12))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
+        .padding(.leading, 2)
     }
 
     @ViewBuilder
@@ -215,10 +234,13 @@ struct AssistedOptOutStepsPanel: View {
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             }
         case .submitted:
-            footerRow {
-                Button(action: close) { pillLabel(AssistedOptOutText.backToDashboard) }
-                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7, bottomPadding: 7,
-                                                          stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
+            VStack(alignment: .leading, spacing: 16) {
+                feedbackBox
+                footerRow {
+                    Button(action: close) { pillLabel(AssistedOptOutText.backToDashboard) }
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7, bottomPadding: 7,
+                                                              stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
+                }
             }
         case .failed:
             footerRow {
@@ -231,35 +253,34 @@ struct AssistedOptOutStepsPanel: View {
             }
         case .queued, .agentInControl, .userTurn:
             VStack(alignment: .leading, spacing: 0) {
-                feedbackNote
-                    .padding(.top, 12)
-                Text(AssistedOptOutText.closingStops)
-                    .font(.system(size: 12))
-                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 26)
-                Button(action: session.requestCancel) {
-                    HStack(spacing: 6) {
-                        Image(nsImage: DesignSystemImages.Glyphs.Size16.stopSquare)
-                            .renderingMode(.template)
-                            .resizable()
-                            .frame(width: 12, height: 12)
-                            .accessibilityHidden(true)
-                        pillLabel(AssistedOptOutText.stop)
+                closingNote
+                Rectangle()
+                    .fill(Color(designSystemColor: .containerBorderPrimary, palette: palette))
+                    .frame(height: 1)
+                    .padding(.top, 24)
+                footerRow {
+                    Button(action: session.requestCancel) {
+                        HStack(spacing: 6) {
+                            Image(nsImage: DesignSystemImages.Glyphs.Size16.stopSquare)
+                                .renderingMode(.template)
+                                .resizable()
+                                .frame(width: 12, height: 12)
+                                .accessibilityHidden(true)
+                            pillLabel(AssistedOptOutText.stop)
+                        }
+                        .padding(.horizontal, 4.5)
                     }
-                    .padding(.horizontal, 4.5)
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 7, bottomPadding: 7, pillShape: true,
+                                                         stateColors: .assistedOptOutDismiss(palette: palette)))
                 }
-                .buttonStyle(DismissActionButtonStyle(topPadding: 7, bottomPadding: 7, pillShape: true,
-                                                     stateColors: .assistedOptOutDismiss(palette: palette)))
-                .padding(.top, 10)
+                .padding(.top, 12)
             }
         }
     }
 
     private func footerRow<Buttons: View>(@ViewBuilder buttons: () -> Buttons) -> some View {
         HStack(spacing: 8) {
-            feedbackNote
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
             HStack(spacing: 8, content: buttons)
                 .fixedSize()
         }
@@ -298,7 +319,7 @@ private enum AssistedOptOutIllustration: Hashable {
     var maxWidth: CGFloat {
         switch self {
         case .start: return 180
-        case .working: return 120
+        case .working: return 150
         case .submitted: return 151
         }
     }
@@ -314,10 +335,6 @@ private enum AssistedOptOutIllustration: Hashable {
 
     var minAreaHeight: CGFloat {
         self == .submitted ? 118 : 0
-    }
-
-    var alignment: Alignment {
-        self == .start ? .bottom : .center
     }
 
     var entrance: AssistedOptOutEntrance {
@@ -337,40 +354,23 @@ private enum AssistedOptOutIllustration: Hashable {
 private struct AssistedOptOutIllustrationView: View {
     private static let minVisibleHeight: CGFloat = 70
     private static let fitMargin: CGFloat = 8
-    private static let glowDiameter: CGFloat = 160
 
-    @Environment(\.designSystemPalette) private var palette
     let illustration: AssistedOptOutIllustration
     @Binding var hasEntered: Bool
 
     var body: some View {
         GeometryReader { proxy in
             if proxy.size.height >= Self.minVisibleHeight {
-                ZStack {
-                    if illustration == .submitted {
-                        glow
-                            .assistedOptOutEntrance(.init(scale: 0.5, animation: .easeOut(duration: 1.2)), hasEntered: $hasEntered)
-                            .position(x: proxy.size.width / 2, y: proxy.size.height * 0.52)
-                    }
-                    let width = min(illustration.maxWidth, (proxy.size.height - Self.fitMargin) * illustration.aspectRatio)
-                    Image(illustration.imageName, bundle: .module)
-                        .resizable()
-                        .frame(width: width, height: width / illustration.aspectRatio)
-                        .assistedOptOutEntrance(illustration.entrance, hasEntered: $hasEntered)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: illustration.alignment)
-                }
+                let width = min(illustration.maxWidth, (proxy.size.height - Self.fitMargin) * illustration.aspectRatio)
+                Image(illustration.imageName, bundle: .module)
+                    .resizable()
+                    .frame(width: width, height: width / illustration.aspectRatio)
+                    .assistedOptOutEntrance(illustration.entrance, hasEntered: $hasEntered)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(minHeight: illustration.minAreaHeight)
         .accessibilityHidden(true)
-    }
-
-    private var glow: some View {
-        let green = Color(designSystemColor: .statusGreen, palette: palette)
-        return Circle()
-            .fill(RadialGradient(colors: [green.opacity(0.22), green.opacity(0)], center: .center,
-                                 startRadius: 0, endRadius: Self.glowDiameter / 2 * 0.68))
-            .frame(width: Self.glowDiameter, height: Self.glowDiameter)
     }
 }
 

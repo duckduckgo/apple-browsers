@@ -98,10 +98,14 @@ final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
             syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success), ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreSuccess, options: .parameters([PixelParameters.source: source.rawValue]))
         } catch {
-            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error, ifCurrentAttemptIs: attemptID)
+            syncSetupAttemptTracker.end(with: Self.syncSetupFailure(for: error), underlyingError: error, ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreFailure.withError(error), options: .parameters([PixelParameters.source: source.rawValue]))
             throw error
         }
+    }
+
+    private static func syncSetupFailure(for error: Error) -> SyncConnectionError {
+        (error as? SyncError) == .failedToSetupEngine ? .unexpectedFailure : .localStorageFailed
     }
 
     private func evaluateAutoRestoreEligibility() -> Bool {

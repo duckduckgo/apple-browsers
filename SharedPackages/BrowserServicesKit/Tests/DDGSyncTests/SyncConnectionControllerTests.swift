@@ -2625,6 +2625,24 @@ final class SyncConnectionControllerTests: XCTestCase {
     }
 
     @MainActor
+    func test_attempt_v2PairingErrorWithoutUnderlyingError_sendsThePairingErrorAsErrorData() async throws {
+        startAttempt()
+        let (messageExchanger, peerKeyPair) = try givenPairingV2Joiner()
+        messageExchanger.fetchMessagesError = PairingV2Error.secondHello
+        let url = try pairingV2URL(version: PairingV2ProtocolVersion.v2.rawValue, peerKeyPair: peerKeyPair)
+
+        _ = await controller.syncCodeEntered(code: url, canScanLegacyURLBarcodes: true, codeSource: .qrCode)
+        let reported = try XCTUnwrap(delegate.didErrorErrors)
+        XCTAssertNil(reported.underlyingError)
+        attemptTracker.end(with: reported.error, underlyingError: reported.underlyingError)
+
+        let (data, status) = try XCTUnwrap(attemptWideEvent.completions.last)
+        XCTAssertEqual(status, .failure)
+        XCTAssertEqual(data.errorData?.domain, (PairingV2Error.secondHello as NSError).domain)
+        XCTAssertEqual(data.errorData?.code, (PairingV2Error.secondHello as NSError).code)
+    }
+
+    @MainActor
     func test_attempt_v2JoinerWithRecoveryCodeReleasedBeforeConfirming_goesStraightToPreparingSync() async throws {
         startAttempt()
         let (messageExchanger, peerKeyPair) = try givenPairingV2Joiner()
@@ -2945,6 +2963,8 @@ final class SyncConnectionControllerTests: XCTestCase {
             "feature.data.ext.timeout_stage": "waiting_for_recovery_code",
             "feature.data.ext.last_step": "preparing_sync"
         ])
+        XCTAssertEqual(data.errorData?.domain, (SyncError.pollingDidTimeOut as NSError).domain)
+        XCTAssertEqual(data.errorData?.code, (SyncError.pollingDidTimeOut as NSError).code)
     }
 
     private static let outcomeKeys: Set<String> = [

@@ -57,6 +57,7 @@ public final class SyncSetupAttemptTracker {
     }
 
     private var errorOnScreen: ErrorOnScreen?
+    private var failureDetail: Error?
 
     public init(wideEvent: WideEventManaging,
                 isEnabled: @escaping () -> Bool,
@@ -119,6 +120,11 @@ public final class SyncSetupAttemptTracker {
                 $0.flowVersion = supportedFlowVersion
             }
         }
+    }
+
+    func recordFailureDetail(_ error: Error) {
+        guard attempt != nil else { return }
+        failureDetail = error
     }
 
     func recordFlowVersion(_ version: SyncSetupWideEventData.FlowVersion) {
@@ -216,13 +222,14 @@ public final class SyncSetupAttemptTracker {
         let outcome = attempt.hasHostSentRecoveryCode ? Outcome(status: .success) : outcome
         attempt.statusReason = outcome.statusReason
         attempt.timeoutStage = outcome.timeoutStage
-        if outcome.status == .failure, let underlyingError {
-            attempt.errorData = WideEventErrorData(error: underlyingError)
+        if outcome.status == .failure, let error = underlyingError ?? failureDetail {
+            attempt.errorData = WideEventErrorData(error: error)
         }
         attempt.end(at: now())
         wideEvent.completeFlow(attempt, status: outcome.status, onComplete: { _, _ in })
         self.attempt = nil
         errorOnScreen = nil
+        failureDetail = nil
     }
 
     private func update(_ change: (SyncSetupWideEventData) -> Void) {

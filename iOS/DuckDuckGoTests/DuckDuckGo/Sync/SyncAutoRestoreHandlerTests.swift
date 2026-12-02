@@ -165,7 +165,17 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         XCTAssertNil(event.parameters["feature.data.ext.status_reason"])
     }
 
-    func testOnboardingRestoreSendsFailureWithErrorWhenSyncFailsToTurnOn() async throws {
+    func testOnboardingRestoreSendsUnexpectedFailureWhenSyncEngineFailsToSetUp() async throws {
+        mockSyncService.enableSyncFromPreservedAccountError = SyncError.failedToSetupEngine
+
+        try? await sut.restoreFromPreservedAccount(source: .onboarding)
+
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .failure)
+        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "unexpected_failure")
+    }
+
+    func testOnboardingRestoreSendsLocalStorageFailedWithErrorWhenStoreWriteFails() async throws {
         mockSyncService.enableSyncFromPreservedAccountError = NSError(domain: "TestDomain", code: 9)
 
         try? await sut.restoreFromPreservedAccount(source: .onboarding)
@@ -173,7 +183,7 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         let event = try sentEvent()
         XCTAssertEqual(event.status, .failure)
         XCTAssertEqual(event.parameters["context.name"], "session_restore")
-        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "unexpected_failure")
+        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "local_storage_failed")
         XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
         XCTAssertEqual(event.parameters["feature.data.ext.error.domain"], "TestDomain")
         XCTAssertEqual(event.parameters["feature.data.ext.error.code"], "9")

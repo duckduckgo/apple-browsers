@@ -576,6 +576,25 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A recorded failure detail is sent only with a FAILURE of the same attempt", .timeLimit(.minutes(1)))
+    func failureDetailIsSentOnlyWithFailureOfSameAttempt() {
+        start()
+        tracker.recordFailureDetail(NSError(domain: "TestDomain", code: 7))
+        tracker.end(.userClosed)
+        start()
+        tracker.end(with: .accountCreationFailed, underlyingError: nil)
+        start()
+        tracker.recordFailureDetail(NSError(domain: "TestDomain", code: 7))
+        tracker.end(with: .transportFailure, underlyingError: nil)
+
+        #expect(sent.count == 3)
+        #expect(sent[0].parameters["feature.data.ext.error.domain"] == nil)
+        #expect(sent[1].parameters["feature.data.ext.error.domain"] == nil)
+        #expect(sent[2].parameters["feature.data.ext.error.domain"] == "TestDomain")
+        #expect(sent[2].parameters["feature.data.ext.error.code"] == "7")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Calls without an open attempt send nothing", .timeLimit(.minutes(1)))
     func callsWithoutOpenAttempt() {
         tracker.recordStep(.codeScreen)

@@ -719,7 +719,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let syncError = error as? SyncError {
             await handlePairingV2SyncError(syncError, timeoutStage: timeoutStage, coordinator: coordinator, setupRole: setupRole, flow: flow)
         } else if let pairingV2Error = error as? PairingV2Error {
-            await reportError(pairingV2ConnectionError(for: pairingV2Error), underlyingError: nil, setupRole: setupRole, flow: flow)
+            await reportError(pairingV2ConnectionError(for: pairingV2Error), underlyingError: nil, failureDetail: pairingV2Error, setupRole: setupRole, flow: flow)
         } else if let cryptoError = error as? PairingV2MessageCryptoError {
             await reportError(pairingV2CryptoConnectionError(for: cryptoError, detectedDuring: stage), underlyingError: cryptoError, setupRole: setupRole, flow: flow)
         } else {
@@ -734,7 +734,7 @@ public class SyncConnectionController: SyncConnectionControlling {
                                           flow: SyncConnectionFlow) async {
         switch error {
         case .pollingDidTimeOut:
-            await reportError(.pairingV2SessionTimedOut(timeoutStage: timeoutStage), underlyingError: nil, setupRole: setupRole, flow: flow)
+            await reportError(.pairingV2SessionTimedOut(timeoutStage: timeoutStage), underlyingError: nil, failureDetail: error, setupRole: setupRole, flow: flow)
         case .accountAlreadyExists:
             _ = await handlePairingV2AccountAlreadyExists(coordinator, setupRole: setupRole, flow: flow)
         default:
@@ -1055,10 +1055,14 @@ public class SyncConnectionController: SyncConnectionControlling {
 
     private func reportError(_ error: SyncConnectionError,
                              underlyingError: Error?,
+                             failureDetail: Error? = nil,
                              setupRole: SyncSetupRole,
                              flow: SyncConnectionFlow) async {
         guard await state.isCurrentFlow(flow) else {
             return
+        }
+        if let failureDetail {
+            await attemptTracker?.recordFailureDetail(failureDetail)
         }
         await delegate?.controllerDidError(error, underlyingError: underlyingError, setupRole: setupRole)
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the coding agent: copies dstack's config from config/, fills in the allow and deny lists from
-# config/permissions.json, runs Claude through the dstack plugin with the prompt, then writes transcript.md and
-# summary.md to evidence. Claude's own output goes to evidence, never the log, since this repo's logs are public
+# config/permissions.json, runs Claude through the dstack plugin with the prompt, then writes transcript.md to
+# evidence. Claude's own output goes to evidence, never the log, since this repo's logs are public
 #
 # Usage: run_agent.sh   (from the checkout)
 # Env: RUNNER_TEMP, GITHUB_WORKSPACE, GITHUB_ENV, DSTACK_DIR, GH_TOKEN_DIR, IDENTITY_DIR, AZURE_TOKEN_DIR and the other
@@ -44,7 +44,6 @@ env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u SSH_AUT
 
 # The full session as Markdown, so reviewers can see how the agent worked and tune dstack or the prompt
 python3 -I "$here/transcript_md.py" "$ev/result.json" "$HOME/.claude/projects" "$ev" || true
-python3 -I "$here/summary_md.py" "$ev/result.json" "$ev" "$rc" || true
 echo "rc=$rc" >> "$GITHUB_ENV"
 # claude -p waits CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS after the agent's last turn for background subagents, then
 # stops them and exits, so the agent may not have finished. The status comment says so. Only the fact goes to the

@@ -16,7 +16,8 @@ from one command line, so any agent or person with a shell on a Mac with Xcode c
 V=.agents/skills/verify-ios/bin/verify-ios      # from the worktree root; every example below uses $V
 ```
 
-**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation`), so name it when you start
+**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation` in Claude Code,
+`allow_implicit_invocation: false` in Codex), so name it when you start
 a task ("… and verify it with verify-ios"), or invoke `/verify-ios`.
 
 Before writing a proof, read [features/](features/README.md) (shared steps, and the feature file if the map has
@@ -314,4 +315,4 @@ Swift under `runner/` must pass `mint run swiftlint lint --strict --force-exclud
 Keep the runner's fixes: the animation-idle swizzle, the `record(_:)` override, the alert handler (app + SpringBoard),
 loopback-only binding and the token check.
 
-Keep [features/](features/README.md) honest as the app changes: `/maintain-verification-skill`.
+Keep [features/](features/README.md) honest as the app changes: `/dstack:maintain-verification-skill`.

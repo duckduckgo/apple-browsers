@@ -21,7 +21,10 @@ something wrong and nothing catches it during the task. Procedures live in
   configuration currently contains.
 - Before reviewing any change, read `REVIEW.md` first (and `REVIEW-pixels.md` for
   pixel or wide event changes).
-- Pull requests: fill in `.github/PULL_REQUEST_TEMPLATE.md`. If the
+- Pull request bodies must include a `Task/Issue URL: <asana url>` line:
+  `agent_pr_assign.yml` and `add_asana_comment_on_pr_review.yml` read it. If the
   `SnapshotReferences` submodule changed, run
   `./scripts/open-snapshot-submodule-pr.sh` first and add the PR link it
   prints to the description.
+- Evidence from `ddg-check-pir` and from verify-ios sync proofs holds real
+  people's records or recovery codes: never upload it or link it in a PR.

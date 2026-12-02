@@ -505,8 +505,8 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingShowPose()
     }
 
-    func applyOmnibarEditingDismissPose() {
-        inputBarView.applyOmnibarEditingDismissPose()
+    func applyOmnibarEditingDismissPose(matchingPill: UnifiedToggleInputView.OmnibarMatchedInsets?) {
+        inputBarView.applyOmnibarEditingDismissPose(matchingPill: matchingPill)
     }
 
     func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {

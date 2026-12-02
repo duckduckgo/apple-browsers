@@ -368,11 +368,7 @@ private extension MainViewController {
                 coordinator?.contentViewController.beginDismissFade()
             }
             let additionalAnimations: () -> Void = { [weak self] in
-                coordinator?.viewController.applyOmnibarEditingDismissPose()
                 self?.updateLegacyContentInsetForDismiss(coordinator: coordinator)
-                if let coordinator, let omnibarPlaceholderWindowX {
-                    coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
-                }
                 if fadesForFloatingBottom {
                     if !isSeamlessHandoff {
                         unifiedInputContentContainer.alpha = 0
@@ -382,6 +378,7 @@ private extension MainViewController {
             }
             viewCoordinator.hideUnifiedToggleInputOmnibar(
                 reattachingOmnibar: reattachingOmnibar,
+                omnibarPlaceholderWindowX: omnibarPlaceholderWindowX,
                 additionalAnimations: additionalAnimations,
                 interruptCleanup: restoreNTPChromeIfNeeded,
                 resigningInput: { coordinator?.viewController.deactivateInput() },

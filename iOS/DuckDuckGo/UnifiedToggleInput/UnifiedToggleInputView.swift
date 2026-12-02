@@ -888,11 +888,18 @@ final class UnifiedToggleInputView: UIView {
     private var materialTransitionSavedExpandedShadowHidden: Bool?
     private var materialTransitionSavedCardShadowOpacity: Float?
 
-    private struct OmnibarMatchedInsets {
+    struct OmnibarMatchedInsets {
         let leading: CGFloat
         let trailing: CGFloat
         let bottom: CGFloat
         let height: CGFloat
+
+        init(pillFrame: CGRect, hostBounds: CGRect) {
+            leading = pillFrame.minX - hostBounds.minX
+            trailing = pillFrame.maxX - hostBounds.maxX
+            bottom = pillFrame.maxY - hostBounds.maxY
+            height = pillFrame.height
+        }
     }
 
     /// The collapsed pill's corner radius. The bottom floating omnibar renders as a capsule
@@ -1683,7 +1690,7 @@ final class UnifiedToggleInputView: UIView {
     /// Inactive editing pose. Call inside a UIView.animate block.
     /// Shadow swap is deferred to `finalizeOmnibarEditingDismiss` so the dominant expanded shadow
     /// stays visible during collapse instead of snapping off mid-animation.
-    func applyOmnibarEditingDismissPose() {
+    func applyOmnibarEditingDismissPose(matchingPill: OmnibarMatchedInsets? = nil) {
         isApplyingDismissPose = true
         defer { isApplyingDismissPose = false }
         if omnibarMaterialTransitionBackgroundColor != nil {
@@ -1701,7 +1708,7 @@ final class UnifiedToggleInputView: UIView {
         case (_, _):
             applyCardLayout(.collapsed, animated: false)
         }
-        alignWithOmnibarChrome()
+        alignWithOmnibarChrome(matchingPill: matchingPill)
         if omnibarMaterialTransitionBackgroundColor != nil {
             // `alignWithOmnibarChrome` re-shows composite shadows; floating resting chrome doesn't.
             suppressShadowsForMaterialTransition()
@@ -1710,7 +1717,7 @@ final class UnifiedToggleInputView: UIView {
 
     /// Matches the UTI's chrome (margins, corner radius, composite shadow) to the standard omnibar
     /// so the UTI ↔ omnibar transition has no visible chrome snap at hand-off.
-    private func alignWithOmnibarChrome() {
+    private func alignWithOmnibarChrome(matchingPill: OmnibarMatchedInsets? = nil) {
         switch cardPosition {
         case .top:
             // Match the omnibar's symmetric 8pt nav-bar insets; otherwise the top override alone
@@ -1720,8 +1727,10 @@ final class UnifiedToggleInputView: UIView {
             cardLeadingConstraint.constant = Constants.omnibarMatchingHorizontalMargin
             cardTrailingConstraint.constant = -Constants.omnibarMatchingHorizontalMargin
         case .bottom:
-            if let cached = cachedOmnibarMatchedInsets,
-               cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size {
+            if let matchingPill {
+                applyOmnibarMatchedInsets(matchingPill)
+            } else if let cached = cachedOmnibarMatchedInsets,
+                      cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size {
                 // Reproduce the measured pill pose (cached at focus) so the dismiss collapse lands
                 // back on the pill without re-measuring — it's no longer in the toolbar by then.
                 applyOmnibarMatchedInsets(cached)
@@ -1748,17 +1757,9 @@ final class UnifiedToggleInputView: UIView {
     /// collapse. Must be called once the hosting container is laid out at its editing-start frame
     /// (bottom position only); a no-op otherwise.
     func captureOmnibarMatchedInsets() {
-        guard cardPosition == .bottom,
-              let pill = omnibarPillWindowFrame,
-              pill.height > 0,
-              window != nil,
-              bounds.width > 0 else { return }
-        let pillInSelf = convert(pill, from: nil)
-        let insets = OmnibarMatchedInsets(
-            leading: pillInSelf.minX,
-            trailing: -(bounds.width - pillInSelf.maxX),
-            bottom: -(bounds.height - pillInSelf.maxY),
-            height: pillInSelf.height)
+        guard cardPosition == .bottom, let pill = omnibarPillWindowFrame, !pill.isEmpty,
+              window != nil, bounds.width > 0 else { return }
+        let insets = OmnibarMatchedInsets(pillFrame: convert(pill, from: nil), hostBounds: bounds)
         cachedOmnibarMatchedInsets = insets
         cachedOmnibarMatchedInsetsWindowSize = window?.bounds.size
         applyOmnibarMatchedInsets(insets)

@@ -464,6 +464,31 @@ final class UnifiedToggleInputViewTests: XCTestCase {
         XCTAssertEqual(sut.cardFrame(in: window).height, collapsedHeight)
     }
 
+    func testBottomInputDismissesToToolbarPillWhenFocusHostWasOffset() throws {
+        let sut = UnifiedToggleInputView(handler: UnifiedToggleInputHandler(isVoiceSearchEnabled: false))
+        sut.cardPosition = .bottom
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.addSubview(sut)
+        let pill = CGRect(x: 24, y: 726, width: 354, height: 48)
+        let pillWindowFrame = window.convert(pill, to: nil)
+        let field = try XCTUnwrap(firstDescendant(of: SwitchBarTextEntryView.self, in: sut))
+
+        sut.frame = CGRect(x: 0, y: 550, width: 402, height: 100)
+        sut.prepareForOmnibarEditingShow()
+        sut.omnibarPillWindowFrame = pillWindowFrame
+        sut.captureOmnibarMatchedInsets()
+        sut.applyOmnibarEditingShowPose()
+
+        let destinationHost = CGRect(x: 0, y: 648, width: 402, height: 68)
+        let insets = UnifiedToggleInputView.OmnibarMatchedInsets(pillFrame: pill, hostBounds: destinationHost)
+        sut.applyOmnibarEditingDismissPose(matchingPill: insets)
+        sut.frame = destinationHost
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(sut.cardFrame(in: window), pill)
+        XCTAssertEqual(field.convert(field.bounds, to: window).midY, pill.midY, accuracy: 0.5)
+    }
+
     func testWhenToggleIsEnabledOnExpandedSearchInputThenOutlineAppears() {
         let handler = UnifiedToggleInputHandler(isVoiceSearchEnabled: false)
         let sut = UnifiedToggleInputView(handler: handler, isToggleEnabled: false)

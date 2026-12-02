@@ -2184,6 +2184,19 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
     }
 
+    func testKeyboardHideDuringOmnibarDismissKeepsDismissalInControl() {
+        sut.activateFromOmnibar(cardPosition: .bottom)
+        var intents: [UnifiedToggleInputIntent] = []
+        sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
+
+        sut.updateOmnibarInputVisibility(false, isDismissingOmnibar: true)
+
+        XCTAssertEqual(sut.displayState, .omnibar(.active))
+        XCTAssertTrue(intents.isEmpty)
+        XCTAssertTrue(sut.completeOmnibarDeactivation(resetView: false))
+        XCTAssertEqual(sut.displayState, .hidden)
+    }
+
     func test_updateOmnibarInputVisibility_topOmnibarAwaitFallbackTransitionsToInactive() {
         sut.activateFromOmnibar(cardPosition: .top)
 

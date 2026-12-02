@@ -67,6 +67,20 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var expectedHeight: CGFloat {
         isBottomFloatingField ? Metrics.floatingEmbeddedHeight : Metrics.height
     }
+
+    func embeddedFieldFrame(in omnibarFrame: CGRect) -> CGRect? {
+        guard isBottomFloatingField else { return nil }
+        var frame = omnibarFrame
+        frame.size.height = expectedHeight
+        return frame.insetBy(dx: Metrics.textAreaHorizontalPadding, dy: Metrics.floatingEmbeddedTextAreaPadding)
+    }
+
+    var placeholderLeadingOffsetInField: CGFloat {
+        layoutIfNeeded()
+        let origin = textField.placeholderRect(forBounds: textField.bounds).origin
+        return textField.convert(origin, to: searchContainer).x
+    }
+
     static let expectedHeight: CGFloat = Metrics.height
     static let bottomPositionFieldBottomPadding: CGFloat = Metrics.textAreaBottomPaddingAdjustedSpacing
 

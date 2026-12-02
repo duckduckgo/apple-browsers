@@ -105,8 +105,94 @@ final class TranslationSettingsViewModelTests {
         #expect(builder.shouldShowTranslations(state: state))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func deleteHidesTheRowAndShowsTheToast() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs[0])
+
+        #expect(viewModel.packs.isEmpty)
+        #expect(toasts.presentedCount == 1)
+        #expect(store.deleted.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func closingTheToastDeletesThePack() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs[0])
+        toasts.dismiss()
+
+        #expect(store.deleted == ["es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func undoRestoresTheRowWithoutDeleting() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs[0])
+        toasts.undo()
+        toasts.dismiss()
+
+        #expect(viewModel.packs.map(\.id) == ["es-en"])
+        #expect(store.deleted.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func secondDeleteDeletesTheFirstPack() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1]), try pack("fr-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs.first { $0.id == "es-en" }!)
+        viewModel.delete(viewModel.packs.first { $0.id == "fr-en" }!)
+
+        #expect(store.deleted == ["es-en"])
+        #expect(viewModel.packs.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func failedDeleteBringsTheRowBack() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        store.failsToDelete = true
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs[0])
+        toasts.dismiss()
+
+        #expect(viewModel.packs.map(\.id) == ["es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func deleteStillHappensAfterTheViewModelIsReleased() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        var viewModel: TranslationSettingsViewModel? = makeViewModel(store)
+        weak let released = viewModel
+
+        viewModel?.delete(viewModel!.packs[0])
+        viewModel = nil
+        #expect(released == nil)
+        toasts.dismiss()
+
+        #expect(store.deleted == ["es-en"])
+    }
+
+    private let toasts = FakeToasts()
+
     private func makeViewModel(_ store: FakePacksStore, appSettings: AppSettings = AppSettingsMock()) -> TranslationSettingsViewModel {
-        let viewModel = TranslationSettingsViewModel(store: store, appSettings: appSettings, locale: Locale(identifier: "en"))
+        let toasts = toasts
+        let viewModel = TranslationSettingsViewModel(store: store,
+                                                     appSettings: appSettings,
+                                                     locale: Locale(identifier: "en"),
+                                                     presentToast: { toasts.present(undo: $0, didDismiss: $1) })
         viewModel.reload()
         return viewModel
     }
@@ -126,8 +212,34 @@ final class TranslationSettingsViewModelTests {
     }
 }
 
+/// Like `ActionMessageView`, presenting a toast first dismisses the one on screen.
+private final class FakeToasts {
+    private(set) var presentedCount = 0
+    private var current: (undo: () -> Void, didDismiss: () -> Void)?
+
+    func present(undo: @escaping () -> Void, didDismiss: @escaping () -> Void) {
+        dismiss()
+        presentedCount += 1
+        current = (undo, didDismiss)
+    }
+
+    func undo() {
+        current?.undo()
+    }
+
+    func dismiss() {
+        let didDismiss = current?.didDismiss
+        current = nil
+        didDismiss?()
+    }
+}
+
+private struct DeleteFailed: Error {}
+
 private final class FakePacksStore: TranslationPacksStoring {
     var packs: [(id: String, folder: URL)]
+    var failsToDelete = false
+    private(set) var deleted: [String] = []
 
     init(packs: [(id: String, folder: URL)]) {
         self.packs = packs
@@ -138,6 +250,8 @@ private final class FakePacksStore: TranslationPacksStoring {
     }
 
     func delete(_ pairID: String) throws {
+        if failsToDelete { throw DeleteFailed() }
+        deleted.append(pairID)
         packs.removeAll { $0.id == pairID }
     }
 }

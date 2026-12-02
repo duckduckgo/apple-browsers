@@ -202,6 +202,7 @@ final class SyncPreferencesTests: XCTestCase {
         let account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
                                   primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
         ddgSyncing.account = account
+        ddgSyncing.authState = .active
         XCTAssertNil(syncPreferences.deviceActivityAccountID)
 
         func updateAndExpect(_ id: String?, _ update: () -> Void) async {
@@ -223,7 +224,12 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertFalse(syncPreferences.isSyncEnabled)
         ddgSyncing.auditLogAccountIdentifierError = nil
 
+        // The real service publishes inactive before removing the secure account.
+        ddgSyncing.account = account
         await updateAndExpect(nil) { ddgSyncing.authState = .inactive }
+        XCTAssertEqual(ddgSyncing.account?.userId, account.userId)
+        syncPreferences.settingsScreenDidAppear()
+        XCTAssertNil(syncPreferences.deviceActivityAccountID)
         await updateAndExpect(account.userId) {
             ddgSyncing.account = account
             ddgSyncing.authState = .active

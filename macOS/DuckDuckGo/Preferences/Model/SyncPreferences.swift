@@ -283,8 +283,8 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         updateSyncPausedState()
     }
 
-    private func refreshDeviceActivityAccount() {
-        guard featureFlagger.isFeatureOn(.syncLoginAuditLog) else {
+    private func refreshDeviceActivityAccount(authState: SyncAuthState) {
+        guard authState != .inactive, featureFlagger.isFeatureOn(.syncLoginAuditLog) else {
             deviceActivityAccountID = nil
             return
         }
@@ -331,7 +331,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         syncService.authStatePublisher
             .combineLatest(featureFlagger.updatesPublisher.prepend(()))
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshDeviceActivityAccount() }
+            .sink { [weak self] authState, _ in self?.refreshDeviceActivityAccount(authState: authState) }
             .store(in: &cancellables)
 
         syncService.featureFlagsPublisher
@@ -447,7 +447,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
 
     @MainActor
     func settingsScreenDidAppear() {
-        refreshDeviceActivityAccount()
+        refreshDeviceActivityAccount(authState: syncService.authState)
         fireSettingsScreenShown(source: source?.consumeSource())
     }
 

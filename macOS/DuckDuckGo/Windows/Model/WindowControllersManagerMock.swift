@@ -119,6 +119,10 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         showTabCalls.append(content)
     }
 
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController) {
+        targetedShowTabCalls.append((content, windowController))
+    }
+
     func openTab(_ tab: Tab, afterParentTab parentTab: Tab, selected: Bool) {
         openTabCalls.append(OpenTabCall(tab: tab, parentTab: parentTab, selected: selected))
     }
@@ -212,6 +216,7 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
     }
 
     var showTabCalls: [Tab.TabContent] = []
+    private(set) var targetedShowTabCalls: [(content: Tab.TabContent, windowController: MainWindowController)] = []
     struct OpenTabCall: Equatable {
         let tab: Tab
         let parentTab: Tab

@@ -20,8 +20,10 @@
 import UIKit
 import SwiftUI
 import MetricBuilder
+import RemoteMessaging
 
-/// Presents `RMFSheetView` as a page sheet on iPhone and a form sheet on iPad, sized by the content's height.
+/// Presents `RMFSheetView` as a page sheet on iPhone, sized by the content's height, and on iPad as a form sheet that
+/// fits its content, or a full-height sheet in a narrow window.
 /// Every action dismisses the sheet and is reported once it's gone, so the caller can present what comes next;
 /// swiping it away reports `.close`.
 final class RMFSheetViewController: UIHostingController<RMFSheetView>, UIAdaptivePresentationControllerDelegate {
@@ -32,11 +34,13 @@ final class RMFSheetViewController: UIHostingController<RMFSheetView>, UIAdaptiv
     private let height: RMFSheetContent.Height
     private let onAction: (RMFSheetAction) -> Void
 
-    init(content: RMFSheetContent, onAction: @escaping (RMFSheetAction) -> Void) {
+    init(content: RMFSheetContent,
+         imageLoader: RemoteMessagingImageLoading,
+         onAction: @escaping (RMFSheetAction) -> Void) {
         self.height = content.height
         self.onAction = onAction
         var dismissSheet: (RMFSheetAction) -> Void = { _ in }
-        super.init(rootView: RMFSheetView(content: content) { action in dismissSheet(action) })
+        super.init(rootView: RMFSheetView(content: content, imageLoader: imageLoader) { action in dismissSheet(action) })
         dismissSheet = { [weak self] action in
             self?.dismiss(animated: true) { onAction(action) }
         }
@@ -53,23 +57,38 @@ final class RMFSheetViewController: UIHostingController<RMFSheetView>, UIAdaptiv
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        let isFormSheet = modalPresentationStyle == .formSheet
-            && presentingViewController?.traitCollection.horizontalSizeClass == .regular
-        let layout: RMFSheetView.Layout = isFormSheet ? .formSheet : .phone
+        let layout = currentLayout
         if rootView.layout != layout {
             rootView.layout = layout
         }
-        guard isFormSheet else { return }
-        // A regular-width form sheet ignores detents.
-        let preferredHeight = height == .full ? .greatestFiniteMagnitude : fittingHeight(width: Self.formSheetWidth)
-        let size = CGSize(width: Self.formSheetWidth, height: preferredHeight)
+        guard layout == .iPadRegular else { return }
+        // A regular-width form sheet ignores detents, so size it through preferredContentSize. iPadOS 26 lays the
+        // sheet out a fixed amount taller than requested; learn that once our width applies and ask for less.
+        if let requested = requestedFormSheetHeight, view.bounds.width == Self.formSheetWidth {
+            let overhead = view.bounds.height - requested
+            if (0...Self.maxFormSheetOverhead).contains(overhead) {
+                formSheetOverhead = overhead
+            }
+        }
+        let height = fittingHeight(width: Self.formSheetWidth) - formSheetOverhead
+        let size = CGSize(width: Self.formSheetWidth, height: height)
         if preferredContentSize != size {
             preferredContentSize = size
+            requestedFormSheetHeight = height
         }
     }
 
+    private static let maxFormSheetOverhead: CGFloat = 40
+    private var requestedFormSheetHeight: CGFloat?
+    private var formSheetOverhead: CGFloat = 0
+
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         onAction(.close)
+    }
+
+    private var currentLayout: RMFSheetView.Layout {
+        guard modalPresentationStyle == .formSheet else { return .phone }
+        return presentingViewController?.traitCollection.horizontalSizeClass == .regular ? .iPadRegular : .iPadCompact
     }
 
     private func configureDetents() {
@@ -77,7 +96,9 @@ final class RMFSheetViewController: UIHostingController<RMFSheetView>, UIAdaptiv
         sheet.prefersGrabberVisible = false
         sheet.preferredCornerRadius = MainActor.assumeIsolated { SheetMetrics.cornerRadius }
 
-        switch height {
+        // On iPad these apply only in a narrow window, where the sheet is always full height.
+        let detentHeight: RMFSheetContent.Height = modalPresentationStyle == .formSheet ? .full : height
+        switch detentHeight {
         case .full:
             sheet.detents = [.large()]
         case .content:

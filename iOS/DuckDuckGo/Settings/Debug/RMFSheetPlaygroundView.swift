@@ -19,17 +19,18 @@
 
 import SwiftUI
 import DesignResourcesKitIcons
+import RemoteMessaging
 
 /// Shows the RMF sheet template with any combination of its parts.
 struct RMFSheetPlaygroundView: View {
 
-    enum LabelOption: String, CaseIterable { case none, new, subtle }
     enum ExitOption: String, CaseIterable { case close, secondary, both }
     enum ChoiceOption: String, CaseIterable { case none, two, three }
 
     @State private var fullHeight = false
     @State private var showMedia = true
-    @State private var label: LabelOption = .new
+    @State private var imageURL = ""
+    @State private var showLabel = true
     @State private var title = "Title goes here"
     @State private var showBody = true
     @State private var longBody = false
@@ -51,9 +52,14 @@ struct RMFSheetPlaygroundView: View {
             }
             Section("Parts") {
                 OnOffPicker(title: "Illustration", isOn: $showMedia)
-                Picker("Label", selection: $label) {
-                    ForEach(LabelOption.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                TextField(text: $imageURL, prompt: Text(verbatim: "Image URL (blank for built-in)")) {
+                    Text(verbatim: "Image URL")
                 }
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("rmfPlaygroundImageURL")
+                OnOffPicker(title: "Label", isOn: $showLabel)
                 TextField("Title", text: $title)
                 OnOffPicker(title: "Body", isOn: $showBody)
                 OnOffPicker(title: "Long body", isOn: $longBody)
@@ -119,15 +125,11 @@ struct RMFSheetPlaygroundView: View {
         case .secondary: .secondaryButton("Not now")
         case .both: .closeAndSecondaryButton("Not now")
         }
-        let sheetLabel: RMFSheetContent.Label? = switch label {
-        case .none: nil
-        case .new: .init(text: "New", style: .new)
-        case .subtle: .init(text: "Limited time", style: .subtle)
-        }
         return RMFSheetContent(
             height: fullHeight ? .full : .content,
-            media: showMedia ? Image(uiImage: DesignSystemImages.Color.Size96.cookieCheckFeature) : nil,
-            label: sheetLabel,
+            media: showMedia ? .init(placeholder: Image(uiImage: DesignSystemImages.Color.Size96.cookieCheckFeature),
+                                     imageURL: URL(string: imageURL.trimmingCharacters(in: .whitespaces))) : nil,
+            label: showLabel ? "Limited time" : nil,
             title: title,
             body: showBody ? bodyText : nil,
             choiceList: choiceList,
@@ -161,6 +163,12 @@ private struct StageView: UIViewControllerRepresentable {
 }
 
 private final class StageViewController: UIViewController {
+    /// Same setup as the app's loader, so cached remote message images show here too.
+    static let imageLoader: RemoteMessagingImageLoading = RemoteMessagingImageLoader(
+        dataProvider: RemoteMessagingImageLoader.defaultDataProvider,
+        cache: RemoteMessagingImageLoader.defaultCache
+    )
+
     private let content: RMFSheetContent
     private let onAction: (RMFSheetAction) -> Void
     private var hasPresented = false
@@ -185,6 +193,6 @@ private final class StageViewController: UIViewController {
         super.viewDidAppear(animated)
         guard !hasPresented else { return }
         hasPresented = true
-        present(RMFSheetViewController(content: content, onAction: onAction), animated: true)
+        present(RMFSheetViewController(content: content, imageLoader: Self.imageLoader, onAction: onAction), animated: true)
     }
 }

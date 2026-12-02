@@ -21,36 +21,61 @@ import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI
+import RemoteMessaging
 
-/// The RMF sheet template. The sheet's height comes from its presentation; see `RMFSheetPresenter`.
+/// The RMF sheet template. The sheet's height comes from its presentation; see `RMFSheetViewController`.
 struct RMFSheetView: View {
 
+    /// A sheet's own size class is always compact on iPad, so the presenter decides.
     enum Layout {
+        /// Fits its content or fills the screen, as `RMFSheetContent.height` says.
         case phone
-        /// A form sheet over a regular-width iPad window. Its own size class is always compact, so the presenter decides.
-        case formSheet
+        /// A form sheet over a regular-width iPad window; always fits its content.
+        case iPadRegular
+        /// A sheet in a narrow iPad window; always full height.
+        case iPadCompact
     }
 
     let content: RMFSheetContent
     var layout: Layout
+    let imageLoader: RemoteMessagingImageLoading
     let onAction: (RMFSheetAction) -> Void
 
     @State private var selectedChoiceID: String?
 
-    init(content: RMFSheetContent, layout: Layout = .phone, onAction: @escaping (RMFSheetAction) -> Void) {
+    init(content: RMFSheetContent,
+         layout: Layout = .phone,
+         imageLoader: RemoteMessagingImageLoading,
+         onAction: @escaping (RMFSheetAction) -> Void) {
         self.content = content
         self.layout = layout
+        self.imageLoader = imageLoader
         self.onAction = onAction
         _selectedChoiceID = State(initialValue: content.choiceList?.preselectedID)
     }
 
     private var metrics: Metrics {
-        layout == .formSheet ? .iPad : .phone
+        layout == .phone ? .phone : .iPad
+    }
+
+    private var isFullHeight: Bool {
+        switch layout {
+        case .phone: return content.height == .full
+        case .iPadRegular: return false
+        case .iPadCompact: return true
+        }
+    }
+
+    /// A content-height phone sheet drops its top bar when there's no close button.
+    private var showsTopBar: Bool {
+        content.exit.showsCloseButton || layout != .phone || isFullHeight
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
+            if showsTopBar {
+                topBar
+            }
             if #available(iOS 16, *) {
                 // Scrolls only when the content doesn't fit the sheet.
                 ViewThatFits(in: .vertical) {
@@ -89,32 +114,30 @@ struct RMFSheetView: View {
             }
         }
         .padding(.top, metrics.topBarTopPadding)
+        .padding(.bottom, metrics.topBarBottomPadding)
         .padding(.horizontal, Metrics.topBarInlinePadding)
-        .frame(minHeight: content.height == .full ? Metrics.topBarHeight : nil, alignment: .top)
+        .frame(minHeight: isFullHeight ? Metrics.topBarHeight : nil, alignment: .top)
     }
 
     private var main: some View {
         VStack(spacing: 0) {
             if let media = content.media {
-                media
-                    .resizable()
-                    .scaledToFit()
+                MediaView(media: media, imageLoader: imageLoader)
                     .frame(width: Metrics.mediaSize, height: Metrics.mediaSize)
                     .padding(.bottom, Metrics.mediaTrailing)
                     .accessibilityHidden(true)
             }
 
             VStack(spacing: Metrics.textGap) {
-                if let label = content.label, label.style == .new {
-                    LabelView(label: label)
-                }
                 Text(content.title)
-                    .daxTitle1()
+                    .daxTitle2()
                     .foregroundColor(Color(designSystemColor: .textPrimary))
                     .accessibilityAddTraits(.isHeader)
-                if let label = content.label, label.style == .subtle {
-                    LabelView(label: label)
-                        .padding(.bottom, Metrics.subtleLabelBottomPadding)
+                if let label = content.label {
+                    Text(label)
+                        .daxFootnoteSemibold()
+                        .foregroundColor(Color(designSystemColor: .textSecondary))
+                        .padding(.bottom, Metrics.labelBottomPadding)
                 }
                 if let body = content.body {
                     Text(body)
@@ -132,7 +155,7 @@ struct RMFSheetView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, content.height == .full ? Metrics.fullHeightTopPadding : 0)
+        .padding(.top, layout == .phone && isFullHeight ? Metrics.fullHeightTopPadding : 0)
         .padding(.horizontal, metrics.inlinePadding)
     }
 
@@ -166,6 +189,35 @@ struct RMFSheetView: View {
 
 // MARK: - Components
 
+/// Shows a cached remote image at once; otherwise the placeholder until the image loads, or for good if it fails.
+private struct MediaView: View {
+    let media: RMFSheetContent.Media
+    let imageLoader: RemoteMessagingImageLoading
+
+    @State private var remoteImage: UIImage?
+
+    init(media: RMFSheetContent.Media, imageLoader: RemoteMessagingImageLoading) {
+        self.media = media
+        self.imageLoader = imageLoader
+        _remoteImage = State(initialValue: media.imageURL.flatMap { imageLoader.cachedImage(for: $0) })
+    }
+
+    var body: some View {
+        Group {
+            if let remoteImage {
+                Image(uiImage: remoteImage).resizable()
+            } else {
+                media.placeholder.resizable()
+            }
+        }
+        .scaledToFit()
+        .task(id: media.imageURL) {
+            guard remoteImage == nil, let url = media.imageURL else { return }
+            remoteImage = try? await imageLoader.loadImage(from: url)
+        }
+    }
+}
+
 private struct CloseButton: View {
     let action: () -> Void
 
@@ -195,26 +247,6 @@ private struct CloseButtonStyleBeforeGlass: ViewModifier {
             content.buttonStyle(.plain)
         } else {
             content.buttonStyle(CloseButtonStyle())
-        }
-    }
-}
-
-private struct LabelView: View {
-    let label: RMFSheetContent.Label
-
-    var body: some View {
-        switch label.style {
-        case .new:
-            Text(label.text)
-                .daxFootnoteSemibold()
-                .foregroundColor(.black)
-                .padding(.vertical, 3)
-                .padding(.horizontal, 10)
-                .background(Capsule().fill(Color(designSystemColor: .alertYellow)))
-        case .subtle:
-            Text(label.text)
-                .daxFootnoteSemibold()
-                .foregroundColor(Color(designSystemColor: .textSecondary))
         }
     }
 }
@@ -298,12 +330,13 @@ extension RMFSheetView {
     /// Values from the RMF Spacing variables in the RMF Sheet Figma spec.
     struct Metrics {
         let topBarTopPadding: CGFloat
+        let topBarBottomPadding: CGFloat
         let inlinePadding: CGFloat
         let contentToActions: CGFloat
         let bottomPadding: CGFloat
 
-        static let phone = Metrics(topBarTopPadding: 20, inlinePadding: 24, contentToActions: 20, bottomPadding: 24)
-        static let iPad = Metrics(topBarTopPadding: 16, inlinePadding: 64, contentToActions: 40, bottomPadding: 64)
+        static let phone = Metrics(topBarTopPadding: 20, topBarBottomPadding: 0, inlinePadding: 24, contentToActions: 20, bottomPadding: 24)
+        static let iPad = Metrics(topBarTopPadding: 16, topBarBottomPadding: 4, inlinePadding: 64, contentToActions: 40, bottomPadding: 64)
 
         static let topBarInlinePadding: CGFloat = 20
         static let topBarHeight: CGFloat = 64
@@ -314,9 +347,9 @@ extension RMFSheetView {
         static let mediaTrailing: CGFloat = 8
         static let contentLeading: CGFloat = 16
         static let textGap: CGFloat = 8
-        static let subtleLabelBottomPadding: CGFloat = 12
+        static let labelBottomPadding: CGFloat = 12
         static let contentBlockGap: CGFloat = 20
-        static let actionGap: CGFloat = 8
+        static let actionGap: CGFloat = 16
     }
 }
 
@@ -324,8 +357,8 @@ extension RMFSheetView {
 
 #Preview("Content height") {
     RMFSheetView(content: .init(
-        media: Image(uiImage: DesignSystemImages.Color.Size96.cookieCheckFeature),
-        label: .init(text: "New", style: .new),
+        media: .init(placeholder: Image(uiImage: DesignSystemImages.Color.Size96.cookieCheckFeature)),
+        label: "Limited time",
         title: "Title goes here",
         body: "Body text explains the benefit in one or two short sentences.",
         choiceList: .init(choices: [
@@ -335,5 +368,11 @@ extension RMFSheetView {
         primaryButtonTitle: "Primary action",
         exit: .closeAndSecondaryButton("Not now"),
         footnote: "You can change this any time in Settings."
-    ), onAction: { _ in })
+    ), imageLoader: PreviewImageLoader(), onAction: { _ in })
+}
+
+private struct PreviewImageLoader: RemoteMessagingImageLoading {
+    func prefetch(_ urls: [URL]) {}
+    func cachedImage(for url: URL) -> RemoteMessagingImage? { nil }
+    func loadImage(from url: URL) async throws -> RemoteMessagingImage { throw RemoteMessagingImageLoadingError.invalidResponse }
 }

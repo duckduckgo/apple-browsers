@@ -19,6 +19,7 @@
 
 import Testing
 import UIKit
+import RemoteMessaging
 @testable import DuckDuckGo
 
 @MainActor
@@ -62,14 +63,15 @@ struct RMFSheetTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A content-height sheet uses the content detent and a full one the large detent", .timeLimit(.minutes(1)))
+    @Test("On iPhone the height picks the detent; on iPad a narrow window is always full height", .timeLimit(.minutes(1)))
     func heightSetsDetent() {
-        let contentSheet = RMFSheetViewController(content: content(height: .content)) { _ in }
-        let fullSheet = RMFSheetViewController(content: content(height: .full)) { _ in }
+        let contentSheet = RMFSheetViewController(content: content(height: .content), imageLoader: NoImageLoader()) { _ in }
+        let fullSheet = RMFSheetViewController(content: content(height: .full), imageLoader: NoImageLoader()) { _ in }
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         #expect(contentSheet.modalPresentationStyle == (isPad ? .formSheet : .pageSheet))
-        #expect(contentSheet.sheetPresentationController?.detents.map(\.identifier) == [RMFSheetViewController.contentDetentIdentifier])
+        let contentDetent = isPad ? UISheetPresentationController.Detent.Identifier.large : RMFSheetViewController.contentDetentIdentifier
+        #expect(contentSheet.sheetPresentationController?.detents.map(\.identifier) == [contentDetent])
         #expect(fullSheet.sheetPresentationController?.detents.map(\.identifier) == [.large])
     }
 
@@ -77,11 +79,17 @@ struct RMFSheetTests {
     @Test("Swiping the sheet away reports a close", .timeLimit(.minutes(1)))
     func swipeDismissReportsClose() throws {
         var actions: [RMFSheetAction] = []
-        let sheet = RMFSheetViewController(content: content(height: .content)) { actions.append($0) }
+        let sheet = RMFSheetViewController(content: content(height: .content), imageLoader: NoImageLoader()) { actions.append($0) }
         let presentationController = try #require(sheet.presentationController)
 
         sheet.presentationControllerDidDismiss(presentationController)
 
         #expect(actions == [.close])
     }
+}
+
+private struct NoImageLoader: RemoteMessagingImageLoading {
+    func prefetch(_ urls: [URL]) {}
+    func cachedImage(for url: URL) -> RemoteMessagingImage? { nil }
+    func loadImage(from url: URL) async throws -> RemoteMessagingImage { throw RemoteMessagingImageLoadingError.invalidResponse }
 }

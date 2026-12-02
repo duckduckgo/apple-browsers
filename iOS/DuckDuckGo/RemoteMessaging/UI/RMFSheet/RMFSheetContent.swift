@@ -29,16 +29,11 @@ struct RMFSheetContent {
         case full
     }
 
-    struct Label {
-        enum Style {
-            /// Yellow pill above the title.
-            case new
-            /// Grey text below the title.
-            case subtle
-        }
-
-        let text: String
-        let style: Style
+    /// The illustration: a built-in placeholder, replaced by the image at `imageURL` once it loads.
+    /// The placeholder stays if the image is missing or fails to load.
+    struct Media {
+        let placeholder: Image
+        var imageURL: URL?
     }
 
     /// A sheet always keeps a way out: the close button, the secondary button, or both.
@@ -83,8 +78,9 @@ struct RMFSheetContent {
     }
 
     var height: Height = .content
-    var media: Image?
-    var label: Label?
+    var media: Media?
+    /// Short grey text below the title, such as "Limited time".
+    var label: String?
     let title: String
     var body: String?
     var choiceList: ChoiceList?

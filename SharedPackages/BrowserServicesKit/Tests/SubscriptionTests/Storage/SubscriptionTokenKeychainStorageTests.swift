@@ -18,8 +18,7 @@
 
 import XCTest
 @_spi(Testing) import Networking
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
 final class SubscriptionTokenKeychainStorageTests: XCTestCase {
 

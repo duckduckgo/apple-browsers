@@ -1982,11 +1982,6 @@ public struct UserText {
         value: "What’s on your mind?",
         comment: "Dax greeting on the New Tab page.")
 
-    public static let daxGreetingHowCanIHelp = NSLocalizedString(
-        "new-tab-page.dax-greeting.howCanIHelp",
-        value: "How can I help you today?",
-        comment: "Dax greeting on the New Tab page.")
-
     public static let daxGreetingLetsExplore = NSLocalizedString(
         "new-tab-page.dax-greeting.letsExplore",
         value: "Let’s explore.",
@@ -2771,7 +2766,8 @@ public struct UserText {
     static let settingsBrowserAccessFooter = NSLocalizedString("browser-tool.settings.caption", value: "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.", comment: "Explains the scope of Duck.ai browser tool permissions in Settings")
     static let settingsBrowserAccessResetAll = NSLocalizedString("browser-tool.settings.reset-all", value: "Reset All", comment: "Button that restores the default permission for every Duck.ai browser tool")
     static let settingsBrowserAccessResetAlertTitle = NSLocalizedString("browser-tool.settings.reset-alert.title", value: "Reset Browser Access?", comment: "Title of the confirmation alert for resetting all Duck.ai browser tool permissions")
-    static let settingsBrowserAccessResetAlertMessage = NSLocalizedString("browser-tool.settings.reset-alert.message", value: "This restores the default permission for every browser tool.", comment: "Message of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertMessage = NSLocalizedString("browser-tool.settings.reset-alert.message", value: "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.", comment: "Message of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertConfirm = NSLocalizedString("browser-tool.settings.reset-alert.confirm", value: "Reset", comment: "Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions")
     static let settingsBrowserAccessAlwaysAsk = NSLocalizedString("browser-tool.settings.state.ask", value: "Always Ask", comment: "Browser tool permission option that asks the user before acting")
     static let settingsBrowserAccessAlwaysAllow = NSLocalizedString("browser-tool.settings.state.allow", value: "Always Allow", comment: "Browser tool permission option that lets Duck.ai act without asking")
     static let settingsBrowserAccessNeverAllow = NSLocalizedString("browser-tool.settings.state.deny", value: "Never Allow", comment: "Browser tool permission option that denies access")
@@ -2784,6 +2780,10 @@ public struct UserText {
     static let browserToolPermissionDetailSearchBookmarks = NSLocalizedString("browser-tool.permission.detail.search-bookmarks", value: "It will see the titles, addresses and folders of your bookmarks.", comment: "Duck.ai browser tool permission prompt: what the tool will see")
     static let settingsBrowserAccessSearchBookmarks = NSLocalizedString("browser-tool.settings.search-bookmarks.title", value: "Search Bookmarks", comment: "Name of a browser tool Duck.ai can use, in settings")
     static let settingsBrowserAccessSearchBookmarksDetail = NSLocalizedString("browser-tool.settings.search-bookmarks.detail", value: "Search your bookmarks and their folders.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleSearchDownloads = NSLocalizedString("browser-tool.permission.title.search-downloads", value: "Allow Duck.ai to search your downloads?", comment: "Duck.ai browser tool permission prompt title")
+    static let browserToolPermissionDetailSearchDownloads = NSLocalizedString("browser-tool.permission.detail.search-downloads", value: "It will see the names and creation dates of files in your Downloads folder.", comment: "Duck.ai browser tool permission prompt: what the tool will see")
+    static let settingsBrowserAccessSearchDownloads = NSLocalizedString("browser-tool.settings.search-downloads.title", value: "Search Downloads", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessSearchDownloadsDetail = NSLocalizedString("browser-tool.settings.search-downloads.detail", value: "Search the names of files you’ve downloaded.", comment: "What a browser tool lets Duck.ai do, in settings")
     static let browserToolPermissionTitleOpenTab = NSLocalizedString("browser-tool.permission.title.open-tab", value: "Allow Duck.ai to open a new tab?", comment: "Title of the prompt asking to let Duck.ai open a new tab")
     static let browserToolPermissionDetailOpenTab = NSLocalizedString("browser-tool.permission.detail.open-tab", value: "It will open this page in a background tab.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
     static let settingsBrowserAccessOpenTab = NSLocalizedString("browser-tool.settings.open-tab.title", value: "Open Tab", comment: "Name of a browser tool Duck.ai can use, in settings")
@@ -2791,9 +2791,13 @@ public struct UserText {
     static let browserToolPermissionTitleCloseTabs = NSLocalizedString("browser-tool.permission.title.close-tabs", value: "Allow Duck.ai to close tabs?", comment: "Title of the prompt asking to let Duck.ai close tabs")
     static let browserToolPermissionDetailCloseTabs = NSLocalizedString("browser-tool.permission.detail.close-tabs", value: "It will close tabs in this window.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
     static let settingsBrowserAccessCloseTabs = NSLocalizedString("browser-tool.settings.close-tabs.title", value: "Close Tabs", comment: "Name of a browser tool Duck.ai can use, in settings")
-    static let settingsBrowserAccessCloseTabsDetail = NSLocalizedString("browser-tool.settings.close-tabs.detail", value: "Close tabs you ask it to.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let settingsBrowserAccessCloseTabsDetail = NSLocalizedString("browser-tool.settings.close-tabs.detail", value: "Close tabs when asked.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleBookmarkTab = NSLocalizedString("browser-tool.permission.title.bookmark-tab", value: "Allow Duck.ai to bookmark a tab?", comment: "Title of the prompt asking to let Duck.ai bookmark a tab")
+    static let browserToolPermissionDetailBookmarkTab = NSLocalizedString("browser-tool.permission.detail.bookmark-tab", value: "It will bookmark this page and may add bookmark folders.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
+    static let settingsBrowserAccessBookmarkTab = NSLocalizedString("browser-tool.settings.bookmark-tab.title", value: "Bookmark Page", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessBookmarkTabDetail = NSLocalizedString("browser-tool.settings.bookmark-tab.detail", value: "Bookmark pages and add bookmark folders.", comment: "What a browser tool lets Duck.ai do, in settings")
     static let settingsBrowserAccessSearchHistory = NSLocalizedString("browser-tool.settings.search-history.title", value: "Search Browsing History", comment: "Name of Duck.ai's browser tool for searching browsing history")
-    static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search the sites you’ve visited, including before this chat.", comment: "Description of Duck.ai's Search Browsing History browser tool")
+    static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search your entire browsing history.", comment: "Description of Duck.ai's Search Browsing History browser tool")
     static let settingsBrowserAccessSwitchToTabPrompt = NSLocalizedString("browser-tool.permission.title.switch-to-tab", value: "Allow Duck.ai to switch to another tab?", comment: "Title of the prompt asking to let Duck.ai switch tabs")
 
     public static let settingsAiChatSearchInputFooter = NSLocalizedString("settings.aichat.shortcuts.input.footer", value: "Search the web or ask Duck.ai directly from the Address Bar", comment: "Settings screen footer text for showing AI Chat in the input box")

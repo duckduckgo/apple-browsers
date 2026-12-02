@@ -34,6 +34,9 @@ import WebKit
 ///
 /// The scripts run in every frame of every tab, but return right away unless the frame is an
 /// extension page (`webkit-extension:`), so ordinary web content is untouched.
+///
+/// It also installs `WebExtensionExternallyConnectableScript`, which runs only in websites, so they
+/// can message an extension by its Chrome identifier.
 @available(macOS 15.4, *)
 final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessageHandlerWithReply {
 
@@ -50,9 +53,10 @@ final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessag
         isExtensionManagementAvailable ? WebExtensionPageStubUserScript(managerProvider: managerProvider) : nil
     }
 
-    /// The same scripts, in the same order, as `WebExtensionLoader` installs on the controller.
+    /// The same scripts, in the same order, as `WebExtensionLoader` installs on the controller, and the
+    /// one for websites.
     var source: String {
-        WebExtensionLoader.thirdPartyScriptSources.joined(separator: "\n")
+        (WebExtensionLoader.thirdPartyScriptSources + [WebExtensionExternallyConnectableScript.source]).joined(separator: "\n")
     }
 
     let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
@@ -69,7 +73,8 @@ final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessag
                                   WebExtensionAPIStubScript.idleMessageHandlerName,
                                   WebExtensionAPIStubScript.clipboardReadMessageHandlerName,
                                   WebExtensionAPIStubScript.privacyMessageHandlerName,
-                                  WebExtensionAPIStubScript.permissionsMessageHandlerName]
+                                  WebExtensionAPIStubScript.permissionsMessageHandlerName,
+                                  WebExtensionExternallyConnectableScript.messageHandlerName]
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         managerProvider()?.handleAPICompatibilityMessage(message)
@@ -94,6 +99,8 @@ final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessag
             manager.handlePrivacyMessage(message, replyHandler: replyHandler)
         } else if message.name == WebExtensionAPIStubScript.permissionsMessageHandlerName {
             manager.handlePermissionsMessage(message, replyHandler: replyHandler)
+        } else if message.name == WebExtensionExternallyConnectableScript.messageHandlerName {
+            manager.handleExternallyConnectableMessage(message, replyHandler: replyHandler)
         } else {
             manager.handleAPICompatibilityMessage(message)
             replyHandler(nil, nil)

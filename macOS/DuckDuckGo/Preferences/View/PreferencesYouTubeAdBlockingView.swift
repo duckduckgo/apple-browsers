@@ -133,7 +133,7 @@ extension Preferences {
                     VStack(alignment: .leading, spacing: 1) {
                         SegmentSkipDisclaimerView()
                         TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
-                            model.openLearnMoreURL()
+                            model.openSegmentSkipLearnMoreURL()
                         }
                     }
                 }

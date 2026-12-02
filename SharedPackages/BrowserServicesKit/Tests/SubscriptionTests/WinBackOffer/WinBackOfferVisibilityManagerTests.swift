@@ -19,8 +19,7 @@
 import XCTest
 import Combine
 import Common
-import SubscriptionTestingUtilities
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 
 final class WinBackOfferVisibilityManagerTests: XCTestCase {
 

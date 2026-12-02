@@ -118,10 +118,7 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
     var segmentSkipSetting: SegmentSkipSetting {
         get { segmentSkipPreferences.setting }
-        set {
-            objectWillChange.send()
-            segmentSkipPreferences.setting = newValue
-        }
+        set { segmentSkipPreferences.setting = newValue }
     }
 
     var duckPlayerMode: DuckPlayerMode {
@@ -177,6 +174,12 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
     @MainActor
     func openLearnMoreURL() {
         guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously") else { return }
+        Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
+    func openSegmentSkipLearnMoreURL() {
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics") else { return }
         Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
     }
 

@@ -267,6 +267,16 @@ extension WebExtensionManager {
             return
         }
 
+        // A host that is missing or refuses the extension fails the opening, the only failure whose message
+        // WebKit passes to the page.
+        do {
+            try nativeMessagingHandler.validateConnection(applicationIdentifier: port.applicationIdentifier, for: extensionContext)
+        } catch {
+            Logger.webExtensions.error("❌ Port of \(displayName) to \(applicationIdentifier, privacy: .public) refused: \(error.localizedDescription, privacy: .public)")
+            completionHandler(error)
+            return
+        }
+
         let pending = PendingPortMessages()
         port.messageHandler = { message, error in
             pending.append(message: message, error: error)

@@ -288,6 +288,11 @@
                 "description": "Whether the report is associated with the tab termination error page. Only sent when true."
             },
             {
+                "key": "isBlankFrameOptimized",
+                "type": "boolean",
+                "description": "Whether the blank-frame-optimized content scripts were running. Only sent when true."
+            },
+            {
                 "key": "siteType",
                 "type": "string",
                 "description": "Whether the site was loaded in desktop or mobile mode",
@@ -720,6 +725,11 @@
                 "key": "isAfterTabTermination",
                 "type": "boolean",
                 "description": "Whether the report is associated with the tab termination error page. Only sent when true."
+            },
+            {
+                "key": "isBlankFrameOptimized",
+                "type": "boolean",
+                "description": "Whether the blank-frame-optimized content scripts were running. Only sent when true."
             },
             {
                 "key": "siteType",

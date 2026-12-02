@@ -405,7 +405,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
     /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
     /// Each site without a favicon then gets the icon the page showed for it.
+    /// Picking any site turns the bookmarks bar on, so the new favorites show up right away.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        if !sites.isEmpty {
+            appearancePreferences.showBookmarksBar = true
+        }
         var newFavorites: [WebsiteInfo] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {

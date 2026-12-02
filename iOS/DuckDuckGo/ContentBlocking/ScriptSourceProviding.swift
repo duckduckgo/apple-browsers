@@ -45,6 +45,8 @@ public protocol ScriptSourceProviding {
     var aiChatBonusOffer: AIChatBonusOfferDependencies { get }
     var aiChatLocalModel: AIChatLocalModelDependencies? { get }
     var segmentSkipPrefixList: SegmentSkipPrefixListManager { get }
+    /// Read once at launch, so a change applies after an app restart.
+    var isBlankFrameOptimizationEnabled: Bool { get }
 
 }
 
@@ -63,6 +65,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         let aiChatBonusOffer: AIChatBonusOfferDependencies
         var aiChatLocalModel: AIChatLocalModelDependencies?
         let segmentSkipPrefixList: SegmentSkipPrefixListManager
+        var isBlankFrameOptimizationEnabled: Bool = false
     }
 
     var loginDetectionEnabled: Bool { fireproofing.loginDetectionEnabled }
@@ -86,6 +89,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatLocalModel: AIChatLocalModelDependencies?
     let segmentSkipPrefixList: SegmentSkipPrefixListManager
+    let isBlankFrameOptimizationEnabled: Bool
 
     init(dependencies: Dependencies) {
 
@@ -105,6 +109,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         aiChatBonusOffer = dependencies.aiChatBonusOffer
         segmentSkipPrefixList = dependencies.segmentSkipPrefixList
         aiChatLocalModel = dependencies.aiChatLocalModel
+        isBlankFrameOptimizationEnabled = dependencies.isBlankFrameOptimizationEnabled
         trackerProtectionDataSource = DefaultTrackerProtectionDataSource(
             contentBlockingManager: contentBlockingManager
         )
@@ -117,18 +122,21 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
                                                         featureToggles: ContentScopeFeatureToggles.supportedFeaturesOniOS,
                                                         currentCohorts: currentCohorts)
         autofillSourceProvider = Self.makeAutofillSource(privacyConfigurationManager: privacyConfigurationManager,
-                                                         properties: contentScopeProperties)
+                                                         properties: contentScopeProperties,
+                                                         isBlankFrameOptimizationEnabled: dependencies.isBlankFrameOptimizationEnabled)
     }
 
     private static func generateSessionKey() -> String { UUID().uuidString }
     
     private static func makeAutofillSource(privacyConfigurationManager: PrivacyConfigurationManaging,
-                                           properties: ContentScopeProperties) -> AutofillUserScriptSourceProvider {
+                                           properties: ContentScopeProperties,
+                                           isBlankFrameOptimizationEnabled: Bool) -> AutofillUserScriptSourceProvider {
         do {
             return try DefaultAutofillSourceProvider.Builder(privacyConfigurationManager: privacyConfigurationManager,
                                                              properties: properties,
                                                              isDebug: AppUserDefaults().autofillDebugScriptEnabled)
             .withJSLoading()
+            .withBlankFrameOptimization(isBlankFrameOptimizationEnabled)
             .build()
         } catch {
             if let error = error as? UserScriptError {

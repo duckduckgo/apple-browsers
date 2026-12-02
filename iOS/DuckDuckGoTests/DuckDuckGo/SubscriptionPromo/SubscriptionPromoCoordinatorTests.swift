@@ -19,7 +19,7 @@
 
 import XCTest
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

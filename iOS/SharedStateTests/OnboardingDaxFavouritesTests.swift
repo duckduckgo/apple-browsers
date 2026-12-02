@@ -29,7 +29,7 @@ import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 import SystemSettingsPiPTutorialTestSupport

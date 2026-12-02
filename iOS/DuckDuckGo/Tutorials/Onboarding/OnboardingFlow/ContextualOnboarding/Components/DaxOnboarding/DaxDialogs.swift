@@ -375,6 +375,14 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         visitedSiteAndFireButtonSeen
     }
 
+    /// `true` when onboarding starts with a Duck.ai chat: the Duck.ai CPP flow or the "Chat with AI" download reason.
+    /// These users don't see the search dialogs. They only see the Fire dialog, the end of journey and the Subscription promotion.
+    /// Not used for the trackers demo path, or when Duck.ai is off: those users see the search dialogs.
+    private var isAIFirstOnboarding: Bool {
+        guard !settings.isChatFirstPath, isAIChatEnabled else { return false }
+        return tutorialSettings.onboardingFlowType == .duckAI || tutorialSettings.onboardingDownloadReason == .privateAIChat
+    }
+
     var hasSeenOnboarding: Bool {
         !isEnabled
     }
@@ -432,6 +440,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         // returns nil during that window. Keep isStillOnboarding = true until the EOJ is seen
         // to prevent unrelated NTP widgets (e.g. fire-mode promotion) from appearing.
         if settings.isChatFirstPath && !finalDaxDialogSeen {
+            return true
+        }
+        // AI-first users have no NTP dialog before the Fire step, so they are still onboarding until the end of journey is shown.
+        if isEnabled && isAIFirstOnboarding && !finalDaxDialogSeen {
             return true
         }
         return false
@@ -638,7 +650,13 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     }
 
     func nextBrowsingMessageIfShouldShow(for privacyInfo: PrivacyInfo) -> BrowsingSpec? {
-        let message = checkTimeLimit()
+        // Check the time limit first so it can still end onboarding for AI-first users.
+        let timeLimitReached = checkTimeLimit()
+
+        // AI-first users don't see browsing dialogs. The tab shows their Fire dialog directly.
+        guard !isAIFirstOnboarding else { return nil }
+
+        let message = timeLimitReached
             ? nextBrowsingMessageAfterTimeLimit(privacyInfo: privacyInfo)
             : nextBrowsingMessageExperiment(privacyInfo: privacyInfo)
         if message != nil {
@@ -768,6 +786,11 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
             // When AI Chat is enabled the EOJ is driven by presentChatPathOnboardingCompletionIfNeeded.
             // When disabled, fall through to .final so users still see an end-of-journey dialog.
             return isAIChatEnabled ? nil : .final
+        }
+
+        // AI-first users skip "Try a search" and "Try visiting a site": nothing until the Fire step, then the end of journey.
+        if isAIFirstOnboarding {
+            return settings.fireMessageExperimentShown ? .final : nil
         }
 
         // Check final first as if we skip anonymous searches we don't want to show this.

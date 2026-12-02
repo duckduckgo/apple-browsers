@@ -577,7 +577,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                 Logger.networkProtection.log("NetworkProtectionEnabled if: \( isNetworkProtectionEnabled ? "Enabled" : "Disabled", privacy: .public)")
                 return .success(isNetworkProtectionEnabled)
             } catch {
-                Logger.networkProtection.error("Subscription Entitlements check failed: \(error.localizedDescription)")
+                Logger.networkProtection.error("Subscription Entitlements check failed: \(String(describing: error))")
                 return .failure(error)
             }
         }

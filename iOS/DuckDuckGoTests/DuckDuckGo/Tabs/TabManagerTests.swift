@@ -1570,29 +1570,11 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
-    func testWhenAReducedTerminationReloadBeginsThenTheTabSaysSomeProtectionsAreOff() async throws {
-        let (controller, _) = try await makeReducedReloadTabViewController()
-        defer { controller.prepareForDataClearing() }
-
-        XCTAssertEqual(RecordingActionMessagePresenter.messages, [UserText.tabTerminationReducedProtectionsMessage])
-        XCTAssertEqual(RecordingActionMessagePresenter.actionTitles, [UserText.tabTerminationReducedProtectionsDetailsButton])
-    }
-
-    func testWhenANormalTerminationReloadBeginsThenTheTabShowsNoNotice() async throws {
-        let (controller, _) = try await makeReducedReloadTabViewController()
-        defer { controller.prepareForDataClearing() }
-        RecordingActionMessagePresenter.messages = []
-
-        controller.beginTerminationReload(.init(recovery: .immediate, mode: .normal, termination: .second))
-
-        XCTAssertEqual(RecordingActionMessagePresenter.messages, [])
-    }
-
     func testWhenReloadWithoutProtectionsIsSelectedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
         controller.showTabTerminationErrorPage()
-        XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
+        XCTAssertFalse(controller.errorReloadWithoutProtectionsBlock.isHidden)
 
         controller.onReloadWithoutProtectionsFromErrorPage()
 
@@ -1614,9 +1596,6 @@ final class TabManagerTests: XCTestCase {
         try await installContentBlockingAssets(assets, in: userContentController)
         // The mock web view loads nothing, so set the page the reduced reload is for.
         controller.url = link.url
-        RecordingActionMessagePresenter.messages = []
-        RecordingActionMessagePresenter.actionTitles = []
-        controller.actionMessagePresenter = RecordingActionMessagePresenter.self
         controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         return (controller, userContentController)
@@ -1967,22 +1946,6 @@ private final class MockTabControllerCacheDelegate: TabControllerCacheDelegate {
                     didEvictController controller: TabViewController,
                     reason: TabControllerCacheEvictionReason) {
         evictionReasons.append(reason)
-    }
-}
-
-@MainActor
-private final class RecordingActionMessagePresenter: ActionMessagePresenting {
-    static var messages: [String] = []
-    static var actionTitles: [String?] = []
-
-    static func present(message: String,
-                        actionTitle: String?,
-                        presentationLocation: ActionMessageView.PresentationLocation,
-                        duration: TimeInterval,
-                        onAction: @escaping () -> Void,
-                        onDidDismiss: @escaping () -> Void) {
-        messages.append(message)
-        actionTitles.append(actionTitle)
     }
 }
 

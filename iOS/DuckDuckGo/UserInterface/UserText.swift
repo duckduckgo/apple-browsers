@@ -253,7 +253,7 @@ public struct UserText {
         comment: "Error page title shown after repeated tab terminations")
     public static let tabTerminationErrorPageMessage = NSLocalizedString(
         "prompt.tab-termination-error-page.message",
-        value: "This page stopped loading multiple times. Try reloading or send us feedback.",
+        value: "This page stopped loading multiple times.",
         comment: "Error page message shown after repeated tab terminations")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload",
@@ -267,14 +267,10 @@ public struct UserText {
         "prompt.tab-termination-error-page.reload-without-protections",
         value: "Reload Without Protections",
         comment: "Button that reloads a page with protections off in embedded content after repeated tab terminations")
-    public static let tabTerminationReducedProtectionsMessage = NSLocalizedString(
-        "prompt.tab-termination-reduced-protections.message",
-        value: "Some protections are off to help this page load.",
-        comment: "Message shown when the app reloads a page with some protections off in embedded content after repeated tab terminations")
-    public static let tabTerminationReducedProtectionsDetailsButton = NSLocalizedString(
-        "prompt.tab-termination-reduced-protections.details",
-        value: "Details",
-        comment: "Button on the message about reduced protections that opens the Privacy Dashboard")
+    public static let tabTerminationErrorPageReloadWithoutProtectionsInfo = NSLocalizedString(
+        "prompt.tab-termination-error-page.reload-without-protections-info",
+        value: "Reloading without our protection scripts in embedded content may help it load. Tracker blocking stays on.",
+        comment: "Explains the button that reloads a page with protections off in embedded content after repeated tab terminations")
 
     public static let failedToOpenExternally = NSLocalizedString("open.externally.failed", value: "The app required to open that link can’t be found", comment: "’Link’ is link on a website")
 

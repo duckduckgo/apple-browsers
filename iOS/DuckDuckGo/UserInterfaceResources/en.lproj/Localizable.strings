@@ -4556,7 +4556,7 @@ https://duckduckgo.com/mac";
 "prompt.general-page-problem.title" = "This page only loads in Safari";
 
 /* Error page message shown after repeated tab terminations */
-"prompt.tab-termination-error-page.message" = "This page stopped loading multiple times. Try reloading or send us feedback.";
+"prompt.tab-termination-error-page.message" = "This page stopped loading multiple times.";
 
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
@@ -4564,17 +4564,14 @@ https://duckduckgo.com/mac";
 /* Button that reloads a page with protections off in embedded content after repeated tab terminations */
 "prompt.tab-termination-error-page.reload-without-protections" = "Reload Without Protections";
 
+/* Explains the button that reloads a page with protections off in embedded content after repeated tab terminations */
+"prompt.tab-termination-error-page.reload-without-protections-info" = "Reloading without our protection scripts in embedded content may help it load. Tracker blocking stays on.";
+
 /* Button that opens site feedback after repeated tab terminations */
 "prompt.tab-termination-error-page.send-feedback" = "Send Feedback";
 
 /* Error page title shown after repeated tab terminations */
 "prompt.tab-termination-error-page.title" = "We couldn’t load this page";
-
-/* Button on the message about reduced protections that opens the Privacy Dashboard */
-"prompt.tab-termination-reduced-protections.details" = "Details";
-
-/* Message shown when the app reloads a page with some protections off in embedded content after repeated tab terminations */
-"prompt.tab-termination-reduced-protections.message" = "Some protections are off to help this page load.";
 
 /* Default native error page message */
 "prompt.web-page-load-error.message" = "This website has an invalid security certificate and might not be safe to visit.";

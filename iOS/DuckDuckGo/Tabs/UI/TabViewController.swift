@@ -747,8 +747,12 @@ class TabViewController: UIViewController {
                                  sitePermissionsDependenciesProvider: sitePermissionsDependenciesProvider)
     }
 
+    /// Kept separately because `WKWebView.configuration` returns a new copy on every read,
+    /// which is too slow for getters reached from layout passes (for example find in page).
+    private weak var attachedUserContentController: UserContentController?
+
     private var userContentController: UserContentController {
-        (webView.configuration.userContentController as? UserContentController)!
+        attachedUserContentController ?? (webView.configuration.userContentController as? UserContentController)!
     }
 
     let historyManager: HistoryManaging
@@ -1818,6 +1822,7 @@ class TabViewController: UIViewController {
         } else {
             webView = WebView(frame: view.bounds, configuration: configuration)
         }
+        attachedUserContentController = webView.configuration.userContentController as? UserContentController
         pageSignalsMonitor.attach(to: webView)
         sitePermissionsDidAttachWebView(replacingWebView: isReplacingWebView)
         if floatingUIManager.isFloatingUIEnabled {

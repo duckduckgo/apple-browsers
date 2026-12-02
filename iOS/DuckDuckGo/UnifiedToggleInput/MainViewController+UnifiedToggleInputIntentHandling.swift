@@ -289,6 +289,8 @@ private extension MainViewController {
             coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
         }
 
+        holdBottomInputForNewTabOpening(coordinator: coordinator)
+
         if isLogoToLogo {
             // Hide the NTP logo during the seamless logo→logo focus so it doesn't double with the
             // focused SwiftUI logo; revealed again on dismiss. (Alpha is already 1 via the seamless

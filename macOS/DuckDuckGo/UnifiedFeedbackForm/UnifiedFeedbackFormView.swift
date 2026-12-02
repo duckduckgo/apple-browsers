@@ -177,6 +177,7 @@ private struct CategoryPicker<Category: FeedbackCategoryProviding, Content: View
             }, label: {})
             .labelsHidden()
             .controlSize(.large)
+            .flexibleButtonSizing()
             .frame(maxWidth: .infinity)
             .padding(.bottom, 0)
 
@@ -301,4 +302,21 @@ private struct FeedbackFormButtons: View {
         .frame(maxWidth: .infinity)
     }
 
+}
+
+private extension View {
+
+    func flexibleButtonSizing() -> some View {
+#if compiler(>=6.2) // Only compile in Xcode 26+ so that `buttonSizing` doesn't break compilation on older versions
+        Group {
+            if #available(macOS 26, *) {
+                self.buttonSizing(.flexible)
+            } else {
+                self
+            }
+        }
+#else
+        self
+#endif
+    }
 }

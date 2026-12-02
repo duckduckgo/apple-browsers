@@ -29,8 +29,8 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
     private var activities: [NativeActivityMock] = []
     private var onSchedule: (() -> Void)?
 
-    private func makeActivity() -> NSBackgroundActivityScheduler {
-        let activity = NativeActivityMock(identifier: "test.sync-audit-log")
+    private func makeActivity(identifier: String) -> NSBackgroundActivityScheduler {
+        let activity = NativeActivityMock(identifier: identifier)
         activity.onSchedule = onSchedule
         activities.append(activity)
         return activity
@@ -163,6 +163,62 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
         XCTAssertEqual(calls, 2)
     }
 
+    func testDebugRequestSchedulesOneNativeActivityAndPreservesPeriodicPolling() async throws {
+        var calls = 0
+        let scheduler = SyncAuditLogBackgroundScheduler(isEnabled: { true }, poll: { calls += 1 }, makeActivity: makeActivity)
+        scheduler.start(isApplicationActive: true)
+        let periodic = try XCTUnwrap(activities.first)
+        scheduler.scheduleDebugPoll(after: 10)
+        let replaced = try XCTUnwrap(activities.last)
+        scheduler.scheduleDebugPoll(after: 90)
+        let oneShot = try XCTUnwrap(activities.last)
+
+        XCTAssertEqual(activities.count, 3)
+        XCTAssertNotEqual(periodic.identifier, oneShot.identifier)
+        XCTAssertEqual(replaced.identifier, oneShot.identifier)
+        XCTAssertTrue(replaced.wasInvalidated)
+        XCTAssertFalse(oneShot.repeats)
+        XCTAssertEqual(oneShot.interval, 90)
+        XCTAssertEqual(oneShot.tolerance, 0)
+        XCTAssertEqual(oneShot.qualityOfService, .utility)
+        try await runActivity(replaced)
+        XCTAssertEqual(calls, 0)
+
+        oneShot.deferRequested = true
+        try await runActivity(oneShot, expecting: .deferred)
+        XCTAssertEqual(calls, 0)
+        oneShot.deferRequested = false
+        try await runActivity(oneShot)
+        try await runActivity(oneShot)
+        XCTAssertEqual(calls, 1)
+        XCTAssertTrue(periodic.repeats)
+        XCTAssertEqual(periodic.interval, 3 * 60 * 60)
+        XCTAssertFalse(periodic.wasInvalidated)
+        try await runActivity(periodic)
+        XCTAssertEqual(calls, 2)
+    }
+
+    func testDebugRequestHonorsLockAndEligibilityChangesBeforeTheCallback() async throws {
+        var enabled = true
+        var calls = 0
+        let scheduler = SyncAuditLogBackgroundScheduler(isEnabled: { enabled }, poll: { calls += 1 }, makeActivity: makeActivity)
+        scheduler.start(isApplicationActive: true)
+
+        scheduler.scheduleDebugPoll(after: 10)
+        let locked = try XCTUnwrap(activities.last)
+        scheduler.setScreenLocked(true)
+        try await runActivity(locked)
+        XCTAssertEqual(calls, 0)
+
+        scheduler.setScreenLocked(false)
+        scheduler.scheduleDebugPoll(after: 30)
+        let disabled = try XCTUnwrap(activities.last)
+        enabled = false
+        scheduler.updateEligibility()
+        try await runActivity(disabled)
+        XCTAssertEqual(calls, 0)
+    }
+
     func testProductionEligibilityRequiresEnabledAlertsAndAnActiveSyncAccount() async throws {
         let flags = MockSyncFeatureFlagger()
         let authorization = UserNotificationAuthorizationServiceMock()
@@ -238,6 +294,10 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
         XCTAssertEqual(activities.count, 1)
         XCTAssertFalse(activity.wasInvalidated)
 
+        center.authorizationStatusToReturn = .denied
+        scheduler.scheduleDebugPoll(after: 10)
+        try await runActivity()
+        XCTAssertEqual(sync.pollCount, 1)
         XCTAssertFalse(center.requestAuthorizationCalled)
     }
 

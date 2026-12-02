@@ -947,6 +947,16 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testAddFavorites_TurnsOnBookmarksBar() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        appearancePreferences.showBookmarksBar = false
+
+        manager.addFavorites([pickedSite("https://www.youtube.com")])
+
+        XCTAssertTrue(appearancePreferences.showBookmarksBar)
+    }
+
+    @MainActor
     func testAddFavorites_SeedsFaviconsForThePickedSites() {
         let faviconSeeder = MockTopSitesPickerFaviconSeeder()
         let seeded = expectSeededSites(by: faviconSeeder)

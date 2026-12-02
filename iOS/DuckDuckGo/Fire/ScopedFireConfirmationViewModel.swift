@@ -129,12 +129,19 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
         let confirmationUI: FireRequest.ConfirmationUI?
-        if case .default = fireContext, !isSingleChatConfirmation {
-            confirmationUI = featureFlagger.isFeatureOn(.slideToDelete) ? .slide : .legacy
-        } else {
+        let startsBeforeDismissal: Bool
+        switch fireContext {
+        case .default where isSingleChatConfirmation:
             confirmationUI = nil
+            startsBeforeDismissal = true
+        case .default:
+            confirmationUI = featureFlagger.isFeatureOn(.slideToDelete) ? .slide : .legacy
+            startsBeforeDismissal = confirmationUI == .slide
+        default:
+            confirmationUI = nil
+            startsBeforeDismissal = false
         }
-        let confirm = confirmationUI == .slide && appSettings.currentFireButtonAnimation != .none
+        let confirm = startsBeforeDismissal && appSettings.currentFireButtonAnimation != .none
             ? onConfirmBeforeDismiss ?? onConfirm
             : onConfirm
         let onButtonConfirm: (FireRequest) -> Void = { request in

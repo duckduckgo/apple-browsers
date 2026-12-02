@@ -740,13 +740,44 @@ final class ScopedFireConfirmationViewModelTests: XCTestCase {
         }
     }
 
+    func testSingleChatConfirmationStartsBeforeDismissalWhenAnimationIsEnabled() throws {
+        mockDataClearingCapability.isFireButtonRefinementsEnabled = true
+        let tab = createAITabViewModel()
+
+        for mode: BrowsingMode in [.normal, .fire] {
+            for slideToDeleteEnabled in [false, true] {
+                mockFeatureFlagger.enabledFeatureFlags = slideToDeleteEnabled ? [.slideToDelete] : []
+                for animation: FireButtonAnimationType in [.fireRising, .none] {
+                    mockAppSettings.currentFireButtonAnimation = animation
+                    var request: FireRequest?
+                    var startedBeforeDismissal = false
+                    let sut = makeSUT(tabViewModel: tab, browsingMode: mode,
+                                      onConfirm: { request = $0 },
+                                      onConfirmBeforeDismiss: {
+                                          request = $0
+                                          startedBeforeDismissal = true
+                                      })
+
+                    try XCTUnwrap(sut.buttons.first).action()
+
+                    XCTAssertEqual(startedBeforeDismissal, animation != .none)
+                    XCTAssertNil(request?.confirmationUI)
+                    if case .tab(let confirmedTab) = request?.scope {
+                        XCTAssertEqual(confirmedTab.tab, tab.tab)
+                    } else {
+                        XCTFail("Expected chat tab to be cleared")
+                    }
+                }
+            }
+        }
+    }
+
     func testWhenSlideToDeleteEnabledThenOtherScopedConfirmationsKeepExistingHandler() throws {
         mockFeatureFlagger.enabledFeatureFlags = [.slideToDelete]
         mockDataClearingCapability.isFireButtonRefinementsEnabled = true
         let contexts: [(ScopedFireConfirmationViewModel.FireContext, TabViewModel)] = [
             (.singleTab, createTabViewModel()),
             (.duckAIOnboarding, createAITabViewModel()),
-            (.default(daxDialogsManager: MockDaxDialogsManager()), createAITabViewModel()),
             (.custom(title: "History", subtitle: "", action: "Delete"), createTabViewModel())
         ]
         for (context, tab) in contexts {

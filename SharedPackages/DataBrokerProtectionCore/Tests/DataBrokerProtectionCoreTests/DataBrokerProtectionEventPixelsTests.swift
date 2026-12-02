@@ -18,6 +18,7 @@
 
 import XCTest
 import Foundation
+import PixelKit
 @testable import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
 
@@ -92,6 +93,39 @@ final class DataBrokerProtectionEventPixelsTests: XCTestCase {
         sut.tryToFireWeeklyPixels(isAuthenticated: true)
 
         XCTAssertTrue(repository.wasMarkWeeklyPixelSentCalled)
+    }
+
+    func testWeeklyStalledOperationPixelsSendMetricsWithoutErrors() throws {
+        var firedPixels: [(name: String, parameters: [String: String])] = []
+        let suiteName = "\(#function)-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let pixelKit = PixelKit(dryRun: false, appVersion: "1.0.0", defaultHeaders: [:], defaults: defaults) { name, _, parameters, _, _, _ in
+            firedPixels.append((name, parameters))
+        }
+        let handler = DataBrokerProtectionSharedPixelsHandler(pixelKit: pixelKit, platform: .iOS)
+
+        handler.fire(.weeklyReportStalledScans(numTotal: 0, numStalled: 0, totalByBroker: "{}", stalledByBroker: "{}", isAuthenticated: false))
+        handler.fire(.weeklyReportStalledOptOuts(numTotal: 2, numStalled: 1, totalByBroker: "{\"test-broker\":2}",
+                                                stalledByBroker: "{\"test-broker\":1}", isAuthenticated: true))
+
+        XCTAssertEqual(firedPixels.map(\.name), ["m_ios_dbp_event_weekly-report_stalled-scans", "m_ios_dbp_event_weekly-report_stalled-optouts"])
+        guard firedPixels.count == 2 else { return }
+
+        XCTAssertEqual(firedPixels[0].parameters["num_total"], "0")
+        XCTAssertEqual(firedPixels[0].parameters["num_stalled"], "0")
+        XCTAssertEqual(firedPixels[0].parameters["total_by_broker"], "{}")
+        XCTAssertEqual(firedPixels[0].parameters["stalled_by_broker"], "{}")
+        XCTAssertEqual(firedPixels[0].parameters["isAuthenticated"], "false")
+        XCTAssertEqual(firedPixels[1].parameters["num_total"], "2")
+        XCTAssertEqual(firedPixels[1].parameters["num_stalled"], "1")
+        XCTAssertEqual(firedPixels[1].parameters["total_by_broker"], "{\"test-broker\":2}")
+        XCTAssertEqual(firedPixels[1].parameters["stalled_by_broker"], "{\"test-broker\":1}")
+        XCTAssertEqual(firedPixels[1].parameters["isAuthenticated"], "true")
+        for pixel in firedPixels {
+            XCTAssertNil(pixel.parameters[PixelKit.Parameters.errorDomain])
+            XCTAssertNil(pixel.parameters[PixelKit.Parameters.errorCode])
+        }
     }
 
     func testWeeklyOptOuts_whenBrokerProfileQueriesHasMixedCreatedDates_thenFilteredCorrectly() {

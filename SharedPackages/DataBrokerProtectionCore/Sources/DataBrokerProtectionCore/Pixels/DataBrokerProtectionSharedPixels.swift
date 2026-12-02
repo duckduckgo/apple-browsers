@@ -246,6 +246,30 @@ extension DataBrokerProtectionSharedPixels: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature by not sending the platform marker suffix.
     public var platformSuffixPolicy: PixelKitPlatformSuffixPolicy { .legacyOmitted }
 
+    // Select errors explicitly so reflection cannot pick up metric values as errors.
+    public var error: NSError? {
+        switch self {
+        case .httpError(let error, _, _, _, _),
+                .actionFailedError(let error, _, _, _, _, _, _, _, _),
+                .otherError(let error, _, _, _),
+                .databaseError(let error, _),
+                .cocoaError(let error, _),
+                .miscError(let error, _),
+                .secureVaultInitError(let error),
+                .secureVaultKeyStoreReadError(let error, _, _),
+                .secureVaultKeyStoreUpdateError(let error),
+                .secureVaultError(let error),
+                .failedToOpenDatabase(let error),
+                .userScriptLoadJSFailed(_, let error),
+                .updateDataBrokersFailure(_, _, _, let error):
+            return error as NSError
+        case .bundleVerificationFailure(let reason):
+            return reason as NSError
+        default:
+            return nil
+        }
+    }
+
     public var name: String {
         switch self {
         case .parentChildMatches: return "dbp_parent-child-broker-matches"

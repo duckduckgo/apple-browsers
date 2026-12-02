@@ -107,15 +107,17 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
 
     func viewModelDidDeleteAllChatsOverDuckAI() {
         duckAIInputFocus.forget()
-        dismiss(animated: true) { [weak self] in
-            guard let self, let tab = self.currentTab, tab.isAITab else { return }
-            self.loadUrl(self.aiChatSettings.aiChatURL)
-            self.presentAllChatsDeletedToastAfterLoad(in: tab)
+        if let tab = currentTab, tab.isAITab {
+            tab.submitStartChatAction()
+            unifiedToggleInputCoordinator?.startNewChat()
+            loadUrl(tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil))
+            focusInputAndConfirmDeletionAfterLoad(in: tab)
         }
+        dismiss(animated: true)
     }
 
-    /// A toast shown during the reload would leave with the old page, so it waits for the new one.
-    private func presentAllChatsDeletedToastAfterLoad(in tab: TabViewController) {
+    /// Focus and a toast during the reload would leave with the old page, so both wait for the new one.
+    private func focusInputAndConfirmDeletionAfterLoad(in tab: TabViewController) {
         var cancellable: AnyCancellable?
         cancellable = tab.webView.publisher(for: \.isLoading)
             .drop(while: { !$0 })
@@ -123,10 +125,16 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 cancellable = nil
-                guard let self else { return }
+                guard let self, self.currentTab === tab else { return }
+                // The keyboard draws over the app's windows, so it comes up only once the toast is gone.
                 ActionMessageView.present(
                     message: UserText.aiChatHistoryAllChatsDeletedMessage,
-                    presentationLocation: .withBottomBar(andAddressBarBottom: self.appSettings.currentAddressBarPosition.isBottom)
+                    presentationLocation: .withBottomBar(andAddressBarBottom: self.appSettings.currentAddressBarPosition.isBottom),
+                    duration: 0.5,
+                    onDidDismiss: { [weak self] in
+                        guard let self, self.currentTab === tab else { return }
+                        self.unifiedToggleInputCoordinator?.showExpanded(inputMode: .aiChat)
+                    }
                 )
             }
         _ = cancellable

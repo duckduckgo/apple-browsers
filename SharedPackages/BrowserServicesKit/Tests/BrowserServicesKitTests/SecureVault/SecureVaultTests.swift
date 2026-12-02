@@ -18,9 +18,8 @@
 
 import XCTest
 import Common
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 class SecureVaultTests: XCTestCase {
 

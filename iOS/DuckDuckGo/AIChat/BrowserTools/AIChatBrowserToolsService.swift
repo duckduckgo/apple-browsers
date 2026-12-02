@@ -55,6 +55,8 @@ final class AIChatBrowserToolsService {
         })
     let permissions: BrowserToolSitePermissions
     let clientToolPermissions: ClientToolPermissionCoordinator
+    private let bookmarksDatabase: CoreDataDatabase?
+    private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
 
@@ -63,14 +65,23 @@ final class AIChatBrowserToolsService {
         .switchToTab,
         .readTabContent,
         .searchHistory,
-        .findInPage
+        .findInPage,
+        .searchBookmarks,
+        .searchDownloads,
+        .openTab,
+        .closeTabs,
+        .bookmarkTab
     ]
 
     init(featureFlagger: any FeatureFlagger,
          historyManager: HistoryManaging,
+         bookmarksDatabase: CoreDataDatabase? = nil,
+         bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
          capabilities: [ClientToolCapability]? = nil) {
+        self.bookmarksDatabase = bookmarksDatabase
+        self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         injectedScopeProvider = scopeProvider
@@ -94,13 +105,32 @@ final class AIChatBrowserToolsService {
             self?.scope(for: context)
         }
         let reader = BrowserToolPageContentReader()
-        return [
+        var tools: [any BrowserTool] = [
             ListOpenTabsBrowserTool(scopeProvider: scopeProvider),
             SwitchToTabBrowserTool(scopeProvider: scopeProvider),
             ReadTabContentBrowserTool(scopeProvider: scopeProvider, reader: reader),
             SearchHistoryBrowserTool(historyManager: historyManager, scopeProvider: scopeProvider),
             FindInPageBrowserTool(scopeProvider: scopeProvider, reader: reader)
         ]
+        if let bookmarksDatabase {
+            tools.append(SearchBookmarksBrowserTool(bookmarksDatabase: bookmarksDatabase) { [weak self] context in
+                guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchBookmarks.name) else { return nil }
+                return self.scope(for: context)
+            })
+        }
+        tools.append(SearchDownloadsBrowserTool(scopeProvider: { [weak self] context in
+            guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchDownloads.name) else { return nil }
+            return self.scope(for: context)
+        }))
+        tools.append(OpenTabBrowserTool(scopeProvider: scopeProvider))
+        tools.append(CloseTabsBrowserTool(scopeProvider: scopeProvider))
+        if let bookmarksDatabase {
+            tools.append(BookmarkTabBrowserTool(bookmarksDatabase: bookmarksDatabase, didChange: bookmarksDidChange) { [weak self] context in
+                guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.bookmarkTab.name) else { return nil }
+                return self.scope(for: context)
+            })
+        }
+        return tools
     }
 }
 
@@ -474,8 +504,17 @@ private final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
             .aiChatBrowserToolSearchHistory
         case .findInPage:
             .aiChatBrowserToolFindInPage
-        case .featureEnabled, .highlightInPage,
-             .pinTab, .openTab, .closeTabs, .bookmarkTab, .searchDownloads, .searchBookmarks, .requestAccess:
+        case .searchBookmarks:
+            .aiChatBrowserToolSearchBookmarks
+        case .searchDownloads:
+            .aiChatBrowserToolSearchDownloads
+        case .openTab:
+            .aiChatBrowserToolOpenTab
+        case .closeTabs:
+            .aiChatBrowserToolCloseTabs
+        case .bookmarkTab:
+            .aiChatBrowserToolBookmarkTab
+        case .featureEnabled, .highlightInPage, .pinTab, .requestAccess:
             nil
         }
     }

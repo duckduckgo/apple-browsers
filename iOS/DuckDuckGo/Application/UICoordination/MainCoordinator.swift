@@ -72,6 +72,7 @@ final class MainCoordinator {
     private let subscriptionManager: any SubscriptionManager
     private let featureFlagger: FeatureFlagger
     private let promoCoordinationService: PromoCoordinationService
+    private let declaredAgePrompt: DeclaredAgePrompt
     let promptExposureReporter: PromptExposureReporting
     private let homePageConfiguration: HomePageConfiguration
     private let launchSourceManager: LaunchSourceManaging
@@ -100,6 +101,7 @@ final class MainCoordinator {
     private var youTubeAdBlockingCancellable: AnyCancellable?
     private let nativeMessagingSupport = NativeMessagingSupport()
     private let webExtensionAvailability: WebExtensionAvailabilityProviding?
+    private let isBlankFrameOptimizationEnabled: Bool
     private var webExtensionLoadTask: Task<Void, Never>?
     private var isWebExtensionLoadPending = false
     private var protectedDataCancellable: AnyCancellable?
@@ -110,6 +112,7 @@ final class MainCoordinator {
     let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
 
     private var hasPresentedOnboarding = false
+    private var isReadyForLaunchPrompts = false
     private var idleReturnForegroundScreen = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: false, isProtectionEnabled: false)
 
     init(privacyConfigurationManager: PrivacyConfigurationManaging,
@@ -131,8 +134,6 @@ final class MainCoordinator {
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          maliciousSiteProtectionService: MaliciousSiteProtectionService,
          customConfigurationURLProvider: CustomConfigurationURLProviding,
-         didFinishLaunchingStartTime: CFAbsoluteTime?,
-         isAppLaunchedInBackground: Bool,
          keyValueStore: ThrowingKeyValueStoring,
          systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging,
          daxDialogsManager: DaxDialogsManaging,
@@ -159,12 +160,17 @@ final class MainCoordinator {
         self.subscriptionManager = subscriptionManager
         self.featureFlagger = featureFlagger
         self.webExtensionAvailability = contentBlockingService.userScriptsDependencies.webExtensionAvailability
+        self.isBlankFrameOptimizationEnabled = contentBlockingService.userScriptsDependencies.isBlankFrameOptimizationEnabled
         self.daxDialogs = daxDialogs
         self.isFloatingUIFeatureEnabledForCurrentLaunch = featureFlagger.isFloatingUIFeatureEnabled()
         self.keyValueStore = keyValueStore
         self.darkReaderFeatureSettings = AppDarkReaderFeatureSettings(featureFlagger: featureFlagger,
                                                                       privacyConfigurationManager: privacyConfigurationManager)
         self.promoCoordinationService = promoCoordinationService
+        self.declaredAgePrompt = DeclaredAgePrompt(
+            requester: DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: keyValueStore.throwingKeyedStoring()),
+            featureFlagger: featureFlagger
+        )
         self.promptExposureReporter = promptExposureReporter
         self.wideEvent = wideEvent
         self.eventHub = eventHub
@@ -178,7 +184,7 @@ final class MainCoordinator {
                                                           subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                                           isStillOnboarding: { daxDialogsManager.isStillOnboarding() },
                                                           promoGate: promoCoordinationService,
-                                                          isRMFAdmissionEnabled: !isAppLaunchedInBackground,
+                                                          isRMFAdmissionEnabled: false,
                                                           promptExposureReporter: promptExposureReporter)
         self.homePageConfiguration = homePageConfiguration
         let previewsSource = DefaultTabPreviewsSource()
@@ -289,9 +295,15 @@ final class MainCoordinator {
                                         fireModeStorageController: contentBlockingService.fireModeStorageController,
                                         wideEvent: wideEvent,
                                         clearAppSwitcherSnapshots: clearAppSwitcherSnapshots)
+        let syncSetupAttemptTracker = SyncSetupAttemptTracker(
+            wideEvent: wideEvent,
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+        )
         let syncAutoRestoreHandler = SyncAutoRestoreHandler(
             decisionManager: syncAutoRestoreDecisionManager,
-            syncService: syncService.sync
+            syncService: syncService.sync,
+            syncSetupAttemptTracker: syncSetupAttemptTracker,
+            featureFlagger: featureFlagger
         )
         let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
@@ -324,12 +336,12 @@ final class MainCoordinator {
                                         afterInactivityOptionAdapter: afterInactivityOptionAdapter,
                                         lastTabShortcutAdapter: lastTabShortcutAdapter,
                                         syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                        syncSetupAttemptTracker: syncSetupAttemptTracker,
                                         contentScopeExperimentsManager: contentScopeExperimentManager,
                                         fireproofing: fireproofing,
                                         favicons: favicons,
                                         textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                         websiteDataManager: websiteDataManager,
-                                        appDidFinishLaunchingStartTime: didFinishLaunchingStartTime,
                                         maliciousSiteProtectionPreferencesManager: maliciousSiteProtectionService.preferencesManager,
                                         aiChatSettings: aiChatSettings,
                                         aiChatSyncCleaner: syncService.aiChatSyncCleaner,
@@ -381,10 +393,13 @@ final class MainCoordinator {
             tabManager.applyTrackerAnimationSuppressionBasedOnLaunchSource()
         }
 
+        declaredAgePrompt.anchorProvider = { [weak self] in
+            self?.declaredAgeAnchor()
+        }
     }
 
-    func start(drawsIdleReturnNewTabPage: Bool) {
-        controller.loadInitialViewIfNeeded(drawsIdleReturnNewTabPage: drawsIdleReturnNewTabPage)
+    func start(drawsIdleReturnNewTabPage: Bool, hasLaunchAction: Bool) {
+        controller.loadInitialViewIfNeeded(drawsIdleReturnNewTabPage: drawsIdleReturnNewTabPage, hasLaunchAction: hasLaunchAction)
     }
 
     /// Whether a warm return puts up the after-idle New Tab Page before its first frame, given the UI it's returning to.
@@ -483,7 +498,8 @@ final class MainCoordinator {
             eventHub: eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in
                 webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-            }
+            },
+            isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled
         )
         self.webExtensionManager = webExtensionManager
         webExtensionManager.installUserAllowlistNotifier(privacyConfigurationManager: privacyConfigurationManager)
@@ -717,16 +733,53 @@ final class MainCoordinator {
         controller.presentDataBrokerProtectionDashboard(freeScanEntryPoint: freeScanEntryPoint)
     }
 
-    func presentModalPromptIfNeeded() {
-        promoCoordinationService.presentModalPromptIfNeeded(from: controller)
-        _ = runOnceModalPromptCloses(while: { true }, {})
+    func presentLaunchPromptsIfNeeded() {
+        isReadyForLaunchPrompts = true
+
+        // The age request takes the whole foreground, so a modal prompt never shares the screen with it.
+        if declaredAgePrompt.presentIfNeeded() {
+            return
+        }
+
+        presentModalPromptIfNeeded()
     }
 
-    func runOnceModalPromptCloses(while shouldWait: @escaping @MainActor () -> Bool, _ handler: @escaping @MainActor () -> Void) -> Bool {
+    private func declaredAgeAnchor() -> UIViewController? {
+        // Widget, shortcut and link launches are skipped, and a pending modal prompt goes first: the next foreground retries.
+        guard isReadyForLaunchPrompts,
+              launchSourceManager.source == .standard,
+              !promoCoordinationService.isModalPromptPending else { return nil }
+
+        // Apple never shows its sheet, nor returns, when asked from the background or from a view controller being dismissed.
+        let anchor = controller.topPresentedViewController
+        let isInBackground = controller.view.window?.windowScene?.activationState == .background
+
+        guard !isInBackground, !anchor.isBeingDismissed else { return nil }
+
+        return anchor
+    }
+
+    private func presentModalPromptIfNeeded() {
+        promoCoordinationService.presentModalPromptIfNeeded(from: controller)
+        _ = runOnceModalPromptCloses {}
+    }
+
+    /// Runs `handler` once the launch prompt on screen, or on its way, has closed. Returns `false` when there is none.
+    func runOnceLaunchPromptCloses(while shouldWait: @escaping @MainActor () -> Bool, _ handler: @escaping @MainActor () -> Void) -> Bool {
+        let runHandler: @MainActor () -> Void = { if shouldWait() { handler() } }
+
+        if runOnceModalPromptCloses(runHandler) {
+            return true
+        }
+
+        return declaredAgePrompt.runOnceRequestFinishes(runHandler)
+    }
+
+    private func runOnceModalPromptCloses(_ handler: @escaping @MainActor () -> Void) -> Bool {
         // Presentation analytics still need the dismissal when the keyboard is disabled or cancelled.
         promoCoordinationService.runOnceModalPromptCloses(while: { true }) { [weak self] in
             self?.controller.recordPendingNewTabPagePresentationIfVisible()
-            if shouldWait() { handler() }
+            handler()
         }
     }
 
@@ -748,6 +801,7 @@ final class MainCoordinator {
         daxGreetingActivity.recordForegroundOpen()
         daxDialogs.recordForegroundOpen()
         homePageConfiguration.handleAppForegrounded()
+        declaredAgePrompt.handleAppForegrounded()
 
         // Apply tracker animation suppression based on launch source
         // Must be called after launchSourceManager.handleAppAction sets the source
@@ -770,16 +824,12 @@ final class MainCoordinator {
     }
 
     func onBackground() {
+        isReadyForLaunchPrompts = false
         homePageConfiguration.handleAppBackgrounded()
         promoCoordinationService.handleAppBackgrounded()
-        resetAppStartTime()
         Task {
             await privacyStats.handleAppTermination()
         }
-    }
-
-    private func resetAppStartTime() {
-        controller.appDidFinishLaunchingStartTime = nil
     }
 
     private func fireDailyAdBlockingPixel() {
@@ -1040,6 +1090,8 @@ extension MainCoordinator: IdleReturnLaunchDelegate {
         controller.prepareForIdleReturnNTP { [weak self] in
             guard let self else { return }
             self.controller.openNewTabPageAfterIdleReturn()
+            // The keyboard flow always focuses a page created here, so it needn't draw resting first.
+            self.controller.stageFocusedNewTabPageBeforeAppOpenIfAllowed(hasLaunchAction: false)
             completion(.openedNewTab)
         }
     }

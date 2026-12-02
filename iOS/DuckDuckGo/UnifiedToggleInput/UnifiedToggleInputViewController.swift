@@ -137,6 +137,43 @@ final class UnifiedToggleInputViewController: UIViewController {
         super.viewWillDisappear(animated)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateConcentricInsets()
+    }
+
+    // MARK: - Concentric Resting Pose
+
+    /// The full-screen view whose display corners the resting row nests into, at the floating browser toolbar's
+    /// gaps. nil keeps the fixed 16pt sides. Re-measured on every layout pass, so rotation follows.
+    weak var concentricHost: UIView? {
+        didSet { updateConcentricInsets() }
+    }
+
+    /// The host's `view.bottom <= host.bottom - k` pin, whose `k` this keeps: at rest, so the card's bottom gap
+    /// matches its side gaps; expanded, at the safe area's bottom, where the input sat before.
+    var concentricBottomConstraint: NSLayoutConstraint? {
+        didSet { updateConcentricInsets() }
+    }
+
+    /// The one place the toolbar's gaps from the host's physical edges become margins from the input bar's own
+    /// edges. Measured inside this controller's view, which spans the host's width in every host, so a swipe's
+    /// transform on an ancestor can't skew it.
+    private func updateConcentricInsets() {
+        guard #available(iOS 26, *), isViewLoaded, let host = concentricHost, host.bounds.width > 0 else {
+            inputBarView.restingSideMargin = nil
+            return
+        }
+        let outerInsets = BrowserToolbarView.floatingStandaloneOuterInsets(in: host)
+        let barFrame = inputBarView.frame
+        // One margin for both sides keeps leading and trailing symmetric, in either layout direction.
+        inputBarView.restingSideMargin = max(0,
+                                             outerInsets.left - barFrame.minX,
+                                             outerInsets.right - (view.bounds.width - barFrame.maxX))
+        let restingBottomInset = BrowserToolbarView.floatingPhysicalInset(in: host) - UnifiedToggleInputView.restingCardBottomMargin
+        concentricBottomConstraint?.constant = -(inputBarView.isExpanded ? host.safeAreaInsets.bottom : restingBottomInset)
+    }
+
     var text: String {
         get { inputBarView.text }
         set { inputBarView.text = newValue }
@@ -190,6 +227,11 @@ final class UnifiedToggleInputViewController: UIViewController {
     var aiChatShortcutEmptyInputMenu: UIMenu? {
         get { inputBarView.aiChatShortcutEmptyInputMenu }
         set { inputBarView.aiChatShortcutEmptyInputMenu = newValue }
+    }
+
+    var shouldBeginTextInput: (() -> Bool)? {
+        get { inputBarView.shouldBeginTextInput }
+        set { inputBarView.shouldBeginTextInput = newValue }
     }
 
     var cardPosition: UnifiedToggleInputCardPosition {
@@ -440,6 +482,11 @@ final class UnifiedToggleInputViewController: UIViewController {
 
     func applyCardLayout(_ layout: UnifiedToggleInputCardLayout, animated: Bool) {
         inputBarView.applyCardLayout(layout, animated: animated)
+        updateConcentricInsets()
+    }
+
+    func recommitCardCornerRadius() {
+        inputBarView.recommitCardCornerRadius()
     }
 
     func setFlankingAccessoriesVisible(_ accessories: UnifiedToggleInputFlankingAccessories) {
@@ -462,8 +509,8 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingDismissPose()
     }
 
-    func finalizeOmnibarEditingDismiss() {
-        inputBarView.finalizeOmnibarEditingDismiss()
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
+        inputBarView.finalizeOmnibarEditingDismiss(restingOnNewTabPage: restingOnNewTabPage)
     }
 
     var omnibarPillWindowFrame: CGRect? {

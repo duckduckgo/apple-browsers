@@ -61,7 +61,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 subscriptionManager.hasAppStoreProductsAvailable = state.productsAvailable
                 let expectedCount = state.featureEnabled && state.productsAvailable ? 1 : 0
 
-                let legacyMenus = [sut.buildShortcutsMenu(), sut.buildAITabMenu()]
+                let legacyMenus = [sut.buildShortcutsMenu(clearTabsAndData: {}), sut.buildAITabMenu()]
                 for menu in legacyMenus {
                     XCTAssertEqual(menu.compactMap(\.name).filter { $0 == UserText.actionVPN }.count, expectedCount)
                 }
@@ -70,7 +70,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     let model = try XCTUnwrap(sut.buildSheetBrowsingMenu(
                         context: context,
                         with: MockMenuBookmarksInteractor(),
-                        mobileCustomization: makeMobileCustomization(),
                         browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
                         clearTabsAndData: {}
                     ))
@@ -107,7 +106,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
-                    (sut.buildShortcutsMenu(), "funnel_appmenu_ios"),
+                    (sut.buildShortcutsMenu(clearTabsAndData: {}), "funnel_appmenu_ios"),
                     (sut.buildAITabMenu(), "funnel_appmenu_ios__chat")
                 ]
                 for (menu, origin) in legacyMenus {
@@ -122,7 +121,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     let model = try XCTUnwrap(sut.buildSheetBrowsingMenu(
                         context: context,
                         with: MockMenuBookmarksInteractor(),
-                        mobileCustomization: makeMobileCustomization(),
                         browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
                         clearTabsAndData: {}
                     ))
@@ -151,7 +149,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .newTabPage,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -166,7 +163,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .newTabPage,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -182,7 +178,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .website,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -203,11 +198,33 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
                 context: context,
                 bookmarksInterface: MockMenuBookmarksInteractor(),
-                mobileCustomization: makeMobileCustomization(),
                 clearTabsAndData: {}
             )
 
             XCTAssertEqual(model?.sections.last?.items.map(\.name), [MockBrowsingMenuEntryBuilder.internalFeedbackName])
+        }
+    }
+
+    @MainActor
+    func testClearDataEntryIsShownInNewTabPageAndWebsiteMenus() {
+        let sut = TabViewController.fake(link: Link(title: nil, url: URL(string: "https://example.com")!))
+
+        let legacyMenus = [
+            sut.buildShortcutsMenu(clearTabsAndData: {}),
+            sut.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        ]
+        for menu in legacyMenus {
+            XCTAssertTrue(menu.compactMap(\.name).contains(UserText.settingsDeleteTabsAndData))
+        }
+
+        for context in [BrowsingMenuContext.newTabPage, .website] {
+            let names = sut.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items).map(\.name) ?? []
+            XCTAssertTrue(names.contains(UserText.settingsDeleteTabsAndData), "\(context)")
         }
     }
 
@@ -539,13 +556,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         ).buildMenu(
             context: .website,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
-    }
-
-    private func makeMobileCustomization() -> MobileCustomization {
-        MobileCustomization(keyValueStore: MockKeyValueStore(), isPad: false)
     }
 
     @MainActor
@@ -555,24 +567,19 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        for isPad in [false, true] {
-            let mobileCustomization = MobileCustomization(keyValueStore: MockKeyValueStore(), isPad: isPad)
-            let legacyEntries = sut.buildBrowsingMenu(
-                with: MockMenuBookmarksInteractor(),
-                mobileCustomization: mobileCustomization,
-                clearTabsAndData: {}
-            )
-            let sheetSections = sut.buildSheetBrowsingMenu(
-                context: .website,
-                with: MockMenuBookmarksInteractor(),
-                mobileCustomization: mobileCustomization,
-                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
-                clearTabsAndData: {}
-            )?.sections ?? []
+        let legacyEntries = sut.buildBrowsingMenu(
+            with: MockMenuBookmarksInteractor(),
+            clearTabsAndData: {}
+        )
+        let sheetSections = sut.buildSheetBrowsingMenu(
+            context: .website,
+            with: MockMenuBookmarksInteractor(),
+            browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+            clearTabsAndData: {}
+        )?.sections ?? []
 
-            XCTAssertEqual(legacyEntries.compactMap(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
-            XCTAssertEqual(sheetSections.flatMap(\.items).map(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
-        }
+        XCTAssertEqual(legacyEntries.compactMap(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
+        XCTAssertEqual(sheetSections.flatMap(\.items).map(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
     }
 
     @MainActor
@@ -597,14 +604,12 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let bookmarksInterface = MockMenuBookmarksInteractor()
         let legacyEntries = sut.buildBrowsingMenu(
             with: bookmarksInterface,
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
         let legacyNames = legacyEntries.compactMap(\.name)
         let sheetSections = sut.buildSheetBrowsingMenu(
             context: .website,
             with: bookmarksInterface,
-            mobileCustomization: makeMobileCustomization(),
             browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
             clearTabsAndData: {}
         )?.sections ?? []
@@ -742,11 +747,9 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         self.includesYouTubeEntry = includesYouTubeEntry
     }
 
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry] { [] }
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] { [] }
     func makeBrowsingMenuHeaderContent() -> [BrowsingMenuEntry] { [] }
     func makeNewTabEntry() -> BrowsingMenuEntry { .named("New Tab") }
@@ -772,7 +775,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeReloadEntry() -> BrowsingMenuEntry? { nil }
     func makeToggleProtectionEntry() -> BrowsingMenuEntry? { nil }
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? { nil }
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? { nil }
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry { .named("Delete Tabs and Data") }
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? { nil }
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? { includesYouTubeEntry ? .named("YouTube Ad Block") : nil }

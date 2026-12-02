@@ -1024,6 +1024,24 @@ final class ChromeWebStoreServiceTests: XCTestCase {
         XCTAssertFalse(uncurated)
     }
 
+    func testInternalOverrideInstallsAndRemovesAnExtensionOutsideTheCatalog() async throws {
+        let fixture = try ChromeWebStoreFixture()
+        let manager = try makeManager()
+        catalog.allowed = false
+        let service = service(manager, fixture: fixture)
+        XCTAssertEqual(service.status(for: fixture.identifier), .unsupported)
+
+        catalog.allowsInternalOverride = true
+        XCTAssertEqual(service.status(for: fixture.identifier), .installable)
+        let installed = await service.install(identifier: fixture.identifier, downloadURL: try ChromeWebStoreURL.downloadURL(for: fixture.identifier))
+        XCTAssertTrue(installed, "\(presenter.errors)")
+        XCTAssertEqual(service.status(for: fixture.identifier), .installed)
+
+        let removed = await service.remove(identifier: fixture.identifier)
+        XCTAssertTrue(removed)
+        XCTAssertTrue(installationStore.installedExtensions.isEmpty)
+    }
+
     func testStoreIDCodableRoundTripAndLegacyRecord() throws {
         let record = InstalledWebExtension(uniqueIdentifier: "uuid", filename: "extension.zip", name: "Name", version: "1",
                                            storeIdentity: .init(store: .chromeWebStore, id: String(repeating: "a", count: 32)))
@@ -1042,9 +1060,11 @@ private struct StoreDownloaderMock: ChromeWebStoreDownloading {
 @MainActor
 private final class StoreCatalogMock: ChromeWebStoreCatalogProviding {
     var allowed = true
+    var allowsInternalOverride = false
     var extensionIDs: [String] = []
     var catalogEntries: [String: ExtensionsCatalogSubfeature] = [:]
     func contains(_ identifier: String) -> Bool { allowed }
+    func allowsInstallation(of identifier: String) -> Bool { allowed || allowsInternalOverride }
     func catalogEntry(of identifier: String) -> ExtensionsCatalogSubfeature? { catalogEntries[identifier] }
     func listing(of subfeature: ExtensionsCatalogSubfeature) -> ChromeWebStoreListing? { nil }
 }

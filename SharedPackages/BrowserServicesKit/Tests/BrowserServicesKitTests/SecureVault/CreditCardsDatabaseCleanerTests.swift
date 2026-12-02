@@ -19,9 +19,8 @@
 import XCTest
 import Common
 import GRDB
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 final class MockCreditCardsEventMapper: EventMapping<CreditCardsCleanupError> {
     static var errors: [Error] = []

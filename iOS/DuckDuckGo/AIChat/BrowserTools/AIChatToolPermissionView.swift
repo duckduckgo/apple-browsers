@@ -20,7 +20,6 @@
 import AIChat
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import PrivacyConfig
 import SwiftUI
 import UIKit
 
@@ -32,15 +31,18 @@ struct AIChatToolPermissionView: View {
         let name: String
         let title: String
         let detail: String
+        let target: String?
         let icon: UIImage
         let rowIcon: UIImage
         let accessibilityName: String
 
-        init?(name: String, targetsOtherTab: Bool = false, offersAllowForChat: Bool = false) {
+        init?(name: String, targetsOtherTab: Bool = false, offersAllowForChat: Bool = false, target: String? = nil) {
             typealias Icons = DesignSystemImages.Glyphs.Size16
+            guard let kind = AIChatToolPermissionPresenter.ToolKind(name: name),
+                  kind == .openTab || kind == .bookmarkTab || target == nil else { return nil }
             id = name
             let copy: Copy.ToolText
-            switch AIChatBrowserToolsSubfeature(rawValue: name) {
+            switch kind {
             case .readTabContent:
                 copy = Copy.tabContent(targetsOtherTab: targetsOtherTab, offersAllowForChat: offersAllowForChat)
                 icon = Icons.tabContent
@@ -48,6 +50,14 @@ struct AIChatToolPermissionView: View {
             case .searchHistory:
                 copy = Copy.browsingHistory
                 icon = Icons.history
+                rowIcon = icon
+            case .searchBookmarks:
+                copy = Copy.bookmarks
+                icon = Icons.bookmarks
+                rowIcon = icon
+            case .searchDownloads:
+                copy = Copy.downloads
+                icon = Icons.downloads
                 rowIcon = icon
             case .listOpenTabs:
                 copy = Copy.openTabs
@@ -61,12 +71,25 @@ struct AIChatToolPermissionView: View {
                 copy = Copy.switchToTab
                 icon = Icons.arrowCircleRight
                 rowIcon = icon
-            default:
-                return nil
+            case .openTab:
+                guard let target, !target.isEmpty, !offersAllowForChat else { return nil }
+                copy = Copy.openTab
+                icon = DesignSystemImages.Glyphs.Size24.tabNew
+                rowIcon = icon
+            case .closeTabs:
+                copy = Copy.closeTabs
+                icon = Icons.tabCloseAlt
+                rowIcon = icon
+            case .bookmarkTab:
+                guard let target, !target.isEmpty, !offersAllowForChat else { return nil }
+                copy = Copy.bookmarkTab
+                icon = Icons.bookmarkAdd
+                rowIcon = icon
             }
             self.name = copy.name
             title = copy.title
             detail = copy.detail
+            self.target = target
             accessibilityName = copy.accessibilityName ?? copy.name
         }
 
@@ -76,6 +99,7 @@ struct AIChatToolPermissionView: View {
             name = tool.name
             title = tool.title
             detail = "\(tool.detail) \(tool.detail)"
+            target = tool.target
             icon = tool.icon
             rowIcon = tool.rowIcon
             accessibilityName = tool.accessibilityName
@@ -112,9 +136,8 @@ struct AIChatToolPermissionView: View {
             if let toolNames = prompt.accessToolNames {
                 self.init(accessToolNames: toolNames)
             } else {
-                guard prompt.target == nil,
-                      let tool = Tool(name: prompt.toolName, targetsOtherTab: prompt.targetsOtherTab,
-                                      offersAllowForChat: prompt.offersAllowForChat) else { return nil }
+                guard let tool = Tool(name: prompt.toolName, targetsOtherTab: prompt.targetsOtherTab,
+                                      offersAllowForChat: prompt.offersAllowForChat, target: prompt.target) else { return nil }
                 self.init(tools: [tool], approval: prompt.offersAllowForChat ? .chat : .once)
             }
         }
@@ -282,6 +305,12 @@ struct AIChatToolPermissionView: View {
                 Text(singleTool?.detail ?? Copy.multipleToolsDetail)
                     .font(.subheadline)
                     .foregroundStyle(Color(designSystemColor: .textSecondary))
+                if let target = singleTool?.target {
+                    Text(verbatim: target)
+                        .font(.subheadline)
+                        .foregroundStyle(Color(designSystemColor: .textPrimary))
+                        .lineLimit(nil)
+                }
             }
             .padding(.horizontal, 12)
         }
@@ -431,11 +460,13 @@ private extension AIChatToolPermissionView {
 
         static func tabContent(targetsOtherTab: Bool, offersAllowForChat: Bool) -> ToolText {
             let name = String(localized: "Tab Content")
+            let accessibilityName = UserText.settingsBrowserAccessReadTabContent
             if offersAllowForChat {
                 return ToolText(
                     name: name,
                     title: String(localized: "Allow Duck.ai to read content from open tabs?"),
-                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat.")
+                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat."),
+                    accessibilityName: accessibilityName
                 )
             }
             return ToolText(
@@ -443,7 +474,8 @@ private extension AIChatToolPermissionView {
                 title: targetsOtherTab
                     ? String(localized: "Allow Duck.ai to read the content of another tab?")
                     : String(localized: "Allow Duck.ai to read the content of this tab?"),
-                detail: String(localized: "It will see the page’s title, address, and text.")
+                detail: String(localized: "It will see the page’s title, address, and text."),
+                accessibilityName: accessibilityName
             )
         }
 
@@ -453,6 +485,22 @@ private extension AIChatToolPermissionView {
                 title: String(localized: "Allow Duck.ai to search your browsing history?"),
                 detail: String(localized: "It will see sites you’ve visited, including before this chat."),
                 accessibilityName: String(localized: "Search Browsing History")
+            )
+        }
+
+        static var bookmarks: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessSearchBookmarks,
+                title: UserText.browserToolPermissionTitleSearchBookmarks,
+                detail: UserText.browserToolPermissionDetailSearchBookmarks
+            )
+        }
+
+        static var downloads: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessSearchDownloads,
+                title: UserText.browserToolPermissionTitleSearchDownloads,
+                detail: UserText.browserToolPermissionDetailSearchDownloads
             )
         }
 
@@ -469,6 +517,30 @@ private extension AIChatToolPermissionView {
                 name: UserText.settingsBrowserAccessSwitchToTab,
                 title: UserText.settingsBrowserAccessSwitchToTabPrompt,
                 detail: UserText.settingsBrowserAccessSwitchToTabDetail
+            )
+        }
+
+        static var openTab: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessOpenTab,
+                title: UserText.browserToolPermissionTitleOpenTab,
+                detail: UserText.browserToolPermissionDetailOpenTab
+            )
+        }
+
+        static var closeTabs: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessCloseTabs,
+                title: UserText.browserToolPermissionTitleCloseTabs,
+                detail: UserText.browserToolPermissionDetailCloseTabs
+            )
+        }
+
+        static var bookmarkTab: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessBookmarkTab,
+                title: UserText.browserToolPermissionTitleBookmarkTab,
+                detail: UserText.browserToolPermissionDetailBookmarkTab
             )
         }
 
@@ -505,6 +577,8 @@ private struct PermissionBadge: View {
             if let toolIcon {
                 Image(uiImage: toolIcon)
                     .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 16, height: 16)
                     .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
                     .frame(width: 32, height: 32)
                     .background(Color(designSystemColor: .accentPrimary), in: RoundedRectangle(cornerRadius: 9))

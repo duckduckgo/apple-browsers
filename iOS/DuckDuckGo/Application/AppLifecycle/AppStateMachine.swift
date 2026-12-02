@@ -106,6 +106,8 @@ protocol LaunchingHandling {
 protocol ConnectedHandling {
 
     associatedtype Dependencies
+    /// Draws the scene's first screen if it was deferred, and returns the state to keep.
+    func loadInitialViewIfPending(actionToHandle: AppAction?) -> any ConnectedHandling
     func makeBackgroundState() -> any BackgroundHandling
     func makeForegroundState(actionToHandle: AppAction?) -> any ForegroundHandling
 
@@ -263,6 +265,7 @@ final class AppStateMachine {
     private func respond(to event: AppEvent, in connected: any ConnectedHandling) {
         switch event {
         case .didBecomeActive:
+            let connected = connected.loadInitialViewIfPending(actionToHandle: actionToHandle)
             let foreground = connected.makeForegroundState(actionToHandle: actionToHandle)
             foreground.onTransition()
             foreground.didReturn()
@@ -275,10 +278,8 @@ final class AppStateMachine {
             actionToHandle = nil
             currentState = .background(background)
         case .willEnterForeground:
-            // This has been fixed on Apple side for scenes and is always called after the scene connects.
-            // However, we only transition to Foreground after didBecomeActive, since both events occur in sequence.
-            // We may revisit this if any UI glitches appear, as some work could potentially happen earlier in willEnterForeground.
             launchBreadcrumb.mark(.enteringForeground)
+            currentState = .connected(connected.loadInitialViewIfPending(actionToHandle: actionToHandle))
         case .willConnectToWindow(let window):
             let windowChanged = lastConnectedWindowIdentifier != ObjectIdentifier(window)
             storeWindowIdentifier(window)

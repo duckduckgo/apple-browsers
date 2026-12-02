@@ -316,7 +316,6 @@ extension SyncPromoManager {
     static func makeForTesting(content: SyncPromoContent) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: MockFeatureFlagger(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),
             syncService: nil,
             contentCountProvider: { 0 },

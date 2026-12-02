@@ -231,6 +231,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
+    /// https://app.asana.com/1/137249556945/task/1219830175419009
+    case onboardingFavoritesStepExperiment
+
     /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
     /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to revert to the
     /// trampoline if the SPI ever misbehaves.
@@ -520,6 +523,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case ntpScreenshot
 
+    /// Enables "Add Screenshot" in the Duck.ai web app (`screenshotModes` and `captureScreenshot`).
+    case duckAiScreenshot
+
     /// Enables pasting images and copied image or PDF files into the Duck.ai omnibar prompt (address bar and prompt bar).
     /// https://app.asana.com/1/137249556945/task/1215994572643392
     case pasteImages
@@ -532,6 +538,14 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Settings: `pasteConversionThreshold` and `maxCharacters` override `AIChatPromptLimits.current`.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187?focus=true
     case ntpPastedText
+
+    /// Turns long pastes in the Duck.ai omnibar prompt (address bar and prompt bar) into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case pasteText
+
+    /// Redesigned attachment chips: one rounded pill for image, file, tab and pasted-text chips.
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
+    case chipRedesign
 
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit
@@ -800,6 +814,7 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case canScanUrlBasedSyncSetupBarcodes
     case canInterceptSyncSetupUrls
     case syncSetupBarcodeIsUrlBased
+    case syncPairingUrl
     case newSyncEntryPoints
     case newDeviceSyncPrompt
     case syncAutoRestore
@@ -1087,12 +1102,6 @@ public enum DuckAiChatHistorySubfeature: String, PrivacySubfeature {
 
 public enum PromoQueueSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .promoQueue }
-
-    /// Kill switch for the "Sync your bookmarks" promo.
-    case syncSetupBookmarksPromo
-
-    /// Kill switch for the "Sync your autofill data" promo.
-    case syncSetupAutofillPromo
 
     /// Kill switch for the default browser win-back modal.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true

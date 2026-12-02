@@ -40,6 +40,14 @@ struct TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func roundsSizeToWholeMegabytes() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [37_200_000]), try pack("fr-en", fileSizes: [37_600_000])])
+
+        #expect(makeViewModel(store).packs.map(\.size) == ["38 MB", "37 MB"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func sortsPacksByName() throws {
         // Store and id order (el, fr) differ from name order (French, Greek).
         let store = FakePacksStore(packs: [try pack("el-en", fileSizes: [1]), try pack("fr-en", fileSizes: [1])])
@@ -61,8 +69,32 @@ struct TranslationSettingsViewModelTests {
         #expect(makeViewModel(store).packs.map(\.name) == ["xx"])
     }
 
-    private func makeViewModel(_ store: FakePacksStore) -> TranslationSettingsViewModel {
-        TranslationSettingsViewModel(store: store, appSettings: AppSettingsMock(), locale: Locale(identifier: "en"))
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func toggleReadsAndWritesTheSetting() {
+        let appSettings = AppSettingsMock()
+        appSettings.askToTranslatePages = false
+        let viewModel = makeViewModel(FakePacksStore(packs: []), appSettings: appSettings)
+
+        #expect(!viewModel.askToTranslatePages)
+        viewModel.askToTranslatePages = true
+        #expect(appSettings.askToTranslatePages)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func translationsRowFollowsTheState() {
+        var state = SettingsState.defaults
+        let builder = SettingsMainSettingsView.SettingsViewBuilder()
+
+        state.translationsEnabled = false
+        #expect(!builder.shouldShowTranslations(state: state))
+        state.translationsEnabled = true
+        #expect(builder.shouldShowTranslations(state: state))
+    }
+
+    private func makeViewModel(_ store: FakePacksStore, appSettings: AppSettings = AppSettingsMock()) -> TranslationSettingsViewModel {
+        TranslationSettingsViewModel(store: store, appSettings: appSettings, locale: Locale(identifier: "en"))
     }
 
     private func pack(_ id: String, fileSizes: [Int]) throws -> (id: String, folder: URL) {

@@ -43,6 +43,9 @@ struct TranslationPack: Identifiable, Equatable {
 final class TranslationSettingsViewModel: ObservableObject {
 
     @Published private(set) var packs: [TranslationPack] = []
+    @Published var askToTranslatePages: Bool {
+        didSet { appSettings.askToTranslatePages = askToTranslatePages }
+    }
 
     private let store: TranslationPacksStoring
     private let appSettings: AppSettings
@@ -52,6 +55,7 @@ final class TranslationSettingsViewModel: ObservableObject {
         self.store = store
         self.appSettings = appSettings
         self.locale = locale
+        self.askToTranslatePages = appSettings.askToTranslatePages
         reload()
     }
 
@@ -79,6 +83,14 @@ final class TranslationSettingsViewModel: ObservableObject {
         let bytes = (files?.allObjects as? [URL] ?? []).reduce(0) { total, file in
             total + ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        let wholeMegabytes = (Double(bytes) / 1_000_000).rounded() * 1_000_000
+        return Self.megabytesFormatter.string(fromByteCount: Int64(wholeMegabytes))
     }
+
+    private static let megabytesFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowedUnits = .useMB
+        return formatter
+    }()
 }

@@ -284,6 +284,45 @@ final class TabViewControllerFindInPageTests: XCTestCase {
         XCTAssertEqual(tab.delegateSessionFindInPageQuery, "retained")
     }
 
+    func testReadingFindInPageDoesNotCopyTheWebViewConfiguration() async throws {
+        let tab = try await makeTabWithUserScripts(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.legacyFindInPage]),
+                                                   customWebView: { ConfigurationReadCountingWebView(frame: .zero, configuration: $0) })
+        defer { tab.prepareForDataClearing() }
+        let webView = try XCTUnwrap(tab.webView as? ConfigurationReadCountingWebView)
+        tab.requestFindInPage()
+        XCTAssertNotNil(tab.findInPage)
+        webView.configurationReads = 0
+
+        for _ in 0..<10 {
+            XCTAssertNotNil(tab.customFindInPage)
+            XCTAssertNotNil(tab.findInPage)
+            XCTAssertNotNil(tab.userScripts?.findInPageScript)
+        }
+
+        XCTAssertEqual(webView.configurationReads, 0)
+    }
+
+    func testWhenWebViewIsReplacedThenUserScriptsComeFromTheNewWebView() async throws {
+        let content = PassthroughSubject<ContentBlockingUpdating.NewContent, Never>()
+        let tab = try await makeTabWithUserScripts(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.legacyFindInPage]), content: content)
+        defer { tab.prepareForDataClearing() }
+        let oldWebView = try XCTUnwrap(tab.webView)
+        let oldScripts = try XCTUnwrap(tab.userScripts)
+
+        tab.attachWebView(configuration: WKWebViewConfiguration(), andLoadRequest: nil, consumeCookies: false)
+        let controller = try XCTUnwrap(tab.webView.configuration.userContentController as? UserContentController)
+        let installed = expectation(description: "User scripts installed in the new web view")
+        let subscription = controller.$contentBlockingAssets.compactMap { $0 }.first().sink { _ in installed.fulfill() }
+        defer { subscription.cancel() }
+        content.send(makeContent())
+        await fulfillment(of: [installed], timeout: 10)
+
+        let scripts = try XCTUnwrap(tab.userScripts)
+        XCTAssertFalse(scripts === oldScripts)
+        XCTAssertTrue(scripts === controller.contentBlockingAssets?.userScripts as? UserScripts)
+        XCTAssertFalse(tab.webView === oldWebView)
+    }
+
     private var findFlagStates: [[FeatureFlag]] {
         [[], [.legacyFindInPage], [.legacyFindInPageUIWithSystemFindEngine], [.legacyFindInPage, .legacyFindInPageUIWithSystemFindEngine]]
     }
@@ -292,9 +331,11 @@ final class TabViewControllerFindInPageTests: XCTestCase {
         featureFlagger: MockFeatureFlagger,
         content: PassthroughSubject<ContentBlockingUpdating.NewContent, Never> = .init(),
         pixelFiring: any PixelKitFiring = PixelKitMock(),
-        implementation: FindInPageImplementation? = nil
+        implementation: FindInPageImplementation? = nil,
+        customWebView: ((WKWebViewConfiguration) -> WKWebView)? = nil
     ) async throws -> TabViewController {
-        let tab = TabViewController.fake(featureFlagger: featureFlagger,
+        let tab = TabViewController.fake(customWebView: customWebView,
+                                        featureFlagger: featureFlagger,
                                         findInPageImplementation: implementation ?? FindInPageImplementation(featureFlagger: featureFlagger),
                                         contentBlockingAssetsPublisher: content.eraseToAnyPublisher(), pixelFiring: pixelFiring)
         let controller = try XCTUnwrap(tab.webView.configuration.userContentController as? UserContentController)
@@ -312,5 +353,15 @@ final class TabViewControllerFindInPageTests: XCTestCase {
               sourceProvider: DefaultScriptSourceProvider(dependencies: .makeMock()),
               duckAiNativeStorageHandler: nil,
               segmentSkipPreferences: SegmentSkipPreferences(store: InMemoryKeyValueStore()))
+    }
+}
+
+/// `WKWebView.configuration` returns a fresh copy on every read; this counts those reads.
+private final class ConfigurationReadCountingWebView: WKWebView {
+    var configurationReads = 0
+
+    override var configuration: WKWebViewConfiguration {
+        configurationReads += 1
+        return super.configuration
     }
 }

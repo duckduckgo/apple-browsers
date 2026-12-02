@@ -24,47 +24,81 @@ import XCTest
 @MainActor
 final class TabViewControllerOffScreenPreviewTests: XCTestCase {
 
-    func testWhenPreviewIsTakenOffScreenThenWebViewIsLentToHostAndReturned() {
+    func testWhenPreviewIsTakenOffScreenThenWebViewIsLentToHostAndReturnedWithPreview() {
         let tab = makeTab()
         let home = tab.webView.superview
-        let host = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let host = makeHost()
         let finished = expectation(description: "Preview finished")
+        var preview: UIImage?
 
-        tab.preparePreviewOffScreen(in: host) { _ in finished.fulfill() }
+        tab.preparePreviewOffScreen(in: host) { image in
+            preview = image
+            finished.fulfill()
+        }
 
         XCTAssertTrue(tab.webView.superview === host)
         XCTAssertTrue(tab.webView.accessibilityElementsHidden)
         wait(for: [finished], timeout: 5)
+        XCTAssertNotNil(preview)
+        XCTAssertFalse(tab.tabModel.viewed)
         XCTAssertTrue(tab.webView.superview === home)
         XCTAssertFalse(tab.webView.accessibilityElementsHidden)
     }
 
-    func testWhenTabAppearsBeforePreviewIsTakenThenWebViewReturnsAtOnce() {
+    func testWhenTabAppearsBeforePreviewIsTakenThenWebViewReturnsAtOnceAndPreviewIsDropped() {
         let tab = makeTab()
         let home = tab.webView.superview
-        let host = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let host = makeHost()
         let finished = expectation(description: "Preview finished")
+        var preview: UIImage?
 
-        tab.preparePreviewOffScreen(in: host) { _ in finished.fulfill() }
+        tab.preparePreviewOffScreen(in: host) { image in
+            preview = image
+            finished.fulfill()
+        }
         tab.viewWillAppear(false)
 
         XCTAssertTrue(tab.webView.superview === home)
         wait(for: [finished], timeout: 5)
+        XCTAssertNil(preview)
         XCTAssertTrue(tab.webView.superview === home)
     }
 
-    func testWhenTabIsDismissedBeforePreviewIsTakenThenWebViewReturnsAtOnce() {
+    func testWhenTabIsDismissedBeforePreviewIsTakenThenWebViewReturnsAtOnceAndPreviewIsDropped() {
         let tab = makeTab()
         let home = tab.webView.superview
-        let host = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let host = makeHost()
         let finished = expectation(description: "Preview finished")
+        var preview: UIImage?
 
-        tab.preparePreviewOffScreen(in: host) { _ in finished.fulfill() }
+        tab.preparePreviewOffScreen(in: host) { image in
+            preview = image
+            finished.fulfill()
+        }
         tab.dismiss()
 
         XCTAssertTrue(tab.webView.superview === home)
         XCTAssertTrue(host.subviews.isEmpty)
         wait(for: [finished], timeout: 5)
+        XCTAssertNil(preview)
+    }
+
+    func testWhenHostIsClearedBeforePreviewIsTakenThenWebViewReturnsAndPreviewIsDropped() {
+        let tab = makeTab()
+        let home = tab.webView.superview
+        let host = makeHost()
+        let finished = expectation(description: "Preview finished")
+        var preview: UIImage?
+
+        tab.preparePreviewOffScreen(in: host) { image in
+            preview = image
+            finished.fulfill()
+        }
+        host.subviews.forEach { $0.removeFromSuperview() }
+
+        wait(for: [finished], timeout: 5)
+        XCTAssertNil(preview)
+        XCTAssertTrue(tab.webView.superview === home)
     }
 
     private func makeTab() -> TabViewController {
@@ -72,5 +106,15 @@ final class TabViewControllerOffScreenPreviewTests: XCTestCase {
         tab.loadViewIfNeeded()
         addTeardownBlock { tab.prepareForDataClearing() }
         return tab
+    }
+
+    /// In a window, as `MainViewController`'s content container is, so the web view can draw.
+    private func makeHost() -> UIView {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let host = UIView(frame: window.bounds)
+        window.addSubview(host)
+        window.isHidden = false
+        addTeardownBlock { window.isHidden = true }
+        return host
     }
 }

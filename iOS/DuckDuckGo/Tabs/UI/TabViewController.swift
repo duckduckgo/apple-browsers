@@ -3671,9 +3671,13 @@ extension TabViewController: WKNavigationDelegate {
         // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
         Self.waitForNextFrame(in: webView) { [weak self] in
             guard let self else { completion(nil); return }
-            preparePreview { [weak self] image in
-                self?.returnWebViewLentForPreview()
-                completion(image)
+            preparePreview { [weak self, weak host] image in
+                guard let self else { completion(nil); return }
+                // Dropped if the tab was shown or closed, or the host was cleared, before the capture finished:
+                // the image may be blank, or be saved after the closed tab's preview was deleted.
+                let wasCapturedInHost = isWebViewLentForPreview && host != nil && webView.superview === host
+                returnWebViewLentForPreview()
+                completion(wasCapturedInHost ? image : nil)
             }
         }
     }

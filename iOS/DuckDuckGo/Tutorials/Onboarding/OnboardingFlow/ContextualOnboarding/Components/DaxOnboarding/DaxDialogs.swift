@@ -657,7 +657,11 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         let timeLimitReached = checkTimeLimit()
 
         // AI-first users don't see browsing dialogs. The tab shows their Fire dialog directly.
-        guard !isAIFirstOnboarding else { return nil }
+        guard !isAIFirstOnboarding else {
+            // Reset the dialog state on page load, as it happens for other users.
+            clearOnboardingBrowsingData()
+            return nil
+        }
 
         let message = timeLimitReached
             ? nextBrowsingMessageAfterTimeLimit(privacyInfo: privacyInfo)

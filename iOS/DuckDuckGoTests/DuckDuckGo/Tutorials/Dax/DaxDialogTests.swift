@@ -1333,6 +1333,21 @@ final class DaxDialog: XCTestCase {
         XCTAssertNil(result)
     }
 
+    func testWhenAIDownloadReasonAndEndOfJourneyShownThenPageLoadResetsDialogState() {
+        // GIVEN private AI path and the end of journey is shown on the NTP
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+        XCTAssertEqual(sut.nextHomeScreenMessageNew(), .final)
+        XCTAssertTrue(sut.isShowingContextualOnboardingDialog)
+
+        // WHEN a page loads
+        _ = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is marked as shown
+        XCTAssertFalse(sut.isShowingContextualOnboardingDialog)
+    }
+
     private func makeAIFirstSUT(
         settings: MockDaxDialogsSettings = MockDaxDialogsSettings(),
         flowType: OnboardingFlowType = .default,

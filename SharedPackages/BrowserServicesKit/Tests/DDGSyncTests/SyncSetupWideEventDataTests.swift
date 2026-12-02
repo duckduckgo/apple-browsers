@@ -155,7 +155,11 @@ struct SyncSetupWideEventDataTests {
         #expect(parameters["feature.data.ext.existing_account"] == "false")
         #expect(parameters["feature.data.ext.account_switch"] == "false")
         #expect(parameters["feature.data.ext.device_auth_shown"] == "false")
+#if os(macOS)
         #expect(parameters["feature.data.ext.sync_this_device_fallback"] == "false")
+#else
+        #expect(parameters["feature.data.ext.sync_this_device_fallback"] == nil)
+#endif
         #expect(parameters["feature.data.ext.flow_version"] == "v2.1")
         #expect(parameters["feature.data.ext.ui_version"] == "v2")
         #expect(parameters["feature.data.ext.steps"] == "started")
@@ -172,7 +176,11 @@ struct SyncSetupWideEventDataTests {
         #expect(json["feature.data.ext.existing_account"] as? Bool == false)
         #expect(json["feature.data.ext.account_switch"] as? Bool == true)
         #expect(json["feature.data.ext.device_auth_shown"] as? Bool == false)
+#if os(macOS)
         #expect(json["feature.data.ext.sync_this_device_fallback"] as? Bool == false)
+#else
+        #expect(json["feature.data.ext.sync_this_device_fallback"] == nil)
+#endif
     }
 
     @available(iOS 16, macOS 13, *)
@@ -218,10 +226,52 @@ struct SyncSetupWideEventDataTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An attempt from an earlier launch completes as UNKNOWN app_restart at app launch", .timeLimit(.minutes(1)))
+    @Test("An attempt from an earlier launch completes as UNKNOWN app_restart at app launch, timed until then", .timeLimit(.minutes(1)))
     func appLaunchCompletesAsAppRestart() async {
         let data = SyncSetupWideEventData(existingAccount: false, flowVersion: .v21, uiVersion: .v2,
+                                          startedAt: Date().addingTimeInterval(-4.5),
                                           launchID: "previous-launch", contextData: WideEventContextData())
+        let decision = await data.completionDecision(for: .appLaunch)
+
+        guard case .complete(.unknown(let reason)) = decision else {
+            Issue.record("Expected UNKNOWN, got \(decision)")
+            return
+        }
+        #expect(reason == "app_restart")
+        #expect(params(data)["feature.data.ext.total_latency_ms_bucketed"] == "3000")
+        #expect(params(data)["feature.data.ext.last_step_latency_ms_bucketed"] == "3000")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A host that sent its recovery code and was still waiting for its joiner completes as SUCCESS at the next launch",
+          .timeLimit(.minutes(1)))
+    func appLaunchCompletesWaitingHostAsSuccess() async {
+        let data = SyncSetupWideEventData(existingAccount: false, flowVersion: .v21, uiVersion: .v2,
+                                          launchID: "previous-launch", contextData: WideEventContextData())
+        data.role = .host
+        data.recordStep(.preparingSync)
+        data.peerOutcome = .unknown
+        data.recordStep(.hostAwaitingJoiner)
+
+        let decision = await data.completionDecision(for: .appLaunch)
+
+        guard case .complete(.success(nil)) = decision else {
+            Issue.record("Expected SUCCESS, got \(decision)")
+            return
+        }
+        #expect(params(data)["feature.data.ext.peer_outcome"] == "unknown")
+        #expect(params(data)["feature.data.ext.last_step"] == "host_awaiting_joiner")
+        #expect(params(data)["feature.data.ext.status_reason"] == nil)
+        #expect(params(data)["feature.data.ext.total_latency_ms_bucketed"] != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A host that hadn't sent its recovery code yet completes as UNKNOWN app_restart at the next launch", .timeLimit(.minutes(1)))
+    func appLaunchCompletesHostBeforeRecoveryCodeAsAppRestart() async {
+        let data = SyncSetupWideEventData(existingAccount: false, flowVersion: .v21, uiVersion: .v2,
+                                          launchID: "previous-launch", contextData: WideEventContextData())
+        data.role = .host
+
         let decision = await data.completionDecision(for: .appLaunch)
 
         guard case .complete(.unknown(let reason)) = decision else {

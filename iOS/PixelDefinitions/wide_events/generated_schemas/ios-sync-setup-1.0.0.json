@@ -300,7 +300,9 @@
                         "ai_chat",
                         "ai_chat_history",
                         "promotion_passwords_import",
-                        "remote_message"
+                        "remote_message",
+                        "typed_url_duck_com",
+                        "typed_url_duck_ai"
                     ]
                 }
             }

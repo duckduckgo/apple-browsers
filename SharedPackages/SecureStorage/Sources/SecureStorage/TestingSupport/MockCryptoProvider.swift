@@ -1,5 +1,5 @@
 //
-//  NoOpCryptoProvider.swift
+//  MockCryptoProvider.swift
 //
 //  Copyright © 2023 DuckDuckGo. All rights reserved.
 //
@@ -17,9 +17,9 @@
 //
 
 import Foundation
-import SecureStorage
 
-public class NoOpCryptoProvider: SecureStorageCryptoProvider {
+@_spi(Testing)
+public class MockCryptoProvider: SecureStorageCryptoProvider {
 
     public init() {}
 
@@ -35,7 +35,14 @@ public class NoOpCryptoProvider: SecureStorageCryptoProvider {
         return "account"
     }
 
+    // swiftlint:disable identifier_name
+    public var _derivedKey: Data?
+    public var _decryptedData: Data?
+    public var _lastDataToDecrypt: Data?
+    public var _lastDataToEncrypt: Data?
+    public var _lastKey: Data?
     public var hashingSalt: Data?
+    // swiftlint:enable identifier_name
 
     public func generateSecretKey() throws -> Data {
         return Data()
@@ -46,7 +53,7 @@ public class NoOpCryptoProvider: SecureStorageCryptoProvider {
     }
 
     public func deriveKeyFromPassword(_ password: Data) throws -> Data {
-        return password
+        return _derivedKey!
     }
 
     public func generateNonce() throws -> Data {
@@ -54,10 +61,19 @@ public class NoOpCryptoProvider: SecureStorageCryptoProvider {
     }
 
     public func encrypt(_ data: Data, withKey key: Data) throws -> Data {
+        _lastDataToEncrypt = data
+        _lastKey = key
         return data
     }
 
     public func decrypt(_ data: Data, withKey key: Data) throws -> Data {
+        _lastDataToDecrypt = data
+        _lastKey = key
+
+        guard let data = _decryptedData else {
+            throw SecureStorageError.invalidPassword
+        }
+
         return data
     }
 
@@ -72,4 +88,5 @@ public class NoOpCryptoProvider: SecureStorageCryptoProvider {
     public func hashData(_ data: Data, salt: Data?) throws -> String? {
         return ""
     }
+
 }

@@ -7,9 +7,12 @@ A step that looks for something and doesn't find it raises with runner code NOT_
 the driver does, so `prove --base` can take that miss for the base build's expected failure inside `on_base("fail")`.
 """
 import ast
+import hashlib
 import json
+import os
 import re
 import time
+import urllib.parse
 
 from . import env
 from .env import Failed
@@ -48,6 +51,33 @@ def fresh_start(ios):
     ios.default_capture_conditions()
     dismiss_address_bar(ios)
     ios.expect_keyboard(shown=False)
+
+
+def serve(name, body):
+    """Serve `body` (a dict as JSON, or str/bytes) on the fixture server and return its URL, which the simulator reaches.
+
+    Setup, not a user action: call it at the top of the proof file to build PROFILE, e.g.
+    `PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("config.json", config)}`. The file sits under a
+    folder named by its content, so two proofs serving different files under one name never collide."""
+    if os.path.basename(name) != name or name in (".", ".."):
+        raise ValueError(f"serve: name must be a plain file name, not {name!r}")
+    data = json.dumps(body, indent=1).encode() if isinstance(body, dict) else body.encode() if isinstance(body, str) else body
+    folder = os.path.join(env.served_dir(), hashlib.sha256(data).hexdigest()[:16])
+    path = os.path.join(folder, name)
+    if not os.path.exists(path):   # same content, same path: never rewrite a file the server may be reading
+        os.makedirs(folder, exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    return f"http://127.0.0.1:{env.fixture_port()}/served/{os.path.basename(folder)}/{urllib.parse.quote(name)}"
+
+
+def embedded_privacy_config():
+    """The privacy configuration this checkout's app embeds, as a dict: a complete base to change a few features in
+    and serve as privacyConfigURL."""
+    with open(os.path.join(env.ROOT, "iOS/Core/ContentBlocker/PrivacyConfiguration/ios-config.json")) as f:
+        return json.load(f)
 
 
 def open_url(ios, url, wait_for=None):

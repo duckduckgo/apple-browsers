@@ -460,11 +460,13 @@ private extension AIChatToolPermissionView {
 
         static func tabContent(targetsOtherTab: Bool, offersAllowForChat: Bool) -> ToolText {
             let name = String(localized: "Tab Content")
+            let accessibilityName = UserText.settingsBrowserAccessReadTabContent
             if offersAllowForChat {
                 return ToolText(
                     name: name,
                     title: String(localized: "Allow Duck.ai to read content from open tabs?"),
-                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat.")
+                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat."),
+                    accessibilityName: accessibilityName
                 )
             }
             return ToolText(
@@ -472,7 +474,8 @@ private extension AIChatToolPermissionView {
                 title: targetsOtherTab
                     ? String(localized: "Allow Duck.ai to read the content of another tab?")
                     : String(localized: "Allow Duck.ai to read the content of this tab?"),
-                detail: String(localized: "It will see the page’s title, address, and text.")
+                detail: String(localized: "It will see the page’s title, address, and text."),
+                accessibilityName: accessibilityName
             )
         }
 

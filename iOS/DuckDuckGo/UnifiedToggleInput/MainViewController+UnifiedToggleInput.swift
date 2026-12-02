@@ -160,7 +160,7 @@ extension MainViewController {
         installDuckAIKeyboardEdgeSweep()
         installSwipeTabsGesturesForUnifiedInput()
         viewCoordinator.isAITabCollapsedBarFloatingOffsetEnabled = { [weak self] in
-            self?.featureFlagger.isAIChatSwipeChromeRefinementsEnabled == true
+            self?.isDuckAIAndInputLiquidGlassEnabled == true
         }
 
         subscribeToIntentPublisher(coordinator)
@@ -598,6 +598,7 @@ extension MainViewController {
             inputVC.view.bottomAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.bottomAnchor),
         ])
         inputVC.didMove(toParent: self)
+        viewCoordinator.unifiedToggleInputViewController = inputVC
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {
@@ -1718,6 +1719,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
            let url = URL(trimmedAddressBarString: prompt, useUnifiedLogic: isUnifiedURLPredictionEnabled),
            url.isValid(usingUnifiedLogic: isUnifiedURLPredictionEnabled) {
             unifiedToggleInputCoordinator?.recordDuckAIPromptInterpretedAsURL()
+            guard !openSyncPairingIfNeeded(for: prompt) else { return }
             // `loadUrlRespectingAIBoundary` carries no terminal of its own, so without this the visit
             // would stay open and later report a timeout despite the user having navigated.
             endNewTabPageSessionWithLoad(of: url)
@@ -1733,6 +1735,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidSubmitQuery(_ query: String) {
+        guard !openSyncPairingIfNeeded(for: query) else { return }
         handleUnifiedToggleInputSearchSubmission(query)
     }
 

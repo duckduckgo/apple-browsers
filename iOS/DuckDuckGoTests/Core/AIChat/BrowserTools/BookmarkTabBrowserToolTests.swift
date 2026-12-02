@@ -59,7 +59,7 @@ final class BookmarkTabBrowserToolTests: XCTestCase {
         XCTAssertEqual(changeCount, 1)
     }
 
-    func testMovesExistingURLVariantWithoutUsingMatchingSyncStub() async throws {
+    func testSavesExactURLWithoutMovingExistingVariantOrUsingMatchingSyncStub() async throws {
         let url = try XCTUnwrap(URL(string: "https://en.wikipedia.org/wiki/Kyoto"))
         let variant = "http://en.wikipedia.org/wiki/KYOTO/"
         let seedContext = database.makeContext(concurrencyType: .mainQueueConcurrencyType)
@@ -76,14 +76,17 @@ final class BookmarkTabBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["tabId": "kyoto", "folder": ["Japan"]], context: context)
 
-        XCTAssertEqual(result, .success(["tabId": "kyoto", "alreadyBookmarked": true, "folderCreated": true]))
+        XCTAssertEqual(result, .success(["tabId": "kyoto", "alreadyBookmarked": false, "folderCreated": true]))
         let readContext = database.makeContext(concurrencyType: .mainQueueConcurrencyType)
         let savedRoot = try XCTUnwrap(BookmarkUtils.fetchRootFolder(readContext))
         let japan = try XCTUnwrap(savedRoot.childrenArray.first { $0.isFolder && $0.title == "Japan" })
-        XCTAssertEqual(savedRoot.childrenArray.count, 1)
-        XCTAssertEqual(japan.childrenArray.compactMap(\.uuid), [existingID])
-        XCTAssertEqual(japan.childrenArray.first?.title, "Existing Kyoto")
-        XCTAssertEqual(japan.childrenArray.first?.url, variant)
+        XCTAssertEqual(savedRoot.childrenArray.count, 2)
+        XCTAssertEqual(savedRoot.childrenArray.first { $0.uuid == existingID }?.url, variant)
+        XCTAssertEqual(japan.childrenArray.count, 1)
+        let bookmark = try XCTUnwrap(japan.childrenArray.first)
+        XCTAssertEqual(bookmark.title, "Kyoto")
+        XCTAssertEqual(bookmark.url, url.absoluteString)
+        XCTAssertTrue(BookmarkUtils.fetchBookmark(for: url, context: readContext) === bookmark)
         XCTAssertEqual(changeCount, 1)
     }
 

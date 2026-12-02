@@ -69,7 +69,7 @@ struct SettingsBrowserAccessView: View {
         .onReceive(service.permissions.changesPublisher) { reload() }
         .alert(UserText.settingsBrowserAccessResetAlertTitle, isPresented: $showsResetConfirmation) {
             Button(UserText.actionCancel, role: .cancel) {}
-            Button(UserText.settingsBrowserAccessResetAll, role: .destructive) {
+            Button(UserText.settingsBrowserAccessResetAlertConfirm, role: .destructive) {
                 guard viewModel.isAiChatEnabledBinding.wrappedValue, !service.catalog.enabledTools.isEmpty else { return }
                 service.resetPermissionsFromSettings()
             }

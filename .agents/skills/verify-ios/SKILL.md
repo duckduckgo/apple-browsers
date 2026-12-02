@@ -100,6 +100,9 @@ def run(ios):
 
 `examples/` shows how to drive the harness (t1–t13, listed in [features/](features/README.md)); start from the closest.
 
+**Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
+([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
+
 **When a run passes:** the proof returned, recorded at least one passing check and no failing one (a failed check
 you caught still fails the run), and the app was still in the foreground at the end. A problem before the proof's
 own steps (stale build, launch, identity check, telemetry capture) is an error (exit 2), not a product failure.
@@ -299,9 +302,8 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | path | what |
 |---|---|
 | `bin/verify-ios` | command line: setup, build, new-proof, check, prove, explore, doctor, cleanup (`-h`) |
-| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `compare.py` (`--base`), `gallery.py` (images, drawn by `lib/compose.swift`), `page.py` (`index.html`), `steps.py`, `telemetry.py`, `video.py`, `device.py`, `driver.py`, `web.py`, `env.py` |
-| `lib/vrunner_start.sh` | start one runner and report its pids (called by the driver, which also stops it) |
-| `lib/ios_identity.sh` | running-binary sha256 vs build (called by doctor) |
+| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
+| `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
 | `examples/` | worked proofs t1–t13, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |

@@ -18,6 +18,7 @@
 
 import XCTest
 @_spi(Testing) import PixelKit
+import PrivacyConfig
 import WebExtensions
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -122,6 +123,40 @@ final class MacOSWebExtensionPixelFiringTests: XCTestCase {
             pixelKit.fire(call.pixel, frequency: call.frequency)
             XCTAssertEqual(names, [expectedName + "_daily", expectedName + "_count"])
         }
+    }
+
+    func testUpdateDisabledIsStandardAndReportsCatalogExtensionAndVersion() throws {
+        for catalogEntry in ExtensionsCatalogSubfeature.allCases {
+            let pixels = PixelKitMock()
+            MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.updateDisabled(extension: catalogEntry, version: "8.12.48.25"))
+            XCTAssertEqual(pixels.actualFireCalls.count, 1)
+            let call = try XCTUnwrap(pixels.actualFireCalls.first)
+            XCTAssertEqual(call.pixel.name, "web_extension_update_disabled_macos")
+            XCTAssertEqual(call.pixel.parameters, ["extension": catalogEntry.rawValue, "extension_version": "8.12.48.25"])
+            XCTAssertEqual(call.frequency, .standard)
+            XCTAssertEqual(call.pixel.namePrefix, .none)
+            XCTAssertEqual(call.pixel.standardParameters, [.pixelSource])
+            XCTAssertNil(call.pixel.error)
+            XCTAssertNil(call.additionalParameters)
+            XCTAssertTrue(call.includeAppVersionParameter)
+        }
+    }
+
+    func testUpdateDisabledWireNameMatchesDefinition() throws {
+        let suite = "\(#function)-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var names: [String] = []
+        let pixelKit = PixelKit(dryRun: false, appVersion: "1.0.0", source: PixelKit.Source.macDMG.rawValue,
+                                defaultHeaders: [:], pixelCalendar: nil, defaults: defaults) { name, _, _, _, _, completion in
+            names.append(name)
+            completion(true, nil)
+        }
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.updateDisabled(extension: .onePassword, version: "8.12.48.25"))
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        pixelKit.fire(call.pixel, frequency: call.frequency)
+        XCTAssertEqual(names, ["web_extension_update_disabled_macos"])
     }
 
     func testUpdateCheckOutcomesUseBoundedParametersAndDailyAndCount() throws {

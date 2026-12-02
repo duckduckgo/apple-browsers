@@ -212,18 +212,19 @@ final class TranslationBannerPresenter {
     }
 
     /// Times out the offer and the finished translation; progress stays. A VoiceOver user may still be on their way
-    /// to the banner, so it stays for them.
+    /// to the offer's button, so the offer stays for them; the finished translation has nothing to reach.
     private func scheduleAutoDismiss() {
         autoDismissTask?.cancel()
         let delay: TimeInterval
+        let staysForVoiceOver: Bool
         switch model?.state {
-        case .offer: delay = autoDismissDelay
-        case .translated: delay = translatedDismissDelay
+        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay, true)
+        case .translated: (delay, staysForVoiceOver) = (translatedDismissDelay, false)
         case .downloading, .translating, nil: return
         }
         autoDismissTask = Task { [weak self] in
             try? await Task.sleep(interval: delay)
-            guard let self, !Task.isCancelled, !self.isVoiceOverRunning() else { return }
+            guard let self, !Task.isCancelled, !(staysForVoiceOver && self.isVoiceOverRunning()) else { return }
             self.dismiss(animated: true)
         }
     }

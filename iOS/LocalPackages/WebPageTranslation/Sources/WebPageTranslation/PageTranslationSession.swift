@@ -39,7 +39,6 @@ extension PageTranslator: PageTranslating {}
 /// Where a translation shows its progress.
 @MainActor
 public protocol PageTranslationProgress: AnyObject {
-    func translationDidStart()
     func translationDidProgress(_ progress: PageTranslationSession.Progress)
     /// Called once when a translation ends, after its last state change; never after `cancel()`.
     func translationDidFinish()
@@ -131,7 +130,6 @@ public final class PageTranslationSession {
         guard task == nil else { return }
         written = 0
         setState(.translating)
-        progress?.translationDidStart()
         task = Task {
             await translate(offer)
             task = nil
@@ -149,8 +147,12 @@ public final class PageTranslationSession {
         var isPreparing = true
         var failure = PageTranslationFailure.translationFailed
         do {
-            try await prepare(offer.pairID)
+            let downloaded = try await prepare(offer.pairID)
             isPreparing = false
+            if downloaded {
+                // Reading and batching a big page takes a while; the download is done, so stop showing it.
+                progress?.translationDidProgress(.translating(0))
+            }
             let (units, documentID) = try await bridge.extract()
             var pageProgress = PageProgress(tracking: units)
             let limit = batchCharacterLimit()
@@ -189,7 +191,8 @@ public final class PageTranslationSession {
     }
 
     /// Waits for the pair's model, reporting its download if it has one; an installed pair reports only 1.
-    private func prepare(_ pairID: String) async throws {
+    /// - Returns: whether it had to download.
+    private func prepare(_ pairID: String) async throws -> Bool {
         var downloads = false
         for try await fraction in translator.prepare(pairID) {
             downloads = downloads || fraction < 1
@@ -199,6 +202,7 @@ public final class PageTranslationSession {
         }
         // A cancel ends the stream rather than throwing; the download carries on for whoever asks next.
         try Task.checkCancellation()
+        return downloads
     }
 
     /// - Returns: how many of the batch's translations the page wrote.

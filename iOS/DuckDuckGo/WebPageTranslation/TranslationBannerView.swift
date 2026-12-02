@@ -100,6 +100,8 @@ struct TranslationBannerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            // The ring's progress, read with the title: "Translating page…, 40%".
+            .accessibilityValue(progressText ?? "")
 
             // In a container, so the ring and the check animate in and out rather than swap at once.
             ZStack { trailing }
@@ -113,6 +115,15 @@ struct TranslationBannerView: View {
         .background { background }
     }
 
+    private var progressText: String? {
+        switch state {
+        case .downloading(let fraction), .translating(let fraction):
+            return fraction.formatted(.percent.precision(.fractionLength(0)))
+        case .offer, .translated:
+            return nil
+        }
+    }
+
     @ViewBuilder private var trailing: some View {
         switch state {
         case .offer:
@@ -123,8 +134,9 @@ struct TranslationBannerView: View {
             ProgressCircle(progress: Float(fraction))
                 .frame(width: Constants.indicatorSize, height: Constants.indicatorSize)
                 .frame(width: Constants.trailingSlot.width, height: Constants.trailingSlot.height)
-                .accessibilityElement()
-                .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+                // A new ring for each phase, so it starts empty instead of sweeping back from the download's 100%.
+                .id(state == .downloading(fraction))
+                .accessibilityHidden(true)
                 .transition(.opacity)
         case .translated:
             // Pops in: the under-damped spring above grows it past full size before it settles.

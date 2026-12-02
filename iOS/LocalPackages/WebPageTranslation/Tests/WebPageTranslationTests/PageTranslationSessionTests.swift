@@ -126,7 +126,6 @@ struct PageTranslationSessionTests {
             if recordsStatesInEvents { events.append("state:\(state)") }
         }
         func translationDidFail(_ failure: PageTranslationFailure) { failures.append(failure) }
-        func translationDidStart() { events.append("start") }
         func translationDidProgress(_ progress: PageTranslationSession.Progress) {
             switch progress {
             case .downloading(let fraction): events.append("downloading \(fraction)")
@@ -198,7 +197,7 @@ struct PageTranslationSessionTests {
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "translating 0.4", "translating 0.8", "translating 1.0", "finish"])
+        #expect(progress.events == ["translating 0.4", "translating 0.8", "translating 1.0", "finish"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -210,7 +209,7 @@ struct PageTranslationSessionTests {
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "translating 0.2", "translating 0.6", "translating 1.0", "finish"])
+        #expect(progress.events == ["translating 0.2", "translating 0.6", "translating 1.0", "finish"])
         #expect(bridge.applied.count == 3)
     }
 
@@ -245,7 +244,7 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.count == 1)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start"])
+        #expect(progress.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -264,7 +263,7 @@ struct PageTranslationSessionTests {
         await waitUntilDone(session)
 
         #expect(bridge.applied.count == 1)
-        #expect(progress.events == ["start"])
+        #expect(progress.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -277,7 +276,7 @@ struct PageTranslationSessionTests {
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "downloading 0.5", "downloading 1.0", "translating 1.0", "finish"])
+        #expect(progress.events == ["downloading 0.5", "downloading 1.0", "translating 0.0", "translating 1.0", "finish"])
         #expect(bridge.applied.count == 1)
     }
 
@@ -291,7 +290,7 @@ struct PageTranslationSessionTests {
 
         session.start(offer)
         // Stops when the time limit cancels the test, so a session that never downloads fails instead of hanging.
-        while (!translator.isDownloadHeld || progress.events.count < 2) && !Task.isCancelled {
+        while (!translator.isDownloadHeld || progress.events.isEmpty) && !Task.isCancelled {
             await Task.yield()
         }
         session.cancel()
@@ -300,7 +299,7 @@ struct PageTranslationSessionTests {
         #expect(translator.stoppedListening)
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "downloading 0.5"])
+        #expect(progress.events == ["downloading 0.5"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -316,7 +315,7 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "downloading 0.5", "finish"])
+        #expect(progress.events == ["downloading 0.5", "finish"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -338,7 +337,7 @@ struct PageTranslationSessionTests {
         bridge.resumeApply()
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "translating 0.4"])
+        #expect(progress.events == ["translating 0.4"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -363,7 +362,7 @@ struct PageTranslationSessionTests {
         await waitUntilDone(session)
 
         #expect(translator.calls.isEmpty)
-        #expect(progress.events == ["start", "finish"])
+        #expect(progress.events == ["finish"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -377,7 +376,7 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "finish"])
+        #expect(progress.events == ["finish"])
     }
 
     @available(iOS 16, macOS 13, *)

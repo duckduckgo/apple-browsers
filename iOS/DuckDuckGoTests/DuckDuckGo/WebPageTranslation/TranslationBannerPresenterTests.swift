@@ -93,12 +93,12 @@ final class TranslationBannerPresenterTests: XCTestCase {
         XCTAssertFalse(presenter.isPresented)
     }
 
-    func testTranslatedDoesNotAutoDismissWithVoiceOver() async throws {
+    func testTranslatedAutoDismissesWithVoiceOver() async throws {
         let presenter = makePresenter(translatedDismissDelay: 0.1, isVoiceOverRunning: true)
         presenter.present(offer, state: .translating(0.9), in: host, nextTo: addressBar)
         presenter.update(.translated)
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertTrue(presenter.isPresented)
+        XCTAssertFalse(presenter.isPresented)
     }
 
     func testUpdateAfterDismissDoesNothing() {

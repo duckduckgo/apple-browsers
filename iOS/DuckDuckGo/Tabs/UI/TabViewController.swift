@@ -3041,8 +3041,6 @@ extension TabViewController: LoginFormDetectionDelegate {
 // The translation's progress shows in the translation banner; a swiped-away banner stays away.
 extension TabViewController: PageTranslationProgress {
 
-    func translationDidStart() {}
-
     func translationDidProgress(_ progress: PageTranslationSession.Progress) {
         translationBannerPresenter.update(TranslationBannerState(progress))
     }
@@ -3299,6 +3297,8 @@ extension TabViewController: WKNavigationDelegate {
             return
         }
         translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
+            // Takes the Translate button away at once, so a second tap can't start it twice.
+            self?.translationBannerPresenter.update(.translating(0))
             self?.translatePage(offer)
         }
     }
@@ -3344,18 +3344,20 @@ extension TabViewController: WKNavigationDelegate {
         guard let pageTranslator else { return }
         let pageLoad = pageLoads
         Task { [weak self] in
-            guard await pageTranslator.needsDownload(offer.pairID) else {
-                self?.startTranslation(offer, downloading: false)
+            let needsDownload = await pageTranslator.needsDownload(offer.pairID)
+            // The page can navigate on its own while this waits, or while the sheet is up; the offer was for the page that showed it.
+            guard let self, pageLoads == pageLoad else { return }
+            guard needsDownload else {
+                startTranslation(offer, downloading: false)
                 return
             }
             // Closing the sheet without downloading leaves no banner behind.
-            self?.translationBannerPresenter.dismiss(animated: true)
+            translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
-                // The page can navigate on its own while the sheet is up; the offer was for the page that showed it.
                 guard let self, pageLoads == pageLoad else { return }
                 self.startTranslation(offer, downloading: true)
             }
-            self?.present(sheet, animated: true)
+            present(sheet, animated: true)
         }
     }
 

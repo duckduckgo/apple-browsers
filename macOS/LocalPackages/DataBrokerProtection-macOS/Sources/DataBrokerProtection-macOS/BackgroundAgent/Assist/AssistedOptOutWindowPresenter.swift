@@ -200,7 +200,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             panel.topAnchor.constraint(equalTo: content.topAnchor),
             panel.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             panel.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            panel.widthAnchor.constraint(equalToConstant: 320)
+            panel.widthAnchor.constraint(equalToConstant: 300)
         ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView) + pinned(edgeView, to: pageView))
         return content
     }

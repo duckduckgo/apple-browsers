@@ -126,12 +126,13 @@ struct ContextualOnboardingDialogSchedulerTests {
     // MARK: - High Five hands over to the upsell
 
     @available(iOS 16, macOS 13, *)
-    @Test("Dismissing High Five shows the upsell next, without moving onboarding forward", .timeLimit(.minutes(1)))
-    func dismissingHighFiveShowsUpsell() async {
+    @Test("Dismissing the ending shows the upsell next, without moving onboarding forward", .timeLimit(.minutes(1)),
+          arguments: [ContextualDialogType.highFive, .tryDuckAI])
+    func dismissingEndingShowsUpsell(ending: ContextualDialogType) async {
         provider.lastDialog = .subscriptionUpsell
         let tab = await Tab(content: .newtab)
 
-        makeScheduler().dialogDismissed(.highFive, in: tab)
+        makeScheduler().dialogDismissed(ending, in: tab)
 
         #expect(sent.updates == [.show(.subscriptionUpsell)])
         #expect(provider.dialogTypeForTabCallCount == 0)
@@ -287,7 +288,7 @@ extension ContextualOnboardingDialogSchedulerTests {
         scheduler.firstDuckAIAnswerReceived()
         timer.fireAll()
 
-        #expect(sent.updates == [.hide, .show(.thatsDuckAI)])
+        #expect(sent.updates == [.hide, .show(.thatsDuckAI, trigger: .answer)])
         #expect(provider.dialogTypeForTabCallCount == 1)
     }
 
@@ -301,8 +302,21 @@ extension ContextualOnboardingDialogSchedulerTests {
 
         timer.fireAll()
 
-        #expect(sent.updates == [.hide, .show(.thatsDuckAI)])
+        #expect(sent.updates == [.hide, .show(.thatsDuckAI, trigger: .timeout)])
         #expect(provider.dialogTypeForTabCallCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A dialog other than That's Duck.ai! after the wait carries no trigger", .timeLimit(.minutes(1)))
+    func otherDialogAfterWaitHasNoTrigger() async throws {
+        provider.nextDialog = .subscriptionUpsell
+        let tab = try await duckAITab()
+        let scheduler = makeScheduler()
+        scheduler.navigationDidFinish(in: tab)
+
+        scheduler.firstDuckAIAnswerReceived()
+
+        #expect(sent.updates == [.hide, .show(.subscriptionUpsell)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -316,7 +330,7 @@ extension ContextualOnboardingDialogSchedulerTests {
 
         scheduler.firstDuckAIAnswerReceived()
 
-        #expect(sent.updates == [.hide, .show(.thatsDuckAI)])
+        #expect(sent.updates == [.hide, .show(.thatsDuckAI, trigger: .timeout)])
         #expect(provider.dialogTypeForTabCallCount == 1)
     }
 

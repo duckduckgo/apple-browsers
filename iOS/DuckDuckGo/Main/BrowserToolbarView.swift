@@ -214,6 +214,12 @@ final class BrowserToolbarView: UIView {
         return max(resolved + floatingConcentricTuck, floatingEmbeddedConcentricInset)
     }
 
+    /// Physical inset of a buttons-only floating toolbar from each edge of `host`.
+    @available(iOS 26.0, *)
+    static func floatingPhysicalInset(in host: UIView) -> CGFloat {
+        floatingPhysicalInset(guideInsets: horizontalGuideInsets(in: host))
+    }
+
     /// Extra inset needed inside the guide to reach `physicalInset`; zero once the guide covers it.
     static func embeddedRestStateInnerInset(guideInset: CGFloat, physicalInset: CGFloat = floatingEmbeddedConcentricInset) -> CGFloat {
         max(0, physicalInset - max(0, guideInset))
@@ -429,7 +435,7 @@ final class BrowserToolbarView: UIView {
     @available(iOS 26.0, *)
     static func standaloneFloatingBottomOffset(in host: UIView) -> CGFloat {
         embeddedRestStateBottomOffset(guideBottomGap: verticalGuideBottomInset(in: host),
-                                      physicalInset: floatingPhysicalInset(guideInsets: horizontalGuideInsets(in: host)))
+                                      physicalInset: floatingPhysicalInset(in: host))
     }
 
     /// Shift that puts the bottom `physicalInset` from the physical edge, matching the sides.
@@ -444,7 +450,7 @@ final class BrowserToolbarView: UIView {
             return Self.floatingEmbeddedHorizontalInset
         }
         guard let host = layoutHost, host.bounds.width > 0 else { return Self.floatingEmbeddedConcentricInset }
-        return Self.floatingPhysicalInset(guideInsets: Self.horizontalGuideInsets(in: host))
+        return Self.floatingPhysicalInset(in: host)
     }
 
     /// Distance from each physical edge to the corner-adapted safe area guide; zero if unresolved.

@@ -239,6 +239,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             }
         case .attachmentPrivacyShouldDisplay:
             return handler.attachmentPrivacyShouldDisplay
+        case .captureScreenshot:
+            return handler.captureScreenshot
         case .closeAIChat:
             return handler.closeAIChat
         case .getAIChatNativePrompt:
@@ -327,6 +329,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             return handler.customizeResponsesModalClosed
         case .getAIChats:
             return handler.getAIChats
+        case .askAboutPage:
+            return handler.askAboutPage
 
         // Main-actor closures, so the reply isn't held up by a hop in the middle of the handler.
         case .startAIChatLocalRun:

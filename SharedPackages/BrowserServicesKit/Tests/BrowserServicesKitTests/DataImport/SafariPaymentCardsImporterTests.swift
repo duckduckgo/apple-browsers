@@ -18,8 +18,7 @@
 
 import XCTest
 @testable import BrowserServicesKit
-import SecureStorage
-import SecureStorageTestsUtils
+@_spi(Testing) import SecureStorage
 
 #if os(iOS)
 final class SafariPaymentCardsImporterTests: XCTestCase {

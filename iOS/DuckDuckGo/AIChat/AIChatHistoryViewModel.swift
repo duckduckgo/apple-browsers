@@ -73,17 +73,12 @@ final class AIChatHistoryViewModel: ObservableObject {
     private let instrumentation: AIChatHistoryInstrumentation
     private let source: AIChatHistorySource
     private let featureFlagger: FeatureFlagger
-    private let simplifiedPromptBoxFeature: SimplifiedPromptBoxFeatureProviding
     private let isFireMode: Bool
     private var cancellables: Set<AnyCancellable> = []
 
     /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
     var isRedesignEnabled: Bool {
         featureFlagger.isFeatureOn(.aiChatHistoryMultiselect)
-    }
-
-    var showsDuckAISettingsButton: Bool {
-        isRedesignEnabled && simplifiedPromptBoxFeature.isAvailable
     }
 
     weak var delegate: AIChatHistoryViewModelDelegate?
@@ -102,7 +97,6 @@ final class AIChatHistoryViewModel: ObservableObject {
     ) {
         self.reader = reader
         self.featureFlagger = featureFlagger
-        self.simplifiedPromptBoxFeature = SimplifiedPromptBoxFeature(featureFlagger: featureFlagger)
         self.fireExecutor = fireExecutor
         self.downloader = downloader
         self.modelDisplays = modelDisplays
@@ -237,16 +231,20 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestChatProtection()
     }
 
-    func openDuckAISettings(source: AIChatHistorySettingsSource) {
-        instrumentation.duckAISettingsTapped(source: source)
-        delegate?.viewModelDidRequestDuckAISettings()
+    func openDataClearingSettings() {
+        delegate?.viewModelDidRequestDataClearingSettings()
     }
 
-    func deleteChat(chatId: String) {
-        guard let fireExecutor else { return }
+    /// `onFinished` runs on the main actor once the burn ends, whether it succeeded or not.
+    func deleteChat(chatId: String, onFinished: (@MainActor () -> Void)? = nil) {
+        guard let fireExecutor else {
+            onFinished?()
+            return
+        }
         instrumentation.chatDeleted()
         Task { @MainActor in
             let result = await fireExecutor.burnChat(chatID: chatId, isFireMode: isFireMode)
+            onFinished?()
             guard case .success = result else { return }
             guard !isFireMode else { return }
             // Flush the deletion to sync now so the FE doesn't re-pull the chat.
@@ -439,7 +437,8 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// Dismiss the sheet and open the Duck.ai chat protection page.
     func viewModelDidRequestChatProtection()
 
-    func viewModelDidRequestDuckAISettings()
+    /// Dismiss the sheet and open Settings → Data Clearing.
+    func viewModelDidRequestDataClearingSettings()
 
     /// A chat export finished writing to disk. Present the "Download complete" toast for
     /// `filename` with a "Show" action that dismisses the sheet and opens the in-app

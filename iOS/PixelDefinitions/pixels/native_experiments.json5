@@ -224,6 +224,15 @@
                     "enum": ["1"]
                 }
             }
+        },
+        "blankFrameOptimizations": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "tab_terminated": {
+                    "description": "A tab's web content process terminated, for any reason, in the conversion window",
+                    "enum": ["1"]
+                }
+            }
         }
     }
 }

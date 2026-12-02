@@ -130,6 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let keyValueStore: ThrowingKeyValueStoring
 
     let faviconManager: FaviconManager
+    /// The only favicon rasterizer: one web view and web content process for the whole app, shared by the favicon
+    /// managers (the burner windows' too) and the data importers.
+    let faviconRasterizer: FaviconRasterizer
     let pinnedTabsManager = PinnedTabsManager()
     let pinningManager = LocalPinningManager()
     let tabDragAndDropManager: TabDragAndDropManager
@@ -217,7 +220,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSyncSetupPromoManager(_ content: SyncPromoContent, contentCount: @escaping () -> Int) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: contentCount,
@@ -252,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let tabCrashAggregator = TabCrashAggregator()
     let windowControllersManager: WindowControllersManager
     private let fireWindowOpenPixelReporter: FireWindowOpenPixelReporter
+    private var onboardingDuckAIPathWindowRestorer: OnboardingDuckAIPathWindowRestorer?
     let tabSuspensionService: TabSuspensionService
     let subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
 
@@ -302,7 +305,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var duckAiLauncherPromo = DuckAiLauncherPromo(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
 
     @MainActor
-    private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager)
+    private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager,
+                                                                            translateOffers: aiChatBrowserToolsService.permissionPrompts)
 
     @MainActor
     private(set) lazy var aiChatScreenshotCaptureService = AIChatScreenshotCaptureService()
@@ -471,13 +475,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     lazy var vpnUpsellToolbarButtonPromoDelegate = VPNUpsellToolbarButtonPromoDelegate( // swiftlint:disable:this weak_delegate
-        featureFlagger: featureFlagger,
         visibilityManager: vpnUpsellVisibilityManager,
         persistor: vpnUpsellUserDefaultsPersistor
     )
 
     lazy var vpnUpsellDotBadgePromoDelegate = VPNUpsellDotBadgePromoDelegate( // swiftlint:disable:this weak_delegate
-        featureFlagger: featureFlagger,
         visibilityManager: vpnUpsellVisibilityManager,
         persistor: vpnUpsellUserDefaultsPersistor
     )
@@ -601,7 +603,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var wideEventService: WideEventService = {
         return WideEventService(
             wideEvent: wideEvent,
-            subscriptionManager: subscriptionManager
+            subscriptionManager: subscriptionManager,
+            isSyncSetupWideEventEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
         )
     }()
 
@@ -866,7 +869,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         wideEvent = WideEvent(
-            useMockRequests: buildType.isDebugBuild || buildType.isReviewBuild || buildType.isAlphaBuild,
+            isDevMode: !BuildFlags.isProductionBuild,
             featureFlagProvider: WideEventFeatureFlagAdapter(featureFlagger: featureFlagger)
         )
 
@@ -1050,7 +1053,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
             ),
             internalUserDecider: internalUserDecider,
-            pinningManager: pinningManager
+            pinningManager: pinningManager,
+            featureFlagger: featureFlagger
         )
         tabsPreferences = TabsPreferences(
             persistor: TabsPreferencesUserDefaultsPersistor(keyValueStore: UserDefaults.standard),
@@ -1104,19 +1108,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             autoplayPreferences: autoplayPreferences
         )
         self.websitePermissionDefaults = websitePermissionDefaults
+        let faviconRasterizer = FaviconRasterizer(featureFlagger: featureFlagger)
+        self.faviconRasterizer = faviconRasterizer
 #if DEBUG
         if AppVersion.runType.requiresEnvironment {
             fireproofDomains = FireproofDomains(store: FireproofDomainsStore(database: database.db, tableName: "FireproofDomains"), tld: tld)
-            faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+            faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
             permissionManager = PermissionManager(store: LocalPermissionStore(database: database.db), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
         } else {
             fireproofDomains = FireproofDomains(store: FireproofDomainsStore(context: nil), tld: tld)
-            faviconManager = FaviconManager(cacheType: .inMemory, bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+            faviconManager = FaviconManager(cacheType: .inMemory, bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
             permissionManager = PermissionManager(store: LocalPermissionStore(database: nil), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
         }
 #else
         fireproofDomains = FireproofDomains(store: FireproofDomainsStore(database: database.db, tableName: "FireproofDomains"), tld: tld)
-        faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+        faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
         permissionManager = PermissionManager(store: LocalPermissionStore(database: database.db), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
 #endif
         aiChatBrowserToolsService = AIChatBrowserToolsService(featureFlagger: featureFlagger,
@@ -1250,7 +1256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 webExtensionAvailability: webExtensionAvailability,
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-                installDateProvider: { AppDelegate.firstLaunchDate }
+                installDateProvider: { AppDelegate.firstLaunchDate },
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1287,7 +1294,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             webExtensionAvailability: webExtensionAvailability,
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-            installDateProvider: { AppDelegate.firstLaunchDate }
+            installDateProvider: { AppDelegate.firstLaunchDate },
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,
@@ -1305,13 +1313,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             httpsUpgrade: privacyFeatures.httpsUpgrade
         )
 
-        onboardingContextualDialogsManager = ContextualDialogsManager(
+        let contextualDialogsManager = ContextualDialogsManager(
             trackerMessageProvider: TrackerMessageProvider(
                 entityProviding: privacyFeatures.contentBlocking.contentBlockingManager
             ),
             subscriptionManager: subscriptionManager,
             settings: keyValueStore.throwingKeyedStoring(),
-            uiLocker: windowControllersManager
+            uiLocker: windowControllersManager,
+            aiChatMenuConfig: aiChatMenuConfiguration
+        )
+        onboardingContextualDialogsManager = contextualDialogsManager
+        onboardingDuckAIPathWindowRestorer = OnboardingDuckAIPathWindowRestorer(
+            windowDidOpen: windowControllersManager.didRegisterWindowController.map { $0 as DuckAIOnboardingWindow }.eraseToAnyPublisher(),
+            onboarding: contextualDialogsManager,
+            isDuckAIAvailable: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
+            clearDuckAIChats: { [aiChatHistoryCleaner] in _ = await aiChatHistoryCleaner?.cleanAIChatHistory() },
+            aiChatURL: { AIChatRemoteSettings().aiChatURL },
+            pixelReporter: OnboardingPixelReporter(onboardingStateProvider: contextualDialogsManager)
         )
 
         let onboardingManager = onboardingContextualDialogsManager

@@ -304,8 +304,9 @@ extension IPadChatListSidebar: AIChatHistoryViewModelDelegate {
         host?.currentTab?.submitOpenChatProtectionAction()
     }
 
-    func viewModelDidRequestDuckAISettings() {
-        host?.currentTab?.submitOpenSettingsAction()
+    func viewModelDidRequestDataClearingSettings() {
+        host?.setIPadChatListSidebarOpen(false)
+        host?.segueToSettingsDataClearing()
     }
 
     func viewModelDidExportChat(filename: String) {
@@ -336,7 +337,7 @@ extension IPadChatListSidebar: AIChatHistorySidebarDelegate {
 
     func chatHistorySidebarDidRequestSyncSettings() {
         host?.iPadChatListSidebarState.instrumentation.menuActionSelected(.syncSettings)
-        host?.segueToSettingsSync()
+        host?.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.aiChatHistory)
     }
 
     func chatHistorySidebarDidRequestDuckAISettings() {

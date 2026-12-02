@@ -136,6 +136,7 @@ final class MockAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplaySummarizationMenuItem = false
     var shouldDisplayTranslationMenuItem = false
     var shouldDisplaySelectionContextMenuItem = false
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool { false }
     var shouldAutomaticallySendPageContext = false
     var shouldDisplayAddressBarShortcutWhenTyping: Bool = false
     var shouldAutomaticallySendPageContextTelemetryValue: Bool?
@@ -426,6 +427,19 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         // THEN
         wait(for: [expectation], timeout: 3.0)
         XCTAssertTrue(delegate.didCallHighlightFireButton)
+    }
+
+    func testWhenThatsDuckAIIsShownAfterTheWaitThenPixelReporterMeasuresTheTrigger() throws {
+        // GIVEN the wait for the first answer only happens while onboarding is ongoing
+        dialogProvider.state = .ongoing
+        dialogProvider.dialog = .thatsDuckAI
+
+        // WHEN no answer arrives, the 2-second failsafe shows the dialog
+        tab.navigateFromOnboarding(to: try XCTUnwrap(URL(string: "https://duck.ai")))
+
+        // THEN
+        wait(for: [expectation], timeout: 5.0)
+        XCTAssertEqual(pixelReporter.thatsDuckAITrigger, .timeout)
     }
 
     func testWhenThatsDuckAIIsShownThenAskDelegateToHighlightFireButton() throws {
@@ -721,6 +735,8 @@ class MockDialogsProvider: ContextualOnboardingDialogTypeProviding, ContextualOn
         }
     }
 
+    var isWaitingForDuckAIChatDeletion = false
+
     func fireButtonUsed() {}
 
     func turnOffFeature() {
@@ -815,6 +831,7 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     var manuallyDismissedDialog: ContextualDialogType?
     var shownDialog: ContextualDialogType?
     var gotItPressedDialog: ContextualDialogType?
+    var thatsDuckAITrigger: ThatsDuckAITrigger?
 
     func measureFireButtonSkipped() {
         measureFireButtonSkippedCalled = true
@@ -868,6 +885,13 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     }
 
     func measureSubscriptionUpsellDeclined() {
+    }
+
+    func measureTryDuckAIPressed() {
+    }
+
+    func measureThatsDuckAITriggered(by trigger: ThatsDuckAITrigger) {
+        thatsDuckAITrigger = trigger
     }
 }
  private class DockCustomizerMock: DockCustomization {

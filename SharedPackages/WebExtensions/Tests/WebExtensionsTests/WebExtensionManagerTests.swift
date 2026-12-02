@@ -2861,13 +2861,15 @@ final class WebExtensionManagerTests: XCTestCase {
 
     @MainActor
     func testLaunchLoadsAllContextsBeforeWaitingForAdBlockScriptletDownload() async throws {
+        // The retired search-token extension no longer ships a bundle.
+        let shippedDescriptors = EmbeddedWebExtensionRegistry.all.filter { $0.type != .searchToken }
         for upgradeCPM in [false, true] {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CPMLaunchScriptlets-\(UUID().uuidString)")
             createdTestExtensionDirs.append(directory)
             let storage = WebExtensionStorageProvider(extensionsDirectory: directory)
             installedExtensionStoringMock.installedExtensions = []
             var identifiers: [DuckDuckGoWebExtensionType: String] = [:]
-            for descriptor in EmbeddedWebExtensionRegistry.all {
+            for descriptor in shippedDescriptors {
                 let bundledURL = try XCTUnwrap(descriptor.bundledURL)
                 let metadata = try await WebExtensionMetadata.fromZip(at: bundledURL)
                 let identifier = UUID().uuidString
@@ -2902,12 +2904,12 @@ final class WebExtensionManagerTests: XCTestCase {
                                                 cacheRootDirectory: directory.appendingPathComponent("cache")))
             let coordinator = WebExtensionLifecycleCoordinator(manager: manager,
                                                                initialLoadGateEnabledProvider: { false },
-                                                               enabledTypesProvider: { Set(EmbeddedWebExtensionRegistry.all.map(\.type)) })
+                                                               enabledTypesProvider: { Set(shippedDescriptors.map(\.type)) })
             let launch = coordinator.loadAndSync()
             await fulfillment(of: [downloadStarted], timeout: 5)
 
             // A stalled scriptlet request must not hold back CPM or any other installed context.
-            XCTAssertEqual(manager.loadedEmbeddedExtensionTypes, Set(EmbeddedWebExtensionRegistry.all.map(\.type)))
+            XCTAssertEqual(manager.loadedEmbeddedExtensionTypes, Set(shippedDescriptors.map(\.type)))
             for (type, identifier) in identifiers where type != .embedded {
                 XCTAssertNotNil(manager.context(for: identifier), "\(type) must load before its scriptlets are fetched")
             }
@@ -2918,6 +2920,35 @@ final class WebExtensionManagerTests: XCTestCase {
             await fetcher.resume()
             await launch.value
             manager.unloadAllExtensions()
+        }
+    }
+
+    @MainActor
+    func testWhenBlankFrameOptimizationChangesBetweenLaunches_ThenInstalledCPMPackageFollowsIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CPMBlankFrames-\(UUID().uuidString)")
+        createdTestExtensionDirs.append(directory)
+        let storage = WebExtensionStorageProvider(extensionsDirectory: directory)
+        let descriptor = try XCTUnwrap(EmbeddedWebExtensionRegistry.descriptor(for: .embedded))
+        let optimizedFilename = try XCTUnwrap(descriptor.blankFrameOptimizedResourceFilename)
+
+        for (enabled, expectedFilename) in [(false, descriptor.resourceFilename),
+                                            (true, optimizedFilename),
+                                            (true, optimizedFilename),
+                                            (false, descriptor.resourceFilename)] {
+            let manager = WebExtensionManager(configuration: configurationMock,
+                                              controllerConfiguration: .nonPersistent(),
+                                              windowTabProvider: windowTabProviderMock,
+                                              storageProvider: storage,
+                                              installationStore: installedExtensionStoringMock,
+                                              isBlankFrameOptimizationEnabled: enabled,
+                                              handlerProvider: LaunchUpgradeHandlerProvider())
+            defer { manager.unloadAllExtensions() }
+
+            await manager.syncEmbeddedExtensions(enabledTypes: [.embedded])
+
+            let installed = try XCTUnwrap(manager.installedEmbeddedExtension(for: .embedded))
+            XCTAssertEqual(installed.filename, expectedFilename, "flag \(enabled)")
+            XCTAssertEqual(installedExtensionStoringMock.installedExtensions.filter { $0.embeddedType == .embedded }.count, 1)
         }
     }
 

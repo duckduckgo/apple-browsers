@@ -45,6 +45,14 @@ final class MainViewController: NSViewController {
     let aiChatSummarizer: AIChatSummarizer
     let aiChatTranslator: AIChatTranslator
     let aiChatSelectionContextAttacher: AIChatSelectionContextAttaching
+    private(set) lazy var aiChatLinkContextAttacher: AIChatLinkContextAttaching = AIChatLinkContextAttacher(
+        aiChatMenuConfig: aiChatMenuConfig,
+        aiChatCoordinator: aiChatCoordinator,
+        pixelFiring: PixelKit.shared,
+        currentPageContextProvider: { [weak tabCollectionViewModel] in
+            tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+        }
+    )
 
     private(set) lazy var findInPageViewController: FindInPageViewController = {
         let vc = FindInPageViewController.create()
@@ -283,6 +291,12 @@ final class MainViewController: NSViewController {
             pixelFiring: pixelFiring,
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+            },
+            currentTabProvider: { [weak tabCollectionViewModel] in
+                tabCollectionViewModel?.selectedTabViewModel?.tab
+            },
+            pageContentExtractor: { tab in
+                await AIChatUserScriptHandler.extractPageContext(from: tab)
             }
         )
 
@@ -1405,6 +1419,7 @@ extension MainViewController: AIChatOmnibarControllerDelegate {
         /// Explicit exit: prompt classified as URL and user is navigating. Clear the current tab's duck.ai flag.
         tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.setDuckAIMode(false)
         updateAIChatOmnibarContainerVisibility(visible: false, shouldKeepSelection: false)
+        guard !DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: url.absoluteString, isSuggestionSelected: false) else { return }
         browserTabViewController.loadURLInCurrentTab(url)
     }
 

@@ -144,6 +144,45 @@ final class SyncDialogControllerTests: XCTestCase {
         super.tearDown()
     }
 
+    func testDuckComSourceReachesSetupAndSignupPixels() async throws {
+        try await assertTypedURLSource(.typedURLDuckCom, expected: "typed_url_duck_com")
+    }
+
+    func testDuckAISourceReachesSetupAndSignupPixels() async throws {
+        try await assertTypedURLSource(.typedURLDuckAI, expected: "typed_url_duck_ai")
+    }
+
+    private func assertTypedURLSource(_ source: SyncDeviceButtonTouchpoint, expected: String) async throws {
+        ddgSyncing.recoveryCodeOverride = testRecoveryCode
+        Task { await syncDialogController.syncWithAnotherDevicePressed(source: source) }
+        _ = try await waitForSyncWithAnotherDeviceDialogCodes()
+        syncDialogController.launchedFromSyncPromo(Notification(name: SyncPromoManager.SyncPromoManagerNotifications.didGoToSync,
+                                                               userInfo: ["source": "promotion_bookmarks"]))
+        syncDialogController.controllerDidCreateSyncAccount(shouldShowSyncEnabled: false)
+        syncDialogController.controllerDidCompleteAccountConnection(shouldShowSyncEnabled: false,
+                                                                    setupSource: .connect, codeSource: .pastedCode)
+        await syncDialogController.controllerDidError(.pollingForRecoveryKeyTimedOut, underlyingError: nil,
+                                                      setupRole: .receiver(.connect, .pastedCode))
+        syncDialogController.userPressedCancel(from: .syncWithAnotherDevice(codeForDisplayOrPasting: testRecoveryCode,
+                                                                           stringForQRCode: testRecoveryCode))
+        let signup = try XCTUnwrap(pixelKitMock.actualFireCalls.first { $0.pixel.name == "m_mac_sync_signup_connect" })
+        XCTAssertEqual(signup.additionalParameters?["source"], expected)
+        XCTAssertNil(signup.additionalParameters?["launch_source"])
+
+        let outcomes = ["sync_setup_ended_successful_mac": "connect",
+                        "sync_setup_ended_failed_mac": "connect",
+                        "sync_setup_ended_abandoned_mac": "exchange"]
+        for (name, setupSource) in outcomes {
+            let call = try XCTUnwrap(pixelKitMock.actualFireCalls.first { $0.pixel.name == name })
+            XCTAssertEqual(call.pixel.parameters?["source"], setupSource)
+            XCTAssertNil(call.additionalParameters?["source"])
+            XCTAssertEqual(call.additionalParameters?["launch_source"], expected)
+        }
+        let authentication = try XCTUnwrap(pixelKitMock.actualFireCalls.first { $0.pixel.name == "sync_setup_authentication_result_mac" })
+        XCTAssertEqual(authentication.pixel.parameters?["source"], "settings_not_synced")
+        XCTAssertNil(authentication.additionalParameters?["source"])
+    }
+
     func testInitializationDoesNotResolveDeviceName() {
         XCTAssertNil(managementDialogModel.thisDeviceName)
         XCTAssertEqual(deviceNameProviderCallCount, 0)
@@ -1380,25 +1419,14 @@ final class SyncDialogControllerTests: XCTestCase {
             underlyingError: SyncError.unexpectedStatusCode(500)
         )
         configure(failure)
-        let pixelExpectation = expectation(description: "fires Pairing V2 presenter start failure pixel")
-        var firedParameters: [String: String]?
-        PixelKit.setUp(
-            dryRun: false,
-            appVersion: "1.0.0",
-            session: "test",
-            defaultHeaders: [:],
-            defaults: UserDefaults()
-        ) { pixelName, _, parameters, _, _, completion in
-            if pixelName == "sync_setup_ended_failed_mac" {
-                firedParameters = parameters
-                pixelExpectation.fulfill()
-            }
-            completion(true, nil)
-        }
-        defer { PixelKit.tearDown() }
-
+        let finished = expectation(description: "presenter operation finished")
+        managementDialogModel.$isConnectingAnotherDevice.dropFirst().filter { !$0 }.prefix(1)
+            .sink { _ in finished.fulfill() }.store(in: &cancellables)
         await syncDialogController.syncWithAnotherDevicePressed(source: nil)
-        await fulfillment(of: [pixelExpectation], timeout: 5)
+        await fulfillment(of: [finished], timeout: 5)
+        let call = pixelKitMock.actualFireCalls.last { $0.pixel.name == "sync_setup_ended_failed_mac" }
+        XCTAssertNil(call?.additionalParameters?["launch_source"])
+        let firedParameters = call?.pixel.parameters
 
         XCTAssertEqual(firedParameters?[SyncSetupPixelKitEvent.ParameterKey.reason], SyncSetupFailureReason.relayChannelFailure)
         XCTAssertEqual(firedParameters?[SyncSetupPixelKitEvent.ParameterKey.source], source.rawValue)
@@ -2422,7 +2450,7 @@ final class SyncDialogControllerTests: XCTestCase {
     }
 
     func testControllerDidError_updateRequired_setsTitleOnlyErrorMessage() async {
-        await syncDialogController.controllerDidError(.updateRequired, underlyingError: nil, setupRole: .sharer)
+        await syncDialogController.controllerDidError(.updateRequired(detectedDuring: .codeRead), underlyingError: nil, setupRole: .sharer)
 
         XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .updateRequired)
         XCTAssertNil(managementDialogModel.syncErrorMessage?.errorDescription)

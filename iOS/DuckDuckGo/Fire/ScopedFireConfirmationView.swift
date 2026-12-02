@@ -85,8 +85,8 @@ struct ScopedFireConfirmationView: View {
         let parts = subtitle.components(separatedBy: "%@")
         guard parts.count == 2 else { return Text(subtitle) }
         let icon = Text(Image(uiImage: DesignSystemImages.Glyphs.Size16.options).renderingMode(.template))
-            .foregroundColor(Color(designSystemColor: .iconsSecondary))
-            .baselineOffset(-2)
+            .foregroundColor(Color(designSystemColor: .textSecondary))
+            .baselineOffset(-3)
         // Non-breaking spaces keep the icon on the same line as the words next to it.
         let prefix = parts[0].hasSuffix(" ") ? String(parts[0].dropLast()) + "\u{00A0}" : parts[0]
         let suffix = parts[1].hasPrefix(" ") ? "\u{00A0}" + String(parts[1].dropFirst()) : parts[1]

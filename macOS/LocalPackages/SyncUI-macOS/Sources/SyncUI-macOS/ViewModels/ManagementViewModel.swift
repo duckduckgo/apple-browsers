@@ -28,6 +28,7 @@ public protocol ManagementViewModel: ObservableObject {
     var isAppVersionNotSupported: Bool { get }
     var isAIChatSyncEnabled: Bool { get }
     var isImprovedPairingFlowEnabled: Bool { get }
+    var deviceActivityAccountID: String? { get }
 
     var isSyncEnabled: Bool { get }
     var isSyncPaused: Bool { get }
@@ -68,6 +69,7 @@ public protocol ManagementViewModel: ObservableObject {
     func presentDeleteAccount() async
     func presentDeviceDetails(_ device: SyncDevice) async
     func presentRemoveDevice(_ device: SyncDevice)
+    func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch
 
     func saveRecoveryPDF()
     func refreshDevices()
@@ -82,6 +84,12 @@ public protocol ManagementViewModel: ObservableObject {
     func syncWithServerPressed() async
     func recoverDataPressed() async
     func turnOffSyncPressed()
+}
+
+extension ManagementViewModel {
+    var isOnlyCurrentDevice: Bool {
+        devices.count == 1 && devices.first?.isCurrent == true
+    }
 }
 
 public enum SyncErrorType {

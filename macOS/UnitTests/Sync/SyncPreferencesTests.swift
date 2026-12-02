@@ -43,7 +43,8 @@ private final class MockUserAuthenticator: UserAuthenticating {
 
 class MockSyncFeatureFlagger: FeatureFlagger {
 
-    var updatesPublisher: AnyPublisher<Void, Never> { PassthroughSubject().eraseToAnyPublisher() }
+    let updates = PassthroughSubject<Void, Never>()
+    var updatesPublisher: AnyPublisher<Void, Never> { updates.eraseToAnyPublisher() }
 
     var internalUserDecider: InternalUserDecider = DefaultInternalUserDecider(store: MockInternalUserStoring())
     var localOverrides: FeatureFlagLocalOverriding?
@@ -180,6 +181,69 @@ final class SyncPreferencesTests: XCTestCase {
         ddgSyncing.account = SyncAccount(deviceId: "some device", deviceName: "", deviceType: "", userId: "", primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
 
         XCTAssertTrue(syncPreferences.isSyncEnabled)
+    }
+
+    func testDeviceActivityReaderPropagatesStorageFailure() {
+        let storageError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
+        ddgSyncing.makeAuditLogReaderError = storageError
+        XCTAssertThrowsError(try syncPreferences.makeDeviceActivityPageFetcher()) {
+            XCTAssertEqual($0 as NSError, storageError)
+        }
+    }
+
+    func testDeviceActivityReaderCancelsWhenAccountIsGone() {
+        ddgSyncing.makeAuditLogReaderError = SyncError.accountNotFound
+        XCTAssertThrowsError(try syncPreferences.makeDeviceActivityPageFetcher()) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+    }
+
+    func testDeviceActivityAccountTracksFlagAndReadableAccountChanges() async {
+        let account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
+                                  primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        ddgSyncing.account = account
+        XCTAssertNil(syncPreferences.deviceActivityAccountID)
+
+        func updateAndExpect(_ id: String?, _ update: () -> Void) async {
+            let change = expectation(description: "Device Activity account updated")
+            let subscription = syncPreferences.$deviceActivityAccountID.dropFirst().first { $0 == id }.sink { _ in change.fulfill() }
+            update()
+            await fulfillment(of: [change], timeout: 2)
+            subscription.cancel()
+        }
+
+        await updateAndExpect(account.userId) {
+            featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+            featureFlagger.updates.send(())
+        }
+        ddgSyncing.auditLogAccountIdentifierError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
+        ddgSyncing.account = nil
+        syncPreferences.settingsScreenDidAppear()
+        XCTAssertEqual(syncPreferences.deviceActivityAccountID, account.userId)
+        XCTAssertFalse(syncPreferences.isSyncEnabled)
+        ddgSyncing.auditLogAccountIdentifierError = nil
+
+        await updateAndExpect(nil) { ddgSyncing.authState = .inactive }
+        await updateAndExpect(account.userId) {
+            ddgSyncing.account = account
+            ddgSyncing.authState = .active
+        }
+        await updateAndExpect(nil) {
+            featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
+            featureFlagger.updates.send(())
+        }
+    }
+
+    func testDeviceActivityEntryPreservesEventActionAndDeviceKind() {
+        let device = RegisteredDevice(id: "ipad", name: "iPad", type: "tablet")
+        let date = Date()
+        for (kind, action): (SyncAuditLogEvent.Kind, DeviceActivityEntry.Action) in [(.synced, .synced), (.removed, .removed)] {
+            let entry = DeviceActivityEntry(SyncAuditLogEvent(id: "event", kind: kind, occurredAt: date, device: device))
+            XCTAssertEqual(entry.action, action)
+            XCTAssertEqual(entry.device.kind, .tablet)
+            XCTAssertEqual(entry.date, date)
+            XCTAssertEqual(entry.id, "event")
+        }
     }
 
     // MARK: - SYNC ERRORS
@@ -509,6 +573,7 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "1", name: "Mac", type: "desktop")).kind, .desktop)
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "2", name: "iPhone", type: "mobile")).kind, .mobile)
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "3", name: "Unknown", type: "unknown")).kind, .unknown)
+        XCTAssertEqual(SyncDevice(RegisteredDevice(id: "4", name: "iPad", type: "tablet")).kind, .tablet)
     }
 
     func testWhenMappingUndecryptableThirdPartyDeviceThenThirdPartyKindWins() {

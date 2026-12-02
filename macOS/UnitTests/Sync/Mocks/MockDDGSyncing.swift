@@ -178,13 +178,23 @@ class MockDDGSyncing: DDGSyncing {
         return registeredDevices
     }
 
-    func auditLogAccountIdentifier() throws -> String? { account?.userId }
+    var auditLogAccountIdentifierError: Error?
+
+    func auditLogAccountIdentifier() throws -> String? {
+        if let auditLogAccountIdentifierError { throw auditLogAccountIdentifierError }
+        return account?.userId
+    }
 
     func pollAuditLog() async throws -> Bool { false }
     func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool { false }
 
+    var makeAuditLogReaderError: Error?
+
     @MainActor
-    func makeAuditLogReader() throws -> any SyncAuditLogReading { MockAuditLogReader() }
+    func makeAuditLogReader() throws -> any SyncAuditLogReading {
+        if let makeAuditLogReaderError { throw makeAuditLogReaderError }
+        return MockAuditLogReader()
+    }
 
     private var auditLogReviewStates = [String: SyncAuditLogReviewState]()
 

@@ -235,6 +235,7 @@ public extension DesignSystemImages {
             public static var deviceLaptopLock: DesignSystemImage { .init(resource: .deviceLaptopLock16) }
             public static var deviceMobile: DesignSystemImage { .init(resource: .deviceMobile16) }
             public static var deviceMobileLock: DesignSystemImage { .init(resource: .deviceMobileLock16) }
+            public static var deviceTablet: DesignSystemImage { .init(resource: .deviceTablet16) }
             public static var dictionary: DesignSystemImage { .init(resource: .dictionary16) }
             public static var downloads: DesignSystemImage { .init(resource: .downloads16) }
             public static var duckAi: DesignSystemImage { .init(resource: .duckAi16) }

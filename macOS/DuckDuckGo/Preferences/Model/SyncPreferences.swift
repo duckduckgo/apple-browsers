@@ -43,12 +43,24 @@ extension SyncDevice {
         let kind: Kind
         if device.credentialId == SyncCredentialID.thirdParty {
             kind = .thirdParty
+        } else if device.type == "tablet" {
+            kind = .tablet
         } else if device.type == Self.unknownDeviceType {
             kind = .unknown
         } else {
             kind = device.type == "desktop" ? .desktop : .mobile
         }
         self.init(kind: kind, name: device.name, id: device.id)
+    }
+}
+
+extension DeviceActivityEntry {
+    init(_ event: SyncAuditLogEvent) {
+        let action: Action = switch event.kind {
+        case .synced: .synced
+        case .removed: .removed
+        }
+        self.init(id: event.id, device: SyncDevice(event.device), date: event.occurredAt, action: action)
     }
 }
 
@@ -204,6 +216,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     @Published var isAppVersionNotSupported: Bool = true
     @Published var isAIChatSyncEnabled: Bool = false
     @Published var isImprovedPairingFlowEnabled: Bool = false
+    @Published private(set) var deviceActivityAccountID: String?
 
     private let syncPausedStateManager: any SyncPausedStateManaging
     let syncSettingsHandler: SyncSettingsViewHandling
@@ -270,6 +283,19 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         updateSyncPausedState()
     }
 
+    private func refreshDeviceActivityAccount() {
+        guard featureFlagger.isFeatureOn(.syncLoginAuditLog) else {
+            deviceActivityAccountID = nil
+            return
+        }
+        do {
+            deviceActivityAccountID = try syncService.auditLogAccountIdentifier()
+        } catch {
+            // Keep the presented visit on a transient read failure. The reader reports errors inline.
+            Logger.sync.error("Failed to read the Device Activity account: \(String(reflecting: error), privacy: .private)")
+        }
+    }
+
     private func updateSyncPausedState() {
         self.isSyncPaused = syncPausedStateManager.isSyncPaused
         self.isSyncBookmarksPaused = syncPausedStateManager.isSyncBookmarksPaused
@@ -302,6 +328,12 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     }
 
     private func setUpObservables() {
+        syncService.authStatePublisher
+            .combineLatest(featureFlagger.updatesPublisher.prepend(()))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshDeviceActivityAccount() }
+            .store(in: &cancellables)
+
         syncService.featureFlagsPublisher
             .dropFirst()
             .removeDuplicates()
@@ -415,6 +447,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
 
     @MainActor
     func settingsScreenDidAppear() {
+        refreshDeviceActivityAccount()
         fireSettingsScreenShown(source: source?.consumeSource())
     }
 
@@ -426,6 +459,19 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
 
     private func fireSettingsScreenShown(source: SyncDeviceButtonTouchpoint?) {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.settingsScreenShown(isSyncEnabled: isSyncEnabled, source: source))
+    }
+
+    func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch {
+        let reader: any SyncAuditLogReading
+        do {
+            reader = try syncService.makeAuditLogReader()
+        } catch SyncError.accountNotFound {
+            throw CancellationError()
+        }
+        return {
+            let page = try await reader.nextPage()
+            return DeviceActivityPage(entries: page.events.map(DeviceActivityEntry.init), hasMore: page.hasMore)
+        }
     }
 
     // MARK: - Delegation to syncSettingsHandler

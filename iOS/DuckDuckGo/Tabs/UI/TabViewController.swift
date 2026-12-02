@@ -3668,10 +3668,26 @@ extension TabViewController: WKNavigationDelegate {
         webView.accessibilityElementsHidden = true
         host.insertSubview(webView, at: 0)
 
-        preparePreview { [weak self] image in
-            self?.returnWebViewLentForPreview()
-            completion(image)
+        // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
+        Self.waitForNextFrame(in: webView) { [weak self] in
+            guard let self else { completion(nil); return }
+            preparePreview { [weak self] image in
+                self?.returnWebViewLentForPreview()
+                completion(image)
+            }
         }
+    }
+
+    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping () -> Void) {
+        var isDone = false
+        let finish = {
+            guard !isDone else { return }
+            isDone = true
+            next()
+        }
+        webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: finish)
     }
 
     /// Also runs when the tab appears or is dismissed before its preview is taken.

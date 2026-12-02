@@ -31,7 +31,7 @@ final class SubscriptionPromoViewModelTests: XCTestCase {
     override func setUp() {
         super.setUp()
         subscriptionManager = SubscriptionManagerMock()
-        subscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noTokenAvailable)
+        subscriptionManager.resultSubscription = .failure(SubscriptionTokenError.noTokenAvailable)
         persistor = MockSubscriptionPromoPersisting()
     }
 

@@ -51,7 +51,7 @@ struct VPNSignedOutRemover {
             // recovery and can sign the user out. That is too much to run each time the app becomes active.
             _ = try await subscriptionManager.getTokenContainer(policy: .local)
             Logger.networkProtection.log("Signed-out VPN check: a token is stored or was restored, keeping the VPN")
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch SubscriptionTokenError.noTokenAvailable {
             // No token is stored and the backup restore didn't produce one: the user is signed out
             guard await isVPNInstalled() else {
                 Logger.networkProtection.log("Signed-out VPN check: no token available and no VPN installed, nothing to remove")

@@ -1021,7 +1021,7 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
             return tokenContainer
         } catch {
             switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 Logger.networkProtection.fault("🔴 TunnelController found no token container")
                 throw StartError.noAuthToken
             default:

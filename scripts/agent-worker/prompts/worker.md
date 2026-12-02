@@ -10,15 +10,6 @@ Add or update unit tests that cover your change, and add a focused regression te
 
 For an iOS change with a visible effect, prove it in the app with verify-ios and keep the proof in your decision log.
 
-Your final message is the summary teammates read alongside the PR, on one page with the build and test results. Tell the story briefly, as short paragraphs in this order:
-- **Problem.** What the crash data in the plan shows, in 2 or 3 sentences: the crash type and where it happens, how often (events, users, app versions), and what the user was doing when it happened.
-- **Cause.** Why it crashes, and how sure the plan is.
-- **Fix.** What you changed. Name any plan step you skipped and why.
-- **Why it's safe.**
-- **Risk and follow-up.** Say plainly whether the change fixes the root cause or only makes the crash less likely.
-
-Don't open with which plan steps you did. Don't describe your build and test runs, since the worker adds their results to the same page.
-
 {{PR}}
 
 {{PLAN}}

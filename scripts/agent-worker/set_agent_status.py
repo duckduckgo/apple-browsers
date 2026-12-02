@@ -33,11 +33,6 @@ def a(url, text):
     return f'<a href="{esc(url)}">{esc(text)}</a>'
 
 
-def evidence(e):
-    ev = e.get("EVIDENCE_URL", "").rstrip("/")
-    return ev, (a(ev + "/summary.md", "summary") if ev else "the summary linked in the run summary")
-
-
 def how(e):
     """Where to see how the agent worked: dstack's decision log and the full session, behind SSO"""
     ev, log = e.get("EVIDENCE_URL", "").rstrip("/"), e.get("DECISION_LOG_URL", "")
@@ -58,14 +53,12 @@ REVIEW = "<body>🙋 "
 
 
 def failure(e):
-    """A headline for what went wrong and the page that shows it, or None when the agent and verify passed"""
+    """A headline for what went wrong, or None when the agent and verify passed"""
     if e["AGENT"] != "success":
-        _, summary = evidence(e)
-        return "The agent failed or made no change", f"the agent's {summary}"
+        return "The agent failed or made no change"
     if e.get("BUILD_OK") != "true":
-        _, summary = evidence(e)
         what = e.get("FAILURE") or "the build and test check didn't finish"
-        return f"The agent's fix didn't pass: {what}", f"the agent's {summary}"
+        return f"The agent's fix didn't pass: {what}"
     return None
 
 
@@ -113,12 +106,10 @@ def outcome(e):
     run = a(e["RUN_URL"], "worker run")
     opened = prs(e)
     if opened:
-        _, summary = evidence(e)
         steps = warnings(e)
         if len(opened) > 1:
             steps += ("<li>It's a stack of " + str(len(opened)) + " PRs. Review them from the bottom: "
                       + ", ".join(a(u, u) for u in opened) + ".</li>")
-        steps += f"<li>Review the PR. The agent's {summary} has the problem, the fix and its build and test results.</li>"
         if e.get("BUILD_OK") != "true":
             steps += (f"<li>The agent's last build or test run before the PR didn't pass ({esc(e.get('FAILURE') or 'no result')}), "
                       "so check the PR checks closely.</li>")
@@ -130,28 +121,24 @@ def outcome(e):
             steps += f"<li>To see how the agent worked, open {how(e)}.</li>"
         steps += tuning(e)
         return "pr_open", (f"{REVIEW}<strong>The agent opened a PR ready for review:</strong> {a(opened[0], opened[0])}\n"
-                           f"<ol>{steps}</ol></body>")
+                           f"<ul>{steps}</ul></body>")
     if e.get("CANCELLED") == "true":
         return "needs_attention", (f"{ATTENTION}<strong>The worker run was cancelled.</strong>\n"
                                    f"<ol>{warnings(e)}<li>Open the {run} to see who cancelled it or why it timed out.</li>" + AGAIN + tuning(e) + "</ol></body>")
     # Ahead of failure(), since the agent's last build or test result is just where it was when it was stopped
     if e.get("BG_STOPPED") == "true":
-        _, summary = evidence(e)
         more = f" You can also open {how(e)}." if how(e) else ""
         return "needs_attention", (f"{ATTENTION}<strong>{BG_STOPPED}, before it opened a PR.</strong>\n"
-                                   f"<ol>{warnings(e)}<li>Open the agent's {summary} and the {run} to see what it was "
-                                   f"waiting for.{more}</li>" + AGAIN + tuning(e) + "</ol></body>")
-    failed = failure(e)
-    if failed:
-        what, page = failed
+                                   f"<ol>{warnings(e)}<li>Open the {run} to see what it was waiting for.{more}</li>" + AGAIN + tuning(e) + "</ol></body>")
+    what = failure(e)
+    if what:
         more = f" You can also open {how(e)}." if how(e) else ""
         return "needs_attention", (f"{ATTENTION}<strong>{esc(what)}.</strong>\n"
-                                   f"<ol>{warnings(e)}<li>Open {page} and the {run} to see why.{more}</li>"
+                                   f"<ol>{warnings(e)}<li>Open the {run} to see why.{more}</li>"
                                    "<li>Fix the cause, or add what the agent needs as a comment.</li>" + AGAIN + tuning(e) + "</ol></body>")
-    _, summary = evidence(e)
     more = f" You can also open {how(e)}." if how(e) else ""
     return "needs_attention", (f"{ATTENTION}<strong>The agent didn't open a PR.</strong>\n"
-                               f"<ol>{warnings(e)}<li>Open the agent's {summary} and the {run} to see why.{more}</li>"
+                               f"<ol>{warnings(e)}<li>Open the {run} to see why.{more}</li>"
                                + AGAIN + tuning(e) + "</ol></body>")
 
 

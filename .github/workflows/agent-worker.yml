@@ -237,7 +237,7 @@ jobs:
           "$GITHUB_WORKSPACE/worker/scripts/agent-worker/export_patch.sh" "$RUNNER_TEMP/evidence"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      # How the agent's last xc build and xc test ended, recorded by xc.sh, for the summary and the Asana comment. Tests
+      # How the agent's last xc build and xc test ended, recorded by xc.sh, for the Asana comment. Tests
       # are optional, since not every change has one to run
       - name: Result
         id: result
@@ -248,10 +248,6 @@ jobs:
           if ! grep -qx "build=passed" "$s" 2> /dev/null; then failure="its last build failed or it never built"
           elif grep -qx "tests=failed" "$s"; then failure="its last test run failed"
           fi
-          build=$(sed -n 's/^build=//p' "$s" 2> /dev/null); tests=$(sed -n 's/^tests=//p' "$s" 2> /dev/null)
-          ran=$(sed -n 's/^tests_run=//p' "$s" 2> /dev/null)
-          printf '\n## Build and tests\n\nFrom the last xc build and xc test the agent ran. Build: %s. Tests: %s%s.\n' \
-            "${build:-not run}" "${tests:-not run}" "${ran:+ (\`${ran// /\`, \`}\`)}" >> "$RUNNER_TEMP/evidence/summary.md"
           { echo "ok=$([[ -z $failure ]] && echo true || echo false)"; echo "failure=$failure"; } | tee -a "$GITHUB_OUTPUT"
 
       # Denied tool calls and failed GitHub, git and dstack script calls, each with how to fix it, for the Asana comment
@@ -295,13 +291,10 @@ jobs:
         if: always() && steps.anthropic.outcome == 'success'
         run: |
           set -euo pipefail
-          # The run details go last in summary.md
-          ev="$RUNNER_TEMP/evidence"
-          if [[ -f "$ev/run-details.md" ]]; then cat "$ev/run-details.md" >> "$ev/summary.md" && rm "$ev/run-details.md"; fi
-          url=$(worker/scripts/agent-worker/blobs.sh put "$ev" "$EVIDENCE_PREFIX")
+          url=$(worker/scripts/agent-worker/blobs.sh put "$RUNNER_TEMP/evidence" "$EVIDENCE_PREFIX")
           echo "Evidence (SSO): $url/"
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "- Agent (SSO): [summary.md]($url/summary.md), [changes.patch]($url/changes.patch), [result.json]($url/result.json), [transcript.md]($url/transcript.md)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Agent (SSO): [changes.patch]($url/changes.patch), [result.json]($url/result.json), [transcript.md]($url/transcript.md)" >> "$GITHUB_STEP_SUMMARY"
           # Whatever the agent didn't upload of dstack's evidence (decision log, proofs, screenshots), with dstack's
           # own upload, and the final decision log's link for the task
           log=$(worker/scripts/agent-worker/dstack_evidence.sh "$HOME/.dstack/evidence") || true

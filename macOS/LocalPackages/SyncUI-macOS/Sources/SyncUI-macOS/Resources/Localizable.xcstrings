@@ -9419,6 +9419,18 @@
         }
       }
     },
+    "sync.device.activity.not.yet.reviewed" : {
+      "comment" : "Accessibility value for an unreviewed device activity row",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not yet reviewed"
+          }
+        }
+      }
+    },
     "sync.device.activity.button" : {
       "comment" : "Button to open the Device Activity sheet",
       "extractionState" : "extracted_with_value",

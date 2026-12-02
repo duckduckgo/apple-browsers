@@ -18,6 +18,7 @@
 
 #if DEBUG
 import Combine
+import Foundation
 
 @MainActor
 final class PreviewManagementViewModel: ManagementViewModel {
@@ -98,6 +99,8 @@ final class PreviewManagementViewModel: ManagementViewModel {
     func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch {
         { DeviceActivityPage(entries: [], hasMore: false) }
     }
+    func deviceActivityReviewState(for accountID: String) throws -> DeviceActivityReviewState { .uninitialized }
+    func saveDeviceActivityReview(through date: Date?, for accountID: String) throws {}
     func saveRecoveryPDF() {}
     func refreshDevices() {}
     func manageBookmarks() {}

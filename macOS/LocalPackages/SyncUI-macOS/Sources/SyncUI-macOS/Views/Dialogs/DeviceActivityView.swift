@@ -104,6 +104,9 @@ struct DeviceActivityView: View {
         .task(id: loadPageAfter) {
             await model.loadNextPage()
         }
+        .task(id: model.entries.first?.id) {
+            await model.markAsReviewedAfterDelay()
+        }
     }
 
     private var panelHeight: CGFloat {
@@ -113,7 +116,8 @@ struct DeviceActivityView: View {
     }
 
     private func activityRow(_ entry: DeviceActivityEntry) -> some View {
-        HStack(spacing: 12) {
+        let isNew = model.isNewActivity(entry)
+        return HStack(spacing: 12) {
             activityIcon(entry)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -132,7 +136,12 @@ struct DeviceActivityView: View {
         .padding(.leading, 4)
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, minHeight: Layout.rowHeight, alignment: .leading)
+        .background {
+            (isNew ? Color(designSystemColor: .accentAltPrimary) : Color.clear)
+                .animation(.easeInOut(duration: 1), value: isNew)
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isNew ? Text(UserText.deviceActivityNotYetReviewed) : Text(verbatim: ""))
     }
 
     @ViewBuilder

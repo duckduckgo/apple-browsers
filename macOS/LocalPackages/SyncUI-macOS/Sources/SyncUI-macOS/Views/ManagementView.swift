@@ -68,7 +68,12 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
 
         if model.isSyncEnabled {
             SyncEnabledView<ViewModel> {
-                activityVisit = DeviceActivityViewModel(makePageFetcher: model.makeDeviceActivityPageFetcher)
+                guard let accountID = model.deviceActivityAccountID else { return }
+                activityVisit = DeviceActivityViewModel(
+                    makePageFetcher: model.makeDeviceActivityPageFetcher,
+                    reviewState: try? model.deviceActivityReviewState(for: accountID),
+                    saveReview: { try model.saveDeviceActivityReview(through: $0, for: accountID) }
+                )
             }
             .environmentObject(model)
         } else {

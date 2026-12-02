@@ -70,6 +70,8 @@ public protocol ManagementViewModel: ObservableObject {
     func presentDeviceDetails(_ device: SyncDevice) async
     func presentRemoveDevice(_ device: SyncDevice)
     func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch
+    func deviceActivityReviewState(for accountID: String) throws -> DeviceActivityReviewState
+    func saveDeviceActivityReview(through date: Date?, for accountID: String) throws
 
     func saveRecoveryPDF()
     func refreshDevices()

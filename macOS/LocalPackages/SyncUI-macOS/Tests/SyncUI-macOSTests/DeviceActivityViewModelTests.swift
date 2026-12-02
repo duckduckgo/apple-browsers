@@ -62,11 +62,11 @@ final class DeviceActivityViewModelTests: XCTestCase {
     }
 
     func testStorageFailureAndAccountChangeHaveDifferentOutcomes() async {
-        let unavailable = DeviceActivityViewModel(makePageFetcher: { throw URLError(.cannotOpenFile) })
+        let unavailable = DeviceActivityViewModel(makePageFetcher: { throw URLError(.cannotOpenFile) }, reviewState: nil, saveReview: { _ in })
         await unavailable.loadNextPage()
         XCTAssertEqual(unavailable.phase, .failed)
 
-        let disconnected = DeviceActivityViewModel(makePageFetcher: { throw CancellationError() })
+        let disconnected = DeviceActivityViewModel(makePageFetcher: { throw CancellationError() }, reviewState: nil, saveReview: { _ in })
         await disconnected.loadNextPage()
         XCTAssertEqual(disconnected.phase, .accountChanged)
     }
@@ -88,5 +88,87 @@ final class DeviceActivityViewModelTests: XCTestCase {
         await task.value
         XCTAssertTrue(model.entries.isEmpty)
         XCTAssertEqual(model.phase, .initial)
+    }
+
+    func testExistingHistorySeedsWithoutHighlighting() async {
+        let entry = self.entry
+        var saves: [Date?] = []
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .uninitialized,
+            saveReview: { saves.append($0) }
+        )
+        await model.loadNextPage()
+        XCTAssertFalse(model.isNewActivity(entry))
+        XCTAssertEqual(saves, [entry.date])
+    }
+
+    func testNewActivityHighlightsUntilReviewDelay() async {
+        let entry = self.entry
+        var saves: [Date?] = []
+        var delay: UInt64?
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: entry.date.addingTimeInterval(-1)),
+            saveReview: { saves.append($0) },
+            sleep: { delay = $0 }
+        )
+        await model.loadNextPage()
+        XCTAssertTrue(model.isNewActivity(entry))
+        XCTAssertTrue(saves.isEmpty)
+        await model.markAsReviewedAfterDelay()
+        XCTAssertEqual(delay, 3_000_000_000)
+        XCTAssertEqual(saves, [entry.date])
+        XCTAssertFalse(model.isNewActivity(entry))
+    }
+
+    func testUnreadableReviewStateDisplaysHistoryWithoutSaving() async {
+        let entry = self.entry
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: nil,
+            saveReview: { _ in XCTFail("Unreadable review state was overwritten") }
+        )
+        await model.loadNextPage()
+        XCTAssertEqual(model.entries.map(\.id), [entry.id])
+        XCTAssertFalse(model.isNewActivity(entry))
+        await model.markAsReviewedAfterDelay()
+    }
+
+    func testClosingEarlyDoesNotMarkActivityReviewed() async {
+        let entry = self.entry
+        let started = expectation(description: "Review timer started")
+        var resume: CheckedContinuation<Void, Never>?
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: nil),
+            saveReview: { _ in XCTFail("Cancelled visit saved review state") },
+            sleep: { _ in
+                await withCheckedContinuation { continuation in
+                    resume = continuation
+                    started.fulfill()
+                }
+            }
+        )
+        await model.loadNextPage()
+        let task = Task { await model.markAsReviewedAfterDelay() }
+        await fulfillment(of: [started], timeout: 2)
+        task.cancel()
+        resume?.resume()
+        await task.value
+        XCTAssertTrue(model.isNewActivity(entry))
+    }
+
+    func testRejectedAccountWriteDoesNotMarkActivityReviewed() async {
+        let entry = self.entry
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: nil),
+            saveReview: { _ in throw CancellationError() },
+            sleep: { _ in }
+        )
+        await model.loadNextPage()
+        await model.markAsReviewedAfterDelay()
+        XCTAssertTrue(model.isNewActivity(entry))
     }
 }

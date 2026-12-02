@@ -476,6 +476,19 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         }
     }
 
+    func deviceActivityReviewState(for accountID: String) throws -> DeviceActivityReviewState {
+        guard let state = try syncService.auditLogReviewState(for: accountID), state.isInitialized else {
+            return .uninitialized
+        }
+        return .reviewed(through: state.reviewedThrough)
+    }
+
+    func saveDeviceActivityReview(through date: Date?, for accountID: String) throws {
+        guard featureFlagger.isFeatureOn(.syncLoginAuditLog),
+              try syncService.auditLogAccountIdentifier() == accountID else { throw CancellationError() }
+        try syncService.setAuditLogReviewState(.init(reviewedThrough: date, isInitialized: true), for: accountID)
+    }
+
     // MARK: - Delegation to syncSettingsHandler
 
     @MainActor

@@ -103,12 +103,11 @@ final class TranslationSettingsViewModel: ObservableObject {
             self?.reload()
         }, { [weak self] in
             guard !undo.isUndone else { return }
+            self?.pendingDeletes.remove(pairID)
             do {
                 try store.delete(pairID)
-                self?.pendingDeletes.remove(pairID)
             } catch {
                 Logger.webPageTranslation.error("Deleting \(pairID, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-                self?.pendingDeletes.remove(pairID)
                 self?.reload()
             }
         })

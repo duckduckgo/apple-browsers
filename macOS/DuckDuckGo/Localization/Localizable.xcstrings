@@ -126228,7 +126228,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Changes may take some time to take effect. Restart the VPN to apply them now."
+            "value" : "Changes will take effect in a few minutes. Restart the VPN to apply now."
           }
         }
       }

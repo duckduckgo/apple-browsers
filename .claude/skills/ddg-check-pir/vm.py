@@ -155,7 +155,8 @@ class VMRuntime(Runtime):
         return result
 
     def _harness(self, *args, timeout=300):
-        environment = {**runtime._child_environment(), "VERIFY_RUN_DIR": str(self.harness_dir)}
+        settings = {key: value for key, value in os.environ.items() if key.startswith("VERIFY_")}
+        environment = {**runtime._child_environment(), **settings, "VERIFY_RUN_DIR": str(self.harness_dir)}
         result = subprocess.run(["bash", str(self.root / HARNESS), *args], cwd=self.root, env=environment,
                                 capture_output=True, text=True, timeout=timeout)
         (self.harness_dir / f"{args[0]}.log").write_text(result.stdout + result.stderr)
@@ -250,6 +251,12 @@ class VMRuntime(Runtime):
         if mode not in ("seed", "reseed"):
             raise RuntimeError("Managed scheduler launches require seed or reseed")
         metadata, product = self._verified_build()
+        try:
+            self._reserve_port()
+        except RuntimeError as error:
+            raise RuntimeError(f"Local port {self.port} is in use, so the tunnel to the VM's agent can't open. A local seed "
+                               f"leaves its agent registered; stop it with `launchctl bootout gui/{os.getuid()}/"
+                               f"{BUNDLES['macos']}` and rerun.") from error
         self._reserve_vm()
         self._copy(product)
         # SMAppService reports the embedded login item as not found until LaunchServices knows the copied bundle.
@@ -356,7 +363,9 @@ class VMRuntime(Runtime):
             raise RuntimeError(f"Copying snapshots from {self.host} failed")
         archive.write_bytes(result.stdout)
         with tarfile.open(archive) as bundle:
-            bundle.extractall(staging, filter="data")
+            members = [member for member in bundle.getmembers()
+                       if member.isfile() and member.name in wanted and "/" not in member.name]
+            bundle.extractall(staging, members=members)
         for name in wanted:
             source = staging / name
             if source.is_file() and not source.is_symlink() and not (directory / name).exists():
@@ -375,9 +384,9 @@ class VMRuntime(Runtime):
         shown = self._ssh('/usr/bin/log show --start "$(date -r "$1" "+%Y-%m-%d %H:%M:%S")" --style compact '
                           '--predicate "processID == $2 || processID == $3"', self._launched_at, self.identity["pid"],
                           self._listener[0] if self._listener else self.identity["pid"], timeout=300).stdout
+        leaked = self._token is not None and self._token in shown
         if len(shown) > UNIFIED_LOG_LIMIT:
             shown = f"# truncated: kept the last {UNIFIED_LOG_LIMIT} characters of {len(shown)}\n" + shown[-UNIFIED_LOG_LIMIT:]
-        leaked = self._token is not None and self._token in shown
         path = self.evidence / "vm-agent-unified.log"
         path.write_text(self._safe(shown))
         path.chmod(0o600)
@@ -390,38 +399,53 @@ class VMRuntime(Runtime):
         if self._closed:
             return {"stopped": True, "alreadyStopped": True}
         problems, result = [], {"vm": self.host}
+
+        def attempt(step, action):
+            try:
+                action()
+            except Exception as error:
+                problems.append(f"{step}: {type(error).__name__}: {error}")
+
+        def stop_owned():
+            identity = self.identity
+            if self._ssh(STOP_SH, identity["pid"], identity["started"], identity["executable"], timeout=30).returncode:
+                raise RuntimeError("the owned PIR process in the VM did not stop")
+            self.app = None
+            self._launch_attempted = False
+
+        def stop_unidentified():
+            self._ssh('pkill -f "/verify/$1/" || true', self.topic)
+            self._launch_attempted = False
+
+        def close_tunnel():
+            self._tunnel.terminate()
+            self._tunnel.wait(timeout=5)
+            self._tunnel = None
+
+        def release():
+            if self._harness("cleanup", self.topic).returncode:
+                raise RuntimeError(f"the harness did not release {self.host}")
+
         try:
             if self.host is not None:
-                for step, action in (("snapshots", lambda: self.collect_snapshots(force=True)), ("logs", self._pull_logs)):
-                    try:
-                        action()
-                    except Exception as error:
-                        problems.append(f"{step}: {type(error).__name__}: {error}")
+                attempt("snapshots", lambda: self.collect_snapshots(force=True))
+                attempt("logs", self._pull_logs)
                 if self.identity is not None:
-                    identity = self.identity
-                    stopped = self._ssh(STOP_SH, identity["pid"], identity["started"], identity["executable"], timeout=30)
-                    if stopped.returncode:
-                        problems.append("the owned PIR agent in the VM did not stop")
-                    else:
-                        self.app = None
-                        self._launch_attempted = False
+                    attempt("stop", stop_owned)
                 elif self._launch_attempted:
-                    self._ssh('pkill -f "/verify/$1/" || true', self.topic)
-                    self._launch_attempted = False
+                    attempt("stop", stop_unidentified)
                 if self._receipt_remote is not None:
                     # The seed's browser registers its login item with launchd, which restarts a killed agent.
-                    self._ssh(BOOTOUT_SH + '; pkill -f "/verify/$2/" || true', BUNDLES["macos"], self.topic)
+                    attempt("bootout", lambda: self._ssh(BOOTOUT_SH + '; pkill -f "/verify/$2/" || true',
+                                                         BUNDLES["macos"], self.topic))
                 if not problems or self.app is None:
-                    self._ssh('rm -rf "$HOME/verify/$1"', self.topic)
-            if self._tunnel is not None:
-                self._tunnel.terminate()
-                self._tunnel.wait(timeout=5)
-                self._tunnel = None
-            if self.harness_dir.is_dir() and (self.harness_dir / "vm").is_file():
-                released = self._harness("cleanup", self.topic)
-                if released.returncode:
-                    problems.append(f"the harness did not release {self.host}")
+                    attempt("delete", lambda: self._ssh('rm -rf "$HOME/verify/$1"', self.topic))
         finally:
+            # A VM that stops answering mid-cleanup must still lose its tunnel and its reservation.
+            if self._tunnel is not None:
+                attempt("tunnel", close_tunnel)
+            if self.harness_dir.is_dir() and (self.harness_dir / "vm").is_file():
+                attempt("release", release)
             self._release()
         if problems:
             raise RuntimeError("; ".join(problems))

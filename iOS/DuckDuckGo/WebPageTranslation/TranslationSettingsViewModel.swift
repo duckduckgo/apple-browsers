@@ -56,9 +56,9 @@ final class TranslationSettingsViewModel: ObservableObject {
         self.appSettings = appSettings
         self.locale = locale
         self.askToTranslatePages = appSettings.askToTranslatePages
-        reload()
     }
 
+    /// Reads the installed packs from disk; the page calls it each time it appears.
     func reload() {
         let installed = store.installedPacks().map { pack in
             TranslationPack(id: pack.id,
@@ -70,11 +70,17 @@ final class TranslationSettingsViewModel: ObservableObject {
         }
     }
 
+    /// Pair ids whose language codes contain "-", so splitting on "-" can't find the two languages.
+    private static let languagesOverrides: [String: [String]] = [
+        "zh-Hant-en": ["zh-Hant", "en"],
+        "en-zh-Hant": ["en", "zh-Hant"]
+    ]
+
     /// "Spanish → English" for "es-en"; the id itself when it isn't a source-target pair.
     private func name(forPairID pairID: String) -> String {
-        let languages = pairID.split(separator: "-").map(String.init)
+        let languages = Self.languagesOverrides[pairID] ?? pairID.split(separator: "-").map(String.init)
         guard languages.count == 2 else { return pairID }
-        let names = languages.map { locale.localizedString(forLanguageCode: $0) ?? $0 }
+        let names = languages.map { locale.localizedString(forIdentifier: $0) ?? $0 }
         return "\(names[0]) → \(names[1])"
     }
 

@@ -100,7 +100,7 @@ struct SettingsState {
     var speechRecognitionAvailable: Bool // Returns if the device has speech recognition available
     var loginsEnabled: Bool
     var sitePermissionsEnabled: Bool
-    var translationsEnabled: Bool = false
+    var translationsEnabled: Bool
     
     // Network Protection properties
     var networkProtectionConnected: Bool
@@ -161,6 +161,7 @@ struct SettingsState {
             speechRecognitionAvailable: false,
             loginsEnabled: false,
             sitePermissionsEnabled: false,
+            translationsEnabled: false,
             networkProtectionConnected: false,
             subscription: Subscription(hasAppStoreProductsAvailable: false,
                                        isSignedIn: false,

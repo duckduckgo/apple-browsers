@@ -22,9 +22,13 @@ import Testing
 @testable import DuckDuckGo
 
 @MainActor
-struct TranslationSettingsViewModelTests {
+final class TranslationSettingsViewModelTests {
 
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    deinit {
+        try? FileManager.default.removeItem(at: root)
+    }
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
@@ -63,6 +67,14 @@ struct TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func pairIDWithAScriptTagUsesItsOverride() throws {
+        let store = FakePacksStore(packs: [try pack("zh-Hant-en", fileSizes: [1])])
+
+        #expect(makeViewModel(store).packs.map(\.name) == ["Chinese, Traditional → English"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func oddPairIDFallsBackToTheID() throws {
         let store = FakePacksStore(packs: [try pack("xx", fileSizes: [1])])
 
@@ -94,14 +106,21 @@ struct TranslationSettingsViewModelTests {
     }
 
     private func makeViewModel(_ store: FakePacksStore, appSettings: AppSettings = AppSettingsMock()) -> TranslationSettingsViewModel {
-        TranslationSettingsViewModel(store: store, appSettings: appSettings, locale: Locale(identifier: "en"))
+        let viewModel = TranslationSettingsViewModel(store: store, appSettings: appSettings, locale: Locale(identifier: "en"))
+        viewModel.reload()
+        return viewModel
     }
 
     private func pack(_ id: String, fileSizes: [Int]) throws -> (id: String, folder: URL) {
         let folder = root.appendingPathComponent(id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Sparse files report their full size without taking the disk space.
         for (index, size) in fileSizes.enumerated() {
-            try Data(count: size).write(to: folder.appendingPathComponent("file\(index)"))
+            let file = folder.appendingPathComponent("file\(index)")
+            FileManager.default.createFile(atPath: file.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(size))
+            try handle.close()
         }
         return (id, folder)
     }

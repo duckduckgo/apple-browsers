@@ -1312,8 +1312,7 @@ extension SettingsViewModel {
             speechRecognitionAvailable: voiceSearchHelper.isSpeechRecognizerAvailable,
             loginsEnabled: featureFlagger.isFeatureOn(.autofillAccessCredentialManagement),
             sitePermissionsEnabled: isSitePermissionsEnabled,
-            translationsEnabled: legacyViewProvider.translationModels != nil
-                && WebPageTranslationCapability.create(featureFlagger: featureFlagger).isWebPageTranslationEnabled,
+            translationsEnabled: WebPageTranslationCapability.create(featureFlagger: featureFlagger).isWebPageTranslationEnabled,
             networkProtectionConnected: false,
             subscription: SettingsState.defaults.subscription,
             sync: getSyncState(),

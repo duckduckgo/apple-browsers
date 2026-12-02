@@ -473,6 +473,8 @@ struct PageTranslationSessionTests {
     @Test("a failed download reports why", .timeLimit(.minutes(1)), arguments: [
         (URLError(.notConnectedToInternet) as Error, PageTranslationFailure.offline),
         (URLError(.dataNotAllowed), .offline),
+        (CocoaError(.fileReadUnknown, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]), .offline),
+        (URLError(.networkConnectionLost), .downloadFailed),
         (CocoaError(.fileWriteOutOfSpace), .notEnoughStorage),
         (URLError(.cannotWriteToFile, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)]), .notEnoughStorage),
         (URLError(.timedOut), .downloadFailed),

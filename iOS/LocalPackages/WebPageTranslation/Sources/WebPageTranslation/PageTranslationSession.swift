@@ -55,24 +55,27 @@ public enum PageTranslationFailure: Equatable, Sendable {
     /// The pair was ready, but nothing on the page was translated.
     case translationFailed
 
+    /// A lost connection mid-download stays `downloadFailed`, with Retry, since it often comes back.
     init(downloadError error: Error) {
-        if let error = error as? URLError, [.notConnectedToInternet, .dataNotAllowed].contains(error.code) {
+        // The cause can sit under another error, so the whole chain of underlying errors is checked.
+        let errors = Array(sequence(first: error as NSError) { $0.userInfo[NSUnderlyingErrorKey] as? NSError })
+        if errors.contains(where: Self.isOffline) {
             self = .offline
-        } else if Self.isOutOfSpace(error) {
+        } else if errors.contains(where: Self.isOutOfSpace) {
             self = .notEnoughStorage
         } else {
             self = .downloadFailed
         }
     }
 
-    /// A full disk has no error of its own: it shows up as a Cocoa or POSIX error, sometimes underlying another one.
-    private static func isOutOfSpace(_ error: Error) -> Bool {
-        let error = error as NSError
-        if (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
-            || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC)) {
-            return true
-        }
-        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isOutOfSpace) ?? false
+    private static func isOffline(_ error: NSError) -> Bool {
+        error.domain == NSURLErrorDomain && [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed].contains(error.code)
+    }
+
+    /// A full disk has no error of its own: it shows up as a Cocoa or POSIX error.
+    private static func isOutOfSpace(_ error: NSError) -> Bool {
+        (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
+            || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC))
     }
 }
 

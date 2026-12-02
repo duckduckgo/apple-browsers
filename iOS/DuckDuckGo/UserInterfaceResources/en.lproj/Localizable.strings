@@ -1541,6 +1541,9 @@
 "broken.site.report.success.toast" = "Your report helps make DuckDuckGo better for everyone!";
 
 /* Duck.ai browser tool permission prompt: what the tool will do */
+"browser-tool.permission.detail.bookmark-tab" = "It will bookmark this page and may add bookmark folders.";
+
+/* Duck.ai browser tool permission prompt: what the tool will do */
 "browser-tool.permission.detail.close-tabs" = "It will close tabs in this window.";
 
 /* Duck.ai browser tool permission prompt: what the tool will do */
@@ -1548,6 +1551,12 @@
 
 /* Duck.ai browser tool permission prompt: what the tool will see */
 "browser-tool.permission.detail.search-bookmarks" = "It will see the titles, addresses and folders of your bookmarks.";
+
+/* Duck.ai browser tool permission prompt: what the tool will see */
+"browser-tool.permission.detail.search-downloads" = "It will see the names and creation dates of files in your Downloads folder.";
+
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Allow Duck.ai to bookmark a tab?";
 
 /* Title of the prompt asking to let Duck.ai close tabs */
 "browser-tool.permission.title.close-tabs" = "Allow Duck.ai to close tabs?";
@@ -1558,8 +1567,17 @@
 /* Duck.ai browser tool permission prompt title */
 "browser-tool.permission.title.search-bookmarks" = "Allow Duck.ai to search your bookmarks?";
 
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Allow Duck.ai to search your downloads?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Allow Duck.ai to switch to another tab?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Bookmark pages and add bookmark folders.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Bookmark Page";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "What Duck.ai Can Do";
@@ -1571,7 +1589,7 @@
 "browser-tool.settings.caption" = "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.";
 
 /* What a browser tool lets Duck.ai do, in settings */
-"browser-tool.settings.close-tabs.detail" = "Close tabs you ask it to.";
+"browser-tool.settings.close-tabs.detail" = "Close tabs when asked.";
 
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.close-tabs.title" = "Close Tabs";
@@ -1597,8 +1615,11 @@
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Read Tab Content";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Reset";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "This restores the default permission for every browser tool.";
+"browser-tool.settings.reset-alert.message" = "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Reset Browser Access?";
@@ -1612,8 +1633,14 @@
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.search-bookmarks.title" = "Search Bookmarks";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Search the names of files you’ve downloaded.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Search Downloads";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Search the sites you’ve visited, including before this chat.";
+"browser-tool.settings.search-history.detail" = "Search your entire browsing history.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Search Browsing History";

@@ -56,7 +56,6 @@ final class AIChatAttachmentPillView: NSView {
 
     private let titleLabel: NSTextField = {
         let label = NSTextField(labelWithString: "")
-        label.translatesAutoresizingMaskIntoConstraints = false
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
@@ -64,6 +63,39 @@ final class AIChatAttachmentPillView: NSView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return label
     }()
+
+    private let characterCountLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.font = .systemFont(ofSize: 11)
+        label.isHidden = true
+        return label
+    }()
+
+    /// Title over the count, centred as one block so the title stays centred while the count is hidden.
+    private lazy var textStackView: NSStackView = {
+        let stack = NSStackView(views: [titleLabel, characterCountLabel])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
+        stack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return stack
+    }()
+
+    /// A pasted text's own length; `nil` on tab and file pills, which never show a count.
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String?
+
+    /// Shows a pasted text's own length while the prompt is over its limit.
+    var showsCharacterCount = false {
+        didSet {
+            guard showsCharacterCount != oldValue else { return }
+            applyCharacterCount()
+        }
+    }
 
     private let removeButton: PointingHandButton = {
         let button = PointingHandButton()
@@ -131,7 +163,7 @@ final class AIChatAttachmentPillView: NSView {
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
 
         addSubview(iconView)
-        addSubview(titleLabel)
+        addSubview(textStackView)
         addSubview(removeButton)
         removeButton.target = self
         removeButton.action = #selector(removeButtonClicked)
@@ -149,9 +181,9 @@ final class AIChatAttachmentPillView: NSView {
             iconView.widthAnchor.constraint(equalToConstant: Constants.iconSize),
             iconView.heightAnchor.constraint(equalToConstant: Constants.iconSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
+            textStackView.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
+            textStackView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            textStackView.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
 
             removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             removeButton.widthAnchor.constraint(equalToConstant: Constants.removeButtonSize),
@@ -182,7 +214,18 @@ final class AIChatAttachmentPillView: NSView {
 
     /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
-        setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
+        characterCount = pastedText.length
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
+        applyCharacterCount()
+    }
+
+    private func applyCharacterCount() {
+        guard let characterCount, let baseAccessibilityLabel else { return }
+        characterCountLabel.isHidden = !showsCharacterCount
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(characterCount))"
+                              : baseAccessibilityLabel)
     }
 
     override func layout() {
@@ -251,6 +294,7 @@ final class AIChatAttachmentPillView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor(designSystemColor: .controlsFillPrimary).cgColor
             titleLabel.textColor = NSColor(designSystemColor: .textPrimary)
+            characterCountLabel.textColor = NSColor(designSystemColor: .destructivePrimary)
             removeButton.layer?.backgroundColor = (NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white).cgColor
             removeButton.contentTintColor = NSColor(named: Constants.removeButtonIconColorName) ?? .black
         }

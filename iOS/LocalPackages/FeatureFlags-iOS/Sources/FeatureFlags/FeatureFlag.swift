@@ -391,10 +391,16 @@ public enum FeatureFlag: String {
     case aiChatBrowserToolSearchBookmarks
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
+    case aiChatBrowserToolSearchDownloads
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolOpenTab
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolCloseTabs
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
+    case aiChatBrowserToolBookmarkTab
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolFindInPage
@@ -698,10 +704,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1216352541195038?focus=true
     case nativeAIPromptEditing
 
-    /// Page Signals: Extended Site Breakage Diagostics
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
-    case pageSignals
-
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
@@ -757,6 +759,11 @@ public enum FeatureFlag: String {
     /// Internal-only for the first version.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220647281509936
     case aiChatLocalModels
+
+    /// Runs lighter AutoConsent, Autofill and Content Scope Scripts builds in blank frames to reduce memory use.
+    /// Read through `BlankFrameOptimizationsExperiment`: `isFeatureOn` is true for both cohorts.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
+    case blankFrameOptimizations
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -802,6 +809,12 @@ extension FeatureFlag: FeatureFlagDescribing {
 
     /// Cohorts for the `subscriptionOnboardingPaidSubsNov2026` ABN test.
     public enum SubscriptionOnboardingPaidSubsNov2026Cohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
+    /// Cohorts for the `blankFrameOptimizations` ABN test.
+    public enum BlankFrameOptimizationsCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
@@ -1068,10 +1081,14 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchHistory))
         case .aiChatBrowserToolSearchBookmarks:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchBookmarks))
+        case .aiChatBrowserToolSearchDownloads:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchDownloads))
         case .aiChatBrowserToolOpenTab:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.openTab))
         case .aiChatBrowserToolCloseTabs:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.closeTabs))
+        case .aiChatBrowserToolBookmarkTab:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.bookmarkTab))
         case .aiChatBrowserToolFindInPage:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.findInPage))
         case .aiChatBrowserToolSwitchToTab:
@@ -1249,11 +1266,9 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .syncImprovedPairingFlow:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow))
         case .sendSyncSetupWideEvent:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent))
+            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent))
         case .nativeAIPromptEditing:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.nativePromptEditing))
-        case .pageSignals:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.pageSignals))
         case .declaredAgeRange:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.declaredAgeRange))
         case .singleTabBurnOptimization:
@@ -1282,6 +1297,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModels))
+        case .blankFrameOptimizations:
+            Config(defaultValue: .internalOnlyWithCohort(BlankFrameOptimizationsCohort.treatment),
+                   source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameOptimizations),
+                   cohortType: BlankFrameOptimizationsCohort.self)
         }
     }
 

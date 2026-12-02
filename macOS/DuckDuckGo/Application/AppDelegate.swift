@@ -184,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var aiChatSyncCleaner: AIChatSyncCleaning?
     private var isSyncInProgressCancellable: AnyCancellable?
     private var syncFeatureFlagsCancellable: AnyCancellable?
-    private var auditLogBackgroundScheduler: SyncAuditLogBackgroundScheduler?
+    private(set) var auditLogBackgroundScheduler: SyncAuditLogBackgroundScheduler?
     private var screenLockedCancellable: AnyCancellable?
     private var emailCancellables = Set<AnyCancellable>()
     private(set) var promoService: PromoService?

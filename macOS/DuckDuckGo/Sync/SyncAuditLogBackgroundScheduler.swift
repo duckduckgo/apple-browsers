@@ -26,18 +26,23 @@ import os.log
 
 @MainActor
 final class SyncAuditLogBackgroundScheduler {
+    private enum Activity: String {
+        case periodic = "com.duckduckgo.macos.browser.sync-audit-log"
+        case debug = "com.duckduckgo.macos.browser.sync-audit-log.debug"
+    }
+
     private let isEnabled: @MainActor () -> Bool
     private let poll: @MainActor () async throws -> Void
-    private let makeActivity: () -> NSBackgroundActivityScheduler
+    private let makeActivity: (String) -> NSBackgroundActivityScheduler
     private var cancellables = Set<AnyCancellable>()
-    private var registration: (id: UUID, activity: NSBackgroundActivityScheduler)?
+    private var registrations: [Activity: (id: UUID, activity: NSBackgroundActivityScheduler)] = [:]
     private var activePoll: Task<Void, Never>?
     private var isStarted = false
     private var isScreenLocked: Bool?
 
     init(isEnabled: @escaping @MainActor () -> Bool,
          poll: @escaping @MainActor () async throws -> Void,
-         makeActivity: @escaping () -> NSBackgroundActivityScheduler = SyncAuditLogBackgroundScheduler.makeSystemActivity) {
+         makeActivity: @escaping (String) -> NSBackgroundActivityScheduler = NSBackgroundActivityScheduler.init(identifier:)) {
         self.isEnabled = isEnabled
         self.poll = poll
         self.makeActivity = makeActivity
@@ -46,7 +51,7 @@ final class SyncAuditLogBackgroundScheduler {
     convenience init(syncService: DDGSyncing,
                      featureFlagger: FeatureFlagger,
                      notificationSettings: SyncNotificationSettings,
-                     makeActivity: @escaping () -> NSBackgroundActivityScheduler = SyncAuditLogBackgroundScheduler.makeSystemActivity) {
+                     makeActivity: @escaping (String) -> NSBackgroundActivityScheduler = NSBackgroundActivityScheduler.init(identifier:)) {
         let isEnabled = {
             featureFlagger.isFeatureOn(.syncAuditLogBackgroundPolling)
                 && notificationSettings.isAvailable
@@ -76,10 +81,6 @@ final class SyncAuditLogBackgroundScheduler {
             .store(in: &cancellables)
     }
 
-    private nonisolated static func makeSystemActivity() -> NSBackgroundActivityScheduler {
-        NSBackgroundActivityScheduler(identifier: "com.duckduckgo.macos.browser.sync-audit-log")
-    }
-
     func start(isApplicationActive: Bool = false) {
         if isApplicationActive {
             confirmScreenUnlockedIfUnknown()
@@ -90,22 +91,30 @@ final class SyncAuditLogBackgroundScheduler {
 
     func updateEligibility() {
         guard isStarted, isEnabled() else {
-            registration?.activity.invalidate()
-            registration = nil
+            registrations.removeValue(forKey: .periodic)?.activity.invalidate()
             activePoll?.cancel()
             return
         }
-        guard registration == nil else { return }
-        let activity = makeActivity()
-        activity.repeats = true
-        activity.interval = 3 * 60 * 60
-        activity.tolerance = 30 * 60
+        guard registrations[.periodic] == nil else { return }
+        schedule(.periodic, interval: 3 * 60 * 60, tolerance: 30 * 60)
+    }
+
+    func scheduleDebugPoll(after delay: TimeInterval) {
+        registrations.removeValue(forKey: .debug)?.activity.invalidate()
+        schedule(.debug, interval: delay, tolerance: 0)
+    }
+
+    private func schedule(_ kind: Activity, interval: TimeInterval, tolerance: TimeInterval) {
+        let activity = makeActivity(kind.rawValue)
+        activity.repeats = kind == .periodic
+        activity.interval = interval
+        activity.tolerance = tolerance
         activity.qualityOfService = .utility
         let id = UUID()
-        registration = (id, activity)
+        registrations[kind] = (id, activity)
         activity.schedule { [weak self] completion in
             Task { @MainActor in
-                guard let self, let registration = self.registration, registration.id == id else {
+                guard let self, let registration = self.registrations[kind], registration.id == id else {
                     completion(.finished)
                     return
                 }
@@ -113,7 +122,12 @@ final class SyncAuditLogBackgroundScheduler {
                     completion(.deferred)
                     return
                 }
-                self.handleActivity(completion: completion)
+                self.handleActivity {
+                    completion($0)
+                    if kind == .debug, self.registrations[kind]?.id == id {
+                        self.registrations[kind] = nil
+                    }
+                }
             }
         }
     }
@@ -128,7 +142,7 @@ final class SyncAuditLogBackgroundScheduler {
     }
 
     private func handleActivity(completion: @escaping (NSBackgroundActivityScheduler.Result) -> Void) {
-        guard isScreenLocked == false, isEnabled(), activePoll == nil else {
+        guard isStarted, isScreenLocked == false, isEnabled(), activePoll == nil else {
             completion(.finished)
             return
         }

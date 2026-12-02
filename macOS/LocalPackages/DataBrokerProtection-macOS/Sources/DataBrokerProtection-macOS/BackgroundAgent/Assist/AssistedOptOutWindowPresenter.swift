@@ -177,6 +177,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         let panel = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutStepsPanel(
             session: session,
             close: { [weak self] in self?.window?.performClose(nil) },
+            stop: { [weak self] in self?.confirmStopping() },
             loadFavicon: loadFavicon
         )))
         // A separator's orientation comes from its initial frame. A zero frame makes it horizontal, and its height then collapses the window.
@@ -326,15 +327,19 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             session.requestCancel()
             return false
         case .queued, .agentInControl, .userTurn:
-            break
+            confirmStopping()
+            return false
         }
-        guard !isConfirmingStop else { return false }
+    }
+
+    /// Asks before stopping a running removal, from the Stop button or the window's close button.
+    private func confirmStopping() {
+        guard let window, !isConfirmingStop else { return }
         isConfirmingStop = true
-        confirmStop(sender, session.broker) { [weak self] confirmed in
+        confirmStop(window, session.broker) { [weak self] confirmed in
             self?.isConfirmingStop = false
             if confirmed { self?.session.requestCancel() }
         }
-        return false
     }
 
     func windowWillClose(_ notification: Notification) {

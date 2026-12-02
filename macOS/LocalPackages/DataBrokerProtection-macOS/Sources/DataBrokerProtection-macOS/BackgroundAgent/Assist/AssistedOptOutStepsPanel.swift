@@ -63,6 +63,7 @@ struct AssistedOptOutStepsPanel: View {
     @Environment(\.designSystemPalette) private var palette
     @ObservedObject var session: AssistedOptOutSession
     let close: () -> Void
+    let stop: () -> Void
     let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
     @State private var stepsHeight: CGFloat?
     @State private var enteredIllustrations: Set<AssistedOptOutIllustration> = []
@@ -259,7 +260,7 @@ struct AssistedOptOutStepsPanel: View {
                     .frame(height: 1)
                     .padding(.top, 24)
                 footerRow {
-                    Button(action: session.requestCancel) {
+                    Button(action: stop) {
                         HStack(spacing: 6) {
                             Image(nsImage: DesignSystemImages.Glyphs.Size16.stopSquare)
                                 .renderingMode(.template)

@@ -825,6 +825,8 @@ final class BrowserTabViewControllerDelegateSpy: BrowserTabViewControllerDelegat
         return false
     }
 
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {}
+
 }
 
 private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {

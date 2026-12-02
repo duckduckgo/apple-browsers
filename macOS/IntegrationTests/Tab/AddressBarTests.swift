@@ -430,6 +430,31 @@ class AddressBarTests: XCTestCase {
         XCTAssertEqual(window.firstResponder, tab.webView)
     }
 
+    /// WebKit clears a page's selection when its web view resigns first responder while still in the window.
+    @MainActor
+    func testWhenNewTabIsSelected_addressBarWaitsForTheOldWebViewToLeaveTheWindow() {
+        let tab = Tab(content: .url(.duckDuckGo, credential: nil, source: .loadedByStateRestoration), webViewConfiguration: schemeHandler.webViewConfiguration(), privacyFeatures: privacyFeaturesMock, maliciousSiteDetector: MockMaliciousSiteProtectionManager())
+        let viewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [tab]))
+        window = WindowsManager.openNewWindow(with: viewModel)!
+        XCTAssertEqual(window.firstResponder, tab.webView)
+
+        viewModel.append(tab: Tab(content: .newtab, privacyFeatures: privacyFeaturesMock, maliciousSiteDetector: MockMaliciousSiteProtectionManager()), selected: false)
+        let newTabViewModel = viewModel.tabViewModel(at: 1)!
+
+        // Combine may tell the main view controller about the switch before the tab view controller shows the tab.
+        mainViewController.adjustFirstResponder(selectedTabViewModel: newTabViewModel, tabContent: .newtab)
+        XCTAssertEqual(window.firstResponder, tab.webView)
+
+        viewModel.select(at: .unpinned(1))
+        let expectation = self.expectation(description: "Wait")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.01) {
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 0.5)
+        XCTAssertNil(tab.webView.window)
+        XCTAssertTrue(isAddressBarFirstResponder)
+    }
+
     @MainActor
     func testWhenReturnKeyPressedDuringIMEComposition_customKeyDownDoesNotHandleEvent() throws {
         featureFlagger.featuresStub[FeatureFlag.addressBarIMEConfirmFix.rawValue] = true

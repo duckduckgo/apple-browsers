@@ -3080,7 +3080,7 @@ extension TabViewController: PageTranslationProgress {
                                       onAction: { [weak self] in
                 guard let self, pageLoads == pageLoad, let offer = pageTranslationOffer?.offer else { return }
                 // The download was already agreed to, so it doesn't ask again.
-                startTranslation(offer)
+                startTranslation(offer, downloading: true)
             })
             return
         }

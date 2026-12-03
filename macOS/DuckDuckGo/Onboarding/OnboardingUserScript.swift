@@ -118,8 +118,35 @@ final class OnboardingUserScript: NSObject, Subfeature {
     // MARK: - AddFavorites
 
     /// Sent once by the top sites picker step when the user adds the picked sites, without the existing favorites.
+    /// Sites that aren't web pages are dropped; a missing or blank title falls back to the host.
     struct AddFavorites: Decodable, Equatable {
+        private struct PickedSite: Decodable {
+            let id: String?
+            let url: String?
+            let title: String?
+
+            var favoriteSite: FavoriteSite? {
+                guard let url = url.flatMap(URL.init(string:)),
+                      url.navigationalScheme?.isHypertextScheme == true,
+                      let host = url.host, !host.isEmpty else {
+                    return nil
+                }
+                let title = title.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } ?? host
+                return FavoriteSite(id: id ?? "", url: url, title: title)
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case favorites
+        }
+
         let favorites: [FavoriteSite]
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let pickedSites = try container.decodeIfPresent([PickedSite].self, forKey: .favorites) ?? []
+            favorites = pickedSites.compactMap(\.favoriteSite)
+        }
     }
 
     struct FavoriteSite: Decodable, Equatable {

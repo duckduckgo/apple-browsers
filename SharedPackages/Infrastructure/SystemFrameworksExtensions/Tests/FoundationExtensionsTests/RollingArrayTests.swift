@@ -17,7 +17,7 @@
 //
 
 import XCTest
-@testable import AttributedMetric
+@testable import FoundationExtensions
 
 final class RollingArrayTests: XCTestCase {
 

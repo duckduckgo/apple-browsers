@@ -149,6 +149,7 @@ public class SyncSettingsViewModel: ObservableObject {
         case recoveryConfirmedTapped
         case anotherDevicePromptShown
         case anotherDevicePromptOptionTapped(SyncAnotherDeviceOption)
+        case anotherDevicePromptOptionAccepted(SyncAnotherDeviceOption)
         case anotherDevicePromptDismissed
         case authenticationResult(SetupAuthenticationResult, source: SetupAuthenticationSource)
     }
@@ -630,6 +631,7 @@ public class SyncSettingsViewModel: ObservableObject {
     public func syncAnotherDeviceFromConnectingSheet() async {
         delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.syncAnotherDevice))
         guard !isBusy else { return }
+        delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.syncAnotherDevice))
         isBusy = true
         let isAuthenticated = await authenticateDeferredFlowIfNeeded(setupSource: .settingsNotSynced)
         isBusy = false
@@ -647,6 +649,7 @@ public class SyncSettingsViewModel: ObservableObject {
     public func syncThisDeviceOnlyFromConnectingSheet() async {
         delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.thisDeviceOnly))
         guard !isBusy else { return }
+        delegate?.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.thisDeviceOnly))
         isBusy = true
         guard await authenticateDeferredFlowIfNeeded(setupSource: .thisDevice) else {
             isBusy = false

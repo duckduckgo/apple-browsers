@@ -179,7 +179,10 @@ extension MainViewController {
     }
 
     func updateUnifiedToggleInputKeyboardVisibility(_ keyboardVisible: Bool) {
-        unifiedToggleInputCoordinator?.updateOmnibarInputVisibility(keyboardVisible)
+        unifiedToggleInputCoordinator?.updateOmnibarInputVisibility(
+            keyboardVisible,
+            isDismissingOmnibar: viewCoordinator.isOmnibarDismissInProgress
+        )
         updateFloatingReturnKeyVisibility()
     }
 
@@ -1436,18 +1439,15 @@ extension MainViewController {
 
         viewCoordinator.prepareOmnibarForInlineDismissReveal()
         viewCoordinator.hideUnifiedToggleInputOmnibar(
+            omnibarPlaceholderWindowX: omnibarPlaceholderWindowX,
             contentSnapshot: stationaryContentSnapshot,
             additionalAnimations: { [weak self, weak coordinator] in
                 guard let self, let coordinator else { return }
-                coordinator.viewController.applyOmnibarEditingDismissPose()
                 self.viewCoordinator.superview.layoutIfNeeded()
                 if !coordinator.contentViewController.usesRedesignedNewTabPageLayout {
                     self.updateLegacyContentInsetForDismiss(coordinator: coordinator)
                 } else if !keepsFocusedContentStationary {
                     coordinator.pushContentInsets()
-                }
-                if let omnibarPlaceholderWindowX {
-                    coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
                 }
                 if stationaryContentSnapshot != nil {
                     self.viewCoordinator.fadeOmnibarDismissContentSnapshot()

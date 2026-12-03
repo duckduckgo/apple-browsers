@@ -135,7 +135,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let aiChatURL: () -> URL
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
-    private let chromeExtensionExperiment: OnboardingChromeExtensionExperiment
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
@@ -230,7 +229,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var shouldShowChromeInstallOption: Bool {
         isEligibleForChromeExtensionInstall
-            && chromeExtensionExperiment.cohort == .treatment
+            && featureFlagger.isFeatureOn(.onboardingChromeExtension)
     }
 
     convenience init(
@@ -309,7 +308,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.aiChatURL = aiChatURL
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
-        self.chromeExtensionExperiment = OnboardingChromeExtensionExperiment(featureFlagger: featureFlagger)
         self.topSitesPickerExperiment = topSitesPickerExperiment
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
@@ -321,9 +319,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
-        if isEligibleForChromeExtensionInstall {
-            chromeExtensionExperiment.enroll()
-        }
     }
 
     @MainActor
@@ -405,7 +400,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
     /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
     /// Each site without a favicon then gets the icon the page showed for it.
+    /// Picking any site turns the bookmarks bar on, so the new favorites show up right away.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        if !sites.isEmpty {
+            appearancePreferences.showBookmarksBar = true
+        }
         var newFavorites: [WebsiteInfo] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
@@ -425,7 +424,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
-        chromeExtensionExperiment.fireMetric(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -633,7 +631,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         if !isStepActive(.searchOrChat) {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
-        chromeExtensionExperiment.fireMetric(.onboardingCompleted)
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

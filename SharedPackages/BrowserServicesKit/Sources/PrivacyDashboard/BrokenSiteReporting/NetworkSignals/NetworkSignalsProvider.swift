@@ -23,8 +23,7 @@ public protocol NetworkSignalsProviding {
     @discardableResult
     func prefetchSignals() -> Task<Void, Never>?
 
-    /// Returns `nil` when collecting network signals is disabled.
-    func currentSignals() async -> NetworkSignals?
+    func currentSignals() async -> NetworkSignals
 }
 
 public protocol VPNConnectivityIssuesProviding {
@@ -45,25 +44,22 @@ public final class NetworkSignalsProvider: NetworkSignalsProviding {
     private let pathProvider: NetworkPathProviding
     private let vpnConnectivityIssuesProvider: VPNConnectivityIssuesProviding
     private let pingQualityProvider: any PingQualityProviding
-    private let isEnabledProvider: () -> Bool
     private let pingLock = NSLock()
     private var prefetchedPingQuality: PingQuality = .unknown
 
     public init(pathProvider: NetworkPathProviding,
                 vpnConnectivityIssuesProvider: VPNConnectivityIssuesProviding,
-                pingQualityProvider: any PingQualityProviding,
-                isEnabledProvider: @escaping () -> Bool) {
+                pingQualityProvider: any PingQualityProviding) {
         self.pathProvider = pathProvider
         self.vpnConnectivityIssuesProvider = vpnConnectivityIssuesProvider
         self.pingQualityProvider = pingQualityProvider
-        self.isEnabledProvider = isEnabledProvider
     }
 
     @discardableResult
     public func prefetchSignals() -> Task<Void, Never>? {
         pingLock.withLock { prefetchedPingQuality = .unknown }
 
-        guard isEnabledProvider(), pathProvider.currentPathState.isNetworkAvailable else {
+        guard pathProvider.currentPathState.isNetworkAvailable else {
             return nil
         }
 
@@ -73,11 +69,7 @@ public final class NetworkSignalsProvider: NetworkSignalsProviding {
     }
 
     /// Uses the prefetched ping quality, if any, rather than waiting for a new ping.
-    public func currentSignals() async -> NetworkSignals? {
-        guard isEnabledProvider() else {
-            return nil
-        }
-
+    public func currentSignals() async -> NetworkSignals {
         let pathState = pathProvider.currentPathState
         let pingQuality = pingLock.withLock { prefetchedPingQuality }
         let hasVPNConnectivityIssues = await vpnConnectivityIssuesProvider.isExperiencingVPNConnectivityIssues()

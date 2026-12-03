@@ -26,6 +26,8 @@ import os.log
 
 struct SyncView: View {
 
+    var source: SyncSettingsLaunch?
+
     var body: some View {
         if let syncService = NSApp.delegateTyped.syncService, let syncDataProviders = NSApp.delegateTyped.syncDataProviders {
             let syncPreferences = SyncPreferences(
@@ -34,9 +36,13 @@ struct SyncView: View {
                 syncCredentialsAdapter: syncDataProviders.credentialsAdapter,
                 syncCreditCardsAdapter: syncDataProviders.creditCardsAdapter,
                 syncIdentitiesAdapter: syncDataProviders.identitiesAdapter,
-                syncPausedStateManager: syncDataProviders.syncErrorHandler
+                syncPausedStateManager: syncDataProviders.syncErrorHandler,
+                source: source
             )
             SyncUI_macOS.ManagementView(model: syncPreferences)
+                .onChange(of: source) { launch in
+                    syncPreferences.settingsLaunchDidChange(to: launch)
+                }
                 .onAppear {
                     requestSync()
                 }

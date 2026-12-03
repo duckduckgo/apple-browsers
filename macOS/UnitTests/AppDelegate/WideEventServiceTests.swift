@@ -21,11 +21,10 @@ import DDGSync
 import FoundationExtensions
 import Foundation
 @_spi(Testing) import WideEvent
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 final class WideEventServiceTests: XCTestCase {
 

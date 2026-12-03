@@ -239,6 +239,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     public let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     /// Captured at manager creation so one startup cannot mix the enabled and disabled upgrade paths.
     public let isCPMUpgradeBeforeLoadEnabled: Bool
+    /// Read once at creation, so a change applies after an app restart.
+    public let isBlankFrameOptimizationEnabled: Bool
     /// Independent kill switch for restarting the context when a failed background view is still retained.
     private let isCPMBackgroundLoadRestartEnabled: @MainActor () -> Bool
     /// Whether the app is suspended; background-load recovery waits for the foreground.
@@ -304,6 +306,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                 isApplicationInBackground: @escaping @MainActor () -> Bool = { false },
                 isCPMStableBaseURLEnabled: @escaping @MainActor () -> Bool = { false },
                 isCPMUpgradeBeforeLoadEnabled: Bool = false,
+                isBlankFrameOptimizationEnabled: Bool = false,
                 messageRouter: WebExtensionMessageRouting? = nil,
                 handlerProvider: WebExtensionHandlerProviding? = nil,
                 nativeMessagingHandler: WebExtensionNativeMessagingHandling? = nil,
@@ -373,6 +376,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         self.now = now
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor ?? CPMMessagingHealthMonitor(pixelFiring: pixelFiring, isUnmeasuredPage: { _ in false })
         self.isCPMUpgradeBeforeLoadEnabled = isCPMUpgradeBeforeLoadEnabled
+        self.isBlankFrameOptimizationEnabled = isBlankFrameOptimizationEnabled
         self.cpmNetworkProcessRecovery = CPMNetworkProcessRecovery(
             isEnabled: isCPMNetworkProcessRecoveryEnabled,
             featureFlagUpdates: cpmNetworkProcessRecoveryFeatureFlagUpdates
@@ -602,7 +606,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
         if embeddedType != nil {
             // A manifest's DDG identifier is not proof that it came from the app bundle. Verify its source URL, too.
-            let isBundled = EmbeddedWebExtensionRegistry.all.contains {
+            let isBundled = EmbeddedWebExtensionRegistry.allPackages.contains {
                 bundledExtensionURL($0)?.standardizedFileURL == sourceURL.standardizedFileURL
             }
             if isBundled {
@@ -1679,7 +1683,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     func pixelExtension(for storeIdentity: WebExtensionStoreIdentity?) -> WebExtensionPixelExtension {
         guard let storeIdentity, storeIdentity.store == .chromeWebStore,
-              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id) else {
+              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id)
+                ?? ChromeWebStoreID.pixelEntriesOutsideTheCatalog[storeIdentity.id] else {
             return .other
         }
         return .catalog(entry)
@@ -1984,7 +1989,10 @@ extension WebExtensionManager {
             installationStore.update(replacement)
             _ = didCommitStoreUpdate(replacement, versionOverrideIdentifier)
             pixelFiring.fire(.updateApplied(extension: pixelExtension(for: replacement.storeIdentity)))
-            if disabled, !installed.isDisabled { reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity) }
+            if disabled, !installed.isDisabled {
+                reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity)
+                reportUpdateDisabled(replacement)
+            }
             notifyUpdate()
             if let identity = replacement.storeIdentity {
                 NotificationCenter.default.post(name: .chromeWebStoreExtensionChanged, object: self, userInfo: ["extensionId": identity.id])
@@ -2096,14 +2104,21 @@ extension WebExtensionManager {
             }
             _ = try currentStoreInstallation(installed, generation: generation)
             if error is WebExtensionLoader.PermissionPreparationError,
-               var current = installationStore.installedExtension(withUniqueIdentifier: identifier), current.packageIdentifier == installed.packageIdentifier {
-                current.isDisabled = true
-                installationStore.update(current)
+               let current = installationStore.installedExtension(withUniqueIdentifier: identifier), current.packageIdentifier == installed.packageIdentifier {
+                disableUnapprovedUpdate(current)
             } else {
                 reportUpdateInstallationFailureIfNeeded(error, outcome: .loadFailure, storeIdentity: installed.storeIdentity)
             }
             throw error
         }
+    }
+
+    /// Turns off an update whose first load lacks approval, and reports it when that turns an enabled extension off.
+    private func disableUnapprovedUpdate(_ current: InstalledWebExtension) {
+        var disabled = current
+        disabled.isDisabled = true
+        installationStore.update(disabled)
+        if !current.isDisabled { reportUpdateDisabled(disabled) }
     }
 
     private func currentStoreInstallation(_ installed: InstalledWebExtension, generation: UUID?) throws -> InstalledWebExtension {
@@ -2249,5 +2264,11 @@ private extension WebExtensionManager {
     func reportEnabledStateChange(isEnabled: Bool, storeIdentity: WebExtensionStoreIdentity?) {
         let reported = pixelExtension(for: storeIdentity)
         pixelFiring.fire(isEnabled ? .enabled(extension: reported) : .disabled(extension: reported))
+    }
+
+    /// Reports an update that turned the extension off. Only catalog extensions report it.
+    private func reportUpdateDisabled(_ updated: InstalledWebExtension) {
+        guard case .catalog(let catalogEntry) = pixelExtension(for: updated.storeIdentity) else { return }
+        pixelFiring.fire(.updateDisabled(extension: catalogEntry, version: WebExtensionPixelExtension.version(updated.version)))
     }
 }

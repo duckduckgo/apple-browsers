@@ -19,19 +19,22 @@
 
 #if DEBUG || ALPHA
 
+import BrowserServicesKit
 import Foundation
 import LaunchProfile
+import Persistence
 
-/// Settings screen options, written through `AppSettings` exactly as the Settings screen writes them.
+/// Settings screen options, written through the same stores the Settings screen writes.
 extension IOSLaunchSettings {
 
-    static func settingsScreen(_ settings: AppSettings) -> [LaunchSetting] {
+    static func settingsScreen(_ settings: AppSettings, keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [addressBarPosition(settings),
          theme(settings),
          textZoom(settings),
          fireAnimation(settings),
          autoClearOptions(settings),
-         autoClearTiming(settings)]
+         autoClearTiming(settings),
+         segmentSkip(keyValueStore)]
     }
 
     static func addressBarPosition(_ settings: AppSettings) -> LaunchSetting {
@@ -77,6 +80,13 @@ extension IOSLaunchSettings {
                        summary: "When Automatically Clear Data runs.",
                        options: timings,
                        name: { String(describing: $0) }) { settings.autoClearTiming = $0 }
+    }
+
+    static func segmentSkip(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        .choice("settings.segmentSkip",
+                summary: "Skip Sponsored Content: skip automatically, show a Skip button, or never skip.",
+                options: SegmentSkipSetting.allCases,
+                name: \.rawValue) { SegmentSkipPreferences(store: try keyValueStore()).setting = $0 }
     }
 }
 

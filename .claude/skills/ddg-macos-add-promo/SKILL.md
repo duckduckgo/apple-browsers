@@ -1,6 +1,7 @@
 ---
 name: ddg-macos-add-promo
-description: Invoke ONLY when the user explicitly runs /ddg-macos-add-promo or names this skill (e.g. "use ddg-macos-add-promo for this tip"). Do NOT auto-invoke — the workflow stops for product/design answers only the user can give. If the user asks about adding, migrating, debugging or reviewing a macOS promo (CTA, tip, banner, modal, in-app message, PromoService/Promo Queue) without naming this skill, ask whether they want it, and otherwise answer directly. Charting or mapping the whole queue belongs to ddg-macos-promo-queue-map. Does not apply to iOS (ModalPromptCoordination / PromoCoordinationService).
+description: Invoke ONLY when the user explicitly runs /ddg-macos-add-promo or names this skill (e.g. "use ddg-macos-add-promo for this tip"). Do NOT auto-invoke — the workflow stops for product/design answers only the user can give. If the user asks about adding, migrating, debugging or reviewing a macOS promo (CTA, tip, banner, modal, in-app message, PromoService/Promo Queue) without naming this skill, ask whether they want it, and otherwise answer directly. Does not apply to iOS (ModalPromptCoordination / PromoCoordinationService).
+disable-model-invocation: true
 ---
 
 # Adding a macOS Promo to the Promo Queue

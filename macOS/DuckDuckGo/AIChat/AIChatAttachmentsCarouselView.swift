@@ -34,6 +34,7 @@ final class AIChatAttachmentsCarouselView: NSView {
     private enum Constants {
         static let cardSpacing: CGFloat = 6
         static let pillSpacing: CGFloat = 4
+        static let pillLeadingInset: CGFloat = 4
     }
 
     /// Visible row-content height (the tallest of the attachment view kinds). Items inside the
@@ -67,6 +68,7 @@ final class AIChatAttachmentsCarouselView: NSView {
         didSet {
             guard usesPills != oldValue else { return }
             stackView.spacing = usesPills ? Constants.pillSpacing : Constants.cardSpacing
+            stackLeadingConstraint?.constant = usesPills ? Constants.pillLeadingInset : Self.shadowMargin
             for view in viewsByAttachmentId.values {
                 view.removeFromSuperview()
             }
@@ -131,6 +133,7 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// existing instance instead of re-creating it (preventing flicker and preserving in-place
     /// resize-replacement on image thumbnails).
     private var viewsByAttachmentId: [String: NSView] = [:]
+    private var stackLeadingConstraint: NSLayoutConstraint?
 
     /// The id of the attachment most recently appended in the latest `setAttachments` call.
     /// Stashed here so the caller can scroll it into view after applying its own layout (the
@@ -181,6 +184,8 @@ final class AIChatAttachmentsCarouselView: NSView {
 
         addSubview(scrollView)
 
+        let stackLeading = stackView.leadingAnchor.constraint(equalTo: documentView.leadingAnchor, constant: usesPills ? Constants.pillLeadingInset : Self.shadowMargin)
+        stackLeadingConstraint = stackLeading
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -194,7 +199,7 @@ final class AIChatAttachmentsCarouselView: NSView {
 
             // Inset the stack horizontally by the same shadow margin so the first / last cards'
             // horizontal shadow blur doesn't clip at the carousel's leading / trailing edges.
-            stackView.leadingAnchor.constraint(equalTo: documentView.leadingAnchor, constant: Self.shadowMargin),
+            stackLeading,
             stackView.trailingAnchor.constraint(equalTo: documentView.trailingAnchor, constant: -Self.shadowMargin),
             stackView.topAnchor.constraint(equalTo: documentView.topAnchor),
             stackView.bottomAnchor.constraint(equalTo: documentView.bottomAnchor),

@@ -68,8 +68,6 @@ final class OnboardingManager {
     private let sharedPixelsStorage: any KeyedStoring<OnboardingSharedPixelsKeys>
     private let onboardingResumeStepStore: any KeyedStoring<OnboardingStoringKeys>
 
-    private let iPadFlow: [OnboardingIntroStep] = [.setDefaultBrowser, .appIconSelection]
-
     var isNewUser: Bool {
 #if DEBUG || ALPHA
         // If debug or alpha build enable testing the experiment with cohort override.
@@ -437,12 +435,12 @@ extension OnboardingManager: OnboardingFlowManaging {
 
 private extension OnboardingManager {
 
-    /// The download reason preset for Duck.ai CPP installs on iPhone.
+    /// The download reason preset for Duck.ai CPP installs.
     static let duckAICPPDownloadReason: OnboardingDownloadReason = .privateAIChat
 
-    /// iPhone users who install from CPP are defaulted to Private AI Download reason.
+    /// Users who install from the Duck.ai CPP (iPhone and iPad) are defaulted to the Private AI download reason.
     var shouldPresetAIDownloadReasonFromInstall: Bool {
-        tutorialSettings.onboardingFlowType == .default && tutorialSettings.onboardingSource == .duckAICPP && isIphone
+        tutorialSettings.onboardingFlowType == .default && tutorialSettings.onboardingSource == .duckAICPP
     }
 
     var isEnrolledInDownloadReasonVPNExperiment: Bool {
@@ -456,13 +454,13 @@ private extension OnboardingManager {
     /// Persist the flow and source for onboarding pixels based on the evaluated context.
     /// This must be called before onboarding is presented.
     func persistOnboardingPixelContext(flow: OnboardingFlowType, source: OnboardingSource) {
-        /// iPhone users in the default flow see the flow tailored by download reason, so they are reported under the
-        /// `.tailoredByDownloadReason` pixel to keep them separate from iPad users, who still see the standard default flow.
+        /// Users in the default flow (iPhone and iPad) see the flow tailored by download reason, so they are reported under the
+        /// `.tailoredByDownloadReason` pixel. iPhone and iPad are told apart by the `pixelSource` parameter.
         /// Users in the VPN download-reason experiment (both arms) are reported under `.tailoredByDownloadReasonVPN`.
         /// They're normally enrolled later, by `enrollInDownloadReasonVPNExperimentIfNeeded()`, which switches the
         /// pixel flow itself; this covers a device that's already enrolled.
         func onboardingPixelFlow(for flow: OnboardingFlowType) -> OnboardingPixelParameter.Flow {
-            guard flow == .default, isIphone else { return OnboardingPixelParameter.Flow(flow) }
+            guard flow == .default else { return OnboardingPixelParameter.Flow(flow) }
 
             return isEnrolledInDownloadReasonVPNExperiment ? .tailoredByDownloadReasonVPN : .tailoredByDownloadReason
         }
@@ -483,15 +481,12 @@ private extension OnboardingManager {
         let introStep = OnboardingIntroStep.introDialog(isReturningUser: !isNewUser)
         switch tutorialSettings.onboardingFlowType {
         case .none, .default:
-            return if isIphone && shouldPresetAIDownloadReasonFromInstall {
+            return if shouldPresetAIDownloadReasonFromInstall {
                 // Duck.ai CPP installs: reason preset, no Download Screen.
                 [introStep] + remainingDefaultFlowSteps(for: Self.duckAICPPDownloadReason)
-            } else if isIphone {
-                // Other iPhone users: flow tailored by download reason.
-                [introStep] + downloadReasonFlowSteps()
             } else {
-                // iPad: standard default flow.
-                [introStep] + iPadFlow
+                // iPhone and iPad users: flow tailored by download reason.
+                [introStep] + downloadReasonFlowSteps()
             }
         case .duckAI:
             // Duck ai tailored flow for users installing the app from the Duck.ai CPP
@@ -503,7 +498,7 @@ private extension OnboardingManager {
         [.aiIntro, .duckAIQuerySelection, .interlude(.duckAI), .addToDockPromo, .setDefaultBrowser, .addressBarPositionSelection]
     }
 
-    /// The default flow on iPhone, tailored by the user's download reason.
+    /// The default flow, tailored by the user's download reason.
     ///
     /// Before the user answers, only the Download Screen is known. Once a reason is persisted (via
     /// `selectDownloadReason(_:)`), the reason-tailored steps are appended so the flow is complete
@@ -516,8 +511,13 @@ private extension OnboardingManager {
     }
 
     /// The steps that follow the Download Screen for a given download reason.
+    /// iPad skips Address Bar Position and Add to Dock, which only exist on iPhone.
     func remainingDefaultFlowSteps(for reason: OnboardingDownloadReason) -> [OnboardingIntroStep] {
-        let commonSteps: [OnboardingIntroStep] = [.addressBarPositionSelection, .addToDockPromo, .appIconSelection, .duckAIQuerySelection]
+        let commonPlatformSteps: [OnboardingIntroStep] = if isIphone {
+            [.addressBarPositionSelection, .addToDockPromo, .appIconSelection, .duckAIQuerySelection]
+        } else {
+            [.appIconSelection, .duckAIQuerySelection]
+        }
 
         let personalisationSteps: [OnboardingIntroStep]
         switch reason {
@@ -533,7 +533,7 @@ private extension OnboardingManager {
             personalisationSteps = [.adBlockingPersonalization, .searchExperienceSelection]
         }
 
-        return [.setDefaultBrowser] + personalisationSteps + commonSteps
+        return [.setDefaultBrowser] + personalisationSteps + commonPlatformSteps
     }
 
 }

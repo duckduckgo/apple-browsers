@@ -102,25 +102,6 @@
             "onboardingDaysSinceInstall"
         ]
     },
-    "m_mac_onboarding_top-sites-picker": {
-        "description": "Fired when the user adds sites as favorites on the Top Sites Picker step of the linear onboarding flow. Not fired when the user skips the step or adds only sites that were already favorites.",
-        "owners": ["andremartingo"],
-        "triggers": ["user_interaction"],
-        "parameters": [
-            "appVersion",
-            "pixelSource",
-            "channel",
-            "onboardingEventType",
-            {
-                "key": "value",
-                "type": "string",
-                "description": "Comma-separated ids of the sites added as favorites, in the order the page sends them. Sites that were already favorites and ids outside the picker's list are left out",
-                "pattern": "^(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon)(,(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon))*$"
-            },
-            "onboardingInstallType",
-            "onboardingDaysSinceInstall"
-        ]
-    },
     "m_mac_onboarding_search-experience": {
         "description": "Fired on the Search Experience step of the linear onboarding flow.",
         "owners": ["rachelmcr"],

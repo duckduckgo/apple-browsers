@@ -226,7 +226,6 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
     case chromeExtensionInstall(EngagementEvent) // macOS only
     case duckPlayer(EngagementEvent) // macOS only
     case customization(CustomizeEvent) // macOS only
-    case topSitesPicker(TopSitesPickerEvent) // macOS only
     case searchExperience(SearchExperienceEvent)
 
     // Contextual onboarding events
@@ -297,26 +296,6 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
         /// "Next" with the VPN on is engage, "Skip" with it off is dismiss.
         case clicked(EngagementEvent.Value)
         case failed(FailureReason)
-    }
-
-    /// The step that offers popular sites to add as favorites.
-    public enum TopSitesPickerEvent: Equatable {
-        /// The picker's sites, by the ids the onboarding page uses.
-        public enum Site: String, CaseIterable {
-            case gmail
-            case outlook
-            case yahooMail
-            case youtube
-            case reddit
-            case facebook
-            case netflix
-            case bbcNews
-            case wikipedia
-            case amazon
-        }
-
-        /// The user added these sites as favorites; sites that were already favorites are left out.
-        case clicked(sites: [Site])
     }
 
     public enum SearchExperienceEvent: Equatable {
@@ -482,7 +461,6 @@ private extension OnboardingSharedPixelEvent {
         case .chromeExtensionInstall: return "chrome-extension-install"
         case .duckPlayer: return "duck-player"
         case .customization: return "customization"
-        case .topSitesPicker: return "top-sites-picker"
         case .searchExperience: return "search-experience"
         case .search: return "search"
         case .searchChatToggle: return "search-chat-toggle"
@@ -595,8 +573,6 @@ private extension OnboardingSharedPixelEvent {
             case .clicked:
                 return ParameterValues.clicked
             }
-        case .topSitesPicker(.clicked):
-            return ParameterValues.clicked
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -730,8 +706,6 @@ private extension OnboardingSharedPixelEvent {
                     return value.map { $0.rawValue }.joined(separator: ",")
                 }
             }
-        case .topSitesPicker(.clicked(let sites)):
-            return sites.map(\.rawValue).joined(separator: ",")
         case .searchChatToggle(let event):
             switch event {
             case .shown:

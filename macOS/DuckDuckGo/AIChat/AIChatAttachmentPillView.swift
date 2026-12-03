@@ -216,6 +216,10 @@ final class AIChatAttachmentPillView: NSView {
     func update(with pastedText: AIChatPastedText) {
         characterCount = pastedText.length
         characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        // PoC: the first words tell several pastes apart.
+        let snippet = pastedText.title
+        titleLabel.stringValue = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTitle : "\"" + String(snippet.prefix(40))
+        toolTip = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTooltip : String(pastedText.content.prefix(200))
         baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
         applyCharacterCount()
     }

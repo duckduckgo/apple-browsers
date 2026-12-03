@@ -26,6 +26,7 @@ final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
         static let width: CGFloat = 174
+        static let minimumWidth: CGFloat = 110
         static let height: CGFloat = 40
         static let horizontalPadding: CGFloat = 12
         static let iconSize: CGFloat = 16
@@ -38,6 +39,12 @@ final class AIChatAttachmentPillView: NSView {
     }
 
     static let totalHeight: CGFloat = Constants.height
+
+    /// Below this a carousel scrolls instead of shrinking its pills further.
+    static let minimumWidth: CGFloat = Constants.minimumWidth
+
+    /// Just above fitting-size compression, so a carousel narrows its pills before it widens anything around it.
+    static let shrinkPriority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.fittingSizeCompression.rawValue + 10)
 
     var onRemove: (() -> Void)?
 
@@ -60,7 +67,7 @@ final class AIChatAttachmentPillView: NSView {
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
         label.font = .systemFont(ofSize: 13)
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
         return label
     }()
 
@@ -70,6 +77,7 @@ final class AIChatAttachmentPillView: NSView {
         label.maximumNumberOfLines = 1
         label.font = .systemFont(ofSize: 11)
         label.isHidden = true
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
         return label
     }()
 
@@ -81,7 +89,7 @@ final class AIChatAttachmentPillView: NSView {
         stack.alignment = .leading
         stack.spacing = 0
         stack.detachesHiddenViews = true
-        stack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        stack.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
         return stack
     }()
 
@@ -173,7 +181,9 @@ final class AIChatAttachmentPillView: NSView {
 
         NSLayoutConstraint.activate([
             removeTrailing,
-            widthAnchor.constraint(equalToConstant: Constants.width),
+            widthAnchor.constraint(lessThanOrEqualToConstant: Constants.width),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.minimumWidth),
+            widthAnchor.constraint(equalToConstant: Constants.width).priority(Self.shrinkPriority),
             heightAnchor.constraint(equalToConstant: Constants.height),
 
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.horizontalPadding),

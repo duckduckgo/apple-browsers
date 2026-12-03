@@ -218,6 +218,23 @@ class MainViewController: UIViewController {
                                                                                                     featureFlagger: featureFlagger))
 
     var tabsBarController: TabsBarViewController?
+    var tabSidebarController: TabSidebarViewController?
+    /// At the top of the tabs sidebar, on its favicons' axis, in both layouts.
+    var tabSidebarToggle: BrowserChromeButton?
+    var tabSidebarToggleCenterX: NSLayoutConstraint?
+    var tabSidebarToggleCenterY: NSLayoutConstraint?
+    /// At the foot of the iPad tabs rail, concentric with the window's corner where it's large enough.
+    var tabSidebarNewTabButton: UIView?
+    var tabSidebarNewTabCenterX: NSLayoutConstraint?
+    var tabSidebarNewTabCenterY: NSLayoutConstraint?
+    var tabSidebarCornerProbe: UIView?
+    /// What the address bar row's More menu lists now.
+    var tabSidebarOverflowedControls: [TabSidebarToolbarControl] = []
+    /// Moves the address bar row so it centres on the tabs sidebar's toggle.
+    var tabSidebarTopRowPadding: CGFloat = 0
+    var tabSidebarAnimator: UIViewPropertyAnimator?
+    var appliedTabSidebarPresentation: TabSidebarPresentation?
+    var tabSidebarCancellables = Set<AnyCancellable>()
     var suggestionTrayController: SuggestionTrayViewController?
 
     let homePageConfiguration: HomePageConfiguration
@@ -980,7 +997,7 @@ class MainViewController: UIViewController {
             view.bottomAnchor.constraint(equalTo: superview.bottomAnchor),
             view.heightAnchor.constraint(greaterThanOrEqualToConstant: 0),
             view.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
-            view.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            view.leadingAnchor.constraint(equalTo: viewCoordinator.tabSidebarColumn.trailingAnchor),
 
         ]
         if usesFloatingUI {
@@ -1142,6 +1159,7 @@ class MainViewController: UIViewController {
 
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
 
+        startTabSidebarObservation()
         _ = AppWidthObserver.shared.willResize(toWidth: view.frame.width)
         applyWidth()
 
@@ -1208,6 +1226,7 @@ class MainViewController: UIViewController {
         tabsBarController?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
         swipeTabsCoordinator?.refresh(tabsModel: tabManager.currentTabsModel, scrollToSelected: true)
 
+        updateChromeLayoutInputs()
         _ = AppWidthObserver.shared.willResize(toWidth: view.frame.width)
         applyWidth()
 
@@ -3842,6 +3861,7 @@ class MainViewController: UIViewController {
     }
 
     func refreshOmniBar() {
+        refreshTabSidebar()
         if isPad {
             viewCoordinator.omniBar.bindIPadDraft(to: tabManager.currentTabsModel.currentTab)
         }
@@ -4184,12 +4204,14 @@ class MainViewController: UIViewController {
 
     private var isApplyingWidth = false
 
-    private func applyWidth(for size: CGSize? = nil) {
+    func applyWidth(for size: CGSize? = nil) {
         // Re-entrancy guard: a refreshOmniBar side-effect calls applyWidth() with no size
         // mid-rotation, which reads stale view.bounds and re-applies the wrong chrome mode.
         guard !isApplyingWidth else { return }
         isApplyingWidth = true
         defer { isApplyingWidth = false }
+
+        applyTabSidebarLayout(animated: false)
 
         if AppWidthObserver.shared.isLargeWidth {
             applyLargeWidth()
@@ -4270,7 +4292,7 @@ class MainViewController: UIViewController {
 
     private func applyLargeWidth() {
         if isInMinimalChromeLayout { tearDownMinimalChrome() }
-        viewCoordinator.tabBarContainer.isHidden = false
+        viewCoordinator.tabBarContainer.isHidden = isTabSidebarActive
         reconcileToolbarVisibilityForCurrentTab()
         viewCoordinator.omniBar.enterPadState()
 
@@ -4447,6 +4469,7 @@ class MainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        tabSidebarDidLayoutSubviews()
         if isFloatingUIEnabled {
             // Guide and selection settle after layout.
             DispatchQueue.main.async { [weak self] in
@@ -4491,7 +4514,8 @@ class MainViewController: UIViewController {
 
         let barView = omniBar.barView
         let isTopPosition = !appSettings.currentAddressBarPosition.isBottom
-        let shouldRound = AppWidthObserver.shared.isLargeWidth && isTopPosition && barView.isWindowedPresentation
+        // Beside the tabs sidebar the bar isn't at a window corner, so it stays square.
+        let shouldRound = AppWidthObserver.shared.isLargeWidth && isTopPosition && barView.isWindowedPresentation && !isTabSidebarActive
 
         barView.layer.cornerCurve = .continuous
         barView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
@@ -6508,8 +6532,14 @@ extension MainViewController: BrowserChromeDelegate {
             let topBarsConstant = sharedRowTopSpacing - browserTabsOffset * (1.0 - slideRatio)
             viewCoordinator.constraints.tabBarContainerTop.constant = topBarsConstant
         }
+        let rowPadding = tabSidebarTopRowPadding
         viewCoordinator.constraints.navigationBarContainerTop.constant =
-            sharedRowTopSpacing + windowControlsOffset + browserTabsOffset + -navBarTopOffset * (1.0 - slideRatio)
+            sharedRowTopSpacing + windowControlsOffset + browserTabsOffset + rowPadding - (navBarTopOffset + rowPadding) * (1.0 - slideRatio)
+    }
+
+    /// Re-applies the address bar row's top position, for a change in `tabSidebarTopRowPadding`.
+    func refreshNavigationBarTopForTabSidebar() {
+        updateNavBarConstant(lastChromeVisibilityPercent)
     }
 
     private var sharesWindowControlsRow: Bool {
@@ -10026,6 +10056,7 @@ extension MainViewController {
         updateFindInPage()
 
         revealChromeIfPinned()
+        tabSidebarTraitsDidChange(from: previousTraitCollection)
     }
 
     func refreshStatusBarBackgroundAfterAIChrome() {

@@ -34,7 +34,9 @@ extension IOSLaunchSettings {
          fireAnimation(settings),
          autoClearOptions(settings),
          autoClearTiming(settings),
-         segmentSkip(keyValueStore)]
+         segmentSkip(keyValueStore),
+         showsTabsInSidebar(settings),
+         tabSidebarPresentation(settings)]
     }
 
     static func addressBarPosition(_ settings: AppSettings) -> LaunchSetting {
@@ -59,6 +61,20 @@ extension IOSLaunchSettings {
                 summary: "Animation played by the Fire button.",
                 options: FireButtonAnimationType.allCases,
                 name: \.rawValue) { settings.currentFireButtonAnimation = $0 }
+    }
+
+    static func showsTabsInSidebar(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("settings.showTabsInSidebar",
+                      summary: "Lists tabs in a sidebar in regular-width windows (needs the verticalTabs flag).") { (value: Bool) in
+            settings.showsTabsInSidebar = value
+        }
+    }
+
+    static func tabSidebarPresentation(_ settings: AppSettings) -> LaunchSetting {
+        .choice("settings.tabSidebarPresentation",
+                summary: "Whether the tabs sidebar shows titled tabs or a rail of favicons.",
+                options: TabSidebarPresentation.allCases,
+                name: \.rawValue) { settings.tabSidebarPresentation = $0 }
     }
 
     static func autoClearOptions(_ settings: AppSettings) -> LaunchSetting {

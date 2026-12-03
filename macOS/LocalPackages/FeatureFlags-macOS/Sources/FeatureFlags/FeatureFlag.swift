@@ -745,6 +745,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// Shows tabs in a full-height sidebar instead of the horizontal tab bar.
+    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    case verticalTabs
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -1198,6 +1201,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
+        case .verticalTabs:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.verticalTabs))
         }
     }
 

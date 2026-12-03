@@ -89,8 +89,11 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     var isForwardButtonHidden: Bool {
-        get { forwardButtonView.isHidden }
-        set { forwardButtonView.isHidden = newValue }
+        get { isForwardHiddenByState }
+        set {
+            isForwardHiddenByState = newValue
+            applyToolbarOverflow()
+        }
     }
 
     var isBookmarksButtonHidden: Bool {
@@ -153,8 +156,73 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
     
     var isExternalRefreshButtonHidden: Bool {
-        get { externalRefreshButtonView.isHidden }
-        set { externalRefreshButtonView.isHidden = newValue }
+        get { isExternalRefreshHiddenByState }
+        set {
+            isExternalRefreshHiddenByState = newValue
+            applyToolbarOverflow()
+        }
+    }
+
+    // MARK: Toolbar overflow (iPad tabs sidebar)
+
+    private lazy var fieldFillsSlotConstraints = [
+        searchAreaContainerView.leadingAnchor.constraint(equalTo: searchAreaAlignmentView.leadingAnchor).withPriority(.required - 1),
+        searchAreaContainerView.trailingAnchor.constraint(equalTo: searchAreaAlignmentView.trailingAnchor).withPriority(.required - 1),
+    ]
+
+    /// Beside the iPad tabs sidebar the field stretches across the whole space between the button groups instead of
+    /// centring in the row; the toolbar moves controls into More so that space keeps
+    /// `TabSidebarToolbarOverflow.minimumFieldWidth`.
+    var fieldFillsSlot = false {
+        didSet {
+            guard fieldFillsSlot != oldValue else { return }
+            fieldFillsSlotConstraints.forEach { $0.isActive = fieldFillsSlot }
+        }
+    }
+
+    private var isForwardHiddenByState = false
+    private var isExternalRefreshHiddenByState = false
+
+    /// Shows the controls that didn't fit beside the iPad tabs sidebar; hidden while nothing has overflowed.
+    let moreButtonView = BrowserChromeButton()
+
+    /// Controls moved into the More menu; their own visibility still follows the bar's state underneath.
+    var overflowedToolbarControls: Set<TabSidebarToolbarControl> = [] {
+        didSet {
+            guard overflowedToolbarControls != oldValue else { return }
+            applyToolbarOverflow()
+        }
+    }
+
+    private func applyToolbarOverflow() {
+        forwardButtonView.isHidden = isForwardHiddenByState || overflowedToolbarControls.contains(.forward)
+        externalRefreshButtonView.isHidden = isExternalRefreshHiddenByState || overflowedToolbarControls.contains(.reload)
+        moreButtonView.isHidden = overflowedToolbarControls.isEmpty
+    }
+
+    /// Each side's width that can't move: its margin, its buttons that always stay and its gap to the field. `excluding`
+    /// names lent buttons that can overflow.
+    func toolbarFixedWidths(excluding overflowable: [UIView]) -> (leading: CGFloat, trailing: CGFloat, buttonSpacing: CGFloat) {
+        let movable = overflowable + [forwardButtonView, externalRefreshButtonView, moreButtonView]
+        let spacing = trailingButtonsContainer.spacing
+        func fixedWidth(of container: UIStackView, margin: CGFloat) -> CGFloat {
+            let fixed = container.arrangedSubviews.filter { view in !view.isHidden && !movable.contains { $0 === view } }
+            let buttons = fixed.reduce(0) { $0 + $1.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width + spacing } - spacing
+            return abs(margin) + buttons + stackView.spacing
+        }
+        return (fixedWidth(of: leadingButtonsContainer, margin: stackViewLeadingConstraint?.constant ?? 0),
+                fixedWidth(of: trailingButtonsContainer, margin: stackViewTrailingConstraint?.constant ?? 0),
+                spacing)
+    }
+
+    /// Widths of the omnibar's own overflowable controls that its state shows.
+    var overflowableControlWidths: [TabSidebarToolbarControl: CGFloat] {
+        var widths: [TabSidebarToolbarControl: CGFloat] = [:]
+        if !isForwardHiddenByState { widths[.forward] = forwardButtonView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }
+        if !isExternalRefreshHiddenByState {
+            widths[.reload] = externalRefreshButtonView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+        }
+        return widths
     }
 
     var isCustomizableButtonHidden: Bool {
@@ -212,6 +280,14 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     private(set) var layoutMode: OmniBarLayoutMode = .compact
 
+    /// The phone's tighter button spacing and margins in the iPad layout, for a row too narrow for the iPad's.
+    var usesCompactButtonSpacing = false {
+        didSet {
+            guard usesCompactButtonSpacing != oldValue else { return }
+            applyLayoutMode(layoutMode)
+        }
+    }
+
     var isExpandedPhoneLayout = false {
         didSet {
             updateVerticalSpacing()
@@ -261,7 +337,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         readableSearchAreaWidthConstraint?.isActive = showButtons && newMode == .expandedPad
         largeSizeSpacingConstraint?.isActive = showButtons
 
-        let isExpandedPhone = newMode == .expandedPhone
+        let isExpandedPhone = newMode == .expandedPhone || (showButtons && usesCompactButtonSpacing)
         leadingButtonsContainer.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeButtonSpacing : Metrics.iPadButtonSpacing
         trailingButtonsContainer.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeButtonSpacing : Metrics.iPadButtonSpacing
         stackView.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeSpacing : Metrics.expandedPadSizeSpacing
@@ -756,7 +832,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     private var omniBarLongPressInteraction: UIContextMenuInteraction?
     private var isShowingOmniBarLongPressPreview = false
     private var omniBarLongPressPendingAction: (() -> Void)?
-    private let defaultBackgroundColor = UIColor(designSystemColor: .background)
+    /// The address bar row's surface when the bar isn't floating glass.
+    static let chromeSurfaceColor = UIColor(designSystemColor: .background)
+    private let defaultBackgroundColor = DefaultOmniBarView.chromeSurfaceColor
     private let isFloatingUIEnabled: Bool
     fileprivate var savedBarChromeBackgroundColor: UIColor?
     fileprivate var savedBarViewBackgroundColor: UIColor?
@@ -1137,6 +1215,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         trailingButtonsContainer.addArrangedSubview(fireButtonView)
         trailingButtonsContainer.addArrangedSubview(tabSwitcherContainerView)
         trailingButtonsContainer.addArrangedSubview(bookmarksButtonView)
+        trailingButtonsContainer.addArrangedSubview(moreButtonView)
         trailingButtonsContainer.addArrangedSubview(menuButtonView)
         trailingButtonsContainer.addArrangedSubview(settingsButtonView)
 
@@ -1211,7 +1290,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaView.leadingAnchor.constraint(equalTo: chromeContentContainerView.leadingAnchor),
             searchAreaView.trailingAnchor.constraint(equalTo: chromeContentContainerView.trailingAnchor),
 
-            searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            // Just below required, so the field can fill the space between the button groups beside the iPad tabs sidebar.
+            searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor).withPriority(.required - 2),
 
             activeOutlineView.leadingAnchor.constraint(equalTo: searchAreaContainerView.leadingAnchor, constant: -Metrics.activeBorderWidth),
             activeOutlineView.trailingAnchor.constraint(equalTo: searchAreaContainerView.trailingAnchor, constant: Metrics.activeBorderWidth),
@@ -1254,6 +1334,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         DefaultOmniBarView.activateItemSizeConstraints(for: passwordsButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: fireButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: menuButtonView)
+        DefaultOmniBarView.activateItemSizeConstraints(for: moreButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: settingsButtonView)
 
         setUpExpandedSearchAreaConstraints()
@@ -1323,6 +1404,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
         menuButtonView.setImage(DesignSystemImages.Glyphs.Size24.menuHamburger)
         DefaultOmniBarView.setUpCommonProperties(for: menuButtonView)
+        moreButtonView.setImage(DesignSystemImages.Glyphs.Size24.moreApple)
+        DefaultOmniBarView.setUpCommonProperties(for: moreButtonView)
+        moreButtonView.showsMenuAsPrimaryAction = true
+        moreButtonView.isHidden = true
 
         settingsButtonView.setImage(DesignSystemImages.Glyphs.Size24.settings)
         DefaultOmniBarView.setUpCommonProperties(for: settingsButtonView)
@@ -1481,6 +1566,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         passwordsButtonView.accessibilityTraits = .button
 
         menuButtonView.accessibilityLabel = "Browsing Menu"
+        moreButtonView.accessibilityLabel = UserText.toolbarMoreButtonAccessibilityLabel
+        moreButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.More"
         menuButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.BrowsingMenu"
         menuButtonView.accessibilityTraits = .button
 

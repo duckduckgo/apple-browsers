@@ -47,6 +47,16 @@ private struct AddressBarKeys: StoringKeys {
     )
 }
 
+private enum TabSidebarStorageKeys: String, StorageKeyDescribing {
+    case showsTabsInSidebar = "com_duckduckgo_ios_showsTabsInSidebar"
+    case tabSidebarPresentation = "com_duckduckgo_ios_tabSidebarPresentation"
+}
+
+private struct TabSidebarKeys: StoringKeys {
+    let showsTabsInSidebar = StorageKey<Bool>(TabSidebarStorageKeys.showsTabsInSidebar)
+    let tabSidebarPresentation = StorageKey<String>(TabSidebarStorageKeys.tabSidebarPresentation)
+}
+
 public class AppUserDefaults: AppSettings {
     
     public struct Notifications {
@@ -62,6 +72,7 @@ public class AppUserDefaults: AppSettings {
         public static let inspectableWebViewsToggled = Notification.Name("com.duckduckgo.app.DidToggleInspectableWebViews")
         public static let addressBarPositionChanged = Notification.Name("com.duckduckgo.app.AddressBarPositionChanged")
         public static let keepAddressBarVisibleOnIPadChanged = Notification.Name("com.duckduckgo.app.KeepAddressBarVisibleOnIPadChanged")
+        public static let tabSidebarSettingsChanged = Notification.Name("com.duckduckgo.app.TabSidebarSettingsChanged")
         public static let refreshButtonSettingsChanged = Notification.Name("com.duckduckgo.refreshButton.settings.changed")
         public static let customizationSettingsChanged = Notification.Name("com.duckduckgo.customization.settings.changed")
         public static let showsFullURLAddressSettingChanged = Notification.Name("com.duckduckgo.app.ShowsFullURLAddressSettingChanged")
@@ -297,6 +308,32 @@ public class AppUserDefaults: AppSettings {
         set {
             addressBarStorage.keepAddressBarVisibleOnIPad = newValue
             NotificationCenter.default.post(name: Notifications.keepAddressBarVisibleOnIPadChanged, object: newValue)
+        }
+    }
+
+    private var tabSidebarStorage: any KeyedStoring<TabSidebarKeys> {
+        UserDefaults.app.keyedStoring()
+    }
+
+    var showsTabsInSidebar: Bool {
+        get {
+            tabSidebarStorage.showsTabsInSidebar ?? false
+        }
+
+        set {
+            tabSidebarStorage.showsTabsInSidebar = newValue
+            NotificationCenter.default.post(name: Notifications.tabSidebarSettingsChanged, object: nil)
+        }
+    }
+
+    var tabSidebarPresentation: TabSidebarPresentation {
+        get {
+            tabSidebarStorage.tabSidebarPresentation.flatMap(TabSidebarPresentation.init(storedValue:)) ?? .expanded
+        }
+
+        set {
+            tabSidebarStorage.tabSidebarPresentation = newValue.rawValue
+            NotificationCenter.default.post(name: Notifications.tabSidebarSettingsChanged, object: nil)
         }
     }
     

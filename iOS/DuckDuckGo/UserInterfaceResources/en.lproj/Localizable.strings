@@ -4873,6 +4873,12 @@ Take back control of your personal information with the browser designed for dat
 /* Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies */
 "settings.appearance.hide.tab.bar.while.scrolling.footer" = "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.";
 
+/* Settings screen toggle (iPad) that lists tabs in a sidebar beside the page instead of a tab bar above it */
+"settings.appearance.show.tabs.in.sidebar" = "Show Tabs in Sidebar";
+
+/* Footer below the Show Tabs in Sidebar toggle, explaining that the sidebar only appears in wide windows */
+"settings.appearance.show.tabs.in.sidebar.footer" = "Lists your tabs beside the page when the window is wide enough.";
+
 /* Settings screen cell for opening links in associated apps */
 "settings.associated.apps" = "Open Links in Associated Apps";
 
@@ -5941,6 +5947,21 @@ Take back control of your personal information with the browser designed for dat
 /* Deselect all tabs */
 "tab.select.none" = "Deselect All";
 
+/* VoiceOver label for the sidebar that lists the open tabs */
+"tab.sidebar.accessibility.label" = "Tabs";
+
+/* Button and keyboard shortcut title that narrows the tabs sidebar from a list of tab titles to a rail of icons */
+"tab.sidebar.collapse" = "Collapse Sidebar";
+
+/* Button and keyboard shortcut title that widens the tabs sidebar from a rail of icons to a list of tab titles */
+"tab.sidebar.expand" = "Expand Sidebar";
+
+/* VoiceOver action that moves a tab one place down in the tabs sidebar */
+"tab.sidebar.move.down" = "Move Down";
+
+/* VoiceOver action that moves a tab one place up in the tabs sidebar */
+"tab.sidebar.move.up" = "Move Up";
+
 /* Tab Switcher Accessibility Label */
 "tab.switcher.accessibility.label" = "Tab Switcher";
 
@@ -6009,6 +6030,9 @@ Take back control of your personal information with the browser designed for dat
 
 /* Confirmation of an action - populated with a domain name */
 "toast.protection.enabled" = "Privacy Protection enabled for %@";
+
+/* VoiceOver label for the address bar row button that lists the buttons that didn't fit beside the iPad tabs sidebar */
+"toolbar.more.button.accessibility.label" = "More";
 
 /* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
 "translation.banner.subtitle" = "%1$@ to %2$@";

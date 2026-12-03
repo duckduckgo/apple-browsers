@@ -120,6 +120,52 @@ class TabsBarViewController: UIViewController {
         return button
     }()
 
+    /// The Duck.ai and Fire buttons, in their order here. They move to the address bar row while the tabs sidebar
+    /// stands in for this bar, and keep their actions, menus and state.
+    var lendableButtons: [UIView] { duckAIButtons + [fireButton] }
+    private var duckAIButtons: [UIView] { [aiChatChip, aiChatMenuButton] }
+
+    /// The Duck.ai button this bar shows now (the chip or the menu button); nil when Duck.ai is off.
+    var visibleDuckAIButton: UIView? {
+        duckAIButtons.first { !$0.isHidden }
+    }
+
+    /// What tapping the visible Duck.ai button does, for a menu that stands in for it.
+    func performDuckAIButtonAction() {
+        if !aiChatChip.isHidden {
+            aiChatChip.textButton.sendActions(for: .touchUpInside)
+        } else if !aiChatMenuButton.isHidden {
+            aiChatMenuButton.sendActions(for: .touchUpInside)
+        }
+    }
+    private var isAIChatMenuButtonIconOnly = false
+    private var aiChatMenuButtonHasContextualSession = false
+    private var aiChatMenuButtonIconOnlyWidth: NSLayoutConstraint?
+
+    /// Puts the Fire button and the Duck.ai buttons, each when asked, at the start of `stack`; the rest stay here.
+    /// - Parameter iconOnlyDuckAI: For a row too narrow for the "Duck.ai" pill: the menu button shows just its icon,
+    ///   styled like its neighbours, rather than wrapping or clipping its title.
+    func lendButtons(to stack: UIStackView, includingFire: Bool = true, includingDuckAI: Bool, iconOnlyDuckAI: Bool) {
+        setAIChatMenuButtonIconOnly(iconOnlyDuckAI)
+        let lent = (includingDuckAI ? duckAIButtons : []) + (includingFire ? [fireButton] : [])
+        guard lendableButtons.map({ $0.superview === stack }) != lendableButtons.map({ button in lent.contains { $0 === button } }) else { return }
+        reclaimLentButtons()
+        setAIChatMenuButtonIconOnly(iconOnlyDuckAI)
+        // The address field gives way to the Duck.ai labels, so they keep their natural width and never wrap or clip.
+        aiChatChip.textButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        aiChatMenuButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        lent.reversed().forEach { stack.insertArrangedSubview($0, at: 0) }
+    }
+
+    func reclaimLentButtons() {
+        guard isViewLoaded else { return }
+        setAIChatMenuButtonIconOnly(false)
+        lendableButtons.enumerated().forEach { index, button in
+            guard button.superview !== buttonsStack else { return }
+            buttonsStack.insertArrangedSubview(button, at: min(index, buttonsStack.arrangedSubviews.count))
+        }
+    }
+
     lazy var addTabButton: UIButton = {
         createButton(image: DesignSystemImages.Glyphs.Size24.add)
     }()
@@ -363,14 +409,35 @@ class TabsBarViewController: UIViewController {
 
     /// Mirrors the iPhone address-bar glyph so the pill and that button never disagree.
     func updateAIChatMenuButtonForContextualChat(hasContextualSession: Bool) {
-        aiChatMenuButton.configuration?.image = Self.aiChatMenuButtonGlyph(hasContextualSession: hasContextualSession)
+        aiChatMenuButtonHasContextualSession = hasContextualSession
+        aiChatMenuButton.configuration?.image = Self.aiChatMenuButtonGlyph(hasContextualSession: hasContextualSession,
+                                                                          iconOnly: isAIChatMenuButtonIconOnly)
     }
 
-    private static func aiChatMenuButtonGlyph(hasContextualSession: Bool) -> UIImage {
-        let glyph = hasContextualSession
-            ? DesignSystemImages.Glyphs.Size16.aiChatDown
-            : DesignSystemImages.Glyphs.Size16.aiChat
+    private static func aiChatMenuButtonGlyph(hasContextualSession: Bool, iconOnly: Bool = false) -> UIImage {
+        let glyph = switch (hasContextualSession, iconOnly) {
+        case (true, true): DesignSystemImages.Glyphs.Size24.aiChatDown
+        case (false, true): DesignSystemImages.Glyphs.Size24.aiChat
+        case (true, false): DesignSystemImages.Glyphs.Size16.aiChatDown
+        case (false, false): DesignSystemImages.Glyphs.Size16.aiChat
+        }
         return glyph.withRenderingMode(.alwaysTemplate)
+    }
+
+    /// The pill's title, fill and insets go, and it takes its neighbours' 44pt width and 24pt glyph.
+    private func setAIChatMenuButtonIconOnly(_ iconOnly: Bool) {
+        guard iconOnly != isAIChatMenuButtonIconOnly, var config = aiChatMenuButton.configuration else { return }
+        isAIChatMenuButtonIconOnly = iconOnly
+        config.title = iconOnly ? nil : UserText.actionOpenAIChat
+        config.image = Self.aiChatMenuButtonGlyph(hasContextualSession: aiChatMenuButtonHasContextualSession, iconOnly: iconOnly)
+        config.imagePadding = iconOnly ? 0 : Constants.aiChatMenuButtonImagePadding
+        config.contentInsets = iconOnly ? .zero : Constants.aiChatMenuButtonContentInsets
+        config.background.backgroundColor = iconOnly ? .clear : UIColor(designSystemColor: .controlsFillPrimary)
+        aiChatMenuButton.configuration = config
+        if aiChatMenuButtonIconOnlyWidth == nil {
+            aiChatMenuButtonIconOnlyWidth = aiChatMenuButton.widthAnchor.constraint(equalToConstant: Constants.buttonWidth)
+        }
+        aiChatMenuButtonIconOnlyWidth?.isActive = iconOnly
     }
 
     @objc private func onFireButtonPressed() {
@@ -1160,7 +1227,11 @@ extension MainViewController: TabsBarDelegate {
         guard let tab = tabManager.currentTabsModel.get(tabAt: index) else {
             return
         }
+        selectTabFromTabStrip(tab)
+    }
 
+    /// A tab picked from the tabs bar or the tabs sidebar.
+    func selectTabFromTabStrip(_ tab: Tab) {
         // Tabs bar is iPad only and this is to work around on a problem iOS 26 which will be fixed later with Xcode 26.
         let switchesTab = tab !== tabManager.currentTabsModel.currentTab
         if switchesTab {
@@ -1184,8 +1255,13 @@ extension MainViewController: TabsBarDelegate {
     }
 
     func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int) {
+        guard let keptTab = tabManager.currentTabsModel.get(tabAt: index) else { return }
+        confirmCloseOtherTabs(keeping: keptTab)
+    }
+
+    /// Asks before closing every tab but `keptTab`, from the tabs bar's or the tabs sidebar's menu.
+    func confirmCloseOtherTabs(keeping keptTab: Tab) {
         let model = tabManager.currentTabsModel
-        guard let keptTab = model.get(tabAt: index) else { return }
         let otherTabsCount = model.tabs.count - 1
         guard otherTabsCount > 0 else { return }
 

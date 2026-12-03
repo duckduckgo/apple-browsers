@@ -107,6 +107,17 @@ struct SettingsAppearanceView: View {
                 }
             }
 
+            if viewModel.isTabSidebarSettingAvailable {
+                Section {
+                    SettingsCellView(label: UserText.settingsShowTabsInSidebar,
+                                     accessory: .toggle(isOn: viewModel.showsTabsInSidebarBinding))
+                } header: {
+                    Text(UserText.settingsTabsSection)
+                } footer: {
+                    Text(UserText.settingsShowTabsInSidebarFooter)
+                }
+            }
+
             // Customizable buttons specific settings.
             if viewModel.mobileCustomization.isEnabled {
                 Section {

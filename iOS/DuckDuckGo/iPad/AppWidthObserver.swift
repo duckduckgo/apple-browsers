@@ -19,23 +19,26 @@
 
 import Foundation
 import Core
+import UIKit
 
 public class AppWidthObserver {
-    
-    struct Constants {
-        
-        static let minPadWidth: CGFloat = 678
-        
-    }
     
     public static let shared = AppWidthObserver()
 
     // mutable for testing
     var isPad = UIDevice.current.userInterfaceIdiom == .pad
     var currentWidth: CGFloat = 0
-    
+    /// The main scene's; set by `MainViewController` before it applies a new width.
+    var horizontalSizeClass: UIUserInterfaceSizeClass = .unspecified
+    /// Feature flag and setting together, on iPad; set by `MainViewController`.
+    var prefersTabSidebar = false
+
+    var chromeLayout: ChromeLayout {
+        ChromeLayout(isPad: isPad, width: currentWidth, horizontalSizeClass: horizontalSizeClass, prefersTabSidebar: prefersTabSidebar)
+    }
+
     public var isLargeWidth: Bool {
-        return isPad && currentWidth >= Constants.minPadWidth
+        chromeLayout.usesLargeWidthChrome
     }
 
     private init() {}

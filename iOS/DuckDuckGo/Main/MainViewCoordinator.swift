@@ -78,6 +78,8 @@ class MainViewCoordinator {
     weak var parentController: UIViewController?
     let superview: UIView
 
+    /// The tabs sidebar's full-height column: titled tabs or a rail, and zero wide when it's off.
+    let tabSidebarColumn = UILayoutGuide()
     var contentContainer: UIView!
     /// iPad only: the column beside the page that hosts the contextual Duck.ai surface.
     var contextualSidebarContainer: UIView?
@@ -129,6 +131,11 @@ class MainViewCoordinator {
     let constraints = Constraints()
     var toolbarHandler: ToolbarStateHandling!
     private var standardStatusBackgroundColor: UIColor?
+    /// Set while the tabs sidebar shows: the status area takes the address bar row's surface, which the rail beside it
+    /// shares, instead of the hidden tabs bar's.
+    var tabSidebarChromeSurface: UIColor? {
+        didSet { applyResolvedStatusBackgroundColor() }
+    }
     private var statusBackgroundPresentation: StatusBackgroundPresentation = .standard
     private var statusBackgroundPresentationBeforeOmnibarEditing: StatusBackgroundPresentation?
     private var voiceModeBackgroundColor: UIColor?
@@ -314,6 +321,7 @@ class MainViewCoordinator {
         var contentContainerTopToAIChatHeader: NSLayoutConstraint!
         var contextualSidebarShown: NSLayoutConstraint?
         var contextualSidebarHidden: NSLayoutConstraint?
+        var tabSidebarColumnWidth: NSLayoutConstraint!
 
     }
 
@@ -1074,6 +1082,9 @@ class MainViewCoordinator {
     }
 
     private func resolvedStatusBackgroundColor() -> UIColor {
+        if let tabSidebarChromeSurface, statusBackgroundPresentation == .standard {
+            return tabSidebarChromeSurface
+        }
         if !newTabPageInputPresentation.reservesAddressBarSpace, statusBackgroundPresentation == .standard {
             return .clear
         }

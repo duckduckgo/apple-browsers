@@ -525,7 +525,13 @@ extension MainViewFactory {
 /// Add constraint functions
 extension MainViewFactory {
 
+    /// All chrome starts where the tabs sidebar's full-height column ends: the window's edge unless the sidebar shows.
+    private var chromeLeading: NSLayoutXAxisAnchor {
+        coordinator.tabSidebarColumn.trailingAnchor
+    }
+
     private func constrainViews() {
+        constrainTabSidebarColumn()
         constrainLogoBackground()
         constrainTopSlideContainer()
         constrainWindowControlsRowBackground()
@@ -543,11 +549,23 @@ extension MainViewFactory {
         constrainAIChatTabChatHeaderContainer()
     }
 
+    private func constrainTabSidebarColumn() {
+        let column = coordinator.tabSidebarColumn
+        superview.addLayoutGuide(column)
+        coordinator.constraints.tabSidebarColumnWidth = column.widthAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            column.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            column.topAnchor.constraint(equalTo: superview.topAnchor),
+            column.bottomAnchor.constraint(equalTo: superview.bottomAnchor),
+            coordinator.constraints.tabSidebarColumnWidth,
+        ])
+    }
+
     private func constrainWindowControlsRowBackground() {
         guard #available(iOS 26, *), isPad, let background = coordinator.windowControlsRowBackground else { return }
         let guide = superview.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
         NSLayoutConstraint.activate([
-            background.constrainView(superview, by: .leading),
+            background.leadingAnchor.constraint(equalTo: chromeLeading),
             background.constrainView(superview, by: .trailing),
             background.constrainAttribute(.height, to: MainViewCoordinator.Constants.tabBarContainerHeight),
             background.topAnchor.constraint(equalTo: guide.topAnchor, constant: MainViewCoordinator.Constants.windowControlsRowTopSpacing),
@@ -580,7 +598,7 @@ extension MainViewFactory {
 
         NSLayoutConstraint.activate([
             coordinator.constraints.navigationBarContainerTop,
-            container.constrainView(superview, by: .leading),
+            container.leadingAnchor.constraint(equalTo: chromeLeading),
             container.constrainView(superview, by: .trailing),
             coordinator.constraints.navigationBarContainerHeight,
             navigationBarCollectionView.constrainAttribute(.height, to: barHeight),
@@ -606,7 +624,7 @@ extension MainViewFactory {
         }
 
         NSLayoutConstraint.activate([
-            tabBarContainer.constrainView(superview, by: .leading),
+            tabBarContainer.leadingAnchor.constraint(equalTo: chromeLeading),
             tabBarContainer.constrainView(superview, by: .trailing),
             tabBarContainer.constrainAttribute(.height, to: MainViewCoordinator.Constants.tabBarContainerHeight),
             coordinator.constraints.tabBarContainerTop,
@@ -625,8 +643,8 @@ extension MainViewFactory {
             = statusBackground.constrainView(coordinator.superview.safeAreaLayoutGuide, by: .bottom, to: .top)
 
         NSLayoutConstraint.activate([
-            statusBackground.constrainView(superview, by: .width),
-            statusBackground.constrainView(superview, by: .centerX),
+            statusBackground.leadingAnchor.constraint(equalTo: chromeLeading),
+            statusBackground.constrainView(superview, by: .trailing),
             statusBackground.constrainView(superview, by: .top),
             coordinator.constraints.statusBackgroundToNavigationBarContainerBottom,
         ])
@@ -654,7 +672,7 @@ extension MainViewFactory {
             ?? contentContainer.constrainView(superview, by: .trailing)
 
         NSLayoutConstraint.activate([
-            contentContainer.constrainView(superview, by: .leading),
+            contentContainer.leadingAnchor.constraint(equalTo: chromeLeading),
             trailing,
             coordinator.constraints.contentContainerBottomToToolbarTop,
             coordinator.constraints.contentContainerTop,
@@ -695,7 +713,7 @@ extension MainViewFactory {
             let verticalGuide = superview.layoutGuide(for: .safeArea(cornerAdaptation: .vertical))
             coordinator.constraints.toolbarBottom = toolbar.bottomAnchor.constraint(equalTo: verticalGuide.bottomAnchor)
             NSLayoutConstraint.activate([
-                toolbar.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+                toolbar.leadingAnchor.constraint(equalTo: chromeLeading),
                 toolbar.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
                 coordinator.constraints.toolbarHeight,
                 coordinator.constraints.toolbarBottom,
@@ -706,8 +724,8 @@ extension MainViewFactory {
         let toolbarWidthMod = isiOS26 ? 14.0 : 4.0
         coordinator.constraints.toolbarBottom = toolbar.constrainView(superview.safeAreaLayoutGuide, by: .bottom)
         NSLayoutConstraint.activate([
-            toolbar.constrainView(superview, by: .width, constant: toolbarWidthMod),
-            toolbar.constrainView(superview, by: .centerX),
+            toolbar.leadingAnchor.constraint(equalTo: chromeLeading, constant: -toolbarWidthMod / 2),
+            toolbar.trailingAnchor.constraint(equalTo: superview.trailingAnchor, constant: toolbarWidthMod / 2),
             coordinator.constraints.toolbarHeight,
             coordinator.constraints.toolbarBottom,
         ])
@@ -729,7 +747,7 @@ extension MainViewFactory {
         let separator = coordinator.aiTabCollapsedTopSeparator!
 
         NSLayoutConstraint.activate([
-            separator.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            separator.leadingAnchor.constraint(equalTo: chromeLeading),
             separator.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
             separator.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.bottomAnchor,
                                            constant: -UnifiedToggleInputView.aiTabCollapsedFooterHeight),
@@ -745,7 +763,7 @@ extension MainViewFactory {
 
         NSLayoutConstraint.activate([
             container.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor),
-            container.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            container.leadingAnchor.constraint(equalTo: chromeLeading),
             container.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
         ])
     }
@@ -779,7 +797,7 @@ extension MainViewFactory {
         NSLayoutConstraint.activate([
             container.topAnchor.constraint(equalTo: topAnchor),
             extendsUnderToolbar ? bottomToSuperview : bottomToToolbar,
-            container.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            container.leadingAnchor.constraint(equalTo: chromeLeading),
             container.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
         ])
     }
@@ -789,7 +807,7 @@ extension MainViewFactory {
         NSLayoutConstraint.activate([
             view.topAnchor.constraint(equalTo: superview.topAnchor),
             view.bottomAnchor.constraint(equalTo: superview.bottomAnchor),
-            view.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            view.leadingAnchor.constraint(equalTo: chromeLeading),
             view.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
         ])
     }
@@ -799,9 +817,9 @@ extension MainViewFactory {
         let logo = coordinator.logo!
         let text = coordinator.logoText!
         NSLayoutConstraint.activate([
-            logoContainer.constrainView(superview, by: .width),
+            logoContainer.leadingAnchor.constraint(equalTo: chromeLeading),
+            logoContainer.constrainView(superview, by: .trailing),
             logoContainer.constrainView(superview, by: .height),
-            logoContainer.constrainView(superview, by: .centerX),
             logoContainer.constrainView(superview, by: .centerY),
             logo.constrainView(logoContainer, by: .centerX),
             logo.constrainView(logoContainer, by: .centerY, constant: -72),
@@ -826,8 +844,8 @@ extension MainViewFactory {
         coordinator.constraints.topSlideContainerHeight = topSlideContainer.constrainAttribute(.height, to: 0, relatedBy: .greaterThanOrEqual)
 
         NSLayoutConstraint.activate([
-            topSlideContainer.constrainView(superview, by: .width),
-            topSlideContainer.constrainView(superview, by: .centerX),
+            topSlideContainer.leadingAnchor.constraint(equalTo: chromeLeading),
+            topSlideContainer.constrainView(superview, by: .trailing),
             coordinator.constraints.topSlideContainerHeight,
             coordinator.constraints.topSlideContainerBottomToNavigationBarBottom,
         ])

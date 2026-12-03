@@ -6947,7 +6947,7 @@ extension MainViewController: OmniBarDelegate {
 
         switch context {
         case .newTabPage:
-            menuEntries = tab.buildShortcutsMenu()
+            menuEntries = tab.buildShortcutsMenu(clearTabsAndData: onFirePressed)
             headerEntries = []
 
         case .aiChatTab:
@@ -6956,7 +6956,6 @@ extension MainViewController: OmniBarDelegate {
 
         case .website:
             menuEntries = tab.buildBrowsingMenu(with: menuBookmarksViewModel,
-                                                mobileCustomization: mobileCustomization,
                                                 clearTabsAndData: onFirePressed)
             headerEntries = tab.buildBrowsingMenuHeaderContent()
         }
@@ -7000,7 +6999,6 @@ extension MainViewController: OmniBarDelegate {
         guard let model = tab.buildSheetBrowsingMenu(
             context: context,
             with: menuBookmarksViewModel,
-            mobileCustomization: mobileCustomization,
             browsingMenuSheetCapability: browsingMenuSheetCapability,
             clearTabsAndData: onFirePressed
         ) else {

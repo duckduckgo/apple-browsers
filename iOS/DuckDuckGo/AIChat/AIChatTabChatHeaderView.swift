@@ -134,6 +134,8 @@ final class AIChatTabChatHeaderView: UIView {
         delegate?.aiChatTabChatHeaderUpgradePlateDidBecomeVisible()
     }
 
+    static let chevronButtonAccessibilityIdentifier = "AIChat.Header.Button.Chevron"
+
     /// The left pill's first button: close, home, or none, by layout.
     private lazy var leadingButton: UIButton? = switch layout {
     case .standard:
@@ -141,9 +143,14 @@ final class AIChatTabChatHeaderView: UIView {
                        accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
                        action: #selector(closeTapped))
     case .newTabActionsWithHomeButton:
-        makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
-                       accessibilityLabel: UserText.homeTabTitle,
-                       action: #selector(homeTapped))
+        {
+            let button = makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
+                                        accessibilityLabel: UserText.homeTabTitle,
+                                        action: #selector(homeTapped))
+            // Maestro selects on this, not the localized "Home" label.
+            button.accessibilityIdentifier = Self.chevronButtonAccessibilityIdentifier
+            return button
+        }()
     case .newTabActions:
         nil
     }

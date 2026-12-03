@@ -21,7 +21,7 @@ something wrong and nothing catches it during the task. Procedures live in
   configuration currently contains.
 - Before reviewing any change, read `REVIEW.md` first (and `REVIEW-pixels.md` for
   pixel or wide event changes).
-- Pull requests: fill in `.github/PULL_REQUEST_TEMPLATE.md`. If the
-  `SnapshotReferences` submodule changed, run
-  `./scripts/open-snapshot-submodule-pr.sh` first and add the PR link it
-  prints to the description.
+- PR bodies need a `Task/Issue URL: <asana url>` line; CI reads it. If
+  `SnapshotReferences` changed, run `./scripts/open-snapshot-submodule-pr.sh`
+  first and add the PR link it prints.
+- Redact dev recovery codes from verify-ios sync evidence before publishing it.

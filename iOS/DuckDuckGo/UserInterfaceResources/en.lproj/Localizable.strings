@@ -6083,7 +6083,7 @@ Take back control of your personal information with the browser designed for dat
 "translation.error.retry" = "Retry";
 
 /* Toast when translating a web page failed before any of it was translated */
-"translation.error.translation-failed" = "Couldn’t translate this page";
+"translation.error.translation-failed" = "Page couldn’t be translated";
 
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Show Original Page";

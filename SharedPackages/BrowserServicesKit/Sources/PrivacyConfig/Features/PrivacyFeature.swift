@@ -265,6 +265,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Declared Age Range: age signal request in Sparkle builds
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932696755654
     case declaredAgeRangeSparkle
+
+    /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
+    case trafficLightObserver
 }
 
 public enum TabManagerSubfeature: String, PrivacySubfeature {
@@ -428,10 +432,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Kill switch for the native input attachment privacy disclosure.
     case unifiedToggleInputAttachmentPrivacy
-
-    /// Turns long pastes in the native Duck.ai inputs into pasted-text attachments.
-    /// https://app.asana.com/0/0/1219207880593588/f
-    case unifiedToggleInputPastedText
 
     /// Sweeps a stroke along the keyboard's top edge when it comes up for the native Duck.ai input.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220139278590013
@@ -911,7 +911,7 @@ public enum DuckPlayerSubfeature: String, PrivacySubfeature {
 
 public enum SegmentSkipPrivacySubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .segmentSkip }
-    case mvpEnabled
+    case softLaunchEnabled
 }
 
 public enum SyncPromotionSubfeature: String, PrivacySubfeature {
@@ -1180,4 +1180,5 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case lastPass
     case iCloudPasswords
     case darkReader
+    case protonPass
 }

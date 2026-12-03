@@ -26,7 +26,7 @@ import Common
 import ConcurrencyExtensions
 import Core
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 import WebExtensions
 import WebExtensionsTestSupport

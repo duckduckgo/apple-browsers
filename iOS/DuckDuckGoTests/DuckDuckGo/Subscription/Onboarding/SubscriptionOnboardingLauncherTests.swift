@@ -20,8 +20,7 @@
 import XCTest
 import SwiftUI
 import Persistence
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import DataBrokerProtection_iOS
 import AIChat
 @testable import DuckDuckGo

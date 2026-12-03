@@ -21,7 +21,7 @@ import BrowserServicesKitTestsUtils
 import Common
 import FoundationExtensions
 @_spi(Testing) import Networking
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import WebKit
 import XCTest
 import UserScript
@@ -29,7 +29,6 @@ import UserScript
 @_spi(Testing) import WideEvent
 
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
 

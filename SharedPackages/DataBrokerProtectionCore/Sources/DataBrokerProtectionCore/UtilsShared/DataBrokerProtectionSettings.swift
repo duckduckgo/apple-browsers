@@ -51,6 +51,7 @@ public final class DataBrokerProtectionSettings {
         static let lastManifestVersionsKey = "dbp.lastManifestVersions"
         static let bundleSigningKeyFingerprintKey = "dbp.bundleSigningKeyFingerprint"
         static let preferredRunDateMigrationKey = "dbp.preferredRunDateMigration"
+        static let lastMismatchCalculationDateKey = "dbp.lastMismatchCalculationDate"
     }
 
     public enum SelectedEnvironment: String, Codable {
@@ -149,6 +150,15 @@ public final class DataBrokerProtectionSettings {
         }
         set {
             defaults.set(newValue, forKey: Keys.preferredRunDateMigrationKey)
+        }
+    }
+
+    public var lastMismatchCalculationDate: Date? {
+        get {
+            defaults.object(forKey: Keys.lastMismatchCalculationDateKey) as? Date
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.lastMismatchCalculationDateKey)
         }
     }
 

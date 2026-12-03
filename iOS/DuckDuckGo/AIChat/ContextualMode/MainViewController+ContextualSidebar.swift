@@ -21,18 +21,20 @@ import UIKit
 
 extension MainViewController: AIChatContextualSidebarHosting {
 
-    /// The iPad layout with the tabs bar, in a window wide enough to leave the page a phone's width beside it.
+    /// The iPad layout, in a window wide enough to leave the page a phone's width beside it.
     /// Reads the width the window is resizing to, so a rotation can be judged before it lands.
     var canPresentContextualSidebar: Bool {
         canPresentContextualSidebar(withMargin: 0)
     }
 
+    /// The tabs sidebar keeps its column: the chat moves to a sheet when both don't fit.
     private func canPresentContextualSidebar(withMargin margin: CGFloat) -> Bool {
         typealias Constants = MainViewCoordinator.Constants
         let minimumWindowWidth = Constants.contextualSidebarMinWidth + Constants.contextualSidebarMinPageWidth
+        let tabSidebarWidth = tabSidebarColumnWidth
         return contextualSidebarPresenter != nil
             && AppWidthObserver.shared.isLargeWidth
-            && AppWidthObserver.shared.currentWidth >= minimumWindowWidth + margin
+            && AppWidthObserver.shared.currentWidth - tabSidebarWidth >= minimumWindowWidth + margin
     }
 
     func presentContextualSidebar(_ viewController: UIViewController, animated: Bool, coversPage: Bool) {

@@ -179,6 +179,16 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func tabSidebarSettingsAreWrittenThroughAppSettings() throws {
+        let outcome = try apply(#"{"settings": {"showTabsInSidebar": true, "tabSidebarPresentation": "compact"}}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(appSettings.showsTabsInSidebar)
+        #expect(appSettings.tabSidebarPresentation == .compact)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func settingsMustNameAKnownOption() throws {
         let theme = try apply(#"{"settings.theme": "blue"}"#)
         let autoClear = try apply(#"{"settings.autoClear.options": ["tabs", "cookies"]}"#)

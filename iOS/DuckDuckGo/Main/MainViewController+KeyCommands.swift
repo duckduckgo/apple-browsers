@@ -149,7 +149,7 @@ extension MainViewController {
         ]
 
         let commands = [alwaysAvailable, browsingCommands, findInPageCommands, arrowKeys, tabCommands, indexedTabCommands,
-                        newFireTabCommands, other].flatMap { $0 }
+                        newFireTabCommands, tabSidebarKeyCommands, other].flatMap { $0 }
         commands.forEach {
             $0.wantsPriorityOverSystemBehavior = true
         }

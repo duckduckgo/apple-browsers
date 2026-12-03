@@ -106,6 +106,9 @@ protocol AppSettings: AnyObject, OnboardingDebugAppSettings {
     var currentFireButtonAnimation: FireButtonAnimationType { get set }
     var currentAddressBarPosition: AddressBarPosition { get set }
     var keepAddressBarVisibleOnIPad: Bool { get set }
+    /// Tabs in a leading sidebar wherever the width is regular. Off by default.
+    var showsTabsInSidebar: Bool { get set }
+    var tabSidebarPresentation: TabSidebarPresentation { get set }
     var currentRefreshButtonPosition: RefreshButtonPosition { get set }
     var showFullSiteAddress: Bool { get set }
     var showTrackersBlockedAnimation: Bool { get set }

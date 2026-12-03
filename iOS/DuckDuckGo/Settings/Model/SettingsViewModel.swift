@@ -422,6 +422,19 @@ final class SettingsViewModel: ObservableObject {
         )
     }
 
+    /// The flag is on and this device can ever be wide enough for the sidebar.
+    var isTabSidebarSettingAvailable: Bool {
+        TabSidebarAvailability(featureFlagger: featureFlagger, canDeviceShowTabSidebar: AppWidthObserver.shared.isPad)
+            .isSettingAvailable
+    }
+
+    var showsTabsInSidebarBinding: Binding<Bool> {
+        Binding<Bool>(
+            get: { self.appSettings.showsTabsInSidebar },
+            set: { self.appSettings.showsTabsInSidebar = $0 }
+        )
+    }
+
     var refreshButtonPositionBinding: Binding<RefreshButtonPosition> {
         Binding<RefreshButtonPosition>(
             get: {

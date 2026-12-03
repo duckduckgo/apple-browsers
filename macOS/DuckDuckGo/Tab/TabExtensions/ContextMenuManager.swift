@@ -52,6 +52,12 @@ final class ContextMenuManager: NSObject {
     /// The open menu's separator above Search and its Duck.ai item, which a report landing while the menu is open can show or hide.
     private weak var duckAISeparator: NSMenuItem?
     private weak var duckAIItem: NSMenuItem?
+    private var isDuckAIItemInLinkMenu = false
+    /// The selection the page last reported for the toolbar: one the user made, unlike the word or link WebKit selects
+    /// under a right-click outside the selection.
+    private var userSelectionText: String?
+    /// `userSelectionText` as the last right-click or Control-click began, before the page saw it.
+    private var userSelectionTextAtContextClick: String?
 
     private var isEmailAddress: Bool {
         guard let linkURL, let url = URL(string: linkURL) else {
@@ -113,10 +119,7 @@ final class ContextMenuManager: NSObject {
             .store(in: &cancellables)
 
         selectionToolsEventPublisher
-            .sink { [weak self] event in
-                guard case .menuActionsReported(let report) = event else { return }
-                self?.selectionMenuReportReceived(report)
-            }
+            .sink { [weak self] in self?.selectionToolsEventReceived($0) }
             .store(in: &cancellables)
     }
 }
@@ -236,6 +239,7 @@ extension ContextMenuManager {
             menu.insertItem(.separator(), at: currentIndex)
             menu.insertItem(self.copySelectionMenuItem(), at: currentIndex + 1)
             currentIndex += 2
+            currentIndex += insertDuckAISubmenuForSelectionInLinkMenu(at: currentIndex, in: menu)
         }
 
         if let askAboutLinkURL {
@@ -309,10 +313,31 @@ extension ContextMenuManager {
         updateDuckAIItemVisibility()
     }
 
+    /// WebKit leaves Search Web, where the submenu goes, out of a link's menu. Windows offers the selection's actions
+    /// on a link too, so the submenu goes under Copy instead. Returns the number of items inserted.
+    /// Only for a selection the user made before the click: clicking a link outside the selection selects the link.
+    private func insertDuckAISubmenuForSelectionInLinkMenu(at index: Int, in menu: NSMenu) -> Int {
+        guard selectionToolsAvailability != .unavailable,
+              originalItems?[.searchWeb] == nil,
+              userSelectionTextAtContextClick != nil else { return 0 }
+        let duckAIItem = duckAISubmenuItem()
+        menu.insertItem(duckAIItem, at: index)
+        self.duckAIItem = duckAIItem
+        isDuckAIItemInLinkMenu = true
+        updateDuckAIItemVisibility()
+        return 1
+    }
+
+    /// The page's report for the menu is of the selection the user had as the click began.
+    private var isMenuOnUsersSelection: Bool {
+        guard let text = userSelectionTextAtContextClick, let report = selectionReportPairing.report else { return false }
+        return report.text == text
+    }
+
     /// The separator and the item stay in the menu with the tools on, since the page's report can land after the menu
     /// opened and change whether the submenu offers anything.
     private func updateDuckAIItemVisibility() {
-        let isHidden = selectionContextMenu.items.isEmpty
+        let isHidden = selectionContextMenu.items.isEmpty || (isDuckAIItemInLinkMenu && !isMenuOnUsersSelection)
         duckAISeparator?.isHidden = isHidden
         duckAIItem?.isHidden = isHidden
     }
@@ -327,6 +352,24 @@ extension ContextMenuManager {
             return true
         }
         return isLoadedInSidebar
+    }
+
+    private func selectionToolsEventReceived(_ event: SelectionToolsEvent) {
+        switch event {
+        case .menuActionsReported(let report):
+            selectionMenuReportReceived(report)
+        case .toolbarRequested(let selection, forContextMenu: false):
+            userSelectionText = selection.text
+        case .toolbarRequested(let selection, forContextMenu: true):
+            // A Control-click clears the page's report as it presses, and the menu reports the selection again.
+            if selection.text == userSelectionTextAtContextClick {
+                userSelectionText = selection.text
+            }
+        case .cleared:
+            userSelectionText = nil
+        case .moved:
+            break
+        }
     }
 
     private func selectionMenuReportReceived(_ report: SelectionMenuActionsReport) {
@@ -391,6 +434,10 @@ extension ContextMenuManager {
 // MARK: - NSMenuDelegate
 extension ContextMenuManager: WebViewContextMenuDelegate {
 
+    func webViewWillReceiveContextClick(_ webView: WebView) {
+        userSelectionTextAtContextClick = userSelectionText
+    }
+
     func webView(_ webView: WebView, willOpenContextMenu menu: NSMenu, with event: NSEvent) {
 
         originalItems = menu.items.reduce(into: [WKMenuItemIdentifier: NSMenuItem]()) { partialResult, item in
@@ -453,6 +500,7 @@ private extension ContextMenuManager {
         selectionReportPairing.menuOpened(selectedText: selectedText ?? "", at: ProcessInfo.processInfo.systemUptime)
         duckAISeparator = nil
         duckAIItem = nil
+        isDuckAIItemInLinkMenu = false
 
         // While onboarding locks the window, the page menu only offers items that stay on the page.
         if mainViewController?.allowsUserInteraction == false {

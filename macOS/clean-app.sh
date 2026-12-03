@@ -71,6 +71,8 @@ delete_pixel_history() {
         plist="${HOME}/Library/Group Containers/${group_id}/Library/Preferences/${group_id}.plist"
         [[ -f "${plist}" ]] || continue
         printf '%s' "Deleting fired pixel history in ${group_id} ... "
+        # Without Full Disk Access, macOS blocks reading the file but PlistBuddy reports it as empty
+        cat "${plist}" &>/dev/null || { echo "❌ give Terminal Full Disk Access"; exit 1; }
         entries=$(/usr/libexec/PlistBuddy -c Print "${plist}") || { echo "❌"; exit 1; }
         # Only PixelKit's keys: the rest of this group holds VPN settings.
         # Delete through `defaults`, since cfprefsd writes its cached copy back over direct file edits.

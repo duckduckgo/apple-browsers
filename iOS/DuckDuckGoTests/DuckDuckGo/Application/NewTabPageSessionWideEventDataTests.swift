@@ -111,7 +111,7 @@ struct NewTabPageSessionWideEventDataTests {
         #expect(NewTabPageSessionWideEventData.metadata.pixelName == "new_tab_page_session")
         #expect(NewTabPageSessionWideEventData.metadata.featureName == "new-tab-page-session")
         #expect(NewTabPageSessionWideEventData.metadata.type == "ios-new-tab-page-session")
-        #expect(NewTabPageSessionWideEventData.metadata.version == "1.1.0")
+        #expect(NewTabPageSessionWideEventData.metadata.version == "1.2.0")
     }
 
     @available(iOS 16, *)
@@ -390,6 +390,19 @@ struct NewTabPageSessionWideEventDataTests {
         } else {
             Issue.record("Expected .keepPending, got \(decision)")
         }
+    }
+
+    @available(iOS 16, *)
+    @Test("Redesign flag is emitted when known and omitted when not recorded", .timeLimit(.minutes(1)))
+    func redesignEnabledIsEmittedWhenRecorded() {
+        let data = makeData()
+        #expect(data.jsonParameters()["feature.data.ext.redesign_enabled"] == nil)
+
+        data.redesignEnabled = true
+        #expect(data.jsonParameters()["feature.data.ext.redesign_enabled"] as? Bool == true)
+
+        data.redesignEnabled = false
+        #expect(data.jsonParameters()["feature.data.ext.redesign_enabled"] as? Bool == false)
     }
 
     // MARK: - Codable

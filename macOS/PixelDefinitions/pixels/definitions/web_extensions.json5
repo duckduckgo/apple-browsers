@@ -24,6 +24,13 @@
             "channel"
         ]
     },
+    "web_extension_update_disabled_macos": {
+        "description": "Fires each time an update turns off an enabled Chrome Web Store catalog extension because the new version lacks the user's approval, either when the update is committed or when it fails its first load. Extensions the catalog doesn't list never fire it. Reports the new version.",
+        "owners": ["ayoy"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": [],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "web_extension_version", "channel"]
+    },
     "web_extension_update_download_failed_macos": {
         "description": "Fires when downloading an extension update fails, excluding cancellation. Daily counts affected installations; count counts failures. No package URL, hash or version is sent.",
         "owners": ["diegoreymendez"],
@@ -526,6 +533,20 @@
     "web_extension_api_gaps_lastpass_macos": {
         "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the LastPass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
         "owners": ["diegoreymendez"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_protonpass_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Proton Pass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
         "triggers": ["user_interaction", "page_load"],
         "suffixes": ["daily"],
         "parameters": [

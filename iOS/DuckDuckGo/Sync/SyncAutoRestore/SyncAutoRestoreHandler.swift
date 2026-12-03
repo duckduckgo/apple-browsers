@@ -19,6 +19,8 @@
 
 import Core
 import DDGSync
+import FeatureFlags_iOS
+import PrivacyConfig
 import SyncUI_iOS
 import PixelKit
 
@@ -38,18 +40,26 @@ extension DDGSync: SyncAutoRestoreSyncing {}
 protocol SyncAutoRestoreHandling: SyncAutoRestoreProviding {
     func clearDecision()
     func isEligibleForAutoRestore() -> Bool
-    func restoreFromPreservedAccount(source: SyncAutoRestorePixelSource) async throws
+    @MainActor func restoreFromPreservedAccount(source: SyncAutoRestorePixelSource) async throws
 }
 
 final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
 
+    static let sessionRestoreContextName = "session_restore"
+
     private let decisionManager: SyncAutoRestoreDecisionManaging
     private let syncService: SyncAutoRestoreSyncing
+    private let syncSetupAttemptTracker: SyncSetupAttemptTracker
+    private let featureFlagger: FeatureFlagger
 
     init(decisionManager: SyncAutoRestoreDecisionManaging,
-         syncService: SyncAutoRestoreSyncing) {
+         syncService: SyncAutoRestoreSyncing,
+         syncSetupAttemptTracker: SyncSetupAttemptTracker,
+         featureFlagger: FeatureFlagger) {
         self.decisionManager = decisionManager
         self.syncService = syncService
+        self.syncSetupAttemptTracker = syncSetupAttemptTracker
+        self.featureFlagger = featureFlagger
     }
 
     var isAutoRestoreFeatureEnabled: Bool {
@@ -72,11 +82,22 @@ final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
         evaluateAutoRestoreEligibility()
     }
 
+    @MainActor
     func restoreFromPreservedAccount(source: SyncAutoRestorePixelSource) async throws {
+        if source == .onboarding {
+            syncSetupAttemptTracker.start(entryPoint: Self.sessionRestoreContextName,
+                                          setupMode: .recovery,
+                                          existingAccount: syncService.account != nil,
+                                          flowVersion: featureFlagger.syncSetupFlowVersion,
+                                          uiVersion: .v2)
+        }
+        syncSetupAttemptTracker.recordStep(.preparingSync)
         do {
             try await syncService.enableSyncFromPreservedAccount()
+            syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success))
             PixelKit.fire(Pixel.Event.syncAutoRestoreSuccess, options: .parameters([PixelParameters.source: source.rawValue]))
         } catch {
+            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error)
             PixelKit.fire(Pixel.Event.syncAutoRestoreFailure.withError(error), options: .parameters([PixelParameters.source: source.rawValue]))
             throw error
         }

@@ -49,6 +49,37 @@
             "dbpBackgroundAgent"
         ]
     },
+    "syncSetupLaunchSource": {
+        "key": "launch_source",
+        "type": "string",
+        "description": "The typed pairing URL that opened Sync setup. Omitted for other entry points.",
+        "enum": ["typed_url_duck_com", "typed_url_duck_ai"]
+    },
+    "syncSignupSource": {
+        "key": "source",
+        "type": "string",
+        "description": "The Sync promotion or typed pairing URL entry point.",
+        "enum": [
+            "moreMenu",
+            "bookmarkAdded",
+            "bookmarksListEmpty",
+            "bookmarksManagementEmpty",
+            "bookmarksBar",
+            "passwordsEmpty",
+            "dataImportStart",
+            "dataImportFinish",
+            "aiChat",
+            "nextStepsCard",
+            "typed_url_duck_com",
+            "typed_url_duck_ai",
+            "other",
+            "promotion_bookmarks",
+            "promotion_passwords",
+            "promotion_autofill",
+            "promotion_creditcards",
+            "promotion_identities"
+        ]
+    },
     "subscriptionAuthSource": {
         "key": "source",
         "type": "string",
@@ -654,7 +685,7 @@
         "key": "extension",
         "type": "string",
         "description": "The extension's name in the Chrome Web Store catalog, or other for an extension the catalog doesn't list. Keep in sync with ExtensionsCatalogSubfeature.",
-        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "other"]
+        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "protonPass", "other"]
     },
     "web_extension_count": {
         "key": "count",

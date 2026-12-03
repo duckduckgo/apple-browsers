@@ -208,6 +208,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     private let syncPausedStateManager: any SyncPausedStateManaging
     let syncSettingsHandler: SyncSettingsViewHandling
     private let pixelFiring: PixelFiring?
+    private let source: SyncSettingsLaunch?
 
     private func updateSyncFeatureFlags(_ syncFeatureFlags: SyncFeatureFlags) {
         isDataSyncingAvailable = syncFeatureFlags.contains(.dataSyncing)
@@ -239,7 +240,8 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         syncPausedStateManager: any SyncPausedStateManaging,
         connectionControllerFactory: ((DDGSyncing, SyncConnectionControllerDelegate) -> SyncConnectionControlling)? = nil,
         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
-        pixelFiring: PixelFiring? = PixelKit.shared
+        pixelFiring: PixelFiring? = PixelKit.shared,
+        source: SyncSettingsLaunch? = nil
     ) {
         self.syncService = syncService
         self.syncBookmarksAdapter = syncBookmarksAdapter
@@ -251,6 +253,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         self.syncPausedStateManager = syncPausedStateManager
         self.featureFlagger = featureFlagger
         self.pixelFiring = pixelFiring
+        self.source = source
         self.isAIChatSyncEnabled = featureFlagger.isFeatureOn(.aiChatSync)
         self.isImprovedPairingFlowEnabled = featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
 
@@ -412,7 +415,17 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
 
     @MainActor
     func settingsScreenDidAppear() {
-        pixelFiring?.fire(SyncSettingsPixelKitEvent.settingsScreenShown(isSyncEnabled: isSyncEnabled))
+        fireSettingsScreenShown(source: source?.consumeSource())
+    }
+
+    @MainActor
+    func settingsLaunchDidChange(to launch: SyncSettingsLaunch?) {
+        guard let source = launch?.consumeSource() else { return }
+        fireSettingsScreenShown(source: source)
+    }
+
+    private func fireSettingsScreenShown(source: SyncDeviceButtonTouchpoint?) {
+        pixelFiring?.fire(SyncSettingsPixelKitEvent.settingsScreenShown(isSyncEnabled: isSyncEnabled, source: source))
     }
 
     // MARK: - Delegation to syncSettingsHandler

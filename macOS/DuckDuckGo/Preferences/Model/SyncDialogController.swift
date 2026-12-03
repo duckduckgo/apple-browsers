@@ -950,6 +950,18 @@ extension SyncDialogController: SyncSettingsViewHandling {
     }
 
     @MainActor
+    func syncSetupPressed(source: SyncDeviceButtonTouchpoint) async {
+        guard syncService.account == nil, isImprovedPairingFlowEnabled else {
+            await syncWithAnotherDevicePressed(source: source)
+            return
+        }
+        syncPromoSource = source.rawValue
+        managementDialogModel.isImprovedPairingFlowEnabled = true
+        isFlowAuthenticationDeferred = true
+        continueSyncWithServer()
+    }
+
+    @MainActor
     private func continueSyncWithAnotherDevice() {
         if syncService.account != nil {
             startExchangeOrRecovery()

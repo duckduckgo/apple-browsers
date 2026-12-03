@@ -116,6 +116,14 @@ extension DeviceSyncCoordinator: SyncDeviceFlowLaunching {
             await dialogController.syncWithAnotherDevicePressed(source: source)
         }
     }
+
+    @MainActor
+    func startSyncSetupFlow(source: SyncDeviceButtonTouchpoint) {
+        presentDialog()
+        Task {
+            await dialogController.syncSetupPressed(source: source)
+        }
+    }
 }
 
 extension DeviceSyncCoordinator: SyncSettingsViewHandling {

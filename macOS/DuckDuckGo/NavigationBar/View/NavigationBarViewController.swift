@@ -2577,7 +2577,7 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedStartSync(_ menu: NSMenu) {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": SyncDeviceButtonTouchpoint.moreMenu.rawValue]))
-        DeviceSyncCoordinator()?.startDeviceSyncFlow(source: .moreMenu, completion: nil)
+        DeviceSyncCoordinator()?.startSyncSetupFlow(source: .moreMenu)
     }
 
     func optionsButtonMenuRequestedNetworkProtectionPopover(_ menu: NSMenu) {

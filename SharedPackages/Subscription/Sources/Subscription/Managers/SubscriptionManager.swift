@@ -25,6 +25,12 @@ import os.log
 import Networking
 import WideEvent
 
+/// The auth version that subscription pixels report.
+public enum SubscriptionAuthVersion {
+    /// The value pixels send for the auth version parameter.
+    public static let current = "v2"
+}
+
 public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider, SubscriptionTokenRefreshing {
 
     // MARK: - Environment and App Store

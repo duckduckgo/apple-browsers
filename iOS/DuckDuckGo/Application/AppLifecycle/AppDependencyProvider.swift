@@ -204,14 +204,12 @@ final class AppDependencyProvider: DependencyProvider {
                                                               allowOverrides: { [internalUserDecider] in
                                                                   internalUserDecider.isInternalUser || isUITesting
                                                               },
-                                                              experimentManager: experimentManager)
-            // Only the browser owns cleanup of the shared override store; helpers must not erase it.
-            if !internalUserDecider.isInternalUser {
-                featureFlaggerOverrides.clearAllOverrides(for: FeatureFlag.self)
-            }
+                                                              experimentManager: experimentManager,
+                                                              for: FeatureFlag.self)
             self.contentScopeExperimentsManager = defaultFeatureFlagger
 
-            // Apply after browser-owned cleanup so UI test overrides remain intact for non-internal users.
+            // Applied after DefaultFeatureFlagger.init, which clears local overrides for non-internal users.
+            // Writing overrides afterwards keeps them intact for UI test mode where allowOverrides also returns true.
             launchOptionsHandler.applyUITestOverrides(
                 featureFlagOverrideStore: featureFlagOverrideStore,
                 configRolloutStore: .standard

@@ -367,7 +367,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         setupPublishers()
     }
 
-    public init(
+    public init<Flag: FeatureFlagDescribing>(
         internalUserDecider: InternalUserDecider,
         privacyConfigManager: PrivacyConfigurationManaging,
         localOverrides: FeatureFlagLocalOverriding,
@@ -376,7 +376,10 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         /// By default, overrides are allowed only for internal users. A custom closure can be injected
         /// here to allow feature flag overriding in other situations (e.g. for UI testing).
         allowOverrides: (() -> Bool)? = nil,
-        experimentManager: ExperimentCohortsManaging?
+        experimentManager: ExperimentCohortsManaging?,
+        for: Flag.Type,
+        /// Disable for helpers that share overrides owned by the main app.
+        clearOverridesForNonInternalUser: Bool = true
     ) {
  #if DEBUG
         let allowDefaultFeatureFlaggerInTests = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"] == "1"
@@ -391,6 +394,11 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         self.allowOverrides = allowOverrides ?? { internalUserDecider.isInternalUser }
         self.experimentManager = experimentManager
         localOverrides.featureFlagger = self
+
+        // Clear all overrides if not an internal user
+        if clearOverridesForNonInternalUser && !internalUserDecider.isInternalUser {
+            localOverrides.clearAllOverrides(for: Flag.self)
+        }
 
         setupPublishers()
     }

@@ -128,7 +128,9 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
             keyValueStore: UserDefaults.appConfiguration,
             actionHandler: featureFlagOverridesPublishingHandler
         ),
-        experimentManager: nil)
+        experimentManager: nil,
+        for: FeatureFlag.self,
+        clearOverridesForNonInternalUser: false)
     private let wideEventVPNAppStorageSuiteName: String = "com.duckduckgo.vpn.wideEvent"
     private lazy var wideEvent = WideEvent(
         isDevMode: !BuildFlags.isProductionBuild,

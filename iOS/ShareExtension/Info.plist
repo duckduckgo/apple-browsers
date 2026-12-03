@@ -36,8 +36,7 @@
                 SUBQUERY (
                     $extensionItem.attachments,
                     $fileAttachment,
-                    ANY $fileAttachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;public.file-url&quot; ||
-                    ANY $fileAttachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;com.adobe.pdf&quot;
+                    ANY $fileAttachment.registeredTypeIdentifiers UTI-CONFORMS-TO &quot;public.file-url&quot;
                     ).@count == 0 AND
                 SUBQUERY (
                     $extensionItem.attachments,

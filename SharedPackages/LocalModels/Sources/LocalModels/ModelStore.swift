@@ -254,7 +254,7 @@ public final class ModelStore: @unchecked Sendable {
                              policy: DownloadPolicy,
                              onProgress: @escaping @Sendable (Int64) -> Void) async throws {
         let downloadedFileURL = folder.appendingPathComponent(file.name + ".download")
-        try await download(file, to: downloadedFileURL, onProgress: onProgress)
+        try await download(file, to: downloadedFileURL, allowsExpensiveNetwork: policy.allowsExpensiveNetwork, onProgress: onProgress)
         try verify(downloadedFileURL, against: file)
 
         // `process` can turn the download into a new file (e.g. decompress it); only its result is kept.
@@ -275,12 +275,18 @@ public final class ModelStore: @unchecked Sendable {
         total > 0 ? Double(received) / Double(total) : 1
     }
 
-    private func download(_ file: ModelFile, to destination: URL, onProgress: @escaping @Sendable (Int64) -> Void) async throws {
+    private func download(_ file: ModelFile,
+                          to destination: URL,
+                          allowsExpensiveNetwork: Bool,
+                          onProgress: @escaping @Sendable (Int64) -> Void) async throws {
+        var request = URLRequest(url: file.url)
+        request.allowsExpensiveNetworkAccess = allowsExpensiveNetwork
+        request.allowsConstrainedNetworkAccess = allowsExpensiveNetwork
         let box = DownloadBox()
         defer { box.finish() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                let task = session.downloadTask(with: file.url) { location, response, error in
+                let task = session.downloadTask(with: request) { location, response, error in
                     // The temporary file is deleted when this handler returns, so it's moved here.
                     continuation.resume(with: Result {
                         if let error {

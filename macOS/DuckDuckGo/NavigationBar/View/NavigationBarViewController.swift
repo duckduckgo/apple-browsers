@@ -806,7 +806,8 @@ final class NavigationBarViewController: NSViewController {
                                                            container: menuButtons,
                                                            isPrivateWindow: tabCollectionViewModel.isBurner,
                                                            selectedTabProvider: { [weak self] in self?.tabCollectionViewModel.selectedTabViewModel?.tab },
-                                                           nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter())
+                                                           nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter(),
+                                                           presentingViewController: self)
             updater.startUpdating()
             webExtensionNavigationBarUpdater = updater
             subscribeToWebExtensionInstalls(updater: updater)

@@ -839,9 +839,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 experimentManager: ExperimentCohortsManager(
                     store: ExperimentsDataStore(),
                     fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
-                ),
-                for: FeatureFlag.self
+                )
             )
+            // Only the browser owns cleanup of the shared override store; helpers must not erase it.
+            if !internalUserDecider.isInternalUser {
+                featureFlagOverrides.clearAllOverrides(for: FeatureFlag.self)
+            }
             featureFlagger = defaultFeatureFlagger
             self.contentScopeExperimentsManager = defaultFeatureFlagger
 

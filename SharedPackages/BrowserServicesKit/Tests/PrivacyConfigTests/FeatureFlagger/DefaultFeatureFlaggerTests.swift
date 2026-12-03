@@ -411,10 +411,87 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
 
     // MARK: - Overrides
 
-    func testWhenFeatureFlaggerIsInitializedWithLocalOverridesAndUserIsNotInternalThenAllFlagsAreCleared() throws {
+    func testWhenNonInternalConsumerStartsThenSharedOverridesRemainAvailableToInternalConsumer() throws {
+        let suiteName = "DefaultFeatureFlaggerTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let persistor = FeatureFlagLocalOverridesUserDefaultsPersistor(keyValueStore: defaults)
+        persistor.set(true, for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        persistor.setExperiment(TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue,
+                                for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
+        let browserStore = MockInternalUserStoring()
+        browserStore.isInternalUser = true
+        let helperStore = MockInternalUserStoring()
+        helperStore.isInternalUser = false
+        let browser = createFeatureFlaggerWithPersistedOverrides(defaults: defaults, internalUserStore: browserStore)
+        let helper = createFeatureFlaggerWithPersistedOverrides(defaults: defaults, internalUserStore: helperStore)
+
+        XCTAssertFalse(helper.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertNil(helper.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault))
+        XCTAssertNil(helper.assignedCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault))
+        XCTAssertTrue(browser.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertEqual(browser.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)?.rawValue,
+                       TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+        XCTAssertEqual(browser.assignedCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)?.rawValue,
+                       TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+        let storedFlag: Bool? = persistor.value(for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        let storedCohort: CohortID? = persistor.value(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
+        XCTAssertEqual(storedFlag, true)
+        XCTAssertEqual(storedCohort, TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+    }
+
+    func testWhenInternalStatusChangesThenStoredOverridesAreOnlyAppliedWhileInternal() throws {
+        let suiteName = "DefaultFeatureFlaggerTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let persistor = FeatureFlagLocalOverridesUserDefaultsPersistor(keyValueStore: defaults)
+        persistor.set(true, for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        persistor.setExperiment(TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue,
+                                for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
         internalUserDeciderStore.isInternalUser = false
-        _ = createFeatureFlaggerWithLocalOverrides()
-        XCTAssertEqual(overrides.clearAllOverrideCallCount, 1)
+        let featureFlagger = createFeatureFlaggerWithPersistedOverrides(defaults: defaults, internalUserStore: internalUserDeciderStore)
+
+        XCTAssertFalse(featureFlagger.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertNil(featureFlagger.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault))
+        internalUserDeciderStore.isInternalUser = true
+        XCTAssertTrue(featureFlagger.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertEqual(featureFlagger.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)?.rawValue,
+                       TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+        internalUserDeciderStore.isInternalUser = false
+        XCTAssertFalse(featureFlagger.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertNil(featureFlagger.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault))
+        let storedFlag: Bool? = persistor.value(for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        let storedCohort: CohortID? = persistor.value(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
+        XCTAssertEqual(storedFlag, true)
+        XCTAssertEqual(storedCohort, TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+    }
+
+    func testWhenOwnerClearsSharedOverridesThenOtherConsumersObserveDefaults() throws {
+        let suiteName = "DefaultFeatureFlaggerTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let persistor = FeatureFlagLocalOverridesUserDefaultsPersistor(keyValueStore: defaults)
+        persistor.set(true, for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        persistor.setExperiment(TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue,
+                                for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
+        let browserStore = MockInternalUserStoring()
+        browserStore.isInternalUser = true
+        let helperStore = MockInternalUserStoring()
+        helperStore.isInternalUser = true
+        let browser = createFeatureFlaggerWithPersistedOverrides(defaults: defaults, internalUserStore: browserStore)
+        let helper = createFeatureFlaggerWithPersistedOverrides(defaults: defaults, internalUserStore: helperStore)
+        XCTAssertTrue(helper.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+
+        browserStore.isInternalUser = false
+        browser.localOverrides?.clearAllOverrides(for: TestFeatureFlag.self)
+
+        let storedFlag: Bool? = persistor.value(for: TestFeatureFlag.overridableFlagDisabledByDefault)
+        let storedCohort: CohortID? = persistor.value(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)
+        XCTAssertNil(storedFlag)
+        XCTAssertNil(storedCohort)
+        XCTAssertFalse(helper.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
+        XCTAssertEqual(helper.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault)?.rawValue,
+                       TestFeatureFlag.FakeExperimentCohort.cohortB.rawValue)
     }
 
     func testWhenLocalOverridesIsSetUpAndUserIsInternalThenLocalOverrideTakesPrecedenceWhenCheckingFlagValue() throws {
@@ -514,8 +591,25 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
                                      privacyConfigManager: manager,
                                      localOverrides: overrides,
                                      allowOverrides: allowOverrides,
-                                     experimentManager: nil,
-                                     for: TestFeatureFlag.self)
+                                     experimentManager: nil)
+    }
+
+    private func createFeatureFlaggerWithPersistedOverrides(defaults: UserDefaults,
+                                                            internalUserStore: MockInternalUserStoring) -> DefaultFeatureFlagger {
+        let internalUserDecider = DefaultInternalUserDecider(store: internalUserStore)
+        let manager = PrivacyConfigurationManager(fetchedETag: nil,
+                                                  fetchedData: nil,
+                                                  embeddedDataProvider: MockEmbeddedDataProvider(data: Self.emptyConfig(), etag: "emptyConfigETag"),
+                                                  localProtection: MockDomainsProtectionStore(),
+                                                  internalUserDecider: internalUserDecider)
+        let localOverrides = FeatureFlagLocalOverrides(
+            keyValueStore: defaults,
+            actionHandler: CapturingFeatureFlagLocalOverridesHandler()
+        )
+        return DefaultFeatureFlagger(internalUserDecider: internalUserDecider,
+                                     privacyConfigManager: manager,
+                                     localOverrides: localOverrides,
+                                     experimentManager: nil)
     }
 
     private static func embeddedConfig(autofillState: String = "enabled",

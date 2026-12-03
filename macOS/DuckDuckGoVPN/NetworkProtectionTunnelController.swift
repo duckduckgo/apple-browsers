@@ -852,12 +852,8 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
         var options = [String: NSObject]()
         options[NetworkProtectionOptionKey.activationAttemptId] = UUID().uuidString as NSString
         self.connectionWideEventData?.oauthDuration = WideEvent.MeasuredInterval.startingNow()
-        let tokenContainer = try await fetchTokenContainer()
-        options[NetworkProtectionOptionKey.tokenContainer] = tokenContainer.data
-
-        // It’s important to force refresh the token here to immediately branch the token used by the main app from the one sent to the system extension.
-        // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
-        try await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+        let sessionHandoff = try await makeSessionHandoff()
+        options[NetworkProtectionOptionKey.sessionHandoff] = sessionHandoff.data as NSData
         self.connectionWideEventData?.oauthDuration?.complete()
 
         // Encode entire VPN settings as one unit
@@ -1014,18 +1010,18 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
         }
     }
 
-    private func fetchTokenContainer() async throws -> TokenContainer {
+    private func makeSessionHandoff() async throws -> SubscriptionSessionHandoff {
         do {
-            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-            Logger.networkProtection.log("🟢 TunnelController found token container")
-            return tokenContainer
+            let sessionHandoff = try await subscriptionManager.makeSessionHandoff()
+            Logger.networkProtection.log("🟢 TunnelController made the session handoff")
+            return sessionHandoff
         } catch {
             switch error {
-            case SubscriptionTokenError.noTokenAvailable:
-                Logger.networkProtection.fault("🔴 TunnelController found no token container")
+            case .noTokenAvailable:
+                Logger.networkProtection.fault("🔴 TunnelController found no session to hand off")
                 throw StartError.noAuthToken
-            default:
-                Logger.networkProtection.fault("🔴 TunnelController failed to fetch token container: \(String(describing: error))")
+            case .tokenTemporarilyUnavailable:
+                Logger.networkProtection.fault("🔴 TunnelController failed to make the session handoff: \(String(describing: error))")
                 throw StartError.failedToFetchAuthToken(error)
             }
         }

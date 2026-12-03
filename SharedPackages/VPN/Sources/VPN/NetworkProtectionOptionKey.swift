@@ -25,7 +25,9 @@ public enum NetworkProtectionOptionKey {
     public static let selectedLocation = "selectedLocation"
     public static let dnsSettings = "dnsSettings"
     public static let excludeLocalNetworks = "excludeLocalNetworks"
-    public static let tokenContainer = "tokenContainer"
+    /// The `data` of the `SubscriptionSessionHandoff` the app sends to the tunnel. Its value predates the handoff
+    /// and stays the same, so an app and a tunnel from different versions still understand each other.
+    public static let sessionHandoff = "tokenContainer"
     public static let isOnDemand = "is-on-demand"
     public static let activationAttemptId = "activationAttemptId"
     public static let tunnelFailureSimulation = "tunnelFailureSimulation"

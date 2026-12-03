@@ -254,8 +254,23 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         return subscriptionTierOptionsResult ?? .failure(SubscriptionTierOptionsProviderError.tierOptionsNotAvailableForPlatform)
     }
 
-    public func adopt(tokenContainer: Networking.TokenContainer) async throws {
-        self.resultTokenContainer = tokenContainer
+    /// The number of times `makeSessionHandoff()` was called.
+    public private(set) var makeSessionHandoffCallCount = 0
+    public func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff {
+        makeSessionHandoffCallCount += 1
+        let tokenContainer = try await getTokenContainer(policy: .localValid)
+        do {
+            return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+        } catch {
+            throw .tokenTemporarilyUnavailable(underlying: error)
+        }
+    }
+
+    /// The handoffs passed to `adoptSession(_:)`, in call order.
+    public private(set) var adoptedSessions: [SubscriptionSessionHandoff] = []
+    public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
+        adoptedSessions.append(handoff)
+        self.resultTokenContainer = handoff.tokenContainer
     }
 
     public var resultFeatures: [SubscriptionEntitlement] = []

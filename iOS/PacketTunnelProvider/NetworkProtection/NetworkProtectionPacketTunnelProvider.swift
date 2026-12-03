@@ -512,7 +512,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
         // MARK: - Configure Subscription
 
-        var tokenHandler: any SubscriptionTokenHandling
+        var tokenHandler: any VPNSubscriptionTokenHandling
         var entitlementsCheck: (() async -> Result<Bool, Error>)
         Logger.networkProtection.log("Configure Subscription")
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)

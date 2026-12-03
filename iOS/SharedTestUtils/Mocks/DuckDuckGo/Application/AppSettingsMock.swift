@@ -28,6 +28,7 @@ class AppSettingsMock: AppSettings {
     var defaultTextZoomLevel: DuckDuckGo.TextZoomLevel = .percent100
 
     var recentlyVisitedSites: Bool = false
+    var askToTranslatePages: Bool = true
 
     var isSyncBookmarksPaused: Bool = false
 

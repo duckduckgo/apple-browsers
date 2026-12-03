@@ -34,4 +34,31 @@ final class TranslationBannerViewTests: XCTestCase {
                                                       locale: Locale(identifier: "en_US"))
         XCTAssertEqual(subtitle, "xx to English")
     }
+
+    private let offer = TranslationOffer(source: "es", target: "en", pairID: "es-en", downloadBytes: 23_000_000)
+    private let locale = Locale(identifier: "en_US")
+
+    func testOfferText() {
+        let text = TranslationBannerView.text(for: .offer, offer: offer, locale: locale)
+        XCTAssertEqual(text.title, "Translate this page?")
+        XCTAssertEqual(text.subtitle, "Spanish to English")
+    }
+
+    func testDownloadingText() {
+        let text = TranslationBannerView.text(for: .downloading(0.3), offer: offer, locale: locale)
+        XCTAssertEqual(text.title, "Downloading Spanish…")
+        XCTAssertEqual(text.subtitle, "Language pack, 23 MB")
+    }
+
+    func testTranslatingText() {
+        let text = TranslationBannerView.text(for: .translating(0.5), offer: offer, locale: locale)
+        XCTAssertEqual(text.title, "Translating page…")
+        XCTAssertEqual(text.subtitle, "Spanish to English")
+    }
+
+    func testTranslatedText() {
+        let text = TranslationBannerView.text(for: .translated, offer: offer, locale: locale)
+        XCTAssertEqual(text.title, "Page translated")
+        XCTAssertEqual(text.subtitle, "Spanish to English")
+    }
 }

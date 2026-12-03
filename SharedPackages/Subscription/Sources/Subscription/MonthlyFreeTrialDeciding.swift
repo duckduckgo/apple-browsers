@@ -24,7 +24,7 @@ public protocol MonthlyFreeTrialDeciding {
 }
 
 /// Always offers the monthly free trial.
-public struct DefaultMonthlyFreeTrialDecider: MonthlyFreeTrialDeciding {
+struct DefaultMonthlyFreeTrialDecider: MonthlyFreeTrialDeciding {
 
     public init() {}
 

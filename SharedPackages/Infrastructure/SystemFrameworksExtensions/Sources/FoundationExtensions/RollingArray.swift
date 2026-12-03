@@ -69,7 +69,7 @@ import Foundation
 ///
 /// The `allValues` property returns only the non-nil values, while `count` returns
 /// the number of non-nil slots.
-public class RollingArray<T: Codable & Equatable>: Codable {
+open class RollingArray<T: Codable & Equatable>: Codable {
 
     public var values: [InternalValue]
 

@@ -21,7 +21,6 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-import PixelExperimentKit
 import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
@@ -97,9 +96,6 @@ class OnboardingManagerTests: XCTestCase {
     override func tearDown() {
         UserDefaults.standard.set(originalOnboardingFinished, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
 
-        PixelKit.configureExperimentKit(featureFlagger: MockFeatureFlagger(),
-                                        eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-                                        fire: { _, _, _ in })
         manager = nil
         navigationDelegate = nil
         pathStarter = nil
@@ -147,30 +143,30 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(manager.configuration.order, "v4")
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndTreatmentCohortAssigned_IncludesChromeExtensionInstallOption() {
+    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithFlagOn = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // Then
         XCTAssertEqual(managerWithFlagOn.configuration.stepDefinitions.getStarted.options, ["chrome-extension-install"])
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenNotEnrolledInExperiment_DoesNotIncludeChromeExtensionInstallOption() {
+    func testReturnsExpectedOnboardingConfig_WhenFlagOff_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        chromeExtensionInstaller.canInstallDDGExtension = true
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: makeFeatureFlagger(flagOn: false))
 
         // Then
-        XCTAssertTrue(manager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOff.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCannotBeInstalled_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger, canInstall: false)
 
         // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOn.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenDockCustomization_DoesNotSupportAddingToDock() {
@@ -467,145 +463,43 @@ class OnboardingManagerTests: XCTestCase {
 
     func testExpectedShownPixelsFired_WhenGetStartedStepShown_AndChromeOptionCanBeShown() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithTreatment.stepShown(step: .getStarted)
+        managerWithFlagOn.stepShown(step: .getStarted)
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.chromeExtensionInstall(.shown)])
     }
 
-    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndControlCohort() {
+    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndFlagOff() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: false)
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithControl.stepShown(step: .getStarted)
+        managerWithFlagOff.stepShown(step: .getStarted)
 
         // Then
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
-    func testWhenEligibleAndTreatmentCohortThenConfigIncludesChromeExtensionInstallOption() {
+    func testWhenFlagTurnsOffWhileRunningThenChromeExtensionInstallOptionDisappears() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let chromeEligibleManager = makeChromeEligibleManager(featureFlagger: featureFlagger)
+        chromeEligibleManager.onboardingStarted()
+        XCTAssertEqual(chromeEligibleManager.configuration.stepDefinitions.getStarted.options, [OnboardingOption.chromeExtensionInstall.rawValue])
 
         // When
-        managerWithTreatment.onboardingStarted()
+        featureFlagger.enabledFeatureFlags = []
 
         // Then
-        XCTAssertEqual(
-            managerWithTreatment.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenEligibleAndControlCohortThenConfigDoesNotIncludeChromeExtensionInstallOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
-
-        // When
-        managerWithControl.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(managerWithControl.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenChromeCannotBeInstalledThenDoesNotResolveCohortOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // When
-        managerWithTreatment.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(chromeEligibleManager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        chromeEligibleManager.stepShown(step: .getStarted)
+        XCTAssertFalse(onboardingSharedPixelHandler.eventsReceived.contains(.chromeExtensionInstall(.shown)))
         XCTAssertFalse(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenCohortResolutionReturnsNilThenDoesNotEnrollOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: nil)
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-
-        // When
-        experimentManager.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenEligibilityBecomesTrueOnSecondOnboardingStartThenResolvesCohort() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // First access: not install-eligible → must not enroll
-        experimentManager.onboardingStarted()
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
-
-        // Later access: now install-eligible → must enroll and show treatment option
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        experimentManager.onboardingStarted()
-        XCTAssertEqual(
-            experimentManager.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testSetDefaultCompletedExperimentMetricFiredWhenEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let subfeatureID = MacOSBrowserConfigSubfeature.onboardingChromeExtension.rawValue
-        featureFlagger.allActiveExperiments = [
-            subfeatureID: ExperimentData(
-                parentID: PrivacyFeature.macOSBrowserConfig.rawValue,
-                cohortID: FeatureFlag.OnboardingChromeExtensionCohort.control.rawValue,
-                enrollmentDate: Date()
-            )
-        ]
-        PixelKit.configureExperimentKit(
-            featureFlagger: featureFlagger,
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-        experimentManager.onboardingStarted()
-
-        // When
-        experimentManager.setAsDefault()
-
-        // Then
-        XCTAssertTrue(firedEvents.contains(where: { $0.parameters?["metric"] == "setAsDefault" }))
-    }
-
-    func testSetDefaultCompletedExperimentMetricNotFiredWhenNotEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        PixelKit.configureExperimentKit(
-            featureFlagger: MockFeatureFlagger(),
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
-
-        // When
-        manager.setAsDefault()
-
-        // Then
-        XCTAssertTrue(firedEvents.isEmpty)
     }
 
     func testSearchOrChatStep_FiresShownPixel_AndNothingOnCompletion() {
@@ -991,11 +885,11 @@ class OnboardingManagerTests: XCTestCase {
     }
 }
 
-// MARK: - Chrome extension experiment test helpers
+// MARK: - Chrome extension install test helpers
 
 private extension OnboardingManagerTests {
 
-    func makeExperimentManager(
+    func makeChromeEligibleManager(
         featureFlagger: MockFeatureFlagger,
         canInstall: Bool = true
     ) -> OnboardingActionsManager {
@@ -1017,8 +911,10 @@ private extension OnboardingManagerTests {
         )
     }
 
-    func makeFeatureFlagger(cohort: FeatureFlag.OnboardingChromeExtensionCohort?) -> MockFeatureFlagger {
-        MockFeatureFlagger(resolveCohortStub: cohort)
+    func makeFeatureFlagger(flagOn: Bool) -> MockFeatureFlagger {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.enabledFeatureFlags = flagOn ? [.onboardingChromeExtension] : []
+        return featureFlagger
     }
 }
 

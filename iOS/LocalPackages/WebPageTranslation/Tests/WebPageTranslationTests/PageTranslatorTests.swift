@@ -40,13 +40,22 @@ struct PageTranslatorTests {
         var specs: [ModelSpec] = []
     }
 
+    /// The installed pairs, shared so a test can uninstall one after the translator is made.
+    final class InstalledPairs: @unchecked Sendable {
+        var ids: Set<String>
+
+        init(_ ids: Set<String>) {
+            self.ids = ids
+        }
+    }
+
     struct FakeModelsProvider: TranslationModelsProviding {
-        let installed: Set<String>
+        let installed: InstalledPairs
         var installs = StubInstalls()
         var downloading: Set<String> = []
 
         func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL)? {
-            guard installed.contains(pairID) else { return nil }
+            guard installed.ids.contains(pairID) else { return nil }
             let languages = pairID.split(separator: "-").map(String.init)
             return (PageTranslatorTests.pair(from: languages[0], to: languages[1]), URL(fileURLWithPath: "/models/\(pairID)"))
         }
@@ -65,10 +74,12 @@ struct PageTranslatorTests {
     private let loads = Loads()
 
     private let installs = StubInstalls()
+    private let installed = InstalledPairs([])
 
-    private func makeTranslator(installed: Set<String> = ["fr-en", "de-en"]) -> PageTranslator {
+    private func makeTranslator(installed ids: Set<String> = ["fr-en", "de-en"]) -> PageTranslator {
         let engine = engine
         let loads = loads
+        installed.ids = ids
         return PageTranslator(modelsProvider: FakeModelsProvider(installed: installed, installs: installs),
                               loadEngine: { spec in
                                   loads.specs.append(spec)
@@ -144,6 +155,20 @@ struct PageTranslatorTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("a cached model whose pack was deleted isn't used again", .timeLimit(.minutes(1)))
+    func deletedPackIsNotUsedFromCache() async throws {
+        let translator = makeTranslator()
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+
+        installed.ids.remove("fr-en")
+
+        await #expect(throws: PageTranslatorError.notInstalled("fr-en")) {
+            try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+        }
+        #expect(loads.specs.count == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("an installed pair is ready at once, without a download", .timeLimit(.minutes(1)))
     func installedPairYieldsOneImmediately() async {
         let listener = ProgressListener()
@@ -157,7 +182,7 @@ struct PageTranslatorTests {
     @available(iOS 16, macOS 13, *)
     @Test("only a pair that's neither installed nor downloading needs a download", .timeLimit(.minutes(1)))
     func needsDownloadOnlyWhenMissingAndNotDownloading() async {
-        let translator = PageTranslator(modelsProvider: FakeModelsProvider(installed: ["fr-en"], downloading: ["es-en"]))
+        let translator = PageTranslator(modelsProvider: FakeModelsProvider(installed: InstalledPairs(["fr-en"]), downloading: ["es-en"]))
 
         #expect(await !translator.needsDownload("fr-en"))
         #expect(await !translator.needsDownload("es-en"))

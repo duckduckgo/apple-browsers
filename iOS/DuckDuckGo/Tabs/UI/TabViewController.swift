@@ -880,7 +880,13 @@ class TabViewController: UIViewController {
     private var pageTranslationSession: PageTranslationSession?
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
     private var pageLoads = 0
-    private(set) var pageTranslationOffer: PageTranslationOffer?
+    private(set) var pageTranslationOffer: PageTranslationOffer? {
+        // An open menu shows the Translate row only while there's an offer.
+        didSet {
+            guard pageTranslationOffer != oldValue else { return }
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.

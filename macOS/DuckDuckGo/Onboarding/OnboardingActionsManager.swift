@@ -411,6 +411,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             appearancePreferences.showBookmarksBar = true
         }
         var newFavorites: [WebsiteInfo] = []
+        var addedSites: [OnboardingSharedPixelEvent.TopSitesPickerEvent.Site] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
                 guard !bookmark.isFavorite else { continue }
@@ -419,10 +420,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             } else {
                 newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
             }
+            if let pixelSite = OnboardingSharedPixelEvent.TopSitesPickerEvent.Site(rawValue: site.id) {
+                addedSites.append(pixelSite)
+            }
         }
         bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
+        }
+        if !addedSites.isEmpty {
+            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(sites: addedSites)))
         }
     }
 
@@ -493,7 +500,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // No pixel for addressBarMode as it's the last step before final
             pixel = nil
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
         case .searchOrChat:
             // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
@@ -536,7 +543,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Picked sites fire from addFavorites; skipping the step sends nothing.
             pixel = nil
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
@@ -568,7 +575,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             pixel = .searchExperience(.shown)
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Picked sites fire from addFavorites.
             pixel = nil
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)

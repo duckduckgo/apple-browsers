@@ -940,7 +940,7 @@ class OnboardingManagerTests: XCTestCase {
         bookmarkManager.bookmarkForVariantUrl = bookmark
         let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
 
-        manager.addFavorites([pickedSite("https://www.youtube.com")])
+        manager.addFavorites([pickedSite("youtube")])
 
         XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
         XCTAssertTrue(bookmark.isFavorite)
@@ -961,12 +961,32 @@ class OnboardingManagerTests: XCTestCase {
         let faviconSeeder = MockTopSitesPickerFaviconSeeder()
         let seeded = expectSeededSites(by: faviconSeeder)
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), faviconSeeder: faviconSeeder)
-        let sites = [pickedSite("https://www.youtube.com"), pickedSite("https://www.reddit.com")]
+        let sites = [pickedSite("youtube"), pickedSite("reddit")]
 
         manager.addFavorites(sites)
 
         wait(for: [seeded.expectation], timeout: 1)
         XCTAssertEqual(seeded.sites(), sites)
+    }
+
+    @MainActor
+    func testAddFavorites_FiresTheAddedSiteIDsAndDropsUnknownOnes() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube, .reddit]))])
+    }
+
+    @MainActor
+    func testAddFavorites_WhenEverySiteIsAlreadyAFavorite_FiresNoPixel() {
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 }
 
@@ -1038,8 +1058,8 @@ private extension OnboardingManagerTests {
         )
     }
 
-    func pickedSite(_ url: String) -> OnboardingUserScript.FavoriteSite {
-        OnboardingUserScript.FavoriteSite(id: url, url: URL(string: url)!, title: url)
+    func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
+        OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {

@@ -189,12 +189,6 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             return
         }
 
-        // Apply the allowed domains check to top-level pages only, so embedded frames such as Stripe Checkout can load.
-        if navigationAction.targetFrame?.isMainFrame == false {
-            decisionHandler(.allow)
-            return
-        }
-
         // Publish the URL change
         self.onURLChange?(url)
         lastURL = url

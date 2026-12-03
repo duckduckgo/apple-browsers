@@ -1648,8 +1648,8 @@
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Browser Access";
 
-/* VoiceOver label of a browsing menu item that shows a count badge. %1$@ is the item name, for example Downloads. %2$d is the number of new items, for example new downloads. */
-"browsing.menu.item.with.new.count" = "%1$@, %2$d new";
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* Close All Tabs */
 "close.all.tabs" = "Close All Tabs";

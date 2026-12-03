@@ -312,6 +312,7 @@ extension DownloadManager: DownloadDelegate {
             userInfo[UserInfoKeys.error] = error
         } else if !download.temporary && !download.hasBeenSeenInDownloads {
             unseenDownloadsAvailable = true
+            // The Fire button keeps downloaded files, so it keeps the names of the unseen ones too.
             if !unseenDownloadedFilenames.contains(download.filename) {
                 unseenDownloadedFilenames.append(download.filename)
             }

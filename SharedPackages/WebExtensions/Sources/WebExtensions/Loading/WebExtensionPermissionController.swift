@@ -251,6 +251,26 @@ public final class WebExtensionPermissionController {
         }
     }
 
+    /// The access an update needs beyond what the user approved before.
+    func accessMissingForUpdate(_ webExtension: WKWebExtension, for identifier: String) -> WebExtensionPermissionRequest {
+        WebExtensionUpdatePermissionPolicy().missingAccess(for: webExtension, settings: try? store.settings(for: identifier))
+    }
+
+    /// Saves the user's approval of `request` for an extension that isn't loaded, so its next load restores it.
+    func approveUpdate(_ request: WebExtensionPermissionRequest, for identifier: String) throws {
+        var settings = try store.settings(for: identifier) ?? WebExtensionPermissionSettings()
+        for permission in request.permissions {
+            settings.grantedPermissions[permission.rawValue] = .distantFuture
+        }
+        for pattern in request.matchPatterns {
+            settings.grantedMatchPatterns[pattern.string] = .distantFuture
+        }
+        for permission in request.appPermissions {
+            settings.grantedAppPermissions[permission.rawValue] = Date()
+        }
+        try save(settings, for: identifier)
+    }
+
     /// A real interaction authorizes one app-permission request, including a request forwarded to
     /// the extension's background page. Cancel never renews this authorization.
     func recordUserGesture(for context: WKWebExtensionContext) {

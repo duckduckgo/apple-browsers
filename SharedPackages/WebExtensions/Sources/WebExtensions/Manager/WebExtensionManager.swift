@@ -1516,11 +1516,29 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     @MainActor
+    public func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? {
+        guard let webExtension = updateDisabledExtensions[identifier] else { return nil }
+        return permissionController?.accessMissingForUpdate(webExtension, for: identifier)
+    }
+
+    @MainActor
+    public func acceptUpdatePermissions(identifier: String) async throws {
+        guard let request = updatePermissionRequest(for: identifier) else { throw WebExtensionError.extensionNotInstalled }
+        try permissionController?.approveUpdate(request, for: identifier)
+        try await enableExtension(identifier: identifier)
+    }
+
+    @MainActor
     public var updateDisabledExtensions: [String: WKWebExtension] {
         // The saved record decides, so enabling, disabling or removing the extension needs no cache upkeep.
         updateDisabledExtensionCache.filter { identifier, _ in
             installationStore.installedExtension(withUniqueIdentifier: identifier)?.isDisabledByUpdate == true && context(for: identifier) == nil
         }
+    }
+
+    @MainActor
+    public var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] {
+        updateDisabledExtensions.merging(contexts.map { ($0.uniqueIdentifier, $0.webExtension) }) { $1 }
     }
 
     @MainActor

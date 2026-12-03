@@ -4048,6 +4048,7 @@ class MainViewController: UIViewController {
 
         self.showMenuHighlighterIfNeeded()
         updateChromeForDuckPlayer()
+        swipeTabsCoordinator?.prepareForWidthChange(to: size.width)
 
         coordinator.animate { _ in
             toolbarSnapshot?.alpha = 0

@@ -265,6 +265,9 @@ class SwipeTabsCoordinator: NSObject {
     
     var isEnabled = false {
         didSet {
+            // `applyWidth` re-sets this on every rotation; reloading then queues a rebuild of
+            // every omnibar cell that UIKit performs inside the rotation's layout pass.
+            guard isEnabled != oldValue else { return }
             if !isEnabled {
                 state = .idle
             }
@@ -405,12 +408,24 @@ class SwipeTabsCoordinator: NSObject {
         DefaultOmniBarView.expectedHeight
     }
 
+    /// Resizes the cells in place. Called inside the rotation animation, where a `reloadData()`
+    /// would recycle every visible omnibar cell. Cell content is reloaded by
+    /// `refresh(tabsModel:)` once the width change has been applied.
     func invalidateLayout() {
         updateLayout()
         scrollToCurrent()
-
-        collectionView.reloadData()
         collectionView.layoutIfNeeded()
+    }
+
+    /// Sizes the pages for a wider collection view before UIKit lays it out for a rotation.
+    /// Otherwise that layout pass sees pages narrower than the bounds, and builds and configures
+    /// the neighbouring tabs' omnibars. A narrower width needs nothing here, because stale
+    /// wider pages only show the current one.
+    func prepareForWidthChange(to width: CGFloat) {
+        guard isEnabled, width > collectionView.bounds.width else { return }
+        let layout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout
+        layout?.itemSize = CGSize(width: width, height: omniBarHeight)
+        layout?.invalidateLayout()
     }
 
     private func updateLayout() {
@@ -449,6 +464,18 @@ class SwipeTabsCoordinator: NSObject {
 
 // MARK: UICollectionViewDelegate
 extension SwipeTabsCoordinator: UICollectionViewDelegate {
+
+    /// Keeps the current tab's page in view when the layout changes. On a bounds change UIKit
+    /// otherwise preserves the visible centre, which lands between pages and recycles the cell
+    /// hosting the shared omnibar. Uses the page width rather than the bounds because UIKit can
+    /// ask before the bounds have changed.
+    func collectionView(_ collectionView: UICollectionView, targetContentOffsetForProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
+        guard isEnabled, case .idle = state, let index = tabsModel?.currentIndex,
+              let pageWidth = (collectionView.collectionViewLayout as? UICollectionViewFlowLayout)?.itemSize.width, pageWidth > 0 else {
+            return proposedContentOffset
+        }
+        return CGPoint(x: pageWidth * CGFloat(index), y: proposedContentOffset.y)
+    }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         signalEdgeIfDraggedPastIt(scrollView)

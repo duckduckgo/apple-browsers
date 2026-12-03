@@ -300,6 +300,7 @@ struct Launching: LaunchingHandling {
                                                             featureUsageProvider: featureUsageProvider,
                                                             dbpRunPrerequisitesDelegate: dbpService.dbpIOSPublicInterface)
         let subscriptionService = SubscriptionService(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                      keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                                       featureFlagger: featureFlagger,
                                                       onboardingVPNExperimentMetrics: .live,
                                                       notificationCenter: .default)

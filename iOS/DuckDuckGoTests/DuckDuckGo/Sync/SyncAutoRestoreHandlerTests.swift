@@ -158,14 +158,24 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         XCTAssertEqual(event.parameters["feature.data.ext.initial_setup_mode"], "recovery")
         XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,preparing_sync")
         XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
-        XCTAssertEqual(event.parameters["feature.data.ext.existing_account"], "true")
+        XCTAssertEqual(event.parameters["feature.data.ext.existing_account"], "false")
         XCTAssertEqual(event.parameters["feature.data.ext.flow_version"], "v2")
         XCTAssertEqual(event.parameters["feature.data.ext.ui_version"], "v2")
         XCTAssertNotNil(event.parameters["feature.data.ext.preparing_sync_latency_ms_bucketed"])
         XCTAssertNil(event.parameters["feature.data.ext.status_reason"])
     }
 
-    func testOnboardingRestoreSendsFailureWithErrorWhenSyncFailsToTurnOn() async throws {
+    func testOnboardingRestoreSendsUnexpectedFailureWhenSyncEngineFailsToSetUp() async throws {
+        mockSyncService.enableSyncFromPreservedAccountError = SyncError.failedToSetupEngine
+
+        try? await sut.restoreFromPreservedAccount(source: .onboarding)
+
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .failure)
+        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "unexpected_failure")
+    }
+
+    func testOnboardingRestoreSendsLocalStorageFailedWithErrorWhenStoreWriteFails() async throws {
         mockSyncService.enableSyncFromPreservedAccountError = NSError(domain: "TestDomain", code: 9)
 
         try? await sut.restoreFromPreservedAccount(source: .onboarding)
@@ -173,7 +183,7 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         let event = try sentEvent()
         XCTAssertEqual(event.status, .failure)
         XCTAssertEqual(event.parameters["context.name"], "session_restore")
-        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "unexpected_failure")
+        XCTAssertEqual(event.parameters["feature.data.ext.status_reason"], "local_storage_failed")
         XCTAssertEqual(event.parameters["feature.data.ext.last_step"], "preparing_sync")
         XCTAssertEqual(event.parameters["feature.data.ext.error.domain"], "TestDomain")
         XCTAssertEqual(event.parameters["feature.data.ext.error.code"], "9")
@@ -193,6 +203,39 @@ final class SyncAutoRestoreHandlerTests: XCTestCase {
         XCTAssertEqual(event.parameters["feature.data.ext.setup_mode"], "recovery")
         XCTAssertEqual(event.parameters["feature.data.ext.initial_setup_mode"], "single_device")
         XCTAssertEqual(event.parameters["feature.data.ext.steps"], "started,restore_offer,preparing_sync")
+    }
+
+    func testSettingsRestoreThatFinishesAfterANewAttemptStartedLeavesTheNewAttemptOpen() async throws {
+        tracker.start(entryPoint: "settings_page", setupMode: .singleDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        tracker.recordStep(.restoreOffer)
+        mockSyncService.onEnableSyncFromPreservedAccount = { [unowned self] in
+            tracker.start(entryPoint: "settings_page", setupMode: .multiDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        }
+
+        try await sut.restoreFromPreservedAccount(source: .settings)
+
+        XCTAssertEqual(wideEvent.started.count, 2)
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .unknown(reason: "duplicated"))
+        XCTAssertNotNil(tracker.currentAttemptID)
+    }
+
+    func testSettingsRestoreThatFailsAfterANewAttemptStartedLeavesTheNewAttemptOpen() async throws {
+        tracker.start(entryPoint: "settings_page", setupMode: .singleDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        tracker.recordStep(.restoreOffer)
+        mockSyncService.enableSyncFromPreservedAccountError = HandlerTestError.expected
+        mockSyncService.onEnableSyncFromPreservedAccount = { [unowned self] in
+            tracker.start(entryPoint: "settings_page", setupMode: .multiDevice, existingAccount: true, flowVersion: .v2, uiVersion: .v2)
+        }
+
+        do {
+            try await sut.restoreFromPreservedAccount(source: .settings)
+            XCTFail("Expected the restore to throw")
+        } catch {}
+
+        let event = try sentEvent()
+        XCTAssertEqual(event.status, .unknown(reason: "duplicated"))
+        XCTAssertNotNil(tracker.currentAttemptID)
     }
 
     func testSettingsRestoreDoesNotStartAnAttemptOfItsOwn() async throws {
@@ -271,10 +314,12 @@ private final class MockSyncAutoRestoreSyncService: SyncAutoRestoreSyncing {
     var account: SyncAccount?
     var authState: SyncAuthState = .inactive
     var enableSyncFromPreservedAccountError: Error?
+    var onEnableSyncFromPreservedAccount: (@MainActor () -> Void)?
     private(set) var enableSyncFromPreservedAccountCallCount = 0
 
     func enableSyncFromPreservedAccount() async throws {
         enableSyncFromPreservedAccountCallCount += 1
+        await onEnableSyncFromPreservedAccount?()
 
         if let enableSyncFromPreservedAccountError {
             throw enableSyncFromPreservedAccountError

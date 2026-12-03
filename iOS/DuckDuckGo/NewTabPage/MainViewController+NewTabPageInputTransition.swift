@@ -50,7 +50,9 @@ extension MainViewController {
         if let pendingHeight {
             viewCoordinator.constraints.navigationBarContainerHeight.constant = pendingHeight
         }
-        if !showsFocusedSurfaceDirectly {
+        if showsFocusedSurfaceDirectly {
+            holdBottomInputForNewTabOpening(coordinator: coordinator)
+        } else {
             holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
         }
         coordinator.viewController.setTextHorizontalShift(0)
@@ -97,6 +99,12 @@ extension MainViewController {
             self?.refreshFloatingToolbarBackdrop()
         }
         animator.startAnimation()
+    }
+
+    func holdBottomInputForNewTabOpening(coordinator: UnifiedToggleInputCoordinator) {
+        guard isFloatingUIEnabled, isNewTabPageVisible, newTabTransitions.isOpeningNewTab, !keyboardShowing else { return }
+        holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
+        releaseBottomInputHoldWhenKeyboardShows()
     }
 
     private func holdBottomInputAtPredictedKeyboardTop(coordinator: UnifiedToggleInputCoordinator) {

@@ -605,31 +605,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             }
         }
 
-        self.snoozeController = SnoozeController(
-            timingStore: snoozeTimingStore,
-            notificationsPresenter: notificationsPresenter,
-            prepareForSnooze: { [weak self] in
-                self?.wakeConnectivityFailures = nil
-                await self?.stopMonitors(isIntentional: true)
-            },
-            snoozeAdapter: { [adapter = self.adapter!] completion in
-                adapter.snooze { error in
-                    Task { @MainActor in completion(error) }
-                }
-            },
-            didStartSnooze: { [weak self] in
-                self?.connectionStatus = .snoozing
-                self?.sessionHealth.snoozeStarted()
-            },
-            didFailSnooze: { [weak self] in
-                self?.sessionHealth.monitoringStopped(isIntentional: false)
-            },
-            isSnoozing: { [weak self] in self?.connectionStatus == .snoozing },
-            restartTunnel: { [weak self] in
-                guard let self else { throw CancellationError() }
-                try await self.startTunnel(reason: .snoozeEnded)
-            }
-        )
+        self.snoozeController = makeSnoozeController()
 
         self.keyRotator = KeyRotator(
             keyStore: keyStore,
@@ -747,6 +723,35 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     deinit {
         Logger.networkProtectionMemory.log("[-] PacketTunnelProvider")
+    }
+
+    @MainActor
+    private func makeSnoozeController() -> SnoozeController {
+        SnoozeController(
+            timingStore: snoozeTimingStore,
+            notificationsPresenter: notificationsPresenter,
+            prepareForSnooze: { [weak self] in
+                self?.wakeConnectivityFailures = nil
+                await self?.stopMonitors(isIntentional: true)
+            },
+            snoozeAdapter: { [adapter = self.adapter!] completion in
+                adapter.snooze { error in
+                    Task { @MainActor in completion(error) }
+                }
+            },
+            didStartSnooze: { [weak self] in
+                self?.connectionStatus = .snoozing
+                self?.sessionHealth.snoozeStarted()
+            },
+            didFailSnooze: { [weak self] in
+                self?.sessionHealth.monitoringStopped(isIntentional: false)
+            },
+            isSnoozing: { [weak self] in self?.connectionStatus == .snoozing },
+            restartTunnel: { [weak self] in
+                guard let self else { throw CancellationError() }
+                try await self.startTunnel(reason: .snoozeEnded)
+            }
+        )
     }
 
     private var tunnelProviderProtocol: NETunnelProviderProtocol? {

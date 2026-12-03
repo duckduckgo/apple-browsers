@@ -353,6 +353,7 @@ private extension SnoozeControllerTests {
         func showSupersededNotification() {}
         func showTestNotification() {}
         func showEntitlementNotification() {}
+        func showSignedOutNotification() {}
         func showDebugEventNotification(message: String) {}
     }
 

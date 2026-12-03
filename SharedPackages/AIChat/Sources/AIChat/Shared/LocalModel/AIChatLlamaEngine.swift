@@ -114,6 +114,16 @@ public final class AIChatLlamaEngine: AIChatLocalModelEngine {
         }
     }
 
+    /// Like `unloadModel()`, but returns once the memory is freed.
+    public func unloadModelAndWait() async {
+        await withCheckedContinuation { continuation in
+            queue.async { [weak self] in
+                self?.unloadNow()
+                continuation.resume()
+            }
+        }
+    }
+
     var isModelLoaded: Bool {
         queue.sync { loaded != nil }
     }

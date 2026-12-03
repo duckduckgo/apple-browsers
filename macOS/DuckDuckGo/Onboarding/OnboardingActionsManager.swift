@@ -189,6 +189,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
+        let segmentedCohort = resolveSegmentedCohort()
+        Logger.general.debug("Segmented onboarding cohort: \(segmentedCohort?.rawValue ?? "not enrolled", privacy: .public)")
+
         let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
         // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
@@ -201,6 +204,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        locale: preferredLocale,
                                        region: regionCode(),
                                        platform: platform)
+    }
+
+    /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
+    private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
+        guard #available(macOS 13, *) else { return nil }
+        return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
     }
 
     /// Whether the page may show `step`; the page decides the order.

@@ -206,7 +206,7 @@ final class AIChatAttachmentPillView: NSView {
     /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.
     func update(with tab: AIChatTabAttachment) {
         let displayTitle = tab.title.isEmpty ? tab.url.host ?? tab.url.absoluteString : tab.title
-        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.pageContentAttach
+        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.globe
         titleLabel.stringValue = displayTitle
         toolTip = displayTitle
         setAccessibilityLabel(displayTitle)

@@ -30,7 +30,6 @@ let package = Package(
         .library(name: "DDGNavigation", targets: ["DDGNavigation"]),
         .library(name: "SyncDataProviders", targets: ["SyncDataProviders"]),
         .library(name: "Subscription", targets: ["Subscription"]),
-        .library(name: "SubscriptionTestingUtilities", targets: ["SubscriptionTestingUtilities"]),
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
@@ -411,22 +410,10 @@ let package = Package(
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "SecureStorage", package: "SecureStorage")
             ],
+            exclude: ["TestingSupport/README.md"],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
             ]
-        ),
-        .target(
-            name: "SubscriptionTestingUtilities",
-            dependencies: [
-                "BrowserServicesKitTestsUtils",
-                "Subscription",
-                .product(name: "Common", package: "Common"),
-                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "Networking", package: "Networking"),
-            ],
-            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
             name: "SpecialErrorPages",
@@ -778,8 +765,8 @@ let package = Package(
                 .product(name: "WideEvent", package: "WideEvent"),
                 .product(name: "PixelKit", package: "PixelKit"),
                 "SharedObjCTestsUtils",
+                "BrowserServicesKitTestsUtils",
                 "Subscription",
-                "SubscriptionTestingUtilities",
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "JWTKit", package: "jwt-kit"),
                 .product(name: "Persistence", package: "Persistence"),

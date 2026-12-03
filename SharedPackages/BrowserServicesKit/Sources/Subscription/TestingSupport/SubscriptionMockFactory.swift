@@ -18,9 +18,9 @@
 
 import Foundation
 import Networking
-@testable import Subscription
 
 /// Provides all mocks needed for testing subscription initialised with positive outcomes and basic configurations. All mocks can be partially reconfigured with failures or incorrect data
+@_spi(Testing)
 public struct SubscriptionMockFactory {
 
     public static let appleSubscription = DuckDuckGoSubscription(productId: UUID().uuidString,

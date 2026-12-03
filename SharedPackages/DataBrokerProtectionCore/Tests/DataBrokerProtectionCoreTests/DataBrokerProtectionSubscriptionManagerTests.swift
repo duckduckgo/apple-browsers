@@ -19,8 +19,7 @@
 import XCTest
 @testable import DataBrokerProtectionCore
 import Common
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @_spi(Testing) import Networking
 import DataBrokerProtectionDebugServer
 

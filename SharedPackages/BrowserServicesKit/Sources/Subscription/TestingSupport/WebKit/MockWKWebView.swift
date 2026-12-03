@@ -21,6 +21,7 @@ import WebKit
 
 /// Mock implementation of WKWebView for testing purposes.
 /// Allows setting a custom URL without requiring a full web view setup.
+@_spi(Testing)
 public class MockWKWebView: WKWebView {
     private let mockURL: URL?
 

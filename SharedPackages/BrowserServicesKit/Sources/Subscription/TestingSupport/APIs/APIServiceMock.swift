@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class APIServiceMock: SubscriptionAPIService {
     public var mockAuthHeaders: [String: String] = [String: String]()
 

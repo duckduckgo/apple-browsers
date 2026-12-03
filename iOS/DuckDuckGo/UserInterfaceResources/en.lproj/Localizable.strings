@@ -193,11 +193,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Try for Free";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube Ad Blocking";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Bottom";
@@ -3938,9 +3938,6 @@ https://duckduckgo.com/mac";
 "new-tab-page.dax-greeting.heyThere" = "Hey there.";
 
 /* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "How can I help you today?";
-
-/* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Let’s do this!";
 
 /* Dax greeting on the New Tab page. */
@@ -4689,6 +4686,24 @@ https://duckduckgo.com/mac";
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Favorites";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Skips paid promotions within YouTube videos.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Always";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Ask to Skip";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Never";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Skip Sponsored Content";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "General feedback";
@@ -6370,9 +6385,6 @@ https://duckduckgo.com/windows";
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Disabled until relaunch";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Enable YouTube Ad Blocking";
 
@@ -6397,8 +6409,8 @@ https://duckduckgo.com/windows";
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Block ads on YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Learn More";

@@ -19,9 +19,8 @@
 import XCTest
 import Common
 import JWTKit
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
-import SubscriptionTestingUtilities
 @_spi(Testing) import WideEvent
 
 /// Runs the manager with a real `DefaultOAuthClient` wired as in the apps, with the backup token feature off until a test turns it on.

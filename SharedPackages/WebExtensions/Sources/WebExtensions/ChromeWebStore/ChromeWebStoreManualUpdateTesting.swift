@@ -86,6 +86,7 @@ public struct ChromeWebStoreManualUpdateTesting {
                             presenter: ChromeWebStorePresenting,
                             internalSiteHandler: (any WebExtensionInternalSiteHandling)? = nil,
                             isUpdateDiscoveryEnabled: @escaping @MainActor @Sendable () -> Bool = { true },
+                            isUpdatePermissionsPromptEnabled: @escaping @MainActor () -> Bool = { false },
                             updateApplicationPolicy: ((WebExtensionManager) -> (@MainActor (String) -> Bool))? = nil,
                             updateApplicationActivityUpdates: AnyPublisher<Void, Never>? = nil) -> WebExtensionManager {
         let installed = InstalledWebExtensionStore(storage: defaults.keyedStoring())
@@ -97,7 +98,8 @@ public struct ChromeWebStoreManualUpdateTesting {
                                          windowTabProvider: windowTabProvider,
                                          storageProvider: WebExtensionStorageProvider(extensionsDirectory: extensionsDirectory),
                                          installationStore: installed, permissionController: permissions,
-                                         internalSiteHandler: internalSiteHandler, keyValueStore: defaults)
+                                         internalSiteHandler: internalSiteHandler,
+                                         isUpdatePermissionsPromptEnabled: isUpdatePermissionsPromptEnabled, keyValueStore: defaults)
         let catalog = ManualUpdateCatalog()
         let pending = ChromeWebStorePendingUpdateStore(persistentDirectory: extensionsDirectory.appendingPathComponent(".pending-updates"))
         let installer = ChromeWebStoreUpdateInstaller(manager: manager, pendingUpdates: pending,

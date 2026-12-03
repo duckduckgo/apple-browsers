@@ -146,6 +146,7 @@ enum WebExtensionManagerFactory {
                 presenter: ChromeWebStorePresenter(windowProvider: { NSApp.keyWindow ?? NSApp.mainWindow }, themeManager: themeManager),
                 internalSiteHandler: internalSiteHandler,
                 isUpdateDiscoveryEnabled: { featureFlagger.isFeatureOn(.webExtensionUpdateDiscovery) },
+                isUpdatePermissionsPromptEnabled: { featureFlagger.isFeatureOn(.webExtensionUpdatePermissionsPrompt) },
                 updateApplicationPolicy: updateApplicationPolicy,
                 updateApplicationActivityUpdates: updateActivity)
             internalSiteHandler.dataSource = manager

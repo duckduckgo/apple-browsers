@@ -447,7 +447,9 @@ final class AIChatUserScript: NSObject, Subfeature {
         case .showChatInput:
             return handler.showChatInput
         case .reportMetric:
-            return handler.reportMetric
+            return { @MainActor [handler = self.handler] params, message in
+                await handler.reportMetric(params: params, message: message)
+            }
         case .responseReceived:
             return handler.responseReceived
         case .togglePageContextTelemetry:
@@ -558,6 +560,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         }
         if browserToolsService?.isEnabled == true {
             configValues.clientTools = isBrowserToolsMessage(message) ? browserToolsService?.configuration(for: self) : nil
+            configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
         }
         return configValues
     }
@@ -1097,7 +1100,17 @@ extension AIChatUserScript: AIChatLocalModelPushing {
 // MARK: - AIChatMetricReportingHandling
 
 extension AIChatUserScript: AIChatMetricReportingHandling {
-    func didReportMetric(_ metric: AIChatMetric) {
+    @MainActor
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
+        switch metric.metricName {
+        case .browserToolsAnswerCompleted, .browserToolsAnswerRated:
+            if isBrowserToolsMessage(message) {
+                browserToolsService?.reportAnswerMetric(metric, from: self)
+            }
+            return
+        default:
+            break
+        }
         delegate?.aiChatUserScript(self, didReceiveMetric: metric)
     }
 }

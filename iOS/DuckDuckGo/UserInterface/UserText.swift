@@ -1786,6 +1786,16 @@ public struct UserText {
         return String.localizedStringWithFormat(format, count)
     }
     public static let settingsAutomaticDataClearing = NSLocalizedString("settings.automatic.data.clearing.title", value: "Automatic Data Clearing", comment: "Settings row title for automatic data clearing")
+    // MARK: Translations settings
+    public static let settingsTranslations = NSLocalizedString("settings.translations", value: "Translations", comment: "Settings row and page title for web page translation")
+    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description", value: "DuckDuckGo privately translates pages on your device in a few languages.", comment: "Translations settings header description")
+    public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
+    public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
+    public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")
+    public static let settingsTranslationsPackDeleteFailed = NSLocalizedString("settings.translations.pack.delete-failed", value: "Language pack couldn’t be deleted", comment: "Toast when deleting a language pack failed, so it's still installed")
+    public static let settingsTranslationsPackDeleted = NSLocalizedString("settings.translations.pack.deleted", value: "Language pack deleted", comment: "Toast after deleting a language pack, with Undo")
+    public static let settingsTranslationsNoLanguagePacks = NSLocalizedString("settings.translations.no.language.packs", value: "No language packs downloaded yet", comment: "Shown in the Language Packs section when none are downloaded")
+
     public static let settingsDataClearingDescription = NSLocalizedString("settings.data.clearing.description", value: "Deleting your data can help protect your privacy online. Use the Fire Button to clear data manually, or set up automatic clearing.", comment: "Data Clearing settings header description")
     public static let settingsClearBrowsingData = NSLocalizedString("settings.clear.browsing.data", value: "Clear Browsing Data", comment: "Button to clear browsing data")
     public static let settingsClearAIChatHistoryFooter = NSLocalizedString("settings.clear.aichat.history.footer", value: "Fire Button will also delete Duck.ai history, including pinned chats.", comment: "Settings screen footer text explaining that Fire Button also clears AI chat history")
@@ -3574,6 +3584,19 @@ public struct UserText {
         String(format: NSLocalizedString("translation.banner.subtitle", value: "%1$@ to %2$@", comment: "Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to"), source, target)
     }
 
+    public static let translationBannerTranslatingTitle = NSLocalizedString("translation.banner.translating.title", value: "Translating page…", comment: "Title of the translation banner while the current web page is being translated")
+    public static let translationBannerTranslatedTitle = NSLocalizedString("translation.banner.translated.title", value: "Page translated", comment: "Title of the translation banner once the whole web page has been translated")
+
+    public static func translationBannerDownloadingTitle(language: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading.title", value: "Downloading %@…", comment: "Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language")
+        return message.format(arguments: language)
+    }
+
+    public static func translationBannerDownloadingSubtitle(size: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading.subtitle", value: "Language pack, %@", comment: "Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB")
+        return message.format(arguments: size)
+    }
+
     public static func translationDownloadSheetTitle(language: String) -> String {
         let message = NSLocalizedString("translation.download-sheet.title", value: "Download %@ language pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language")
         return message.format(arguments: language)
@@ -3591,6 +3614,18 @@ public struct UserText {
 
     public static let translationDownloadSheetButton = NSLocalizedString("translation.download-sheet.download", value: "Download and Translate", comment: "Button in the translation sheet that downloads the language pack and translates the current web page")
     public static let translationDownloadSheetClose = NSLocalizedString("translation.download-sheet.close", value: "Close", comment: "Accessibility label of the button that closes the translation download sheet without downloading")
+    public static let translationErrorOffline = NSLocalizedString("translation.error.offline", value: "Go online to download the language pack", comment: "Toast when a language pack couldn't be downloaded because the device is offline")
+    public static let translationErrorNotEnoughStorage = NSLocalizedString("translation.error.not-enough-storage", value: "Not enough storage. Free up space and try again.", comment: "Toast when a language pack couldn't be downloaded because there's no disk space left")
+    public static let translationErrorDownloadFailed = NSLocalizedString("translation.error.download-failed", value: "Language pack couldn’t be downloaded", comment: "Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry")
+    public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
+    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Couldn’t translate this page", comment: "Toast when translating a web page failed before any of it was translated")
+
+    public static func translationMenuTranslate(language: String) -> String {
+        String(format: NSLocalizedString("translation.menu.translate", value: "Translate Page to %@", comment: "Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to"), language)
+    }
+
+    public static let translationMenuTranslating = NSLocalizedString("translation.menu.translating", value: "Translating…", comment: "Browsing menu item shown, disabled, while the current web page is being translated")
+    public static let translationMenuShowOriginal = NSLocalizedString("translation.menu.show-original", value: "Show Original Page", comment: "Browsing menu item that reloads a translated web page in its original language")
 
     // MARK: - OmniBar Long Press Menu
     public static let omnibarLongPressMoveToBottom = NSLocalizedString("omnibar.menu.move-to-bottom", value: "Move Address Bar to Bottom", comment: "Label for moving the address bar to the bottom of the screen")

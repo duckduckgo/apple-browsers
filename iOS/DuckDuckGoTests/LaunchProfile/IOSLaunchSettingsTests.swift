@@ -203,6 +203,15 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func askToTranslatePagesCanBeTurnedOff() throws {
+        let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!appSettings.askToTranslatePages)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",

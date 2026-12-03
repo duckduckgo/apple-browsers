@@ -951,7 +951,7 @@ class OnboardingManagerTests: XCTestCase {
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
         appearancePreferences.showBookmarksBar = false
 
-        manager.addFavorites([pickedSite("https://www.youtube.com")])
+        manager.addFavorites([pickedSite("youtube")])
 
         XCTAssertTrue(appearancePreferences.showBookmarksBar)
     }

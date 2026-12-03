@@ -118,7 +118,8 @@
                 "pattern": "^(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon)(,(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon))*$"
             },
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingVariantSearchExperience"
         ]
     },
     "m_mac_onboarding_search-experience": {

@@ -87,20 +87,25 @@ final class SyncAutoRestoreHandler: SyncAutoRestoreHandling {
         if source == .onboarding {
             syncSetupAttemptTracker.start(entryPoint: Self.sessionRestoreContextName,
                                           setupMode: .recovery,
-                                          existingAccount: syncService.account != nil,
+                                          existingAccount: syncService.authState != .inactive,
                                           flowVersion: featureFlagger.syncSetupFlowVersion,
                                           uiVersion: .v2)
         }
         syncSetupAttemptTracker.recordStep(.preparingSync)
+        let attemptID = syncSetupAttemptTracker.currentAttemptID
         do {
             try await syncService.enableSyncFromPreservedAccount()
-            syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success))
+            syncSetupAttemptTracker.end(SyncSetupWideEventData.Outcome(status: .success), ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreSuccess, options: .parameters([PixelParameters.source: source.rawValue]))
         } catch {
-            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error)
+            syncSetupAttemptTracker.end(with: Self.syncSetupFailure(for: error), underlyingError: error, ifCurrentAttemptIs: attemptID)
             PixelKit.fire(Pixel.Event.syncAutoRestoreFailure.withError(error), options: .parameters([PixelParameters.source: source.rawValue]))
             throw error
         }
+    }
+
+    private static func syncSetupFailure(for error: Error) -> SyncConnectionError {
+        (error as? SyncError) == .failedToSetupEngine ? .unexpectedFailure : .localStorageFailed
     }
 
     private func evaluateAutoRestoreEligibility() -> Bool {

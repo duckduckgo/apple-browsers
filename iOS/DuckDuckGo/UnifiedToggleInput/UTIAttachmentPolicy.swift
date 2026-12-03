@@ -138,10 +138,6 @@ struct UTIAttachmentPolicy {
             return model?.supportedFileTypes.contains(fileAttachment.mimeType) == true
         }
     }
-
-    func promptValidationMessage(for text: String) -> String? {
-        validator.promptValidationMessage(for: text)
-    }
 }
 
 private extension UTIAttachmentPolicy {

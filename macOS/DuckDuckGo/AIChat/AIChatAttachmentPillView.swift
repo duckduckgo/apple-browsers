@@ -206,7 +206,7 @@ final class AIChatAttachmentPillView: NSView {
     /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.
     func update(with tab: AIChatTabAttachment) {
         let displayTitle = tab.title.isEmpty ? tab.url.host ?? tab.url.absoluteString : tab.title
-        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.pageContentAttach
+        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.globe
         titleLabel.stringValue = displayTitle
         toolTip = displayTitle
         setAccessibilityLabel(displayTitle)
@@ -216,6 +216,9 @@ final class AIChatAttachmentPillView: NSView {
     func update(with pastedText: AIChatPastedText) {
         characterCount = pastedText.length
         characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        let snippet = pastedText.title
+        titleLabel.stringValue = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTitle : "\"" + String(snippet.prefix(40))
+        toolTip = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTooltip : String(pastedText.content.prefix(200))
         baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
         applyCharacterCount()
     }

@@ -28,12 +28,11 @@ import PreferencesUI_macOS
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 @_spi(Testing) import SharedTestUtilities
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import SubscriptionUI
 import WebExtensions
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class PreferencesSidebarModelTests: XCTestCase {

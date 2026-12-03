@@ -25,7 +25,7 @@ import BrowserServicesKit
 import RemoteMessaging
 import Configuration
 import Combine
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 import FoundationExtensions
 @testable import DuckDuckGo

@@ -58,8 +58,9 @@ public enum PageTranslatorError: DDGError {
 
 /// Where a pair's model is installed.
 public protocol TranslationModelsProviding: Sendable {
-    /// The manifest pair for a pair id and the folder its files are installed in; nil when it isn't installed.
-    func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL)?
+    /// The manifest pair for a pair id, the folder its files are installed in and the installed version, which can
+    /// differ from the manifest's while an update runs; nil when it isn't installed.
+    func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL, version: String)?
     /// Downloads and installs a pair, reporting progress from 0 to 1. Callers share one download per pair,
     /// and a caller that stops listening leaves it running.
     func install(_ pairID: String) -> AsyncThrowingStream<Double, Error>
@@ -79,7 +80,7 @@ public final class PageTranslator: @unchecked Sendable {
     /// context. A failed setup isn't retried. Touched only on `queue`.
     private lazy var translateKit = Result { try TranslateKit() }
     /// Touched only on `queue`.
-    private var loaded: (pairID: String, engine: TranslationEngine)?
+    private var loaded: (pairID: String, version: String, engine: TranslationEngine)?
 
     /// - Parameter loadEngine: loads a model; TranslateKit's `loadModel` when `nil`.
     public init(modelsProvider: TranslationModelsProviding,
@@ -145,20 +146,21 @@ public final class PageTranslator: @unchecked Sendable {
     }
 
     private func engine(for pairID: String) throws -> TranslationEngine {
-        guard let (pair, folder) = modelsProvider.installedPair(pairID) else {
+        guard let (pair, folder, version) = modelsProvider.installedPair(pairID) else {
             // The pack may have been deleted since its model was loaded; releasing it frees the memory.
             if loaded?.pairID == pairID {
                 loaded = nil
             }
             throw PageTranslatorError.notInstalled(pairID)
         }
-        if let loaded, loaded.pairID == pairID {
+        // A pack updated since its model was loaded has a new version, so it's loaded again.
+        if let loaded, loaded.pairID == pairID, loaded.version == version {
             return loaded.engine
         }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
         let engine = try loadEngine(try pair.modelSpec(in: folder))
-        loaded = (pairID, engine)
+        loaded = (pairID, version, engine)
         return engine
     }
 }

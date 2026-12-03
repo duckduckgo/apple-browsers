@@ -149,12 +149,12 @@ public final class TranslationModels: TranslationModelsProviding, @unchecked Sen
     }
 
     /// Looks the pair up in the cached manifest and the installed models.
-    public func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL)? {
+    public func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL, version: String)? {
         guard let pair = manifest?.models[pairID],
               let installed = installed().first(where: { $0.id == pairID }) else {
             return nil
         }
-        return (pair, installed.folder)
+        return (pair, installed.folder, installed.version)
     }
 
     /// Decompresses each downloaded `.zst` and checks the result's size and sha256 against the manifest.

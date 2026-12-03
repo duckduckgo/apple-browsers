@@ -181,7 +181,7 @@ extension StubbedNetworkTests {
             try await wait { await !models.isDownloading("fr-en") }
 
             #expect(models.installed().first?.version == "1.0")
-            #expect(models.installedPair("fr-en") != nil)
+            #expect(models.installedPair("fr-en")?.version == "1.0")
         }
 
         // MARK: - Helpers

@@ -43,6 +43,8 @@ struct PageTranslatorTests {
     /// The installed pairs, shared so a test can uninstall one after the translator is made.
     final class InstalledPairs: @unchecked Sendable {
         var ids: Set<String>
+        /// Installed versions by pair id; "1.0" when missing.
+        var versions: [String: String] = [:]
 
         init(_ ids: Set<String>) {
             self.ids = ids
@@ -54,10 +56,12 @@ struct PageTranslatorTests {
         var installs = StubInstalls()
         var downloading: Set<String> = []
 
-        func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL)? {
+        func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL, version: String)? {
             guard installed.ids.contains(pairID) else { return nil }
             let languages = pairID.split(separator: "-").map(String.init)
-            return (PageTranslatorTests.pair(from: languages[0], to: languages[1]), URL(fileURLWithPath: "/models/\(pairID)"))
+            return (PageTranslatorTests.pair(from: languages[0], to: languages[1]),
+                    URL(fileURLWithPath: "/models/\(pairID)"),
+                    installed.versions[pairID] ?? "1.0")
         }
 
         func install(_ pairID: String) -> AsyncThrowingStream<Double, Error> {
@@ -152,6 +156,18 @@ struct PageTranslatorTests {
 
         _ = try await translator.translate([Self.unit(3, "Danke")], pairID: "de-en")
         #expect(loads.specs.map(\.sourceLang) == ["fr", "de"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pack updated since its model was loaded is loaded again", .timeLimit(.minutes(1)))
+    func updatedPackIsLoadedAgain() async throws {
+        let translator = makeTranslator()
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+
+        installed.versions["fr-en"] = "2.0"
+        _ = try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+
+        #expect(loads.specs.count == 2)
     }
 
     @available(iOS 16, macOS 13, *)

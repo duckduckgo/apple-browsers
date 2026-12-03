@@ -231,6 +231,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
+    /// https://app.asana.com/1/137249556945/task/1219830175419009
+    case onboardingFavoritesStepExperiment
+
     /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
     /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to revert to the
     /// trampoline if the SPI ever misbehaves.
@@ -262,6 +265,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Declared Age Range: age signal request in Sparkle builds
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932696755654
     case declaredAgeRangeSparkle
+
+    /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
+    case trafficLightObserver
 }
 
 public enum TabManagerSubfeature: String, PrivacySubfeature {
@@ -426,10 +433,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Kill switch for the native input attachment privacy disclosure.
     case unifiedToggleInputAttachmentPrivacy
 
-    /// Turns long pastes in the native Duck.ai inputs into pasted-text attachments.
-    /// https://app.asana.com/0/0/1219207880593588/f
-    case unifiedToggleInputPastedText
-
     /// Sweeps a stroke along the keyboard's top edge when it comes up for the native Duck.ai input.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220139278590013
     case unifiedToggleInputKeyboardEdgeSweep
@@ -535,6 +538,14 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Settings: `pasteConversionThreshold` and `maxCharacters` override `AIChatPromptLimits.current`.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187?focus=true
     case ntpPastedText
+
+    /// Turns long pastes in the Duck.ai omnibar prompt (address bar and prompt bar) into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case pasteText
+
+    /// Redesigned attachment chips: one rounded pill for image, file, tab and pasted-text chips.
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
+    case chipRedesign
 
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit
@@ -803,6 +814,7 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case canScanUrlBasedSyncSetupBarcodes
     case canInterceptSyncSetupUrls
     case syncSetupBarcodeIsUrlBased
+    case syncPairingUrl
     case newSyncEntryPoints
     case newDeviceSyncPrompt
     case syncAutoRestore
@@ -903,7 +915,7 @@ public enum DuckPlayerSubfeature: String, PrivacySubfeature {
 
 public enum SegmentSkipPrivacySubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .segmentSkip }
-    case mvpEnabled
+    case softLaunchEnabled
 }
 
 public enum SyncPromotionSubfeature: String, PrivacySubfeature {
@@ -1172,4 +1184,5 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case lastPass
     case iCloudPasswords
     case darkReader
+    case protonPass
 }

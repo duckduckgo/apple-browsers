@@ -668,10 +668,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
         let oldContent = self.content
         let newContent: TabContent = {
-            if case .settings(pane: .some) = oldContent,
-               case .settings(pane: nil) = newContent {
+            if case .settings(pane: .some(let pane), syncSource: _) = oldContent,
+               case .settings(pane: nil, syncSource: let source) = newContent {
                 // prevent clearing currently selected pane (for state persistence purposes)
-                return oldContent
+                return .settings(pane: pane, syncSource: source)
             }
             return newContent
         }()

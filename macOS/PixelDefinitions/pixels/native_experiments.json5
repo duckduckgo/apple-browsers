@@ -2,16 +2,12 @@
     // This file will define pixels sent by the native experiments framework
     "defaultSuffixes": [],
     "activeExperiments": {
-        "onboardingChromeExtension": {
+        "onboardingFavoritesStepExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {
-                "setAsDefault": {
-                    "description": "User clicked the Set as Default call to action during onboarding",
-                    "enum": ["true"]
-                },
-                "onboardingCompleted": {
-                    "description": "User completed the full onboarding flow",
-                    "enum": ["true"]
+                "app_use_days": {
+                    "description": "Number of distinct days with at least one app use in the conversion window (1-14: up to 14; 1-7 and 8-14: up to 7)",
+                    "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
                 }
             }
         },

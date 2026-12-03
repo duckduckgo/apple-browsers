@@ -24,17 +24,14 @@ import DesignResourcesKitIcons
 struct SlideToDeleteCompletionEffect: View {
     let variant: SlideToDeleteVariant
     let isActive: Bool
-    let showCompletionLabel: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded = false
 
     var body: some View {
         GeometryReader { geometry in
-            if variant != .basic && isActive {
-                if variant == .shimmer {
-                    shimmer(size: geometry.size)
-                } else if reduceMotion {
+            if variant != .basic && variant != .gradient && isActive {
+                if reduceMotion {
                     flame
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if variant == .flameBurst {
@@ -48,7 +45,7 @@ struct SlideToDeleteCompletionEffect: View {
         .accessibilityHidden(true)
         .onChange(of: isActive) { active in
             if active {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: variant == .shimmer ? 0.45 : 0.6)) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6)) {
                     expanded = true
                 }
             } else {
@@ -60,30 +57,6 @@ struct SlideToDeleteCompletionEffect: View {
     private var flame: some View {
         Image(uiImage: DesignSystemImages.Glyphs.Size24.fireSolid)
             .foregroundColor(Color(designSystemColor: .destructiveContentPrimary))
-    }
-
-    private func shimmer(size: CGSize) -> some View {
-        let orange = Color(singleUseColor: .fireModeAccent)
-        return ZStack {
-            if !reduceMotion {
-                Rectangle()
-                    .fill(LinearGradient(colors: [.clear, orange, .clear], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: size.width * 0.7, height: size.height * 2)
-                    .rotationEffect(.degrees(-15))
-                    .offset(x: expanded ? size.width : -size.width)
-            }
-            Text(UserText.scopedFireConfirmationDeleteAllButton)
-                .font(.body.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .allowsTightening(true)
-                .foregroundColor(Color(designSystemColor: .destructiveContentPrimary))
-                .padding(.horizontal, 24)
-                .frame(maxWidth: .infinity)
-                .opacity(showCompletionLabel ? 1 : 0)
-        }
-        .frame(width: size.width, height: size.height)
-        .clipShape(Capsule())
     }
 
     private func burst(size: CGSize) -> some View {

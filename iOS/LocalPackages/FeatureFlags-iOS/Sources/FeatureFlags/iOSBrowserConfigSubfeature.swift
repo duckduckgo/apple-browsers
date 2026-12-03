@@ -36,6 +36,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/392891325557410/task/1218733091540132?focus=true
     case iPhoneDuoLaunchReporting
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
+    case atRiskSearchCount
+
     // Local inactivity provisional notifications delivered to Notification Center.
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1211003501974970?focus=true
     case inactivityNotification
@@ -157,9 +160,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1218145365492985
     case duckAISessionWideEvent
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219929884250361
-    case duckAIEntryWideEvent
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
 
@@ -188,6 +188,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220301490819843
     case idleReturnNewTabPageOnForeground
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221007409265996
+    case deferInitialViewUntilForeground
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220873927852212
     case idleReturnLaunchWaitProtection
 
@@ -196,4 +199,7 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874250279358
     case hardwareKeyboardMonitoring
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
+    case blankFrameOptimizations
 }

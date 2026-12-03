@@ -180,8 +180,9 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: Page-context extraction was skipped because the page is not attachable (blocklisted media type or special page).
     case aiChatPageContextExtractionPrevented(category: String, trigger: String)
 
-    /// Event Trigger: User picks "Ask about page" in a link's context menu, to ask Duck.ai about the linked page.
-    case aiChatLinkAskAboutPage(linkType: AIChatLinkAskAboutPageType)
+    /// Event Trigger: User picks "Ask about page" for a link, in its context menu or in a DuckDuckGo search result's menu,
+    /// to ask Duck.ai about the linked page.
+    case aiChatLinkAskAboutPage(linkType: AIChatLinkAskAboutPageType, source: AIChatLinkAskAboutPageSource)
 
     // MARK: - Deleting chat history
 
@@ -299,6 +300,21 @@ enum AIChatPixel: PixelKit.Event {
 
     /// Event Trigger: User submits a prompt that includes one or more file attachments.
     case aiChatAddressBarSubmitWithFiles(fileCount: Int)
+
+    /// Event Trigger: A long text paste is attached as a pasted-text chip in the duck.ai omnibar.
+    case aiChatAddressBarPastedTextAttached
+
+    /// Event Trigger: User removes a pasted-text chip in the duck.ai omnibar with its ×. Not fired when submitting clears it.
+    case aiChatAddressBarPastedTextRemoved
+
+    /// Event Trigger: User saves changed text in the duck.ai omnibar's Pasted Text dialog.
+    case aiChatAddressBarPastedTextEdited
+
+    /// Event Trigger: User opens the Pasted Text dialog from a chip in the duck.ai omnibar.
+    case aiChatAddressBarPastedTextDialogOpened
+
+    /// Event Trigger: User submits a prompt from the duck.ai omnibar that includes one or more pasted-text chips.
+    case aiChatAddressBarSubmitWithPastedText(pastedTextCount: Int)
 
     // MARK: - Tab Attachments
 
@@ -835,6 +851,16 @@ enum AIChatPixel: PixelKit.Event {
             return "aichat_addressbar_file_validation_failed"
         case .aiChatAddressBarSubmitWithFiles:
             return "aichat_addressbar_submit_with_files"
+        case .aiChatAddressBarPastedTextAttached:
+            return "aichat_addressbar_pasted_text_attached"
+        case .aiChatAddressBarPastedTextRemoved:
+            return "aichat_addressbar_pasted_text_removed"
+        case .aiChatAddressBarPastedTextEdited:
+            return "aichat_addressbar_pasted_text_edited"
+        case .aiChatAddressBarPastedTextDialogOpened:
+            return "aichat_addressbar_pasted_text_dialog_opened"
+        case .aiChatAddressBarSubmitWithPastedText:
+            return "aichat_addressbar_submit_with_pasted_text"
         case .aiChatAddressBarAttachTabsPickerShown:
             return "aichat_addressbar_attach_tabs_picker_shown"
         case .aiChatAddressBarAttachTabChosen:
@@ -1099,6 +1125,10 @@ enum AIChatPixel: PixelKit.Event {
                 .aiChatNtpPastedTextRemoved,
                 .aiChatNtpPastedTextEdited,
                 .aiChatNtpPastedTextDialogOpened,
+                .aiChatAddressBarPastedTextAttached,
+                .aiChatAddressBarPastedTextRemoved,
+                .aiChatAddressBarPastedTextEdited,
+                .aiChatAddressBarPastedTextDialogOpened,
                 .aiChatScreenshotPermissionNeeded,
                 .aiChatScreenshotPermissionAlertAccepted,
                 .aiChatScreenshotPermissionGranted,
@@ -1255,6 +1285,8 @@ enum AIChatPixel: PixelKit.Event {
             return ["tabCount": String(tabCount)]
         case .aiChatAddressBarSubmitWithFiles(let fileCount):
             return ["fileCount": String(fileCount)]
+        case .aiChatAddressBarSubmitWithPastedText(let pastedTextCount):
+            return ["pasted_text_count": AIChatPastedTextCountBucket(count: pastedTextCount).rawValue]
         case .aiChatAddressBarFileValidationFailed(let reason):
             return ["reason": reason]
         case .aiChatPageContextExtractionSuccess(let contextType):
@@ -1267,8 +1299,8 @@ enum AIChatPixel: PixelKit.Event {
             return params
         case .aiChatPageContextExtractionPrevented(let category, let trigger):
             return ["category": category, "reason": "non_attachable", "trigger": trigger]
-        case .aiChatLinkAskAboutPage(let linkType):
-            return ["link_type": linkType.rawValue]
+        case .aiChatLinkAskAboutPage(let linkType, let source):
+            return ["link_type": linkType.rawValue, "source": source.rawValue]
         case .aiChatAddressBarButtonClicked(let action):
             return ["action": action.rawValue]
         case .aiChatDuckAIDirectNavigation(let via, let duckAIEnabled, let toggleEnabled):
@@ -1403,6 +1435,11 @@ enum AIChatPixel: PixelKit.Event {
                 .aiChatAddressBarFileRemoved,
                 .aiChatAddressBarFileValidationFailed,
                 .aiChatAddressBarSubmitWithFiles,
+                .aiChatAddressBarSubmitWithPastedText,
+                .aiChatAddressBarPastedTextAttached,
+                .aiChatAddressBarPastedTextRemoved,
+                .aiChatAddressBarPastedTextEdited,
+                .aiChatAddressBarPastedTextDialogOpened,
                 .aiChatAddressBarAttachTabsPickerShown,
                 .aiChatAddressBarAttachTabChosen,
                 .aiChatAddressBarAttachTabRemoved,
@@ -1619,6 +1656,11 @@ enum AIChatSidebarOpenSource: String, CaseIterable {
 enum AIChatLinkAskAboutPageType: String, CaseIterable {
     case serp
     case other
+}
+
+enum AIChatLinkAskAboutPageSource: String, CaseIterable {
+    case contextMenu = "context_menu"
+    case serpMenu = "serp_menu"
 }
 
 /// The sidebar item the tab-bar Duck.ai menu offers. Resolved once per menu, so the item's title, its

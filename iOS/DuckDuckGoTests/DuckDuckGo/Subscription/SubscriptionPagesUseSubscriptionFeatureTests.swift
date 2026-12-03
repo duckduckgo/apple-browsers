@@ -25,8 +25,7 @@ import UserNotifications
 @testable import DuckDuckGo
 @testable import Common
 @testable import UserScript
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
 import BrowserServicesKitTestsUtils
 
@@ -1776,7 +1775,6 @@ final class MockPendingTransactionHandler: PendingTransactionHandling {
         handlePendingTransactionApprovedCalled = true
     }
 }
-
 
 final class MockSubscriptionTierEventReporter: SubscriptionTierEventReporting {
     var requestedCalled = false

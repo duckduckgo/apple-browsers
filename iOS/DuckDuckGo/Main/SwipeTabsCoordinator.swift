@@ -921,6 +921,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         inputController.text = state.text
         inputController.refreshPlaceholderForCurrentMode()
         inputController.setFlankingAccessoriesVisible(.all)
+        inputController.concentricHost = coordinator.aiTabCollapsedBarConcentricHost
         liveChromeControllers.append(inputController)
     }
 

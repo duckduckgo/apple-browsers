@@ -335,13 +335,13 @@ public final class ChromeWebStoreService: ChromeWebStoreManaging {
 
     public func status(for identifier: String) -> ChromeWebStoreStatus {
         guard let manager else { return .unknown }
-        guard catalog.contains(identifier) else { return .unsupported }
+        guard catalog.allowsInstallation(of: identifier) else { return .unsupported }
         return installedExtension(identifier, manager: manager) == nil ? .installable : .installed
     }
 
     public func install(identifier: String, downloadURL: URL) async -> Bool {
         guard !isPerformingOperation, let manager, manager.permissionController != nil,
-              catalog.contains(identifier), ChromeWebStoreURL.isValidDownloadURL(downloadURL, for: identifier) else { return false }
+              catalog.allowsInstallation(of: identifier), ChromeWebStoreURL.isValidDownloadURL(downloadURL, for: identifier) else { return false }
         if installedExtension(identifier, manager: manager) != nil { return true }
         isPerformingOperation = true
         defer { isPerformingOperation = false }
@@ -371,7 +371,7 @@ public final class ChromeWebStoreService: ChromeWebStoreManaging {
             }
 
             // The configuration can change while the network request is in flight.
-            guard !download.isCancelled, catalog.contains(identifier) else {
+            guard !download.isCancelled, catalog.allowsInstallation(of: identifier) else {
                 return false
             }
             try await manager.installExtension(from: file, storeIdentity: .init(store: .chromeWebStore, id: identifier))

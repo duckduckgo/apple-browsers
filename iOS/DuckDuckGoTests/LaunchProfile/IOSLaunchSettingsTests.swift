@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import DDGSync
 import Foundation
@@ -41,6 +42,7 @@ final class IOSLaunchSettingsTests {
                                                        fireStore: InMemoryThrowingKeyValueStore(),
                                                        legacyStore: UserDefaults(suiteName: suiteName)!)
     private let appSettings = AppSettingsMock()
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private let defaults = UserDefaults(suiteName: suiteName)!
     private let appConfigurationDefaults = UserDefaults(suiteName: appConfigurationSuiteName)!
     private var launchArguments: [String: String] = [:]
@@ -57,6 +59,7 @@ final class IOSLaunchSettingsTests {
             tabsPersistence: { [tabsPersistence] in tabsPersistence },
             isPad: false,
             appSettings: appSettings,
+            keyValueStore: { [keyValueStore] in keyValueStore },
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
@@ -186,6 +189,26 @@ final class IOSLaunchSettingsTests {
         #expect(autoClear == .rejected([LaunchProfileProblem(key: "settings.autoClear.options",
                                                              message: #""settings.autoClear.options" is invalid: use any of aiChats, data, tabs."#)]))
         #expect(appSettings.currentThemeStyle == .systemDefault)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func segmentSkipIsReadBackBySegmentSkipPreferences() throws {
+        let invalid = try apply(#"{"settings.segmentSkip": "sometimes"}"#)
+        let valid = try apply(#"{"settings.segmentSkip": "always"}"#)
+
+        #expect(!invalid.isSuccess)
+        #expect(valid.isSuccess)
+        #expect(SegmentSkipPreferences(store: keyValueStore).setting == .always)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func askToTranslatePagesCanBeTurnedOff() throws {
+        let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!appSettings.askToTranslatePages)
     }
 
     @available(iOS 16, macOS 13, *)

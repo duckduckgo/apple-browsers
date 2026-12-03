@@ -29,6 +29,7 @@ import FoundationExtensions
 import SyncUI_iOS
 import SecureStorage
 @_spi(Testing) import PixelKit
+@_spi(Testing) import WideEvent
 import AVFoundation
 
 @Suite("Sync Settings scan-flow pixels", .serialized)
@@ -82,6 +83,36 @@ final class SyncSettingsViewControllerPixelTests {
             $0.pixel.name == Pixel.Event.syncSetupScanQRScreenShown.name &&
             $0.additionalParameters == [
                 "source": "test_source",
+                "my_kind": "ddg",
+                "flow_version": "v1",
+                "ui_version": "v2",
+                "camera_permission": "authorized"
+            ]
+        })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Sources added for the sync-setup wide event are left out of the classic pixels",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            SyncSettingsViewController.SourceConstants.settingsPage,
+            SyncSettingsViewController.SourceConstants.remoteMessage,
+            SyncSettingsViewController.SourceConstants.aiChat,
+            SyncSettingsViewController.SourceConstants.aiChatHistory,
+            SyncSettingsViewController.SourceConstants.passwordsImportPromotion,
+            SyncSettingsViewController.SourceConstants.passwordsImportPromotionAutofillSettings,
+            SyncSettingsViewController.SourceConstants.passwordsImportPromotionDataImportHub,
+            SyncSettingsViewController.SourceConstants.deepLink
+          ])
+    func wideEventOnlySourcesAreLeftOutOfClassicPixels(source: String) {
+        cameraAuthorization.authorizationStatus = .authorized
+        let vc = makeViewController(source: source, enabledFeatureFlags: [])
+
+        vc.scanQRCodeScreenShown()
+
+        #expect(pixelKitMock.actualFireCalls.contains {
+            $0.pixel.name == Pixel.Event.syncSetupScanQRScreenShown.name &&
+            $0.additionalParameters == [
                 "my_kind": "ddg",
                 "flow_version": "v1",
                 "ui_version": "v2",
@@ -436,6 +467,71 @@ final class SyncSettingsViewControllerPixelTests {
         ])
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Typed pairing URLs retain their source without overwriting authentication context",
+          .timeLimit(.minutes(1)),
+          arguments: [("duck.com", "typed_url_duck_com"), ("duck.ai", "typed_url_duck_ai")])
+    func typedPairingURLSource(host: String, expectedSource: String) throws {
+        let url = try #require(URL(string: "https://" + host + "/pair?ref=untrusted#code2=untrusted"))
+        let destination = try #require(SyncPairingURL(url: url))
+        let vc = makeViewController(source: destination.rawValue, enabledFeatureFlags: [])
+
+        vc.barcodeScreenShown()
+        vc.scanQRCodeScreenShown()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .settingsSynced))
+
+        let names = [Pixel.Event.syncSetupBarcodeScreenShown.name, Pixel.Event.syncSetupScanQRScreenShown.name]
+        let calls = pixelKitMock.actualFireCalls.filter { names.contains($0.pixel.name) }
+        #expect(calls.count == 2)
+        #expect(calls.allSatisfy { $0.additionalParameters?["source"] == expectedSource })
+        let authentication = try #require(pixelKitMock.actualFireCalls.last { $0.pixel.name == "sync_setup_authentication_result" })
+        #expect(authentication.pixel.parameters?["source"] == "settings_synced")
+        #expect(authentication.additionalParameters?["source"] == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Settings-open attribution preserves known launch sources and rejects unknown values",
+          .timeLimit(.minutes(1)),
+          arguments: ["sync-start", "sync-backup", "data_import_summary", "promotion_data_import_summary",
+                      "promotion_bookmarks", "promotion_passwords", "promotion_ai_chat",
+                      "promotion_bookmarks_multi_device", "promotion_passwords_multi_device",
+                      "typed_url_duck_com", "typed_url_duck_ai"])
+    func settingsOpenKnownSource(source: String) {
+        let vc = makeViewController(source: source, enabledFeatureFlags: [])
+        #expect(vc.settingsLaunchSource == source)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Settings-open pixels never contain an unknown source or pairing code",
+          .timeLimit(.minutes(1)),
+          arguments: ["typed_url_duck_com", "typed_url_duck_ai", "https://duck.com/pair#code2=untrusted", "typed_url_untrusted", ""])
+    func settingsOpenSource(source: String) throws {
+        let vc = makeViewController(source: source, enabledFeatureFlags: [])
+        vc.loadViewIfNeeded()
+        vc.viewDidAppear(false)
+        let call = try #require(pixelKitMock.actualFireCalls.last { $0.pixel.name == Pixel.Event.settingsSyncOpen.name })
+        let expected = ["typed_url_duck_com", "typed_url_duck_ai"].contains(source) ? source : "other"
+        #expect(call.additionalParameters?["source"] == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Returning from the scanner does not repeat typed-URL launch attribution",
+          .timeLimit(.minutes(1)),
+          arguments: ["typed_url_duck_com", "typed_url_duck_ai"])
+    func settingsReappearancePreservesSetupSourceWithoutRepeatingLaunch(source: String) {
+        let vc = makeViewController(source: source, enabledFeatureFlags: [])
+        vc.loadViewIfNeeded()
+        vc.viewDidAppear(false)
+        vc.viewDidDisappear(false)
+        vc.viewDidAppear(false)
+        vc.scanQRCodeScreenShown()
+
+        let openCalls = pixelKitMock.actualFireCalls.filter { $0.pixel.name == Pixel.Event.settingsSyncOpen.name }
+        #expect(openCalls.map { $0.additionalParameters?["source"] } == [source, "other"])
+        let scannerCall = pixelKitMock.actualFireCalls.last { $0.pixel.name == Pixel.Event.syncSetupScanQRScreenShown.name }
+        #expect(scannerCall?.additionalParameters?["source"] == source)
+    }
+
     private func makeViewController(source: String?, enabledFeatureFlags: [FeatureFlag]) -> SyncSettingsViewController {
         SyncSettingsViewController(
             syncService: ddgSyncing,
@@ -448,7 +544,8 @@ final class SyncSettingsViewControllerPixelTests {
             syncAutoRestoreHandler: syncAutoRestoreHandler,
             pixelFiring: pixelKitMock,
             cameraAuthorization: cameraAuthorization,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
     }
 

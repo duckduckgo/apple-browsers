@@ -18,6 +18,8 @@ on:
     branches: [ main, "release/macos/**", "hotfix/macos/**" ]
     paths:
       - 'SharedPackages/BrowserServicesKit/**'
+      - 'SharedPackages/SecureStorage/**'
+      - 'SharedPackages/Subscription/**'
       - 'SharedPackages/UserScript/**'
       - 'macOS/**'
   pull_request:

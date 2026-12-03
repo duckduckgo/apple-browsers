@@ -595,7 +595,6 @@ class MainViewController: UIViewController {
     let profileStateManager: DBPProfileStateManaging
     let remoteMessagingDebugHandler: RemoteMessagingDebugHandling
 
-    var appDidFinishLaunchingStartTime: CFAbsoluteTime?
     let maliciousSiteProtectionPreferencesManager: MaliciousSiteProtectionPreferencesManaging
     private lazy var themeColorManager: SiteThemeColorManager = {
         SiteThemeColorManager(viewCoordinator: viewCoordinator,
@@ -779,7 +778,6 @@ class MainViewController: UIViewController {
         favicons: FaviconManaging,
         textZoomCoordinatorProvider: TextZoomCoordinatorProviding,
         websiteDataManager: WebsiteDataManaging,
-        appDidFinishLaunchingStartTime: CFAbsoluteTime?,
         maliciousSiteProtectionPreferencesManager: MaliciousSiteProtectionPreferencesManaging,
         aiChatSettings: AIChatSettingsProvider,
         aiChatSyncCleaner: AIChatSyncCleaning? = nil,
@@ -902,7 +900,6 @@ class MainViewController: UIViewController {
         self.favicons = favicons
         self.textZoomCoordinatorProvider = textZoomCoordinatorProvider
         self.websiteDataManager = websiteDataManager
-        self.appDidFinishLaunchingStartTime = appDidFinishLaunchingStartTime
         self.maliciousSiteProtectionPreferencesManager = maliciousSiteProtectionPreferencesManager
         self.contentScopeExperimentsManager = contentScopeExperimentsManager
         self.keyValueStore = keyValueStore
@@ -1200,15 +1197,6 @@ class MainViewController: UIViewController {
 
         productSurfaceTelemetry.dailyActiveUser()
         productSurfaceTelemetry.iPadUsed(isPad: isPad)
-
-        defer {
-            if let appDidFinishLaunchingStartTime {
-                let launchTime = CFAbsoluteTimeGetCurrent() - appDidFinishLaunchingStartTime
-                PixelKit.fire(Pixel.Event.appDidShowUITime(time: Pixel.Event.BucketAggregation(number: launchTime)),
-                              options: .parameters([PixelParameters.time: String(launchTime)]))
-                self.appDidFinishLaunchingStartTime = nil /// We only want this pixel to be fired once
-            }
-        }
 
         // Always hide this, we use StyledTopBottomBorderView where needed instead
         viewCoordinator.hideToolbarSeparator()
@@ -3027,7 +3015,9 @@ class MainViewController: UIViewController {
         newTabPageSessionInstrumentation.visitStarted(
             trigger: trigger,
             launchKeyboardMode: isInputFocused ? .up : .down,
-            toggleEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled
+            toggleEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
+            // The page on screen decides, because fire tabs and fallbacks keep the current design with the flag on.
+            redesignEnabled: newTabPageViewController is RedesignedNewTabPageViewController
         )
     }
 
@@ -6833,6 +6823,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onOmniQuerySubmitted(_ query: String) {
+        guard !openSyncPairingIfNeeded(for: query) else { return }
         fireAddressBarQuerySubmittedPixel(queryType: addressBarQueryType(for: query))
         // A search submission IS search mode — commit directly (see onPromptSubmitted).
         commitToggleMode(.search)

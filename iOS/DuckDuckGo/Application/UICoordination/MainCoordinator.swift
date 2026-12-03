@@ -101,6 +101,7 @@ final class MainCoordinator {
     private var youTubeAdBlockingCancellable: AnyCancellable?
     private let nativeMessagingSupport = NativeMessagingSupport()
     private let webExtensionAvailability: WebExtensionAvailabilityProviding?
+    private let isBlankFrameOptimizationEnabled: Bool
     private var webExtensionLoadTask: Task<Void, Never>?
     private var isWebExtensionLoadPending = false
     private var protectedDataCancellable: AnyCancellable?
@@ -133,8 +134,6 @@ final class MainCoordinator {
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          maliciousSiteProtectionService: MaliciousSiteProtectionService,
          customConfigurationURLProvider: CustomConfigurationURLProviding,
-         didFinishLaunchingStartTime: CFAbsoluteTime?,
-         isAppLaunchedInBackground: Bool,
          keyValueStore: ThrowingKeyValueStoring,
          systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging,
          daxDialogsManager: DaxDialogsManaging,
@@ -161,6 +160,7 @@ final class MainCoordinator {
         self.subscriptionManager = subscriptionManager
         self.featureFlagger = featureFlagger
         self.webExtensionAvailability = contentBlockingService.userScriptsDependencies.webExtensionAvailability
+        self.isBlankFrameOptimizationEnabled = contentBlockingService.userScriptsDependencies.isBlankFrameOptimizationEnabled
         self.daxDialogs = daxDialogs
         self.isFloatingUIFeatureEnabledForCurrentLaunch = featureFlagger.isFloatingUIFeatureEnabled()
         self.keyValueStore = keyValueStore
@@ -184,7 +184,7 @@ final class MainCoordinator {
                                                           subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                                           isStillOnboarding: { daxDialogsManager.isStillOnboarding() },
                                                           promoGate: promoCoordinationService,
-                                                          isRMFAdmissionEnabled: !isAppLaunchedInBackground,
+                                                          isRMFAdmissionEnabled: false,
                                                           promptExposureReporter: promptExposureReporter)
         self.homePageConfiguration = homePageConfiguration
         let previewsSource = DefaultTabPreviewsSource()
@@ -295,13 +295,15 @@ final class MainCoordinator {
                                         fireModeStorageController: contentBlockingService.fireModeStorageController,
                                         wideEvent: wideEvent,
                                         clearAppSwitcherSnapshots: clearAppSwitcherSnapshots)
-        let syncAutoRestoreHandler = SyncAutoRestoreHandler(
-            decisionManager: syncAutoRestoreDecisionManager,
-            syncService: syncService.sync
-        )
         let syncSetupAttemptTracker = SyncSetupAttemptTracker(
             wideEvent: wideEvent,
             isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+        )
+        let syncAutoRestoreHandler = SyncAutoRestoreHandler(
+            decisionManager: syncAutoRestoreDecisionManager,
+            syncService: syncService.sync,
+            syncSetupAttemptTracker: syncSetupAttemptTracker,
+            featureFlagger: featureFlagger
         )
         let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
@@ -340,7 +342,6 @@ final class MainCoordinator {
                                         favicons: favicons,
                                         textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                         websiteDataManager: websiteDataManager,
-                                        appDidFinishLaunchingStartTime: didFinishLaunchingStartTime,
                                         maliciousSiteProtectionPreferencesManager: maliciousSiteProtectionService.preferencesManager,
                                         aiChatSettings: aiChatSettings,
                                         aiChatSyncCleaner: syncService.aiChatSyncCleaner,
@@ -497,7 +498,8 @@ final class MainCoordinator {
             eventHub: eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in
                 webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-            }
+            },
+            isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled
         )
         self.webExtensionManager = webExtensionManager
         webExtensionManager.installUserAllowlistNotifier(privacyConfigurationManager: privacyConfigurationManager)
@@ -825,14 +827,9 @@ final class MainCoordinator {
         isReadyForLaunchPrompts = false
         homePageConfiguration.handleAppBackgrounded()
         promoCoordinationService.handleAppBackgrounded()
-        resetAppStartTime()
         Task {
             await privacyStats.handleAppTermination()
         }
-    }
-
-    private func resetAppStartTime() {
-        controller.appDidFinishLaunchingStartTime = nil
     }
 
     private func fireDailyAdBlockingPixel() {

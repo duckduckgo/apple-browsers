@@ -7099,6 +7099,42 @@
         }
       }
     },
+    "aichat.pasted-text-editor.over-limit" : {
+      "comment" : "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@ over the limit"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.save" : {
+      "comment" : "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save Changes"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.subtitle" : {
+      "comment" : "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Formatting may be inconsistent from source."
+          }
+        }
+      }
+    },
     "aichat.character-count" : {
       "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
       "extractionState" : "extracted_with_value",
@@ -101054,122 +101090,26 @@
         }
       }
     },
-    "preferences.ad-blocking.description" : {
-      "comment" : "Description of the Ad Blocking feature in preferences",
+    "preferences.ad-blocking.header.description" : {
+      "comment" : "Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blockiert invasive Tracker, bevor sie geladen werden, und eliminiert so effektiv Werbung, die auf Tracking basiert."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloquea los rastreadores invasivos antes de que se carguen, eliminando de manera efectiva los anuncios que se basan en el rastreo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloque les traqueurs invasifs avant leur chargement, ce qui permet d'éliminer efficacement les publicités reposant sur le pistage."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blocca i sistemi di tracciamento prima che vengano caricati, eliminando di fatto gli annunci che si basano sul tracciamento."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We blokkeren invasieve trackers voordat ze worden geladen. Zo elimineren we effectief advertenties die afhankelijk zijn van tracking."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blokuje inwazyjne mechanizmy śledzące przed ich załadowaniem, skutecznie eliminując reklamy, które opierają się na śledzeniu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloqueia os rastreadores invasivos antes de serem carregados, eliminando eficazmente os anúncios que dependem do rastreamento."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Блокирует трекеры, следящие за вашей активностью, еще до их загрузки, фактически устраняя рекламу на основе отслеживания."
+            "value" : "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view."
           }
         }
       }
     },
-    "preferences.ad-blocking.youtube-section-header" : {
-      "comment" : "Section header for YouTube-specific ad blocking settings",
+    "preferences.ad-blocking.youtube-section-title" : {
+      "comment" : "Section header for YouTube-specific settings on the Ad Blocking settings page",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YouTube-Werbeblocker"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "YouTube Ad Blocking"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloqueo de anuncios en YouTube"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blocage des publicités sur YouTube"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blocco degli annunci su YouTube"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YouTube-advertentieblokkering"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blokowanie reklam na YouTube"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloqueio de anúncios do YouTube"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Блокировка рекламы на YouTube"
+            "value" : "YouTube"
           }
         }
       }
@@ -104774,6 +104714,90 @@
         }
       }
     },
+    "preferences.segment-skip.description" : {
+      "comment" : "Description below the Skip Sponsored Content setting in Settings and the YouTube address bar popover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skips paid promotions within YouTube videos."
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.disclaimer" : {
+      "comment" : "Disclaimer below the Skip Sponsored Content setting in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When on, DuckDuckGo will anonymously detect sponsor blocking interference or YouTube errors to improve the experience for everyone."
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.option.always" : {
+      "comment" : "Skip Sponsored Content option: always skip sponsored segments automatically",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Always"
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.option.ask-to-skip" : {
+      "comment" : "Skip Sponsored Content option: show a Skip button on sponsored segments",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask to Skip"
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.option.never" : {
+      "comment" : "Skip Sponsored Content option in the YouTube address bar popover: never skip sponsored segments",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Never"
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.popover.disclaimer" : {
+      "comment" : "Disclaimer below the Skip Sponsored Content setting in the YouTube address bar popover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone."
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.title" : {
+      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings and the YouTube address bar popover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skip Sponsored Content"
+          }
+        }
+      }
+    },
     "preferences.set-as-default" : {
       "comment" : "Menu option to set the browser as default",
       "extractionState" : "extracted_with_value",
@@ -106934,6 +106958,18 @@
         }
       }
     },
+    "preferences.youtube-ad-blocking.explanation.with-segment-skip" : {
+      "comment" : "Explanation of the YouTube settings section when Skip Sponsored Content is available",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo removes video ads on YouTube, so you can watch videos without interruption. You can also skip paid promotions within videos."
+          }
+        }
+      }
+    },
     "preferences.youtube-ad-blocking.learn-more" : {
       "comment" : "Learn more button shown below the YouTube ad blocking toggle description",
       "extractionState" : "extracted_with_value",
@@ -107534,62 +107570,14 @@
         }
       }
     },
-    "preferences.youtube-ad-blocking.toggle.footer" : {
-      "comment" : "Description shown below the YouTube ad blocking toggle",
+    "preferences.youtube-ad-blocking.toggle.disclaimer" : {
+      "comment" : "Disclaimer shown below the YouTube ad blocking toggle",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn diese Funktion aktiviert ist, erkennt DuckDuckGo anonym, ob Werbeblocker stören oder YouTube-Fehler auftreten, um das Erlebnis für alle zu verbessern. DuckDuckGo sieht niemals, welche Videos du dir ansiehst, und erhält auch keine personenbezogenen Daten."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando esté activado, DuckDuckGo detectará de forma anónima las interferencias en el bloqueo de anuncios o los errores de YouTube para mejorar tu experiencia y la de todos. DuckDuckGo nunca ve los vídeos que ves ni ningún dato de identificación personal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsque cette fonction est activée, DuckDuckGo détecte anonymement les interférences liées au blocage des publicités ou les erreurs de YouTube, afin d'améliorer l'expérience pour tous. DuckDuckGo ne voit jamais les vidéos que vous regardez ni aucune information permettant de vous identifier personnellement."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando questa opzione è attivata, DuckDuckGo rileverà in modo anonimo interferenze nel blocco degli annunci o errori di YouTube per migliorare l'esperienza di tutti. DuckDuckGo non vede mai quali video visualizzi né alcuna informazione di identificazione personale."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als deze optie is ingeschakeld, detecteert DuckDuckGo anoniem verstoring van advertentieblokkeringen of YouTube-fouten, om de ervaring voor iedereen te verbeteren. DuckDuckGo ziet niet welke video's je bekijkt en heeft geen toegang tot je persoonlijk identificeerbare informatie."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gdy jest włączony, DuckDuckGo anonimowo wykryje zakłócenia blokowania reklam lub błędy YouTube, aby poprawić wrażenia dla wszystkich. DuckDuckGo nigdy nie widzi, które filmy oglądasz ani żadnych danych osobowych."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando ativado, o DuckDuckGo irá detetar anonimamente interferências no bloqueio de anúncios ou erros no YouTube, para melhorar a experiência de todos. O DuckDuckGo nunca vê os vídeos que vês nem nenhuma informação pessoal identificável."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если функция включена, DuckDuckGo будет анонимно выявлять проблемы при блокировке рекламы и ошибки YouTube, чтобы улучшить работу сервиса для всех. DuckDuckGo не получает данные о просмотренных вами видео или ваши персональные данные."
+            "value" : "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone."
           }
         }
       }

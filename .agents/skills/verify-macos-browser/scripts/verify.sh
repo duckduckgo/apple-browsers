@@ -292,7 +292,8 @@ build)
     done
     echo $$ > "$build_lock/pid"; echo "$topic" > "$build_lock/topic"
     build_start=$(date +%s)
-    xcb() { (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -workspace DuckDuckGo.xcworkspace -scheme "macOS Browser" \
+    # The macOS project, as CI builds it: the workspace adds the iOS project, whose private packages macOS doesn't need.
+    xcb() { (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -project macOS/DuckDuckGo-macOS.xcodeproj -scheme "macOS Browser" \
                 -derivedDataPath "$DERIVED_DATA" "$@"); }
     # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
     build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation

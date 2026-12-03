@@ -21,7 +21,7 @@ import XCTest
 import Testing
 import Core
 import Onboarding
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import FeatureFlags_iOS
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit

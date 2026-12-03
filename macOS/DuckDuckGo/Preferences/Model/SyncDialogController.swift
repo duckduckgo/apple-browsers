@@ -193,6 +193,7 @@ final class SyncDialogController {
 
     @objc
     func launchedFromSyncPromo(_ sender: Notification) {
+        guard syncPromoSource.flatMap(SyncPairingURL.init(rawValue:)) == nil else { return }
         syncPromoSource = sender.userInfo?[SyncPromoManager.Constants.syncPromoSourceKey] as? String
     }
 
@@ -220,12 +221,20 @@ final class SyncDialogController {
     @MainActor
     private func presentDialog(for currentDialog: ManagementDialogKind) {
         switch currentDialog {
+        case .syncWithAnotherDevice:
+            managementDialogModel.isSyncPairingUrlEnabled = featureFlagger.isFeatureOn(.syncPairingUrl)
         case .pairingSuccess, .saveRecoveryCode:
             managementDialogModel.thisDeviceName = deviceNameProvider()
         default:
             break
         }
         managementDialogModel.currentDialog = currentDialog
+    }
+
+    private func fireSetupOutcomePixel(_ event: SyncSetupPixelKitEvent) {
+        let source = syncPromoSource.flatMap(SyncPairingURL.init(rawValue:))
+        let parameters = source.map { [SyncSetupPixelKitEvent.ParameterKey.launchSource: $0.rawValue] } ?? [:]
+        pixelFiring?.fire(event, options: .parameters(parameters))
     }
 
     static private func deviceInfo() -> (name: String, type: String) {
@@ -792,7 +801,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
         switch dialog {
         case .syncWithAnotherDevice, .enterRecoveryCode:
             if let pixel = setupEndedAbandonedPixel(cancelling: dialog) {
-                pixelFiring?.fire(pixel)
+                fireSetupOutcomePixel(pixel)
             }
         case .syncThisDeviceFallback:
             pixelFiring?.fire(SyncSettingsPixelKitEvent.syncThisDeviceFallbackCancelTapped)
@@ -841,7 +850,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.syncThisDeviceFallbackSyncTapped)
         guard await createAccountForThisDeviceOnly() else { return }
         pendingFallbackAbandonedPixel = nil
-        pixelFiring?.fire(SyncSetupPixelKitEvent.syncSetupEndedSuccessfulFromFallback(flowVersion: syncSetupFlowVersion))
+        fireSetupOutcomePixel(.syncSetupEndedSuccessfulFromFallback(flowVersion: syncSetupFlowVersion))
     }
 
     func switchAccountsCancelled() {
@@ -873,7 +882,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
 
     func didEndFlow() {
         if let pendingFallbackAbandonedPixel {
-            pixelFiring?.fire(pendingFallbackAbandonedPixel)
+            fireSetupOutcomePixel(pendingFallbackAbandonedPixel)
             self.pendingFallbackAbandonedPixel = nil
         }
         cancelHostDeviceWait()
@@ -1024,10 +1033,10 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
     }
 
     func controllerDidFinishTransmittingRecoveryKey(shouldWaitForDevicesToChange: Bool) {
-        PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedSuccessful(.exchange,
-                                                                      flowVersion: syncSetupFlowVersion,
-                                                                      peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                      myRole: SyncSetupPixelKitEvent.ParameterValue.host))
+        fireSetupOutcomePixel(.syncSetupEndedSuccessful(.exchange,
+                                                        flowVersion: syncSetupFlowVersion,
+                                                        peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                        myRole: SyncSetupPixelKitEvent.ParameterValue.host))
         pairingV2PeerKind = nil
 
         completeHostFlow(shouldWaitForDevicesToChange: shouldWaitForDevicesToChange)
@@ -1098,7 +1107,7 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
 
     func controllerDidCreateSyncAccount(shouldShowSyncEnabled: Bool) {
         let additionalParameters = syncPromoSource.map { ["source": $0] } ?? [:]
-        PixelKit.fire(GeneralPixel.syncSignupConnect, withAdditionalParameters: additionalParameters)
+        pixelFiring?.fire(GeneralPixel.syncSignupConnect, options: .parameters(additionalParameters))
     }
 
     func controllerDidCompleteAccountConnection(shouldShowSyncEnabled: Bool, setupSource: SyncSetupSource, codeSource: SyncCodeSource) {
@@ -1111,16 +1120,16 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
         self.codeForDisplayOrPasting = self.recoveryCode
         self.stringForQR = self.recoveryCode
         mapDevices(registeredDevices)
-        PixelKit.fire(GeneralPixel.syncLogin)
+        pixelFiring?.fire(GeneralPixel.syncLogin, options: .parameters(syncPromoSource.map { ["source": $0] } ?? [:]))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             let successDialog = self.successDialogForCurrentAccount(isRecovery: isRecovery)
             self.completeAfterPreparingToSyncAnimation(successDialog)
         }
         guard case .receiver(let syncSetupSource, let syncCodeSource) = setupRole else {
-            PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedSuccessful(.connect,
-                                                                          flowVersion: syncSetupFlowVersion,
-                                                                          peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                          myRole: SyncSetupPixelKitEvent.ParameterValue.joiner))
+            fireSetupOutcomePixel(.syncSetupEndedSuccessful(.connect,
+                                                            flowVersion: syncSetupFlowVersion,
+                                                            peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                            myRole: SyncSetupPixelKitEvent.ParameterValue.joiner))
             pairingV2PeerKind = nil
             return
         }
@@ -1269,21 +1278,21 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
                                            pairingV2FailureContext: PairingV2FailureContext? = nil) {
         switch setupRole {
         case .receiver(let setupSource, _):
-            PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedFailed(setupSource,
-                                                                      flowVersion: syncSetupFlowVersion,
-                                                                      peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                      myRole: setupSource.syncSetupMyRole,
-                                                                      reason: reason,
-                                                                      timeoutStage: timeoutStage,
-                                                                      pairingV2FailureContext: pairingV2FailureContext))
+            fireSetupOutcomePixel(.syncSetupEndedFailed(setupSource,
+                                                        flowVersion: syncSetupFlowVersion,
+                                                        peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                        myRole: setupSource.syncSetupMyRole,
+                                                        reason: reason,
+                                                        timeoutStage: timeoutStage,
+                                                        pairingV2FailureContext: pairingV2FailureContext))
         case .sharer:
-            PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedFailed(.exchange,
-                                                                      flowVersion: syncSetupFlowVersion,
-                                                                      peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                      myRole: SyncSetupPixelKitEvent.ParameterValue.host,
-                                                                      reason: reason,
-                                                                      timeoutStage: timeoutStage,
-                                                                      pairingV2FailureContext: pairingV2FailureContext))
+            fireSetupOutcomePixel(.syncSetupEndedFailed(.exchange,
+                                                        flowVersion: syncSetupFlowVersion,
+                                                        peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                        myRole: SyncSetupPixelKitEvent.ParameterValue.host,
+                                                        reason: reason,
+                                                        timeoutStage: timeoutStage,
+                                                        pairingV2FailureContext: pairingV2FailureContext))
         }
         pairingV2PeerKind = nil
     }
@@ -1292,13 +1301,13 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
                                            myRole: String?,
                                            reason: String?,
                                            pairingV2FailureContext: PairingV2FailureContext) {
-        PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedFailed(setupSource,
-                                                                  flowVersion: syncSetupFlowVersion,
-                                                                  peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                  myRole: myRole,
-                                                                  reason: reason,
-                                                                  timeoutStage: nil,
-                                                                  pairingV2FailureContext: pairingV2FailureContext))
+        fireSetupOutcomePixel(.syncSetupEndedFailed(setupSource,
+                                                    flowVersion: syncSetupFlowVersion,
+                                                    peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                    myRole: myRole,
+                                                    reason: reason,
+                                                    timeoutStage: nil,
+                                                    pairingV2FailureContext: pairingV2FailureContext))
         pairingV2PeerKind = nil
     }
 
@@ -1325,9 +1334,9 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
     private func sendSetupEndedAbandonedPixel(setupRole: SyncSetupRole, reason: String?) {
         switch setupRole {
         case .receiver(let setupSource, _):
-            PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedAbandoned(setupSource, flowVersion: syncSetupFlowVersion, reason: reason))
+            fireSetupOutcomePixel(.syncSetupEndedAbandoned(setupSource, flowVersion: syncSetupFlowVersion, reason: reason))
         case .sharer:
-            PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedAbandoned(.exchange, flowVersion: syncSetupFlowVersion, reason: reason))
+            fireSetupOutcomePixel(.syncSetupEndedAbandoned(.exchange, flowVersion: syncSetupFlowVersion, reason: reason))
         }
         pairingV2PeerKind = nil
     }
@@ -1338,10 +1347,10 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
             return
         }
         guard setupSource != .unknown else { return }
-        PixelKit.fire(SyncSetupPixelKitEvent.syncSetupEndedSuccessful(setupSource,
-                                                                      flowVersion: syncSetupFlowVersion,
-                                                                      peerKind: pairingV2PeerKind?.syncSetupPeerKind,
-                                                                      myRole: setupSource.syncSetupMyRole))
+        fireSetupOutcomePixel(.syncSetupEndedSuccessful(setupSource,
+                                                        flowVersion: syncSetupFlowVersion,
+                                                        peerKind: pairingV2PeerKind?.syncSetupPeerKind,
+                                                        myRole: setupSource.syncSetupMyRole))
         pairingV2PeerKind = nil
     }
 

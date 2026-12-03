@@ -22,8 +22,7 @@ import VPN
 import NetworkProtectionUI
 import BrowserServicesKit
 import PrivacyConfig
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 @_spi(Testing) import Networking
 

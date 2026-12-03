@@ -107,8 +107,8 @@ final class AIChatFileAttachmentCardView: NSView {
     }()
 
     /// A pasted text's own length; `nil` for files, which never show a count.
-    private let characterCount: Int?
-    private let baseAccessibilityLabel: String
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String
 
     /// Shows a pasted text's own length while the prompt is over its limit.
     var showsCharacterCount = false {
@@ -144,18 +144,25 @@ final class AIChatFileAttachmentCardView: NSView {
                   characterCount: nil)
     }
 
-    /// A single-line paste can be thousands of characters; VoiceOver should not read it all.
-    private static let spokenTitleLimit = 100
-
     convenience init(pastedText: AIChatPastedText) {
         self.init(attachmentId: pastedText.id,
                   thumbnailView: AIChatPastedTextThumbnailView(),
                   title: UserText.aiChatPastedTextAttachmentTitle,
                   toolTip: UserText.aiChatPastedTextAttachmentTooltip,
-                  accessibilityLabel: String(format: UserText.aiChatPastedTextAttachmentAccessibilityFormat, String(pastedText.title.prefix(Self.spokenTitleLimit))),
+                  accessibilityLabel: pastedText.spokenAccessibilityLabel,
                   characterCount: pastedText.length)
         removeButton.toolTip = UserText.aiChatRemovePastedTextButton
         removeButton.setAccessibilityLabel(UserText.aiChatRemovePastedTextButton)
+    }
+
+    /// An edited paste keeps its card, and so its place among the siblings VoiceOver walks.
+    func update(with pastedText: AIChatPastedText) {
+        characterCount = pastedText.length
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(pastedText.length))"
+                              : baseAccessibilityLabel)
     }
 
     private init(attachmentId: UUID, thumbnailView: AIChatAttachmentThumbnailTileView, title: String, toolTip: String, accessibilityLabel: String,
@@ -226,6 +233,22 @@ final class AIChatFileAttachmentCardView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    /// Set on pasted-text cards only: a click on the card, or its VoiceOver press, opens the editor.
+    var onEdit: ((UUID) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onEdit else { return super.mouseDown(with: event) }
+        // In a draggable prompt bar a press may be a window drag, so open the editor only on a click.
+        guard let window, window.isMovableByWindowBackground else { return onEdit(attachmentId) }
+        window.dragOrClick { onEdit(attachmentId) }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onEdit else { return false }
+        onEdit(attachmentId)
+        return true
     }
 
     @objc private func removeButtonClicked() {
@@ -342,11 +365,11 @@ private class AIChatAttachmentThumbnailTileView: NSView {
     }
 }
 
-/// The pasted-text thumbnail: the compose glyph centered on the tile.
+/// The pasted-text thumbnail: the clipboard-and-pencil icon centered on the tile.
 private final class AIChatPastedTextThumbnailView: AIChatAttachmentThumbnailTileView {
 
     private let iconView: NSImageView = {
-        let imageView = NSImageView(image: DesignSystemImages.Glyphs.Size16.compose)
+        let imageView = NSImageView(image: DesignSystemImages.Color.Size16.survey)
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView
     }()
@@ -365,13 +388,6 @@ private final class AIChatPastedTextThumbnailView: AIChatAttachmentThumbnailTile
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    override func refreshAppearance() {
-        super.refreshAppearance()
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            iconView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
-        }
     }
 }
 

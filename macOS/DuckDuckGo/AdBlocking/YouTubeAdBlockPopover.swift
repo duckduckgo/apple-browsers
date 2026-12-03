@@ -355,7 +355,7 @@ struct SegmentSkipRowView: View {
                     .frame(width: Layout.iconSize, height: Layout.iconSize)
                     .foregroundColor(Color(designSystemColor: .textPrimary))
 
-                Text(UserText.segmentSkipTitle)
+                Text(UserText.segmentSkipPopoverTitle)
                     .font(.system(size: 13))
                     .foregroundColor(Color(designSystemColor: .textPrimary))
                     .lineLimit(1)

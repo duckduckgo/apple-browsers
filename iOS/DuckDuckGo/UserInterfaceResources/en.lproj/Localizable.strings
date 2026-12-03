@@ -6034,14 +6034,11 @@ Take back control of your personal information with the browser designed for dat
 /* Confirmation of an action - populated with a domain name */
 "toast.protection.enabled" = "Privacy Protection enabled for %@";
 
-/* Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB */
-"translation.banner.downloading.subtitle" = "Language pack, %@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
 
-/* Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language */
-"translation.banner.downloading.title" = "Downloading %@…";
-
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ to %2$@";
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Downloading Language Pack…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Translate this page?";

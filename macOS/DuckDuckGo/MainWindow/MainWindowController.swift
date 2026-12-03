@@ -25,6 +25,7 @@ import FoundationExtensions
 import os.log
 import PixelKit
 import PrivacyConfig
+import UIComponents
 import WebKit
 
 @MainActor
@@ -250,8 +251,8 @@ final class MainWindowController: NSWindowController {
         applyThemeStyle()
     }
 
-    /// Leaves as much room right of the zoom button as left of the close button, and pads the open list by that inset;
-    /// kept while full screen hides the buttons.
+    /// Leaves as much room right of the zoom button as left of the close button, and pads the open list so its favicons
+    /// sit under the close button's centre; kept while full screen hides the buttons.
     private func updateTabSidebarTrafficLightMetrics() {
         guard isTabSidebarMode, !isInFullScreen,
               let close = window?.standardWindowButton(.closeButton),
@@ -259,8 +260,9 @@ final class MainWindowController: NSWindowController {
         zoom.superview?.layoutSubtreeIfNeeded()
         let closeFrame = close.convert(close.bounds, to: nil)
         let zoomFrame = zoom.convert(zoom.bounds, to: nil)
+        let faviconInset = TabSidebarMetrics.rowHorizontalPadding + TabSidebarMetrics.faviconSize / 2
         mainViewController.setTabSidebarTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
-                                                            expandedListPadding: closeFrame.minX)
+                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
     }
 
     private func subscribeToKeyWindow() {

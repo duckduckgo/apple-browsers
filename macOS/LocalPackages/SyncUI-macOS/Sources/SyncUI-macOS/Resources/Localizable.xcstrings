@@ -9438,7 +9438,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Notify on new connections"
+            "value" : "Notify on New Connections"
           }
         }
       }
@@ -9456,25 +9456,25 @@
       }
     },
     "sync.notifications.denied-description.monterey" : {
-      "comment" : "Description of Sync notifications when system permission is denied on macOS 12",
+      "comment" : "Description of Sync notifications when system permission is denied on macOS 12. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in System Preferences > Notifications & Focus."
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in [System Preferences > Notifications & Focus](about:notification-settings)."
           }
         }
       }
     },
     "sync.notifications.denied-description" : {
-      "comment" : "Description of Sync notifications when system permission is denied",
+      "comment" : "Description of Sync notifications when system permission is denied. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in System Settings > Notifications > DuckDuckGo."
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in [System Settings > Notifications > DuckDuckGo](about:notification-settings)."
           }
         }
       }

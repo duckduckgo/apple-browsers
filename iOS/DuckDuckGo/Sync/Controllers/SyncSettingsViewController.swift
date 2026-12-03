@@ -54,12 +54,12 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
 
         static let sourcesWithoutClassicPixelValue: Set<String> = [
             passwordsImportPromotion, passwordsImportPromotionAutofillSettings, passwordsImportPromotionDataImportHub,
-            settingsPage, remoteMessage, aiChat, aiChatHistory
+            settingsPage, remoteMessage, aiChat, aiChatHistory, deepLink
         ]
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
         static let pairingFromDuckCom = "typed_url_duck_com"
         static let pairingFromDuckAI = "typed_url_duck_ai"
-        static let deepLinkContextName = "deep_link"
+        static let deepLink = "deep_link"
     }
 
     enum AutoRestorePromptSource: String {

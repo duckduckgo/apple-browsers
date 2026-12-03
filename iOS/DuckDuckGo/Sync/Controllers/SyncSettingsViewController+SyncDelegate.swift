@@ -1122,7 +1122,7 @@ extension SyncSettingsViewController {
 
     func startDeepLinkSyncSetupAttempt(flowVersion: SyncSetupWideEventData.FlowVersion) {
         syncSetupDeviceAuthFailure = nil
-        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLinkContextName,
+        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLink,
                                       setupMode: .multiDevice,
                                       existingAccount: syncService.authState != .inactive,
                                       flowVersion: flowVersion,

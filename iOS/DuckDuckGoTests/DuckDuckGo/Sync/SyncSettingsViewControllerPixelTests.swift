@@ -101,7 +101,8 @@ final class SyncSettingsViewControllerPixelTests {
             SyncSettingsViewController.SourceConstants.aiChatHistory,
             SyncSettingsViewController.SourceConstants.passwordsImportPromotion,
             SyncSettingsViewController.SourceConstants.passwordsImportPromotionAutofillSettings,
-            SyncSettingsViewController.SourceConstants.passwordsImportPromotionDataImportHub
+            SyncSettingsViewController.SourceConstants.passwordsImportPromotionDataImportHub,
+            SyncSettingsViewController.SourceConstants.deepLink
           ])
     func wideEventOnlySourcesAreLeftOutOfClassicPixels(source: String) {
         cameraAuthorization.authorizationStatus = .authorized

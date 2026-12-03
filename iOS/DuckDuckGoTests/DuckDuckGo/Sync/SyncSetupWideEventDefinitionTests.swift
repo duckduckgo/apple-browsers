@@ -123,7 +123,7 @@ struct SyncSetupWideEventDefinitionTests {
             Source.passwordsAnotherDevicePromotion, Source.passwordsImportPromotion, Source.passwordsImportPromotionAutofillSettings,
             Source.passwordsImportPromotionDataImportHub, Source.settingsPage,
             Source.remoteMessage, Source.aiChat, Source.aiChatHistory, Source.syncRecoveryPromptContextName,
-            Source.deepLinkContextName, SyncPairingURL.duckCom.rawValue, SyncPairingURL.duckAI.rawValue,
+            Source.deepLink, SyncPairingURL.duckCom.rawValue, SyncPairingURL.duckAI.rawValue,
             SyncAutoRestoreHandler.sessionRestoreContextName
         ]
         #expect(sent.subtracting(try Self.schemaEnum(["context", "name"])).isEmpty)

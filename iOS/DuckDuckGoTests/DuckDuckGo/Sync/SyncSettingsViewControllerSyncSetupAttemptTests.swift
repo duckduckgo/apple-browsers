@@ -85,7 +85,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
             (Constants.passwordsAnotherDevicePromotion, "promotion_passwords_multi_device"),
             (Constants.aiChatPromotion, "promotion_ai_chat"),
             (Constants.dataImportSummary, "data_import_summary"),
-            (Constants.dataImportSummarySyncPromotion, "promotion_data_import_summary")
+            (Constants.dataImportSummarySyncPromotion, "promotion_data_import_summary"),
+            (Constants.deepLink, "deep_link")
           ] as [(String?, String)])
     func entryPointSetsContextName(source: String?, expectedContextName: String) throws {
         let vc = makeViewController(source: source)

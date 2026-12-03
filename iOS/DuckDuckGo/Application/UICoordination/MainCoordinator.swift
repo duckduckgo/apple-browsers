@@ -916,7 +916,7 @@ extension MainCoordinator: URLHandling {
             AppStoreCustomProductPageDeepLinkHandler().handleDeepLink(url, on: controller)
         default:
             if let syncPairingInfo {
-                controller.segueToSettingsSync(with: nil, pairingInfo: syncPairingInfo)
+                controller.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.deepLink, pairingInfo: syncPairingInfo)
                 return true
             }
             return false

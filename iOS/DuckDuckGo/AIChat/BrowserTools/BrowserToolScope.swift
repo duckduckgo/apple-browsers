@@ -65,7 +65,10 @@ final class BrowserToolScope {
     }
 
     func canRead(_ tab: Tab) -> Bool {
-        guard contains(tab), let url = tab.link?.url else { return false }
+        guard contains(tab), let url = tab.link?.url,
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+            return false
+        }
         return !AIChatTabMetadata.shouldExcludeFromTabPicker(url)
     }
 

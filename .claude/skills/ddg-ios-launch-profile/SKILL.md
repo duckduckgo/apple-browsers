@@ -52,6 +52,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.fireAnimation` | `fireRising`, `fireRisingLegacy`, `waterSwirl`, `airstream`, `none` | Saved | Fire button animation; `none` speeds up Fire repros |
 | `settings.autoClear.options` | any of `tabs`, `data`, `aiChats` | Saved | What Automatically Clear Data clears; `[]` turns it off |
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
+| `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |
 | `duckAI.addressBar`, `.searchInput`, `.browsingMenu`, `.voiceSearch`, `.tabSwitcher` | Bool | Saved | Duck.ai entry points; `searchInput` is the search and Duck.ai toggle in the address bar |
 | `duckAI.defaultOmnibarMode` | `search`, `duckAI`, `lastUsed` | Saved | Mode the address bar starts in (needs the `aiChatOmnibarDefaultPosition` flag) |

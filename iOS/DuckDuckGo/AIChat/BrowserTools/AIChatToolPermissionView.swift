@@ -39,7 +39,7 @@ struct AIChatToolPermissionView: View {
         init?(name: String, targetsOtherTab: Bool = false, offersAllowForChat: Bool = false, target: String? = nil) {
             typealias Icons = DesignSystemImages.Glyphs.Size16
             guard let kind = AIChatToolPermissionPresenter.ToolKind(name: name),
-                  kind == .openTab || target == nil else { return nil }
+                  kind == .openTab || kind == .bookmarkTab || target == nil else { return nil }
             id = name
             let copy: Copy.ToolText
             switch kind {
@@ -54,6 +54,10 @@ struct AIChatToolPermissionView: View {
             case .searchBookmarks:
                 copy = Copy.bookmarks
                 icon = Icons.bookmarks
+                rowIcon = icon
+            case .searchDownloads:
+                copy = Copy.downloads
+                icon = Icons.downloads
                 rowIcon = icon
             case .listOpenTabs:
                 copy = Copy.openTabs
@@ -75,6 +79,11 @@ struct AIChatToolPermissionView: View {
             case .closeTabs:
                 copy = Copy.closeTabs
                 icon = Icons.tabCloseAlt
+                rowIcon = icon
+            case .bookmarkTab:
+                guard let target, !target.isEmpty, !offersAllowForChat else { return nil }
+                copy = Copy.bookmarkTab
+                icon = Icons.bookmarkAdd
                 rowIcon = icon
             }
             self.name = copy.name
@@ -451,11 +460,13 @@ private extension AIChatToolPermissionView {
 
         static func tabContent(targetsOtherTab: Bool, offersAllowForChat: Bool) -> ToolText {
             let name = String(localized: "Tab Content")
+            let accessibilityName = UserText.settingsBrowserAccessReadTabContent
             if offersAllowForChat {
                 return ToolText(
                     name: name,
                     title: String(localized: "Allow Duck.ai to read content from open tabs?"),
-                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat.")
+                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat."),
+                    accessibilityName: accessibilityName
                 )
             }
             return ToolText(
@@ -463,7 +474,8 @@ private extension AIChatToolPermissionView {
                 title: targetsOtherTab
                     ? String(localized: "Allow Duck.ai to read the content of another tab?")
                     : String(localized: "Allow Duck.ai to read the content of this tab?"),
-                detail: String(localized: "It will see the page’s title, address, and text.")
+                detail: String(localized: "It will see the page’s title, address, and text."),
+                accessibilityName: accessibilityName
             )
         }
 
@@ -481,6 +493,14 @@ private extension AIChatToolPermissionView {
                 name: UserText.settingsBrowserAccessSearchBookmarks,
                 title: UserText.browserToolPermissionTitleSearchBookmarks,
                 detail: UserText.browserToolPermissionDetailSearchBookmarks
+            )
+        }
+
+        static var downloads: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessSearchDownloads,
+                title: UserText.browserToolPermissionTitleSearchDownloads,
+                detail: UserText.browserToolPermissionDetailSearchDownloads
             )
         }
 
@@ -513,6 +533,14 @@ private extension AIChatToolPermissionView {
                 name: UserText.settingsBrowserAccessCloseTabs,
                 title: UserText.browserToolPermissionTitleCloseTabs,
                 detail: UserText.browserToolPermissionDetailCloseTabs
+            )
+        }
+
+        static var bookmarkTab: ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessBookmarkTab,
+                title: UserText.browserToolPermissionTitleBookmarkTab,
+                detail: UserText.browserToolPermissionDetailBookmarkTab
             )
         }
 

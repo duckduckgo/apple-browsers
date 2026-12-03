@@ -33,6 +33,7 @@ class StatisticsLoaderTests: XCTestCase {
     private var fireSearchExperimentPixelsCalled = false
     private var fireDuckAISearchExperimentPixelsCalled = false
     private var fireNewAIPromptExperimentPixelsCalled = false
+    private var appUseDaysExperimentMetric: AppUseDaysExperimentMetricMock!
     var pixelKit: PixelKit! = PixelKit(dryRun: true,
                                        appVersion: "1.0.0",
                                        defaultHeaders: [:],
@@ -44,13 +45,15 @@ class StatisticsLoaderTests: XCTestCase {
 
         mockAttributionsPixelHandler = MockAttributionsPixelHandler()
         mockStatisticsStore = MockStatisticsStore()
+        appUseDaysExperimentMetric = AppUseDaysExperimentMetricMock()
         testee = StatisticsLoader(statisticsStore: mockStatisticsStore,
                                   attributionPixelHandler: mockAttributionsPixelHandler,
                                   dockCustomization: DockCustomizerMock(),
                                   fireAppRetentionExperimentPixels: { self.fireAppRetentionExperimentPixelsCalled = true },
                                   fireSearchExperimentPixels: { self.fireSearchExperimentPixelsCalled = true },
                                   fireDuckAISearchExperimentPixels: { self.fireDuckAISearchExperimentPixelsCalled = true },
-                                  fireNewAIPromptExperimentPixels: { self.fireNewAIPromptExperimentPixelsCalled = true })
+                                  fireNewAIPromptExperimentPixels: { self.fireNewAIPromptExperimentPixelsCalled = true },
+                                  appUseDaysExperimentMetric: appUseDaysExperimentMetric)
     }
 
     override func tearDown() {
@@ -58,6 +61,7 @@ class StatisticsLoaderTests: XCTestCase {
         HTTPStubs.removeAllStubs()
         mockStatisticsStore = nil
         mockAttributionsPixelHandler = nil
+        appUseDaysExperimentMetric = nil
         testee = nil
         fireAppRetentionExperimentPixelsCalled = false
         fireSearchExperimentPixelsCalled = false
@@ -436,6 +440,7 @@ class StatisticsLoaderTests: XCTestCase {
             XCTAssertEqual(self.mockStatisticsStore.searchRetentionAtb, "searchRetentionAtb")
             XCTAssertTrue(self.mockStatisticsStore.isAppRetentionFiredToday)
             XCTAssertTrue(self.fireAppRetentionExperimentPixelsCalled)
+            XCTAssertEqual(self.appUseDaysExperimentMetric.recordAppUseCallCount, 1)
             XCTAssertFalse(self.fireSearchExperimentPixelsCalled)
             expect.fulfill()
         }
@@ -457,6 +462,7 @@ class StatisticsLoaderTests: XCTestCase {
             XCTAssertEqual(self.mockStatisticsStore.searchRetentionAtb, "searchRetentionAtb")
             XCTAssertTrue(self.mockStatisticsStore.isAppRetentionFiredToday)
             XCTAssertTrue(self.fireAppRetentionExperimentPixelsCalled)
+            XCTAssertEqual(self.appUseDaysExperimentMetric.recordAppUseCallCount, 1)
             XCTAssertFalse(self.fireSearchExperimentPixelsCalled)
             expect.fulfill()
         }
@@ -714,5 +720,13 @@ class StatisticsLoaderTests: XCTestCase {
         }
 
         waitForExpectations(timeout: 1, handler: nil)
+    }
+}
+
+private final class AppUseDaysExperimentMetricMock: AppUseDaysExperimentMetricProtocol {
+    private(set) var recordAppUseCallCount = 0
+
+    func recordAppUse() {
+        recordAppUseCallCount += 1
     }
 }

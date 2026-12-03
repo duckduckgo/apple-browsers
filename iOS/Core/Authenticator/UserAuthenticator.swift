@@ -26,6 +26,20 @@ open class UserAuthenticator {
     public enum AuthError: Error, Equatable {
         case noAuthAvailable
         case failedToAuthenticate
+        case systemError(NSError)
+
+        public init(evaluationError: Error?) {
+            guard let laError = evaluationError as? LAError else {
+                self = .failedToAuthenticate
+                return
+            }
+            switch laError.code {
+            case .userCancel, .appCancel, .systemCancel, .userFallback, .authenticationFailed:
+                self = .failedToAuthenticate
+            default:
+                self = .systemError(laError as NSError)
+            }
+        }
     }
 
     public enum AuthenticationState {
@@ -84,7 +98,7 @@ open class UserAuthenticator {
                         completion?(nil)
                     } else {
                         Logger.general.error("Failed to authenticate: \(error?.localizedDescription ?? "nil", privacy: .public)")
-                        completion?(.failedToAuthenticate)
+                        completion?(AuthError(evaluationError: error))
                     }
                 }
             }

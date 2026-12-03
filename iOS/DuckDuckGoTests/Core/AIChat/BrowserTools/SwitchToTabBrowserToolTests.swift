@@ -34,7 +34,7 @@ final class SwitchToTabBrowserToolTests: XCTestCase {
 
     func testSuccessSelectsExactObjectAndClientResultContainsOnlyIdentifier() async throws {
         let owner = tab("owner")
-        let target = tab("target")
+        let target = Tab(uid: "target", link: Link(title: "Target", url: URL(string: "http://target.example")!), fireTab: false)
         var selected: Tab?
         let source = MultiTabAttachmentSource(currentTabID: owner.uid, mode: .normal, tabsProvider: { [owner, target] })
         let scope = BrowserToolScope(owner: owner, source: source, selectedTabID: { owner.uid },
@@ -82,17 +82,20 @@ final class SwitchToTabBrowserToolTests: XCTestCase {
         XCTAssertEqual(selections, 0)
     }
 
-    func testDuckAIURLsAreNotSelectable() async {
-        for address in ["https://duck.ai/", "https://duck.ai/chat", "https://duckduckgo.com/?q=hello&ia=chat"] {
+    func testNonWebAndDuckAITabsAreNotSelectable() async {
+        let addresses: [String?] = [nil, "about:blank", "file:///notes.txt", "duck://preferences",
+                                    "https://duck.ai/", "https://duck.ai/chat", "https://duckduckgo.com/?q=hello&ia=chat"]
+        for address in addresses {
             let owner = tab("owner")
-            let target = Tab(uid: "chat", link: Link(title: "Chat", url: URL(string: address)!), fireTab: false)
+            let link = address.map { Link(title: "Target", url: URL(string: $0)!) }
+            let target = Tab(uid: "target", link: link, fireTab: false)
             var selections = 0
             let source = MultiTabAttachmentSource(currentTabID: owner.uid, mode: .normal, tabsProvider: { [owner, target] })
             let scope = BrowserToolScope(owner: owner, source: source, selectedTabID: { owner.uid },
                                          selectTab: { _ in selections += 1; return true })
             let tool = SwitchToTabBrowserTool(scopeProvider: { _ in scope })
 
-            let result = await tool.execute(arguments: ["tabId": "chat"], context: context(scope))
+            let result = await tool.execute(arguments: ["tabId": "target"], context: context(scope))
 
             XCTAssertEqual(result, .failure(.notFound))
             XCTAssertEqual(selections, 0)

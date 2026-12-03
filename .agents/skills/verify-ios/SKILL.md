@@ -16,7 +16,8 @@ from one command line, so any agent or person with a shell on a Mac with Xcode c
 V=.agents/skills/verify-ios/bin/verify-ios      # from the worktree root; every example below uses $V
 ```
 
-**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation`), so name it when you start
+**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation` in Claude Code,
+`allow_implicit_invocation: false` in Codex), so name it when you start
 a task ("… and verify it with verify-ios"), or invoke `/verify-ios`.
 
 Before writing a proof, read [features/](features/README.md) (shared steps, and the feature file if the map has
@@ -99,6 +100,9 @@ def run(ios):
 ```
 
 `examples/` shows how to drive the harness (t1–t13, listed in [features/](features/README.md)); start from the closest.
+
+**Starting state:** `PROFILE` takes [launch profile keys](../../../.claude/skills/ddg-ios-launch-profile/SKILL.md#keys)
+([rules](features/shared-steps.md#starting-state-profile)). Prefer a key to tapping through Settings or the Debug menu.
 
 **When a run passes:** the proof returned, recorded at least one passing check and no failing one (a failed check
 you caught still fails the run), and the app was still in the foreground at the end. A problem before the proof's
@@ -299,9 +303,8 @@ $V prove .agents/skills/verify-ios/examples/*.py                                
 | path | what |
 |---|---|
 | `bin/verify-ios` | command line: setup, build, new-proof, check, prove, explore, doctor, cleanup (`-h`) |
-| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `compare.py` (`--base`), `gallery.py` (images, drawn by `lib/compose.swift`), `page.py` (`index.html`), `steps.py`, `telemetry.py`, `video.py`, `device.py`, `driver.py`, `web.py`, `env.py` |
-| `lib/vrunner_start.sh` | start one runner and report its pids (called by the driver, which also stops it) |
-| `lib/ios_identity.sh` | running-binary sha256 vs build (called by doctor) |
+| `lib/verify_ios/` | library: `harness.py` (ios handle, prove, report), `steps.py`, `compare.py` (`--base`), `device.py`, `driver.py` |
+| `lib/*.sh` | runner start and running-binary sha256, called by the library |
 | `runner/` | Swift XCUITest runner, XcodeGen spec and generated project; regenerate with `cd runner && xcodegen generate` |
 | `examples/` | worked proofs t1–t13, harness examples |
 | `tests/` | `test_*.py` (no simulator), `must_fail.py` (refusals and build identity, as a proof) |
@@ -312,4 +315,4 @@ Swift under `runner/` must pass `mint run swiftlint lint --strict --force-exclud
 Keep the runner's fixes: the animation-idle swizzle, the `record(_:)` override, the alert handler (app + SpringBoard),
 loopback-only binding and the token check.
 
-Keep [features/](features/README.md) honest as the app changes: `/maintain-verification-skill`.
+Keep [features/](features/README.md) honest as the app changes: `/dstack:maintain-verification-skill`.

@@ -391,10 +391,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     func topSitesPickerAnswer() -> TopSitesPickerAnswer {
         guard isStepActive(.topSitesPicker), topSitesPickerExperiment.shouldShowStep() else {
-            return TopSitesPickerAnswer(show: false, existingFavorites: nil)
+            return TopSitesPickerAnswer(show: false)
         }
-        let existingFavorites = bookmarkManager.list?.favoriteBookmarks.map(\.url) ?? []
-        return TopSitesPickerAnswer(show: true, existingFavorites: existingFavorites)
+        return TopSitesPickerAnswer(show: true)
     }
 
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
@@ -406,8 +405,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             appearancePreferences.showBookmarksBar = true
         }
         var newFavorites: [WebsiteInfo] = []
-        var addedSites: [OnboardingSharedPixelEvent.TopSitesPickerEvent.Site] = []
+        var pickedSites: [OnboardingSharedPixelEvent.TopSitesPickerEvent.Site] = []
         for site in sites {
+            if let pixelSite = OnboardingSharedPixelEvent.TopSitesPickerEvent.Site(rawValue: site.id) {
+                pickedSites.append(pixelSite)
+            }
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
                 guard !bookmark.isFavorite else { continue }
                 bookmark.isFavorite = true
@@ -415,16 +417,13 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             } else {
                 newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
             }
-            if let pixelSite = OnboardingSharedPixelEvent.TopSitesPickerEvent.Site(rawValue: site.id) {
-                addedSites.append(pixelSite)
-            }
         }
         bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
-        if !addedSites.isEmpty {
-            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(sites: addedSites)))
+        if !pickedSites.isEmpty {
+            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(sites: pickedSites)))
         }
     }
 

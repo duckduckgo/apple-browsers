@@ -315,7 +315,7 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
             case amazon
         }
 
-        /// The user added these sites as favorites; sites that were already favorites are left out.
+        /// The user picked these sites, including any that were already favorites.
         case clicked(sites: [Site])
     }
 

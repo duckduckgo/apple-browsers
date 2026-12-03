@@ -810,12 +810,12 @@ class OnboardingManagerTests: XCTestCase {
     // MARK: - Top sites picker
 
     @MainActor
-    func testTopSitesPickerAnswer_WhenFewerThanFiveFavoritesAndTreatment_ShowsStepWithExistingFavorites() {
+    func testTopSitesPickerAnswer_WhenFewerThanFiveFavoritesAndTreatment_ShowsStep() {
         let manager = makeTopSitesPickerManager(favoriteURLs: ["https://www.youtube.com/", "https://mail.google.com/"])
 
         let answer = manager.topSitesPickerAnswer()
 
-        XCTAssertEqual(answer, TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/", "https://mail.google.com/"]))
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: true))
     }
 
     @MainActor
@@ -824,7 +824,7 @@ class OnboardingManagerTests: XCTestCase {
 
         let answer = manager.topSitesPickerAnswer()
 
-        XCTAssertEqual(answer, TopSitesPickerAnswer(show: false, existingFavorites: nil))
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: false))
     }
 
     @MainActor
@@ -865,7 +865,7 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_FiresTheAddedSiteIDsAndDropsUnknownOnes() {
+    func testAddFavorites_FiresThePickedSiteIDsAndDropsUnknownOnes() {
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
@@ -874,14 +874,15 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenEverySiteIsAlreadyAFavorite_FiresNoPixel() {
+    func testAddFavorites_WhenASiteIsAlreadyAFavorite_KeepsItAndStillReportsIt() {
         let bookmarkManager = MockBookmarkManager()
         bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
         let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
 
         manager.addFavorites([pickedSite("youtube")])
 
-        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
+        XCTAssertNil(bookmarkManager.updateBookmarkCalled)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
     }
 }
 

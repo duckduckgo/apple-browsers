@@ -18,9 +18,8 @@
 
 import XCTest
 import Common
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
-import SubscriptionTestingUtilities
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
 

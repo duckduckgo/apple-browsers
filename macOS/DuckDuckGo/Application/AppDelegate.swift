@@ -856,10 +856,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),
             vpnConnectivityIssuesProvider: ConnectivityIssueObserverThroughDistributedNotifications(),
-            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout),
-            isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout))
 
-        memoryPressureProvider = MemoryPressureMonitor(isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+        memoryPressureProvider = MemoryPressureMonitor()
 
         webExtensionAvailability = WebExtensionAvailability(
             featureFlagger: featureFlagger,
@@ -1257,7 +1256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 webExtensionAvailability: webExtensionAvailability,
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-                installDateProvider: { AppDelegate.firstLaunchDate }
+                installDateProvider: { AppDelegate.firstLaunchDate },
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1294,7 +1294,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             webExtensionAvailability: webExtensionAvailability,
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-            installDateProvider: { AppDelegate.firstLaunchDate }
+            installDateProvider: { AppDelegate.firstLaunchDate },
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,

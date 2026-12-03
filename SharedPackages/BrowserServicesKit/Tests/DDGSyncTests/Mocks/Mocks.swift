@@ -84,9 +84,11 @@ class AccountManagingMock: AccountManaging {
     var loginError: Error?
     var loginSpy: (SyncCode.RecoveryKey, String, String) -> Void = { _, _, _ in }
     var loginCalled: Bool = false
+    var loginHandler: (() async throws -> Void)?
     func login(_ recoveryKey: SyncCode.RecoveryKey, deviceName: String, deviceType: String) async throws -> LoginResult {
         loginCalled = true
         loginSpy(recoveryKey, deviceName, deviceType)
+        try await loginHandler?()
         if let error = loginError {
             throw error
         }
@@ -827,7 +829,9 @@ final class MockExchangeRecoveryKeyTransmitting: ExchangeRecoveryKeyTransmitting
 
     var sendCalled = 0
     var sendError: Error?
+    var sendHandler: (() async -> Void)?
     func send() async throws {
+        await sendHandler?()
         guard sendError == nil else { throw sendError! }
         sendCalled += 1
     }

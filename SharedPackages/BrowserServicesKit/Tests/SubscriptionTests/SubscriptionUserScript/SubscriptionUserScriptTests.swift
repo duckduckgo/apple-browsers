@@ -16,9 +16,8 @@
 //  limitations under the License.
 //
 
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 import BrowserServicesKitTestsUtils
-import SubscriptionTestingUtilities
 import UserScript
 import WebKit
 import XCTest

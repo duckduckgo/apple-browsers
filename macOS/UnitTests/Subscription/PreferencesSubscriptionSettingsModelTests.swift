@@ -18,8 +18,7 @@
 
 import XCTest
 import Combine
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import BrowserServicesKit
 @_spi(Testing) import Persistence
 @testable import SubscriptionUI

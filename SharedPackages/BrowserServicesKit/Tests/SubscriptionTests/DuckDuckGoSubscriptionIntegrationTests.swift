@@ -17,9 +17,8 @@
 //
 
 import XCTest
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
-@_spi(Testing) import SubscriptionTestingUtilities
 @_spi(Testing) import WideEvent
 import JWTKit
 

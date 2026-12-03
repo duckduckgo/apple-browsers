@@ -18,8 +18,7 @@
 
 import XCTest
 import StoreKit
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
 
 @available(iOS 15.0, *)

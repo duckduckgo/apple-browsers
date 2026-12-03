@@ -29,6 +29,7 @@ import FeatureFlags_iOS
 import Common
 import SyncUI_iOS
 import AVFoundation
+import LocalAuthentication
 import SwiftUI
 
 @Suite("Sync Settings sync-setup attempts", .serialized)
@@ -275,6 +276,74 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.device_auth_shown"] == "true")
         #expect(event.parameters["feature.data.ext.last_step"] == "device_auth")
         #expect(event.parameters["feature.data.ext.last_step_latency_ms_bucketed"] == "3000")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An OS error from device auth ends with its outcome",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (LAError.Code.invalidContext, WideEventStatus.failure, "device_auth_error"),
+            (.notInteractive, .failure, "device_auth_error"),
+            (.biometryLockout, .cancelled, "device_auth_unavailable"),
+            (.passcodeNotSet, .cancelled, "device_auth_unavailable")
+          ])
+    func deviceAuthSystemError(code: LAError.Code, expectedStatus: WideEventStatus, expectedReason: String) async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: code.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        await #expect(throws: SyncSettingsViewModel.UserAuthenticationError.authFailed) {
+            try await vc.authenticateUser()
+        }
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
+
+        let event = try sentEvent()
+        #expect(event.status == expectedStatus)
+        #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
+        #expect(event.parameters["feature.data.ext.error.domain"] == (expectedStatus == .failure ? LAErrorDomain : nil))
+        #expect(event.parameters["feature.data.ext.error.code"] == (expectedStatus == .failure ? String(code.rawValue) : nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A cancelled device auth after an OS error ends as CANCELLED device_auth_cancelled", .timeLimit(.minutes(1)))
+    func deviceAuthCancelledAfterSystemError() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: LAError.Code.invalidContext.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+
+        vc.authenticationError = .failedToAuthenticate
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing a sheet after an OS error from device auth ends as FAILURE device_auth_error", .timeLimit(.minutes(1)))
+    func deviceAuthSystemErrorOnChoiceSheet() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.authenticationError = .systemError(NSError(domain: LAErrorDomain, code: LAError.Code.invalidContext.rawValue))
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        try? await vc.authenticateUser()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_error")
+        #expect(event.parameters["feature.data.ext.error.domain"] == LAErrorDomain)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -606,6 +675,195 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.status_reason"] == expectedReason)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A v2 deep link starts a deep_link attempt in multi_device and sends its code as a link", .timeLimit(.minutes(1)))
+    func pairingV2DeepLinkStartsAttempt() async throws {
+        let vc = makeViewController(source: nil)
+        let connectionController = MockSyncConnectionControlling()
+        vc.connectionController = connectionController
+        vc.pairingInfo = try makePairingV2Info()
+
+        vc.startPairingIfNecessary()
+
+        let attempt = try startedAttempt()
+        #expect(attempt.contextData.name == "deep_link")
+        #expect(attempt.setupMode == .multiDevice)
+        while connectionController.syncCodeEnteredCalls.isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(connectionController.syncCodeEnteredCalls.first?.codeSource == .deepLink)
+        #expect(attempt.steps == [.started, .deviceAuth])
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Cancelling device auth for a v2 deep link ends as CANCELLED device_auth_cancelled", .timeLimit(.minutes(1)))
+    func pairingV2DeepLinkDeviceAuthCancelled() async throws {
+        let vc = makeViewController(source: nil)
+        vc.authenticationError = .failedToAuthenticate
+        vc.pairingInfo = try makePairingV2Info()
+
+        vc.startPairingIfNecessary()
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,device_auth")
+        #expect(try startedAttempt().contextData.name == "deep_link")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Cancelling the legacy deep link confirmation ends as CANCELLED sync_confirmation_denied", .timeLimit(.minutes(1)))
+    func legacyDeepLinkConfirmationCancelled() throws {
+        let vc = makeViewController(source: nil, enabledFeatureFlags: [.syncCanUseV2ConnectFlow, .syncCanUseExchangeV2Point1])
+        vc.pairingInfo = try makeLegacyPairingInfo(exchangeKey: SyncCode.ExchangeKey(keyId: "key-id", publicKey: Data("public-key".utf8)))
+
+        vc.startPairingIfNecessary()
+        #expect(wideEvent.completions.isEmpty)
+        vc.handlePairingCancellation()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "sync_confirmation_denied")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,confirmation_screen")
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "multi_device")
+        #expect(event.parameters["feature.data.ext.flow_version"] == "v1")
+        #expect(try startedAttempt().contextData.name == "deep_link")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Confirming the legacy deep link keeps the attempt going through device auth", .timeLimit(.minutes(1)))
+    func legacyDeepLinkConfirmed() async throws {
+        let vc = makeViewController(source: nil)
+        vc.authenticationError = .noAuthAvailable
+        vc.canShowDeviceAuthPromptValue = false
+        vc.pairingInfo = try makeLegacyPairingInfo(exchangeKey: SyncCode.ExchangeKey(keyId: "key-id", publicKey: Data("public-key".utf8)))
+
+        vc.startPairingIfNecessary()
+        vc.handlePairingConfirmation()
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_unavailable")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,confirmation_screen,sync_confirmation")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A legacy deep link without an exchange code ends as CANCELLED code_rejected", .timeLimit(.minutes(1)))
+    func legacyDeepLinkRejected() throws {
+        let vc = makeViewController(source: nil)
+        vc.pairingInfo = try makeLegacyPairingInfo(exchangeKey: nil)
+
+        vc.startPairingIfNecessary()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "code_rejected")
+        #expect(try startedAttempt().contextData.name == "deep_link")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Accepting the restore offer in Settings keeps the attempt, with restore_offer in steps and setup_mode recovery",
+          .timeLimit(.minutes(1)))
+    func acceptingRestoreOffer() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.showRecoveringDataAutoRestore()
+
+        let attempt = try startedAttempt()
+        #expect(attempt.steps == [.started, .restoreOffer, .preparingSync])
+        #expect(attempt.setupMode == .recovery)
+        #expect(attempt.initialSetupMode == .singleDevice)
+        #expect(attempt.contextData.name == "settings_page")
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Failing device auth after Resume keeps the restore offer's attempt, so a retry that resumes is still recorded",
+          .timeLimit(.minutes(1)))
+    func restoreOfferDeviceAuthRetried() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.syncSetupDeviceAuthWillAppear()
+
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+        #expect(wideEvent.completions.isEmpty)
+
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .sessionRestore))
+        vc.showRecoveringDataAutoRestore()
+        vc.restoreOfferClosed()
+
+        let attempt = try startedAttempt()
+        #expect(attempt.steps == [.started, .restoreOffer, .deviceAuth, .preparingSync])
+        #expect(attempt.setupMode == .recovery)
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer after failing device auth ends with the auth reason", .timeLimit(.minutes(1)))
+    func restoreOfferClosedAfterDeviceAuthFailed() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.syncSetupDeviceAuthWillAppear()
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+
+        vc.restoreOfferClosed()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,restore_offer,device_auth")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Continuing setup after failing device auth on the restore offer doesn't carry that failure to the next sheet",
+          .timeLimit(.minutes(1)))
+    func restoreOfferContinueSetupAfterDeviceAuthFailed() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .sessionRestore))
+
+        vc.continueAfterPreservedAccountRemoval(.setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.anotherDevicePromptAppeared()
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing the restore offer without acting on it ends as CANCELLED user_closed", .timeLimit(.minutes(1)))
+    func restoreOfferClosedByUser() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.showAutoRestoreReady(for: .setup(.simplifiedToggle))
+
+        vc.restoreOfferClosed()
+
+        let event = try sentEvent()
+        #expect(event.status == .cancelled)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "user_closed")
+        #expect(event.parameters["feature.data.ext.steps"] == "started,restore_offer")
+    }
+
+    private func makePairingV2Info() throws -> PairingInfo {
+        PairingInfo(pairingV2URL: try #require(URL(string: "https://duckduckgo.com/sync/pairing/#&code2=abc")), deviceName: "")
+    }
+
+    private func makeLegacyPairingInfo(exchangeKey: SyncCode.ExchangeKey?) throws -> PairingInfo {
+        let connect = exchangeKey == nil ? SyncCode.ConnectCode(deviceId: "device-id", secretKey: Data("secret".utf8)) : nil
+        let syncCode = SyncCode(recovery: nil, connect: connect, exchangeKey: exchangeKey)
+        return PairingInfo(base64Code: try syncCode.toJSON().base64EncodedString(), deviceName: "Android")
+    }
+
     private func sentEvent() throws -> (status: WideEventStatus, parameters: [String: String]) {
         #expect(wideEvent.completions.count == 1)
         let (data, status) = try #require(wideEvent.completions.last)
@@ -661,9 +919,14 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
 private final class SpySyncSettingsViewController: SyncSettingsViewController {
 
     var canShowDeviceAuthPromptValue = true
+    var authenticationError: UserAuthenticator.AuthError?
 
     override var canShowDeviceAuthPrompt: Bool {
         canShowDeviceAuthPromptValue
+    }
+
+    override func authenticateUser(completion: @escaping (UserAuthenticator.AuthError?) -> Void) {
+        completion(authenticationError)
     }
 
     override func dismissPresentedViewController(completion: (() -> Void)? = nil) {

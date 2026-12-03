@@ -182,6 +182,45 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
         try assertTrue("errors[0].indexOf('/chunk.pass-core.main.js was not preloaded') !== -1")
     }
 
+    // MARK: - Forwarders
+
+    // Dashlane's worker calls `importScripts("preload-async-chunks.js")`, which the page lists on the
+    // shim's tag instead of loading.
+    func testWhenTheRequestedScriptIsAListedForwarder_ThenCapturedChunksAreReplayed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) {
+                return name === "data-forwarders" ? "/preload-async-chunks.js /other/forwarder.js" : null;
+            }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('preload-async-chunks.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+    }
+
+    func testWhenForwardersAreListed_ThenAScriptNeitherListedNorPreloadedStillThrows() throws {
+        context.evaluateScript("""
+        document.currentScript = { getAttribute: function() { return "/preload-async-chunks.js"; } };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("""
+        var thrownError = null;
+        try { importScripts('404.background.js'); } catch (error) { thrownError = error; }
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("thrownError instanceof Error")
+        try assertTrue("pushedEntries.length === 0")
+    }
+
     // MARK: - Helpers
 
     /// Replaces the chunk array's `push` the way the webpack runtime does on startup, recording what

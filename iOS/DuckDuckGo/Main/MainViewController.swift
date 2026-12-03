@@ -3856,9 +3856,9 @@ class MainViewController: UIViewController {
         return resolved.displayed(isAIChatSearchInputEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
     }
 
-    /// iPhone honours a pending onboarding choice; iPad reads the setting.
+    /// A pending onboarding choice wins over the setting, so this matches the visible toggle.
     var isReturnSessionToggleEnabled: Bool {
-        isPad ? aiChatSettings.isAIChatSearchInputUserSettingsEnabled : isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
+        isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
     }
 
     func returnSessionTogglePosition(focused: Bool) -> ReturnSessionWideEventData.TogglePosition? {

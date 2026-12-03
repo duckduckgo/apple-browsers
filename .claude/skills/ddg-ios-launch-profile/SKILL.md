@@ -66,6 +66,9 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
 | `debug.syncEnvironment` | `Production`, `Development` | Saved | Sync server; use it signed out of Sync |
 | `debug.daysSinceInstall` | Int ≥ 0 | Saved | Install date that many days back, as Remote Messaging's "Set Days Since Installed" sets it; a fresh install's first statistics request can still reset it to today, so relaunch with the profile before relying on it |
+| `debug.atRiskSegments.installAgeDays` | Int ≥ 0 | Saved | Install age the at-risk segment check uses instead of the real one |
+| `debug.atRiskSegments.defaultBrowser` | `actual`, `notDefault`, `default` | Saved | Default-browser answer the at-risk segment check uses instead of asking the system |
+| `debug.atRiskSegments.activeDays` | `actual` or [Int 0–27] | Saved | Days before today the at-risk segment check treats as active, instead of the real history; today is always active |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |
 
 "Saved" values stay until the app changes them or is reinstalled. For a privacy config used once, use

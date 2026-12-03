@@ -43,6 +43,7 @@ extension IOSLaunchSettings {
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
+        + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
     }
@@ -94,6 +95,55 @@ extension IOSLaunchSettings {
         }, write: { (days: Int) in
             statistics.installDate = Calendar.current.date(byAdding: .day, value: -days, to: Date())
         })
+    }
+
+    static func atRiskSegmentFakes(_ storage: any KeyedStoring<AtRiskSegmentDebugOverridesKeys>) -> [LaunchSetting] {
+        let defaultBrowserOptions: [Bool?] = [nil, false, true]
+        return [
+            LaunchSetting("debug.atRiskSegments.installAgeDays",
+                          summary: "At-risk segments use this install age instead of the real one.",
+                          validate: { (days: Int) in
+                guard days >= 0 else { throw LaunchSettingInvalidValue("use 0 or more days.") }
+            }, write: { storage.installAgeDays = $0 }),
+            .choice("debug.atRiskSegments.defaultBrowser",
+                    summary: "At-risk segments use this default-browser answer instead of asking the system.",
+                    options: defaultBrowserOptions,
+                    name: { isDefault in
+                switch isDefault {
+                case .none: "actual"
+                case .some(false): "notDefault"
+                case .some(true): "default"
+                }
+            }, write: { storage.isDefaultBrowser = $0 }),
+            LaunchSetting("debug.atRiskSegments.activeDays",
+                          summary: "At-risk segments treat these days before today (0–27) as active instead of the real history, or \"actual\".",
+                          validate: { (value: AtRiskSegmentActiveDaysLaunchValue) in
+                if case .days(let days) = value, !days.allSatisfy(AtRiskSegmentWindow.all.contains) {
+                    throw LaunchSettingInvalidValue("use days from 0 to 27.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.activeDayOffsets = nil
+                case .days(let days): storage.activeDayOffsets = days.sorted()
+                }
+            })
+        ]
+    }
+
+    enum AtRiskSegmentActiveDaysLaunchValue: Decodable {
+        case actual
+        case days([Int])
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode([Int].self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or a list of days from 0 to 27.")
+            }
+        }
     }
 
     static func syncEnvironment(_ appDefaults: UserDefaults) -> LaunchSetting {

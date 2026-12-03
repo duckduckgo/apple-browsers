@@ -274,6 +274,27 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func atRiskSegmentFakes() throws {
+        let outcome = try apply(#"""
+        {"debug": {"atRiskSegments": {"installAgeDays": 30, "defaultBrowser": "notDefault", "activeDays": [0, 3, 14, 15]}}}
+        """#)
+
+        #expect(outcome.isSuccess)
+        let overrides: some KeyedStoring<AtRiskSegmentDebugOverridesKeys> = defaults.keyedStoring()
+        #expect(overrides.installAgeDays == 30)
+        #expect(overrides.isDefaultBrowser == false)
+        #expect(overrides.activeDayOffsets == [0, 3, 14, 15])
+
+        _ = try apply(#"{"debug": {"atRiskSegments": {"defaultBrowser": "actual", "activeDays": "actual"}}}"#)
+        #expect(overrides.isDefaultBrowser == nil)
+        #expect(overrides.activeDayOffsets == nil)
+
+        let outOfRange = try apply(#"{"debug": {"atRiskSegments": {"activeDays": [0, 28]}}}"#)
+        #expect(!outOfRange.isSuccess)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func customConfigurationURLsNeedInternalUser() throws {
         let outcome = try apply(#"{"debug.configURLs.privacyConfiguration": "http://localhost:8080/config.json"}"#)
 

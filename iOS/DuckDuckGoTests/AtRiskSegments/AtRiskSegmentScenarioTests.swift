@@ -27,6 +27,7 @@ import Testing
 
 private struct NotDefaultBrowser: DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool? { false }
+    func savedIsDefaultBrowser() -> Bool? { false }
 }
 
 struct AtRiskSegmentScenarioTests {

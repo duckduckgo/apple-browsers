@@ -72,6 +72,20 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
+    @Test("Redesign state passed at visit start reaches the started visit", .timeLimit(.minutes(1)))
+    func redesignEnabledIsAppliedToVisit() {
+        for expected in [true, false] {
+            let wideEvent = WideEventMock()
+            let sut = DefaultNewTabPageSessionInstrumentation(wideEvent: wideEvent)
+
+            sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: true, redesignEnabled: expected)
+
+            let visit = wideEvent.started.last as? NewTabPageSessionWideEventData
+            #expect(visit?.redesignEnabled == expected)
+        }
+    }
+
+    @available(iOS 16, *)
     @Test("Nothing is recorded while the feature flag is off", .timeLimit(.minutes(1)))
     func disabledByFeatureFlagRecordsNothing() {
         let (sut, wideEvent, _) = makeSUT(isEnabled: false)

@@ -202,6 +202,11 @@ final class SettingsViewModel: ObservableObject {
     )
 
     @MainActor
+    private(set) lazy var translationSettingsViewModel: TranslationSettingsViewModel? = legacyViewProvider.translationModels.map {
+        TranslationSettingsViewModel(store: $0, appSettings: appSettings)
+    }
+
+    @MainActor
     private(set) lazy var localModelAccessSettingsViewModel: LocalModelAccessSettingsViewModel? = {
         guard let service = userScriptsDependencies.aiChatLocalModel?.service else { return nil }
         return LocalModelAccessSettingsViewModel(service: service)
@@ -847,22 +852,12 @@ final class SettingsViewModel: ObservableObject {
         featureFlagger.isFeatureOn(.segmentSkip)
     }
 
-    var segmentSkipEnabled: Binding<Bool> {
-        Binding<Bool>(
-            get: { self.segmentSkipPreferences.isEnabled },
+    var segmentSkipSetting: Binding<SegmentSkipSetting> {
+        Binding<SegmentSkipSetting>(
+            get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.isEnabled = $0
-            }
-        )
-    }
-
-    var segmentSkipMode: Binding<SegmentSkipMode> {
-        Binding<SegmentSkipMode>(
-            get: { self.segmentSkipPreferences.skipMode },
-            set: {
-                self.objectWillChange.send()
-                self.segmentSkipPreferences.skipMode = $0
+                self.segmentSkipPreferences.setting = $0
             }
         )
     }
@@ -1317,6 +1312,7 @@ extension SettingsViewModel {
             speechRecognitionAvailable: voiceSearchHelper.isSpeechRecognizerAvailable,
             loginsEnabled: featureFlagger.isFeatureOn(.autofillAccessCredentialManagement),
             sitePermissionsEnabled: isSitePermissionsEnabled,
+            translationsEnabled: WebPageTranslationCapability.create(featureFlagger: featureFlagger).isWebPageTranslationEnabled,
             networkProtectionConnected: false,
             subscription: SettingsState.defaults.subscription,
             sync: getSyncState(),

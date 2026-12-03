@@ -292,7 +292,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var modelSelector: UTIModelSelector!
     private var attachmentController: UTIAttachmentController!
     private(set) var promptLengthGate: UTIPromptLengthGate!
-    private var isPastedTextEnabled: Bool { featureFlagger.isFeatureOn(.unifiedToggleInputPastedText) }
     private var tabAttachmentContext: MultiTabAttachmentContext?
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
     private var transferredTabAttachmentIDs = Set<UUID>()
@@ -707,7 +706,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 pageContextRemoveHandler: { [weak self] in self?.onPageContextRemoveRequested },
                 isFireTab: { [weak self] in self?.viewController.handler.isFireTab ?? false },
                 isAttachmentPasteEnabled: { attachmentPasteEnabled },
-                isPastedTextEnabled: { [weak self] in self?.isPastedTextEnabled ?? false },
                 isEditing: { [weak self] in self?.isEditing ?? false },
                 isVoiceSessionActive: { [weak self] in self?.isVoiceSessionActive ?? false },
                 pastedTextSheetMode: { [weak self] in self?.promptLengthGate.sheetMode(for: $0) ?? .editable(limit: 0) },
@@ -741,7 +739,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 attachmentLimits: { [weak self] in self?.modelStore.attachmentLimits },
                 isEnabled: { [weak self] in
                     guard let self else { return false }
-                    return isPastedTextEnabled && inputMode == .aiChat
+                    return inputMode == .aiChat
                 }
             ),
             onOverLimitChanged: { [weak self] overLimit in
@@ -749,7 +747,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 self?.viewController.isPromptOverLimit = overLimit != nil
             }
         )
-        viewController.attachmentPasteHandler = attachmentPasteEnabled || isPastedTextEnabled ? attachmentController.pasteHandler : nil
+        viewController.attachmentPasteHandler = attachmentController.pasteHandler
         viewController.onAttachmentTapped = { [weak self] id in
             self?.attachmentController.presentPastedTextSheet(id: id)
         }
@@ -1227,7 +1225,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func editPrompt(_ request: EditPromptRequest) async -> EditPromptReply {
         resolveEdit(.cancelled)
         pixelReporter.reportEditReceived()
-        editCarriesPastedText = isPastedTextEnabled && request.attachments.textPasted?.isEmpty == false
+        editCarriesPastedText = request.attachments.textPasted?.isEmpty == false
         beginEditMode(prompt: request.prompt,
                       attachments: makeAttachments(from: request),
                       hasResponsesToLose: request.hasResponsesToLose)
@@ -1995,7 +1993,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         updateToolbarAIVoiceChat()
     }
 
-    func updateOmnibarInputVisibility(_ isInputVisible: Bool) {
+    func updateOmnibarInputVisibility(_ isInputVisible: Bool, isDismissingOmnibar: Bool = false) {
         guard isInputVisibleForKeyboard != isInputVisible else { return }
         isInputVisibleForKeyboard = isInputVisible
         syncInputBehaviorToHandler()
@@ -2003,6 +2001,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let isAITabSearch = isSearchOnAITab
 
         switch (displayState, isInputVisible) {
+        case (.omnibar(.active), false) where isDismissingOmnibar:
+            keyboardMonitor.disarm()
         case (.omnibar(.active), false) where keyboardMonitor.isAwaitingPresentation:
             return
         case (.omnibar(.active), false) where viewController.isInputFirstResponder:
@@ -2867,7 +2867,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let userScript = boundUserScript
         let tools = toolsController.selectedToolsForSubmission()
 
-        if let validationMessage = attachmentController.submissionValidationMessage(for: text, mode: .aiChat) {
+        if let validationMessage = attachmentController.submissionValidationMessage(mode: .aiChat) {
             attachmentController.presentValidationError(validationMessage)
             return
         }
@@ -3222,7 +3222,7 @@ private extension UnifiedToggleInputCoordinator {
             return
         }
 
-        if let validationMessage = attachmentController.submissionValidationMessage(for: currentText, mode: inputMode) {
+        if let validationMessage = attachmentController.submissionValidationMessage(mode: inputMode) {
             attachmentController.presentValidationError(validationMessage)
             return
         }

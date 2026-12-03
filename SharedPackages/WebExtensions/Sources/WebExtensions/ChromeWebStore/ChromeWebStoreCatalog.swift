@@ -24,10 +24,19 @@ public enum ChromeWebStoreID: String {
     case onePassword = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
     case iCloudPasswords = "pejdijmoenmkgeppbflobdenhhabjlaj"
     case lastPass = "hdokiejnpimakedhajhdlcegeplioahd"
+    case protonPass = "ghmbeldphafepmbegfdlkpapadhbakde"
 
     /// Password managers that take over DuckDuckGo autofill while they are loaded, because they never
     /// turn `chrome.privacy.services.passwordSavingEnabled` off to become the default password manager.
-    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass]
+    /// Proton Pass can, but only after the user grants its optional `privacy` permission.
+    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass, .protonPass]
+
+    /// Catalog entries that pixels use to name an extension the remote catalog doesn't list. Proton Pass
+    /// is installed only through the Web Store's override for internal users, so pixels would report it as
+    /// `other` without this.
+    public static let pixelEntriesOutsideTheCatalog: [String: ExtensionsCatalogSubfeature] = [
+        ChromeWebStoreID.protonPass.rawValue: .protonPass
+    ]
 }
 
 public struct ChromeWebStoreListing: Equatable, Identifiable {
@@ -42,7 +51,7 @@ public struct ChromeWebStoreListing: Equatable, Identifiable {
 
     public var isPasswordManager: Bool {
         switch entry {
-        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords: true
+        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords, .protonPass: true
         case .darkReader: false
         }
     }

@@ -20,7 +20,7 @@ import Foundation
 import os.log
 import ZIPFoundation
 
-/// Makes Chrome extensions start their background script in WebKit.
+/// Makes Chrome extensions start their background script and run their content scripts in WebKit.
 ///
 /// Chrome's Manifest V3 extensions run their background code in a service worker
 /// (`"background": { "service_worker": "background.js" }`). In WebKit, if that script throws
@@ -31,18 +31,26 @@ import ZIPFoundation
 /// So when a third-party extension loads, this rewrites the manifest of a copy of it to load the same
 /// script from a generated page, `ddg-background-page.html`.
 ///
+/// Content scripts in the isolated world get `WebExtensionContentScriptPolyfill` listed first, for
+/// the Chrome functions WebKit lacks there and to keep the world's `chrome` and `browser` globals
+/// on WebKit's namespace, which runtime messages to the world depend on.
+///
 /// It leaves the manifest unchanged when:
 /// - the extension is one of ours (its manifest has `browser_specific_settings.duckduckgo`);
-/// - the background is not just a service worker (it already uses `scripts` or `page`).
+/// - the background is not just a service worker (it already uses `scripts` or `page`), and no
+///   content script loads scripts in the isolated world.
 ///
-/// Running it twice is harmless: after the first run there is no service worker left to rewrite.
+/// Running it twice is harmless: after the first run there is no service worker left to rewrite,
+/// and every content script that needs the polyfill already lists it.
 ///
 /// The installation itself is never changed: the rewrite applies to a copy that WebKit loads instead
 /// (see `loadableExtensionURL(for:installFolder:)`). That also covers extensions installed as a ZIP.
+/// Each load patches the copy again from the installation's manifest and writes only the files whose
+/// content changes, so a copy made by an earlier release gets the current page, shim and polyfill.
 ///
 /// Some service workers load extra files with `importScripts`, which pages don't have. For those,
-/// the page first loads `WebExtensionImportScriptsShim` and the extra files, then the
-/// extension's script.
+/// the page first loads `WebExtensionImportScriptsShim` and the webpack chunks next to the worker
+/// (see `chunkScriptPaths(forWorkerAt:in:)`), then the extension's script.
 struct WebExtensionBackgroundPagePatcher {
 
     /// Name of the generated background page, written next to `manifest.json`.
@@ -63,6 +71,13 @@ struct WebExtensionBackgroundPagePatcher {
         static let page = "page"
         static let type = "type"
         static let moduleType = "module"
+        static let manifestVersion = "manifest_version"
+        static let contentSecurityPolicy = "content_security_policy"
+        static let extensionPages = "extension_pages"
+        static let contentScripts = "content_scripts"
+        static let js = "js"
+        static let world = "world"
+        static let mainWorld = "MAIN"
     }
 
     private let fileManager: FileManager
@@ -73,7 +88,7 @@ struct WebExtensionBackgroundPagePatcher {
 
     /// Returns the URL WebKit should load the installed extension from.
     ///
-    /// The installation itself is never changed. When a third-party extension's background must be
+    /// The installation itself is never changed. When a third-party extension's manifest must be
     /// rewritten, its files — from a ZIP or a folder — are copied into `loadableFolderName` inside
     /// `installFolder`, the copy is rewritten, and WebKit loads the copy. The copy is reused until the
     /// installation changes, removed when no rewrite is needed, and removed with the install folder on
@@ -88,34 +103,40 @@ struct WebExtensionBackgroundPagePatcher {
         do {
             guard let manifest = try isArchive ? Self.manifest(inArchiveAt: installedExtensionURL) : manifest(inDirectory: installedExtensionURL),
                   !declaresDuckDuckGoSettings(inManifest: manifest),
-                  Self.hasServiceWorkerOnlyBackground(manifest) else {
+                  Self.hasServiceWorkerOnlyBackground(manifest)
+                    || Self.patchedWasmPolicy(in: manifest) != nil
+                    || Self.hasContentScriptsNeedingPolyfill(manifest) else {
                 if fileManager.fileExists(atPath: loadableURL.path) {
                     try fileManager.removeItem(at: loadableURL)
                 }
                 return installedExtensionURL
             }
 
-            try copyIfNeeded(installedExtensionURL, isArchive: isArchive, to: loadableURL)
+            // The Wasm patch depends on the OS, so a copy made before an OS upgrade must not be reused after it.
+            let stampSuffix = Self.patchedWasmPolicy(in: manifest) != nil ? "-wasm-pre-26-fix" : ""
+            try copyIfNeeded(installedExtensionURL, isArchive: isArchive, stampSuffix: stampSuffix, to: loadableURL)
             guard let extensionDirectory = extensionDirectory(in: loadableURL) else {
                 return installedExtensionURL
             }
 
-            patchIfNeeded(installedExtensionURL: extensionDirectory)
+            // The copy is patched from the installation's manifest, not its own, so a reused copy gets
+            // what this version of the patcher generates. Files that would not change are not written.
+            try patch(manifest, into: extensionDirectory)
             return extensionDirectory
         } catch {
-            Logger.webExtensions.error("❌ Failed to prepare \(installedExtensionURL.path) for its background rewrite: \(error.localizedDescription)")
+            Logger.webExtensions.error("❌ Failed to prepare \(installedExtensionURL.path) for its manifest rewrite: \(error.localizedDescription)")
             return installedExtensionURL
         }
     }
 
     /// Copies the installation into `loadableURL`, unless it already holds this version of it. A ZIP is
     /// unpacked; a folder is copied without the loadable folder itself, which sits inside a flat install.
-    private func copyIfNeeded(_ installedExtensionURL: URL, isArchive: Bool, to loadableURL: URL) throws {
+    private func copyIfNeeded(_ installedExtensionURL: URL, isArchive: Bool, stampSuffix: String, to loadableURL: URL) throws {
         // Read from disk each time: `URL` resource values are cached and would miss an update. A folder
         // install changes with its manifest.
         let sourceURL = isArchive ? installedExtensionURL : installedExtensionURL.appendingPathComponent(Self.manifestFilename)
         let sourceDate = try fileManager.attributesOfItem(atPath: sourceURL.path)[.modificationDate] as? Date
-        let dateStamp = sourceDate.map { String($0.timeIntervalSinceReferenceDate) } ?? ""
+        let dateStamp = (sourceDate.map { String($0.timeIntervalSinceReferenceDate) } ?? "") + stampSuffix
         let stampURL = loadableURL.appendingPathComponent(Self.sourceDateFilename)
         if let copiedStamp = try? String(contentsOf: stampURL, encoding: .utf8), copiedStamp == dateStamp {
             return
@@ -174,8 +195,48 @@ struct WebExtensionBackgroundPagePatcher {
         return !serviceWorkerPath.isEmpty && background[ManifestKey.scripts] == nil && background[ManifestKey.page] == nil
     }
 
+    /// Whether a content script entry runs in the isolated world and loads scripts, which is where
+    /// `WebExtensionContentScriptPolyfill` goes.
+    private static func needsPolyfill(_ contentScript: [String: Any]) -> Bool {
+        guard let scripts = contentScript[ManifestKey.js] as? [String], !scripts.isEmpty else {
+            return false
+        }
+        let world = contentScript[ManifestKey.world] as? String
+        return world?.caseInsensitiveCompare(ManifestKey.mainWorld) != .orderedSame
+    }
+
+    private static func hasContentScriptsNeedingPolyfill(_ manifest: [String: Any]) -> Bool {
+        (manifest[ManifestKey.contentScripts] as? [[String: Any]])?.contains(where: needsPolyfill) ?? false
+    }
+
+    /// The `extension_pages` policy rewritten for WebAssembly, when this WebKit needs it (see `WebExtensionWasmPolicyPatch`).
+    private static func patchedWasmPolicy(in manifest: [String: Any]) -> String? {
+        guard #unavailable(macOS 26, iOS 26),
+              manifest[ManifestKey.manifestVersion] as? Int == 3,
+              let policies = manifest[ManifestKey.contentSecurityPolicy] as? [String: Any],
+              let policy = policies[ManifestKey.extensionPages] as? String
+        else {
+            return nil
+        }
+        return WebExtensionWasmPolicyPatch.patchedPolicy(policy)
+    }
+
+    /// - Returns: `true` when `manifest` was changed.
+    private static func patchWasmPolicy(in manifest: inout [String: Any]) -> Bool {
+        guard let patched = patchedWasmPolicy(in: manifest),
+              var policies = manifest[ManifestKey.contentSecurityPolicy] as? [String: Any]
+        else {
+            return false
+        }
+        policies[ManifestKey.extensionPages] = patched
+        manifest[ManifestKey.contentSecurityPolicy] = policies
+        return true
+    }
+
     /// Patches the manifest of the extension installed at `installedExtensionURL`: rewrites a
-    /// service-worker-only background into a background page.
+    /// service-worker-only background into a background page, lists `WebExtensionContentScriptPolyfill`
+    /// first in isolated-world content scripts, and lets its pages use WebAssembly before macOS 26
+    /// (see `WebExtensionWasmPolicyPatch`).
     /// - Parameter installedExtensionURL: The installed extension directory, as
     ///   `WebExtensionStorageProviding.resolveInstalledExtension` resolved it — so the manifest sits
     ///   directly in it, and any top-level wrapper folder an archive carried is already unwrapped.
@@ -187,33 +248,51 @@ struct WebExtensionBackgroundPagePatcher {
             return false
         }
 
-        let manifestURL = manifestDirectory.appendingPathComponent(Self.manifestFilename)
-
         do {
-            let manifestData = try Data(contentsOf: manifestURL)
-
-            guard var manifest = try JSONSerialization.jsonObject(with: manifestData) as? [String: Any] else {
+            guard let manifest = try manifest(inDirectory: manifestDirectory) else {
                 return false
             }
-
-            // Only third-party extensions get the Chrome-compatibility rewrite. This runs before a
-            // `WKWebExtension` exists, so it reads the raw manifest.
-            guard !declaresDuckDuckGoSettings(inManifest: manifest) else {
-                return false
-            }
-
-            guard try patchBackground(in: &manifest, manifestDirectory: manifestDirectory) else {
-                return false
-            }
-
-            let patchedData = try JSONSerialization.data(withJSONObject: manifest,
-                                                         options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-            try patchedData.write(to: manifestURL, options: .atomic)
-            return true
+            return try patch(manifest, into: manifestDirectory)
         } catch {
-            Logger.webExtensions.error("❌ Failed to patch manifest at \(manifestURL.path): \(error.localizedDescription)")
+            Logger.webExtensions.error("❌ Failed to patch manifest in \(manifestDirectory.path): \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// Writes `manifest`, patched, into `manifestDirectory`, with the files the patch adds. A file that
+    /// already holds what would be written is left alone, so patching again with the same manifest
+    /// writes nothing.
+    /// - Returns: `true` when the manifest file was written.
+    @discardableResult
+    private func patch(_ manifest: [String: Any], into manifestDirectory: URL) throws -> Bool {
+        // Only third-party extensions get the Chrome-compatibility rewrite. This runs before a
+        // `WKWebExtension` exists, so it reads the raw manifest.
+        guard !declaresDuckDuckGoSettings(inManifest: manifest) else {
+            return false
+        }
+
+        var manifest = manifest
+        let patchedBackground = try patchBackground(in: &manifest, manifestDirectory: manifestDirectory)
+        let patchedContentScripts = try patchContentScripts(in: &manifest, manifestDirectory: manifestDirectory)
+        let patchedPolicy = Self.patchWasmPolicy(in: &manifest)
+        guard patchedBackground || patchedContentScripts || patchedPolicy else {
+            return false
+        }
+
+        let patchedData = try JSONSerialization.data(withJSONObject: manifest,
+                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        return try write(patchedData, to: manifestDirectory.appendingPathComponent(Self.manifestFilename))
+    }
+
+    /// Writes `data` to `url` unless the file already holds exactly that.
+    /// - Returns: `true` when the file was written.
+    @discardableResult
+    private func write(_ data: Data, to url: URL) throws -> Bool {
+        if let existingData = try? Data(contentsOf: url), existingData == data {
+            return false
+        }
+        try data.write(to: url, options: .atomic)
+        return true
     }
 
     /// Rewrites `manifest`'s background section into a background page and writes the page and the
@@ -234,19 +313,23 @@ struct WebExtensionBackgroundPagePatcher {
 
         if !isModule {
             let shimURL = manifestDirectory.appendingPathComponent(WebExtensionImportScriptsShim.filename)
-            try WebExtensionImportScriptsShim.source.write(to: shimURL, atomically: true, encoding: .utf8)
+            try write(Data(WebExtensionImportScriptsShim.source.utf8), to: shimURL)
         }
 
         let backgroundPage = Self.backgroundPage(loading: normalizedWorkerPath,
                                                  asModule: isModule,
                                                  preloadingChunksAt: chunkPaths)
         let backgroundPageURL = manifestDirectory.appendingPathComponent(Self.backgroundPageFilename)
-        try backgroundPage.write(to: backgroundPageURL, atomically: true, encoding: .utf8)
+        let wrotePage = try write(Data(backgroundPage.utf8), to: backgroundPageURL)
 
         background[ManifestKey.page] = Self.backgroundPageFilename
         background[ManifestKey.serviceWorker] = nil
         background[ManifestKey.type] = nil
         manifest[ManifestKey.background] = background
+
+        guard wrotePage else {
+            return true
+        }
 
         Logger.webExtensions.info("""
         🔧 Patched manifest in \(manifestDirectory.path): service worker background '\(serviceWorkerPath)' \
@@ -256,11 +339,52 @@ struct WebExtensionBackgroundPagePatcher {
         return true
     }
 
+    /// Writes `WebExtensionContentScriptPolyfill` next to the manifest and lists it first in every
+    /// content script that needs it and doesn't list it yet.
+    ///
+    /// The file is written whenever a content script needs it, so a copy keeps the current polyfill.
+    /// - Returns: `true` when `manifest` was changed.
+    private func patchContentScripts(in manifest: inout [String: Any], manifestDirectory: URL) throws -> Bool {
+        guard let contentScripts = manifest[ManifestKey.contentScripts] as? [[String: Any]],
+              contentScripts.contains(where: Self.needsPolyfill) else {
+            return false
+        }
+
+        let polyfillURL = manifestDirectory.appendingPathComponent(WebExtensionContentScriptPolyfill.filename)
+        try write(Data(WebExtensionContentScriptPolyfill.source.utf8), to: polyfillURL)
+
+        var patchedCount = 0
+        manifest[ManifestKey.contentScripts] = contentScripts.map { contentScript in
+            guard Self.needsPolyfill(contentScript),
+                  let scripts = contentScript[ManifestKey.js] as? [String],
+                  !scripts.contains(WebExtensionContentScriptPolyfill.filename) else {
+                return contentScript
+            }
+            var patched = contentScript
+            patched[ManifestKey.js] = [WebExtensionContentScriptPolyfill.filename] + scripts
+            patchedCount += 1
+            return patched
+        }
+
+        guard patchedCount > 0 else {
+            return false
+        }
+        Logger.webExtensions.info("🔧 Patched manifest in \(manifestDirectory.path): listed '\(WebExtensionContentScriptPolyfill.filename)' first in \(patchedCount) content script(s)")
+        return true
+    }
+
     /// Finds the extra files a webpack-built service worker loads with `importScripts`.
     ///
-    /// webpack names them `<number>.<worker file name>` and puts them next to the worker, so
-    /// `background.js` comes with files like `719.background.js`. We can't tell which ones the worker
-    /// will ask for, so this returns all of them, sorted by number, as paths from the extension folder.
+    /// We can't tell which ones the worker will ask for, so this returns every chunk file next to the
+    /// worker, as paths from the extension folder:
+    /// - first the files webpack names `<number>.<worker file name>` by default, like
+    ///   `719.background.js` next to `background.js` (Bitwarden), sorted by number;
+    /// - then, sorted by name, every other `.js` file there that is a webpack chunk by its content
+    ///   (see `isWebpackChunk(at:)`), whatever its name. Proton Pass names its chunks
+    ///   `chunk.<name>.js` and loads them lazily: its password generator needs `chunk.pass-core.main.js`.
+    ///
+    /// Folders next to the worker are not searched, so a chunk the worker loads from one, like a Proton
+    /// Pass translation in `chunk.locales/`, is not preloaded, and the shim fails that `importScripts` call.
     private func chunkScriptPaths(forWorkerAt normalizedWorkerPath: String, in manifestDirectory: URL) -> [String] {
         let workerFilename = (normalizedWorkerPath as NSString).lastPathComponent
         let workerDirectoryPath = (normalizedWorkerPath as NSString).deletingLastPathComponent
@@ -273,7 +397,7 @@ struct WebExtensionBackgroundPagePatcher {
         }
 
         let suffix = "." + workerFilename
-        let chunks: [(id: Int, filename: String)] = filenames.compactMap { filename in
+        let numberedChunks: [(id: Int, filename: String)] = filenames.compactMap { filename in
             guard filename.hasSuffix(suffix) else { return nil }
             let identifier = filename.dropLast(suffix.count)
             guard !identifier.isEmpty,
@@ -283,10 +407,51 @@ struct WebExtensionBackgroundPagePatcher {
             }
             return (id, filename)
         }
+        let numberedFilenames = numberedChunks.sorted { $0.id < $1.id }.map(\.filename)
 
-        return chunks
-            .sorted { $0.id < $1.id }
-            .map { workerDirectoryPath.isEmpty ? $0.filename : workerDirectoryPath + "/" + $0.filename }
+        let excludedFilenames = Set(numberedFilenames + [workerFilename, WebExtensionImportScriptsShim.filename])
+        let namedFilenames = filenames
+            .filter { $0.hasSuffix(".js") && !excludedFilenames.contains($0) }
+            .sorted()
+            .filter { isWebpackChunk(at: workerDirectory.appendingPathComponent($0)) }
+
+        return (numberedFilenames + namedFilenames)
+            .map { workerDirectoryPath.isEmpty ? $0 : workerDirectoryPath + "/" + $0 }
+    }
+
+    /// How much of a file `isWebpackChunk(at:)` reads: chunks can be megabytes long, and the push
+    /// starts the file, after at most a license comment and a `"use strict"` directive.
+    private static let webpackChunkPrefixLength = 4096
+
+    /// The start of a webpack chunk file: `(self.webpackChunk_x = self.webpackChunk_x || []).push([`,
+    /// with `globalThis`, `window` or `this` for `self`, `self["webpackChunk_x"]` for the property, and
+    /// any comments, whitespace and `"use strict"` directive before it. A webpack runtime or entry file
+    /// starts with its own code instead, even when it mentions the same global.
+    private static let webpackChunkStart: NSRegularExpression = {
+        let prologue = #"(?:\s|/\*[\s\S]*?\*/|//[^\n]*|(["'])use strict\1;?)*"#
+        let global = #"(?:self|globalThis|window|this)\s*(?:\.\s*webpackChunk[\w$]*|\[\s*["']webpackChunk[^"']*["']\s*\])"#
+        let push = #"\(\s*\#(global)\s*=\s*\#(global)\s*\|\|\s*\[\s*\]\s*\)\s*\.\s*push\s*\(\s*\["#
+        // swiftlint:disable:next force_try
+        return try! NSRegularExpression(pattern: #"\A"# + prologue + push)
+    }()
+
+    /// Whether the file at `url` is a webpack chunk: it starts by pushing its modules to a `webpackChunk…` global.
+    private func isWebpackChunk(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else {
+            return false
+        }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: Self.webpackChunkPrefixLength), !data.isEmpty else {
+            return false
+        }
+
+        // The pattern is ASCII, and Latin-1 decodes any bytes, including a prefix that ends inside a
+        // multi-byte UTF-8 character.
+        guard let prefix = String(bytes: data, encoding: .isoLatin1) else {
+            return false
+        }
+        let range = NSRange(prefix.startIndex..., in: prefix)
+        return Self.webpackChunkStart.firstMatch(in: prefix, range: range) != nil
     }
 
     /// Returns `directory` when it is a directory holding `manifest.json`, and `nil` otherwise.

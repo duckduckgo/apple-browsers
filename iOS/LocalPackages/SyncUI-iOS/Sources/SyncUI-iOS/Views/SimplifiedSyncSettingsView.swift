@@ -18,6 +18,7 @@
 //
 
 import Combine
+import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI
 import SwiftUI
@@ -183,7 +184,7 @@ extension SimplifiedSyncSettingsView {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 2)
                     .foregroundColor(.white)
-                    .background(Color(baseColor: .red40))
+                    .background(Color(designSystemColor: .statusRed))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             })
             .alert(isPresented: $isEnvironmentSwitcherInstructionsVisible) {
@@ -263,7 +264,9 @@ extension SimplifiedSyncSettingsView {
                     disclosureChevron
                 }
             }
-            .sheet(isPresented: $model.isRecoverSyncedDataSheetVisible) {
+            .sheet(isPresented: $model.isRecoverSyncedDataSheetVisible, onDismiss: {
+                model.recoverSyncedDataSheetDidDismiss()
+            }) {
                 RecoverSyncedDataView(model: model, onCancel: {
                     model.isRecoverSyncedDataSheetVisible = false
                 })

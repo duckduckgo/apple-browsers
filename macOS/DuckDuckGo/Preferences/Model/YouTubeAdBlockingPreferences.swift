@@ -104,26 +104,21 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
     // MARK: - YouTube Sponsor Skipping (internal MVP)
 
-    private let sponsorBlockPreferences: SponsorBlockPreferences
+    private let segmentSkipPreferences: SegmentSkipPreferences
 
-    var isSponsorBlockAvailable: Bool {
-        featureFlagger?.isFeatureOn(.sponsorBlock) ?? false
+    var isSegmentSkipAvailable: Bool {
+        featureFlagger?.isFeatureOn(.segmentSkip) ?? false
     }
 
-    var sponsorBlockEnabled: Bool {
-        get { sponsorBlockPreferences.isEnabled }
-        set {
-            objectWillChange.send()
-            sponsorBlockPreferences.isEnabled = newValue
-        }
+    /// Settings checkbox: checking it always turns on `.askToSkip`.
+    var segmentSkipEnabled: Bool {
+        get { segmentSkipSetting != .off }
+        set { segmentSkipSetting = newValue ? .askToSkip : .off }
     }
 
-    var sponsorBlockSkipMode: SponsorBlockSkipMode {
-        get { sponsorBlockPreferences.skipMode }
-        set {
-            objectWillChange.send()
-            sponsorBlockPreferences.skipMode = newValue
-        }
+    var segmentSkipSetting: SegmentSkipSetting {
+        get { segmentSkipPreferences.setting }
+        set { segmentSkipPreferences.setting = newValue }
     }
 
     var duckPlayerMode: DuckPlayerMode {
@@ -182,19 +177,31 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
         Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
     }
 
+    @MainActor
+    func openSegmentSkipLearnMoreURL() {
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics") else { return }
+        Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
+    func openAdBlockingHelpURL() {
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/ad-blocking") else { return }
+        Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
+    }
+
     init(settings: (any KeyedStoring<YouTubeAdBlockingSettings>)? = nil,
          duckPlayerPreferences: DuckPlayerPreferences? = nil,
          pixelFiring: PixelFiring? = nil,
          adBlockingAvailability: AdBlockingAvailabilityProviding? = nil,
          featureFlagger: FeatureFlagger? = Application.appDelegate.featureFlagger,
-         sponsorBlockPreferences: SponsorBlockPreferences = Application.appDelegate.sponsorBlockPreferences) {
+         segmentSkipPreferences: SegmentSkipPreferences = Application.appDelegate.segmentSkipPreferences) {
         let resolvedSettings: any KeyedStoring<YouTubeAdBlockingSettings> = if let settings { settings } else { UserDefaults.standard.keyedStoring() }
         self.settings = resolvedSettings
         self.duckPlayerPreferences = duckPlayerPreferences ?? DuckPlayerPreferences()
         self.pixelFiring = pixelFiring
         self.adBlockingAvailability = adBlockingAvailability
         self.featureFlagger = featureFlagger
-        self.sponsorBlockPreferences = sponsorBlockPreferences
+        self.segmentSkipPreferences = segmentSkipPreferences
         youTubeAdBlockingEnabled = resolvedSettings.youTubeAdBlockingEnabled
             ?? adBlockingAvailability?.defaultYouTubeAdBlockingEnabled
             ?? false
@@ -204,6 +211,13 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
         self.duckPlayerPreferences.objectWillChange
             .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        // Keeps Settings in sync with changes made from the address bar popover, and vice versa.
+        segmentSkipPreferences.updates
+            .sink { [weak self] in
                 self?.objectWillChange.send()
             }
             .store(in: &cancellables)

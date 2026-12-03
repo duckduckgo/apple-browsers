@@ -17,9 +17,8 @@
 //
 
 import XCTest
-import SecureStorage
-import SecureStorageTestsUtils
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 class SecureVaultCreditCardImporterTests: XCTestCase {
 

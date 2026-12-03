@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import DesignResourcesKit
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -85,6 +86,98 @@ final class AIChatUsageWarningCardViewTests: XCTestCase {
 
         XCTAssertEqual(openedTermsOfService, 1)
         XCTAssertEqual(openedAttachmentPrivacy, 1)
+    }
+
+    /// Over the limit replaces the disclaimer, so an Ask click can't accept terms the user no longer sees.
+    func testWhenThePromptIsOverTheLimitThenTheCardShowsTheExcessInPlaceOfTheDisclaimer() {
+        let card = AIChatUsageWarningCardView()
+        card.updateForTermsOfService(sendButton: .ask, stackingAttachmentPrivacy: true)
+
+        card.updateForPromptOverLimit(excess: 800)
+
+        XCTAssertFalse(card.isShowingTermsOfService)
+        XCTAssertEqual(card.bandHeight, rowHeight)
+        let visibleTexts = card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertEqual(visibleTexts, ["800 characters over the limit, including pasted text and files."])
+        XCTAssertFalse(card.subviews.contains { ($0 is NSButton || $0 is AIChatUsageWarningActionButton) && !$0.isHidden },
+                       "Nothing to dismiss or act on")
+    }
+
+    func testWhenTheExcessIsOneThenTheErrorIsSingular() {
+        let card = AIChatUsageWarningCardView()
+
+        card.updateForPromptOverLimit(excess: 1)
+
+        let visibleTexts = card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextField)?.stringValue }
+        XCTAssertEqual(visibleTexts, ["1 character over the limit, including pasted text and files."])
+    }
+
+    /// The narrowest window leaves the card about this wide.
+    func testWhenTheCardIsNarrowThenTheOverLimitErrorWrapsOntoTwoLinesWithNothingCutOff() throws {
+        let card = narrowCard()
+
+        card.updateForPromptOverLimit(excess: 800)
+        card.layoutSubtreeIfNeeded()
+
+        let label = try XCTUnwrap(visibleTitleLabel(in: card))
+        let textBounds = try XCTUnwrap(label.cell).titleRect(forBounds: label.bounds)
+        let neededHeight = label.attributedStringValue.boundingRect(with: NSSize(width: textBounds.width, height: .greatestFiniteMagnitude),
+                                                                    options: .usesLineFragmentOrigin).height
+        XCTAssertGreaterThan(neededHeight, singleLineHeight * 1.5, "Too wide to fit on one line at this width")
+        XCTAssertGreaterThanOrEqual(textBounds.height + 1, neededHeight, "The whole sentence shows")
+        XCTAssertGreaterThanOrEqual(label.frame.minY, 0)
+        XCTAssertLessThanOrEqual(label.frame.maxY, rowHeight, "Stays inside the band")
+        XCTAssertEqual(label.frame.midY, rowHeight / 2, accuracy: 1, "Centred in the band")
+    }
+
+    func testWhenTheHighUsageNoticeReplacesTheOverLimitErrorThenItIsOneLineAgain() throws {
+        let card = narrowCard()
+        card.updateForPromptOverLimit(excess: 800)
+        card.layoutSubtreeIfNeeded()
+
+        card.update(with: DuckAiHighUsageModelNotice(modelId: "claude-opus-4-8", modelShortName: "Opus 4.8"))
+        card.layoutSubtreeIfNeeded()
+
+        let label = try XCTUnwrap(visibleTitleLabel(in: card))
+        XCTAssertLessThan(label.frame.height, singleLineHeight * 1.5)
+    }
+
+    func testWhenThePaletteChangesThenTheOverLimitErrorTakesTheNewPalettesRed() throws {
+        let palette = DesignSystemPalette.current
+        DesignSystemPalette.current = .default
+        defer { DesignSystemPalette.current = palette }
+        let card = AIChatUsageWarningCardView()
+        card.updateForPromptOverLimit(excess: 800)
+
+        DesignSystemPalette.current = .rose
+        card.applyThemeStyle()
+
+        let expected = resolved(NSColor(designSystemColor: .destructivePrimary, palette: .rose))
+        XCTAssertNotEqual(expected, resolved(NSColor(designSystemColor: .destructivePrimary, palette: .default)))
+        let label = try XCTUnwrap(visibleTitleLabel(in: card))
+        XCTAssertEqual(resolved(label.attributedStringValue.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor), expected)
+        let icon = try XCTUnwrap(card.subviews.first { $0 is NSImageView && !$0.isHidden } as? NSImageView)
+        XCTAssertEqual(resolved(icon.contentTintColor), expected)
+    }
+
+    private var singleLineHeight: CGFloat {
+        NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: AIChatUsageWarningCardView.Constants.fontSize))
+    }
+
+    private func narrowCard() -> AIChatUsageWarningCardView {
+        let card = AIChatUsageWarningCardView()
+        card.frame = NSRect(x: 0, y: 0, width: 300, height: rowHeight)
+        return card
+    }
+
+    private func visibleTitleLabel(in card: AIChatUsageWarningCardView) -> NSTextField? {
+        card.subviews.first { $0 is NSTextField && !$0.isHidden } as? NSTextField
+    }
+
+    private func resolved(_ color: NSColor?) -> NSColor? {
+        var result: NSColor?
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance { result = color?.usingColorSpace(.sRGB) }
+        return result
     }
 
     private func disclosureTextView(in card: AIChatUsageWarningCardView) -> NSTextView {

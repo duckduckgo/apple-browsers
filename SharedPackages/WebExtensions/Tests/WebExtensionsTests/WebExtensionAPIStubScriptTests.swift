@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CryptoKit
 import JavaScriptCore
 import XCTest
 @testable import WebExtensions
@@ -306,6 +307,131 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         try assertTrue("new URL('webkit-extension://abc/').protocol === 'webkit-extension:'")
+    }
+
+    // MARK: - Proton Pass Feature Flags
+
+    func testWhenProtonPassRequestsFeatureFlags_ThenTheRequestCarriesItsChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        // Proton passes a `URL` with the query already appended.
+        context.evaluateScript("""
+        var init = { method: 'get', headers: { accept: 'application/vnd.protonmail.v1+json' } };
+        var result;
+        fetch(new URL('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)'), init)
+            .then(function(value) { result = value; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("fetchCalls[0].init.method === 'get'")
+        try assertTrue("fetchCalls[0].init.headers.accept === 'application/vnd.protonmail.v1+json'")
+        try assertTrue("result === fakeResponse")
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithAString_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)&browserFamily=chrome');")
+        try assertNoExceptions()
+
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.protonPassIdentifier)&browserFamily=chrome'
+        """)
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithARequest_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        fetch(new Request('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)',
+                          { method: 'GET', headers: { 'x-pm-appversion': 'web-pass@1.0' } }));
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input instanceof Request")
+        try assertTrue("""
+        fetchCalls[0].input.url === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].input.method === 'GET'")
+        try assertTrue("fetchCalls[0].input.headers['x-pm-appversion'] === 'web-pass@1.0'")
+    }
+
+    func testWhenTheManifestKeyIsAnotherExtensions_ThenTheRequestCarriesTheIdentifierOfThatKey() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.bitwardenPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)');")
+        try assertNoExceptions()
+
+        try assertTrue("String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.bitwardenIdentifier)'")
+    }
+
+    func testWhenProtonPassRequestsAnotherPath_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = new URL('https://pass.proton.me/api/core/v4/events/latest?webExtensionId=\(Self.webKitIdentifier)');
+        var init = { method: 'get' };
+        var returned = fetch(input, init);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheFeatureFlagsRequestNamesAnotherExtension_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=someone-else';
+        var returned = fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheExtensionIsNotProtonPass_ThenFetchIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest("{ key: '\(Self.protonPassPublicKey)' }")
+        try evaluateStubScript()
+
+        try assertTrue("fetch === fakeFetch")
+    }
+
+    func testWhenProtonPassHasNoManifestKey_ThenTheFeatureFlagsRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: nil))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)';
+        fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
     }
 
     // MARK: - DuckDuckGo Extensions
@@ -731,6 +857,65 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("chrome.downloads.state.then === undefined")
     }
 
+    // MARK: - Downloads
+
+    #if os(macOS)
+    func testWhenDownloadOptionsAreReused_ThenEachRequestUsesItsOriginalURLAndFilename() throws {
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var requests = [];
+        var webkit = { messageHandlers: { "\(WebExtensionAPIStubScript.downloadMessageHandlerName)": {
+            postMessage: function(request) {
+                requests.push(request);
+                return Promise.resolve({ id: requests.length, filename: request.filename });
+            }
+        } } };
+        var setTimeout = function() {};
+        var name = 'first';
+        var urlReads = 0, filenameReads = 0;
+        var options = {
+            get url() { urlReads++; return 'data:,' + name; },
+            get filename() { filenameReads++; return name + '.txt'; }
+        };
+        var ids;
+        var first = chrome.downloads.download(options);
+        name = 'second';
+        var second = chrome.downloads.download(options);
+        options.saveAs = true;
+        Promise.all([first, second]).then(function(result) { ids = result; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("JSON.stringify(ids) === '[1,2]'")
+        try assertTrue("urlReads === 2 && filenameReads === 2")
+        try assertTrue("requests[0].url === 'data:,first' && requests[0].filename === 'first.txt'")
+        try assertTrue("requests[1].url === 'data:,second' && requests[1].filename === 'second.txt'")
+    }
+
+    func testWhenDownloadOptionsAreInvalidAtCallTime_ThenThePromiseAndCallbackReceiveTheError() throws {
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseError, callbackError, unsupportedError;
+        var getterError = new Error('Cannot read URL');
+        var options = { get url() { throw getterError; }, filename: 'file.txt' };
+        chrome.downloads.download(options, function(id) {
+            if (id === undefined) { callbackError = chrome.runtime.lastError.message; }
+        }).catch(function(error) { promiseError = error; });
+
+        var unsupported = { url: 'data:,text', filename: 'file.txt', saveAs: true };
+        chrome.downloads.download(unsupported).catch(function(error) { unsupportedError = error.message; });
+        delete unsupported.saveAs;
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseError === getterError && callbackError === getterError.message")
+        try assertTrue("chrome.runtime.lastError === undefined")
+        try assertTrue("unsupportedError === 'Unsupported download options'")
+    }
+    #endif
+
     // MARK: - Idle
 
     func testWhenIdleIsQueried_ThenTheReplyIsHandedToThePromiseAndTheCallback() throws {
@@ -949,6 +1134,56 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     // MARK: - App Permissions
 
+    func testCombinedRequestReservesInteractionBeforeTheHostPromptResolves() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        context.evaluateScript("""
+        var resolveHost;
+        chrome.permissions.request = function() {
+            if (appPreparations.length !== 1) { throw new Error('Interaction was not reserved first'); }
+            return new Promise(function(resolve) { resolveHost = resolve; });
+        };
+        """)
+        try evaluateStubScript()
+
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'tabs'] })")
+        try assertTrue("permissionsResult === 'pending' && appRequests.length === 0")
+        context.evaluateScript("resolveHost(true);")
+
+        try assertNoExceptions()
+        try assertTrue("permissionsResult === true")
+        try assertTrue("appRequests[0].requestIdentifier === 'reservation'")
+    }
+
+    func testCombinedRequestCancelsReservationWhenTheHostRefuses() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        try evaluateStubScript()
+
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'management'] })")
+
+        try assertTrue("permissionsResult === false")
+        try assertTrue("appPreparations.length === 1 && appCancellations.length === 1")
+        try assertTrue("appRequests.length === 0")
+    }
+
+    func testCombinedRequestCancelsReservationWhenTheHostFails() throws {
+        try installFakePermissions()
+        try installFakePermissionsHandler()
+        context.evaluateScript("chrome.permissions.request = function() { return Promise.reject(new Error('Host failed')); };")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var hostError = '';
+        chrome.permissions.request({ permissions: ['privacy', 'tabs'] }).catch(function(error) { hostError = error.message; });
+        """)
+
+        try assertNoExceptions()
+        try assertTrue("hostError === 'Host failed'")
+        try assertTrue("appPreparations.length === 1 && appCancellations.length === 1")
+        try assertTrue("appRequests.length === 0")
+    }
+
     func testWhenPrivacyIsAskedAbout_ThenTheAppAnswersAndTheHostIsNotAsked() throws {
         try installFakePermissions()
         try installFakePermissionsHandler()
@@ -982,7 +1217,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissionsHandler(granted: ["privacy"])
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['privacy', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['privacy', 'management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1011,7 +1246,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissionsHandler()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['privacy', 'management'] })")
 
         try assertTrue("permissionsResult === false")
         try assertTrue("appRequests.length === 0")
@@ -1271,6 +1506,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("typeof chrome.webNavigation.onHistoryStateUpdated.addListener === 'function'")
         try assertTrue("typeof chrome.webNavigation.onTabReplaced.addListener === 'function'")
         try assertTrue("typeof chrome.runtime.onSuspend.addListener === 'function'")
+        try assertTrue("typeof chrome.runtime.onUpdateAvailable.addListener === 'function'")
 
         try assertTrue("chrome.webNavigation.onCommitted === originalOnCommitted")
     }
@@ -1307,6 +1543,170 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         try assertTrue("bytesResult === 0")
         try assertTrue("typeof chrome.storage.managed.onChanged.addListener === 'function'")
+    }
+
+    // MARK: - API Globals
+
+    func testWhenThePageReplacesTheAPIGlobals_ThenTheyKeepWebKitsNamespace() throws {
+        context.evaluateScript("""
+        globalThis.browser = chrome;
+        var nativeNamespace = chrome;
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        globalThis.browser = new Proxy({}, {});
+        globalThis.chrome = new Proxy({}, {});
+        (function() {
+            "use strict";
+            globalThis.browser = new Proxy({}, {});
+            chrome = new Proxy({}, {});
+        })();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("globalThis.browser === nativeNamespace")
+        try assertTrue("globalThis.chrome === nativeNamespace")
+        try assertTrue("Object.getOwnPropertyDescriptor(globalThis, 'chrome').configurable === true")
+    }
+
+    func testWhenTheAPIGlobalIsAnAccessor_ThenItsGetterStillAnswers() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        var current = nativeNamespace;
+        var getterCalls = 0;
+        Object.defineProperty(globalThis, "browser", {
+            get: function() { getterCalls += 1; return current; },
+            set: function(value) { current = value; },
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("var callsBefore = getterCalls; browser = {};")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+        try assertTrue("getterCalls > callsBefore")
+    }
+
+    func testWhenTheAPIGlobalIsInherited_ThenAssigningItDoesNotShadowIt() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        Object.defineProperty(Object.getPrototypeOf(globalThis), "browser", {
+            value: nativeNamespace,
+            writable: true,
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("browser = new Proxy({}, {});")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+    }
+
+    func testWhenTheScriptRunsTwice_ThenTheAPIGlobalsStillKeepWebKitsNamespace() throws {
+        context.evaluateScript("var nativeNamespace = chrome;")
+        try evaluateStubScript()
+        try evaluateStubScript()
+
+        context.evaluateScript("chrome = {};")
+        try assertNoExceptions()
+
+        try assertTrue("chrome === nativeNamespace")
+    }
+
+    // MARK: - Current Tab
+
+    func testWhenAnActionPopupAsksForItsTab_ThenItHasNone() throws {
+        try installFakeGetCurrent(answer: "{ id: 1, url: 'http://example.com/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackArguments = 'pending';
+        chrome.tabs.getCurrent(function() { callbackArguments = Array.prototype.slice.call(arguments); });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+        try assertTrue("callbackArguments.length === 1 && callbackArguments[0] === undefined")
+    }
+
+    func testWhenATabShowsTheExtensionPage_ThenGetCurrentAnswersThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 2, url: 'webkit-extension://ABC/popup.html#' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackResult = 'pending';
+        chrome.tabs.getCurrent(function(tab) { callbackResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 2")
+        try assertTrue("callbackResult.id === 2")
+    }
+
+    func testWhenWebKitAnswersNoTab_ThenGetCurrentPassesItOn() throws {
+        try installFakeGetCurrent(answer: "undefined", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    /// WebKit hides the URL of a page the extension has no access to, like the new tab page or
+    /// `duck://release-notes`. An extension can always see its own page's URL, so such a tab shows
+    /// some other page, and the popup is outside it.
+    func testWhenAnActionPopupIsOpenOverATabWithAHiddenURL_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 3 }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    func testWhenAnActionPopupIsOpenOverAnotherPageOfItsExtension_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 5, url: 'webkit-extension://abc/settings.html#/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    func testWhenAFrameInsideATabAsksForItsTab_ThenItGetsThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 4, url: 'https://example.com/' }", isTopFrame: false)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 4")
     }
 
     // MARK: - Offscreen Documents
@@ -1515,7 +1915,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1535,7 +1935,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['nativeMessaging', 'downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['nativeMessaging', 'management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1556,7 +1956,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         context.evaluateScript("""
         var unknownCallbackResult = 'pending';
         var grantedCallbackResult = 'pending';
-        chrome.permissions.contains({ permissions: ['downloads'] }, function(result) { unknownCallbackResult = result; });
+        chrome.permissions.contains({ permissions: ['management'] }, function(result) { unknownCallbackResult = result; });
         chrome.permissions.contains({ permissions: ['nativeMessaging'] }, function(result) { grantedCallbackResult = result; });
         """)
         try assertNoExceptions()
@@ -1569,7 +1969,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("(function() { var contains = chrome.permissions.contains; return contains({ permissions: ['downloads'] }); })()")
+        try evaluatePermissionsCall("(function() { var contains = chrome.permissions.contains; return contains({ permissions: ['management'] }); })()")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1578,7 +1978,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
         try assertTrue("permissionsResult === false")
 
         try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['nativeMessaging'] })")
@@ -1589,7 +1989,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.remove({ permissions: ['downloads', 'nativeMessaging'] })")
+        try evaluatePermissionsCall("chrome.permissions.remove({ permissions: ['management', 'nativeMessaging'] })")
 
         try assertTrue("permissionsResult === true")
         try assertTrue("permissionsLog.removed.length === 1 && permissionsLog.removed[0] === 'nativeMessaging'")
@@ -1605,7 +2005,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         context.evaluateScript("""
         var permissionsError = 'pending';
-        chrome.permissions.contains({ permissions: ['downloads'] }).then(function() {
+        chrome.permissions.contains({ permissions: ['management'] }).then(function() {
             permissionsError = 'unexpectedly resolved';
         }, function(error) {
             permissionsError = String(error && error.message);
@@ -1621,13 +2021,13 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         context.evaluateScript("""
         chrome.permissions.contains = function(descriptor) {
             permissionsLog.contains.push(descriptor);
-            throw invalidPermissionError('contains', 'downloads');
+            throw invalidPermissionError('contains', 'management');
         };
         """)
         try assertNoExceptions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
 
         try assertTrue("permissionsResult === false")
     }
@@ -1636,11 +2036,11 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakePermissions()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
 
-        try assertTrue("consoleMessages.filter(function(message) { return message.indexOf(\"'downloads' permission\") !== -1; }).length === 1")
+        try assertTrue("consoleMessages.filter(function(message) { return message.indexOf(\"'management' permission\") !== -1; }).length === 1")
     }
 
     func testWhenPermissionsIsWrapped_ThenTheNamespaceAndEventsAreUntouched() throws {
@@ -1768,10 +2168,10 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try installFakeReporting()
         try evaluateStubScript()
 
-        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['downloads'] })")
-        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['downloads'] })")
+        try evaluatePermissionsCall("chrome.permissions.contains({ permissions: ['management'] })")
+        try evaluatePermissionsCall("chrome.permissions.request({ permissions: ['management'] })")
 
-        try assertReports("[{\"kind\":\"missing\",\"api\":\"permission:downloads\"}]")
+        try assertReports("[{\"kind\":\"missing\",\"api\":\"permission:management\"}]")
     }
 
     func testWhenAStubIsSerializedOrConverted_ThenNothingIsReported() throws {
@@ -1789,14 +2189,14 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try evaluateStubScript()
 
         context.evaluateScript("""
-        chrome.downloads.download.call(null, {});
+        chrome.downloads.cancel.call(null, 1);
         chrome.downloads.pause.apply(null, [1]);
         chrome.downloads.resume.bind(null)(1);
         """)
         try assertNoExceptions()
 
         try assertReports("""
-        [{"kind":"stubbed","api":"downloads.download"},\
+        [{"kind":"stubbed","api":"downloads.cancel"},\
         {"kind":"stubbed","api":"downloads.pause"},\
         {"kind":"stubbed","api":"downloads.resume"}]
         """)
@@ -1822,7 +2222,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             warn: function(message) { consoleMessages.push(message); },
             error: function(message) { consoleMessages.push(message); }
         };
-        var chrome = {
+        // WebKit adds its namespace as an ordinary property of the global object, not a `var` binding.
+        globalThis.chrome = {
             runtime: {},
             webNavigation: { onCommitted: { addListener: function() {} } },
             tabs: {},
@@ -2002,10 +2403,10 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// Mirrors WebKit's `chrome.permissions`: it answers for the permissions it implements and
     /// rejects the whole call with its validation error as soon as one name is not among them.
     /// `nativeMessaging` is granted, `tabs` is implemented but not granted, `privacy`, `idle` and
-    /// `offscreen` are unknown but handled by the stub script, so `downloads` stands in for a truly unknown name.
+    /// `offscreen` are unknown but handled by the stub script, so `management` stands in for a truly unknown name.
     private func installFakePermissions() throws {
         context.evaluateScript("""
-        var unknownPermissions = ['privacy', 'idle', 'offscreen', 'downloads'];
+        var unknownPermissions = ['privacy', 'idle', 'offscreen', 'downloads', 'management'];
         var grantedPermissions = ['nativeMessaging'];
         var permissionsLog = { contains: [], request: [], remove: [], removed: [] };
 
@@ -2098,6 +2499,125 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
+    /// The identifier WebKit gives the extension context, which `runtime.id` reports.
+    private static let webKitIdentifier = "8F0C2C6E-1B7A-4E1D-9C2B-3A4F5D6E7F80"
+
+    private static let featureFlagsURL = "https://pass.proton.me/api/feature/v2/frontend"
+
+    /// The Chrome Web Store identifier of Proton Pass, derived from the key below.
+    private static let protonPassIdentifier = "ghmbeldphafepmbegfdlkpapadhbakde"
+
+    private static let protonPassPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiZt8pKnvrDkvOuKzjfj1TtrPc0lwlUc/pvAOAoLmtQ9i5IdVisA7m4zqLKFONapyI3\
+        FWPsThpGRteYpLSgIf0LY8E2TGCHRDobYMLagS7OAbVySapvYCqj4LBQ7EOSYNVOEOUgyTAWqDB4udB6vgQXkRV6f2n2hAsAvrkutW1U4Unov\
+        g1zksp24bOTwyOxM5rJ6vbqGVzuhiblqaOpinmN+TQ53+8xCmVduWrQCMO3I+/hOPmw6S9nPMFj1Wsc+qIsNMCLT8kEGRGa51gw7ZK7TaYQ1MG\
+        B/O+lbUjcL5bjYYvcYXA7bL3Ol8vhSLN5yhhxox9w19O/+bwoyib4OAHQIDAQAB
+        """
+
+    /// The Chrome Web Store identifier of Bitwarden, derived from the key below.
+    private static let bitwardenIdentifier = "nngceckbapebfimnlniiiahkandclblb"
+
+    private static let bitwardenPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmqKbvreshyXRuN2gikeR1idqR6KL0Di89JZcMyD4bjJRZVmQO7aznSGSALIHzS\
+        AUGYocUYBNDOP5QAhImxXyQ1qG8+goXs93v9GzrNJETdVuCEhqBggC4/DFabryJZDiKvZ2Jl0DM7MsWdoybZPwrj70V3aJ/nVNOMkf868sc\
+        NTMliwitCqqjT5baTANsG0DkZWQExD4lSXzSZHH9MEO8q0iZ7RRlNuGRBAkZgNV8FwZRsPKm/rwQ9dy3VpgLcmLp5GiMt+kAEncqKAkuRYn\
+        hVXXBsKqIyYTMjHSLkLnpfFySyOPLBdS617i/PGNiP/MT6Xy6z//v5NozUgaAZ4gJQIDAQAB
+        """
+
+    /// A manifest literal recognized as Proton Pass, with the given `key` field.
+    private static func protonPassManifest(key: String?) -> String {
+        let keyField = key.map { ", key: '\($0)'" } ?? ""
+        return "{ externally_connectable: { matches: ['https://account.proton.me/*', 'https://pass.proton.me/*'] }\(keyField) }"
+    }
+
+    /// What an extension page has for making requests and a bare `JSContext` lacks: `fetch`, which
+    /// records its calls in `fetchCalls` and returns `fakeFetchReturnValue`, a promise of `fakeResponse`;
+    /// `URL` with `searchParams` and `Request`, enough for the URLs the tests use; `atob`; and
+    /// `crypto.subtle.digest`, which computes a real SHA-256. `runtime.id` reports `webKitIdentifier`.
+    private func installFakeFeatureFlagsNetwork() throws {
+        let sha256: @convention(block) ([Int]) -> [Int] = { bytes in
+            SHA256.hash(data: Data(bytes.map { UInt8($0) })).map { Int($0) }
+        }
+        let decodeBase64: @convention(block) (String) -> JSValue = { string in
+            let context = JSContext.current()!
+            guard let data = Data(base64Encoded: string) else {
+                context.exception = JSValue(newErrorFromMessage: "The string is not correctly encoded.", in: context)
+                return JSValue(undefinedIn: context)
+            }
+            return JSValue(object: String(data.map { Character(UnicodeScalar($0)) }), in: context)
+        }
+        context.setObject(sha256, forKeyedSubscript: "__sha256" as NSString)
+        context.setObject(decodeBase64, forKeyedSubscript: "atob" as NSString)
+
+        context.evaluateScript("""
+        chrome.runtime.id = '\(Self.webKitIdentifier)';
+
+        globalThis.crypto = {
+            subtle: {
+                digest: function(algorithm, data) {
+                    if (algorithm !== 'SHA-256') {
+                        return Promise.reject(new Error('Unsupported algorithm ' + algorithm));
+                    }
+                    var bytes = Array.prototype.slice.call(new Uint8Array(data.buffer || data));
+                    return Promise.resolve(new Uint8Array(__sha256(bytes)).buffer);
+                }
+            }
+        };
+
+        globalThis.URL = function(input, base) {
+            var href = String(input instanceof URL ? input.href : input);
+            if (href.indexOf('://') === -1) {
+                throw new TypeError('Invalid URL: ' + href);
+            }
+            var queryStart = href.indexOf('?');
+            var withoutQuery = queryStart === -1 ? href : href.slice(0, queryStart);
+            var pairs = queryStart === -1 ? [] : href.slice(queryStart + 1).split('&').map(function(pair) {
+                var separator = pair.indexOf('=');
+                return [decodeURIComponent(pair.slice(0, separator)), decodeURIComponent(pair.slice(separator + 1))];
+            });
+            var pathStart = withoutQuery.indexOf('/', withoutQuery.indexOf('://') + 3);
+            this.pathname = pathStart === -1 ? '/' : withoutQuery.slice(pathStart);
+            this.searchParams = {
+                get: function(name) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    return pair ? pair[1] : null;
+                },
+                set: function(name, value) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    if (pair) { pair[1] = String(value); } else { pairs.push([name, String(value)]); }
+                }
+            };
+            Object.defineProperty(this, 'href', {
+                get: function() {
+                    var query = pairs.map(function(pair) {
+                        return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]);
+                    }).join('&');
+                    return withoutQuery + (query ? '?' + query : '');
+                }
+            });
+        };
+        URL.prototype.toString = function() { return this.href; };
+
+        globalThis.Request = function(input, init) {
+            var source = input instanceof Request ? input : {};
+            init = init || {};
+            this.url = input instanceof Request ? input.url : String(input);
+            this.method = init.method || source.method || 'GET';
+            this.headers = init.headers || source.headers || {};
+        };
+
+        var fetchCalls = [];
+        var fakeResponse = { ok: true };
+        var fakeFetchReturnValue = Promise.resolve(fakeResponse);
+        var fakeFetch = function(input, init) {
+            fetchCalls.push({ input: input, init: init });
+            return fakeFetchReturnValue;
+        };
+        globalThis.fetch = fakeFetch;
+        """)
+        try assertNoExceptions()
+    }
+
     /// Gives the page the manifest `literal`, a JavaScript object literal.
     private func declareManifest(_ literal: String) throws {
         context.evaluateScript("chrome.runtime.getManifest = function() { return \(literal); };")
@@ -2142,10 +2662,20 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         let grantedList = granted.map { "'\($0)'" }.joined(separator: ", ")
         context.evaluateScript("""
         var appRequests = [];
+        var appPreparations = [];
+        var appCancellations = [];
         var appGranted = [\(grantedList)];
         var webkit = { messageHandlers: {
             "\(WebExtensionAPIStubScript.permissionsMessageHandlerName)": {
                 postMessage: function(payload) {
+                    if (payload.action === 'prepareRequest') {
+                        appPreparations.push(payload);
+                        return Promise.resolve(\(fails) ? null : 'reservation');
+                    }
+                    if (payload.action === 'cancelRequest') {
+                        appCancellations.push(payload);
+                        return Promise.resolve(true);
+                    }
                     appRequests.push(payload);
                     if (\(fails)) {
                         return Promise.reject(new Error('nope'));
@@ -2173,6 +2703,27 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// A frame inside a website, whose `runtime.sendMessage` collects what it sent in `sentMessages`
     /// and answers `reply`, a JavaScript expression. `nativeOpenPopupCalls` counts calls that reach
     /// WebKit's own `openPopup`.
+    /// An extension page at `webkit-extension://abc/` whose WebKit `tabs.getCurrent` answers `nativeAnswer`
+    /// through a promise or a callback, an expression evaluated now that a test can replace later. `isTopFrame` decides whether the page is
+    /// a top-level frame or a frame inside another page.
+    private func installFakeGetCurrent(answer: String, isTopFrame: Bool) throws {
+        context.evaluateScript("""
+        var location = {
+            href: "webkit-extension://abc/popup.html", protocol: "webkit-extension:", host: "abc", pathname: "/popup.html"
+        };
+        var top = \(isTopFrame ? "globalThis" : "{}");
+        var nativeAnswer = \(answer);
+        chrome.tabs.getCurrent = function(callback) {
+            if (typeof callback === "function") {
+                Promise.resolve().then(function() { callback(nativeAnswer); });
+                return undefined;
+            }
+            return Promise.resolve(nativeAnswer);
+        };
+        """)
+        try assertNoExceptions()
+    }
+
     private func installFakeRelaySender(reply: String) throws {
         context.evaluateScript("""
         var sentMessages = [];

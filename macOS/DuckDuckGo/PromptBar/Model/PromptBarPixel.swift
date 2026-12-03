@@ -29,8 +29,8 @@ enum PromptBarPixel: PixelKit.Event {
 
     // MARK: - Mirrored from the address bar
 
-    /// Event Trigger: User submits a prompt from the Prompt Bar
-    case submitPrompt
+    /// Event Trigger: User submits a prompt from the Prompt Bar. `newChatModel` is set only while new chats start on the default.
+    case submitPrompt(newChatModel: DuckAINewChatModelPixelParameters?)
 
     /// Event Trigger: User submits a URL from the Prompt Bar
     case submitURL
@@ -55,6 +55,21 @@ enum PromptBarPixel: PixelKit.Event {
 
     /// Event Trigger: An Add Screenshot capture failed. Never on cancel or a missing Screen Recording permission
     case screenshotFailed(reason: AIChatScreenshotFailureReason)
+
+    /// Event Trigger: User submits a prompt that includes one or more pasted-text chips
+    case submitWithPastedText(pastedTextCount: Int)
+
+    /// Event Trigger: A long text paste is attached as a pasted-text chip
+    case pastedTextAttached
+
+    /// Event Trigger: User removes a pasted-text chip with its ×. Not fired when submitting clears it
+    case pastedTextRemoved
+
+    /// Event Trigger: User saves changed text in the Pasted Text dialog
+    case pastedTextEdited
+
+    /// Event Trigger: User opens the Pasted Text dialog from a chip
+    case pastedTextDialogOpened
 
     /// Event Trigger: User attaches a file (PDF etc.) via the file picker
     case fileAttached
@@ -172,6 +187,16 @@ enum PromptBarPixel: PixelKit.Event {
             return "aichat_promptbar_submit_with_image"
         case .submitWithFiles:
             return "aichat_promptbar_submit_with_files"
+        case .submitWithPastedText:
+            return "aichat_promptbar_submit_with_pasted_text"
+        case .pastedTextAttached:
+            return "aichat_promptbar_pasted_text_attached"
+        case .pastedTextRemoved:
+            return "aichat_promptbar_pasted_text_removed"
+        case .pastedTextEdited:
+            return "aichat_promptbar_pasted_text_edited"
+        case .pastedTextDialogOpened:
+            return "aichat_promptbar_pasted_text_dialog_opened"
         case .imageAttached:
             return "aichat_promptbar_image_attached"
         case .imageRemoved:
@@ -251,11 +276,14 @@ enum PromptBarPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .submitPrompt,
-                .submitURL,
+        case .submitURL,
                 .screenshotRemoved,
                 .fileAttached,
                 .fileRemoved,
+                .pastedTextAttached,
+                .pastedTextRemoved,
+                .pastedTextEdited,
+                .pastedTextDialogOpened,
                 .imageGenerationActivated,
                 .imageGenerationDeactivated,
                 .imageGenerationSubmitted,
@@ -276,6 +304,8 @@ enum PromptBarPixel: PixelKit.Event {
                 .settingsMenuBarIconTurnedOff,
                 .settingsShortcutChanged:
             return nil
+        case .submitPrompt(let newChatModel):
+            return newChatModel?.parameters
         case .imageAttached(let source), .imageRemoved(let source):
             return ["source": source.rawValue]
         case .screenshotTaken(let kind):
@@ -286,6 +316,8 @@ enum PromptBarPixel: PixelKit.Event {
             return ["imageCount": String(imageCount)]
         case .submitWithFiles(let fileCount):
             return ["fileCount": String(fileCount)]
+        case .submitWithPastedText(let pastedTextCount):
+            return ["pasted_text_count": AIChatPastedTextCountBucket(count: pastedTextCount).rawValue]
         case .fileValidationFailed(let reason):
             return ["reason": reason]
         case .createImageModelSwitched(let fromModelId, let toModelId, let fromModelPrivacyPreserving):

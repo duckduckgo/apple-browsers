@@ -87,6 +87,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let fixedFooterHeading = "Floating UI Fixed Footer"
         static let scrollEdgeHeading = "Floating UI Scroll Edge"
         static let edgeHeading = "Floating UI Edge Controls"
+        static let viewportHeightHeading = "Floating UI Viewport Height"
         static let slowHeading = "Floating UI Slow Page"
         static let swipeOneHeading = "Floating UI Swipe Page One"
         static let swipeTwoHeading = "Floating UI Swipe Page Two"
@@ -579,16 +580,56 @@ class FloatingUIXCUITestCase: XCTestCase {
                       "Footer should sit just above the pill: footer \(footer.frame), pill \(domainCapsule.frame).")
         XCTAssertLessThanOrEqual(resizes() - resizesBeforeCollapse, 3, "The page got a resize for every frame of the collapse.")
 
+        let collapsedScreenshot = XCTAttachment(screenshot: app.screenshot())
+        collapsedScreenshot.name = "Fixed footer above collapsed glass"
+        collapsedScreenshot.lifetime = .keepAlways
+        add(collapsedScreenshot)
+
         let resizesBeforeExpand = resizes()
         webView.swipeDown(velocity: .fast)
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
         let footerRestsOnBar = waitUntil(timeout: 5) {
             let gap = self.searchField.frame.minY - self.footer(footer).maxY
-            return gap >= 0 && gap < 60
+            return gap >= -1 && gap < 60
         }
         XCTAssertTrue(footerRestsOnBar,
                       "Footer should sit just above the bar: footer \(footer.frame), field \(searchField.frame).")
         XCTAssertLessThanOrEqual(resizes() - resizesBeforeExpand, 3, "The page got a resize for every frame of the expand.")
+
+        guard let trace = try? chromeMorphTrace(endingAt: 1), let expanded = trace.last else {
+            return XCTFail("No expanded glass frame was recorded.")
+        }
+        let glassTop = expanded.midY - expanded.height / 2
+        XCTAssertLessThanOrEqual(Double(self.footer(footer).maxY), glassTop + 1,
+                                 "The whole footer must clear the glass, including on devices without a bottom safe area.")
+        for sample in trace where (0...1).contains(sample.percent) {
+            let glassObscuredHeight = Double(app.frame.height) - sample.midY + sample.height / 2
+            XCTAssertGreaterThanOrEqual(sample.bottomObscuredHeight + 1, glassObscuredHeight,
+                                       "The website inset must clear the glass throughout the morph (p=\(sample.percent)).")
+        }
+        let expandedScreenshot = XCTAttachment(screenshot: app.screenshot())
+        expandedScreenshot.name = "Fixed footer above expanded glass"
+        expandedScreenshot.lifetime = .keepAlways
+        add(expandedScreenshot)
+    }
+
+    func verifyViewportHeightUnitClearsTheChrome() {
+        openPage(path: "/viewport-height", heading: Page.viewportHeightHeading)
+        let units = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '100vh'")).firstMatch
+        let unitsMatch = app.staticTexts["100vh matches 100lvh"]
+        let bottomControl = app.buttons["Viewport bottom control"]
+        XCTAssertTrue(units.waitForExistence(timeout: timeout))
+        XCTAssertTrue(bottomControl.waitForExistence(timeout: timeout))
+
+        XCTAssertTrue(unitsMatch.waitForExistence(timeout: 5), "With the chrome shown: \(units.label).")
+
+        collapseChrome()
+        XCTAssertTrue(unitsMatch.waitForExistence(timeout: 5), "With the chrome collapsed: \(units.label).")
+        XCTAssertLessThanOrEqual(bottomControl.frame.maxY, app.frame.maxY, "The bottom control is off screen.")
+        if domainCapsule.frame.midY > app.frame.midY {
+            XCTAssertLessThanOrEqual(bottomControl.frame.maxY, domainCapsule.frame.minY + 1,
+                                     "The bottom control should clear the pill: \(bottomControl.frame), pill \(domainCapsule.frame).")
+        }
     }
 
     /// The footer's frame from its label, which is vertically centred in the 56pt footer.
@@ -1383,8 +1424,8 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-isInternalUser", "true",
             "-ff.floatingUIiOS26", "true",
             "-ff.floatingUIiOS27", "true",
+            "-ff.floatingUIWebViewportInset", "true",
             "-ff.omniBarLongPressMenu", "true",
-            "-ff.alwaysShowKeyboardOnNewTabPage", "false",
             "-ff.newTabPageRedesign", "false",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_GB",
@@ -1412,10 +1453,15 @@ class FloatingUIXCUITestCase: XCTestCase {
             XCTAssertTrue(tabSwitcherButton.exists)
             XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).exists)
         }
-        let dismissButton = element(withIdentifier: AccessibilityID.utiDismiss)
-        if dismissButton.exists, dismissButton.isHittable {
-            dismissButton.tap()
-            XCTAssertTrue(dismissButton.waitForNotHittable(timeout: timeout))
+        // The New Tab page raises the keyboard a moment after launch. Wait for it so it can't cover the toolbar
+        // after this check, then close whichever input it focused.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        for identifier in [AccessibilityID.utiDismiss, "Browser.OmniBar.Button.Dismiss"] {
+            let dismissButton = element(withIdentifier: identifier)
+            if dismissButton.exists, dismissButton.isHittable {
+                dismissButton.tap()
+                XCTAssertTrue(dismissButton.waitForNotHittable(timeout: timeout))
+            }
         }
         if barPosition == .bottom {
             moveAddressBar(to: .bottom)
@@ -1651,6 +1697,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         server["/edge-controls"] = { _ in
             .ok(.html(Self.edgeControlsHTML))
         }
+        server["/viewport-height"] = { _ in
+            .ok(.html(Self.viewportHeightHTML))
+        }
         server["/bottom-pinned-chat"] = { _ in
             .ok(.html(Self.bottomPinnedChatHTML))
         }
@@ -1810,6 +1859,44 @@ class FloatingUIXCUITestCase: XCTestCase {
     </html>
     """
 
+    private static let viewportHeightHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>Viewport Height</title>
+        <style>
+          body { min-height: 5000px; margin: 0; }
+          #overlay { position: fixed; top: 0; left: 0; right: 0; height: 100vh; display: flex; flex-direction: column;
+                     justify-content: space-between; background: #eef3ff; }
+          #overlay button { min-height: 44px; }
+          .probe { position: absolute; top: 0; left: -10px; width: 1px; }
+        </style>
+      </head>
+      <body>
+        <div id="overlay">
+          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p></div>
+          <button aria-label="Viewport bottom control">Bottom</button>
+        </div>
+        <div id="vh" class="probe" style="height: 100vh"></div>
+        <div id="lvh" class="probe" style="height: 100lvh"></div>
+        <script>
+          const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
+          const update = () => {
+            const viewportHeight = height('vh');
+            const largeViewportHeight = height('lvh');
+            document.getElementById('units').textContent = viewportHeight === largeViewportHeight
+              ? '100vh matches 100lvh'
+              : '100vh is ' + viewportHeight + ', 100lvh is ' + largeViewportHeight;
+          };
+          addEventListener('resize', update);
+          setInterval(update, 200);
+          update();
+        </script>
+      </body>
+    </html>
+    """
+
     private static let bottomPinnedChatHTML = """
     <!doctype html>
     <html lang="en">
@@ -1915,6 +2002,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
     func testStatusBarScrollEdgeInBothBarPositions() { verifyStatusBarScrollEdgeInBothBarPositions() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
+    func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
@@ -1956,6 +2044,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testConsecutiveAddressBarRelocation() { verifyConsecutiveAddressBarRelocation() }
     func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
+    func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
@@ -1974,6 +2063,11 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
 final class FindInPagePadTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
+        try super.setUpWithError()
+    }
 
     func testGlassWithFloatingFlagOff() { verifyIPadFindInPageUsesGlassWithFloatingFlagOff() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }

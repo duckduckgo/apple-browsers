@@ -73,10 +73,19 @@ final class MockConnected: ConnectedHandling {
 
     var actionToHandle: AppAction?
     var window: UIWindow
+    /// The launch actions passed to each `loadInitialViewIfPending(actionToHandle:)` call.
+    private(set) var foregroundLaunchActions: [AppAction?] = []
+    /// Returned by `loadInitialViewIfPending(actionToHandle:)` in place of this instance when set.
+    var stateAfterForeground: MockConnected?
 
     init(actionToHandle: AppAction?, window: UIWindow) {
         self.actionToHandle = actionToHandle
         self.window = window
+    }
+
+    func loadInitialViewIfPending(actionToHandle: AppAction?) -> any ConnectedHandling {
+        foregroundLaunchActions.append(actionToHandle)
+        return stateAfterForeground ?? self
     }
 
     func makeBackgroundState() -> any BackgroundHandling {
@@ -127,9 +136,15 @@ final class MockBackground: BackgroundHandling {
     var onTransitionCalled: Bool { eventLog.contains("onTransition") }
     var willLeaveCalled: Bool { eventLog.contains("willLeave") }
     var didReturnCalled: Bool { eventLog.contains("didReturn") }
+    private(set) var willLeaveAction: AppAction?
+    var stateAfterWillLeave: (any BackgroundHandling)?
 
     func onTransition() { eventLog.append("onTransition") }
-    func willLeave() { eventLog.append("willLeave") }
+    func willLeave(actionToHandle: AppAction?) -> any BackgroundHandling {
+        eventLog.append("willLeave")
+        willLeaveAction = actionToHandle
+        return stateAfterWillLeave ?? self
+    }
     func didReturn() { eventLog.append("didReturn") }
 
     func makeForegroundState(actionToHandle: AppAction?) -> any ForegroundHandling {
@@ -276,6 +291,66 @@ final class LaunchingTests {
 final class ConnectedTests {
 
     let stateMachine = AppStateMachine(initialState: .connected(MockConnected(actionToHandle: nil, window: UIWindow())), launchBreadcrumb: .testing)
+
+    @available(iOS 16, macOS 13, *)
+    @Test("willEnterForeground passes the buffered launch action to Connected and keeps the state it returns", .timeLimit(.minutes(1)))
+    func willEnterForegroundKeepsReturnedConnectedState() throws {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let connectedAfterForeground = MockConnected(actionToHandle: nil, window: UIWindow())
+        connected.stateAfterForeground = connectedAfterForeground
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+        let url = try #require(URL(string: "https://duckduckgo.com"))
+        machine.handle(.openURL(url))
+
+        machine.handle(.willEnterForeground)
+
+        #expect(machine.currentState.name == "connected")
+        let launchAction = try #require(connected.foregroundLaunchActions.first.flatMap { $0 })
+        guard case .openURL(let foregroundURL) = launchAction else {
+            Issue.record("Expected the buffered URL")
+            return
+        }
+        #expect(foregroundURL == url)
+
+        machine.handle(.didBecomeActive)
+
+        #expect(connected.foregroundLaunchActions.count == 1)
+        #expect(connectedAfterForeground.foregroundLaunchActions.count == 1)
+        guard case .foreground(let state) = machine.currentState else {
+            Issue.record("Missing foreground state")
+            return
+        }
+        let foreground = try #require(state as? MockForeground)
+        guard case .openURL(let handledURL) = foreground.actionToHandle else {
+            Issue.record("Missing launch URL")
+            return
+        }
+        #expect(handledURL == url)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("didBecomeActive without willEnterForeground still gives Connected the chance to draw the first screen", .timeLimit(.minutes(1)))
+    func didBecomeActiveAloneCallsWillEnterForeground() {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+
+        machine.handle(.didBecomeActive)
+
+        #expect(connected.foregroundLaunchActions.count == 1)
+        #expect(machine.currentState.name == "foreground")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A scene that goes to the background from Connected doesn't draw the first screen", .timeLimit(.minutes(1)))
+    func backgroundFromConnectedDoesNotDrawFirstScreen() {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+
+        machine.handle(.didEnterBackground)
+
+        #expect(connected.foregroundLaunchActions.isEmpty)
+        #expect(machine.currentState.name == "background")
+    }
 
     @Test("didBecomeActive should transition from Connected to Foreground and call onTransition and didReturn")
     func transitionFromConnectedToForeground() {
@@ -462,6 +537,37 @@ final class BackgroundTests {
 
         stateMachine.handle(.willResignActive)
         #expect(stateMachine.currentState.name == "background")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("willEnterForeground keeps the Background that willLeave returns", .timeLimit(.minutes(1)))
+    func willLeaveReturnedStateIsKept() {
+        let returned = MockBackground()
+        let background = MockBackground()
+        background.stateAfterWillLeave = returned
+        let stateMachine = AppStateMachine(initialState: .background(background), launchBreadcrumb: .testing)
+
+        stateMachine.handle(.willEnterForeground)
+
+        guard case .background(let stored) = stateMachine.currentState else {
+            Issue.record("Incorrect state")
+            return
+        }
+        #expect(stored as? MockBackground === returned)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("willLeave receives an action buffered while in Background", .timeLimit(.minutes(1)))
+    func willLeaveReceivesBufferedAction() {
+        stateMachine.handle(.openURL(URL(string: "https://duckduckgo.com")!))
+        stateMachine.handle(.willEnterForeground)
+
+        guard case .background(let background) = stateMachine.currentState,
+              let mockBackground = background as? MockBackground else {
+            Issue.record("Incorrect state")
+            return
+        }
+        #expect(mockBackground.willLeaveAction != nil)
     }
 
 }

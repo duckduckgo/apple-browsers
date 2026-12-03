@@ -127,6 +127,25 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
         try assertTrue("pushedEntries[0] === capturedChunk")
     }
 
+    // A preloaded page chunk that starts an entry point carries a third, runtime element; replaying it
+    // would run that page's code in the background.
+    func testWhenACapturedChunkCarriesAnEntryRuntime_ThenItIsNotReplayed() throws {
+        context.evaluateScript("""
+        var entryStarted = false;
+        var entryChunk = [["popup"], {}, function() { entryStarted = true; }];
+        globalThis.webpackChunk_test.push(entryChunk);
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('719.background.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+        try assertTrue("entryStarted === false")
+    }
+
     // MARK: - Missing Preload
 
     func testWhenTheRequestedScriptWasNotPreloaded_ThenImportScriptsThrows() throws {
@@ -146,6 +165,21 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
         try assertTrue("thrownError instanceof Error")
         try assertTrue("thrownError.message.indexOf('404.background.js') !== -1")
         try assertTrue("pushedEntries.length === 0")
+    }
+
+    // The bundle's chunk loader can swallow the error, so it is also logged where Web Inspector shows it.
+    func testWhenTheRequestedScriptWasNotPreloaded_ThenTheFailureIsLoggedAsAnError() throws {
+        try evaluateShim()
+        try installRuntimePush()
+        context.evaluateScript("""
+        var errors = [];
+        console.error = function(message) { errors.push(String(message)); };
+        try { importScripts('/chunk.pass-core.main.js'); } catch (error) {}
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("errors.length === 1")
+        try assertTrue("errors[0].indexOf('/chunk.pass-core.main.js was not preloaded') !== -1")
     }
 
     // MARK: - Helpers

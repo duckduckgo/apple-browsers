@@ -60,12 +60,37 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
     var imageGenerationModelId: String?
 
     var activateImageGenerationResult: NewTabPageDataModel.OmnibarCreateImageModelSwitch?
-    private(set) var activateImageGenerationCallCount = 0
+    private(set) var activateImageGenerationFromModelIds: [String?] = []
 
     @MainActor
-    func activateImageGeneration() -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? {
-        activateImageGenerationCallCount += 1
+    func activateImageGeneration(fromModelId: String?) -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? {
+        activateImageGenerationFromModelIds.append(fromModelId)
         return activateImageGenerationResult
+    }
+
+    var isModelPickPerTab: Bool = false
+    let userDefaultModelChangesSubject = PassthroughSubject<Void, Never>()
+    var userDefaultModelChangesPublisher: AnyPublisher<Void, Never> {
+        userDefaultModelChangesSubject.eraseToAnyPublisher()
+    }
+
+    @MainActor
+    var preferredImageGenerationModelId: String?
+
+    struct ModelPick: Equatable {
+        let modelId: String
+        let previousModelId: String?
+    }
+    private(set) var pickedModels: [ModelPick] = []
+
+    func modelPicked(modelId: String, previousModelId: String?) {
+        pickedModels.append(ModelPick(modelId: modelId, previousModelId: previousModelId))
+    }
+
+    private(set) var pickedReasoningEfforts: [String] = []
+
+    func reasoningEffortPicked(_ reasoningEffort: String) {
+        pickedReasoningEfforts.append(reasoningEffort)
     }
 
     var isWebSearchEnabled: Bool = false
@@ -224,5 +249,14 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
     let suggestedPromptsSubject = PassthroughSubject<Void, Never>()
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {
         suggestedPromptsSubject.eraseToAnyPublisher()
+    }
+
+    @Published var isPastedTextEnabled: Bool = false
+    @Published var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
+
+    var pastedTextConfigPublisher: AnyPublisher<Void, Never> {
+        $isPastedTextEnabled.dropFirst().map { _ in () }
+            .merge(with: $pastedTextLimits.dropFirst().map { _ in () })
+            .eraseToAnyPublisher()
     }
 }

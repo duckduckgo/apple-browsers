@@ -20,8 +20,7 @@ import XCTest
 @testable import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
 import BrowserServicesKit
-import SecureStorage
-import SecureStorageTestsUtils
+@_spi(Testing) import SecureStorage
 
 final class DataBrokerProtectionProfileTests: XCTestCase {
     func testProfileQueriesWithSingleAddressMultipleNames() {

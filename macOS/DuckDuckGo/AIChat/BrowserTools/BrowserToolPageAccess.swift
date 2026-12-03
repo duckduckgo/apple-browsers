@@ -57,10 +57,41 @@ enum BrowserToolTargetTab {
                                                                            in: windowControllersManager) else {
             return .failure(.unavailable)
         }
-        guard collection.indexInAllTabs(where: { $0.uuid == tabID }) != nil else {
+        guard let tab = tab(withID: tabID, in: collection) else {
             return .failure(.notFound)
         }
+        // The chat's own tab too: the sidebar can sit beside Settings or another browser page.
+        guard isListed(tab) else {
+            return .failure(.unavailable)
+        }
         return .resolved(tabID: tabID, collection: collection)
+    }
+
+    /// The tabs every tool may act on: web pages other than Duck.ai. Browser pages such as
+    /// Settings are not the tools' to touch, and a file URL names a local path that can include
+    /// the user's name.
+    static func isListed(_ tab: AnyTab) -> Bool {
+        guard case .url(let url, _, _) = tab.content, url.isHttpOrHttps else { return false }
+        return !url.isDuckAIURL
+    }
+
+    static func actionableTab(withID tabID: TabIdentifier, in collection: TabCollectionViewModel) -> AnyTab? {
+        guard let tab = tab(withID: tabID, in: collection), isListed(tab) else { return nil }
+        return tab
+    }
+
+    private static func tab(withID tabID: TabIdentifier, in collection: TabCollectionViewModel) -> AnyTab? {
+        switch collection.indexInAllTabs(where: { $0.uuid == tabID }) {
+        case .pinned(let index): collection.pinnedTabsCollection?.tabs[safe: index]
+        case .unpinned(let index): collection.tabCollection.tabs[safe: index]
+        case .none: nil
+        }
+    }
+
+    static func actionableTabs(withIDs tabIDs: [TabIdentifier]?, ownerTabID: TabIdentifier, in collection: TabCollectionViewModel) -> [AnyTab]? {
+        let ids = tabIDs ?? [ownerTabID]
+        let tabs = ids.compactMap { actionableTab(withID: $0, in: collection) }
+        return tabs.count == ids.count ? tabs : nil
     }
 
     /// The loaded tab, or nil when it is not a page the tab picker would offer.
@@ -72,31 +103,6 @@ enum BrowserToolTargetTab {
             return nil
         }
         return tab
-    }
-}
-
-/// Field limits from the client-tools contract, applied at the browser-tools boundary only.
-enum BrowserToolOutputLimits {
-    static let title = 256
-    static let url = 1280
-    static let content = 3000
-    static let snippet = 100
-    static let query = 1000
-
-    /// JSON Schema `maxLength` counts code points, so this cuts by Unicode scalar.
-    static func clip(_ value: String, to limit: Int) -> String {
-        guard value.unicodeScalars.count > limit else { return value }
-        return String(String.UnicodeScalarView(value.unicodeScalars.prefix(limit)))
-    }
-
-    /// Clips a string value and leaves anything else untouched.
-    static func clip(_ value: JSONValue?, to limit: Int) -> JSONValue? {
-        guard case .string(let text)? = value else { return value }
-        return .string(clip(text, to: limit))
-    }
-
-    static func fits(_ value: String, within limit: Int) -> Bool {
-        value.unicodeScalars.count <= limit
     }
 }
 

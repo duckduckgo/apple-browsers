@@ -28,8 +28,7 @@ import FoundationExtensions
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 @_spi(Testing) import SharedTestUtilities
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Testing
 import UserScript
 import WebKit
@@ -140,6 +139,69 @@ struct AIChatUserScriptHandlerTests {
         #expect(windowControllersManager.showTabCalls == [.settings(pane: .aiChat)])
     }
 
+    // MARK: - Browser tools answer metrics
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A finished answer that used tools fires one pixel per known tool plus any", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatAFinishedToolAnswerFiresToolRowsAndAny() async {
+        let params: [String: Any] = [
+            "metricName": "browserToolsAnswerCompleted",
+            "modelTier": "plus",
+            "browserTools": [
+                ["name": "listOpenTabs", "result": "success"],
+                ["name": "searchHistory", "result": "not_allowed"],
+                ["name": "https://example.com", "result": "success"],
+                ["name": "pinTab", "result": "maybe"]
+            ]
+        ]
+
+        _ = await handler.reportMetric(params: params, message: WKScriptMessage.mock())
+
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == Array(repeating: "aichat_tools_answer_completed_macos", count: 3))
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.parameters) == [
+            ["tool": "list_open_tabs", "tool_result": "success", "tools_in_answer": "2", "model_tier": "plus"],
+            ["tool": "search_history", "tool_result": "not_allowed", "tools_in_answer": "2", "model_tier": "plus"],
+            ["tool": "any", "tool_result": "success", "tools_in_answer": "2", "model_tier": "plus"]
+        ])
+        #expect(userScriptErrorEventMapper.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A rated answer without tools fires one none pixel with the rating", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatARatedAnswerWithoutToolsFiresNone() async {
+        let params: [String: Any] = ["metricName": "browserToolsAnswerRated", "modelTier": "free", "browserTools": [], "rating": "down"]
+
+        _ = await handler.reportMetric(params: params, message: WKScriptMessage.mock())
+
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == ["aichat_tools_answer_rated_macos"])
+        #expect(pixelFiring.actualFireCalls.first?.pixel.parameters == ["tool": "none", "tools_in_answer": "0", "model_tier": "free", "rating": "down"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A rating other than up or down fires nothing", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatAnUnknownRatingFiresNothing() async {
+        let params: [String: Any] = ["metricName": "browserToolsAnswerRated", "modelTier": "free", "browserTools": [], "rating": "sideways"]
+
+        _ = await handler.reportMetric(params: params, message: WKScriptMessage.mock())
+
+        #expect(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Fire window fires no answer pixel", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatAFireWindowFiresNoAnswerPixel() async {
+        handler.isFireWindowProvider = { true }
+        let params: [String: Any] = ["metricName": "browserToolsAnswerCompleted", "modelTier": "free", "browserTools": []]
+
+        _ = await handler.reportMetric(params: params, message: WKScriptMessage.mock())
+
+        #expect(pixelFiring.actualFireCalls.isEmpty)
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("A Duck.ai link opens with the link as its source", .timeLimit(.minutes(1)))
     @MainActor
@@ -166,6 +228,18 @@ struct AIChatUserScriptHandlerTests {
         #expect(windowControllersManager.openCalls.map(\.source) == [.link])
     }
 
+    static let nonWebURLs = ["file:///etc/passwd", "duck://settings", "javascript:alert(1)"]
+    @available(iOS 16, macOS 13, *)
+    @Test("openAIChatLink ignores links that aren't http(s) with a host", .timeLimit(.minutes(1)), arguments: nonWebURLs)
+    @MainActor
+    func testThatOpenAIChatLinkIgnoresNonWebLinks(_ url: String) async {
+        _ = await handler.openAIChatLink(params: ["url": url, "target": "same-tab"], message: WKScriptMessage.mock())
+        _ = await handler.openAIChatLink(params: ["url": url, "target": "new-tab"], message: WKScriptMessage.mock())
+
+        #expect(windowControllersManager.showCalled == nil)
+        #expect(windowControllersManager.openCalls.isEmpty)
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("An invalid executeClientTool is invalid_arguments and echoes the readable callId", .timeLimit(.minutes(1)))
     @MainActor
@@ -175,6 +249,48 @@ struct AIChatUserScriptHandlerTests {
         let response = await handler.executeClientTool(params: params, message: WKScriptMessage.mock(), permissionPrompter: nil)
 
         #expect(response as? ExecuteClientToolResponse == .failure(callId: "call-1", error: .invalidArguments))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A call native can't read or for a capability it never shipped fires a protocol error without the raw name",
+          .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatProtocolErrorsFireWithASlugOrUnknown() async {
+        let unreadable: [String: Any] = ["callId": "call-1", "capability": ["name": "searchHistory", "version": 1], "input": [:], "extra": true]
+        let unknownName: [String: Any] = ["callId": "call-2", "capability": ["name": "madeUpTool", "version": 1], "input": [:]]
+        let unknownVersion: [String: Any] = ["callId": "call-3", "capability": ["name": "listOpenTabs", "version": 9], "input": [:]]
+
+        _ = await handler.executeClientTool(params: unreadable, message: WKScriptMessage.mock(), permissionPrompter: nil)
+        let unknownNameResponse = await handler.executeClientTool(params: unknownName, message: WKScriptMessage.mock(), permissionPrompter: nil)
+        _ = await handler.executeClientTool(params: unknownVersion, message: WKScriptMessage.mock(), permissionPrompter: nil)
+        _ = await handler.executeClientTool(params: "not an object", message: WKScriptMessage.mock(), permissionPrompter: nil)
+        let rawName: [String: Any] = ["callId": "call-4", "capability": ["name": "https://example.com", "version": 1], "input": [:]]
+        _ = await handler.executeClientTool(params: rawName, message: WKScriptMessage.mock(), permissionPrompter: nil)
+
+        #expect(unknownNameResponse as? ExecuteClientToolResponse == .failure(callId: "call-2", error: .unavailable))
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == Array(repeating: "aichat_tools_protocol_error_macos", count: 5))
+        #expect(pixelFiring.actualFireCalls.map(\.pixel.parameters) == [
+            ["reason": "invalid_request", "tool": "search_history"],
+            ["reason": "unknown_capability", "tool": "unknown"],
+            ["reason": "unknown_capability", "tool": "list_open_tabs"],
+            ["reason": "invalid_request", "tool": "unknown"],
+            ["reason": "invalid_request", "tool": "unknown"]
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A known tool and Fire windows fire no protocol error", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatKnownToolsAndFireWindowsFireNoProtocolError() async {
+        let known: [String: Any] = ["callId": "call-1", "capability": ["name": "searchBookmarks", "version": 1], "input": [:]]
+        let unknown: [String: Any] = ["callId": "call-2", "capability": ["name": "madeUp", "version": 1], "input": [:]]
+
+        _ = await handler.executeClientTool(params: known, message: WKScriptMessage.mock(), permissionPrompter: nil)
+        handler.isFireWindowProvider = { true }
+        _ = await handler.executeClientTool(params: unknown, message: WKScriptMessage.mock(), permissionPrompter: nil)
+        _ = await handler.executeClientTool(params: ["extra": true], message: WKScriptMessage.mock(), permissionPrompter: nil)
+
+        #expect(pixelFiring.actualFireCalls.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -209,6 +325,85 @@ struct AIChatUserScriptHandlerTests {
         handler.isFireWindowProvider = nil
         _ = await handler.getAIChatNativeConfigValues(params: [], message: WKScriptMessage.mock())
         #expect(messageHandler.getNativeConfigValuesCalls == [false])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("getAIChatNativeConfigValues carries the screenshot provider's modes", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatConfigValuesCarryScreenshotModes() async throws {
+        let provider = MockAIChatScreenshotProvider()
+        provider.screenshotModes = ["dragToSelect", "selectWindowOrDisplay"]
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let config = try #require(await handler.getAIChatNativeConfigValues(params: [], message: WKScriptMessage.mock()) as? AIChatNativeConfigValues)
+        #expect(config.screenshotModes == ["dragToSelect", "selectWindowOrDisplay"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("getAIChatNativeConfigValues omits screenshot modes when the provider has none", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatConfigValuesOmitScreenshotModesWhenUnavailable() async throws {
+        let handler = makeHandler(screenshotProvider: MockAIChatScreenshotProvider())
+
+        let config = try #require(await handler.getAIChatNativeConfigValues(params: [], message: WKScriptMessage.mock()) as? AIChatNativeConfigValues)
+        #expect(config.screenshotModes == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot passes the mode to the provider and returns its reply", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotUsesProvider() async {
+        let provider = MockAIChatScreenshotProvider()
+        provider.response = .failed
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let response = await handler.captureScreenshot(params: ["mode": "dragToSelect"], message: WKScriptMessage.mock())
+        #expect(provider.capturedModes == ["dragToSelect"])
+        #expect(provider.capturedSources == [.duckai])
+        #expect(response as? AIChatCaptureScreenshotResponse == AIChatCaptureScreenshotResponse.failed)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot without a mode is a cancel and never captures", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotWithoutModeCancels() async {
+        let provider = MockAIChatScreenshotProvider()
+        let handler = makeHandler(screenshotProvider: provider)
+
+        let response = await handler.captureScreenshot(params: [:], message: WKScriptMessage.mock())
+        #expect(provider.capturedModes.isEmpty)
+        #expect(response as? AIChatCaptureScreenshotResponse == AIChatCaptureScreenshotResponse.cancelled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("captureScreenshot reports the sidebar as its source", .timeLimit(.minutes(1)))
+    @MainActor
+    func testThatCaptureScreenshotFromTheSidebarPassesSidebarSource() async {
+        let provider = MockAIChatScreenshotProvider()
+        let handler = makeHandler(screenshotProvider: provider)
+        handler.isSidebarProvider = { true }
+
+        _ = await handler.captureScreenshot(params: ["mode": "selectWindowOrDisplay"], message: WKScriptMessage.mock())
+        #expect(provider.capturedSources == [.sidebar])
+    }
+
+    @MainActor
+    private func makeHandler(screenshotProvider: AIChatScreenshotProviding) -> AIChatUserScriptHandler {
+        AIChatUserScriptHandler(
+            storage: storage,
+            messageHandling: messageHandler,
+            windowControllersManager: windowControllersManager,
+            pixelFiring: pixelFiring,
+            statisticsLoader: statisticsLoader,
+            syncServiceProvider: { nil },
+            syncErrorHandler: syncErrorHandler,
+            featureFlagger: MockFeatureFlagger(),
+            aiChatUserScriptErrorEventMapper: userScriptErrorEventMapper,
+            freeTrialConversionService: mockFreeTrialConversionService,
+            notificationCenter: notificationCenter,
+            featureDiscovery: featureDiscovery,
+            screenshotProvider: screenshotProvider
+        )
     }
 
     @available(iOS 16, macOS 13, *)
@@ -1922,10 +2117,55 @@ struct AIChatUserScriptHandlerTests {
         )
     }
 
-    /// Module-qualified because this test target has its own unrelated `MockWKWebView`. Bind the
-    /// result to a local — `WKScriptMessage.mock` holds the web view weakly.
+    /// Bind the result to a local — `WKScriptMessage.mock` holds the web view weakly.
     private func mockWebView(url: String) -> WKWebView {
-        SubscriptionTestingUtilities.MockWKWebView(url: URL(string: url)!)
+        MockWKWebView(url: URL(string: url)!)
+    }
+
+    // MARK: - First answer
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The first answer from Duck.ai is published", .timeLimit(.minutes(1)))
+    @MainActor
+    func testResponseReceivedPublishes() {
+        var received = 0
+        let cancellable = handler.responseReceivedPublisher.sink { received += 1 }
+
+        _ = handler.responseReceived(params: [:], message: WKScriptMessage.mock())
+
+        withExtendedLifetime(cancellable) {
+            #expect(received == 1)
+        }
+    }
+
+    // MARK: - Page context unavailable
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An unavailable page context encodes Duck.ai's error and a normal one doesn't", .timeLimit(.minutes(1)))
+    func testPageContextResponseJSON() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContextError":"unavailable"}"#)
+        let normal = PageContextResponse(pageContext: AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c",
+                                                                            truncated: false, fullContentLength: 1))
+        let json = try #require(try JSONSerialization.jsonObject(with: encoder.encode(normal)) as? [String: Any])
+        #expect(json["pageContextError"] == nil)
+        #expect(json["pageContext"] != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Duck.ai reads the unavailable state until a page context replaces it", .timeLimit(.minutes(1)))
+    @MainActor
+    func testGetPageContextReturnsUnavailableUntilReplaced() async {
+        let initParams = ["reason": "init"]
+        handler.submitAIChatPageContext(.unavailable)
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse == .unavailable)
+
+        handler.submitAIChatPageContext(.unavailable)
+        handler.submitAIChatPageContext(PageContextResponse(pageContext: nil))
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
     }
 
     // MARK: - Page context added / removed
@@ -2532,5 +2772,403 @@ struct DuckAIFirstPromptNewInstallCohortTests {
         assignCohort()
 
         #expect(featureDiscovery.setWasUsedBeforeCallCount == 0)
+    }
+}
+
+@Suite("AIChatUserScriptHandler - Bonus Offer Tests")
+struct AIChatUserScriptHandlerBonusOfferTests {
+    private let storage = MockAIChatPreferencesStorage()
+    private let messageHandler = MockAIChatMessageHandler()
+    private let windowControllersManager: WindowControllersManagerMock
+    private let notificationCenter = NotificationCenter()
+    private let pixelFiring = PixelKitMock()
+    private let syncErrorHandler = SyncErrorHandler(alertPresenter: CapturingAlertPresenter())
+    private let statisticsLoader = MockDuckAIPromptAtbRefresher()
+    private let mockFreeTrialConversionService = MockFreeTrialConversionInstrumentationService()
+    private let featureDiscovery = MockFeatureDiscovery()
+
+    @MainActor
+    init() {
+        windowControllersManager = WindowControllersManagerMock()
+    }
+
+    @MainActor
+    private func makeBonusHandler(isBonusOfferEnabled: Bool, isSparkleBuild: Bool = true, bonusHandler: BonusHandlingSpy) -> AIChatUserScriptHandler {
+        AIChatUserScriptHandler(
+            storage: storage,
+            messageHandling: messageHandler,
+            windowControllersManager: windowControllersManager,
+            pixelFiring: pixelFiring,
+            statisticsLoader: statisticsLoader,
+            syncServiceProvider: { nil },
+            syncErrorHandler: syncErrorHandler,
+            featureFlagger: MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatLimitExtensionPromo.rawValue: isBonusOfferEnabled]),
+            freeTrialConversionService: mockFreeTrialConversionService,
+            notificationCenter: notificationCenter,
+            featureDiscovery: featureDiscovery,
+            bonusHandler: bonusHandler,
+            isSparkleBuild: isSparkleBuild
+        )
+    }
+
+    @Test("Check an App Store build drops the bonus requests and pushes even with the offer enabled")
+    @MainActor
+    func appStoreBuildDropsTheBonusRequestsAndPushes() {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: true, isSparkleBuild: false, bonusHandler: bonusHandler)
+        var received: [AIChatBonusRecordPayload] = []
+        let cancellable = sut.bonusRecordPayloadPublisher.sink { received.append($0) }
+
+        // WHEN
+        let record = sut.getAIChatBonusRecord(params: [], message: WKScriptMessage.mock())
+        bonusHandler.payloadSubject.send(BonusHandlingSpy.payload)
+
+        // THEN
+        #expect(record == nil)
+        #expect(bonusHandler.calls.isEmpty)
+        #expect(received.isEmpty)
+        cancellable.cancel()
+    }
+
+    @Test(
+        "Check supportsBonusOffer needs both a Sparkle build and the flag",
+        arguments: [(true, true, true), (true, false, false), (false, true, false), (false, false, false)]
+    )
+    func supportsBonusOfferNeedsSparkleAndTheFlag(isSparkleBuild: Bool, isFlagOn: Bool, expected: Bool) {
+        // GIVEN
+        let sut = AIChatMessageHandler(
+            featureFlagger: MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatLimitExtensionPromo.rawValue: isFlagOn]),
+            installDateProvider: { nil },
+            installTypeProvider: { .new },
+            isSparkleBuild: isSparkleBuild
+        )
+
+        // WHEN
+        let values = sut.getNativeConfigValues(isFireWindow: false)
+
+        // THEN
+        #expect(values.supportsBonusOffer == expected)
+    }
+
+    @Test("Check the bonus requests reply with the record when the offer is enabled")
+    @MainActor
+    func bonusRequestsReplyWhenEnabled() throws {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: true, bonusHandler: bonusHandler)
+
+        // WHEN
+        let record = sut.getAIChatBonusRecord(params: [], message: WKScriptMessage.mock())
+        let claim = sut.getAIChatNewBonusRecord(params: ["campaignName": "launch"], message: WKScriptMessage.mock())
+
+        // THEN
+        #expect(record as? AIChatBonusRecordPayload == BonusHandlingSpy.payload)
+        #expect(claim as? AIChatBonusRecordPayload == BonusHandlingSpy.payload)
+        #expect(bonusHandler.claimParams.first as? [String: String] == ["campaignName": "launch"])
+    }
+
+    @Test("Check the bonus requests reply with nothing when the offer is disabled")
+    @MainActor
+    func bonusRequestsReplyWithNothingWhenDisabled() {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: false, bonusHandler: bonusHandler)
+
+        // WHEN
+        let record = sut.getAIChatBonusRecord(params: [], message: WKScriptMessage.mock())
+        let claim = sut.getAIChatNewBonusRecord(params: ["campaignName": "launch"], message: WKScriptMessage.mock())
+
+        // THEN
+        #expect(record == nil)
+        #expect(claim == nil)
+        #expect(bonusHandler.calls.isEmpty)
+    }
+
+    @Test("Check the bonus notifications reach the bonus handler when the offer is enabled")
+    @MainActor
+    func bonusNotificationsReachTheHandlerWhenEnabled() {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: true, bonusHandler: bonusHandler)
+
+        // WHEN
+        _ = sut.aiChatBonusRedeemOutcome(params: ["bonusId": "id"], message: WKScriptMessage.mock())
+        _ = sut.aiChatBonusDismiss(params: ["campaignName": "launch"], message: WKScriptMessage.mock())
+        _ = sut.aiChatBonusEnd(params: [], message: WKScriptMessage.mock())
+
+        // THEN
+        #expect(bonusHandler.calls == ["redeemOutcome", "dismiss", "end"])
+        #expect(bonusHandler.dismissParams.first as? [String: String] == ["campaignName": "launch"])
+    }
+
+    @Test("Check the bonus notifications still reach the bonus handler when the offer is disabled")
+    @MainActor
+    func bonusNotificationsStillReachTheHandlerWhenDisabled() {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: false, bonusHandler: bonusHandler)
+
+        // WHEN
+        _ = sut.aiChatBonusRedeemOutcome(params: ["bonusId": "id"], message: WKScriptMessage.mock())
+        _ = sut.aiChatBonusDismiss(params: ["campaignName": "launch"], message: WKScriptMessage.mock())
+        _ = sut.aiChatBonusEnd(params: [], message: WKScriptMessage.mock())
+
+        // THEN
+        #expect(bonusHandler.calls == ["redeemOutcome", "dismiss", "end"])
+        #expect(bonusHandler.dismissParams.first as? [String: String] == ["campaignName": "launch"])
+    }
+
+    @Test("Check a record change is forwarded only while the offer is enabled", arguments: [true, false])
+    @MainActor
+    func recordChangeIsForwardedOnlyWhileEnabled(isBonusOfferEnabled: Bool) {
+        // GIVEN
+        let bonusHandler = BonusHandlingSpy()
+        let sut = makeBonusHandler(isBonusOfferEnabled: isBonusOfferEnabled, bonusHandler: bonusHandler)
+        var received: [AIChatBonusRecordPayload] = []
+        let cancellable = sut.bonusRecordPayloadPublisher.sink { received.append($0) }
+
+        // WHEN
+        bonusHandler.payloadSubject.send(BonusHandlingSpy.payload)
+
+        // THEN
+        #expect(received == (isBonusOfferEnabled ? [BonusHandlingSpy.payload] : []))
+        cancellable.cancel()
+    }
+
+}
+
+/// Records what the bridge forwards to the bonus handler and replies with a fixed payload.
+private final class BonusHandlingSpy: AIChatBonusHandling {
+    static let payload = AIChatBonusRecordPayload(record: AIChatBonusRecord(campaignName: "launch"), isNewInstall: true, aiChatEnabled: true)
+
+    let payloadSubject = PassthroughSubject<AIChatBonusRecordPayload, Never>()
+    private(set) var calls: [String] = []
+    private(set) var claimParams: [Any] = []
+    private(set) var dismissParams: [Any] = []
+
+    var recordPayloadPublisher: AnyPublisher<AIChatBonusRecordPayload, Never> {
+        payloadSubject.eraseToAnyPublisher()
+    }
+
+    func getAIChatBonusRecord() -> AIChatBonusRecordPayload? {
+        calls.append("record")
+        return Self.payload
+    }
+
+    func getAIChatNewBonusRecord(params: Any) -> AIChatBonusRecordPayload? {
+        calls.append("claim")
+        claimParams.append(params)
+        return Self.payload
+    }
+
+    func aiChatBonusRedeemOutcome(params: Any) {
+        calls.append("redeemOutcome")
+    }
+
+    func aiChatBonusDismiss(params: Any) {
+        calls.append("dismiss")
+        dismissParams.append(params)
+    }
+
+    func aiChatBonusEnd() {
+        calls.append("end")
+    }
+}
+
+// MARK: - Ask about a search result
+
+@Suite("DuckDuckGo search results ask Duck.ai about a result")
+@MainActor
+struct AIChatUserScriptAskAboutPageTests {
+
+    private let menuConfig = MockAIChatConfig()
+    private let attacher = AskAboutPageAttacherSpy()
+    private let messageHandler = MockAIChatMessageHandler()
+    private let handler: AIChatUserScriptHandler
+    private let senders = SenderLog()
+
+    private static let serp = "https://duckduckgo.com/?q=example"
+
+    init() {
+        menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = true
+        handler = AIChatUserScriptHandler(
+            storage: MockAIChatPreferencesStorage(),
+            messageHandling: messageHandler,
+            windowControllersManager: WindowControllersManagerMock(),
+            pixelFiring: PixelKitMock(),
+            statisticsLoader: MockDuckAIPromptAtbRefresher(),
+            syncServiceProvider: { nil },
+            syncErrorHandler: SyncErrorHandler(alertPresenter: CapturingAlertPresenter()),
+            featureFlagger: MockFeatureFlagger(),
+            freeTrialConversionService: MockFreeTrialConversionInstrumentationService(),
+            notificationCenter: NotificationCenter(),
+            conversationSourceHandler: AIChatConversationSourceHandler(),
+            aiChatMenuConfiguration: menuConfig,
+            linkContextAttacherProvider: { [attacher, senders] webView in
+                senders.webViews.append(webView)
+                return senders.isSenderSelected ? attacher : nil
+            }
+        )
+    }
+
+    /// Bind the web view to a local for the message's lifetime: the mock holds it weakly.
+    private func message(from webView: WKWebView, isMainFrame: Bool = true, body: Any = [:]) -> WKScriptMessage {
+        WKScriptMessage.mock(webView: webView,
+                             frameInfo: WKFrameInfo.mock(isMainFrame: isMainFrame, securityOriginHost: webView.url?.host ?? ""),
+                             body: body)
+    }
+
+    private func webView(_ url: String) -> WKWebView {
+        MockWKWebView(url: URL(string: url)!)
+    }
+
+    private func supportsAskAboutPage(_ webView: WKWebView, isMainFrame: Bool = true) async -> Bool? {
+        let config = await handler.getAIChatNativeConfigValues(params: [], message: message(from: webView, isMainFrame: isMainFrame))
+        return (config as? AIChatNativeConfigValues)?.supportsAskAboutPage
+    }
+
+    // MARK: getAIChatNativeConfigValues
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only search results in a tab's main frame are told they can ask", .timeLimit(.minutes(1)),
+          arguments: [
+            (Self.serp, true),
+            ("https://duckduckgo.com/", false),
+            ("https://duckduckgo.com/?q=example&ia=chat", false),
+            ("https://duck.ai/", false),
+            ("https://example.com/?q=example", false),
+          ])
+    func configOnlyOnSearchResults(url: String, expected: Bool) async {
+        let sender = webView(url)
+        #expect(await supportsAskAboutPage(sender) == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A frame inside search results isn't told it can ask", .timeLimit(.minutes(1)))
+    func configNotInSubframe() async {
+        let sender = webView(Self.serp)
+        #expect(await supportsAskAboutPage(sender, isMainFrame: false) == false)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag, AI features or page context off, search results aren't told they can ask", .timeLimit(.minutes(1)))
+    func configFollowsTheMenuGate() async {
+        let sender = webView(Self.serp)
+        menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = false
+        #expect(await supportsAskAboutPage(sender) == false)
+
+        menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = true
+        #expect(await supportsAskAboutPage(sender) == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Search results in the sidebar aren't told they can ask", .timeLimit(.minutes(1)))
+    func configNotInSidebar() async {
+        let sender = webView(Self.serp)
+        handler.isSidebarProvider = { true }
+        #expect(await supportsAskAboutPage(sender) == false)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The capability is sent to Duck.ai under supportsAskAboutPage", .timeLimit(.minutes(1)))
+    func configJSONKey() async throws {
+        let sender = webView(Self.serp)
+        let config = try #require(await handler.getAIChatNativeConfigValues(params: [], message: message(from: sender)) as? AIChatNativeConfigValues)
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        #expect(json["supportsAskAboutPage"] as? Bool == true)
+    }
+
+    // MARK: askAboutPage
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A result's page is asked about for the search tab, as a search result from the result's menu", .timeLimit(.minutes(1)))
+    func askAboutPageAttachesTheResult() async {
+        let sender = webView(Self.serp)
+        _ = await handler.askAboutPage(params: ["url": "https://example.com/article"], message: message(from: sender))
+
+        #expect(senders.webViews == [sender])
+        #expect(attacher.requests == [.init(url: URL(string: "https://example.com/article")!, linkType: .serp, source: .serpMenu)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Links that can't be read in the background, or no link at all, are ignored", .timeLimit(.minutes(1)),
+          arguments: [["url": "javascript:alert(1)"], ["url": "ftp://example.com/file"], ["url": "https://user:password@example.com/"],
+                      ["url": "file:///etc/hosts"], ["url": ""], ["link": "https://example.com/"], [:]])
+    func unsupportedLinksAreIgnored(params: [String: String]) async {
+        let sender = webView(Self.serp)
+        _ = await handler.askAboutPage(params: params, message: message(from: sender))
+        #expect(attacher.requests.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Pages other than search results can't ask", .timeLimit(.minutes(1)),
+          arguments: ["https://duckduckgo.com/", "https://duckduckgo.com/?q=example&ia=chat", "https://duck.ai/", "https://example.com/?q=example"])
+    func nonSearchSendersAreIgnored(url: String) async {
+        let sender = webView(url)
+        _ = await handler.askAboutPage(params: ["url": "https://example.com/article"], message: message(from: sender))
+        #expect(attacher.requests.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A frame inside search results can't ask", .timeLimit(.minutes(1)))
+    func subframeIsIgnored() async {
+        let sender = webView(Self.serp)
+        _ = await handler.askAboutPage(params: ["url": "https://example.com/article"], message: message(from: sender, isMainFrame: false))
+        #expect(attacher.requests.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag, AI features or page context off, search results can't ask", .timeLimit(.minutes(1)))
+    func flagOffIsIgnored() async {
+        let sender = webView(Self.serp)
+        menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = false
+        _ = await handler.askAboutPage(params: ["url": "https://example.com/article"], message: message(from: sender))
+        #expect(attacher.requests.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Search results in a tab that isn't its window's selected one can't ask", .timeLimit(.minutes(1)))
+    func backgroundTabIsIgnored() async {
+        let sender = webView(Self.serp)
+        senders.isSenderSelected = false
+        _ = await handler.askAboutPage(params: ["url": "https://example.com/article"], message: message(from: sender))
+        #expect(attacher.requests.isEmpty)
+    }
+}
+
+@MainActor
+private final class AskAboutPageAttacherSpy: AIChatLinkContextAttaching {
+    struct Request: Equatable {
+        let url: URL
+        let linkType: AIChatLinkAskAboutPageType
+        let source: AIChatLinkAskAboutPageSource
+    }
+    private(set) var requests: [Request] = []
+
+    func askAboutLink(_ url: URL, linkType: AIChatLinkAskAboutPageType, source: AIChatLinkAskAboutPageSource) {
+        requests.append(Request(url: url, linkType: linkType, source: source))
+    }
+}
+
+@MainActor
+private final class SenderLog {
+    var webViews: [WKWebView] = []
+    var isSenderSelected = true
+}
+
+@MainActor
+private final class MockAIChatScreenshotProvider: AIChatScreenshotProviding {
+    var screenshotModes: [String]?
+    var response: AIChatCaptureScreenshotResponse = .cancelled
+    private(set) var capturedModes: [String] = []
+    private(set) var capturedSources: [AIChatScreenshotRequestSource] = []
+
+    func captureScreenshot(mode: String,
+                           requestingWebView: WKWebView?,
+                           source: AIChatScreenshotRequestSource) async -> AIChatCaptureScreenshotResponse {
+        capturedModes.append(mode)
+        capturedSources.append(source)
+        return response
     }
 }

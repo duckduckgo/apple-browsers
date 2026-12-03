@@ -20,12 +20,44 @@ import BrowserServicesKit
 import Common
 import ConcurrencyExtensions
 import DataBrokerProtectionCoreTestsUtils
+import ImageIO
 import PixelKit
 import WebKit
 import XCTest
 @testable import DataBrokerProtectionCore
 
 final class WebViewHandlerTests: XCTestCase {
+
+#if DEBUG
+    @MainActor
+    func testActionSnapshotContainsTheRenderedPageAndPreservesTheViewport() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let snapshots = DebugActionSnapshots(directory: directory)
+        let bounds = CGRect(x: 0, y: 0, width: 128, height: 96)
+        let webView = WKWebView(frame: bounds)
+        let loaded = expectation(description: "Local page loaded")
+        let delegate = SnapshotPageDelegate(loaded: loaded)
+        webView.navigationDelegate = delegate
+        defer { withExtendedLifetime(delegate) {} }
+        webView.loadHTMLString("<html style='background:lime'><body style='height:3000px'></body></html>", baseURL: nil)
+        await fulfillment(of: [loaded], timeout: 10)
+
+        let name = await snapshots.capture(webView: webView, step: .scan, action: .extract, moment: .before)
+        let url = try directory.appendingPathComponent(XCTUnwrap(name))
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(image.width * 3, image.height * 4)
+        let pixel = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        pixel.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let rgba = try XCTUnwrap(pixel.data).assumingMemoryBound(to: UInt8.self)
+        XCTAssertGreaterThan(rgba[1], 200)
+        XCTAssertLessThan(rgba[0], 40)
+        XCTAssertLessThan(rgba[2], 40)
+    }
+#endif
 
     @MainActor
     func testWhenWaitingForWebViewLoadAndTaskIsCancelled_thenThrowsCancelled() async throws {
@@ -74,6 +106,22 @@ final class WebViewHandlerTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenWebContentProcessTerminatesDuringUserAssist_thenActionFails() async throws {
+        let delegate = MockWebViewCommunicationDelegate()
+        let sut = try makeWebViewHandler(delegate: delegate)
+        await sut.initializeWebView(showWebView: false)
+        let failed = expectation(description: "userAssist failed")
+        delegate.onErrorHandler = { _ in failed.fulfill() }
+        let profile = ProfileQuery(firstName: "", lastName: "", city: "", state: "", birthYear: 1970)
+        sut.execute(action: UserAssistAction(id: "assist"), ofType: .optOut, data: .userData(profile, nil, nil, [:]))
+
+        sut.webViewWebContentProcessDidTerminate(WKWebView())
+
+        await fulfillment(of: [failed], timeout: 5)
+        XCTAssertEqual(delegate.errors as? [DataBrokerProtectionError], [.webContentProcessTerminated])
+    }
+
+    @MainActor
     func testWhenCustomUserAgentIsProvided_thenWebViewUsesIt() async throws {
         let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:142.0) Gecko/20100101 Firefox/142.0"
         let sut = try makeWebViewHandler(customUserAgent: customUserAgent)
@@ -95,13 +143,14 @@ final class WebViewHandlerTests: XCTestCase {
 
     @MainActor
     private func makeWebViewHandler(
+        delegate: CCFCommunicationDelegate = MockWebViewCommunicationDelegate(),
         customUserAgent: String? = nil,
         pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>? = nil
     ) throws -> DataBrokerProtectionWebViewHandler {
         try DataBrokerProtectionWebViewHandler(
             privacyConfig: PrivacyConfigurationManagingMock(),
             prefs: .mock,
-            delegate: MockWebViewCommunicationDelegate(),
+            delegate: delegate,
             executionConfig: BrokerJobExecutionConfig(),
             shouldContinueActionHandler: { true },
             customUserAgent: customUserAgent,
@@ -130,6 +179,25 @@ private final class MockWebViewCommunicationDelegate: CCFCommunicationDelegate {
     func conditionSuccess(actions: [Action]) async {
     }
 
+    var errors: [Error] = []
+    var onErrorHandler: ((Error) -> Void)?
+
     func onError(error: Error) {
+        errors.append(error)
+        onErrorHandler?(error)
     }
 }
+
+#if DEBUG
+private final class SnapshotPageDelegate: NSObject, WKNavigationDelegate {
+    let loaded: XCTestExpectation
+
+    init(loaded: XCTestExpectation) {
+        self.loaded = loaded
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loaded.fulfill()
+    }
+}
+#endif

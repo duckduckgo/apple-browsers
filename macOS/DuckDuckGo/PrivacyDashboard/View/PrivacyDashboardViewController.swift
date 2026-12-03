@@ -48,7 +48,6 @@ final class PrivacyDashboardViewController: NSViewController {
     private let contentBlocking: ContentBlockingProtocol
     private let networkSignalsProvider: NetworkSignalsProviding
     private let memoryPressureProvider: MemoryPressureProviding
-    private let featureFlagger: FeatureFlagger
 
     private let scriptStyleProvider: ScriptStyleProviding
     private var cancellables = Set<AnyCancellable>()
@@ -96,8 +95,7 @@ final class PrivacyDashboardViewController: NSViewController {
          themeManager: ThemeManaging = NSApp.delegateTyped.themeManager,
          webTrackingProtectionPreferences: WebTrackingProtectionPreferences,
          networkSignalsProvider: NetworkSignalsProviding = NSApp.delegateTyped.networkSignalsProvider,
-         memoryPressureProvider: MemoryPressureProviding = NSApp.delegateTyped.memoryPressureProvider,
-         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger
+         memoryPressureProvider: MemoryPressureProviding = NSApp.delegateTyped.memoryPressureProvider
     ) {
         let toggleReportingConfiguration = ToggleReportingConfiguration(privacyConfigurationManager: contentBlocking.privacyConfigurationManager)
         let toggleReportingFeature = ToggleReportingFeature(toggleReportingConfiguration: toggleReportingConfiguration)
@@ -113,7 +111,6 @@ final class PrivacyDashboardViewController: NSViewController {
         self.contentBlocking = contentBlocking
         self.networkSignalsProvider = networkSignalsProvider
         self.memoryPressureProvider = memoryPressureProvider
-        self.featureFlagger = featureFlagger
         // swiftlint:disable:next force_cast
         self.rulesUpdateObserver = ContentBlockingRulesUpdateObserver(userContentUpdating: (contentBlocking as! AppContentBlocking).userContentUpdating)
 
@@ -241,9 +238,6 @@ final class PrivacyDashboardViewController: NSViewController {
             SiteBreakageExperimentMetrics.fireTDSExperimentMetric(metricType: .privacyToggleUsed, etag: tdsEtag) { parameters in
                 PixelKit.fire(GeneralPixel.debugBreakageExperiment, frequency: .uniqueByName, withAdditionalParameters: parameters)
             }
-            PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "privacyToggleUsed", conversionWindowDays: 0...1, value: "true")
-            PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "privacyToggleUsed", conversionWindowDays: 0...5, value: "true")
-            PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "privacyToggleUsed", conversionWindowDays: 0...10, value: "true")
         }
 
         let completionToken = contentBlocking.contentBlockingManager.scheduleCompilation()
@@ -341,7 +335,6 @@ extension PrivacyDashboardViewController: PrivacyDashboardControllerDelegate {
             } catch {
                 Logger.general.error("Failed to generate or send the broken site report: \(error.localizedDescription)")
             }
-            PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "breakageReportSent", conversionWindowDays: 0...10, value: "true")
         }
     }
 
@@ -360,7 +353,6 @@ extension PrivacyDashboardViewController: PrivacyDashboardControllerDelegate {
             } catch {
                 Logger.general.error("Failed to generate or send the broken site report: \(error.localizedDescription)")
             }
-            PixelKit.fireExperimentPixel(for: AutoconsentSubfeature.heuristicAction.rawValue, metric: "breakageReportSent", conversionWindowDays: 0...10, value: "true")
         }
     }
 
@@ -492,9 +484,9 @@ extension PrivacyDashboardViewController {
         return websiteBreakage
     }
 
-    /// `nil` when page signals are disabled or the URL has no host.
+    /// `nil` when the URL has no host.
     private func resolveDNS(siteURL: URL) async -> DNSResolution? {
-        guard featureFlagger.isFeatureOn(.pageSignals), let host = siteURL.host else {
+        guard let host = siteURL.host else {
             return nil
         }
 

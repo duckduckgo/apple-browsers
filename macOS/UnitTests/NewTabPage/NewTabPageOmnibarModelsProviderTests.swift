@@ -23,8 +23,7 @@ import FeatureFlags_macOS
 import PrivacyConfig
 import SharedTestUtilities
 import NewTabPage
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -451,6 +450,19 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
         let sections = await provider.fetchAIModelSections()
 
         XCTAssertTrue(sections.isEmpty)
+    }
+
+    func testWhenNothingFetchedYetThenNewChatDefaultIsUnknown() {
+        XCTAssertNil(provider.newChatDefaults.selectionOrLocalDefaultBeforeModelsLoad)
+    }
+
+    func testWhenPaidUserFetchFailsThenNewChatDefaultIsPaidLocalDefault() async {
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(tier: .plus))
+        mockModelsService.errorToThrow = NSError(domain: "test", code: -1)
+
+        _ = await provider.fetchAIModelSections()
+
+        XCTAssertEqual(provider.newChatDefaults.selectionOrLocalDefaultBeforeModelsLoad?.modelId, "gpt-5.6-terra")
     }
 
     /// A transient failure after a prior success must not pair a fresh-empty model list with the

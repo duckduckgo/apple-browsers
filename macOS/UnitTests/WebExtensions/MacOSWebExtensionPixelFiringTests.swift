@@ -18,11 +18,50 @@
 
 import XCTest
 @_spi(Testing) import PixelKit
+import PrivacyConfig
 import WebExtensions
 @testable import DuckDuckGo_Privacy_Browser
 
 @available(macOS 15.4, *)
 final class MacOSWebExtensionPixelFiringTests: XCTestCase {
+    func testBreakageUsesCanonicalPixelKitContract() throws {
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmMessagingBreakage(lastStage: .reached(.configRead), tabs: .many))
+        XCTAssertEqual(pixels.actualFireCalls.count, 1)
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.pixel.name, "web_extension_cpm_breakage_macos")
+        XCTAssertEqual(call.pixel.namePrefix, .none)
+        XCTAssertEqual(call.frequency, .dailyAndCount)
+        XCTAssertEqual(call.pixel.parameters, ["last_stage": "config_read", "tabs": "many"])
+        XCTAssertEqual(call.pixel.standardParameters, [.pixelSource])
+        XCTAssertNil(call.additionalParameters)
+        XCTAssertTrue(call.includeAppVersionParameter)
+    }
+
+    func testBreakageWithoutMeasuringLeavesOutTheStage() throws {
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmMessagingBreakage(lastStage: .notMeasured, tabs: .one))
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.pixel.parameters, ["tabs": "one"])
+    }
+
+    func testBreakageWithoutAReportedStageSendsNone() throws {
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmMessagingBreakage(lastStage: .noMark, tabs: .one))
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.pixel.parameters, ["last_stage": "none", "tabs": "one"])
+    }
+
+    func testNativeMessagingBlockedFiresEveryTimeTheManagerReportsIt() {
+        let pixels = PixelKitMock()
+
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.nativeMessagingBlocked(extension: .catalog(.onePassword)))
+
+        XCTAssertEqual(pixels.actualFireCalls, [
+            ExpectedFireCall(pixel: WebExtensionPixel.nativeMessagingBlocked(extension: .catalog(.onePassword)), frequency: .standard)
+        ])
+    }
+
     func testUpdatePixelsUseOnlyAllowedParameters() throws {
         for pixelExtension in WebExtensionPixelExtension.allCases {
             var cases: [(WebExtensionPixelEvent, String, [String: String])] = [
@@ -86,20 +125,38 @@ final class MacOSWebExtensionPixelFiringTests: XCTestCase {
         }
     }
 
-    func testBackgroundLoadRestartOutcomesUseCanonicalPixelKitContract() throws {
-        for outcome in CPMBackgroundLoadRestartOutcome.allCases {
+    func testUpdateDisabledIsStandardAndReportsCatalogExtensionAndVersion() throws {
+        for catalogEntry in ExtensionsCatalogSubfeature.allCases {
             let pixels = PixelKitMock()
-            MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmBackgroundLoadRestart(outcome))
+            MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.updateDisabled(extension: catalogEntry, version: "8.12.48.25"))
             XCTAssertEqual(pixels.actualFireCalls.count, 1)
             let call = try XCTUnwrap(pixels.actualFireCalls.first)
-            XCTAssertEqual(call.pixel.name, "web_extension_cpm_background_load_restart")
+            XCTAssertEqual(call.pixel.name, "web_extension_update_disabled_macos")
+            XCTAssertEqual(call.pixel.parameters, ["extension": catalogEntry.rawValue, "extension_version": "8.12.48.25"])
+            XCTAssertEqual(call.frequency, .standard)
             XCTAssertEqual(call.pixel.namePrefix, .none)
-            XCTAssertEqual(call.frequency, .dailyAndCount)
-            XCTAssertEqual(call.pixel.parameters, ["outcome": outcome.rawValue])
             XCTAssertEqual(call.pixel.standardParameters, [.pixelSource])
+            XCTAssertNil(call.pixel.error)
             XCTAssertNil(call.additionalParameters)
             XCTAssertTrue(call.includeAppVersionParameter)
         }
+    }
+
+    func testUpdateDisabledWireNameMatchesDefinition() throws {
+        let suite = "\(#function)-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var names: [String] = []
+        let pixelKit = PixelKit(dryRun: false, appVersion: "1.0.0", source: PixelKit.Source.macDMG.rawValue,
+                                defaultHeaders: [:], pixelCalendar: nil, defaults: defaults) { name, _, _, _, _, completion in
+            names.append(name)
+            completion(true, nil)
+        }
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.updateDisabled(extension: .onePassword, version: "8.12.48.25"))
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        pixelKit.fire(call.pixel, frequency: call.frequency)
+        XCTAssertEqual(names, ["web_extension_update_disabled_macos"])
     }
 
     func testUpdateCheckOutcomesUseBoundedParametersAndDailyAndCount() throws {
@@ -165,26 +222,26 @@ final class MacOSWebExtensionPixelFiringTests: XCTestCase {
         }
     }
 
-    func testRecoveryApplicationUsesDailyAndCountWithoutCustomParameters() throws {
+    func testPersistentBreakageUsesDailyAndCountWithoutCustomParameters() throws {
         let pixels = PixelKitMock()
-        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmNetworkProcessRecoveryApplied)
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmMessagingBreakagePersistent)
 
         XCTAssertEqual(pixels.actualFireCalls.count, 1)
         let call = try XCTUnwrap(pixels.actualFireCalls.first)
-        XCTAssertEqual(call.pixel.name, "web_extension_cpm_network_process_recovery_applied")
+        XCTAssertEqual(call.pixel.name, "web_extension_cpm_breakage_persistent_macos")
         XCTAssertEqual(call.frequency, .dailyAndCount)
         XCTAssertEqual(call.pixel.namePrefix, .none)
-        XCTAssertNil(call.pixel.parameters)
+        XCTAssertTrue((call.pixel.parameters ?? [:]).isEmpty)
         XCTAssertEqual(call.pixel.standardParameters, [.pixelSource])
         XCTAssertNil(call.additionalParameters)
         XCTAssertTrue(call.includeAppVersionParameter)
     }
 
-    func testRecoveryApplicationWireNamesMatchDefinitions() throws {
+    func testPersistentBreakageWireNamesMatchDefinitions() throws {
         let sources: [PixelKit.Source] = [.macDMG, .macStore]
         for source in sources {
             let pixels = PixelKitMock()
-            MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmNetworkProcessRecoveryApplied)
+            MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.cpmMessagingBreakagePersistent)
             let call = try XCTUnwrap(pixels.actualFireCalls.first)
             let suite = "\(#function)-\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -200,7 +257,7 @@ final class MacOSWebExtensionPixelFiringTests: XCTestCase {
                 completion(true, nil)
             }
             pixelKit.fire(call.pixel, frequency: call.frequency)
-            XCTAssertEqual(names, ["web_extension_cpm_network_process_recovery_applied_daily", "web_extension_cpm_network_process_recovery_applied_count"])
+            XCTAssertEqual(names, ["web_extension_cpm_breakage_persistent_macos_daily", "web_extension_cpm_breakage_persistent_macos_count"])
         }
     }
 
@@ -227,6 +284,16 @@ final class MacOSWebExtensionPixelFiringTests: XCTestCase {
             MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(event)
             XCTAssertEqual(try XCTUnwrap(pixels.actualFireCalls.first).frequency, .standard, "\(event)")
         }
+    }
+
+    func testKillSwitchDisabledIsDailyAndCountWithBucketedCount() throws {
+        let pixels = PixelKitMock()
+        MacOSWebExtensionPixelFiring(pixelFiring: pixels).fire(.killSwitchDisabled(count: 3))
+
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.pixel.name, "web_extension_kill_switch_disabled_macos")
+        XCTAssertEqual(call.frequency, .dailyAndCount)
+        XCTAssertEqual(call.pixel.parameters, ["count": "2"])
     }
 
     func testInstalledCountIsDaily() throws {

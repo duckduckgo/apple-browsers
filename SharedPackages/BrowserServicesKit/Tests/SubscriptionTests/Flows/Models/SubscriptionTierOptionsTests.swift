@@ -17,8 +17,7 @@
 //
 
 import Testing
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import Networking
 import Foundation
 

@@ -26,13 +26,70 @@ import Common
 import ConcurrencyExtensions
 import Core
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
+import WebExtensions
+import WebExtensionsTestSupport
 import WebKit
 @testable import DuckDuckGo
 
 @MainActor
 final class TabManagerTests: XCTestCase {
+
+    func testOwnerRemovalDetachesSourcesEvenWithoutCachedController() throws {
+        let fixture = BrowserToolsBridgeFixture()
+        fixture.flags.enabledFeatureFlags.append(.aiChatBrowserToolSwitchToTab)
+        defer { fixture.cleanUp() }
+        let model = TabsModel(tabs: [fixture.owner], desktop: false)
+        let manager = try makeManager(model, featureFlagger: fixture.flags)
+        fixture.script.bindBrowserTools(to: manager.browserToolsService, owner: fixture.owner) { [weak manager, weak owner = fixture.owner] in
+            guard let manager, let owner else { return nil }
+            return manager.makeBrowserToolScope(for: owner)
+        }
+        XCTAssertNil(manager.controller(for: fixture.owner))
+        XCTAssertNotNil(manager.browserToolsService.configuration(for: fixture.script))
+        manager.remove(tab: fixture.owner)
+        XCTAssertNil(fixture.script.browserToolsService)
+        XCTAssertNil(manager.browserToolsService.configuration(for: fixture.script))
+    }
+
+    func testNormalControllerReceivesSharedServiceAndWeakOwnerScopeBeforeUse() throws {
+        let fixture = BrowserToolsBridgeFixture()
+        fixture.flags.enabledFeatureFlags.append(.aiChatBrowserToolSwitchToTab)
+        defer { fixture.cleanUp() }
+        let model = TabsModel(tabs: [fixture.owner], desktop: false)
+        let manager = try makeManager(model, featureFlagger: fixture.flags)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        XCTAssertTrue(controller.browserToolsService === manager.browserToolsService)
+        XCTAssertEqual(controller.browserToolScopeFactory?()?.ownerTabID, fixture.owner.uid)
+        fixture.script.bindBrowserTools(to: manager.browserToolsService, owner: fixture.owner, makeScope: try XCTUnwrap(controller.browserToolScopeFactory))
+        XCTAssertNotNil(manager.browserToolsService.configuration(for: fixture.script))
+        controller.prepareForDataClearing()
+        XCTAssertNil(fixture.script.browserToolsService)
+        XCTAssertNil(manager.browserToolsService.configuration(for: fixture.script))
+        XCTAssertNil(controller.browserToolScopeFactory)
+        XCTAssertNil(controller.browserToolsService)
+        XCTAssertNil(controller.aiChatContextualSheetCoordinator.browserToolScopeFactory)
+    }
+
+    func testControllerCreatedWithParentFlagDisabledReceivesServiceThatEnablesWithoutReplacement() throws {
+        let fixture = BrowserToolsBridgeFixture(enabledFlags: [.aiChatBrowserToolListOpenTabs])
+        defer { fixture.cleanUp() }
+        let model = TabsModel(tabs: [fixture.owner], desktop: false)
+        let manager = try makeManager(model, featureFlagger: fixture.flags)
+        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        defer { controller.prepareForDataClearing() }
+        XCTAssertTrue(controller.browserToolsService === manager.browserToolsService)
+        XCTAssertEqual(controller.browserToolScopeFactory?()?.ownerTabID, fixture.owner.uid)
+        fixture.script.bindBrowserTools(to: manager.browserToolsService, owner: fixture.owner,
+                                       makeScope: try XCTUnwrap(controller.browserToolScopeFactory))
+        XCTAssertNil(manager.browserToolsService.configuration(for: fixture.script))
+
+        fixture.flags.enabledFeatureFlags = [.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs]
+        fixture.flags.triggerUpdate()
+        XCTAssertTrue(manager.current(createIfNeeded: true) === controller)
+        XCTAssertEqual(manager.browserToolsService.configuration(for: fixture.script)?.capabilities, [.listOpenTabs])
+    }
 
     override func tearDown() {
         UserDefaults.app.removeObject(forKey: FireModeCapability.isFireModeEnabledKey)
@@ -1173,6 +1230,127 @@ final class TabManagerTests: XCTestCase {
         }
     }
 
+    func testBrowserToolServiceHasStableManagerOwnership() throws {
+        let manager = try makeManager(TabsModel(desktop: false))
+        XCTAssertTrue(manager.browserToolsService === manager.browserToolsService)
+    }
+
+    func testBrowserToolScopeUsesActualOwnerAndLiveNormalModelSelection() throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let selected = Tab(uid: "selected", fireTab: false)
+        let fire = Tab(uid: "fire", fireTab: true)
+        let model = TabsModel(tabs: [owner, selected], currentIndex: 1, desktop: false)
+        let manager = try makeManager(model,
+                                      fireModel: TabsModel(tabs: [fire], desktop: false, mode: .fire),
+                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+        let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        XCTAssertTrue(scope.isValid)
+        XCTAssertEqual(scope.selectedTabID(), selected.uid)
+        XCTAssertEqual(scope.source.tabsProvider().map(\.uid), [owner.uid, selected.uid])
+        XCTAssertNil(manager.makeBrowserToolScope(for: Tab(uid: owner.uid, fireTab: false)))
+        model.select(tab: owner)
+        XCTAssertEqual(scope.selectedTabID(), owner.uid)
+        let added = Tab(fireTab: false)
+        model.insert(tab: added, placement: .atEnd, selectNewTab: true)
+        XCTAssertEqual(scope.selectedTabID(), added.uid)
+        XCTAssertEqual(scope.source.tabsProvider().map(\.uid), [owner.uid, selected.uid, added.uid])
+        XCTAssertEqual(manager.currentBrowsingMode, .normal)
+        let fireScope = try XCTUnwrap(manager.makeBrowserToolScope(for: fire))
+        XCTAssertFalse(fireScope.isValid)
+        manager.remove(tab: owner)
+        XCTAssertFalse(scope.isValid)
+    }
+
+    func testBrowserToolScopeRejectsSelectionWithoutMainController() throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let target = Tab(uid: "target", fireTab: false)
+        let model = TabsModel(tabs: [owner, target], desktop: false)
+        let manager = try makeManager(model)
+        let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        XCTAssertFalse(scope.selectTab(target))
+        XCTAssertEqual(model.currentTab?.uid, owner.uid)
+    }
+
+    func testOpenTabAddsAnHTTPAddressToTheOwnersModelInTheBackground() async throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let selected = Tab(uid: "selected", fireTab: false)
+        let fireTab = Tab(uid: "fire", fireTab: true)
+        let normalModel = TabsModel(tabs: [owner, selected], currentIndex: 1, desktop: false)
+        let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
+        let manager = try makeManager(normalModel, fireModel: fireModel,
+                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+        let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        let tool = OpenTabBrowserTool(scopeProvider: { _ in scope })
+        let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
+        let address = "http://kyoto.example/wiki/Kyoto?test=manual#History"
+
+        let result = await tool.execute(arguments: ["url": .string(address)], context: context)
+
+        XCTAssertEqual(normalModel.tabs.count, 3)
+        let opened = try XCTUnwrap(normalModel.tabs.first { $0 !== owner && $0 !== selected })
+        XCTAssertEqual(result, .success(["tabId": .string(opened.uid)]))
+        XCTAssertEqual(opened.link?.url.absoluteString, address)
+        XCTAssertTrue(manager.currentTabsModel.currentTab === selected)
+        XCTAssertEqual(fireModel.tabs.map(\.uid), [fireTab.uid])
+    }
+
+    func testOpenTabRejectsAnEarlierScopeForTheSameOwner() async throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let model = TabsModel(tabs: [owner], desktop: false)
+        let manager = try makeManager(model)
+        let previousScope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        let currentScope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        let tool = OpenTabBrowserTool(scopeProvider: { _ in currentScope })
+        let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: previousScope.token, isBurner: false)
+
+        let result = await tool.execute(arguments: ["url": "https://kyoto.example"], context: context)
+
+        XCTAssertTrue(currentScope.isValid)
+        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(model.tabs.map(\.uid), [owner.uid])
+        XCTAssertTrue(manager.currentTabsModel.currentTab === owner)
+    }
+
+    func testOpenTabRejectsANormalScopeWhileViewingFireTabs() async throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let fireTab = Tab(uid: "fire", fireTab: true)
+        let normalModel = TabsModel(tabs: [owner], desktop: false)
+        let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
+        let manager = try makeManager(normalModel, fireModel: fireModel,
+                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+        let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        let tool = OpenTabBrowserTool(scopeProvider: { _ in scope })
+        let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
+        manager.setBrowsingMode(.fire, source: .tabSelection)
+        XCTAssertTrue(scope.accepts(context))
+
+        let result = await tool.execute(arguments: ["url": "https://kyoto.example"], context: context)
+
+        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(normalModel.tabs.map(\.uid), [owner.uid])
+        XCTAssertEqual(fireModel.tabs.map(\.uid), [fireTab.uid])
+        XCTAssertEqual(manager.currentBrowsingMode, .fire)
+    }
+
+    func testCloseTabsRejectsTheWholeRequestWhenAnyTabBelongsToFire() async throws {
+        let owner = Tab(uid: "owner", fireTab: false)
+        let target = Tab(link: Link(title: "Kyoto", url: URL(string: "https://example.com/kyoto")!))
+        let fireTab = Tab(link: Link(title: "Osaka", url: URL(string: "https://example.com/osaka")!), fireTab: true)
+        let normalModel = TabsModel(tabs: [owner, target], desktop: false)
+        let fireModel = TabsModel(tabs: [fireTab], desktop: false, mode: .fire)
+        let manager = try makeManager(normalModel, fireModel: fireModel,
+                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
+        let scope = try XCTUnwrap(manager.makeBrowserToolScope(for: owner))
+        let tool = CloseTabsBrowserTool(scopeProvider: { _ in scope })
+        let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
+
+        let result = await tool.execute(arguments: ["tabIds": [.string(target.uid), .string(fireTab.uid)]], context: context)
+
+        XCTAssertEqual(result, .failure(.notFound))
+        XCTAssertEqual(normalModel.tabs.map(\.uid), [owner.uid, target.uid])
+        XCTAssertEqual(fireModel.tabs.map(\.uid), [fireTab.uid])
+    }
+
     private func makeAttachmentManager() throws -> (TabManager, [Tab]) {
         let tabs = (0..<3).map {
             Tab(link: Link(title: "Page \($0)", url: URL(string: "https://example.com/\($0)")!))
@@ -1330,7 +1508,7 @@ final class TabManagerTests: XCTestCase {
         LastActiveTabStore(store: store).recordActiveTab(uid: fireTab.uid)
         let manager = try makeManager(TabsModel(tabs: [restored[0], restored[1]], currentIndex: 1, desktop: false),
                                       fireModel: TabsModel(tabs: [restored[2]], desktop: false, mode: .fire),
-                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode, .alwaysShowKeyboardOnNewTabPage]))
+                                      featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.fireMode]))
         let eligibility = MockIdleReturnEligibilityManager()
         eligibility.isFeatureAvailableResult = true
         eligibility.isEligibleForNTPAfterIdleResult = true
@@ -1364,6 +1542,35 @@ final class TabManagerTests: XCTestCase {
         func escapeHatchDidRequestBurnImmediately(_ tab: Tab) {}
         func escapeHatchDidRequestTabSwitcher() {}
         func escapeHatchDidRequestAfterInactivitySettings() {}
+    }
+
+    /// The escape hatch and the Duck.ai onboarding remove tabs through these two overloads and rely on the
+    /// controller's release to end the CPM wait when they do not report the close themselves.
+    @available(iOS 18.4, *)
+    func testWhenATabIsRemovedThenTheCPMMonitorStopsWaitingForIt() async throws {
+        let tabs = (0..<3).map {
+            Tab(link: Link(title: "tab-\($0)", url: URL(string: "https://example.com/\($0)")!))
+        }
+        let model = TabsModel(tabs: tabs, desktop: false)
+        let manager = try makeManager(model)
+        let monitor = CapturingCPMMonitor()
+        let extensionManager = MockWebExtensionManaging()
+        extensionManager.cpmMessagingHealthMonitor = monitor
+        manager.setWebExtensionManager(extensionManager)
+        _ = manager.current(createIfNeeded: true)
+        _ = manager.select(tabs[1])
+        _ = manager.select(tabs[2])
+        _ = manager.select(tabs[0])
+
+        manager.remove(tab: tabs[1], in: model)
+        manager.remove(tab: tabs[2], clearTabHistory: false)
+
+        let expected = Set([tabs[1].uid, tabs[2].uid])
+        for _ in 0..<40 where Set(monitor.closedTabIdentifiers) != expected {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(Set(monitor.closedTabIdentifiers), expected)
+        XCTAssertFalse(monitor.closedTabIdentifiers.contains(tabs[0].uid))
     }
 
     func makeManager(_ model: TabsModel,
@@ -1476,6 +1683,17 @@ private final class CountingThrowingKeyValueStore: ThrowingKeyValueStoring, @unc
         lock.lock()
         storedValue = nil
         lock.unlock()
+    }
+}
+
+@available(iOS 18.4, *)
+private final class CapturingCPMMonitor: CPMMessagingHealthMonitoring, @unchecked Sendable {
+    private(set) var closedTabIdentifiers: [String] = []
+
+    @MainActor
+    func handle(_ event: CPMMessagingHealthEvent) {
+        guard case .tabClosed(let tabIdentifier) = event else { return }
+        closedTabIdentifiers.append(tabIdentifier)
     }
 }
 

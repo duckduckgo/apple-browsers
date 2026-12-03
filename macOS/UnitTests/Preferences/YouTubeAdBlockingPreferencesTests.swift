@@ -262,30 +262,48 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
 
     // MARK: - Sponsor Skipping
 
-    private func makeSponsorBlockSUT(flagOn: Bool) -> YouTubeAdBlockingPreferences {
+    private func makeSegmentSkipSUT(flagOn: Bool) -> YouTubeAdBlockingPreferences {
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub[FeatureFlag.sponsorBlock.rawValue] = flagOn
+        featureFlagger.featuresStub[FeatureFlag.segmentSkip.rawValue] = flagOn
         return YouTubeAdBlockingPreferences(settings: defaults.keyedStoring(),
                                             featureFlagger: featureFlagger,
-                                            sponsorBlockPreferences: SponsorBlockPreferences(store: defaults))
+                                            segmentSkipPreferences: SegmentSkipPreferences(store: defaults))
     }
 
-    func testSponsorBlockAvailabilityFollowsTheFeatureFlag() {
-        XCTAssertTrue(makeSponsorBlockSUT(flagOn: true).isSponsorBlockAvailable)
-        XCTAssertFalse(makeSponsorBlockSUT(flagOn: false).isSponsorBlockAvailable)
+    func testSegmentSkipAvailabilityFollowsTheFeatureFlag() {
+        XCTAssertTrue(makeSegmentSkipSUT(flagOn: true).isSegmentSkipAvailable)
+        XCTAssertFalse(makeSegmentSkipSUT(flagOn: false).isSegmentSkipAvailable)
     }
 
-    func testSponsorBlockSettingsPersistThroughTheSharedStore() {
-        sut = makeSponsorBlockSUT(flagOn: true)
-        XCTAssertTrue(sut.sponsorBlockEnabled)
-        XCTAssertEqual(sut.sponsorBlockSkipMode, .manual)
+    func testSegmentSkipCheckboxMapsToOffAndAskToSkip() {
+        sut = makeSegmentSkipSUT(flagOn: true)
+        XCTAssertFalse(sut.segmentSkipEnabled)
+        XCTAssertEqual(sut.segmentSkipSetting, .off)
 
-        sut.sponsorBlockEnabled = false
-        sut.sponsorBlockSkipMode = .auto
+        sut.segmentSkipEnabled = true
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .askToSkip)
 
-        let shared = SponsorBlockPreferences(store: defaults)
-        XCTAssertFalse(shared.isEnabled)
-        XCTAssertEqual(shared.skipMode, .auto)
+        sut.segmentSkipSetting = .always
+        sut.segmentSkipEnabled = false
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .off)
+
+        sut.segmentSkipEnabled = true
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .askToSkip, "The last mode is not remembered")
+    }
+
+    func testPopoverChangesRefreshTheSettingsModel() {
+        sut = makeSegmentSkipSUT(flagOn: true)
+        let popoverModel = makeSegmentSkipSUT(flagOn: true)
+        var changes = 0
+        let cancellable = sut.objectWillChange.sink { changes += 1 }
+
+        popoverModel.segmentSkipSetting = .always
+        XCTAssertGreaterThan(changes, 0)
+        XCTAssertEqual(sut.segmentSkipSetting, .always)
+
+        popoverModel.segmentSkipSetting = .off
+        XCTAssertFalse(sut.segmentSkipEnabled)
+        cancellable.cancel()
     }
 }
 

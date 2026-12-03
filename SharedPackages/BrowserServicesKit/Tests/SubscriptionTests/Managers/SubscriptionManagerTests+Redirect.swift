@@ -18,9 +18,8 @@
 
 import XCTest
 import Common
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
-import SubscriptionTestingUtilities
 
 extension SubscriptionManagerTests {
 
@@ -60,12 +59,7 @@ extension SubscriptionManagerTests {
             userDefaults: userDefaults,
             subscriptionEndpointService: mockSubscriptionEndpointService,
             subscriptionEnvironment: stagingEnvironment,
-            pixelHandler: MockPixelHandler(),
-            tokenRecoveryHandler: {
-                if let overrideTokenResponse = self.overrideTokenResponseInRecoveryHandler {
-                    self.mockOAuthClient.getTokensResponse = overrideTokenResponse
-                }
-            }
+            pixelHandler: MockPixelHandler()
         )
 
         // WHEN

@@ -230,4 +230,70 @@ final class OnboardingUserScriptTests: XCTestCase {
         XCTAssertNil(result)
     }
 
+    @MainActor
+    func testSubmitQuery_Search_CallsSubmitQuery() async throws {
+        let params = ["mode": "search", "query": "best pizza", "source": "typed"]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "submitQuery"))
+
+        let result = try await handler(params, WKScriptMessage.mock())
+        XCTAssertEqual(mockManager.submittedQuery, .init(mode: .search, query: "best pizza", source: .typed))
+        XCTAssertNil(result)
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_CallsSubmitQuery() async throws {
+        let params = ["mode": "duckAi", "query": "Surprise me!", "source": "suggestion"]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "submitQuery"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+        XCTAssertEqual(mockManager.submittedQuery, .init(mode: .duckAi, query: "Surprise me!", source: .suggestion))
+    }
+
+    @MainActor
+    func testSubmitQuery_UnknownMode_DoesNotCallSubmitQuery() async throws {
+        let params = ["mode": "images", "query": "cats", "source": "typed"]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "submitQuery"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+        XCTAssertNil(mockManager.submittedQuery)
+    }
+
+    @MainActor
+    func testShouldShowTopSitesPicker_ReturnsManagerAnswer() async throws {
+        mockManager.topSitesPickerAnswerStub = TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/"])
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "shouldShowTopSitesPicker"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? TopSitesPickerAnswer, TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/"]))
+    }
+
+    @MainActor
+    func testAddFavorites_CallsAddFavorites_WithPickedSites() async throws {
+        let params = ["favorites": [["id": "youtube", "url": "https://www.youtube.com/", "title": "YouTube"]]]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "addFavorites"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.addedFavorites, [.init(id: "youtube", url: URL(string: "https://www.youtube.com/")!, title: "YouTube")])
+    }
+
+    @MainActor
+    func testAddFavorites_DropsNonWebSites_AndFallsBackToHostForMissingTitles() async throws {
+        let params = ["favorites": [
+            ["id": "evil", "url": "javascript:alert(1)", "title": "Evil"],
+            ["id": "broken", "url": "not a url", "title": "Broken"],
+            ["id": "newSite", "url": "https://new.example/path"],
+            ["url": "http://blank.example/", "title": " "]
+        ]]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "addFavorites"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.addedFavorites, [
+            .init(id: "newSite", url: URL(string: "https://new.example/path")!, title: "new.example"),
+            .init(id: "", url: URL(string: "http://blank.example/")!, title: "blank.example")
+        ])
+    }
+
 }

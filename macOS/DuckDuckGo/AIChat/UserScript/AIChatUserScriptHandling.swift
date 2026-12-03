@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import AppKitExtensions
 import AppKit
 import BrowserServicesKit
 import Combine
@@ -30,6 +31,7 @@ import UserScript
 import OSLog
 import PrivacyConfig
 import DDGSync
+import WebKit
 
 protocol AIChatMetricReportingHandling {
     func didReportMetric(_ metric: AIChatMetric, completion: (() -> Void)?)
@@ -95,6 +97,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     @MainActor func openAIChatSettings(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable?
+    @MainActor func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable?
     func closeAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func getAIChatNativePrompt(params: Any, message: UserScriptMessage) async -> Encodable?
     @MainActor func openAIChat(params: Any, message: UserScriptMessage) async -> Encodable?
@@ -109,13 +112,14 @@ protocol AIChatUserScriptHandling: AnyObject {
 
     @MainActor func getAIChatPageContext(params: Any, message: UserScriptMessage) async -> Encodable?
     func getAIChatSelectionContext(params: Any, message: UserScriptMessage) -> Encodable?
-    var pageContextPublisher: AnyPublisher<AIChatPageContextData?, Never> { get }
+    var pageContextPublisher: AnyPublisher<PageContextResponse, Never> { get }
     var selectionContextPublisher: AnyPublisher<AIChatSelectionContextData, Never> { get }
     var pageContextRequestedPublisher: AnyPublisher<Void, Never> { get }
     var pageContextConsumedPublisher: AnyPublisher<Void, Never> { get }
     var pageContextRemovedPublisher: AnyPublisher<Void, Never> { get }
     var pageContextAddedPublisher: AnyPublisher<Void, Never> { get }
     var chatRestorationDataPublisher: AnyPublisher<AIChatRestorationData?, Never> { get }
+    var responseReceivedPublisher: AnyPublisher<Void, Never> { get }
     var syncStatusPublisher: AnyPublisher<AIChatSyncHandler.SyncStatus, Never> { get }
 
     var messageHandling: AIChatMessageHandling { get }
@@ -126,7 +130,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     var directNavigationFallback: AIChatConversationSource? { get set }
 
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt)
-    func submitAIChatPageContext(_ pageContext: AIChatPageContextData?)
+    func submitAIChatPageContext(_ response: PageContextResponse)
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData)
     func resetConversationSourceForNewDocument()
 
@@ -137,6 +141,7 @@ protocol AIChatUserScriptHandling: AnyObject {
 
     @MainActor func executeClientTool(params: Any, message: UserScriptMessage, permissionPrompter: (any ClientToolPermissionPrompting)?) async -> Encodable?
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) -> Encodable?
+    func responseReceived(params: Any, message: UserScriptMessage) -> Encodable?
     @MainActor func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable?
     func storeMigrationData(params: Any, message: UserScriptMessage) -> Encodable?
     func getMigrationDataByIndex(params: Any, message: UserScriptMessage) -> Encodable?
@@ -173,28 +178,42 @@ protocol AIChatUserScriptHandling: AnyObject {
 
     /// Requested by the duckduckgo.com homepage for the chats it lists under its chat box.
     @MainActor func getAIChats(params: Any, message: UserScriptMessage) async -> Encodable?
+
+    @MainActor func askAboutPage(params: Any, message: UserScriptMessage) async -> Encodable?
+
+    // Bonus offer
+    /// The record to push to Duck.ai after every change, while the offer is enabled.
+    var bonusRecordPayloadPublisher: AnyPublisher<AIChatBonusRecordPayload, Never> { get }
+    func getAIChatBonusRecord(params: Any, message: UserScriptMessage) -> Encodable?
+    func getAIChatNewBonusRecord(params: Any, message: UserScriptMessage) -> Encodable?
+    func aiChatBonusRedeemOutcome(params: Any, message: UserScriptMessage) -> Encodable?
+    func aiChatBonusDismiss(params: Any, message: UserScriptMessage) -> Encodable?
+    func aiChatBonusEnd(params: Any, message: UserScriptMessage) -> Encodable?
 }
 
 final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     public let messageHandling: AIChatMessageHandling
     public let aiChatNativePromptPublisher: AnyPublisher<AIChatNativePrompt, Never>
-    public let pageContextPublisher: AnyPublisher<AIChatPageContextData?, Never>
+    public let pageContextPublisher: AnyPublisher<PageContextResponse, Never>
     public let selectionContextPublisher: AnyPublisher<AIChatSelectionContextData, Never>
     public let pageContextRequestedPublisher: AnyPublisher<Void, Never>
     public let pageContextConsumedPublisher: AnyPublisher<Void, Never>
     public let pageContextRemovedPublisher: AnyPublisher<Void, Never>
     public let pageContextAddedPublisher: AnyPublisher<Void, Never>
     public let chatRestorationDataPublisher: AnyPublisher<AIChatRestorationData?, Never>
+    public let responseReceivedPublisher: AnyPublisher<Void, Never>
     public let syncStatusPublisher: AnyPublisher<AIChatSyncHandler.SyncStatus, Never>
 
     private let aiChatNativePromptSubject = PassthroughSubject<AIChatNativePrompt, Never>()
-    private let pageContextSubject = PassthroughSubject<AIChatPageContextData?, Never>()
+    private let pageContextSubject = PassthroughSubject<PageContextResponse, Never>()
+    private var pageContextError: PageContextResponse.PageContextError?
     private let selectionContextSubject = PassthroughSubject<AIChatSelectionContextData, Never>()
     private let pageContextRequestedSubject = PassthroughSubject<Void, Never>()
     private let pageContextConsumedSubject = PassthroughSubject<Void, Never>()
     private let pageContextRemovedSubject = PassthroughSubject<Void, Never>()
     private let pageContextAddedSubject = PassthroughSubject<Void, Never>()
     private let chatRestorationDataSubject = PassthroughSubject<AIChatRestorationData?, Never>()
+    private let responseReceivedSubject = PassthroughSubject<Void, Never>()
     private let syncStatusSubject = PassthroughSubject<AIChatSyncHandler.SyncStatus, Never>()
     private var syncObserverCancellable: AnyCancellable?
     private var storage: AIChatPreferencesStorage
@@ -214,6 +233,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let fireNewAIChatExperimentPixels: () -> Void
     private let featureDiscovery: FeatureDiscovery
     private let termsOfServiceStore: DuckAiTermsOfServiceStore
+    private let bonusHandler: AIChatBonusHandling
+    private let bonusMessageLog: AIChatBonusMessageLogging?
+    private let isSparkleBuild: Bool
+    private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    /// The attacher for the tab whose web view sent the message, or nil when that tab isn't its window's selected one.
+    private let linkContextAttacherProvider: @MainActor (WKWebView) -> AIChatLinkContextAttaching?
+    private var screenshotProvider: AIChatScreenshotProviding?
 
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
@@ -268,11 +294,23 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         featureDiscovery: FeatureDiscovery = DefaultFeatureDiscovery(),
         homepageAiChatsProvider: HomepageAiChatsProvider? = nil,
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
-        localModelService: AIChatLocalModelServing? = nil
+        localModelService: AIChatLocalModelServing? = nil,
+        bonusHandler: AIChatBonusHandling = Application.appDelegate.aiChatBonusOffer.handler,
+        bonusMessageLog: AIChatBonusMessageLogging? = nil,
+        isSparkleBuild: Bool = StandardApplicationBuildType().isSparkleBuild,
+        aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable = Application.appDelegate.aiChatMenuConfiguration,
+        linkContextAttacherProvider: @escaping @MainActor (WKWebView) -> AIChatLinkContextAttaching? = AIChatUserScriptHandler.selectedTabLinkContextAttacher,
+        screenshotProvider: AIChatScreenshotProviding? = nil
     ) {
+        self.aiChatMenuConfiguration = aiChatMenuConfiguration
+        self.linkContextAttacherProvider = linkContextAttacherProvider
         self.storage = storage
+        self.screenshotProvider = screenshotProvider
         self.localModelService = localModelService
         self.termsOfServiceStore = termsOfServiceStore
+        self.bonusHandler = bonusHandler
+        self.bonusMessageLog = bonusMessageLog
+        self.isSparkleBuild = isSparkleBuild
         self.messageHandling = messageHandling
         self.windowControllersManager = windowControllersManager
         self.browserTools = browserTools
@@ -305,6 +343,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         self.pageContextRemovedPublisher = pageContextRemovedSubject.eraseToAnyPublisher()
         self.pageContextAddedPublisher = pageContextAddedSubject.eraseToAnyPublisher()
         self.chatRestorationDataPublisher = chatRestorationDataSubject.eraseToAnyPublisher()
+        self.responseReceivedPublisher = responseReceivedSubject.eraseToAnyPublisher()
         self.syncStatusPublisher = syncStatusSubject.eraseToAnyPublisher()
 
         setUpSyncStatusObserverIfNeeded()
@@ -338,12 +377,71 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         let isFireWindow = isFireWindowProvider?() ?? false
         var config = messageHandling.getNativeConfigValues(isFireWindow: isFireWindow)
         config.localModel = localModelService?.config()
+        config.supportsAskAboutPage = canAskAboutPage(from: message)
+        config.screenshotModes = resolvedScreenshotProvider().screenshotModes
         return config
+    }
+
+    // MARK: - Ask about a search result
+
+    @MainActor public func askAboutPage(params: Any, message: UserScriptMessage) async -> Encodable? {
+        guard canAskAboutPage(from: message),
+              let payload: AskAboutPage = DecodableHelper.decode(from: params),
+              let url = URL(string: payload.url),
+              LinkedPageContextLoader.isSupported(url),
+              let webView = message.messageWebView,
+              let attacher = linkContextAttacherProvider(webView) else {
+            return nil
+        }
+        attacher.askAboutLink(url, linkType: .serp, source: .serpMenu)
+        return nil
+    }
+
+    /// Only DuckDuckGo search results in a tab's main frame may ask, and only where a link's context menu
+    /// would offer "Ask About Page" on them.
+    @MainActor
+    private func canAskAboutPage(from message: UserScriptMessage) -> Bool {
+        guard message.isMainFrame,
+              isSidebarProvider?() != true,
+              let url = message.messageWebView?.url,
+              url.isDuckDuckGoSearch, !url.isDuckAIURL else {
+            return false
+        }
+        return aiChatMenuConfiguration.shouldDisplayAskAboutLinkMenuItem(onSERP: true)
+    }
+
+    @MainActor
+    static func selectedTabLinkContextAttacher(for webView: WKWebView) -> AIChatLinkContextAttaching? {
+        guard let mainViewController = (webView.window?.windowController as? MainWindowController)?.mainViewController,
+              mainViewController.tabCollectionViewModel.selectedTabViewModel?.tab.webView === webView else {
+            return nil
+        }
+        return mainViewController.aiChatLinkContextAttacher
     }
 
     @MainActor
     public func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> Encodable? {
         AttachmentPrivacyShouldDisplayResponse(show: attachmentPrivacyDisclosureProvider?().claim() ?? false)
+    }
+
+    // MARK: - Screenshot
+
+    @MainActor
+    public func captureScreenshot(params: Any, message: UserScriptMessage) async -> Encodable? {
+        guard let request: AIChatCaptureScreenshotRequest = DecodableHelper.decode(from: params) else {
+            return AIChatCaptureScreenshotResponse.cancelled
+        }
+        return await resolvedScreenshotProvider().captureScreenshot(mode: request.mode,
+                                                                    requestingWebView: message.messageWebView,
+                                                                    source: isSidebarProvider?() == true ? .sidebar : .duckai)
+    }
+
+    @MainActor
+    private func resolvedScreenshotProvider() -> AIChatScreenshotProviding {
+        if let screenshotProvider { return screenshotProvider }
+        let provider = AIChatScreenshotProvider(featureFlagger: featureFlagger)
+        screenshotProvider = provider
+        return provider
     }
 
     // MARK: - Homepage chat suggestions
@@ -405,6 +503,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
 
         let pageContext = messageHandling.getDataForMessageType(.pageContext) as? AIChatPageContextData
+        let pageContextError = pageContextError
+        self.pageContextError = nil
 
         // On an explicit user action (Ask-About-Page chip or tapping a suggestion), the user wants
         // the page CONTENT attached. If we only have a signals-only payload (auto-attach off) or no
@@ -419,7 +519,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             }
         }
 
-        return PageContextResponse(pageContext: pageContext)
+        return PageContextResponse(pageContext: pageContext, pageContextError: pageContextError)
     }
 
     /// Triggers a fresh page-context collection and awaits the collected result, so
@@ -434,6 +534,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         let collectedContext = AsyncStream<AIChatPageContextData?> { continuation in
             var cancellable: AnyCancellable?
             cancellable = pageContextSubject
+                // An unavailable linked page isn't this collection's result.
+                .filter { $0.pageContextError == nil }
+                .map(\.pageContext)
                 .first()
                 .sink { result in
                     continuation.yield(result)
@@ -515,8 +618,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     }
 
     @MainActor func openAIChatLink(params: Any, message: any UserScriptMessage) async -> (any Encodable)? {
-        guard let openLinkParams: OpenLink = DecodableHelper.decode(from: params), let url = openLinkParams.url.url
-        else { return nil }
+        guard let openLinkParams: OpenLink = DecodableHelper.decode(from: params),
+              let url = openLinkParams.url.url,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              url.host != nil else {
+            return nil
+        }
 
         let isSidebar = message.messageWebView?.url?.hasAIChatSidebarPlacementParameter == true
         // Duck.ai linking to itself isn't a direct navigation; the chat it opens is attributed to the link.
@@ -564,9 +672,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         hasPendingNativePrompt = true
     }
 
-    func submitAIChatPageContext(_ pageContext: AIChatPageContextData?) {
-        hasAttachedPageContext = pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
-        pageContextSubject.send(pageContext)
+    func submitAIChatPageContext(_ response: PageContextResponse) {
+        messageHandling.setData(response.pageContext, forMessageType: .pageContext)
+        pageContextError = response.pageContextError
+        hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
+        pageContextSubject.send(response)
     }
 
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData) {
@@ -804,6 +914,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
     }
 
+    func responseReceived(params: Any, message: UserScriptMessage) -> Encodable? {
+        responseReceivedSubject.send()
+        return nil
+    }
+
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) -> Encodable? {
         guard let payload: TogglePageContextTelemetry = DecodableHelper.decode(from: params) else {
             return nil
@@ -852,6 +967,80 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func clearMigrationData(params: Any, message: UserScriptMessage) -> Encodable? {
         return migrationStore.clear()
+    }
+
+    // MARK: - Bonus offer
+
+    /// Only Sparkle builds can tell a new install from a reinstall, which the offer's eligibility needs.
+    private var isBonusOfferEnabled: Bool {
+        isSparkleBuild && featureFlagger.isFeatureOn(.aiChatLimitExtensionPromo)
+    }
+
+    var bonusRecordPayloadPublisher: AnyPublisher<AIChatBonusRecordPayload, Never> {
+        bonusHandler.recordPayloadPublisher
+            .filter { [weak self] _ in self?.isBonusOfferEnabled == true }
+            .eraseToAnyPublisher()
+    }
+
+    func getAIChatBonusRecord(params: Any, message: UserScriptMessage) -> Encodable? {
+        let method = AIChatUserScriptMessages.getAIChatBonusRecord.rawValue
+        guard isBonusOfferEnabled else {
+            logIgnoredBonusMessage(.request, method: method, params: params)
+            return nil
+        }
+        // The bonus requests reply `nil` on failure, so the bridge sends an error and Duck.ai treats it like a timeout.
+        let reply = bonusHandler.getAIChatBonusRecord()
+        logBonusRequest(method, params: params, reply: reply)
+        return reply
+    }
+
+    func getAIChatNewBonusRecord(params: Any, message: UserScriptMessage) -> Encodable? {
+        let method = AIChatUserScriptMessages.getAIChatNewBonusRecord.rawValue
+        guard isBonusOfferEnabled else {
+            logIgnoredBonusMessage(.request, method: method, params: params)
+            return nil
+        }
+        // The bonus requests reply `nil` on failure, so the bridge sends an error and Duck.ai treats it like a timeout.
+        let reply = bonusHandler.getAIChatNewBonusRecord(params: params)
+        logBonusRequest(method, params: params, reply: reply)
+        return reply
+    }
+
+    func aiChatBonusRedeemOutcome(params: Any, message: UserScriptMessage) -> Encodable? {
+        bonusMessageLog?.record(.notification, method: AIChatUserScriptMessages.aiChatBonusRedeemOutcome.rawValue, params: params)
+        bonusHandler.aiChatBonusRedeemOutcome(params: params)
+        return nil
+    }
+
+    func aiChatBonusDismiss(params: Any, message: UserScriptMessage) -> Encodable? {
+        bonusMessageLog?.record(.notification, method: AIChatUserScriptMessages.aiChatBonusDismiss.rawValue, params: params)
+        bonusHandler.aiChatBonusDismiss(params: params)
+        return nil
+    }
+
+    func aiChatBonusEnd(params: Any, message: UserScriptMessage) -> Encodable? {
+        bonusMessageLog?.record(.notification, method: AIChatUserScriptMessages.aiChatBonusEnd.rawValue, params: params)
+        bonusHandler.aiChatBonusEnd()
+        return nil
+    }
+
+    private func logBonusRequest(_ method: String, params: Any, reply: Encodable?) {
+        bonusMessageLog?.record(
+            .request,
+            method: method,
+            params: params,
+            body: reply,
+            note: reply == nil ? "No reply: invalid params, or the record couldn't be read or written" : nil
+        )
+    }
+
+    private func logIgnoredBonusMessage(_ kind: AIChatBonusMessageLog.Kind, method: String, params: Any) {
+        bonusMessageLog?.record(
+            kind,
+            method: method,
+            params: params,
+            note: "Dropped: aiChatLimitExtensionPromo is off, or not a Sparkle build"
+        )
     }
 
     // MARK: - Sync
@@ -1130,6 +1319,10 @@ extension AIChatUserScriptHandler {
         let reason: String
     }
 
+    struct AskAboutPage: Codable, Equatable {
+        let url: String
+    }
+
     struct TogglePageContextTelemetry: Codable, Equatable {
         let enabled: Bool
     }
@@ -1224,6 +1417,11 @@ extension AIChatUserScriptHandler: AIChatMetricReportingHandling {
         }
 
         switch metric.metricName {
+        case .browserToolsAnswerCompleted, .browserToolsAnswerRated:
+            if isFireWindowProvider?() != true {
+                BrowserToolsPixel.answerPixels(for: metric).forEach { pixelFiring?.fire($0) }
+            }
+            completion?()
         case .userDidSubmitFirstPrompt:
             notificationCenter.post(name: .aiChatUserDidSubmitPrompt, object: nil)
             markDuckAIActivatedIfNeeded(metric)
@@ -1350,8 +1548,20 @@ extension AIChatUserScriptHandler {
     ///   use client tools, so the call is `unavailable`.
     @MainActor
     func executeClientTool(params: Any, message: UserScriptMessage, permissionPrompter: (any ClientToolPermissionPrompting)?) async -> Encodable? {
+        let reportsProtocolErrors = isFireWindowProvider?() != true
         guard let request = ExecuteClientToolRequest.parse(rawParams: params) else {
+            if reportsProtocolErrors {
+                let name = ((params as? [String: Any])?["capability"] as? [String: Any])?["name"] as? String
+                pixelFiring?.fire(BrowserToolsPixel.protocolError(.invalidRequest, tool: name))
+            }
             return ExecuteClientToolResponse.invalidRequest(rawParams: params)
+        }
+        // A name or version this app has never shipped; a known tool turned off remotely is not one.
+        guard (ClientToolCapability.browserTools + [.requestAccess]).contains(request.capability) else {
+            if reportsProtocolErrors {
+                pixelFiring?.fire(BrowserToolsPixel.protocolError(.unknownCapability, tool: request.capability.name))
+            }
+            return ExecuteClientToolResponse.failure(callId: request.callId, error: .unavailable)
         }
 
         // Scoped by the owner tab, never the key window, so a backgrounded chat cannot act on another window.
@@ -1365,10 +1575,17 @@ extension AIChatUserScriptHandler {
         let context = BrowserToolCallContext(
             ownerTabID: ownerTabID,
             ownerWindowToken: AIChatTabPickerSource.windowToken(forCollection: ownerCollection),
-            isBurner: ownerCollection.isBurner
+            isBurner: ownerCollection.isBurner,
+            isDetached: message.messageWebView?.window is AIChatFloatingWindow
         )
-        let response = await browserTools.invoker.invokeClientTool(request, context: context, permissionPrompter: permissionPrompter)
-        return response.limitedToResultBytes()
+        let (response, trace) = await browserTools.invoker.invokeClientToolWithTrace(request, context: context, permissionPrompter: permissionPrompter)
+        // Reported after the size limit, so an oversized success counts as the `execution_failed` Duck.ai receives.
+        let limitedResponse = response.limitedToResultBytes()
+        if let trace {
+            BrowserToolsPixelInstrumentation(pixelFiring: pixelFiring)
+                .toolCallDidFinish(tool: request.capability.name, response: limitedResponse, trace: trace)
+        }
+        return limitedResponse
     }
 
     /// The Duck.ai owner tab this message belongs to — the host tab for a sidebar or detached

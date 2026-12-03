@@ -22,6 +22,7 @@ import SwiftUI
 import UIKit
 import WebKit
 import BareBonesBrowserKit
+import BrowserServicesKit
 import Core
 import DataBrokerProtection_iOS
 import AIChat
@@ -35,6 +36,7 @@ extension DebugScreensViewModel {
 
     /// Just add your view or debug building logic to this array. In the UI this will be ordered by the title.
     /// Note that the storyboard is not passed to the controller builder - ideally we'll mirgate away from that to SwiftUI entirely
+    /// A screen option that stores a value also needs a launch profile key (see .claude/skills/ddg-ios-launch-profile).
     var screens: [DebugScreen] {
         return [
             // MARK: Actions
@@ -95,6 +97,9 @@ extension DebugScreensViewModel {
                 controller.presentShareSheet(withItems: [DiagnosticReportDataSource(delegate: Delegate(), tabManager: d.tabManager, fireproofing: d.fireproofing)], fromView: controller.view)
             }),
             resetModalPromptsCooldownPeriodScreen,
+            .action(title: "Force Show Declared Age", { _ in
+                self.forceShowDeclaredAge()
+            }),
 
             // MARK: SwiftUI Views
             .view(title: "DuckUI", { _ in
@@ -106,13 +111,12 @@ extension DebugScreensViewModel {
             .view(title: "AI Chat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
                                 aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,
-                                featureFlagger: AppDependencyProvider.shared.featureFlagger)
+                                featureFlagger: AppDependencyProvider.shared.featureFlagger,
+                                tabManager: dependencies.tabManager,
+                                aiChatLocalModel: dependencies.aiChatLocalModel)
             }),
             .view(title: "Duck.ai Toggle Prompt", { _ in
                 DuckAIToggleDebugView()
-            }),
-            .view(title: "Search Token", { _ in
-                SearchTokenDebugView()
             }),
             .view(title: "Data Audit", { _ in
                 DataAuditDebugScreen()
@@ -189,6 +193,12 @@ extension DebugScreensViewModel {
             }),
             .view(title: "Win-back Offer", { d in
                 WinBackOfferDebugView(keyValueStore: d.keyValueStore)
+            }),
+            .view(title: "Translation Models", { d in
+                TranslationModelsDebugView(
+                    models: d.translationModels,
+                    capability: WebPageTranslationCapability.create(featureFlagger: AppDependencyProvider.shared.featureFlagger)
+                )
             }),
             .view(title: "Prompt Coordination", { d in
                 PromptCoordinationDebugView(
@@ -300,9 +310,13 @@ extension DebugScreensViewModel {
                         controller.presentingViewController?.dismiss(animated: true)
                     }
 
-                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, flowType: AIChatOnboardingFlowType) {}
+                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, modelId: String?, flowType: AIChatOnboardingFlowType) {}
 
                     func searchFromOnboarding(for query: String) {}
+
+                    func presentSubscriptionPaywallFromOnboarding(from controller: UIViewController, onDismiss: @escaping () -> Void) {
+                        onDismiss()
+                    }
                 }
 
                 weak var capturedController: OnboardingDebugViewController?
@@ -316,8 +330,9 @@ extension DebugScreensViewModel {
                 let onboardingController = OnboardingDebugViewController(rootView: OnboardingDebugView(timeLimit: daxDialogs.timeLimit) {
                     guard let capturedController else { return }
 
+                    let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
                     let viewModel = OnboardingIntroFactory.makeViewModel(
-                        pixelReporter: OnboardingPixelReporter(subscriptionManager: AppDependencyProvider.shared.subscriptionManager),
+                        pixelReporter: OnboardingPixelReporter(subscriptionManager: subscriptionManager),
                         systemSettingsPiPTutorialManager: d.systemSettingsPiPTutorialManager,
                         daxDialogsManager: d.daxDialogManager,
                         syncAutoRestoreHandler: d.syncAutoRestoreHandler,
@@ -327,7 +342,8 @@ extension DebugScreensViewModel {
                         adBlockingAvailability: AdBlockingAvailability(
                             featureFlagger: AppDependencyProvider.shared.featureFlagger,
                             isEnabledByUserProvider: { false }
-                        )
+                        ),
+                        subscriptionManager: subscriptionManager
                     )
                     let controller = OnboardingIntroFactory.makeController(
                         viewModel: viewModel,
@@ -353,6 +369,16 @@ extension DebugScreensViewModel {
         return .action(title: "Reset Prompts Cooldown Period") { _ in
             cooldownResetter.resetModalCooldown()
         }
+    }
+
+    @MainActor
+    private func forceShowDeclaredAge() {
+        guard let controller = UIApplication.shared.firstKeyWindow?.rootViewController?.presentedViewController else { return }
+
+        let requester = DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: dependencies.keyValueStore.throwingKeyedStoring())
+        let prompt = DeclaredAgePrompt(requester: requester, featureFlagger: AppDependencyProvider.shared.featureFlagger)
+        prompt.anchorProvider = { controller }
+        prompt.present()
     }
 
     private var webExtensionsDebugScreen: DebugScreen? {

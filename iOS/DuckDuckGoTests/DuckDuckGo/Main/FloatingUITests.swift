@@ -535,11 +535,48 @@ final class FloatingUIPullToRefreshTests: XCTestCase {
         wait(for: [expectation], timeout: 1)
     }
 
-    func testRefreshTriggerThresholdIsBoundedForFloatingUIWithoutChangingClassicUI() {
-        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 844, isFloatingUIEnabled: true), 120)
-        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 200, isFloatingUIEnabled: true), 80)
-        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 844, isFloatingUIEnabled: false), 253.2,
-                       accuracy: 0.01)
+    func testRefreshTriggerThresholdScalesWithContainerHeightAndKeepsMinimum() {
+        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 844), 253.2, accuracy: 0.01)
+        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 390), 117, accuracy: 0.01)
+        XCTAssertEqual(PullToRefreshViewAdapter.refreshTriggerThreshold(containerHeight: 200), 80)
+    }
+
+    func testShortPullDoesNotRefreshAndDeliberatePullRefreshesOnceInBothLayouts() {
+        for isFloatingUIEnabled in [false, true] {
+            let hostView = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            let pullableView = UIView(frame: hostView.bounds)
+            let pageScrollView = UIScrollView(frame: pullableView.bounds)
+            hostView.addSubview(pullableView)
+            pullableView.addSubview(pageScrollView)
+            pageScrollView.contentOffset.y = -1
+            var refreshCount = 0
+            let adapter = PullToRefreshViewAdapter(with: pageScrollView,
+                                                   pullableView: pullableView,
+                                                   isFloatingUIEnabled: isFloatingUIEnabled,
+                                                   onRefresh: { refreshCount += 1 })
+            let gesture = TestPanGestureRecognizer(state: .began, translationY: 0)
+            let selector = NSSelectorFromString("handlePanGesture:")
+            adapter.perform(selector, with: gesture)
+            gesture.stubbedState = .changed
+            gesture.translationY = 1
+            adapter.perform(selector, with: gesture)
+
+            gesture.translationY = 200
+            adapter.perform(selector, with: gesture)
+            XCTAssertEqual(refreshCount, 0)
+
+            gesture.translationY = 300
+            adapter.perform(selector, with: gesture)
+            XCTAssertEqual(refreshCount, 1)
+
+            gesture.translationY = 350
+            adapter.perform(selector, with: gesture)
+            XCTAssertEqual(refreshCount, 1)
+
+            gesture.stubbedState = .ended
+            adapter.perform(selector, with: gesture)
+            adapter.endRefreshing()
+        }
     }
 
     func testWhenFloatingUIIsDisabledThenRefreshHostRemainsBehindPullableView() throws {
@@ -3037,20 +3074,140 @@ final class SwipeChromeRefinementsFlagTests: XCTestCase {
         featureFlagger.enabledFeatureFlags = [.aiChatTabHandoffImprovements]
         XCTAssertFalse(featureFlagger.isAIChatSwipeChromeRefinementsEnabled)
     }
+}
 
-    func testWhenFlagTurnsOffWhileRunningThenCollapsedBarDropsItsFloatingOffset() {
-        let coordinator = MainViewCoordinator(parentController: UIViewController())
-        coordinator.unifiedToggleInputContainer = UIView()
+/// The collapsed Duck.ai conversation row nests into the display corners like the floating browser toolbar, gated
+/// on Duck.ai Liquid Glass (the coordinator's `isAITabCollapsedBarFloatingOffsetEnabled`, which the browser wires to it).
+@available(iOS 26, *)
+@MainActor
+final class AITabCollapsedBarConcentricTests: XCTestCase {
+
+    private var window: UIWindow?
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        super.tearDown()
+    }
+
+    /// A real window, so the host has the device's safe area and corner guides, with the row in its resting slot:
+    /// a 60pt container whose bottom sits on the safe area's bottom.
+    private func makeRestingRow(isLiquidGlassOn: @escaping () -> Bool) throws -> (MainViewCoordinator, UnifiedToggleInputViewController) {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let parent = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = parent
+        window.isHidden = false
+        self.window = window
+        let host: UIView = parent.view
+        host.layoutIfNeeded()
+
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(container)
+        let input = UnifiedToggleInputViewController(isToggleEnabled: true, usesFloatingUI: true)
+        parent.addChild(input)
+        input.view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(input.view)
+        NSLayoutConstraint.activate([
+            container.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            container.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            container.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor),
+            container.heightAnchor.constraint(equalToConstant: UnifiedToggleInputView.aiTabCollapsedFooterHeight),
+            input.view.topAnchor.constraint(equalTo: container.topAnchor),
+            input.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            input.view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            input.view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        input.didMove(toParent: parent)
+        input.apply(UTIViewConfig(cardLayout: .flanked(.all),
+                                  cardPosition: .bottom,
+                                  usesOmnibarMargins: false,
+                                  inactiveAppearance: false,
+                                  inputMode: .aiChat,
+                                  isTopBarPosition: false,
+                                  isInlineDismissHidden: true,
+                                  isAITab: true),
+                    animated: false)
+        input.setFlankingAccessoriesVisible(.all)
+
+        let coordinator = MainViewCoordinator(parentController: parent)
+        coordinator.navigationBarContainer = MainViewFactory.NavigationBarContainer()
+        coordinator.unifiedToggleInputContainer = container
         coordinator.aiTabCollapsedTopSeparator = UIView()
-        coordinator.unifiedToggleInputContainer.transform = CGAffineTransform(translationX: 12, y: 20)
-        coordinator.aiTabCollapsedTopSeparator.transform.ty = 20
-        coordinator.isAITabCollapsedBarFloatingOffsetEnabled = { false }
+        coordinator.unifiedToggleInputViewController = input
+        coordinator.setFloatingUIEnabled(true, duckAIAndInputLiquidGlassEnabled: true)
+        coordinator.isAITabCollapsedBarFloatingOffsetEnabled = isLiquidGlassOn
+        host.layoutIfNeeded()
+        return (coordinator, input)
+    }
 
+    private func settle(_ input: UnifiedToggleInputViewController) {
+        input.view.superview?.superview?.layoutIfNeeded()
+    }
+
+    private func host(of coordinator: MainViewCoordinator) -> UIView { coordinator.superview }
+
+    func testWhenLiquidGlassIsOnThenRestingRowSitsAtTheToolbarsGapsFromEveryEdge() throws {
+        let (coordinator, input) = try makeRestingRow(isLiquidGlassOn: { true })
+        let host = host(of: coordinator)
+
+        coordinator.setAITabCollapsedTopSeparatorVisible(true)
+        settle(input)
+
+        let outerInsets = BrowserToolbarView.floatingStandaloneOuterInsets(in: host)
+        let physicalInset = BrowserToolbarView.floatingPhysicalInset(in: host)
+        let fire = input.aiTabFireButton.convert(input.aiTabFireButton.bounds, to: host)
+        let pill = input.inputCardFrame(in: host)
+        XCTAssertEqual(fire.minX, outerInsets.left, accuracy: 0.5)
+        XCTAssertEqual(host.bounds.maxY - pill.maxY, physicalInset, accuracy: 0.5)
+    }
+
+    func testWhenLiquidGlassIsOffThenRestingRowKeepsItsSafeAreaSlotAndSixteenPointSides() throws {
+        let (coordinator, input) = try makeRestingRow(isLiquidGlassOn: { false })
+        let host = host(of: coordinator)
+
+        coordinator.setAITabCollapsedTopSeparatorVisible(true)
+        settle(input)
+
+        let fire = input.aiTabFireButton.convert(input.aiTabFireButton.bounds, to: host)
+        let pill = input.inputCardFrame(in: host)
+        XCTAssertEqual(coordinator.unifiedToggleInputContainer.transform.ty, 0)
+        XCTAssertEqual(fire.minX, host.safeAreaInsets.left + 16, accuracy: 0.5)
+        XCTAssertEqual(host.bounds.maxY - pill.maxY, host.safeAreaInsets.bottom + UnifiedToggleInputView.restingCardBottomMargin, accuracy: 0.5)
+    }
+
+    func testWhenLiquidGlassTurnsOffWhileRunningThenRestingRowDropsItsOffsetAndMargins() throws {
+        var isLiquidGlassOn = true
+        let (coordinator, input) = try makeRestingRow(isLiquidGlassOn: { isLiquidGlassOn })
+        let host = host(of: coordinator)
+        coordinator.setAITabCollapsedTopSeparatorVisible(true)
+        settle(input)
+        coordinator.unifiedToggleInputContainer.transform.tx = 12
+
+        isLiquidGlassOn = false
         coordinator.applyAITabCollapsedBarFloatingOffset()
+        settle(input)
 
+        let fire = input.aiTabFireButton.convert(input.aiTabFireButton.bounds, to: coordinator.unifiedToggleInputContainer)
         XCTAssertEqual(coordinator.unifiedToggleInputContainer.transform.ty, 0)
         XCTAssertEqual(coordinator.unifiedToggleInputContainer.transform.tx, 12)
         XCTAssertEqual(coordinator.aiTabCollapsedTopSeparator.transform.ty, 0)
+        XCTAssertEqual(fire.minX, host.safeAreaInsets.left + 16, accuracy: 0.5)
+    }
+
+    func testWhenRowLeavesItsRestingPoseThenOffsetAndMarginsAreDropped() throws {
+        let (coordinator, input) = try makeRestingRow(isLiquidGlassOn: { true })
+        let host = host(of: coordinator)
+        coordinator.setAITabCollapsedTopSeparatorVisible(true)
+        settle(input)
+
+        coordinator.setAITabCollapsedTopSeparatorVisible(false)
+        settle(input)
+
+        let fire = input.aiTabFireButton.convert(input.aiTabFireButton.bounds, to: coordinator.unifiedToggleInputContainer)
+        XCTAssertEqual(coordinator.unifiedToggleInputContainer.transform.ty, 0)
+        XCTAssertEqual(fire.minX, host.safeAreaInsets.left + 16, accuracy: 0.5)
     }
 }
 

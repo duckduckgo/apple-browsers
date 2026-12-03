@@ -162,7 +162,7 @@ public struct ExchangeMessage: Codable, Sendable {
     public let deviceName: String
 }
 
-public struct PairingInfo {
+public struct PairingInfo: Sendable {
     enum Kind {
         case legacy
         case pairingV2(URL)
@@ -248,7 +248,7 @@ public struct PairingInfo {
                 return (keyValue[0], keyValue[1].removingPercentEncoding ?? keyValue[1])
             }
 
-        return Dictionary(uniqueKeysWithValues: params)
+        return Dictionary(params, uniquingKeysWith: { first, _ in first })
     }
 
     private static func restoreBase64(from base64URLCode: String) -> String {

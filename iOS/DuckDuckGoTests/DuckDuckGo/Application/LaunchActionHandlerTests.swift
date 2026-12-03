@@ -20,7 +20,6 @@
 import UIKit
 import Testing
 import Core
-import FeatureFlags_iOS
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 
@@ -72,6 +71,7 @@ final class MockKeyboardPresenter: KeyboardPresenting {
 
     var showKeyboardOnLaunchCalled = false
     var showKeyboardOnNewTabPageCreatedCallCount = 0
+    var appOpenKeyboardDeclinedCallCount = 0
     var lastBackgroundDate: Date?
     var isAfterIdleReturn = false
     var hasCompletedAuthentication = true
@@ -85,6 +85,10 @@ final class MockKeyboardPresenter: KeyboardPresenting {
 
     func showKeyboardOnNewTabPageCreated() {
         showKeyboardOnNewTabPageCreatedCallCount += 1
+    }
+
+    func appOpenKeyboardDeclined() {
+        appOpenKeyboardDeclinedCallCount += 1
     }
 
 }
@@ -101,6 +105,7 @@ final class MockIdleReturnLaunchDelegate: IdleReturnLaunchDelegate {
     var recordNewTabPageDrawnAtLaunchResult: IdleReturnNewTabPageResult = .openedNewTab
     var recordOrdinaryReturnCalled = false
     var lastTimeAwayMs: Int?
+    var releaseHeldNewTabPageCalled = false
 
     func recordOrdinaryReturn(timeAwayMs: Int?) {
         recordOrdinaryReturnCalled = true
@@ -128,6 +133,10 @@ final class MockIdleReturnLaunchDelegate: IdleReturnLaunchDelegate {
         markLastUsedTabAsResumedAfterIdleCalled = true
         lastTimeAwayMs = timeAwayMs
     }
+
+    func releaseHeldNewTabPage() {
+        releaseHeldNewTabPageCalled = true
+    }
 }
 
 @MainActor
@@ -139,7 +148,6 @@ final class LaunchActionHandlerTests {
     let keyboardPresenter = MockKeyboardPresenter()
     let launchSourceManager = MockLaunchSourceManager()
     let idleReturnDelegate = MockIdleReturnLaunchDelegate()
-    let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
     let pixelKitMock = PixelKitMock()
     lazy var launchActionHandler = makeHandler()
 
@@ -153,7 +161,6 @@ final class LaunchActionHandlerTests {
             launchSourceService: launchSourceManager,
             idleReturnOutcome: outcome,
             drewNewTabPage: drewNewTabPage,
-            featureFlagger: featureFlagger,
             idleReturnDelegate: idleReturnDelegate,
             pixelFiring: pixelKitMock
         )
@@ -203,17 +210,6 @@ final class LaunchActionHandlerTests {
 
         #expect(userActivityHandler.handleUserActivityCalled)
         #expect(userActivityHandler.lastHandledUserActivity?.activityType == userActivity.activityType)
-    }
-
-    @Test("Show keyboard when LaunchAction is .standardLaunch")
-    func showKeyboard() {
-        let date = Date()
-        let action = LaunchAction.standardLaunch(lastBackgroundDate: date, isFirstForeground: false)
-
-        launchActionHandler.handleLaunchAction(action)
-
-        #expect(keyboardPresenter.showKeyboardOnLaunchCalled)
-        #expect(keyboardPresenter.lastBackgroundDate == date)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -397,21 +393,11 @@ final class LaunchActionHandlerTests {
     // MARK: - Idle return
 
     @available(iOS 16, macOS 13, *)
-    @Test(
-        "Flag-off or suppressed idle New Tab Page results do not request keyboard focus",
-        .timeLimit(.minutes(1)),
-        arguments: [
-            (false, .keptCurrent),
-            (false, .openedNewTab),
-            (false, .suppressed),
-            (true, .suppressed)
-        ] as [(Bool, IdleReturnNewTabPageResult)]
-    )
-    func whenIdleReturnNTPTreatmentThenIdleReturnHandlerIsCalled(flagOn: Bool, result: IdleReturnNewTabPageResult) {
+    @Test("A suppressed idle New Tab Page result does not request keyboard focus", .timeLimit(.minutes(1)))
+    func whenIdleReturnNTPTreatmentIsSuppressedThenKeyboardIsNotRequested() {
         let date = Date()
-        featureFlagger.enabledFeatureFlags = flagOn ? [.alwaysShowKeyboardOnNewTabPage] : []
         let handler = makeHandler(outcome: .afterIdle(treatment: .ntp, timeAwayMs: nil))
-        idleReturnDelegate.showNewTabPageAfterIdleReturnResult = result
+        idleReturnDelegate.showNewTabPageAfterIdleReturnResult = .suppressed
         idleReturnDelegate.showNewTabPageAfterIdleReturnCalled = false
         keyboardPresenter.showKeyboardOnLaunchCalled = false
 
@@ -421,18 +407,18 @@ final class LaunchActionHandlerTests {
         #expect(!idleReturnDelegate.markLastUsedTabAsResumedAfterIdleCalled)
         #expect(!keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 1)
         #expect(idleReturnDelegate.lastIsFirstForeground == false)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test(
-        "When idle return keeps the current NTP and the flag is on then keyboard focus waits for preparation",
+        "When idle return keeps the current NTP then keyboard focus waits for preparation",
         .timeLimit(.minutes(1)),
         arguments: [false, true]
     )
-    func whenIdleReturnKeepsCurrentNTPAndFlagIsOnThenKeyboardIsCalled(isFirstForeground: Bool) throws {
+    func whenIdleReturnKeepsCurrentNTPThenKeyboardIsCalled(isFirstForeground: Bool) throws {
         let date = Date()
-        featureFlagger.enabledFeatureFlags = [.alwaysShowKeyboardOnNewTabPage]
         let handler = makeHandler(outcome: .afterIdle(treatment: .ntp, timeAwayMs: nil))
         idleReturnDelegate.completesNewTabPageImmediately = false
 
@@ -454,12 +440,12 @@ final class LaunchActionHandlerTests {
         #expect(!keyboardPresenter.hasCompletedAuthentication)
         #expect(!keyboardPresenter.isAfterIdleReturn)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("An inactivity-created New Tab Page requests focus only after creation, including short returns", .timeLimit(.minutes(1)))
     func createdNewTabPageWaitsForCompletion() throws {
-        featureFlagger.enabledFeatureFlags = [.alwaysShowKeyboardOnNewTabPage]
         let handler = makeHandler(outcome: .afterIdle(treatment: .ntp, timeAwayMs: nil))
         idleReturnDelegate.completesNewTabPageImmediately = false
 
@@ -474,24 +460,7 @@ final class LaunchActionHandlerTests {
 
         #expect(!keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 1)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Changing the flag while an idle New Tab Page is prepared does not request focus", .timeLimit(.minutes(1)),
-          arguments: [false, true], [IdleReturnNewTabPageResult.keptCurrent, .openedNewTab])
-    func changingFlagBeforeIdleCompletionDoesNotFocus(flagInitiallyOn: Bool, result: IdleReturnNewTabPageResult) throws {
-        featureFlagger.enabledFeatureFlags = flagInitiallyOn ? [.alwaysShowKeyboardOnNewTabPage] : []
-        let handler = makeHandler(outcome: .afterIdle(treatment: .ntp, timeAwayMs: nil))
-        idleReturnDelegate.completesNewTabPageImmediately = false
-
-        handler.handleLaunchAction(.standardLaunch(lastBackgroundDate: nil, isFirstForeground: true))
-        #expect(idleReturnDelegate.lastIsFirstForeground == true)
-        featureFlagger.enabledFeatureFlags = flagInitiallyOn ? [] : [.alwaysShowKeyboardOnNewTabPage]
-        let completion = try #require(idleReturnDelegate.newTabPageCompletion)
-        completion(result)
-
-        #expect(!keyboardPresenter.showKeyboardOnLaunchCalled)
-        #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -515,7 +484,6 @@ final class LaunchActionHandlerTests {
     )
     func whenIdleReturnLUTTreatmentThenLUTHandlerIsCalled() {
         let date = Date()
-        featureFlagger.enabledFeatureFlags = []
         let handler = makeHandler(outcome: .afterIdle(treatment: .lut, timeAwayMs: nil))
         idleReturnDelegate.markLastUsedTabAsResumedAfterIdleCalled = false
         idleReturnDelegate.showNewTabPageAfterIdleReturnCalled = false
@@ -528,6 +496,7 @@ final class LaunchActionHandlerTests {
         #expect(keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.lastBackgroundDate == date)
         #expect(keyboardPresenter.isAfterIdleReturn)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -537,7 +506,6 @@ final class LaunchActionHandlerTests {
     )
     func whenNoIdleReturnThenKeyboardIsCalled() {
         let date = Date()
-        featureFlagger.enabledFeatureFlags = []
         let handler = makeHandler(outcome: .ordinary(timeAwayMs: nil))
         idleReturnDelegate.showNewTabPageAfterIdleReturnCalled = false
         idleReturnDelegate.markLastUsedTabAsResumedAfterIdleCalled = false
@@ -550,6 +518,7 @@ final class LaunchActionHandlerTests {
         #expect(keyboardPresenter.showKeyboardOnLaunchCalled)
         #expect(keyboardPresenter.lastBackgroundDate == date)
         #expect(!keyboardPresenter.isAfterIdleReturn)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 0)
     }
 
     @available(iOS 16, *)
@@ -575,13 +544,13 @@ final class LaunchActionHandlerTests {
         #expect(idleReturnDelegate.recordNewTabPageDrawnAtLaunchCalled)
         #expect(!idleReturnDelegate.showNewTabPageAfterIdleReturnCalled)
         #expect(!idleReturnDelegate.recordOrdinaryReturnCalled)
+        #expect(!idleReturnDelegate.releaseHeldNewTabPageCalled)
         #expect(idleReturnDelegate.lastTimeAwayMs == 42_000)
     }
 
     @available(iOS 16, *)
     @Test("The keyboard follows a drawn New Tab Page like one opened after idle", .timeLimit(.minutes(1)))
     func drawnNewTabPageRaisesTheKeyboard() {
-        featureFlagger.enabledFeatureFlags = [.alwaysShowKeyboardOnNewTabPage]
         let handler = makeHandler(drewNewTabPage: true)
 
         handler.handleLaunchAction(.standardLaunch(lastBackgroundDate: Date(), isFirstForeground: true))
@@ -604,22 +573,22 @@ final class LaunchActionHandlerTests {
     }
 
     @available(iOS 16, *)
-    @Test("A launch action handled first records the drawn New Tab Page without the keyboard", .timeLimit(.minutes(1)),
+    @Test("A launch action handled first releases the drawn New Tab Page as ordinary, without the keyboard", .timeLimit(.minutes(1)),
           arguments: ["url", "shortcut", "activity"])
-    func launchActionRecordsTheDrawnNewTabPage(kind: String) {
+    func launchActionReleasesTheDrawnNewTabPage(kind: String) {
         let action: LaunchAction = switch kind {
         case "url": .openURL(URL(string: "https://example.com")!)
         case "shortcut": .handleShortcutItem(UIApplicationShortcutItem(type: "test", localizedTitle: "Test"))
         default: .handleUserActivity(NSUserActivity(activityType: "test"))
         }
-        featureFlagger.enabledFeatureFlags = [.alwaysShowKeyboardOnNewTabPage]
         let handler = makeHandler(outcome: .ordinary(timeAwayMs: 42_000), drewNewTabPage: true)
 
         handler.handleLaunchAction(action)
 
-        #expect(idleReturnDelegate.recordNewTabPageDrawnAtLaunchCalled)
-        #expect(idleReturnDelegate.lastTimeAwayMs == 42_000)
+        #expect(idleReturnDelegate.releaseHeldNewTabPageCalled)
+        #expect(!idleReturnDelegate.recordNewTabPageDrawnAtLaunchCalled)
         #expect(keyboardPresenter.showKeyboardOnNewTabPageCreatedCallCount == 0)
+        #expect(keyboardPresenter.appOpenKeyboardDeclinedCallCount == 1)
     }
 
     @available(iOS 16, *)
@@ -636,11 +605,55 @@ final class LaunchActionHandlerTests {
     }
 
     @available(iOS 16, *)
-    @Test("A launch action records nothing when the launch didn't draw the New Tab Page", .timeLimit(.minutes(1)))
+    @Test("A launch action records and releases nothing when the launch didn't draw the New Tab Page", .timeLimit(.minutes(1)))
     func launchActionWithoutDrawnNewTabPageRecordsNothing() {
         launchActionHandler.handleLaunchAction(.openURL(URL(string: "https://example.com")!))
 
         #expect(!idleReturnDelegate.recordNewTabPageDrawnAtLaunchCalled)
+        #expect(!idleReturnDelegate.releaseHeldNewTabPageCalled)
     }
 
+}
+
+@MainActor
+struct IdleReturnForegroundScreenTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A screen or page opened during the launch wait counts as the user acting", .timeLimit(.minutes(1)))
+    func userActedDuringLaunchWait() {
+        let screenLeftOpen = UIViewController()
+        let onNewTabPage = IdleReturnForegroundScreen(presented: nil, wasOnNewTabPage: true, isProtectionEnabled: true)
+        let withScreenLeftOpen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: false, isProtectionEnabled: true)
+
+        #expect(!onNewTabPage.userActed(presented: nil, isOnNewTabPage: true))
+        #expect(onNewTabPage.userActed(presented: UIViewController(), isOnNewTabPage: true))
+        #expect(onNewTabPage.userActed(presented: nil, isOnNewTabPage: false))
+        #expect(!withScreenLeftOpen.userActed(presented: screenLeftOpen, isOnNewTabPage: false))
+        #expect(!withScreenLeftOpen.userActed(presented: nil, isOnNewTabPage: true))
+        #expect(withScreenLeftOpen.userActed(presented: UIViewController(), isOnNewTabPage: false))
+        withExtendedLifetime(screenLeftOpen) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection on, the screen left open is the one captured at foreground", .timeLimit(.minutes(1)))
+    func screenLeftOpenWithProtectionOn() {
+        let screenLeftOpen = UIViewController()
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: true)
+
+        #expect(screen.screenLeftOpen(current: UIViewController()) === screenLeftOpen)
+        withExtendedLifetime(screenLeftOpen) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection off, nothing counts as acting and the current screen is the one closed",
+          .timeLimit(.minutes(1)))
+    func protectionOff() {
+        let screenLeftOpen = UIViewController()
+        let openedDuringWait = UIViewController()
+        let screen = IdleReturnForegroundScreen(presented: screenLeftOpen, wasOnNewTabPage: true, isProtectionEnabled: false)
+
+        #expect(!screen.userActed(presented: openedDuringWait, isOnNewTabPage: false))
+        #expect(screen.screenLeftOpen(current: openedDuringWait) === openedDuringWait)
+        withExtendedLifetime(screenLeftOpen) {}
+    }
 }

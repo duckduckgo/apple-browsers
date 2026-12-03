@@ -81,7 +81,7 @@ struct FeatureFlagsMenuView: View {
                     Text(verbatim: "Default: \(viewModel.defaultValue(for: flag))")
                         .font(.caption)
                         .foregroundColor(.gray)
-                    if flag == .promoPresentationCoordination || flag == .sitePermissions {
+                    if flag == .promoPresentationCoordination {
                         Text(verbatim: "Relaunch required for changes to take effect.")
                             .font(.caption)
                             .foregroundColor(.gray)
@@ -115,6 +115,11 @@ struct FeatureFlagsMenuView: View {
                 Text(verbatim: "Current cohort: \(viewModel.getCurrentCohort(for: flag) ?? "None")")
                     .font(.caption)
                     .foregroundColor(.gray)
+                if flag as? FeatureFlag == .blankFrameOptimizations {
+                    Text(verbatim: "Relaunch required for changes to take effect.")
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                }
             }
         }
     }

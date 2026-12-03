@@ -50,8 +50,8 @@ extension StubbedNetworkTests {
             for try await _ in models.install("fr-en") {}
 
             let folder = try #require(models.installed().first { $0.id == "fr-en" }?.folder)
-            #expect(try String(contentsOf: folder.appendingPathComponent("hello.txt"), encoding: .utf8) == "hello")
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "hello.txt"])
+            #expect(try String(contentsOf: folder.appendingPathComponent("model"), encoding: .utf8) == "hello")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "model"])
         }
 
         @available(iOS 16, macOS 13, *)
@@ -60,7 +60,7 @@ extension StubbedNetworkTests {
             let models = try makeModels(manifest: manifest(decompressedHash: String(repeating: "0", count: 64)), file: zst)
             await models.refreshManifest()
 
-            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "hello.txt")) {
+            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "model")) {
                 for try await _ in models.install("fr-en") {}
             }
             #expect(models.installed().isEmpty)
@@ -84,6 +84,15 @@ extension StubbedNetworkTests {
             await models.refreshManifest()
 
             await #expect(throws: TranslationModelsError.unknownPair("xx-en")) { for try await _ in models.install("xx-en") {} }
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a file role that would leave the pair's folder is rejected", .timeLimit(.minutes(1)))
+        func roleKeyThatLeavesFolderIsRejected() async throws {
+            let models = try makeModels(manifest: manifest(role: "../x"), file: zst)
+            await models.refreshManifest()
+
+            await #expect(throws: ModelStoreError.invalidName("../x")) { for try await _ in models.install("fr-en") {} }
         }
 
         @available(iOS 16, macOS 13, *)
@@ -160,13 +169,13 @@ extension StubbedNetworkTests {
         }
 
         /// A manifest with one pair whose single file is `hello.txt.zst`.
-        private func manifest(pairID: String = "fr-en", compressed: Data? = nil, decompressedHash: String = helloSHA256) -> Data {
+        private func manifest(pairID: String = "fr-en", role: String = "model", compressed: Data? = nil, decompressedHash: String = helloSHA256) -> Data {
             let compressed = compressed ?? zst
             let sha256 = SHA256.hash(data: compressed).map { String(format: "%02x", $0) }.joined()
             return Data("""
             {"schemaVersion": 1, "baseUrl": "https://models.test/", "models": {"\(pairID)": {
               "sourceLanguage": "fr", "targetLanguage": "en", "version": "1", "totalBytes": \(compressed.count),
-              "files": {"model": {"path": "\(pairID)/hello.txt.zst", "bytes": \(compressed.count), "sha256": "\(sha256)",
+              "files": {"\(role)": {"path": "\(pairID)/hello.txt.zst", "bytes": \(compressed.count), "sha256": "\(sha256)",
                                   "decompressedSize": 5, "decompressedHash": "\(decompressedHash)"}}}}}
             """.utf8)
         }

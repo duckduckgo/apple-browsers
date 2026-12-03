@@ -37,7 +37,6 @@ extension TranslationModel: TranslationEngine {
 
 public enum PageTranslatorError: DDGError {
     case notInstalled(String)
-    case missingFile(String)
     case countMismatch
 
     public static var errorDomain: String { "com.duckduckgo.webPageTranslation.PageTranslatorError" }
@@ -45,7 +44,6 @@ public enum PageTranslatorError: DDGError {
     public var errorCode: Int {
         switch self {
         case .notInstalled: return 1
-        case .missingFile: return 2
         case .countMismatch: return 3
         }
     }
@@ -53,7 +51,6 @@ public enum PageTranslatorError: DDGError {
     public var description: String {
         switch self {
         case .notInstalled(let pairID): return "Translation model \(pairID) isn't installed"
-        case .missingFile(let role): return "The manifest pair has no \(role) file"
         case .countMismatch: return "TranslateKit returned a different number of results than inputs"
         }
     }

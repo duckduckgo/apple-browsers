@@ -108,7 +108,7 @@ struct PageTranslatorTests {
         #expect(updates == [PageTranslationUpdate(id: 1, text: "Bonjour (en)"),
                             PageTranslationUpdate(id: 3, text: "Merci (en)"),
                             PageTranslationUpdate(id: 2, tree: "<b>Salut</b> (en)")])
-        #expect(loads.specs.map(\.modelPath) == ["/models/fr-en/model.bin"])
+        #expect(loads.specs.map(\.modelPath) == ["/models/fr-en/model"])
     }
 
     @available(iOS 16, macOS 13, *)

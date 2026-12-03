@@ -58,26 +58,21 @@ public struct TranslationManifest: Decodable, Equatable, Sendable {
         return manifest
     }
 
-    /// The pair's files as a ModelStore bundle. Each file is named after the last component of its path, without `.zst`.
+    /// The pair's files as a ModelStore bundle. Each file is named after its role, which stays the same across versions.
     public func bundle(for pairID: String) -> ModelBundle? {
         guard let pair = models[pairID] else {
             return nil
         }
 
-        let files = pair.files.values
-            .map { file in
-                ModelFile(name: Self.name(of: file.path),
+        let files = pair.files
+            .map { role, file in
+                ModelFile(name: role,
                           url: baseUrl.appendingPathComponent(file.path),
                           size: file.bytes,
                           sha256: file.sha256)
             }
             .sorted { $0.name < $1.name }
         return ModelBundle(id: pairID, version: pair.version, files: files)
-    }
-
-    static func name(of path: String) -> String {
-        let name = (path as NSString).lastPathComponent
-        return name.hasSuffix(".zst") ? String(name.dropLast(4)) : name
     }
 }
 
@@ -97,23 +92,24 @@ extension TranslationManifest.Pair {
     public func modelSpec(in folder: URL) throws -> ModelSpec {
         ModelSpec(sourceLang: sourceLanguage,
                   targetLang: targetLanguage,
-                  modelPath: try installedPath(of: FileRole.model, in: folder),
-                  vocabPaths: try vocabPaths(in: folder),
-                  shortlistPath: try installedPath(of: FileRole.lexicalShortlist, in: folder))
+                  modelPath: installedPath(of: FileRole.model, in: folder),
+                  vocabPaths: vocabPaths(in: folder),
+                  shortlistPath: installedPath(of: FileRole.lexicalShortlist, in: folder))
     }
 
-    /// The shared vocabulary, or the source's then the target's.
-    private func vocabPaths(in folder: URL) throws -> [String] {
-        if files[FileRole.vocab] != nil {
-            return [try installedPath(of: FileRole.vocab, in: folder)]
+    /// The shared vocabulary, or the source's then the target's. Read from the folder, since the installed version
+    /// can differ from the one the manifest lists now.
+    private func vocabPaths(in folder: URL) -> [String] {
+        let shared = installedPath(of: FileRole.vocab, in: folder)
+        if FileManager.default.fileExists(atPath: shared) {
+            return [shared]
         }
-        return [try installedPath(of: FileRole.sourceVocab, in: folder),
-                try installedPath(of: FileRole.targetVocab, in: folder)]
+        return [installedPath(of: FileRole.sourceVocab, in: folder),
+                installedPath(of: FileRole.targetVocab, in: folder)]
     }
 
-    private func installedPath(of role: String, in folder: URL) throws -> String {
-        guard let file = files[role] else { throw PageTranslatorError.missingFile(role) }
-        return folder.appendingPathComponent(TranslationManifest.name(of: file.path)).path
+    private func installedPath(of role: String, in folder: URL) -> String {
+        folder.appendingPathComponent(role).path
     }
 }
 

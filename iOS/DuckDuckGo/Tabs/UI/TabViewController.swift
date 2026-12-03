@@ -881,6 +881,14 @@ class TabViewController: UIViewController {
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
     private var pageLoads = 0
     private(set) var pageTranslationOffer: PageTranslationOffer?
+    /// The page the user went back to the original of; it doesn't get the banner again.
+    private var revertedTranslationURL: URL?
+    /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
+    // Never pruned; each entry is tiny, and a tab rarely translates many pages.
+    private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
+    private var translatedPageID: String?
+    /// A restored page has no session.
+    private var restoredTranslationState: PageTranslationSession.State?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     var tabAttachmentSource: MultiTabAttachmentSource?
 
@@ -2219,6 +2227,8 @@ class TabViewController: UIViewController {
 
         guard let newURL = newURL else { return }
 
+        forgetRevertedTranslationIfLeavingPage(for: newURL)
+
         if url == nil {
             url = newURL
         } else if addressBarURLFilter.shouldUpdate(for: newURL) {
@@ -3043,7 +3053,10 @@ extension TabViewController: PageTranslationProgress {
         progressWorker.didFinishLoading(.translation)
     }
 
-    func translationStateDidChange(_ state: PageTranslationSession.State) {}
+    func translationStateDidChange(_ state: PageTranslationSession.State) {
+        rememberTranslatedPage(state)
+        delegate?.tabDidChangePageTranslationState(self)
+    }
 }
 
 // MARK: - WKNavigationDelegate
@@ -3233,11 +3246,17 @@ extension TabViewController: WKNavigationDelegate {
 
         let pageLoad = pageLoads
         Task { [weak self, weak webView] in
+            guard let webView else { return }
+            // Detecting the language of translated text would offer the wrong translation.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id] {
+                restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
+                return
+            }
             // Dropped if another page started loading while detecting; a URL change within the page, such as replaceState, keeps it.
-            guard let webView, let pageOffer = await provider.offer(in: webView),
+            guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
-            if pageOffer.showsBanner {
+            if pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) {
                 showTranslationBanner(pageOffer.offer)
             }
         }
@@ -3290,7 +3309,11 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     var pageTranslationState: PageTranslationSession.State {
-        pageTranslationSession?.state ?? .idle
+        pageTranslationSession?.state ?? restoredTranslationState ?? .idle
+    }
+
+    var isPageTranslated: Bool {
+        pageTranslationState == .partiallyTranslated || pageTranslationState == .fullyTranslated
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {
@@ -3301,7 +3324,15 @@ extension TabViewController: WKNavigationDelegate {
     /// Reloading is the only way back: the page's original text isn't kept.
     func showOriginalPage() {
         cancelPageTranslation()
+        revertedTranslationURL = webView.url
         reload()
+    }
+
+    static func showsTranslationBanner(at url: URL, reverted: URL?) -> Bool {
+        guard let reverted else {
+            return true
+        }
+        return !isSamePage(url, as: reverted)
     }
 
     private func startTranslation(_ offer: TranslationOffer) {
@@ -3315,11 +3346,50 @@ extension TabViewController: WKNavigationDelegate {
         session.start(offer)
     }
 
+    /// The same URL apart from its fragment.
+    static func isSamePage(_ url: URL, as page: URL) -> Bool {
+        func withoutFragment(_ url: URL) -> URL? {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.fragment = nil
+            return components?.url
+        }
+        return withoutFragment(url) == withoutFragment(page)
+    }
+
+    /// Show Original reloads the page, so the reverted page is known by its URL rather than its load; any change
+    /// other than an in-page link lets the banner come back.
+    private func forgetRevertedTranslationIfLeavingPage(for newURL: URL) {
+        if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
+            self.revertedTranslationURL = nil
+        }
+    }
+
     /// Stops the page's translation, if any, and clears its bar; a bar that a page load has taken over stays.
     private func cancelPageTranslation() {
         pageTranslationSession?.cancel()
         pageTranslationSession = nil
         progressWorker.didCancelLoading(.translation)
+        if restoredTranslationState != nil {
+            restoredTranslationState = nil
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
+
+    private func rememberTranslatedPage(_ state: PageTranslationSession.State) {
+        guard state == .partiallyTranslated || state == .fullyTranslated, let pageTranslationOffer, let webView else { return }
+        let id = translatedPageID ?? UUID().uuidString
+        if translatedPageID == nil {
+            translatedPageID = id
+            webView.markTranslatedPage(id)
+        }
+        translatedPages[id] = (pageTranslationOffer, state)
+    }
+
+    private func restoreTranslatedPage(id: String, offer: PageTranslationOffer, state: PageTranslationSession.State) {
+        translatedPageID = id
+        pageTranslationOffer = offer
+        restoredTranslationState = state
+        delegate?.tabDidChangePageTranslationState(self)
     }
 
     /// `nil` unless the last observed main-frame response was for this URL.
@@ -3439,6 +3509,7 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: false)
             cancelPageTranslation()
             pageTranslationOffer = nil
+            translatedPageID = nil
         }
         if webView === self.webView, case .available = aiChatContextualAttachMoreTabsFeature.state {
             if initialAIChatPromptSession.didStartNavigation(navigation) {

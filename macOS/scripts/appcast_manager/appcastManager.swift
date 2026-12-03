@@ -986,15 +986,7 @@ func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool
             print("❌ Failed to copy the appcast item of \(version) (\(removed.build)).")
             return false
         }
-        // generate_appcast places a new item the same way: above the first item with an older build
-        let olderItem = items(in: doc).first { existingItem in
-            existingItem.buildNumber.map { isVersion($0, olderThan: removed.build) } ?? false
-        }
-        if let olderItem {
-            channel.insertChild(item, at: olderItem.index)
-        } else {
-            channel.addChild(item)
-        }
+        insert(item, build: removed.build, into: channel, of: doc)
     }
     guard rewriteAppcast(doc, at: appcastURL) else {
         return false
@@ -1003,6 +995,18 @@ func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool
         print("♻️  Kept \(version) (\(removed.build)) in the appcast, because \(version) is not released to the public channel yet.")
     }
     return true
+}
+
+/// Inserts the item the same way `generate_appcast` places a new item: above the first item with an older build.
+func insert(_ item: XMLElement, build: String, into channel: XMLElement, of doc: XMLDocument) {
+    let olderItem = items(in: doc).first { existingItem in
+        existingItem.buildNumber.map { isVersion($0, olderThan: build) } ?? false
+    }
+    if let olderItem {
+        channel.insertChild(item, at: olderItem.index)
+    } else {
+        channel.addChild(item)
+    }
 }
 
 func items(in doc: XMLDocument) -> [XMLElement] {

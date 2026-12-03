@@ -330,7 +330,9 @@ extension MainViewController {
     /// Presents the "Delete This Chat" fire confirmation sheet during Duck.ai onboarding.
     func presentDuckAIFireConfirmation() {
         let presenter = FireConfirmationPresenter()
-        let source: UIView = findFireButton() ?? viewCoordinator.toolbar
+        // iPad: anchor to the Fire button in the tab bar, like performFirePressed.
+        let tabsBarFireButton = viewCoordinator.tabBarContainer.isHidden ? nil : tabsBarController?.fireButton
+        let source: UIView = tabsBarFireButton ?? findFireButton() ?? viewCoordinator.toolbar
         presenter.presentFireConfirmation(
             on: self,
             attachPopoverTo: source,

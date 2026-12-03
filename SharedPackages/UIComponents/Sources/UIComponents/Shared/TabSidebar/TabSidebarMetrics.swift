@@ -18,17 +18,52 @@
 
 import SwiftUI
 
-/// Sidebar geometry. Only touch-target sizes and the title font differ by platform.
+/// Sidebar geometry. macOS follows the Windows browser's vertical tabs; iPad keeps touch-sized capsules.
 public enum TabSidebarMetrics {
 
 #if os(macOS)
-    public static let rowHeight: CGFloat = 36
+    public static let rowHeight: CGFloat = 32
     /// Hit area of the close and audio buttons; the drawn button stays `accessoryButtonSize`.
     public static let accessoryHitSize: CGFloat = 20
     /// Default icon rail width; the macOS host passes its measured traffic-light width instead.
     public static let compactWidth: CGFloat = 76
-    public static let rowHorizontalPadding: CGFloat = 12
-    static let titleFont: Font = .system(size: 13)
+    public static let rowHorizontalPadding: CGFloat = 10
+    static let titleFont: Font = .system(size: 12)
+    public static let rowSpacing: CGFloat = 4
+    public static let pinnedSpacing: CGFloat = 4
+    /// Pinned tiles share a row down to this width, then wrap.
+    static let pinnedTileMinWidth: CGFloat = 32
+    public static let shape = RoundedRectangle(cornerRadius: 8, style: .circular)
+    static let accessoryShape = RoundedRectangle(cornerRadius: 6, style: .circular)
+    /// Inset of the line under pinned tabs, from the sidebar's edges.
+    static let separatorInset: CGFloat = 16
+    /// The toggle and options buttons match the navigation bar's: 28pt with a 9pt radius.
+    static let toggleButtonSize: CGFloat = 28
+    static let toolbarButtonShape = RoundedRectangle(cornerRadius: 9, style: .circular)
+    /// A long title fades out over this many points instead of ending in an ellipsis.
+    static let titleFadeLength: CGFloat = 16
+    /// Gap above New Tab, and below it once it sticks to the foot.
+    static let newTabPadding: CGFloat = 8
+    static let hoverOpacity: Double = 0.6
+
+    /// Loading: the favicon shrinks into a circle and a ring spins around it.
+    static let loadingFaviconScale: CGFloat = 12 / 16
+    static let loadingRingSize: CGFloat = 20
+    static let loadingRingWidth: CGFloat = 1.5
+    /// Fraction of the circle the arc covers, fading in from its tail.
+    static let loadingRingArc: CGFloat = 0.6
+    static let loadingRevolution: TimeInterval = 0.5
+    static let loadingFade: Animation = .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.2)
+    static let fillFade: Animation = .linear(duration: 0.083)
+
+    /// Width of the expand/collapse; the host drives it with the same timing.
+    public static let unfurlDuration: TimeInterval = 0.15
+    /// CSS `ease`, as on Windows.
+    public static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
+    static let reflowAnimation: Animation = .timingCurve(0.25, 0.1, 0.25, 1, duration: unfurlDuration)
+    /// Titles fade out over the first 60% of the change and in over the last 60%.
+    static let titleFadeIn: Animation = .linear(duration: unfurlDuration * 0.6).delay(unfurlDuration * 0.4)
+    static let titleFadeOut: Animation = .linear(duration: unfurlDuration * 0.6)
 #else
     public static let rowHeight: CGFloat = 44
     public static let accessoryHitSize: CGFloat = 36
@@ -37,6 +72,18 @@ public enum TabSidebarMetrics {
     /// Makes a rail row exactly `rowHeight` wide, so it's a circle.
     public static let rowHorizontalPadding: CGFloat = 14
     static let titleFont: Font = .subheadline
+    public static let rowSpacing: CGFloat = 2
+    public static let pinnedSpacing: CGFloat = 6
+    /// One shape for every sidebar fill: fully rounded.
+    public static let shape = Capsule(style: .circular)
+
+    /// Width of the expand/collapse; hosts drive it with the same timing (ease-in-out: the sidebar is already on screen).
+    public static let unfurlDuration: TimeInterval = 0.25
+    /// Titles enter after the reveal clears the favicon and leave before the rail closes over them.
+    /// Pinned tiles move to their new grid slots with the width change.
+    static let reflowAnimation: Animation = .easeInOut(duration: unfurlDuration)
+    static let titleFadeIn: Animation = .easeOut(duration: 0.15).delay(0.05)
+    static let titleFadeOut: Animation = .easeOut(duration: 0.1)
 #endif
 
     /// Equal on both sides and sized so the favicon sits at the rail's centre, in both layouts,
@@ -46,7 +93,6 @@ public enum TabSidebarMetrics {
     }
     public static let listTopPadding: CGFloat = 8
     public static let listBottomPadding: CGFloat = 8
-    public static let rowSpacing: CGFloat = 2
     /// Only shows once large text outgrows `rowHeight`.
     public static let rowVerticalPadding: CGFloat = 4
     public static let rowContentSpacing: CGFloat = 8
@@ -59,11 +105,7 @@ public enum TabSidebarMetrics {
 
     /// A pinned tile is a rail row: same width in both layouts, so the grid reflows instead of stretching.
     public static let pinnedTileWidth: CGFloat = 2 * (rowHorizontalPadding + faviconSize / 2)
-    public static let pinnedSpacing: CGFloat = 6
     public static let pinnedBottomPadding: CGFloat = 8
-
-    /// One shape for every sidebar fill: fully rounded on all platforms.
-    public static let shape = Capsule(style: .circular)
 
     public static let selectedStrokeWidth: CGFloat = 1
     public static let selectedShadowRadius: CGFloat = 1
@@ -73,13 +115,6 @@ public enum TabSidebarMetrics {
     public static let floatingShadowRadius: CGFloat = 6
     public static let floatingShadowY: CGFloat = 2
 
-    /// Width of the expand/collapse; hosts drive it with the same timing (ease-in-out: the sidebar is already on screen).
-    public static let unfurlDuration: TimeInterval = 0.25
-    /// Titles enter after the reveal clears the favicon and leave before the rail closes over them.
-    /// Pinned tiles move to their new grid slots with the width change.
-    static let reflowAnimation: Animation = .easeInOut(duration: unfurlDuration)
-    static let titleFadeIn: Animation = .easeOut(duration: 0.15).delay(0.05)
-    static let titleFadeOut: Animation = .easeOut(duration: 0.1)
     static let surfaceFade: Animation = .easeOut(duration: 0.15)
     static let rowAnimation: Animation = .spring(response: 0.3, dampingFraction: 0.85)
 }

@@ -72,6 +72,7 @@ public struct TabSidebarMenuItem {
 
     enum Kind {
         case button(title: String, image: Image?, role: ButtonRole?, isEnabled: Bool, action: () -> Void)
+        case toggle(title: String, isOn: Bool, action: () -> Void)
         case divider
     }
 
@@ -83,6 +84,11 @@ public struct TabSidebarMenuItem {
                               isEnabled: Bool = true,
                               action: @escaping () -> Void) -> TabSidebarMenuItem {
         TabSidebarMenuItem(kind: .button(title: title, image: image, role: role, isEnabled: isEnabled, action: action))
+    }
+
+    /// A checkable item; `action` flips it.
+    public static func toggle(_ title: String, isOn: Bool, action: @escaping () -> Void) -> TabSidebarMenuItem {
+        TabSidebarMenuItem(kind: .toggle(title: title, isOn: isOn, action: action))
     }
 
     public static var divider: TabSidebarMenuItem {
@@ -117,6 +123,29 @@ public struct TabSidebarStrings {
         self.moveDown = moveDown
         self.pinnedTabs = pinnedTabs
         self.untitled = untitled
+    }
+}
+
+/// The row above the list on macOS, where the traffic lights hold the top corner: the sidebar toggle,
+/// and a menu of sidebar options beside it while the sidebar is open.
+public struct TabSidebarToolbar {
+    public let toggleLabel: String
+    /// Which way the toggle points: open shows the close glyph, a rail or peek shows the open glyph.
+    public let isDocked: Bool
+    public let toggle: () -> Void
+    public let menuLabel: String
+    public let menu: () -> [TabSidebarMenuItem]
+
+    public init(toggleLabel: String,
+                isDocked: Bool,
+                toggle: @escaping () -> Void,
+                menuLabel: String,
+                menu: @escaping () -> [TabSidebarMenuItem]) {
+        self.toggleLabel = toggleLabel
+        self.isDocked = isDocked
+        self.toggle = toggle
+        self.menuLabel = menuLabel
+        self.menu = menu
     }
 }
 

@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class StripePurchaseFlowMock: StripePurchaseFlow {
     public var prepareSubscriptionPurchaseResult: Result<PrepareResult, StripePurchaseFlowError>
 

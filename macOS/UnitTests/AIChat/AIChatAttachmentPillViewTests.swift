@@ -113,7 +113,7 @@ struct AIChatAttachmentPillViewTests {
             #expect(pill.fittingSize == NSSize(width: 174, height: 40))
         }
         let label = try #require(subviews(of: long).compactMap { $0 as? NSTextField }.first)
-        let titleFrame = label.alignmentRect(forFrame: label.frame)
+        let titleFrame = long.convert(label.alignmentRect(forFrame: label.bounds), from: label)
         #expect(titleFrame.maxX <= 174 - 12 - 16 - 4 + 0.5, "the title ends before the remove button, at \(titleFrame.maxX)")
         #expect(titleFrame.height < 20, "one line")
         #expect(label.lineBreakMode == .byTruncatingTail)
@@ -161,6 +161,43 @@ struct AIChatAttachmentPillViewTests {
         #expect(pills(in: carousel).first === pill)
         #expect(pill?.accessibilityLabel() == "duckduckgo.com")
         #expect(pill?.toolTip == "duckduckgo.com")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only the pasted-text pill shows its own character count, and only while over the limit, clearing live", .timeLimit(.minutes(1)))
+    func countShowsOnlyOnPastedTextOverLimit() {
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.usesPills = true
+        carousel.setAttachments([.tab(tab), .file(file), .pastedText(pastedText)])
+        let count = UserText.aiChatCharacterCount(pastedText.length)
+
+        #expect(countLabels(in: carousel).isEmpty, "hidden while under the limit")
+
+        carousel.isPastedTextOverLimit = true
+        #expect(countLabels(in: carousel) == [count], "pasted-text pill only; tab and file pills have none")
+        #expect(pills(in: carousel).last?.accessibilityLabel() == "Edit pasted text, Planning a quieter weekend, \(count)")
+
+        carousel.isPastedTextOverLimit = false
+        #expect(countLabels(in: carousel).isEmpty)
+        #expect(pills(in: carousel).last?.accessibilityLabel() == "Edit pasted text, Planning a quieter weekend")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A pasted-text pill created while over the limit shows the count at once", .timeLimit(.minutes(1)))
+    func countShowsOnNewPill() {
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.usesPills = true
+        carousel.isPastedTextOverLimit = true
+        carousel.setAttachments([.pastedText(pastedText)])
+
+        #expect(countLabels(in: carousel) == [UserText.aiChatCharacterCount(pastedText.length)])
+    }
+
+    /// The visible count lines, i.e. the unhidden text fields reading this paste's count.
+    private func countLabels(in view: NSView) -> [String] {
+        subviews(of: view).compactMap { $0 as? NSTextField }
+            .filter { !$0.isHidden && $0.stringValue == UserText.aiChatCharacterCount(pastedText.length) }
+            .map(\.stringValue)
     }
 
     private func pills(in view: NSView) -> [AIChatAttachmentPillView] {

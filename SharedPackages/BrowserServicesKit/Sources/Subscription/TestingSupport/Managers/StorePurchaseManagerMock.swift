@@ -18,8 +18,8 @@
 
 import Combine
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class StorePurchaseManagerMock: StorePurchaseManager {
 
     public var purchasedProductIDs: [String] = []

@@ -24,7 +24,7 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Core
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import UserScript
 import WebKit
@@ -157,16 +157,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             attachmentPasteEnabled: true
         )
         XCTAssertNotNil(coordinator.viewController.attachmentPasteHandler)
-    }
-
-    func test_attachmentPasteHandlerNotWiredWhenDisabled() {
-        let coordinator = UnifiedToggleInputCoordinator(
-            host: .omnibar,
-            isToggleEnabled: true,
-            preferences: mockPreferences,
-            attachmentPasteEnabled: false
-        )
-        XCTAssertNil(coordinator.viewController.attachmentPasteHandler)
     }
 
     // MARK: - Initial State

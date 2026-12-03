@@ -18,9 +18,8 @@
 
 import XCTest
 import WebKit
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 import BrowserServicesKitTestsUtils
-import SubscriptionTestingUtilities
 
 @MainActor
 final class ScriptRequestValidatorTests: XCTestCase {

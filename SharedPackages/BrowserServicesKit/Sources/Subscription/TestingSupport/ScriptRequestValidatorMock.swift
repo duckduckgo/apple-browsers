@@ -18,10 +18,10 @@
 
 import Foundation
 import WebKit
-@testable import Subscription
 
 /// Mock implementation of `ScriptRequestValidator` for testing purposes.
 /// Allows configuring the validation result and tracking validation attempts.
+@_spi(Testing)
 public final class ScriptRequestValidatorMock: ScriptRequestValidator {
 
     /// The result to return from `canPageRequestToken`. Defaults to `true`.

@@ -17,8 +17,8 @@
 //
 
 import Foundation
-import Subscription
 
+@_spi(Testing)
 public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
     public var purchaseSubscriptionResult: Result<PurchaseResult, AppStorePurchaseFlowError>?
     public var completeSubscriptionPurchaseResult: Result<PurchaseUpdate, AppStorePurchaseFlowError>?

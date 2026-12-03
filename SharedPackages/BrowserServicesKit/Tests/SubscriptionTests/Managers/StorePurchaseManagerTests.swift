@@ -17,8 +17,7 @@
 //
 
 import XCTest
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import StoreKit
 import Combine
 import Networking

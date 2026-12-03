@@ -192,7 +192,8 @@ struct SelectionToolbarMenuView: View {
         .padding(SelectionToolbarMetrics.menuPadding)
         .frame(minWidth: SelectionToolbarMetrics.menuMinWidth, alignment: .leading)
         .fixedSize()
-        .selectionToolbarSurface(cornerRadius: SelectionToolbarMetrics.menuCornerRadius, palette: themeManager.designColorPalette)
+        .selectionToolbarSurface(RoundedRectangle(cornerRadius: SelectionToolbarMetrics.menuCornerRadius, style: .continuous),
+                                 palette: themeManager.designColorPalette)
         .background(SelectionToolbarHoverArea { isInside in
             if isInside {
                 menus.keepOpen()

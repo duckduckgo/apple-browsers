@@ -34,7 +34,7 @@ enum SelectionSkillIcons {
         "grammar": { DesignSystemImages.Glyphs.Size16.check },
         "keypoints": { DesignSystemImages.Glyphs.Size16.menuList },
         "shorten": { DesignSystemImages.Glyphs.Size16.messageShort },
-        "summarize": { DesignSystemImages.Glyphs.Size16.summary },
+        "summarize": { DesignSystemImages.Glyphs.Size16.aiSummary },
         "tone": { DesignSystemImages.Glyphs.Size16.emoji },
         "translate": { DesignSystemImages.Glyphs.Size16.translateAi },
         "word": { DesignSystemImages.Glyphs.Size16.edit },

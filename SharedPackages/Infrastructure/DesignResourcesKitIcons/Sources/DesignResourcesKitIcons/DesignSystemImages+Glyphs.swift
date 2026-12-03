@@ -156,6 +156,7 @@ public extension DesignSystemImages {
         public enum Size16 {
             public static var returnTo: DesignSystemImage { .init(resource: .returnTo16) }
             public static var aiGeneral: DesignSystemImage { .init(resource: .aiGeneral16) }
+            public static var aiSummary: DesignSystemImage { .init(resource: .aiSummary16) }
             public static var priceTag: DesignSystemImage { .init(resource: .priceTag16) }
             public static var accessibility: DesignSystemImage { .init(resource: .accessibility16) }
             public static var add: DesignSystemImage { .init(resource: .add16) }

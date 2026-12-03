@@ -7136,7 +7136,7 @@
       }
     },
     "aichat.character-count" : {
-      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
+      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@). The second argument is the count as display text, such as '16.8K'; the first is the real count used to pick the plural form",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -7153,13 +7153,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg character"
+                      "value" : "%2$@ character"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg characters"
+                      "value" : "%2$@ characters"
                     }
                   }
                 }

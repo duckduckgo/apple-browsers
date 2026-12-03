@@ -1121,7 +1121,10 @@ struct UserText {
             value: "%#@characters@",
             comment: "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)"
         )
-        return String.localizedStringWithFormat(template, count)
+        let display = count >= 10_000
+            ? count.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+            : count.formatted(.number)
+        return String.localizedStringWithFormat(template, count, display)
     }
     static func aiChatPromptOverLimitError(_ excess: Int) -> String {
         let template = NSLocalizedString(

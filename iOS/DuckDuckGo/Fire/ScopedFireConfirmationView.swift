@@ -91,7 +91,7 @@ struct ScopedFireConfirmationView: View {
 
     /// 44pt circle like default iOS buttons. On iOS 26+ the close button adopts the native glass look;
     /// earlier versions keep the filled circle. The settings button has no resting background so close stays first in the hierarchy.
-    private struct ToolbarButtonStyle: ButtonStyle {
+    struct ToolbarButtonStyle: ButtonStyle {
         let isClose: Bool
         @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 

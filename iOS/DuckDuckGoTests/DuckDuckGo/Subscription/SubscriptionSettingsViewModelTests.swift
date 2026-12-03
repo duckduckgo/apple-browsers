@@ -20,8 +20,7 @@
 import XCTest
 import Combine
 @testable import DuckDuckGo
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
 import Persistence
 

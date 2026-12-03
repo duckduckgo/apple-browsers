@@ -58,10 +58,7 @@ final class AIChatAttachmentsCarouselView: NSView {
     /// Outer height for the attachments shown now: pills are shorter than cards, so a pill-only row shrinks.
     var expandedHeight: CGFloat {
         guard usesPills else { return Self.expandedHeight }
-        let rowHeight = attachments.map { entry -> CGFloat in
-            if case .image = entry { return AIChatImageAttachmentThumbnailView.totalHeight }
-            return AIChatAttachmentPillView.totalHeight
-        }.max() ?? 0
+        let rowHeight = attachments.isEmpty ? 0 : AIChatAttachmentPillView.totalHeight
         return rowHeight + 2 * Self.shadowMargin
     }
 
@@ -149,6 +146,9 @@ final class AIChatAttachmentsCarouselView: NSView {
             for case let card as AIChatFileAttachmentCardView in viewsByAttachmentId.values {
                 card.showsCharacterCount = isPastedTextOverLimit
             }
+            for case let pill as AIChatAttachmentPillView in viewsByAttachmentId.values {
+                pill.showsCharacterCount = isPastedTextOverLimit
+            }
         }
     }
 
@@ -234,25 +234,7 @@ final class AIChatAttachmentsCarouselView: NSView {
                     stackView.removeArrangedSubview(existing)
                     stackView.insertArrangedSubview(existing, at: index)
                 }
-                // Resize-replacement path: the same image attachment id can carry a freshly
-                // resized `NSImage`. Update the rendered thumbnail in place.
-                if case .image(let image) = entry, let thumbnail = existing as? AIChatImageAttachmentThumbnailView {
-                    thumbnail.updateImage(image.image)
-                }
-                // Same for tabs: navigation and late title / favicon keep the id.
-                if case .tab(let tab) = entry, let card = existing as? AIChatTabAttachmentCardView {
-                    card.update(with: tab)
-                }
-                if case .tab(let tab) = entry, let pill = existing as? AIChatAttachmentPillView {
-                    pill.update(with: tab)
-                }
-                // And an edited paste: same id, new length and label.
-                if case .pastedText(let pastedText) = entry, let card = existing as? AIChatFileAttachmentCardView {
-                    card.update(with: pastedText)
-                }
-                if case .pastedText(let pastedText) = entry, let pill = existing as? AIChatAttachmentPillView {
-                    pill.update(with: pastedText)
-                }
+                refresh(existing, with: entry)
                 continue
             }
             let view = makeView(for: entry)
@@ -264,6 +246,32 @@ final class AIChatAttachmentsCarouselView: NSView {
         lastAddedAttachmentId = newAttachments.last(where: { addedIds.contains($0.attachmentId) })?.attachmentId
 
         onAttachmentsChanged?()
+    }
+
+    /// Re-renders a reused view for the same id whose content changed in place.
+    private func refresh(_ existing: NSView, with entry: AIChatPanelAttachment) {
+        // Resize-replacement path: the same image attachment id can carry a freshly
+        // resized `NSImage`. Update the rendered thumbnail in place.
+        if case .image(let image) = entry, let thumbnail = existing as? AIChatImageAttachmentThumbnailView {
+            thumbnail.updateImage(image.image)
+        }
+        // Same for tabs: navigation and late title / favicon keep the id.
+        if case .tab(let tab) = entry, let card = existing as? AIChatTabAttachmentCardView {
+            card.update(with: tab)
+        }
+        if case .image(let image) = entry, let pill = existing as? AIChatAttachmentPillView {
+            pill.update(with: image.image)
+        }
+        if case .tab(let tab) = entry, let pill = existing as? AIChatAttachmentPillView {
+            pill.update(with: tab)
+        }
+        // And an edited paste: same id, new length and label.
+        if case .pastedText(let pastedText) = entry, let card = existing as? AIChatFileAttachmentCardView {
+            card.update(with: pastedText)
+        }
+        if case .pastedText(let pastedText) = entry, let pill = existing as? AIChatAttachmentPillView {
+            pill.update(with: pastedText)
+        }
     }
 
     /// Scrolls the carousel so the attachment most recently added in the previous
@@ -333,6 +341,12 @@ final class AIChatAttachmentsCarouselView: NSView {
     private func makeView(for entry: AIChatPanelAttachment) -> NSView {
         switch entry {
         case .image(let imageAttachment):
+            if usesPills {
+                let pill = AIChatAttachmentPillView(image: imageAttachment)
+                let id = imageAttachment.id
+                pill.onRemove = { [weak self] in self?.onImageAttachmentRemoveRequested?(id) }
+                return pill
+            }
             let view = AIChatImageAttachmentThumbnailView(attachment: imageAttachment)
             view.onRemove = { [weak self] id in
                 self?.onImageAttachmentRemoveRequested?(id)
@@ -365,6 +379,7 @@ final class AIChatAttachmentsCarouselView: NSView {
                 let pill = AIChatAttachmentPillView(pastedText: pastedText)
                 pill.onRemove = remove
                 pill.onEdit = edit
+                pill.showsCharacterCount = isPastedTextOverLimit
                 return pill
             }
             let view = AIChatFileAttachmentCardView(pastedText: pastedText)

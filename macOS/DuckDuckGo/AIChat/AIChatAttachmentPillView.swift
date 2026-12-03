@@ -21,7 +21,7 @@ import AppKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
 
-/// A tab, file or pasted-text attachment as one rounded pill: leading icon, one-line title and a trailing remove button.
+/// A tab, image, file or pasted-text attachment as one rounded pill: leading icon, one-line title and a trailing remove button.
 final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
@@ -31,6 +31,7 @@ final class AIChatAttachmentPillView: NSView {
         static let iconSize: CGFloat = 16
         static let spacing: CGFloat = 4
         static let removeButtonSize: CGFloat = 16
+        static let imageRemoveButtonInset: CGFloat = 10
 
         static let removeButtonBackgroundColorName = "AIChatRemoveButtonBackgroundColor"
         static let removeButtonIconColorName = "AIChatRemoveButtonIconColor"
@@ -43,6 +44,9 @@ final class AIChatAttachmentPillView: NSView {
     /// Set on pasted-text pills only: a click on the pill, or its VoiceOver press, opens the editor.
     var onEdit: (() -> Void)?
 
+    private let imageLayer = CALayer()
+    private var removeButtonTrailingConstraint: NSLayoutConstraint?
+
     private let iconView: NSImageView = {
         let imageView = NSImageView()
         imageView.translatesAutoresizingMaskIntoConstraints = false
@@ -52,7 +56,6 @@ final class AIChatAttachmentPillView: NSView {
 
     private let titleLabel: NSTextField = {
         let label = NSTextField(labelWithString: "")
-        label.translatesAutoresizingMaskIntoConstraints = false
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
@@ -60,6 +63,39 @@ final class AIChatAttachmentPillView: NSView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return label
     }()
+
+    private let characterCountLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.font = .systemFont(ofSize: 11)
+        label.isHidden = true
+        return label
+    }()
+
+    /// Title over the count, centred as one block so the title stays centred while the count is hidden.
+    private lazy var textStackView: NSStackView = {
+        let stack = NSStackView(views: [titleLabel, characterCountLabel])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
+        stack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return stack
+    }()
+
+    /// A pasted text's own length; `nil` on tab and file pills, which never show a count.
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String?
+
+    /// Shows a pasted text's own length while the prompt is over its limit.
+    var showsCharacterCount = false {
+        didSet {
+            guard showsCharacterCount != oldValue else { return }
+            applyCharacterCount()
+        }
+    }
 
     private let removeButton: PointingHandButton = {
         let button = PointingHandButton()
@@ -81,6 +117,21 @@ final class AIChatAttachmentPillView: NSView {
     convenience init(tab: AIChatTabAttachment) {
         self.init()
         update(with: tab)
+    }
+
+    /// The photo fills the whole pill, cropped; the remove button sits over it on a solid circle.
+    convenience init(image attachment: AIChatImageAttachment) {
+        self.init()
+        iconView.isHidden = true
+        titleLabel.isHidden = true
+        layer?.masksToBounds = true
+        layer?.cornerCurve = .continuous
+        imageLayer.contentsGravity = .resizeAspectFill
+        imageLayer.masksToBounds = true
+        layer?.insertSublayer(imageLayer, at: 0)
+        update(with: attachment.image)
+        removeButtonTrailingConstraint?.constant = -Constants.imageRemoveButtonInset
+        setAccessibilityLabel(attachment.fileName)
     }
 
     convenience init(file: AIChatFileAttachment) {
@@ -112,12 +163,16 @@ final class AIChatAttachmentPillView: NSView {
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
 
         addSubview(iconView)
-        addSubview(titleLabel)
+        addSubview(textStackView)
         addSubview(removeButton)
         removeButton.target = self
         removeButton.action = #selector(removeButtonClicked)
 
+        let removeTrailing = removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.horizontalPadding)
+        removeButtonTrailingConstraint = removeTrailing
+
         NSLayoutConstraint.activate([
+            removeTrailing,
             widthAnchor.constraint(equalToConstant: Constants.width),
             heightAnchor.constraint(equalToConstant: Constants.height),
 
@@ -126,11 +181,10 @@ final class AIChatAttachmentPillView: NSView {
             iconView.widthAnchor.constraint(equalToConstant: Constants.iconSize),
             iconView.heightAnchor.constraint(equalToConstant: Constants.iconSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
+            textStackView.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
+            textStackView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            textStackView.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
 
-            removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.horizontalPadding),
             removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             removeButton.widthAnchor.constraint(equalToConstant: Constants.removeButtonSize),
             removeButton.heightAnchor.constraint(equalToConstant: Constants.removeButtonSize),
@@ -143,10 +197,16 @@ final class AIChatAttachmentPillView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Swaps in the resized image that replaces a placeholder with the same id.
+    func update(with image: NSImage) {
+        imageLayer.contents = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        imageLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
+    }
+
     /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.
     func update(with tab: AIChatTabAttachment) {
         let displayTitle = tab.title.isEmpty ? tab.url.host ?? tab.url.absoluteString : tab.title
-        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.pageContentAttach
+        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.globe
         titleLabel.stringValue = displayTitle
         toolTip = displayTitle
         setAccessibilityLabel(displayTitle)
@@ -154,7 +214,23 @@ final class AIChatAttachmentPillView: NSView {
 
     /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
-        setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
+        characterCount = pastedText.length
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
+        applyCharacterCount()
+    }
+
+    private func applyCharacterCount() {
+        guard let characterCount, let baseAccessibilityLabel else { return }
+        characterCountLabel.isHidden = !showsCharacterCount
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(characterCount))"
+                              : baseAccessibilityLabel)
+    }
+
+    override func layout() {
+        super.layout()
+        imageLayer.frame = bounds
     }
 
     @objc private func removeButtonClicked() {
@@ -218,6 +294,7 @@ final class AIChatAttachmentPillView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor(designSystemColor: .controlsFillPrimary).cgColor
             titleLabel.textColor = NSColor(designSystemColor: .textPrimary)
+            characterCountLabel.textColor = NSColor(designSystemColor: .destructivePrimary)
             removeButton.layer?.backgroundColor = (NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white).cgColor
             removeButton.contentTintColor = NSColor(named: Constants.removeButtonIconColorName) ?? .black
         }

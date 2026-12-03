@@ -50,10 +50,10 @@ struct AIChatAttachmentPillViewTests {
         carousel.usesPills = true
 
         #expect(pills(in: carousel).map { $0.accessibilityLabel() ?? "" } == [
-            "Tokamak - Wikipedia", "Added file weekend-notes.pdf", "Edit pasted text, Planning a quieter weekend",
+            "Tokamak - Wikipedia", "photo.png", "Added file weekend-notes.pdf", "Edit pasted text, Planning a quieter weekend",
         ])
         #expect(!subviews(of: carousel).contains { $0 is AIChatTabAttachmentCardView || $0 is AIChatFileAttachmentCardView })
-        #expect(subviews(of: carousel).contains { $0 is AIChatImageAttachmentThumbnailView }, "images keep their thumbnail")
+        #expect(!subviews(of: carousel).contains { $0 is AIChatImageAttachmentThumbnailView })
         #expect(carousel.attachments == [.tab(tab), .image(image), .file(file), .pastedText(pastedText)])
 
         carousel.usesPills = false
@@ -63,7 +63,7 @@ struct AIChatAttachmentPillViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A pill-only row is shorter than the card row; an image in the row keeps room for its thumbnail", .timeLimit(.minutes(1)))
+    @Test("A pill-only row is shorter than the card row, images included", .timeLimit(.minutes(1)))
     func rowHeightFollowsThePills() {
         let carousel = AIChatAttachmentsCarouselView()
         carousel.usesPills = true
@@ -74,7 +74,31 @@ struct AIChatAttachmentPillViewTests {
 
         carousel.setAttachments([.tab(tab), .image(image)])
 
-        #expect(carousel.expandedHeight == AIChatImageAttachmentThumbnailView.totalHeight + 2 * AIChatAttachmentsCarouselView.shadowMargin)
+        #expect(carousel.expandedHeight == AIChatAttachmentPillView.totalHeight + 2 * AIChatAttachmentsCarouselView.shadowMargin)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Image pill: photo fills the pill, remove circle sits inside the trailing edge and removes on click", .timeLimit(.minutes(1)))
+    func imagePill() throws {
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let photo = NSImage(size: NSSize(width: 4, height: 4))
+        photo.addRepresentation(bitmap)
+        let pill = AIChatAttachmentPillView(image: AIChatImageAttachment(image: photo, fileName: "p.png", skipResize: true))
+        var removed = 0
+        pill.onRemove = { removed += 1 }
+        pill.layoutSubtreeIfNeeded()
+
+        let button = try #require(subviews(of: pill).compactMap { $0 as? NSButton }.first)
+        #expect(pill.layer?.masksToBounds == true)
+        #expect(pill.layer?.sublayers?.first?.frame == pill.bounds)
+        #expect(pill.layer?.sublayers?.first?.contentsGravity == .resizeAspectFill)
+        #expect(pill.layer?.sublayers?.first?.contents != nil)
+        #expect(pill.bounds.contains(button.frame))
+        #expect(pill.bounds.maxX - button.frame.maxX == 10)
+        #expect(pill.hitTest(NSPoint(x: button.frame.midX, y: button.frame.midY)) === button)
+        button.performClick(nil)
+        #expect(removed == 1)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -89,7 +113,7 @@ struct AIChatAttachmentPillViewTests {
             #expect(pill.fittingSize == NSSize(width: 174, height: 40))
         }
         let label = try #require(subviews(of: long).compactMap { $0 as? NSTextField }.first)
-        let titleFrame = label.alignmentRect(forFrame: label.frame)
+        let titleFrame = long.convert(label.alignmentRect(forFrame: label.bounds), from: label)
         #expect(titleFrame.maxX <= 174 - 12 - 16 - 4 + 0.5, "the title ends before the remove button, at \(titleFrame.maxX)")
         #expect(titleFrame.height < 20, "one line")
         #expect(label.lineBreakMode == .byTruncatingTail)
@@ -137,6 +161,43 @@ struct AIChatAttachmentPillViewTests {
         #expect(pills(in: carousel).first === pill)
         #expect(pill?.accessibilityLabel() == "duckduckgo.com")
         #expect(pill?.toolTip == "duckduckgo.com")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only the pasted-text pill shows its own character count, and only while over the limit, clearing live", .timeLimit(.minutes(1)))
+    func countShowsOnlyOnPastedTextOverLimit() {
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.usesPills = true
+        carousel.setAttachments([.tab(tab), .file(file), .pastedText(pastedText)])
+        let count = UserText.aiChatCharacterCount(pastedText.length)
+
+        #expect(countLabels(in: carousel).isEmpty, "hidden while under the limit")
+
+        carousel.isPastedTextOverLimit = true
+        #expect(countLabels(in: carousel) == [count], "pasted-text pill only; tab and file pills have none")
+        #expect(pills(in: carousel).last?.accessibilityLabel() == "Edit pasted text, Planning a quieter weekend, \(count)")
+
+        carousel.isPastedTextOverLimit = false
+        #expect(countLabels(in: carousel).isEmpty)
+        #expect(pills(in: carousel).last?.accessibilityLabel() == "Edit pasted text, Planning a quieter weekend")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A pasted-text pill created while over the limit shows the count at once", .timeLimit(.minutes(1)))
+    func countShowsOnNewPill() {
+        let carousel = AIChatAttachmentsCarouselView()
+        carousel.usesPills = true
+        carousel.isPastedTextOverLimit = true
+        carousel.setAttachments([.pastedText(pastedText)])
+
+        #expect(countLabels(in: carousel) == [UserText.aiChatCharacterCount(pastedText.length)])
+    }
+
+    /// The visible count lines, i.e. the unhidden text fields reading this paste's count.
+    private func countLabels(in view: NSView) -> [String] {
+        subviews(of: view).compactMap { $0 as? NSTextField }
+            .filter { !$0.isHidden && $0.stringValue == UserText.aiChatCharacterCount(pastedText.length) }
+            .map(\.stringValue)
     }
 
     private func pills(in view: NSView) -> [AIChatAttachmentPillView] {

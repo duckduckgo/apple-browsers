@@ -19,8 +19,7 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
 final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
 

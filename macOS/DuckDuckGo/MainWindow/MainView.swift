@@ -76,8 +76,6 @@ final class MainView: NSView {
     private var contentColumnLeadingConstraint: NSLayoutConstraint!
     private var tabSidebarLeadingConstraint: NSLayoutConstraint!
     private var tabSidebarWidthConstraint: NSLayoutConstraint!
-    private var dividerLeadingConstraint: NSLayoutConstraint!
-    private var dividerSidebarLeadingConstraint: NSLayoutConstraint!
     private var isTabBarRequested = true
 
     @Published var isMouseAboveWebView: Bool = false
@@ -133,9 +131,6 @@ final class MainView: NSView {
         contentColumnLeadingConstraint = contentColumnGuide.leadingAnchor.constraint(equalTo: leadingAnchor)
         tabSidebarLeadingConstraint = tabSidebarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor)
         tabSidebarWidthConstraint = tabSidebarContainerView.widthAnchor.constraint(equalToConstant: 0)
-        dividerLeadingConstraint = divider.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor)
-        // Beside the sidebar the line runs under the traffic lights too, as one toolbar edge.
-        dividerSidebarLeadingConstraint = divider.leadingAnchor.constraint(equalTo: tabSidebarContainerView.leadingAnchor)
 
         NSLayoutConstraint.activate([
             contentColumnLeadingConstraint,
@@ -169,7 +164,7 @@ final class MainView: NSView {
             tabBarHeightConstraint,
 
             divider.topAnchor.constraint(equalTo: navigationBarContainerView.bottomAnchor),
-            dividerLeadingConstraint,
+            divider.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: trailingAnchor),
             divider.heightAnchor.constraint(equalToConstant: 1),
 
@@ -360,8 +355,6 @@ final class MainView: NSView {
             tabSidebarContainerView.isHidden = !isTabSidebarLayout
             tabSidebarBackdropView.isHidden = !isTabSidebarLayout
             pageCardView.isHidden = !isTabSidebarLayout
-            dividerLeadingConstraint.isActive = !isTabSidebarLayout
-            dividerSidebarLeadingConstraint.isActive = isTabSidebarLayout
             needsLayout = true
             updateTabBarRow(animated: false)
             if !isTabSidebarLayout {

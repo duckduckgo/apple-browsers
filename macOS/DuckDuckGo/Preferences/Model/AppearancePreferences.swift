@@ -482,8 +482,11 @@ final class AppearancePreferences: ObservableObject {
             .eraseToAnyPublisher()
     }
 
+    /// Flag updates don't fire when internal user mode flips, and the flag is internal only, so listen to both.
     private var tabSidebarAvailabilityPublisher: AnyPublisher<Bool, Never> {
-        (featureFlagger?.updatesPublisher ?? Empty().eraseToAnyPublisher())
+        guard let featureFlagger else { return Just(false).eraseToAnyPublisher() }
+        return featureFlagger.updatesPublisher
+            .merge(with: featureFlagger.internalUserDecider.isInternalUserPublisher.map { _ in () })
             .receive(on: DispatchQueue.main)
             .map { [weak self] in self?.isTabSidebarAvailable ?? false }
             .prepend(isTabSidebarAvailable)

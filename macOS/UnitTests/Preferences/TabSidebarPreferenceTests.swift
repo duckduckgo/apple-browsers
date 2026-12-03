@@ -30,7 +30,8 @@ import Testing
 @Suite("Show tabs in sidebar setting")
 final class TabSidebarPreferenceTests {
 
-    private let featureFlagger = MockFeatureFlagger()
+    private let internalUserDecider = MockInternalUserDecider()
+    private lazy var featureFlagger = MockFeatureFlagger(internalUserDecider: internalUserDecider)
     private var cancellables = Set<AnyCancellable>()
 
     private func makePreferences(keyValueStore: ThrowingKeyValueStoring) -> AppearancePreferences {
@@ -117,6 +118,21 @@ final class TabSidebarPreferenceTests {
         featureFlagger.triggerUpdate()
         await waitForMainQueue()
         #expect(values() == [false, true, false])
+    }
+
+    @available(macOS 13, *)
+    @Test("Turning on internal user mode while running turns the sidebar on", .timeLimit(.minutes(1)))
+    func liveInternalUserFlip() async throws {
+        setFlag(false)
+        let preferences = makePreferences(keyValueStore: try MockKeyValueFileStore())
+        preferences.showTabsInSidebar = true
+        let values = record(preferences)
+
+        // An internal-only flag turns on with internal mode; the flag updates publisher stays quiet.
+        setFlag(true)
+        internalUserDecider.isInternalUserSubject.send(true)
+        await waitForMainQueue()
+        #expect(values() == [false, true])
     }
 
     @available(macOS 13, *)

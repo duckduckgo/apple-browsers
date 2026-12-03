@@ -189,10 +189,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let segmentedCohort = resolveSegmentedCohort()
-        Logger.general.debug("Segmented onboarding cohort: \(segmentedCohort?.rawValue ?? "not enrolled", privacy: .public)")
-
-        let activeSteps = steps(for: segmentedCohort)
+        let activeSteps = steps(for: resolveSegmentedCohort())
         // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
@@ -215,9 +212,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
         switch cohort {
         case .treatment:
+            Logger.general.debug("Segmented onboarding cohort: treatment")
             // Same steps as control until the download reason steps are added.
             return OnboardingSteps.allCases.filter(isStepActive)
-        case .control, nil:
+        case .control:
+            Logger.general.debug("Segmented onboarding cohort: control")
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case nil:
+            Logger.general.debug("Segmented onboarding cohort: not enrolled")
             return OnboardingSteps.allCases.filter(isStepActive)
         }
     }

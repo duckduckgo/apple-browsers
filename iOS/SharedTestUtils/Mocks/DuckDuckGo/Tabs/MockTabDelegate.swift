@@ -28,8 +28,7 @@ import PrivacyDashboard
 import PixelKit
 import PrivacyConfig
 @_spi(Testing) import Persistence
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import SpecialErrorPages
 import MaliciousSiteProtection
 import SitePermissions
@@ -155,7 +154,6 @@ final class MockTabDelegate: TabDelegate {
 
     func tabDidRequestSettingsToCreditCardManagement(_ tab: TabViewController,
                                                      source: AutofillSettingsSource) {}
-
 
     func tabDidRequestSettingsToVPN(_ tab: DuckDuckGo.TabViewController) {}
 

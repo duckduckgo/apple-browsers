@@ -46,7 +46,7 @@ struct SyncSetupWideEventOutcomeTests {
         Case(.unableToRecognizeCode, .cancelled, "code_rejected"),
         Case(.unsupportedThirdPartyRecoveryCode, .cancelled, "code_rejected"),
         Case(.updateRequired(detectedDuring: .codeRead), .cancelled, "code_rejected"),
-        Case(.updateRequired(detectedDuring: .pairingSession), .failure, "needs_upgrade"),
+        Case(.updateRequired(detectedDuring: .pairingSession), .cancelled, "needs_upgrade"),
         Case(.thirdPartyAccountAlreadyUpgraded, .cancelled, "already_upgraded"),
         Case(.syncCancelledFromOtherDevice, .cancelled, "peer_left"),
 
@@ -80,7 +80,7 @@ struct SyncSetupWideEventOutcomeTests {
         Case(.pairingV2OperationFailure(PairingV2FailureContext(stage: .scannerGenerateKeys, kind: nil)), .failure, "unexpected_failure"),
         Case(.relayChannelUnavailable, .failure, "relay_channel_unavailable"),
         Case(.recoveryCodePreparationFailed, .failure, "recovery_code_preparation_failed"),
-        Case(.peerRecoveryCodeUnavailable, .failure, "peer_recovery_code_unavailable"),
+        Case(.peerRecoveryCodeUnavailable, .cancelled, "peer_recovery_code_unavailable"),
         Case(.transportFailure, .failure, "transport_failure"),
         Case(.unexpectedFailure, .failure, "unexpected_failure"),
         Case(.missingThirdPartyCredential, .failure, "missing_3party_credential"),

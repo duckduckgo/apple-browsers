@@ -110,8 +110,8 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
         if let tab = currentTab, tab.isAITab {
             tab.submitStartChatAction()
             unifiedToggleInputCoordinator?.startNewChat()
-            loadUrl(tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil))
             focusInputAndConfirmDeletionAfterLoad(in: tab)
+            loadUrl(tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil))
         }
         dismiss(animated: true)
     }
@@ -119,9 +119,9 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
     /// Focus and a toast during the reload would leave with the old page, so both wait for the new one.
     private func focusInputAndConfirmDeletionAfterLoad(in tab: TabViewController) {
         var cancellable: AnyCancellable?
-        cancellable = tab.webView.publisher(for: \.isLoading)
-            .drop(while: { !$0 })
-            .first(where: { !$0 })
+        cancellable = tab.didFinishURLPublisher
+            .dropFirst()
+            .first()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 cancellable = nil

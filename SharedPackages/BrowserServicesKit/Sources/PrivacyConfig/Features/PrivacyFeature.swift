@@ -1066,6 +1066,9 @@ public enum WebExtensionsSubfeature: String, PrivacySubfeature {
     /// Failsafe for upgrading only CPM before launch load and carrying its origin to the replacement.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220009029295774
     case cpmUpgradeBeforeLoad
+    /// Shows the toolbar prompt for accepting the permissions an update added to an extension it turned off, on macOS.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221134881731920
+    case updatePermissionsPrompt
 }
 
 public enum AdBlockingExtensionSubfeature: String, PrivacySubfeature {

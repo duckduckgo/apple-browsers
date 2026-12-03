@@ -247,6 +247,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     public let isBlankFrameOptimizationEnabled: Bool
     /// Independent kill switch for restarting the context when a failed background view is still retained.
     private let isCPMBackgroundLoadRestartEnabled: @MainActor () -> Bool
+    private let isUpdatePermissionsPromptEnabled: @MainActor () -> Bool
     /// Whether the app is suspended; background-load recovery waits for the foreground.
     private let isApplicationInBackground: @MainActor () -> Bool
 
@@ -310,6 +311,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                 isApplicationInBackground: @escaping @MainActor () -> Bool = { false },
                 isCPMStableBaseURLEnabled: @escaping @MainActor () -> Bool = { false },
                 isCPMUpgradeBeforeLoadEnabled: Bool = false,
+                isUpdatePermissionsPromptEnabled: @escaping @MainActor () -> Bool = { false },
                 isBlankFrameOptimizationEnabled: Bool = false,
                 messageRouter: WebExtensionMessageRouting? = nil,
                 handlerProvider: WebExtensionHandlerProviding? = nil,
@@ -386,6 +388,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             featureFlagUpdates: cpmNetworkProcessRecoveryFeatureFlagUpdates
         )
         self.isCPMBackgroundLoadRestartEnabled = isCPMBackgroundLoadRestartEnabled
+        self.isUpdatePermissionsPromptEnabled = isUpdatePermissionsPromptEnabled
         self.backgroundLoadRecoveryCooldown = backgroundLoadRecoveryCooldown
         self.isApplicationInBackground = isApplicationInBackground
         self.messageRouter = messageRouter ?? WebExtensionMessageRouter()
@@ -1345,6 +1348,10 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Parses the extensions an earlier update turned off, since they are never loaded.
     @MainActor
     private func cacheUpdateDisabledExtensions() async {
+        guard isUpdatePermissionsPromptEnabled() else {
+            return
+        }
+
         for installed in installationStore.installedExtensions where installed.isDisabledByUpdate && updateDisabledExtensionCache[installed.uniqueIdentifier] == nil {
             guard let url = storageProvider.resolveInstalledExtension(identifier: installed.resourceIdentifier),
                   let webExtension = try? await WKWebExtension.makeCopyingErrors(at: url),
@@ -1530,8 +1537,12 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
     @MainActor
     public var updateDisabledExtensions: [String: WKWebExtension] {
+        guard isUpdatePermissionsPromptEnabled() else {
+            return [:]
+        }
+
         // The saved record decides, so enabling, disabling or removing the extension needs no cache upkeep.
-        updateDisabledExtensionCache.filter { identifier, _ in
+        return updateDisabledExtensionCache.filter { identifier, _ in
             installationStore.installedExtension(withUniqueIdentifier: identifier)?.isDisabledByUpdate == true && context(for: identifier) == nil
         }
     }

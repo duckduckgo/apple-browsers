@@ -100,6 +100,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218931841045393
     case webExtensionStateRestorationGate
 
+    /// Shows the toolbar prompt for accepting the permissions an update added to an extension it turned off.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221134881731920
+    case webExtensionUpdatePermissionsPrompt
+
     /// Turns Bitwarden on or off. While off, an installed Bitwarden is disabled but kept with its data, and the
     /// Debug menu hides Install Bitwarden. Turning the flag back on doesn't re-enable Bitwarden; the user does.
     /// Follows Bitwarden's extensions catalog entry, which also controls installing Bitwarden.
@@ -831,6 +835,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.lightweightReloadOnDataClear), category: .webExtensions)
         case .webExtensionStateRestorationGate:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.stateRestorationGate), category: .webExtensions)
+        case .webExtensionUpdatePermissionsPrompt:
+            Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.updatePermissionsPrompt), category: .webExtensions)
         case .cpmBackgroundLoadRestart:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.cpmBackgroundLoadRestart), category: .webExtensions)
         case .cpmNetworkProcessRecovery:

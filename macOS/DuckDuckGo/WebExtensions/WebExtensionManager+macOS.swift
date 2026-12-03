@@ -187,6 +187,9 @@ enum WebExtensionManagerFactory {
                 featureFlagger.isFeatureOn(.cpmStableBaseURL)
             },
             isCPMUpgradeBeforeLoadEnabled: featureFlagger.isFeatureOn(.cpmUpgradeBeforeLoad),
+            isUpdatePermissionsPromptEnabled: {
+                featureFlagger.isFeatureOn(.webExtensionUpdatePermissionsPrompt)
+            },
             handlerProvider: WebExtensionHandlerProvider(
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: autoconsentPreferences,

@@ -488,7 +488,7 @@ struct Launching: LaunchingHandling {
         let mainViewController = mainCoordinator.controller
         let mainMenuBookmarks = mainViewController.mainMenuBookmarks
         let bookmarksMenuTree = BookmarksMenuTree(children: { mainMenuBookmarks.children(ofFolderWithID: $0) })
-        let mainMenuService = MainMenuService(featureFlagger: featureFlagger, contextProvider: { [weak mainViewController] in
+        let mainMenuService = MainMenuService(contextProvider: { [weak mainViewController] in
             .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled, fireModeEnabled: fireModeCapability.isFireModeEnabled,
                   aiChatEnabled: aiChatSettings.isAIChatEnabled, favorites: mainMenuBookmarks.favorites,
                   isOnboarding: mainViewController?.needsToShowOnboardingIntro() ?? false)

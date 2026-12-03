@@ -29,6 +29,8 @@ enum DataClearingPixels {
     /// User performed action before data clearing completed
     case userActionBeforeCompletion
 
+    case burnStarted(confirmationUI: FireRequest.ConfirmationUI)
+
     /// A burn request arrived while another burn was still running, so `FireExecutor.burn` dropped it.
     case burnDropped(trigger: String, scope: String, elapsed: ElapsedBucket)
 
@@ -100,6 +102,10 @@ extension DataClearingPixels: PixelKit.Event {
             return "m_fire_retrigger_in_20s"
         case .userActionBeforeCompletion:
             return "m_fire_user_action_before_completion"
+        case .burnStarted(.legacy):
+            return "data-clearing-started-by-legacy-ui"
+        case .burnStarted(.slide):
+            return "data-clearing-started-by-slide-ui"
         case .burnDropped:
             return "fire_burn-dropped"
         case .confirmationSettingsTapped:
@@ -113,7 +119,7 @@ extension DataClearingPixels: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .retriggerIn20s, .userActionBeforeCompletion:
+        case .retriggerIn20s, .userActionBeforeCompletion, .burnStarted:
             return nil
         case .burnDropped(let trigger, let scope, let elapsed):
             return [
@@ -135,6 +141,7 @@ extension DataClearingPixels: PixelKit.Event {
     }
 
     var standardParameters: [PixelKitStandardParameter]? {
+        if case .burnStarted = self { return nil }
         return [.pixelSource]
     }
 }

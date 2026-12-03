@@ -18,8 +18,7 @@
 
 import Foundation
 
-@_spi(Testing)
-public final class KeychainOperationsMock: KeychainOperationsProviding {
+final class KeychainOperationsMock: KeychainOperationsProviding {
 
     private var storage: [String: Data] = [:]
     private let queue = DispatchQueue(label: "mock.keychain.queue", attributes: .concurrent)

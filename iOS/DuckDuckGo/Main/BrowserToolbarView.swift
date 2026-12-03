@@ -738,6 +738,10 @@ final class BrowserToolbarView: UIView {
         updateCornerStyle()
     }
 
+    var omnibarAttachmentWindowFrame: CGRect {
+        omnibarContainer.convert(omnibarContainer.bounds.insetBy(dx: Self.omnibarHorizontalInset, dy: 0), to: nil)
+    }
+
     func refreshMaterialAppearance(interfaceStyle: UIUserInterfaceStyle) {
         guard isFloatingStyleEnabled else { return }
         materialInterfaceStyle = interfaceStyle

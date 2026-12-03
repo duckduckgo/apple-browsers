@@ -21,7 +21,7 @@ import Common
 import FoundationExtensions
 import WideEvent
 
-public class FreeTrialConversionWideEventData: WideEventData {
+final class FreeTrialConversionWideEventData: WideEventData {
     public static let metadata = WideEventMetadata(
         pixelName: "free_trial_conversion",
         featureName: "free-trial-conversion",

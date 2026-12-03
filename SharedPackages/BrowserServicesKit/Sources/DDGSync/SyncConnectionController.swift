@@ -223,6 +223,9 @@ public extension SyncConnectionError {
                 .unsupportedThirdPartyRecoveryCode,
                 .updateRequired(detectedDuring: .codeRead):
             return Outcome(status: .cancelled, statusReason: StatusReason.codeRejected)
+        case .updateRequired(detectedDuring: .pairingSession),
+                .peerRecoveryCodeUnavailable:
+            return Outcome(status: .cancelled, statusReason: syncSetupFailureReason)
         case .thirdPartyAccountAlreadyUpgraded:
             return Outcome(status: .cancelled, statusReason: StatusReason.alreadyUpgraded)
         case .syncCancelledFromOtherDevice:
@@ -481,6 +484,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         if let exchangeKey = syncCode.exchangeKey {
             let setupRole: SyncSetupRole = .receiver(.exchange, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -489,6 +493,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let connectKey = syncCode.connect {
             let setupRole: SyncSetupRole = .receiver(.connect, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .connect, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -563,6 +568,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         if let exchangeKey = syncCode.exchangeKey {
             let setupRole: SyncSetupRole = .receiver(.exchange, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -573,6 +579,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let connectKey = syncCode.connect {
             let setupRole: SyncSetupRole = .receiver(.connect, codeSource)
             await delegate?.controllerDidRecognizeCode(setupSource: .connect, codeSource: codeSource, codeVersion: .v1)
+            await reportV1CodeRecognized(codeSource: codeSource)
             guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
                 return false
             }
@@ -612,11 +619,11 @@ public class SyncConnectionController: SyncConnectionControlling {
             return false
         }
         await delegate?.controllerDidRecognizeCode(setupSource: .exchange, codeSource: codeSource, codeVersion: .v2)
+        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
         guard await shouldContinueServerSyncOperation(setupRole: setupRole) else {
             return false
         }
 
-        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
         let flow = await state.prepareForNewFlow()
         let coordinator = makePairingV2Coordinator()
         await state.replacePairingV2Coordinator(with: coordinator)
@@ -715,7 +722,7 @@ public class SyncConnectionController: SyncConnectionControlling {
         } else if let syncError = error as? SyncError {
             await handlePairingV2SyncError(syncError, timeoutStage: timeoutStage, coordinator: coordinator, setupRole: setupRole, flow: flow)
         } else if let pairingV2Error = error as? PairingV2Error {
-            await reportError(pairingV2ConnectionError(for: pairingV2Error), underlyingError: nil, setupRole: setupRole, flow: flow)
+            await reportError(pairingV2ConnectionError(for: pairingV2Error), underlyingError: nil, failureDetail: pairingV2Error, setupRole: setupRole, flow: flow)
         } else if let cryptoError = error as? PairingV2MessageCryptoError {
             await reportError(pairingV2CryptoConnectionError(for: cryptoError, detectedDuring: stage), underlyingError: cryptoError, setupRole: setupRole, flow: flow)
         } else {
@@ -730,7 +737,7 @@ public class SyncConnectionController: SyncConnectionControlling {
                                           flow: SyncConnectionFlow) async {
         switch error {
         case .pollingDidTimeOut:
-            await reportError(.pairingV2SessionTimedOut(timeoutStage: timeoutStage), underlyingError: nil, setupRole: setupRole, flow: flow)
+            await reportError(.pairingV2SessionTimedOut(timeoutStage: timeoutStage), underlyingError: nil, failureDetail: error, setupRole: setupRole, flow: flow)
         case .accountAlreadyExists:
             _ = await handlePairingV2AccountAlreadyExists(coordinator, setupRole: setupRole, flow: flow)
         default:
@@ -1051,10 +1058,14 @@ public class SyncConnectionController: SyncConnectionControlling {
 
     private func reportError(_ error: SyncConnectionError,
                              underlyingError: Error?,
+                             failureDetail: Error? = nil,
                              setupRole: SyncSetupRole,
                              flow: SyncConnectionFlow) async {
         guard await state.isCurrentFlow(flow) else {
             return
+        }
+        if let failureDetail {
+            await attemptTracker?.recordFailureDetail(failureDetail)
         }
         await delegate?.controllerDidError(error, underlyingError: underlyingError, setupRole: setupRole)
     }
@@ -1062,6 +1073,11 @@ public class SyncConnectionController: SyncConnectionControlling {
     private func reportV1CodePreparation() async {
         await attemptTracker?.recordFlowVersion(.v1)
         await attemptTracker?.recordStep(.preparingCode)
+    }
+
+    private func reportV1CodeRecognized(codeSource: SyncCodeSource) async {
+        await attemptTracker?.recordFlowVersion(.v1)
+        await attemptTracker?.recordConnectMethod(SyncSetupWideEventData.ConnectMethod(codeSource))
     }
 
     private func reportV1Peer(role: SyncSetupWideEventData.Role, connectMethod: SyncSetupWideEventData.ConnectMethod) async {

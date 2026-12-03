@@ -18,8 +18,7 @@
 
 import Foundation
 
-@_spi(Testing)
-public final class SubscriptionCachingServiceMock: SubscriptionCachingService {
+final class SubscriptionCachingServiceMock: SubscriptionCachingService {
 
     public var cachedSubscription: DuckDuckGoSubscription?
     public var setCalled: Bool = false

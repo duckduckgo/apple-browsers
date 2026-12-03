@@ -662,15 +662,13 @@ class StatisticsLoaderTests: XCTestCase {
         waitForExpectations(timeout: 1, handler: nil)
     }
 
-    func testFireSearchExperimentPixelsForDuckAIEligibleExperiments_ExcludesGrandfatheredExperiments() {
-        // GIVEN a grandfathered experiment and a newer one, both freshly enrolled (day 0 fires the 0...0 window)
+    func testFireSearchExperimentPixelsForDuckAIEligibleExperiments_FiresForAllActiveExperiments() {
+        // GIVEN two freshly enrolled experiments (day 0 fires the 0...0 window)
         var firedEventNames = [String]()
-        let grandfatheredID = StatisticsLoader.experimentsExcludedFromDuckAISearchMetric.first!
-        let newExperimentID = "someNewDuckAIEligibleExperiment"
         let flagger = MockFeatureFlagger()
         flagger.allActiveExperiments = [
-            grandfatheredID: ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date()),
-            newExperimentID: ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date())
+            "experimentA": ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date()),
+            "experimentB": ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date())
         ]
         PixelKit.configureExperimentKit(
             featureFlagger: flagger,
@@ -681,9 +679,9 @@ class StatisticsLoaderTests: XCTestCase {
         // WHEN
         StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments(featureFlagger: flagger)
 
-        // THEN the newer experiment counts the Duck.ai prompt as search; the grandfathered one does not
-        XCTAssertTrue(firedEventNames.contains { $0.contains(newExperimentID) })
-        XCTAssertFalse(firedEventNames.contains { $0.contains(grandfatheredID) })
+        // THEN both experiments count the Duck.ai prompt as search
+        XCTAssertTrue(firedEventNames.contains { $0.contains("experimentA") })
+        XCTAssertTrue(firedEventNames.contains { $0.contains("experimentB") })
     }
 
     func testWhenDuckAIRefreshCalledWhileAnotherIsInProgressThenSecondCallIsIgnored() {

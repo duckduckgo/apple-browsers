@@ -26,5 +26,5 @@ something wrong and nothing catches it during the task. Procedures live in
   `SnapshotReferences` submodule changed, run
   `./scripts/open-snapshot-submodule-pr.sh` first and add the PR link it
   prints to the description.
-- Evidence from `ddg-check-pir` and from verify-ios sync proofs holds real
-  people's records or recovery codes: never upload it or link it in a PR.
+- Sync proofs from verify-ios show dev recovery and pairing codes: redact
+  them before uploading the evidence or linking it in a PR.

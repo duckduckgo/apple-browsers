@@ -57,23 +57,18 @@ struct TranslationBannerView: View {
     }
 
     static func text(for state: TranslationBannerState, offer: TranslationOffer, locale: Locale) -> (title: String, subtitle: String) {
+        let languages = locale.translationPairName(source: offer.source, target: offer.target)
         switch state {
         case .offer:
-            return (UserText.translationBannerTitle, subtitle(for: offer, locale: locale))
+            return (UserText.translationBannerTitle, languages)
         case .downloading:
             let size = ByteCountFormatter.string(fromByteCount: offer.downloadBytes, countStyle: .file)
-            return (UserText.translationBannerDownloadingTitle,
-                    UserText.translationBannerDownloadingSubtitle(languages: subtitle(for: offer, locale: locale), size: size))
+            return (UserText.translationBannerDownloadingTitle, UserText.translationBannerDownloadingSubtitle(languages: languages, size: size))
         case .translating:
-            return (UserText.translationBannerTranslatingTitle, subtitle(for: offer, locale: locale))
+            return (UserText.translationBannerTranslatingTitle, languages)
         case .translated:
-            return (UserText.translationBannerTranslatedTitle, subtitle(for: offer, locale: locale))
+            return (UserText.translationBannerTranslatedTitle, languages)
         }
-    }
-
-    /// "Spanish → English", with names in the user's language; an unknown code shows as is.
-    static func subtitle(for offer: TranslationOffer, locale: Locale) -> String {
-        locale.translationPairName(source: offer.source, target: offer.target)
     }
 
     var body: some View {

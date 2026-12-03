@@ -34,9 +34,6 @@ extension MainViewController {
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)
-            sidebar.onPresentationChange = { [weak self] presentation in
-                self?.navigationBarViewController.updateTabSidebarButton(for: presentation)
-            }
             tabSidebarViewController = sidebar
             tabBarViewController.hideTabPreview()
             tabBarViewController.view.isHidden = true

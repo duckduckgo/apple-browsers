@@ -175,6 +175,8 @@ final class MainMenu: NSMenu {
         action: #selector(MainViewController.toggleTabSidebar(_:)),
         keyEquivalent: [.command, .shift, "l"]
     ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
+    /// Hidden items don't match key equivalents, so ⌘⇧L follows the setting as it changes, not only when the menu opens.
+    private var tabSidebarMenuItemCancellable: AnyCancellable?
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")
     var showTabsAndBookmarksBarOnFullScreenMenuItem = NSMenuItem(title: "ShowTabsAndBookmarksBarOnFullScreenMenuItem")
@@ -319,6 +321,8 @@ final class MainMenu: NSMenu {
 
         subscribeToBookmarkList(bookmarkManager: bookmarkManager)
         subscribeToFavicons(faviconManager: faviconManager)
+        tabSidebarMenuItemCancellable = appearancePreferences.isTabSidebarEnabledPublisher
+            .sink { [weak self] isEnabled in self?.toggleTabSidebarMenuItem.isHidden = !isEnabled }
 
         if isLazyMenuRebuild {
             bookmarksMenu.delegate = self
@@ -673,7 +677,6 @@ final class MainMenu: NSMenu {
         updateWebExtensionsMenuItem()
         updateAlwaysShowFirstTimeQuitSurvey()
         updateDuckAIChromeButtonMenuItems()
-        toggleTabSidebarMenuItem.isHidden = !(appearancePreferences.isTabSidebarAvailable && appearancePreferences.showTabsInSidebar)
 
         alignItemTextWithIconsRecursively()
     }

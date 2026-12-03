@@ -28,17 +28,18 @@ import UIComponents
 final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     enum Constants {
-        static let defaultWidth: CGFloat = 240
-        static let widthRange: ClosedRange<CGFloat> = 200...360
+        static let defaultWidth: CGFloat = 256
+        static let widthRange: ClosedRange<CGFloat> = 200...400
         static let resizeHandleWidth: CGFloat = 6
-        static let separatorWidth: CGFloat = 1
+        /// Expand on Hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
+        static let peekOpenDelay: TimeInterval = 0.08
+        static let peekCloseDelay: TimeInterval = 0.1
+        static let peekOpenDuration: TimeInterval = 0.15
+        static let peekCloseDuration: TimeInterval = 0.1
     }
 
     let themeManager: ThemeManaging
     var themeUpdateCancellable: AnyCancellable?
-
-    /// Called after each presentation change, e.g. to update the toggle's glyph.
-    var onPresentationChange: (TabSidebarPresentation) -> Void = { _ in }
 
     private(set) var state: TabSidebarPresentationState
     var presentation: TabSidebarPresentation { state.presentation }
@@ -53,15 +54,17 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private let appearancePreferences: AppearancePreferences
     private weak var mainView: MainView?
 
-    /// The toolbar's surface, as on iPadOS; the separator is the only division from the content.
-    private let backgroundView = ColorView(frame: .zero)
-    /// The traffic-light row above the tabs, which drags the window.
+    /// The traffic-light row above the tabs, which drags the window. The window material shows through: see `MainView.tabSidebarBackdropView`.
     private let titlebarDraggingView = WindowDraggingView()
-    private let separatorView = ColorView(frame: .zero)
     private lazy var hostingView = NSHostingView(rootView: makeRootView())
     private let resizeHandle = TabSidebarResizeHandle()
+    /// The panel's own material while the rail opens over the page.
+    private let peekBackdropView = TabSidebarBackdropView(blendingMode: .withinWindow)
+    /// The rail is open over the page (Expand on Hover). The presentation stays compact throughout.
+    private var isPeeking = false
+    private var pendingHover: DispatchWorkItem?
     /// The list keeps its width while the sidebar's clip animates, so SwiftUI doesn't lay out every frame.
-    private lazy var hostingWidthConstraint = hostingView.widthAnchor.constraint(equalToConstant: listWidth)
+    private lazy var hostingWidthConstraint = hostingView.widthAnchor.constraint(equalToConstant: width)
     /// Bumped by each presentation change, so a superseded collapse doesn't narrow the list when it ends.
     private var animationGeneration = 0
 
@@ -89,42 +92,36 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         state.layout == .compact ? railWidth : expandedWidth
     }
 
-    /// Open, the list stops at the separator so its padding reads the same on both sides;
-    /// as a rail it spans the full width, so favicons centre under the traffic lights.
-    private var listWidth: CGFloat {
-        state.layout == .compact ? width : width - Constants.separatorWidth
-    }
+    private var displayedLayout: TabSidebarLayout { isPeeking ? .expanded : state.layout }
+    private var displayedWidth: CGFloat { isPeeking ? expandedWidth : width }
 
     // MARK: - View
 
     override func loadView() {
-        let view = NSView()
+        let view = TabSidebarHoverView()
         view.setAccessibilityElement(false)
+        view.onHover = { [weak self] isInside in self?.pointerDidHover(isInside) }
+        peekBackdropView.alphaValue = 0
 
-        for subview in [backgroundView, titlebarDraggingView, hostingView, separatorView] {
+        for subview in [peekBackdropView, titlebarDraggingView, hostingView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
 
         NSLayoutConstraint.activate([
-            backgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: separatorView.leadingAnchor),
-            backgroundView.topAnchor.constraint(equalTo: view.topAnchor),
-            backgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            peekBackdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            peekBackdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            peekBackdropView.topAnchor.constraint(equalTo: view.topAnchor),
+            peekBackdropView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             titlebarDraggingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            titlebarDraggingView.trailingAnchor.constraint(equalTo: separatorView.leadingAnchor),
+            titlebarDraggingView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             titlebarDraggingView.topAnchor.constraint(equalTo: view.topAnchor),
             titlebarDraggingView.bottomAnchor.constraint(equalTo: hostingView.topAnchor),
 
             hostingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             hostingWidthConstraint,
             hostingView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
-            separatorView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            separatorView.topAnchor.constraint(equalTo: view.topAnchor),
-            separatorView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            separatorView.widthAnchor.constraint(equalToConstant: Constants.separatorWidth),
         ])
         self.view = view
     }
@@ -138,10 +135,30 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private func makeRootView() -> TabSidebarRootView {
         TabSidebarRootView(model: adapter.model,
                            strings: Self.strings,
-                           layout: state.layout,
+                           layout: displayedLayout,
                            railWidth: railWidth,
                            expandedListPadding: expandedListPadding,
-                           palette: themeManager.theme.name.designColorPalette)
+                           palette: themeManager.theme.name.designColorPalette,
+                           loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary,
+                           toolbar: toolbar)
+    }
+
+    /// Sits under the traffic lights, which hold the corner Windows gives it.
+    private var toolbar: TabSidebarToolbar {
+        let isDocked = presentation == .expanded
+        return TabSidebarToolbar(toggleLabel: isDocked ? UserText.collapseTabSidebar : UserText.expandTabSidebar,
+                                 isDocked: isDocked,
+                                 toggle: { [weak self] in self?.handle(.toggle, animated: true) },
+                                 menuLabel: UserText.tabSidebarOptions,
+                                 menu: { [weak self] in self?.optionsMenu ?? [] })
+    }
+
+    private var optionsMenu: [TabSidebarMenuItem] {
+        [.toggle(UserText.tabSidebarExpandOnHover, isOn: appearancePreferences.tabSidebarExpandsOnHover) { [weak self] in
+            guard let self else { return }
+            appearancePreferences.tabSidebarExpandsOnHover.toggle()
+            updateRootView()
+        }]
     }
 
     private func updateRootView() {
@@ -160,9 +177,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
-        backgroundView.backgroundColor = theme.colorsProvider.navigationBackgroundColor
-        // Same line as the divider under the toolbar.
-        separatorView.backgroundColor = theme.addToolbarShadow ? theme.palette.unifiedInputFieldFillSecondary : NSColor(resource: .addressBarSolidSeparator)
+        mainView?.tabSidebarBackdropView.tint = theme.palette.surfaceBackdrop
+        mainView?.pageCardView.color = theme.palette.shadowPrimary
+        mainView?.tabSidebarPeekCardView.color = theme.palette.shadowSecondary
+        peekBackdropView.tint = theme.palette.surfaceBackdrop
         updateRootView()
     }
 
@@ -189,6 +207,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         resizeHandle.onResize = { [weak self] width, isFinished in self?.resize(to: width, isFinished: isFinished) }
 
         mainView.isTabSidebarLayout = true
+        applyThemeStyle()
         apply(animated: false)
     }
 
@@ -200,11 +219,13 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         expandedListPadding = padding
         updateRootView()
         guard mainView != nil else { return }
-        hostingWidthConstraint.constant = listWidth
+        hostingWidthConstraint.constant = width
         mainView?.layoutTabSidebar(width: width, isHidden: presentation == .hiddenInFullScreen, animated: false)
     }
 
     func uninstall() {
+        pendingHover?.cancel()
+        endPeek()
         resizeHandle.removeFromSuperview()
         mainView?.isTabSidebarLayout = false
         removeCompletely()
@@ -214,6 +235,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     /// Applies `event`; the toolbar button and edge snaps unfurl the sidebar, keyboard and menu switch it at once.
     func handle(_ event: TabSidebarPresentationState.Event, animated: Bool = false) {
+        // Docking from the hover panel keeps the open list where it is; the page then makes room.
+        endPeek()
         let oldPresentation = presentation
         state.handle(event)
         appearancePreferences.isTabSidebarCompact = state.layout == .compact
@@ -229,25 +252,80 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let isHidden = presentation == .hiddenInFullScreen
         resizeHandle.isHidden = isHidden
         updateRootView()
-        onPresentationChange(presentation)
 
         let shouldAnimate = animated && mainView.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Expanding widens the list first; collapsing keeps it wide until the clip has closed over it.
-        hostingWidthConstraint.constant = shouldAnimate ? max(listWidth, hostingWidthConstraint.constant) : listWidth
+        hostingWidthConstraint.constant = shouldAnimate ? max(width, hostingWidthConstraint.constant) : width
         guard shouldAnimate else {
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: false)
             return
         }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = TabSidebarMetrics.unfurlDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
+            context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: true)
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread {
                 guard let self, self.animationGeneration == generation else { return }
-                self.hostingWidthConstraint.constant = self.listWidth
+                self.hostingWidthConstraint.constant = self.width
             }
         })
+    }
+
+    // MARK: - Expand on Hover
+
+    private func pointerDidHover(_ isInside: Bool) {
+        pendingHover?.cancel()
+        guard appearancePreferences.tabSidebarExpandsOnHover, presentation == .compact else { return }
+        guard isInside != isPeeking else { return }
+        let work = DispatchWorkItem { [weak self] in self?.setPeeking(isInside) }
+        pendingHover = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isInside ? Constants.peekOpenDelay : Constants.peekCloseDelay), execute: work)
+    }
+
+    /// Opens the rail over the page at the expanded width, or closes it again; the page doesn't move.
+    private func setPeeking(_ isPeeking: Bool) {
+        guard let mainView, isPeeking != self.isPeeking else { return }
+        // A context menu or the options menu takes the pointer away; keep the panel until it closes.
+        if !isPeeking, RunLoop.current.currentMode == .eventTracking {
+            pointerDidHover(false)
+            return
+        }
+        self.isPeeking = isPeeking
+        animationGeneration += 1
+        let generation = animationGeneration
+        resizeHandle.isHidden = isPeeking
+        updateRootView()
+        if isPeeking {
+            mainView.setTabSidebarPeeking(true)
+        }
+        hostingWidthConstraint.constant = max(displayedWidth, hostingWidthConstraint.constant)
+        let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = shouldAnimate ? (isPeeking ? Constants.peekOpenDuration : Constants.peekCloseDuration) : 0
+            let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
+            context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
+            mainView.layoutTabSidebar(width: displayedWidth, contentLeading: railWidth, isHidden: false, animated: shouldAnimate)
+            (shouldAnimate ? peekBackdropView.animator() : peekBackdropView).alphaValue = isPeeking ? 1 : 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeMainThread {
+                guard let self, self.animationGeneration == generation else { return }
+                self.hostingWidthConstraint.constant = self.displayedWidth
+                if !self.isPeeking {
+                    mainView.setTabSidebarPeeking(false)
+                }
+            }
+        })
+    }
+
+    /// Drops the hover panel at once, before another presentation change takes over.
+    private func endPeek() {
+        guard isPeeking else { return }
+        isPeeking = false
+        peekBackdropView.alphaValue = 0
+        mainView?.setTabSidebarPeeking(false)
+        resizeHandle.isHidden = presentation == .hiddenInFullScreen
     }
 
     /// Follows a drag of the sidebar's edge: narrower than `collapseWidth` snaps to the rail, wider expands it again.
@@ -263,7 +341,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             appearancePreferences.isTabSidebarCompact = state.layout == .compact
             apply(animated: true)
         } else {
-            hostingWidthConstraint.constant = listWidth
+            hostingWidthConstraint.constant = width
             mainView?.layoutTabSidebar(width: width, isHidden: false, animated: false)
         }
         if isFinished, state.layout == .expanded {
@@ -281,12 +359,41 @@ private struct TabSidebarRootView: View {
     let railWidth: CGFloat
     let expandedListPadding: CGFloat?
     let palette: ColorPalette
+    let loadingColor: DesignSystemColor
+    let toolbar: TabSidebarToolbar
 
     var body: some View {
-        TabSidebarView(model: model, strings: strings, layout: layout, compactWidth: railWidth, expandedListPadding: expandedListPadding)
+        TabSidebarView(model: model,
+                       strings: strings,
+                       layout: layout,
+                       compactWidth: railWidth,
+                       expandedListPadding: expandedListPadding,
+                       loadingColor: loadingColor,
+                       toolbar: toolbar)
             .environment(\.designSystemPalette, palette)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(UserText.tabSidebarAccessibilityLabel)
+    }
+}
+
+// MARK: - Hover tracking
+
+/// Reports the pointer entering and leaving the sidebar, wherever its edge is.
+private final class TabSidebarHoverView: NSView {
+    var onHover: (Bool) -> Void = { _ in }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        onHover(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onHover(false)
     }
 }
 

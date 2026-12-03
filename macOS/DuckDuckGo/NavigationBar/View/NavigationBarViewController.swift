@@ -55,7 +55,6 @@ final class NavigationBarViewController: NSViewController {
 
     private(set) var goBackButton: MouseOverButton!
     /// Collapses the tab sidebar to a rail or expands it; the bar's first button while the sidebar is on.
-    private(set) var tabSidebarButton: MouseOverButton!
     private(set) var goForwardButton: MouseOverButton!
     private(set) var refreshOrStopButton: MouseOverButton!
     private(set) var optionsButton: MoreOptionsMenuButton!
@@ -105,8 +104,6 @@ final class NavigationBarViewController: NSViewController {
     private var webExtensionInstalledCancellable: AnyCancellable?
     private var fireWindowBackgroundView: NSImageView?
     private(set) var goBackButtonWidthConstraint: NSLayoutConstraint!
-    private var tabSidebarButtonWidthConstraint: NSLayoutConstraint!
-    private var tabSidebarButtonHeightConstraint: NSLayoutConstraint!
     private var isInTabSidebarLayout = false
     private var navigationButtonsLeadingConstraint: NSLayoutConstraint!
     private(set) var goBackButtonHeightConstraint: NSLayoutConstraint!
@@ -574,12 +571,7 @@ final class NavigationBarViewController: NSViewController {
         configureToolbarButton(homeButton, image: NSImage(resource: .home16), action: #selector(homeButtonAction(_:)))
         homeButton.tag = 3
 
-        tabSidebarButton = MouseOverButton(frame: .zero)
-        configureToolbarButton(tabSidebarButton, image: Self.tabSidebarButtonImage(isExpanded: true), action: #selector(MainViewController.toggleTabSidebar(_:)))
-        tabSidebarButton.target = nil
-        tabSidebarButton.isHidden = true
-
-        navigationButtons = NSStackView(views: [tabSidebarButton, homeButtonSeparator, goBackButton, goForwardButton, refreshOrStopButton, homeButton])
+        navigationButtons = NSStackView(views: [homeButtonSeparator, goBackButton, goForwardButton, refreshOrStopButton, homeButton])
         navigationButtons.translatesAutoresizingMaskIntoConstraints = false
         navigationButtons.orientation = .horizontal
         navigationButtons.distribution = .fill
@@ -649,7 +641,6 @@ final class NavigationBarViewController: NSViewController {
         view.addSubview(menuButtons)
 
         (goBackButtonWidthConstraint, goBackButtonHeightConstraint) = sizeConstraints(for: goBackButton)
-        (tabSidebarButtonWidthConstraint, tabSidebarButtonHeightConstraint) = sizeConstraints(for: tabSidebarButton)
         navigationButtonsLeadingConstraint = navigationButtons.leadingAnchor.constraint(equalTo: view.leadingAnchor,
                                                                                          constant: LayoutConstants.navigationButtonsLeading)
         (goForwardButtonWidthConstraint, goForwardButtonHeightConstraint) = sizeConstraints(for: goForwardButton)
@@ -702,7 +693,6 @@ final class NavigationBarViewController: NSViewController {
             homeSeparatorBox.centerYAnchor.constraint(equalTo: homeButtonSeparator.centerYAnchor),
 
             goBackButtonWidthConstraint, goBackButtonHeightConstraint,
-            tabSidebarButtonWidthConstraint, tabSidebarButtonHeightConstraint,
             goForwardButtonWidthConstraint, goForwardButtonHeightConstraint,
             refreshButtonWidthConstraint, refreshButtonHeightConstraint,
             homeButtonWidthConstraint, homeButtonHeightConstraint,
@@ -1303,8 +1293,6 @@ final class NavigationBarViewController: NSViewController {
     }
 
     private func setupNavigationButtons() {
-        tabSidebarButton.setAccessibilityIdentifier("NavigationBarViewController.TabSidebarButton")
-
         goBackButton.sendAction(on: [.leftMouseUp, .otherMouseDown])
         let backButtonMenu = NSMenu()
         backButtonMenu.delegate = goBackButtonMenuDelegate
@@ -1387,7 +1375,7 @@ final class NavigationBarViewController: NSViewController {
 
     private func setupNavigationButtonColors() {
         let allButtons: [MouseOverButton] = [
-            tabSidebarButton, goBackButton, goForwardButton, refreshOrStopButton, homeButton,
+            goBackButton, goForwardButton, refreshOrStopButton, homeButton,
             downloadsButton, shareButton, passwordManagementButton, bookmarkListButton, optionsButton,
             networkProtectionButton, feedbackButton
         ].compactMap { $0 }
@@ -1403,8 +1391,6 @@ final class NavigationBarViewController: NSViewController {
     private func setupNavigationButtonsSize() {
         let addressBarStyleProvider = theme.addressBarStyleProvider
 
-        tabSidebarButtonWidthConstraint.constant = addressBarStyleProvider.addressBarButtonSize
-        tabSidebarButtonHeightConstraint.constant = addressBarStyleProvider.addressBarButtonSize
         goBackButtonWidthConstraint.constant = addressBarStyleProvider.addressBarButtonSize
         goBackButtonHeightConstraint.constant = addressBarStyleProvider.addressBarButtonSize
         goForwardButtonWidthConstraint.constant = addressBarStyleProvider.addressBarButtonSize
@@ -1493,7 +1479,6 @@ final class NavigationBarViewController: NSViewController {
     }
 
     private func setupNavigationButtonsCornerRadius() {
-        tabSidebarButton.setCornerRadius(theme.toolbarButtonsCornerRadius)
         goBackButton.setCornerRadius(theme.toolbarButtonsCornerRadius)
         goForwardButton.setCornerRadius(theme.toolbarButtonsCornerRadius)
         refreshOrStopButton.setCornerRadius(theme.toolbarButtonsCornerRadius)
@@ -2295,31 +2280,11 @@ final class NavigationBarViewController: NSViewController {
 // MARK: - ThemeUpdateListening
 extension NavigationBarViewController: ThemeUpdateListening {
 
-    /// Beside the tab sidebar the bar shows the sidebar button first, as close to the sidebar's edge as the buttons are to each other,
-    /// and drops the corners it rounds under the tab bar.
+    /// Beside the tab sidebar the bar drops the corners it rounds under the tab bar; the sidebar carries its own toggle.
     func setTabSidebarLayout(_ isOn: Bool) {
-        tabSidebarButton.isHidden = !isOn
-        navigationButtonsLeadingConstraint.constant = isOn ? theme.navigationToolbarButtonsSpacing : LayoutConstants.navigationButtonsLeading
         guard isOn != isInTabSidebarLayout else { return }
         isInTabSidebarLayout = isOn
         setupBackgroundViewsAndColors()
-    }
-
-    func updateTabSidebarButton(for presentation: TabSidebarPresentation) {
-        let isExpanded = presentation == .expanded
-        let title = isExpanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar
-        tabSidebarButton.setAccessibilityTitle(title)
-        tabSidebarButton.toolTip = title
-        tabSidebarButton.image = Self.tabSidebarButtonImage(isExpanded: isExpanded)
-    }
-
-    /// The 24pt sidebar glyphs drawn at the bar's 16pt icon size; vector, so they stay sharp.
-    private static func tabSidebarButtonImage(isExpanded: Bool) -> NSImage {
-        let glyph = isExpanded ? DesignSystemImages.Glyphs.Size24.sidebarClosed : DesignSystemImages.Glyphs.Size24.sidebarOpen
-        let image = (glyph.copy() as? NSImage) ?? glyph
-        image.size = NSSize(width: 16, height: 16)
-        image.isTemplate = true
-        return image
     }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {

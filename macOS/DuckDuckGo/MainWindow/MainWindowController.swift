@@ -469,8 +469,11 @@ final class MainWindowController: NSWindowController {
 extension MainWindowController: ThemeUpdateListening {
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
-        // Prevent a 2px white line from appearing above the tab bar on macOS 26
-        window?.backgroundColor = theme.colorsProvider.baseBackgroundColor
+        // Prevent a 2px white line from appearing above the tab bar on macOS 26.
+        // With the tab sidebar the window is see-through, so the sidebar's material blurs what's behind it;
+        // the sidebar, navigation bar and page cover every point of it.
+        window?.backgroundColor = isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
+        window?.isOpaque = !isTabSidebarMode
 
         // The tab bar is added to the titlebarView with a 2pt top padding on Liquid Glass,
         // leaving a thin strip above it that shows through to whatever is behind the titlebarView.

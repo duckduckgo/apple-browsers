@@ -26,6 +26,7 @@ import UIComponents
 final class TabSidebarContentAdapter {
 
     let model = TabSidebarModel()
+    var isBurner: Bool { tabCollectionViewModel.isBurner }
 
     private let tabCollectionViewModel: TabCollectionViewModel
     private let closeTab: (TabIndex) -> Void
@@ -182,7 +183,8 @@ final class TabSidebarContentAdapter {
 
     private func subscribe(to viewModel: any TabBarViewModel) -> AnyCancellable {
         let id = viewModel.uuid
-        return Publishers.Merge3(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
+        return Publishers.Merge4(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
+                                 viewModel.isLoadingPublisher.map { _ in () },
                                  viewModel.faviconPublisher.map { _ in () },
                                  viewModel.audioStatePublisher.map { _ in () })
             .sink { [weak self] in self?.setNeedsUpdate(id) }
@@ -197,7 +199,15 @@ final class TabSidebarContentAdapter {
         return TabSidebarItem(id: viewModel.uuid,
                               title: viewModel.title,
                               favicon: viewModel.favicon.map { Image(nsImage: $0) },
-                              isLoading: (viewModel as? TabViewModel)?.isLoading ?? false,
+                              isLoading: showsLoading(viewModel),
                               audio: audio)
+    }
+
+    /// Same rule as the tab bar's spinner: web pages only, and not once loading has failed.
+    private static func showsLoading(_ viewModel: any TabBarViewModel) -> Bool {
+        guard let tabViewModel = viewModel as? TabViewModel else { return false }
+        return DefaultLoadingIndicatorPolicy().shouldShowLoadingIndicator(isLoading: tabViewModel.isLoading,
+                                                                          url: tabViewModel.url,
+                                                                          error: tabViewModel.tab.error)
     }
 }

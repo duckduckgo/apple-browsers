@@ -944,6 +944,7 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
         XCTAssertTrue(bookmark.isFavorite)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
     }
 
     @MainActor

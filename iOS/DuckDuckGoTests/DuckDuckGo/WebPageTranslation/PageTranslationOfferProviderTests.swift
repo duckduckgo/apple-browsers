@@ -85,6 +85,26 @@ final class PageTranslationOfferProviderTests: XCTestCase {
                                                        url: URL(string: "https://example.fr/")!))
     }
 
+    func testBannerOfferIsMenuOnlyWhenAskToTranslateIsOff() async throws {
+        let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
+        let provider = try makeProvider(deviceLanguages: ["en-US"], asksToTranslate: { false })
+        let pageOffer = await provider.offer(in: webView)
+        XCTAssertEqual(pageOffer, PageTranslationOffer(offer: TranslationOffer(source: "fr", target: "en", pairID: "fr-en", downloadBytes: 1),
+                                                       showsBanner: false,
+                                                       url: URL(string: "https://example.fr/")!))
+    }
+
+    func testBannerOfferFollowsTheSettingLive() async throws {
+        let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
+        var asks = true
+        let provider = try makeProvider(deviceLanguages: ["en-US"], asksToTranslate: { asks })
+        let first = await provider.offer(in: webView)
+        XCTAssertEqual(first?.showsBanner, true)
+        asks = false
+        let second = await provider.offer(in: webView)
+        XCTAssertEqual(second?.showsBanner, false)
+    }
+
     func testTheBannerIsSkippedOnlyOnTheRevertedPage() {
         let page = URL(string: "https://a.fr/p")!
         XCTAssertTrue(TabViewController.showsTranslationBanner(at: page, reverted: nil))
@@ -156,12 +176,14 @@ final class PageTranslationOfferProviderTests: XCTestCase {
                               manifest: TranslationManifest? = PageTranslationOfferProviderTests.manifest(),
                               deviceLanguages: [String] = ["en-US"],
                               settings: WebPageTranslationSettings = WebPageTranslationSettings(
-                                privacyConfigurationManager: MockPrivacyConfigurationManager())) throws -> PageTranslationOfferProvider {
+                                privacyConfigurationManager: MockPrivacyConfigurationManager()),
+                              asksToTranslate: @escaping () -> Bool = { true }) throws -> PageTranslationOfferProvider {
         return PageTranslationOfferProvider(detector: PageLanguageDetector(),
                                             manifest: { manifest },
                                             capability: MockCapability(isWebPageTranslationEnabled: isEnabled),
                                             settings: settings,
-                                            deviceLanguages: { deviceLanguages })
+                                            deviceLanguages: { deviceLanguages },
+                                            asksToTranslate: asksToTranslate)
     }
 
     nonisolated private static func manifest() -> TranslationManifest? {

@@ -1786,6 +1786,14 @@ public struct UserText {
         return String.localizedStringWithFormat(format, count)
     }
     public static let settingsAutomaticDataClearing = NSLocalizedString("settings.automatic.data.clearing.title", value: "Automatic Data Clearing", comment: "Settings row title for automatic data clearing")
+    // MARK: Translations settings
+    public static let settingsTranslations = NSLocalizedString("settings.translations", value: "Translations", comment: "Settings row and page title for web page translation")
+    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description", value: "DuckDuckGo privately translates pages on your device in a few languages.", comment: "Translations settings header description")
+    public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
+    public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
+    public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")
+    public static let settingsTranslationsNoLanguagePacks = NSLocalizedString("settings.translations.no.language.packs", value: "No language packs downloaded yet", comment: "Shown in the Language Packs section when none are downloaded")
+
     public static let settingsDataClearingDescription = NSLocalizedString("settings.data.clearing.description", value: "Deleting your data can help protect your privacy online. Use the Fire Button to clear data manually, or set up automatic clearing.", comment: "Data Clearing settings header description")
     public static let settingsClearBrowsingData = NSLocalizedString("settings.clear.browsing.data", value: "Clear Browsing Data", comment: "Button to clear browsing data")
     public static let settingsClearAIChatHistoryFooter = NSLocalizedString("settings.clear.aichat.history.footer", value: "Fire Button will also delete Duck.ai history, including pinned chats.", comment: "Settings screen footer text explaining that Fire Button also clears AI chat history")

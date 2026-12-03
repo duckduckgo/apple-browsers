@@ -627,6 +627,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case tabHandoffImprovements
 
+    /// iPhone: a home button in the Duck.ai tab header that opens a new Search tab. Needs `tabHandoffImprovements`.
+    /// https://app.asana.com/1/137249556945/task/1220945602610504
+    case tabHomeButton
+
     /// iPhone: Duck.ai chrome refinements while swiping between tabs (bar position, placeholder, gestures).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements

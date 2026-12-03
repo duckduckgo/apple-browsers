@@ -37,6 +37,16 @@ struct RedesignedFocusedSearchModulesView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
+                    if let escapeHatch {
+                        RedesignedEscapeHatchView(model: escapeHatch)
+                            .modifier(EmbeddedEscapeHatchGeometryReader())
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
+                            .padding(.horizontal, 16)
+                            .opacity(showsEscapeHatch ? 1 : 0)
+                            .allowsHitTesting(showsEscapeHatch)
+                            .accessibilityHidden(!showsEscapeHatch)
+                    }
                     if let embeddedModules {
                         RedesignedNewTabPageModulesView(favoritesModel: embeddedModules.favoritesModel)
                             .fixedSize(horizontal: false, vertical: true)
@@ -44,16 +54,6 @@ struct RedesignedFocusedSearchModulesView: View {
                             .opacity(embeddedModules.isVisible ? 1 : 0)
                             .allowsHitTesting(embeddedModules.isVisible)
                             .accessibilityHidden(!embeddedModules.isVisible)
-                    }
-                    if let escapeHatch {
-                        RedesignedEscapeHatchView(model: escapeHatch)
-                            .modifier(EmbeddedEscapeHatchGeometryReader())
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, hatchTopPadding)
-                            .padding(.horizontal, 16)
-                            .opacity(showsEscapeHatch ? 1 : 0)
-                            .allowsHitTesting(showsEscapeHatch)
-                            .accessibilityHidden(!showsEscapeHatch)
                     }
                     if let recentChats {
                         VStack(spacing: FocusedChromeView.Metrics.bottomInset) {
@@ -73,11 +73,13 @@ struct RedesignedFocusedSearchModulesView: View {
                             .accessibilityHidden(!embeddedModules.isVisible)
                     }
                 }
+                .padding(.bottom, RedesignedNewTabPageModulesView.Metrics.moduleGap)
                 .animation(nil, value: embeddedModules?.isVisible)
                 .animation(nil, value: showsEscapeHatch)
                 .animation(nil, value: recentChats != nil)
                 .modifier(FocusedContentGeometryGroup(isEnabled: usesScrollableEscapeHatch))
                 .modifier(FocusedContentTopInset(topInset: contentTopInset,
+                                                 fixedTopInset: -inputBottomMargin,
                                                  onEscapeHatchGeometryChange: onEscapeHatchGeometryChange))
                 .padding(.leading, geometry.safeAreaInsets.leading)
                 .padding(.trailing, geometry.safeAreaInsets.trailing)
@@ -91,9 +93,15 @@ struct RedesignedFocusedSearchModulesView: View {
         }
     }
 
-    private var hatchTopPadding: CGFloat {
-        guard embeddedModules?.isVisible == true else { return RedesignedNewTabPageModulesView.Metrics.topPadding }
-        return 0
+    /// The space the focused container already leaves below the input card, which the first module's gap absorbs.
+    private var inputBottomMargin: CGFloat {
+        // With the address bar at the bottom, content anchors to the top of the screen instead of below the input.
+        isAddressBarAtBottom ? 0 : Metrics.topBarInputBottomMargin
+    }
+
+    private enum Metrics {
+        /// The UTI card's 8pt bottom margin plus the container's 4pt top bar clearance.
+        static let topBarInputBottomMargin: CGFloat = 12
     }
 }
 

@@ -379,7 +379,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         experimentManager: ExperimentCohortsManaging?,
         for: Flag.Type,
         /// Disable for helpers that share overrides owned by the main app.
-        clearOverridesForNonInternalUser: Bool = true
+        clearOverridesForNonInternalUser: Bool
     ) {
  #if DEBUG
         let allowDefaultFeatureFlaggerInTests = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"] == "1"

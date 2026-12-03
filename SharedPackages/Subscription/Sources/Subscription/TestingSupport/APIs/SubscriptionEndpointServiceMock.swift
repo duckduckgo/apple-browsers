@@ -19,8 +19,7 @@
 import Foundation
 import Networking
 
-@_spi(Testing)
-public final class SubscriptionEndpointServiceMock: SubscriptionEndpointService {
+final class SubscriptionEndpointServiceMock: SubscriptionEndpointService {
 
     public init() { }
 

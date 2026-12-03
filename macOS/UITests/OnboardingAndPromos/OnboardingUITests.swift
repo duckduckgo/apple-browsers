@@ -116,7 +116,7 @@ final class OnboardingUITests: UITestCase {
 
     private func welcomeText(containing text: String) -> XCUIElement {
         welcomeWindow.webViews["Welcome"].staticTexts
-            .matching(NSPredicate(format: "value CONTAINS[c] %@", text))
+            .matching(.keyPath(\.value, contains: text))
             .firstMatch
     }
 

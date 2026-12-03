@@ -136,6 +136,12 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(selftest.judge_display_sleep(" displaysleep         10\n"), "display sleeps after 10 min")
         self.assertEqual(selftest.judge_display_sleep(" sleep 0\n"), "pmset -g shows no displaysleep")
 
+    def test_screen_saver(self):
+        self.assertIsNone(selftest.judge_screen_saver("0\n"))
+        self.assertEqual(selftest.judge_screen_saver("1200\n"), "the screen saver starts after 1200 s")
+        self.assertEqual(selftest.judge_screen_saver(""),
+                         "idleTime isn't set: the screen saver starts after macOS's default delay")
+
     def test_signing(self):
         developer_id = "Executable=/x\nAuthority=Developer ID Application: Duck Duck Go, Inc. (HKE973VLUW)\nAuthority=Developer ID Certification Authority\n"
         any_mac = plistlib.dumps({"Name": "match Direct com.duckduckgo.macos.browser.debug macos", "ProvisionsAllDevices": True}).decode()

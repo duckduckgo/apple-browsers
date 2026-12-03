@@ -26,7 +26,7 @@ public enum LocalSubscriptionTokenState: Equatable {
 
 /// `LocalSubscriptionTokenState` plus the container itself, for callers that need to inspect the
 /// token they found rather than just whether one was there.
-public enum LocalTokenSnapshot: Equatable {
+enum LocalTokenSnapshot: Equatable {
     case present(TokenContainer)
     case missing
     case readError

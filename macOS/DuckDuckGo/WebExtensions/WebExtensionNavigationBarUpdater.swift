@@ -407,17 +407,17 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             return
         }
 
-        guard let presentingViewController, let manager = webExtensionManagerProvider() else {
+        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+    }
+
+    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
+        guard let presentingViewController, let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
             return
         }
 
-        let permissions = manager
-            .updatePermissionRequest(for: identifier)
-            .map(WebExtensionPermissionFormatter.messages(for:)) ?? []
-
         let popover = WebExtensionUpdatePermissionsPopoverViewController(
             extensionName: Self.displayName(of: webExtension),
-            permissions: permissions,
+            permissions: WebExtensionPermissionFormatter.messages(for: request),
             themeManager: appThemeManager,
             onRemove: { [weak self] in
                 self?.updatePermissionsPopover?.dismiss(nil)
@@ -425,18 +425,24 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             },
             onAccept: { [weak self] in
                 self?.updatePermissionsPopover?.dismiss(nil)
-                self?.acceptUpdatePermissions(identifier: identifier)
+                self?.acceptUpdatePermissions(request, identifier: identifier)
             })
 
         popover.show(onParent: presentingViewController, relativeTo: button)
         updatePermissionsPopover = popover
     }
 
+    /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.
     /// Turning the extension back on restores its normal button through the manager's change notification.
-    private func acceptUpdatePermissions(identifier: String) {
+    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) {
         Task { @MainActor [weak self] in
             do {
-                try await self?.webExtensionManagerProvider()?.acceptUpdatePermissions(identifier: identifier)
+                try await self?.webExtensionManagerProvider()?.acceptUpdatePermissions(request, identifier: identifier)
+            } catch WebExtensionError.updatePermissionsChanged {
+                Logger.webExtensions.debug("🧩 Update permissions of \(identifier, privacy: .public) changed since they were shown, asking again")
+                guard let self, let webExtension = self.webExtensionManagerProvider()?.updateDisabledExtensions[identifier],
+                      let button = self.buttons.first(where: { $0.identifier?.rawValue == identifier }), !button.isHidden else { return }
+                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
             } catch {
                 Logger.webExtensions.error("❌ Failed to accept update permissions for \(identifier, privacy: .public): \(error.localizedDescription)")
             }

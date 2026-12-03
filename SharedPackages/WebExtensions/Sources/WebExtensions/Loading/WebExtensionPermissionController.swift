@@ -35,7 +35,7 @@ public enum WebExtensionAppPermission: String, CaseIterable, Sendable {
 }
 
 @available(macOS 15.4, iOS 18.4, *)
-public struct WebExtensionPermissionRequest {
+public struct WebExtensionPermissionRequest: Equatable {
     public let permissions: Set<WKWebExtension.Permission>
     public let matchPatterns: Set<WKWebExtension.MatchPattern>
     public let urls: Set<URL>

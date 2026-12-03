@@ -1529,8 +1529,10 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     @MainActor
-    public func acceptUpdatePermissions(identifier: String) async throws {
-        guard let request = updatePermissionRequest(for: identifier) else { throw WebExtensionError.extensionNotInstalled }
+    public func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {
+        guard let current = updatePermissionRequest(for: identifier) else { throw WebExtensionError.extensionNotInstalled }
+        // The user approved what they were shown, and another update since then may need more.
+        guard current == request else { throw WebExtensionError.updatePermissionsChanged }
         try permissionController?.approveUpdate(request, for: identifier)
         try await enableExtension(identifier: identifier)
     }

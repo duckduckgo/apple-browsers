@@ -85,7 +85,7 @@ final class PrefixListStore: @unchecked Sendable {
 
     func commitFullList(_ data: Data) throws {
         try persist { try data.write(to: temporaryURL) }
-        try commitTemporaryFile()
+        try commitTemporaryFile(validatingContents: true)
     }
 
     func commitDiff(_ diff: PrefixListDiff) throws {
@@ -99,7 +99,8 @@ final class PrefixListStore: @unchecked Sendable {
             try? FileManager.default.removeItem(at: temporaryURL)
             throw StoreError.persist(error)
         }
-        try commitTemporaryFile()
+        // The merge already matched the header checksum while writing, so the file is not hashed again.
+        try commitTemporaryFile(validatingContents: false)
     }
 
     func clear() {
@@ -107,12 +108,20 @@ final class PrefixListStore: @unchecked Sendable {
         try? FileManager.default.removeItem(at: fileURL)
     }
 
-    private func commitTemporaryFile() throws {
+    private func commitTemporaryFile(validatingContents: Bool) throws {
         do {
             let newList = try PrefixList(contentsOf: temporaryURL)
-            try newList.validateContents()
+            if validatingContents {
+                try newList.validateContents()
+            }
             // rename(2) replaces the stored file atomically; lookups keep reading the old mapping until the swap below.
             try persist {
+                // Downloadable data: keep the file, not the folder it shares with other app data, out of backups.
+                // The flag is an extended attribute, so it moves with the file in the rename.
+                var temporaryURL = temporaryURL
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try? temporaryURL.setResourceValues(values)
                 guard rename(temporaryURL.path, fileURL.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
             }
             lock.withLock { list = newList }
@@ -124,12 +133,7 @@ final class PrefixListStore: @unchecked Sendable {
 
     private func persist(_ write: () throws -> Void) throws {
         do {
-            var directory = fileURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            // Downloadable data: keep it out of device backups.
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try? directory.setResourceValues(values)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try write()
         } catch {
             throw StoreError.persist(error)

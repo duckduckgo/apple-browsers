@@ -30,6 +30,8 @@ final class SegmentSkipPrefixListManagerTests {
         var checkCount = 0
         var checkError: Error?
         var checkWaitsForCancellation = false
+        /// Holds the first check, ignoring cancellation, until set to `false`.
+        var firstCheckBlocks = false
     }
 
     private typealias Fixtures = PrefixListFixtures
@@ -46,6 +48,9 @@ final class SegmentSkipPrefixListManagerTests {
             isEnabled: { environment.isEnabled },
             runCheck: {
                 environment.checkCount += 1
+                if environment.checkCount == 1 {
+                    while environment.firstCheckBlocks { await Task.yield() }
+                }
                 if environment.checkWaitsForCancellation { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
                 if let error = environment.checkError { throw error }
             },
@@ -214,6 +219,42 @@ final class SegmentSkipPrefixListManagerTests {
 
         await manager.appDidBecomeActive()
         #expect(environment.checkCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the feature off and on again while a check runs starts a new check", .timeLimit(.minutes(1)))
+    func reenablingDuringCheck() async {
+        environment.firstCheckBlocks = true
+        let manager = self.manager
+        let launch = Task { await manager.start() }
+        while environment.checkCount == 0 { await Task.yield() }
+
+        environment.isEnabled = false
+        await manager.enabledStateDidChange()
+        environment.isEnabled = true
+        let reenable = Task { await manager.enabledStateDidChange() }
+        // Joining the blocked check would never start a second one; give up waiting and fail instead of hanging.
+        let deadline = Date() + 2
+        while environment.checkCount < 2, Date() < deadline { await Task.yield() }
+        environment.firstCheckBlocks = false
+        await reenable.value
+        await launch.value
+
+        #expect(environment.checkCount == 2)
+        #expect(await manager.lastSuccessfulCheckDate == now)
+        #expect(await manager.schedule.nextFireDate == now + 3600 + jitter)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A timer firing after the remote flag turned the feature off checks nothing and cancels the schedule", .timeLimit(.minutes(1)))
+    func timerAfterRemoteDisable() async {
+        await manager.start()
+        environment.isEnabled = false
+        environment.now += 3600 + jitter
+
+        await manager.timerFired()
+        #expect(environment.checkCount == 1)
+        #expect(await manager.schedule.nextFireDate == nil)
     }
 
     // MARK: - Retries

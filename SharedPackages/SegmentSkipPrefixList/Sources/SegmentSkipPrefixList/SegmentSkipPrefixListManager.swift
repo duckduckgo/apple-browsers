@@ -181,6 +181,8 @@ public actor SegmentSkipPrefixListManager {
         } else {
             timer?.cancel()
             checkTask?.cancel()
+            // Turning the feature on again before the cancelled check ends must start a new check, not join it.
+            checkTask = nil
             schedule = UpdateSchedule()
         }
         return true
@@ -206,7 +208,9 @@ public actor SegmentSkipPrefixListManager {
         let task = Task { await runAndRecordCheck() }
         checkTask = task
         await Self.waitForCheck(task)
-        checkTask = nil
+        if checkTask == task {
+            checkTask = nil
+        }
         armTimer()
     }
 
@@ -256,6 +260,8 @@ public actor SegmentSkipPrefixListManager {
     }
 
     func timerFired() async {
+        // The remote flag can turn off without a call to `enabledStateDidChange()`.
+        if await handleEnabledStateChange() { return }
         let now = now()
         if schedule.isScheduledCheckDue(at: now) {
             await performCheck(isRetry: false)

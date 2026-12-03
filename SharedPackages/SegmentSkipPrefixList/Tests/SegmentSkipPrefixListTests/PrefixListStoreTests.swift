@@ -68,6 +68,18 @@ struct PrefixListStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Only the list file is kept out of backups, not the folder it shares with other app data", .timeLimit(.minutes(1)))
+    func backupExclusion() throws {
+        let store = self.store
+        try store.commitFullList(Fixtures.fullList(base, revision: 4))
+        #expect(try store.fileURL.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+
+        try store.commitDiff(PrefixListDiff(data: Fixtures.diff(from: base, inserts: [0x0005_0006], deletes: [], revision: 5)))
+        #expect(try URL(fileURLWithPath: store.fileURL.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        #expect(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == false)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A diff that fails keeps the current list", .timeLimit(.minutes(1)))
     func failedDiffKeepsCurrent() throws {
         let store = self.store

@@ -239,7 +239,8 @@ final class ExcludedDomainsViewController: NSViewController {
         }) {
             return
         }
-        tableView.reloadData()
+        // Row-level reload: `reloadData()` silently clears the selection, breaking Remove.
+        tableView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<visibleDomains.count), columnIndexes: [0])
     }
 
     /// Builds a reusable `ExcludedDomainCell` row: favicon plus domain.
@@ -352,10 +353,14 @@ extension ExcludedDomainsViewController: NSTableViewDataSource, NSTableViewDeleg
             ?? makeDomainCellView()
 
         let domain = visibleDomains[row]
+        let image = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)?.image
 
+        // Keep this domain's current icon while its image decodes, so it doesn't blink.
+        if image != nil || cell.textField?.stringValue != domain {
+            cell.imageView?.image = image
+        }
         cell.textField?.stringValue = domain
         cell.toolTip = domain
-        cell.imageView?.image = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)?.image
 
         return cell
     }

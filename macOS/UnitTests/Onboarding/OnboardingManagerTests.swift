@@ -874,6 +874,34 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testStepShown_TopSitesPicker_FiresShown() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepShown(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.shown)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerWithoutPickedSites_FiresDismissed() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.dismissed)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerAfterPickingSites_FiresOnlyThePickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        manager.addFavorites([pickedSite("youtube")])
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
+    }
+
+    @MainActor
     func testAddFavorites_WhenASiteIsAlreadyAFavorite_KeepsItAndStillReportsIt() {
         let bookmarkManager = MockBookmarkManager()
         bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)

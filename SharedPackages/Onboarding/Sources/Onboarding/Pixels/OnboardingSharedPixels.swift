@@ -315,8 +315,11 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
             case amazon
         }
 
+        case shown
         /// The user picked these sites, including any that were already favorites.
         case clicked(sites: [Site])
+        /// The user left the step without picking any site.
+        case dismissed
     }
 
     public enum SearchExperienceEvent: Equatable {
@@ -595,8 +598,13 @@ private extension OnboardingSharedPixelEvent {
             case .clicked:
                 return ParameterValues.clicked
             }
-        case .topSitesPicker(.clicked):
-            return ParameterValues.clicked
+        case .topSitesPicker(let event):
+            switch event {
+            case .shown:
+                return ParameterValues.shown
+            case .clicked, .dismissed:
+                return ParameterValues.clicked
+            }
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -730,8 +738,15 @@ private extension OnboardingSharedPixelEvent {
                     return value.map { $0.rawValue }.joined(separator: ",")
                 }
             }
-        case .topSitesPicker(.clicked(let sites)):
-            return String(sites.count)
+        case .topSitesPicker(let event):
+            switch event {
+            case .shown:
+                return nil
+            case .clicked(let sites):
+                return String(sites.count)
+            case .dismissed:
+                return ParameterValues.dismiss
+            }
         case .searchChatToggle(let event):
             switch event {
             case .shown:

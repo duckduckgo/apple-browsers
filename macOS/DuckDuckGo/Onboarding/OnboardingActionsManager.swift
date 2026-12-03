@@ -220,6 +220,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     private var didRequestDefaultBrowser: Bool = false
+    private var didAddTopSitesPickerFavorites: Bool = false
 
     // MARK: Chrome extension install
 
@@ -403,6 +404,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
         if !sites.isEmpty {
             appearancePreferences.showBookmarksBar = true
+            didAddTopSitesPickerFavorites = true
         }
         var newFavorites: [WebsiteInfo] = []
         var pickedSites: [OnboardingSharedPixelEvent.TopSitesPickerEvent.Site] = []
@@ -536,8 +538,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
         case .topSitesPicker:
-            // Picked sites fire from addFavorites; skipping the step sends nothing.
-            pixel = nil
+            // The page sends no message for Skip: leaving the step without picking a site is a dismiss.
+            // Picked sites fire from addFavorites.
+            pixel = didAddTopSitesPickerFavorites ? nil : .topSitesPicker(.dismissed)
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
@@ -568,8 +571,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             pixel = .searchExperience(.shown)
         case .topSitesPicker:
-            // Picked sites fire from addFavorites.
-            pixel = nil
+            pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
         }

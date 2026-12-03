@@ -19,12 +19,8 @@
 //
 
 import PackageDescription
-import Foundation
 
-// SPM builds packages in release under the CI configuration, so `.when(configuration: .debug)` misses CI test builds;
-// SPM_FORCE_DEBUG covers them.
 let debugToolsSettings: [SwiftSetting] = [.define("DBP_DEBUG_TOOLS", .when(configuration: .debug))]
-    + (ProcessInfo.processInfo.environment["SPM_FORCE_DEBUG"] == "1" ? [.define("DBP_DEBUG_TOOLS")] : [])
 
 let package = Package(
     name: "DataBrokerProtectionCore",

@@ -132,9 +132,10 @@ class FireButtonAnimator {
     }
         
     /// - Parameter onOverlayRemoved: Called as soon as nothing the animation drew covers the window any more.
-    ///   Unlike `completion`, it does not wait for `onAnimationStart` to finish, and it is called at once when
-    ///   no animation plays, so the screen underneath can be treated as visible again.
-    func animate(instrumentation: FireAnimationInstrumentation? = nil,
+    ///   Unlike `completion`, it does not wait for `onAnimationStart` to finish. When no animation plays,
+    ///   it runs after any confirmation dismissal.
+    func animate(dismissing confirmation: UIViewController? = nil,
+                 instrumentation: FireAnimationInstrumentation? = nil,
                  onAnimationStart: @escaping () async -> Void,
                  onTransitionCompleted: @escaping () async -> Void,
                  completion: @escaping () async -> Void,
@@ -142,13 +143,20 @@ class FireButtonAnimator {
         removePreBurnSnapshot()
 
         guard let composition = preLoadedComposition,
-              let window = UIApplication.shared.firstKeyWindow,
+              let window = confirmation?.viewIfLoaded?.window ?? UIApplication.shared.firstKeyWindow,
               let snapshot = window.snapshotView(afterScreenUpdates: false) else {
-            onOverlayRemoved?()
-            Task { @MainActor in
-                await onAnimationStart()
-                await onTransitionCompleted()
-                await completion()
+            let finishWithoutAnimation = {
+                onOverlayRemoved?()
+                Task { @MainActor in
+                    await onAnimationStart()
+                    await onTransitionCompleted()
+                    await completion()
+                }
+            }
+            if let confirmation {
+                confirmation.dismiss(animated: true, completion: finishWithoutAnimation)
+            } else {
+                finishWithoutAnimation()
             }
             return
         }
@@ -184,10 +192,15 @@ class FireButtonAnimator {
             }
         }
 
-        DispatchQueue.main.async {
+        let startBurn: () -> Void = {
             Task { @MainActor in
                 await onAnimationStart()
             }
+        }
+        if let confirmation {
+            confirmation.dismiss(animated: false, completion: startBurn)
+        } else {
+            DispatchQueue.main.async { startBurn() }
         }
     }
 

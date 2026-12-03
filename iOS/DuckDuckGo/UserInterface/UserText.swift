@@ -63,7 +63,7 @@ public struct UserText {
     public static let scopedFireConfirmationAlertTitle = NSLocalizedString("scoped.fire.confirmation.alert.title", value: "Delete tabs and site data?", comment: "Title for scoped fire confirmation dialog asking user to delete tabs and site data")
     public static let scopedFireConfirmationAlertFireModeTitle = NSLocalizedString("scoped.fire.confirmation.alert.fireMode.title", value: "Delete Fire Tabs and their data?", comment: "Title for scoped fire confirmation dialog in fire mode, asking user to delete all fire tabs and their data")
     public static let scopedFireConfirmationAlertTitleWithAIChat = NSLocalizedString("scoped.fire.confirmation.alert.title.with.aichat", value: "Delete tabs, site data, and chats?", comment: "Title for scoped fire confirmation dialog when AI chat clearing is enabled")
-    public static let scopedFireConfirmationSlideToDeleteAll = NotLocalizedString("scoped.fire.confirmation.slide.to.delete.all", value: "Slide To Delete All", comment: "Slider to delete all tabs and site data in the fire confirmation dialog")
+    public static let scopedFireConfirmationSlideToDeleteAll = NSLocalizedString("scoped.fire.confirmation.slide.to.delete.all", value: "Slide To Delete All", comment: "Slider to delete all tabs and site data in the fire confirmation dialog")
     public static let scopedFireConfirmationSettingsButton = NSLocalizedString("scoped.fire.confirmation.settings.button", value: "Data Clearing Settings", comment: "Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings")
     public static let scopedFireConfirmationDeleteAllButton = NSLocalizedString("scoped.fire.confirmation.delete.all.button", value: "Delete All", comment: "Button to delete all tabs and data in scoped fire confirmation dialog")
     public static let scopedFireConfirmationDeleteChatsButton = NSLocalizedString("scoped.fire.confirmation.delete.chats.button", value: "Delete Chats", comment: "Button to delete all chats in scoped fire confirmation dialog")
@@ -1982,11 +1982,6 @@ public struct UserText {
         value: "What’s on your mind?",
         comment: "Dax greeting on the New Tab page.")
 
-    public static let daxGreetingHowCanIHelp = NSLocalizedString(
-        "new-tab-page.dax-greeting.howCanIHelp",
-        value: "How can I help you today?",
-        comment: "Dax greeting on the New Tab page.")
-
     public static let daxGreetingLetsExplore = NSLocalizedString(
         "new-tab-page.dax-greeting.letsExplore",
         value: "Let’s explore.",
@@ -2433,12 +2428,19 @@ public struct UserText {
 
     // YouTube Ad Blocking
     public static let youTubeAdBlockingTitle = NSLocalizedString("youtube.ad.blocking.title", value: "Ad Blocking", comment: "Settings screen title for Ad Blocking")
-    public static let adBlockingDescription = NSLocalizedString("ad.blocking.description", value: "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking.", comment: "Description of the Ad Blocking feature in settings")
-    public static let adBlockingYouTubeSectionHeader = NSLocalizedString("ad.blocking.youtube.section.header", value: "YouTube Ad Blocking", comment: "Section header for YouTube-specific ad blocking settings")
-    public static let youTubeAdBlockingExplanation = NSLocalizedString("youtube.ad.blocking.explanation", value: "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.", comment: "Explanation text for YouTube Ad Blocking feature")
+    public static let adBlockingDescription = NSLocalizedString("ad.blocking.header.description", value: "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view.", comment: "Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link")
+    public static let adBlockingYouTubeSectionHeader = NSLocalizedString("ad.blocking.youtube.section.title", value: "YouTube", comment: "Section header for YouTube-specific settings on the Ad Blocking settings page")
     public static let youTubeAdBlockingToggle = NSLocalizedString("youtube.ad.blocking.toggle", value: "Block ads on YouTube", comment: "Toggle label for enabling/disabling YouTube ad blocking")
-    public static let youTubeAdBlockingToggleFooter = NSLocalizedString("youtube.ad.blocking.toggle.footer", value: "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information.", comment: "Description shown below the YouTube ad blocking toggle")
+    public static let youTubeAdBlockingToggleFooter = NSLocalizedString("youtube.ad.blocking.toggle.disclaimer", value: "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone.", comment: "Disclaimer shown below the YouTube ad blocking toggle")
     public static let youTubeAdBlockingLearnMoreButton = NSLocalizedString("youtube.ad.blocking.toggle.footer.learn-more", value: "Learn More", comment: "Learn More link appended after the YouTube ad blocking toggle description")
+
+    // Skip Sponsored Content (SegmentSkip)
+    public static let segmentSkipTitle = NSLocalizedString("segment.skip.title", value: "Skip Sponsored Content", comment: "Label of the setting that skips sponsored segments in YouTube videos")
+    public static let segmentSkipDescription = NSLocalizedString("segment.skip.description", value: "Skips paid promotions within YouTube videos.", comment: "Description below the Skip Sponsored Content setting")
+    public static let segmentSkipDisclaimer = NSLocalizedString("segment.skip.disclaimer", value: "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone.", comment: "Disclaimer below the Skip Sponsored Content setting")
+    public static let segmentSkipOptionAlways = NSLocalizedString("segment.skip.option.always", value: "Always", comment: "Skip Sponsored Content option: always skip sponsored segments automatically")
+    public static let segmentSkipOptionAskToSkip = NSLocalizedString("segment.skip.option.ask-to-skip", value: "Ask to Skip", comment: "Skip Sponsored Content option: show a Skip button on sponsored segments")
+    public static let segmentSkipOptionNever = NSLocalizedString("segment.skip.option.never", value: "Never", comment: "Skip Sponsored Content option: never skip sponsored segments")
 
     // YouTube Ad Blocking — browsing menu picker
     public static let youTubeAdBlockingMenuToggle = NSLocalizedString("youtube.ad.blocking.menu.toggle", value: "Disable YouTube Ad Blocking", comment: "Browsing menu row that opens the YouTube ad-block mode picker")
@@ -2764,7 +2766,8 @@ public struct UserText {
     static let settingsBrowserAccessFooter = NSLocalizedString("browser-tool.settings.caption", value: "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.", comment: "Explains the scope of Duck.ai browser tool permissions in Settings")
     static let settingsBrowserAccessResetAll = NSLocalizedString("browser-tool.settings.reset-all", value: "Reset All", comment: "Button that restores the default permission for every Duck.ai browser tool")
     static let settingsBrowserAccessResetAlertTitle = NSLocalizedString("browser-tool.settings.reset-alert.title", value: "Reset Browser Access?", comment: "Title of the confirmation alert for resetting all Duck.ai browser tool permissions")
-    static let settingsBrowserAccessResetAlertMessage = NSLocalizedString("browser-tool.settings.reset-alert.message", value: "This restores the default permission for every browser tool.", comment: "Message of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertMessage = NSLocalizedString("browser-tool.settings.reset-alert.message", value: "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.", comment: "Message of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertConfirm = NSLocalizedString("browser-tool.settings.reset-alert.confirm", value: "Reset", comment: "Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions")
     static let settingsBrowserAccessAlwaysAsk = NSLocalizedString("browser-tool.settings.state.ask", value: "Always Ask", comment: "Browser tool permission option that asks the user before acting")
     static let settingsBrowserAccessAlwaysAllow = NSLocalizedString("browser-tool.settings.state.allow", value: "Always Allow", comment: "Browser tool permission option that lets Duck.ai act without asking")
     static let settingsBrowserAccessNeverAllow = NSLocalizedString("browser-tool.settings.state.deny", value: "Never Allow", comment: "Browser tool permission option that denies access")
@@ -2777,6 +2780,10 @@ public struct UserText {
     static let browserToolPermissionDetailSearchBookmarks = NSLocalizedString("browser-tool.permission.detail.search-bookmarks", value: "It will see the titles, addresses and folders of your bookmarks.", comment: "Duck.ai browser tool permission prompt: what the tool will see")
     static let settingsBrowserAccessSearchBookmarks = NSLocalizedString("browser-tool.settings.search-bookmarks.title", value: "Search Bookmarks", comment: "Name of a browser tool Duck.ai can use, in settings")
     static let settingsBrowserAccessSearchBookmarksDetail = NSLocalizedString("browser-tool.settings.search-bookmarks.detail", value: "Search your bookmarks and their folders.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleSearchDownloads = NSLocalizedString("browser-tool.permission.title.search-downloads", value: "Allow Duck.ai to search your downloads?", comment: "Duck.ai browser tool permission prompt title")
+    static let browserToolPermissionDetailSearchDownloads = NSLocalizedString("browser-tool.permission.detail.search-downloads", value: "It will see the names and creation dates of files in your Downloads folder.", comment: "Duck.ai browser tool permission prompt: what the tool will see")
+    static let settingsBrowserAccessSearchDownloads = NSLocalizedString("browser-tool.settings.search-downloads.title", value: "Search Downloads", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessSearchDownloadsDetail = NSLocalizedString("browser-tool.settings.search-downloads.detail", value: "Search the names of files you’ve downloaded.", comment: "What a browser tool lets Duck.ai do, in settings")
     static let browserToolPermissionTitleOpenTab = NSLocalizedString("browser-tool.permission.title.open-tab", value: "Allow Duck.ai to open a new tab?", comment: "Title of the prompt asking to let Duck.ai open a new tab")
     static let browserToolPermissionDetailOpenTab = NSLocalizedString("browser-tool.permission.detail.open-tab", value: "It will open this page in a background tab.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
     static let settingsBrowserAccessOpenTab = NSLocalizedString("browser-tool.settings.open-tab.title", value: "Open Tab", comment: "Name of a browser tool Duck.ai can use, in settings")
@@ -2784,9 +2791,13 @@ public struct UserText {
     static let browserToolPermissionTitleCloseTabs = NSLocalizedString("browser-tool.permission.title.close-tabs", value: "Allow Duck.ai to close tabs?", comment: "Title of the prompt asking to let Duck.ai close tabs")
     static let browserToolPermissionDetailCloseTabs = NSLocalizedString("browser-tool.permission.detail.close-tabs", value: "It will close tabs in this window.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
     static let settingsBrowserAccessCloseTabs = NSLocalizedString("browser-tool.settings.close-tabs.title", value: "Close Tabs", comment: "Name of a browser tool Duck.ai can use, in settings")
-    static let settingsBrowserAccessCloseTabsDetail = NSLocalizedString("browser-tool.settings.close-tabs.detail", value: "Close tabs you ask it to.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let settingsBrowserAccessCloseTabsDetail = NSLocalizedString("browser-tool.settings.close-tabs.detail", value: "Close tabs when asked.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleBookmarkTab = NSLocalizedString("browser-tool.permission.title.bookmark-tab", value: "Allow Duck.ai to bookmark a tab?", comment: "Title of the prompt asking to let Duck.ai bookmark a tab")
+    static let browserToolPermissionDetailBookmarkTab = NSLocalizedString("browser-tool.permission.detail.bookmark-tab", value: "It will bookmark this page and may add bookmark folders.", comment: "Duck.ai browser tool permission prompt: what the tool will do")
+    static let settingsBrowserAccessBookmarkTab = NSLocalizedString("browser-tool.settings.bookmark-tab.title", value: "Bookmark Page", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessBookmarkTabDetail = NSLocalizedString("browser-tool.settings.bookmark-tab.detail", value: "Bookmark pages and add bookmark folders.", comment: "What a browser tool lets Duck.ai do, in settings")
     static let settingsBrowserAccessSearchHistory = NSLocalizedString("browser-tool.settings.search-history.title", value: "Search Browsing History", comment: "Name of Duck.ai's browser tool for searching browsing history")
-    static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search the sites you’ve visited, including before this chat.", comment: "Description of Duck.ai's Search Browsing History browser tool")
+    static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search your entire browsing history.", comment: "Description of Duck.ai's Search Browsing History browser tool")
     static let settingsBrowserAccessSwitchToTabPrompt = NSLocalizedString("browser-tool.permission.title.switch-to-tab", value: "Allow Duck.ai to switch to another tab?", comment: "Title of the prompt asking to let Duck.ai switch tabs")
 
     public static let settingsAiChatSearchInputFooter = NSLocalizedString("settings.aichat.shortcuts.input.footer", value: "Search the web or ask Duck.ai directly from the Address Bar", comment: "Settings screen footer text for showing AI Chat in the input box")
@@ -2883,7 +2894,6 @@ public struct UserText {
     public static let duckAiContextualOpenDuckAi = NSLocalizedString("duckai.contextual.open.duckai", value: "Open Duck.ai", comment: "Row in the contextual chat's chats popup that opens Duck.ai in a new tab")
     public static let aiChatViewAllChats = NSLocalizedString("duckai.contextual.view.all.chats", value: "View all chats", comment: "Action to view all chats in the recent chats popup")
     public static let removeRecentChatConfirmationTitle = NSLocalizedString("duckai.recent.chat.remove.confirmation.title", value: "Delete this chat?", comment: "Title of the confirmation alert shown before deleting a recent Duck.ai chat")
-    public static let removeRecentChatConfirmationMessage = NSLocalizedString("duckai.recent.chat.remove.confirmation.message", value: "\"%@\" will be permanently deleted everywhere.", comment: "Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title.")
     public static let removeRecentChatConfirmationButton = NSLocalizedString("duckai.recent.chat.remove.confirmation.button", value: "Delete", comment: "Destructive button confirming deletion of a recent Duck.ai chat")
 
     // MARK: - AI Chat Context Chip

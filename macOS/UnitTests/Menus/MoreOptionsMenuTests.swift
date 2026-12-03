@@ -24,8 +24,7 @@ import NetworkProtectionUI
 import Persistence
 import PrivacyConfig
 import SharedTestUtilities
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import VPN
 import XCTest
 @_spi(Testing) import Networking

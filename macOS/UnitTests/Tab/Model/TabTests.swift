@@ -921,6 +921,12 @@ final class TabTests: XCTestCase {
         XCTAssertFalse(tab.canReportBrokenSite)
     }
 
+    @MainActor func testOpeningSettingsAgainClearsSyncSourceAndPreservesPane() {
+        tab = Tab(content: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: .typedURLDuckCom)))
+        tab.setContent(.settings(pane: nil))
+        XCTAssertEqual(tab.content, .settings(pane: .sync))
+    }
+
     @MainActor func testCanReportBrokenSiteIsFalseForSettingsContent() {
         tab = Tab(content: .settings(pane: nil))
         XCTAssertFalse(tab.canReportBrokenSite)

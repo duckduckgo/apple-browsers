@@ -231,7 +231,7 @@ enum Preferences {
                                 dockModel: model.dockPreferences,
                                 showWebsitePermissions: { model.selectPane(.websitePermissions) })
                 case .sync:
-                    SyncView()
+                    SyncView(source: model.syncSource)
                 case .appearance:
                     AppearanceView(model: NSApp.delegateTyped.appearancePreferences,
                                    aiChatModel: model.aiChatPreferences,

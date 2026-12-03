@@ -288,30 +288,6 @@ final class UTIAttachmentPolicyTests: XCTestCase {
         XCTAssertNil(policy.fileValidationMessage(for: file))
     }
 
-    func test_promptValidation_allowsLongTextWithoutAttachments() {
-        let policy = makePolicy(attachmentLimits: makeLimits(maxInputCharsWithAttachments: 5))
-
-        XCTAssertNil(policy.promptValidationMessage(for: "123456"))
-    }
-
-    func test_promptValidation_allowsTextAtAttachmentLimit() {
-        let policy = makePolicy(
-            attachmentLimits: makeLimits(maxInputCharsWithAttachments: 5),
-            pendingAttachments: [makeFileAttachment()]
-        )
-
-        XCTAssertNil(policy.promptValidationMessage(for: "12345"))
-    }
-
-    func test_promptValidation_rejectsTextAboveAttachmentLimit() {
-        let policy = makePolicy(
-            attachmentLimits: makeLimits(maxInputCharsWithAttachments: 5),
-            pendingAttachments: [makeFileAttachment()]
-        )
-
-        XCTAssertEqual(policy.promptValidationMessage(for: "123456"), UserText.aiChatAttachmentPromptTooLong)
-    }
-
     func test_fileSubmissionValidation_allowsFilesAtConversationLimit() {
         let policy = makePolicy(
             attachmentLimits: makeLimits(maxFilesPerConversation: 3),

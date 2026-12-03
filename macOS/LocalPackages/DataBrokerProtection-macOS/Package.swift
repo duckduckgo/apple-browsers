@@ -34,6 +34,7 @@ let package = Package(
         .package(path: "../../../SharedPackages/Persistence"),
         .package(path: "../../../SharedPackages/PixelKit"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/Subscription"),
         .package(path: "../../../SharedPackages/Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../../../SharedPackages/DataBrokerProtectionCore"),
         .package(path: "../../../SharedPackages/Infrastructure/DesignResourcesKit"),
@@ -53,7 +54,7 @@ let package = Package(
             dependencies: [
                 .product(name: "WideEvent", package: "WideEvent"),
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "DataBrokerProtectionCore", package: "DataBrokerProtectionCore"),
                 .product(name: "DataBrokerProtectionDebugServer", package: "DataBrokerProtectionCore"),
                 .product(name: "DesignResourcesKit", package: "DesignResourcesKit"),
@@ -89,7 +90,7 @@ let package = Package(
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
                 "Freemium",
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SubscriptionTestingUtilities", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "FeatureFlags-macOS", package: "FeatureFlags-macOS"),
             ]

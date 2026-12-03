@@ -29,7 +29,9 @@ struct AIChatPastedTextEditorViewModelTests {
         AIChatPastedTextEditorViewModel(text: text, otherCharacters: otherCharacters, limit: { limit }, onSave: onSave)
     }
 
-    private var decimalSeparator: String { Locale.current.decimalSeparator ?? "." }
+    private func compact(_ number: Int) -> String {
+        number.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+    }
 
     private func grouped(_ number: Int) -> String {
         NumberFormatter.localizedString(from: number as NSNumber, number: .decimal)
@@ -96,16 +98,16 @@ struct AIChatPastedTextEditorViewModelTests {
         #expect(UserText.aiChatCharacterCount(1) == "1 character")
         #expect(UserText.aiChatCharacterCount(787) == "787 characters")
         #expect(UserText.aiChatCharacterCount(9_999) == "\(grouped(9_999)) characters")
-        #expect(UserText.aiChatCharacterCount(10_000) == "10K characters")
-        #expect(UserText.aiChatCharacterCount(16_800) == "16\(decimalSeparator)8K characters")
-        #expect(UserText.aiChatCharacterCount(800_000) == "800K characters")
+        #expect(UserText.aiChatCharacterCount(10_000) == "\(compact(10_000)) characters")
+        #expect(UserText.aiChatCharacterCount(16_800) == "\(compact(16_800)) characters")
+        #expect(UserText.aiChatCharacterCount(800_000) == "\(compact(800_000)) characters")
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("The over-limit footer shows the compact count and the exact excess", .timeLimit(.minutes(1)))
     func footerOverLimitIsCompact() {
         let viewModel = makeViewModel(text: String(repeating: "a", count: 16_800), otherCharacters: 12_000)
-        #expect(viewModel.footerText == "16\(decimalSeparator)8K characters — \(grouped(viewModel.excess ?? 0)) over the limit")
+        #expect(viewModel.footerText == "\(compact(16_800)) characters — \(grouped(viewModel.excess ?? 0)) over the limit")
     }
 
     @available(iOS 16, macOS 13, *)

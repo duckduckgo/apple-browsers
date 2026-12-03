@@ -277,11 +277,11 @@ struct Launching: LaunchingHandling {
         self.idleReturnEvaluator = IdleReturnEvaluator(eligibilityManager: idleReturnEligibilityManager,
                                                        lastBackgroundDateStorage: lastBackgroundDateStorage)
 
-        let featureUsageProvider = FeatureUsageProvider.make(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
-                                                             subscriptionAuthenticationState: subscriptionManager,
-                                                             syncService: syncService.sync,
-                                                             freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
-                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let featureUsageProvider = FeatureUsageProvider(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
+                                                        subscriptionAuthenticationState: subscriptionManager,
+                                                        syncService: syncService.sync,
+                                                        freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
+                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,

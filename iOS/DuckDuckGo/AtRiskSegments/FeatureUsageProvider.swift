@@ -77,6 +77,24 @@ final class FeatureUsageProvider: FeatureUsageProviding {
         self.keyValueStore = keyValueStore
     }
 
+    convenience init(bookmarksDatabase: CoreDataDatabase,
+                     subscriptionAuthenticationState: SubscriptionAuthenticationStateProvider,
+                     syncService: DDGSyncing,
+                     freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
+                     keyValueStore: ThrowingKeyValueStoring) {
+        self.init(bookmarksDatabase: bookmarksDatabase,
+                  subscriptionAuthenticationState: subscriptionAuthenticationState,
+                  userDefaults: .app,
+                  passwordsCount: { try AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter()).accountsCount() },
+                  syncService: syncService,
+                  featureDiscovery: DefaultFeatureDiscovery(),
+                  freemiumDBPUserStateManager: freemiumDBPUserStateManager,
+                  usageSegmentationStorage: UsageSegmentationStorage(),
+                  autofillUsageStore: AutofillUsageStore(),
+                  emailManager: EmailManager(),
+                  keyValueStore: keyValueStore)
+    }
+
     var bookmarksCount: Int {
         let context = bookmarksDatabase.makeContext(concurrencyType: .privateQueueConcurrencyType)
         return context.performAndWait { BookmarkUtils.numberOfBookmarks(in: context) }

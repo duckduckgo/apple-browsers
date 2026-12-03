@@ -23,6 +23,7 @@ import PrivacyConfig
 
 /// Builds the after-idle `EscapeHatchModel`, keeping the construction logic out of `MainViewController`.
 /// The owning view controller passes itself as the `EscapeHatchActionRouter`.
+@MainActor
 struct EscapeHatchModelBuilder {
 
     let previewsSource: TabPreviewsSource
@@ -32,6 +33,7 @@ struct EscapeHatchModelBuilder {
     let afterInactivityOptionAdapter: AfterInactivityOptionAdapter
     let lastTabShortcutAdapter: LastTabShortcutAdapter
     let instrumentation: NTPAfterIdleInstrumentation
+    var duckAIGridContentProvider: DuckAIGridContentProviding?
 
     /// A cold start loses the card model; warm returns must preserve the page's existing or consumed state.
     func makeAfterIdleHatchForKeptNewTabPage(isFirstForeground: Bool, router: EscapeHatchActionRouter) -> EscapeHatchModel? {
@@ -113,6 +115,8 @@ struct EscapeHatchModelBuilder {
             domain: domain,
             targetTab: targetTab,
             thumbnail: targetTab.fireTab ? nil : previewsSource.preview(for: targetTab),
+            duckAIGridItem: tabType == .aiChat ? duckAIGridContentProvider?.gridItem(for: targetTab, liveVoiceActive: false) : nil,
+            duckAIThumbnailLoader: duckAIGridContentProvider,
             tabsSource: tabManager,
             router: router,
             afterInactivityOptionAdapter: afterInactivityOptionAdapter,

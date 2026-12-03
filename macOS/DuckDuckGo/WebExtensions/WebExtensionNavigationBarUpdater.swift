@@ -57,6 +57,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private weak var presentingViewController: NSViewController?
     /// The parent retains a presented popover, so this clears itself once it closes.
     private weak var updatePermissionsPopover: WebExtensionUpdatePermissionsPopoverViewController?
+    private var updatePermissionsPopoverIdentifier: String?
     private var buttons = Set<ExtensionButton>()
     private var updateCancellable: AnyCancellable?
     private var actionCancellable: AnyCancellable?
@@ -177,7 +178,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         refreshActions()
 
         // Its extension may no longer be turned off.
-        updatePermissionsPopover?.dismiss(nil)
+        if let identifier = updatePermissionsPopoverIdentifier, manager?.updateDisabledExtensions[identifier] == nil {
+            updatePermissionsPopover?.dismiss(nil)
+        }
 
         container.needsDisplay = true
     }
@@ -404,7 +407,8 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private func toggleUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
         if let updatePermissionsPopover {
             updatePermissionsPopover.dismiss(nil)
-            return
+            // A click on another extension's button moves the prompt to it.
+            guard updatePermissionsPopoverIdentifier != identifier else { return }
         }
 
         showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
@@ -430,6 +434,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
         popover.show(onParent: presentingViewController, relativeTo: button)
         updatePermissionsPopover = popover
+        updatePermissionsPopoverIdentifier = identifier
     }
 
     /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.

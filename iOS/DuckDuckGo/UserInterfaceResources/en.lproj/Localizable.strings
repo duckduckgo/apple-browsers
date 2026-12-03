@@ -6058,14 +6058,17 @@ Take back control of your personal information with the browser designed for dat
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Download and Translate";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "This one-time download lets you translate %@ pages privately on your device.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Language: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.this-language" = "This one-time download lets you translate pages in this language privately on your device.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Download size: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Download %@ language pack?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Download Language Pack?";
 
 /* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
 "translation.error.download-failed" = "Language pack couldn’t be downloaded";

@@ -192,7 +192,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         let segmentedCohort = resolveSegmentedCohort()
         Logger.general.debug("Segmented onboarding cohort: \(segmentedCohort?.rawValue ?? "not enrolled", privacy: .public)")
 
-        let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
+        let activeSteps = steps(for: segmentedCohort)
         // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
@@ -210,6 +210,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
         guard #available(macOS 13, *) else { return nil }
         return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
+    }
+
+    private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
+        switch cohort {
+        case .treatment:
+            // Same steps as control until the download reason steps are added.
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case .control, nil:
+            return OnboardingSteps.allCases.filter(isStepActive)
+        }
     }
 
     /// Whether the page may show `step`; the page decides the order.

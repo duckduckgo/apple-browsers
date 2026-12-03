@@ -152,6 +152,13 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
     }
 
+    func testConfiguration_TreatmentGetsSameStepsAsControl() {
+        let control = makeChromeEligibleManager(featureFlagger: MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingSegmentedCohort.control))
+        let treatment = makeChromeEligibleManager(featureFlagger: MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingSegmentedCohort.treatment))
+
+        XCTAssertEqual(treatment.configuration, control.configuration)
+    }
+
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
         // Given
         let featureFlagger = makeFeatureFlagger(flagOn: true)

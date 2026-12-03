@@ -102,6 +102,18 @@ struct AIChatAttachmentPillViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A full-size pasted-text pill shows its whole count, though the count is wider than the title", .timeLimit(.minutes(1)))
+    func countFitsInFullSizePill() throws {
+        let pill = AIChatAttachmentPillView(pastedText: AIChatPastedText(content: String(repeating: "x", count: 12_800)))
+        pill.showsCharacterCount = true
+        pill.frame.size = NSSize(width: 174, height: 40)
+        pill.layoutSubtreeIfNeeded()
+
+        let count = try #require(subviews(of: pill).compactMap { $0 as? NSTextField }.first { $0.stringValue == UserText.aiChatCharacterCount(12_800) })
+        #expect(count.frame.width >= count.intrinsicContentSize.width - 0.5, "count \(count.frame.width) of \(count.intrinsicContentSize.width)")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A long title stays on one line, truncated inside a full-size pill", .timeLimit(.minutes(1)))
     func longTitleTruncates() throws {
         let short = AIChatAttachmentPillView(file: AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf"))
@@ -231,8 +243,8 @@ struct AIChatAttachmentPillViewTests {
         carousel.isPastedTextOverLimit = true // the count line shrinks with its pill too
         #expect(layOut(width: 400) == Array(repeating: AIChatAttachmentPillView.minimumWidth, count: 6))
         #expect(scrollView.documentView!.frame.width > scrollView.contentView.bounds.width, "the row scrolls below the minimum")
-        let removeButtons = subviews(of: carousel).compactMap { $0 as? NSButton }
-        for (pill, button) in zip(pills(in: carousel), removeButtons) {
+        for pill in pills(in: carousel) {
+            let button = try #require(subviews(of: pill).compactMap { $0 as? NSButton }.first)
             #expect(pill.bounds.contains(pill.convert(button.bounds, from: button)), "the remove button stays inside its shrunk pill")
         }
 

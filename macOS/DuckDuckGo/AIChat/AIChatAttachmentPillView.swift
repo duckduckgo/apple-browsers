@@ -46,6 +46,9 @@ final class AIChatAttachmentPillView: NSView {
     /// Just above fitting-size compression, so a carousel narrows its pills before it widens anything around it.
     static let shrinkPriority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.fittingSizeCompression.rawValue + 10)
 
+    /// Below `shrinkPriority`, so a count line wider than the title keeps its width while the pill has room.
+    private static let textHuggingPriority = NSLayoutConstraint.Priority(shrinkPriority.rawValue - 5)
+
     var onRemove: (() -> Void)?
 
     /// Set on pasted-text pills only: a click on the pill, or its VoiceOver press, opens the editor.
@@ -68,6 +71,7 @@ final class AIChatAttachmentPillView: NSView {
         label.usesSingleLineMode = true
         label.font = .systemFont(ofSize: 13)
         label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return label
     }()
 
@@ -78,6 +82,7 @@ final class AIChatAttachmentPillView: NSView {
         label.font = .systemFont(ofSize: 11)
         label.isHidden = true
         label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return label
     }()
 
@@ -90,6 +95,7 @@ final class AIChatAttachmentPillView: NSView {
         stack.spacing = 0
         stack.detachesHiddenViews = true
         stack.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        stack.setHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return stack
     }()
 

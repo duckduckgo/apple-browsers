@@ -29,7 +29,6 @@ let package = Package(
         .library(name: "RemoteMessagingTestsUtils", targets: ["RemoteMessagingTestsUtils"]),
         .library(name: "DDGNavigation", targets: ["DDGNavigation"]),
         .library(name: "SyncDataProviders", targets: ["SyncDataProviders"]),
-        .library(name: "Subscription", targets: ["Subscription"]),
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
@@ -51,7 +50,6 @@ let package = Package(
         .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.12.0"),
         .package(url: "https://github.com/httpswift/swifter.git", exact: "1.5.0"),
         .package(url: "https://github.com/1024jp/GzipSwift.git", exact: "6.0.1"),
-        .package(url: "https://github.com/vapor/jwt-kit.git", exact: "4.13.5"),
         .package(url: "https://github.com/pointfreeco/swift-clocks.git", exact: "1.1.1"),
         .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", exact: "23.13.0"),
         .package(path: "../DDGError"),
@@ -60,6 +58,7 @@ let package = Package(
         .package(path: "../PixelKit"),
         .package(path: "../Networking"),
         .package(path: "../SecureStorage"),
+        .package(path: "../Subscription"),
         .package(path: "../UserScript"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
     ],
@@ -87,7 +86,7 @@ let package = Package(
                 .product(name: "UserScript", package: "UserScript"),
                 "ContentBlocking",
                 .product(name: "SecureStorage", package: "SecureStorage"),
-                "Subscription",
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "PixelKit", package: "PixelKit"),
                 "DDGNavigation"
             ],
@@ -395,27 +394,6 @@ let package = Package(
             ]
         ),
         .target(
-            name: "Subscription",
-            dependencies: [
-                .product(name: "WideEvent", package: "WideEvent"),
-                .product(name: "DDGError", package: "DDGError"),
-                .product(name: "Common", package: "Common"),
-                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "Networking", package: "Networking"),
-                .product(name: "JWTKit", package: "jwt-kit"),
-                .product(name: "UserScript", package: "UserScript"),
-                .product(name: "PixelKit", package: "PixelKit"),
-                .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SecureStorage", package: "SecureStorage")
-            ],
-            exclude: ["TestingSupport/README.md"],
-            swiftSettings: [
-                .define("DEBUG", .when(configuration: .debug))
-            ]
-        ),
-        .target(
             name: "SpecialErrorPages",
             dependencies: [
                 .product(name: "Common", package: "Common"),
@@ -599,7 +577,7 @@ let package = Package(
                 "BrowserServicesKit",
                 "BrowserServicesKitTestsUtils",
                 .product(name: "SecureStorage", package: "SecureStorage"),
-                "Subscription",
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "Persistence", package: "Persistence"),
                 "PrivacyConfigTestsUtils",
                 "WKAbstractions",
@@ -760,19 +738,6 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(
-            name: "SubscriptionTests",
-            dependencies: [
-                .product(name: "WideEvent", package: "WideEvent"),
-                .product(name: "PixelKit", package: "PixelKit"),
-                "SharedObjCTestsUtils",
-                "BrowserServicesKitTestsUtils",
-                "Subscription",
-                .product(name: "Networking", package: "Networking"),
-                .product(name: "JWTKit", package: "jwt-kit"),
-                .product(name: "Persistence", package: "Persistence"),
-            ]
-        ),
-        .testTarget(
             name: "DuckPlayerTests",
             dependencies: [
                 "BrowserServicesKitTestsUtils",
@@ -808,7 +773,6 @@ let package = Package(
                 .product(name: "ContentScopeScripts", package: "content-scope-scripts"),
                 "DDGNavigation",
                 .product(name: "SecureStorage", package: "SecureStorage"),
-                "Subscription",
                 .product(name: "UserScript", package: "UserScript"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]

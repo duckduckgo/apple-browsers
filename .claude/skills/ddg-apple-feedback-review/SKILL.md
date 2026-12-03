@@ -5,6 +5,7 @@ description: >-
   this skill by name. Do NOT auto-invoke from symptom/intent matching. If the
   user asks about Apple feedback, iOS or macOS issues, user reports, or
   feedback triage without naming this skill, answer directly instead.
+disable-model-invocation: true
 ---
 
 # Apple Feedback Review

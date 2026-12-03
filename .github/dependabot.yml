@@ -13,3 +13,7 @@ updates:
       interval: "daily"
     ignore:
       - dependency-name: "GRDB"
+  - package-ecosystem: "swift"
+    directory: "SharedPackages/Subscription"
+    schedule:
+      interval: "daily"

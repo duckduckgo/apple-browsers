@@ -259,6 +259,7 @@ extension TabViewController {
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
                         showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
                         detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
+                        accessibilityIdentifier: "Browser.Menu.Downloads",
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })

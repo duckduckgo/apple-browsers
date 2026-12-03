@@ -32,6 +32,8 @@
 #
 # Exit codes: 0 ok · 1 a check failed · 2 error / can't tell (stale build, not ready, dead stream).
 # Evidence: ~/.ddg-verify-macos/<topic>/ ($VERIFY_MACOS_HOME overrides the root, locks included; $VERIFY_RUN_DIR the folder)
+# $VERIFY_VM_HOOK (optional): a script that `vm` runs as `<hook> up <vm>` after reserving a VM and cleanup as
+# `<hook> down <vm>` before releasing it, e.g. scripts/vm-clone.sh for a fresh VM per run (VM-SETUP.md).
 set -euo pipefail
 
 BUNDLE_ID="com.duckduckgo.macos.browser.debug"
@@ -50,7 +52,7 @@ AX_BIN="$SCRIPTS_DIR/../.bin/ax"
 VM_LOCKS="$VERIFY_HOME/.vm-locks"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15)
 
-usage() { sed -n '4,35p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
+usage() { sed -n '4,36p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
 
 command=${1:-}
 topic=${2:-}
@@ -239,7 +241,14 @@ vm)
         lock="$VM_LOCKS/$host"
         if mkdir "$lock" 2>/dev/null; then
             echo "$topic" > "$lock/topic"
+            if [[ -n "${VERIFY_VM_HOOK:-}" ]] && ! "$VERIFY_VM_HOOK" up "$host" >&2; then
+                echo "VERIFY_VM_HOOK FAILED: $VERIFY_VM_HOOK up $host" >&2
+                "$VERIFY_VM_HOOK" down "$host" >&2 || true
+                rm -rf "$lock"
+                continue
+            fi
             if ssh "${SSH_OPTS[@]}" "$host" true 2>/dev/null; then VM=$host; break; fi
+            [[ -n "${VERIFY_VM_HOOK:-}" ]] && { "$VERIFY_VM_HOOK" down "$host" >&2 || true; }
             rm -rf "$lock"
         elif [[ "$(cat "$lock/topic" 2>/dev/null)" == "$topic" ]]; then
             VM=$host; break
@@ -644,7 +653,12 @@ cleanup)
     fi
     rm -f "$RUN_DIR/automation_token" "$RUN_DIR/flags"
     if [[ -n "$VM" ]]; then
-        [[ "$(cat "$VM_LOCKS/$VM/topic" 2>/dev/null)" == "$topic" ]] && rm -rf "$VM_LOCKS/$VM"
+        if [[ "$(cat "$VM_LOCKS/$VM/topic" 2>/dev/null)" == "$topic" ]]; then
+            if [[ -n "${VERIFY_VM_HOOK:-}" ]] && ! "$VERIFY_VM_HOOK" down "$VM" >&2; then
+                echo "WARNING: $VERIFY_VM_HOOK down $VM failed; the next up replaces it" >&2
+            fi
+            rm -rf "$VM_LOCKS/$VM"
+        fi
         rm -f "$RUN_DIR/vm"
         echo "released $VM"
     fi

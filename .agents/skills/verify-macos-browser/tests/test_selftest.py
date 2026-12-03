@@ -6,6 +6,7 @@ import os
 import plistlib
 import sys
 import unittest
+import unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts"))
@@ -90,7 +91,12 @@ class FixTests(unittest.TestCase):
 
     def test_every_step_a_target_runs_has_a_fix(self):
         run = selftest.Run("/tmp/20261119-120000-selftest-abcd")
-        setup, _, rest = run.vm_steps("vm-1", [], set())
+        with unittest.mock.patch.dict(os.environ, {"VERIFY_VM_HOOK": "hook"}):
+            hooked = run.vm_steps("vm-1", [], set())[0]
+        self.assertEqual([n for n, _ in hooked][:2], ["VM free and reserved", "ssh without a prompt"])
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("VERIFY_VM_HOOK", None)
+            setup, _, rest = run.vm_steps("vm-1", [], set())
         names = [n for n, _ in run.host_steps() + setup + rest + run.mac_steps([], set())]
         for name in names:
             self.assertTrue(selftest.fix_for(name, "why"), name)

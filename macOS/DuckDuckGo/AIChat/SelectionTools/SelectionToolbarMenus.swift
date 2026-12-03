@@ -192,14 +192,8 @@ struct SelectionToolbarMenuView: View {
         .padding(SelectionToolbarMetrics.menuPadding)
         .frame(minWidth: SelectionToolbarMetrics.menuMinWidth, alignment: .leading)
         .fixedSize()
-        .background(
-            RoundedRectangle(cornerRadius: SelectionToolbarMetrics.menuCornerRadius, style: .continuous)
-                .fill(color(.surfaceTertiary))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: SelectionToolbarMetrics.menuCornerRadius, style: .continuous)
-                .strokeBorder(color(.containerBorderPrimary), lineWidth: 1)
-        )
+        .selectionToolbarSurface(RoundedRectangle(cornerRadius: SelectionToolbarMetrics.menuCornerRadius, style: .continuous),
+                                 palette: themeManager.designColorPalette)
         .background(SelectionToolbarHoverArea { isInside in
             if isInside {
                 menus.keepOpen()

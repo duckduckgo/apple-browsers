@@ -2,7 +2,7 @@
   "bytes_per_token": 2.5,
   "budgets": {
     "always-loaded-total": 2300,
-    "root": 1150,
+    "root": 650,
     "nested": 600,
     "skill-description": 120,
     "skill-body": 5000,

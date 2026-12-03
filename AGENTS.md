@@ -21,10 +21,7 @@ something wrong and nothing catches it during the task. Procedures live in
   configuration currently contains.
 - Before reviewing any change, read `REVIEW.md` first (and `REVIEW-pixels.md` for
   pixel or wide event changes).
-- Pull request bodies must include a `Task/Issue URL: <asana url>` line:
-  `agent_pr_assign.yml` and `add_asana_comment_on_pr_review.yml` read it. If the
-  `SnapshotReferences` submodule changed, run
-  `./scripts/open-snapshot-submodule-pr.sh` first and add the PR link it
-  prints to the description.
-- Sync proofs from verify-ios show dev recovery and pairing codes: redact
-  them before uploading the evidence or linking it in a PR.
+- PR bodies need a `Task/Issue URL: <asana url>` line; CI reads it. If
+  `SnapshotReferences` changed, run `./scripts/open-snapshot-submodule-pr.sh`
+  first and add the PR link it prints.
+- Redact dev recovery codes from verify-ios sync evidence before publishing it.

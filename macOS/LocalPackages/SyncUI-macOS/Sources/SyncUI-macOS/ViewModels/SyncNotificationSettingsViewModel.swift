@@ -99,7 +99,7 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
             await refreshAuthorization()
         case .denied:
             provider.isEnabled = true
-            provider.openNotificationSettings()
+            openNotificationSettings()
         default:
             break
         }
@@ -107,6 +107,10 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
             provider.isEnabled = true
         }
         refreshPreferences()
+    }
+
+    func openNotificationSettings() {
+        provider.openNotificationSettings()
     }
 
     func dismissPermissionCard() {

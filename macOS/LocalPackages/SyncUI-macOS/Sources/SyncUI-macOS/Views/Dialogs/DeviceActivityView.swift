@@ -23,6 +23,7 @@ import SwiftUI
 @MainActor
 struct DeviceActivityView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.designSystemPalette) private var palette
     @ObservedObject var model: DeviceActivityViewModel
     @State private var loadPageAfter: String?
 
@@ -98,6 +99,7 @@ struct DeviceActivityView: View {
                 .padding(.vertical, 16)
         }
         .frame(width: 420)
+        .background(Color(designSystemColor: .surfaceSecondary, palette: palette))
         .onChange(of: model.phase) { phase in
             if phase == .accountChanged { dismiss() }
         }

@@ -19,6 +19,7 @@
 
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import UIComponents
 import SwiftUI
 
 struct NewTabPageCustomizationView: View {
@@ -77,7 +78,7 @@ struct NewTabPageCustomizationView: View {
         Button(action: onClose) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(ScopedFireConfirmationView.ToolbarButtonStyle(isClose: true))
+        .buttonStyle(CircularToolbarButtonStyle(isClose: true))
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

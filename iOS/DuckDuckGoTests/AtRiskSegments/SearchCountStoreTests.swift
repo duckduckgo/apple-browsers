@@ -21,11 +21,20 @@ import Foundation
 import Testing
 @testable import DuckDuckGo
 
-struct SearchCountStoreTests {
+final class SearchCountStoreTests {
 
     private static let eastern = TimeZone(identifier: "America/New_York")!
 
-    private let userDefaults = UserDefaults(suiteName: UUID().uuidString)!
+    private let suiteName = UUID().uuidString
+    private let userDefaults: UserDefaults
+
+    init() {
+        userDefaults = UserDefaults(suiteName: suiteName)!
+    }
+
+    deinit {
+        userDefaults.removePersistentDomain(forName: suiteName)
+    }
 
     private func makeStore() -> SearchCountStore {
         SearchCountStore(userDefaults: userDefaults)

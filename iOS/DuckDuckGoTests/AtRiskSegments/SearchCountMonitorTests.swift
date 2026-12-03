@@ -46,12 +46,23 @@ private final class ThreadRecordingSearchCountStore: SearchCountStoring {
 }
 
 @MainActor
-struct SearchCountMonitorTests {
+final class SearchCountMonitorTests {
 
     private let now = Date(timeIntervalSince1970: 1_775_000_000)
-    private let store = SearchCountStore(userDefaults: UserDefaults(suiteName: UUID().uuidString)!)
+    private let suiteName = UUID().uuidString
+    private let userDefaults: UserDefaults
+    private let store: SearchCountStore
     private let notificationCenter = NotificationCenter()
     private let featureFlagger = MockFeatureFlagger()
+
+    init() {
+        userDefaults = UserDefaults(suiteName: suiteName)!
+        store = SearchCountStore(userDefaults: userDefaults)
+    }
+
+    deinit {
+        userDefaults.removePersistentDomain(forName: suiteName)
+    }
 
     private func makeMonitor(flagOn: Bool) -> SearchCountMonitor {
         featureFlagger.enabledFeatureFlags = flagOn ? [.atRiskSearchCount] : []

@@ -24,6 +24,12 @@ import FeatureFlags_iOS
 import Foundation
 import PrivacyConfig
 
+/// Counts DuckDuckGo searches per day for the at-risk user segments.
+///
+/// Listens for `userDidPerformDDGSearch` and records each search in the store while the
+/// `atRiskSearchCount` flag is on. When the flag is off, or turns off while the app runs,
+/// it deletes the stored counts so no search history is kept.
+/// The stored counts are read back to decide whether the user is in the high-volume at-risk segment.
 final class SearchCountMonitor {
 
     private let store: SearchCountStoring

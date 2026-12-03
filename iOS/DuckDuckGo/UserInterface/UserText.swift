@@ -3582,31 +3582,21 @@ public struct UserText {
     public static let translationBannerTitle = NSLocalizedString("translation.banner.title", value: "Translate this page?", comment: "Title of the banner offering to translate a web page that is in another language")
     public static let translationBannerTranslateButton = NSLocalizedString("translation.banner.translate", value: "Translate", comment: "Button in the translation banner that translates the current web page")
 
-    public static func translationBannerSubtitle(source: String, target: String) -> String {
-        String(format: NSLocalizedString("translation.banner.subtitle", value: "%1$@ to %2$@", comment: "Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to"), source, target)
-    }
-
     public static let translationBannerTranslatingTitle = NSLocalizedString("translation.banner.translating.title", value: "Translating page…", comment: "Title of the translation banner while the current web page is being translated")
     public static let translationBannerTranslatedTitle = NSLocalizedString("translation.banner.translated.title", value: "Page translated", comment: "Title of the translation banner once the whole web page has been translated")
+    public static let translationBannerDownloadingTitle = NSLocalizedString("translation.banner.downloading-language-pack.title", value: "Downloading Language Pack…", comment: "Title of the translation banner while the language pack needed to translate the page downloads")
 
-    public static func translationBannerDownloadingTitle(language: String) -> String {
-        let message = NSLocalizedString("translation.banner.downloading.title", value: "Downloading %@…", comment: "Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language")
-        return message.format(arguments: language)
+    public static func translationBannerDownloadingSubtitle(languages: String, size: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading-language-pack.subtitle", value: "%1$@, %2$@", comment: "Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size")
+        return message.format(arguments: languages, size)
     }
 
-    public static func translationBannerDownloadingSubtitle(size: String) -> String {
-        let message = NSLocalizedString("translation.banner.downloading.subtitle", value: "Language pack, %@", comment: "Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB")
-        return message.format(arguments: size)
-    }
+    public static let translationDownloadSheetTitle = NSLocalizedString("translation.download-sheet.title.language-pack", value: "Download Language Pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device")
+    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.this-language", value: "This one-time download lets you translate pages in this language privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
 
-    public static func translationDownloadSheetTitle(language: String) -> String {
-        let message = NSLocalizedString("translation.download-sheet.title", value: "Download %@ language pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language")
-        return message.format(arguments: language)
-    }
-
-    public static func translationDownloadSheetMessage(language: String) -> String {
-        let message = NSLocalizedString("translation.download-sheet.message", value: "This one-time download lets you translate %@ pages privately on your device.", comment: "Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish")
-        return message.format(arguments: language)
+    public static func translationDownloadSheetLanguage(_ languages: String) -> String {
+        let message = NSLocalizedString("translation.download-sheet.language", value: "Language: %@", comment: "Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English")
+        return message.format(arguments: languages)
     }
 
     public static func translationDownloadSheetSize(_ size: String) -> String {
@@ -3620,10 +3610,11 @@ public struct UserText {
     public static let translationErrorNotEnoughStorage = NSLocalizedString("translation.error.not-enough-storage", value: "Not enough storage. Free up space and try again.", comment: "Toast when a language pack couldn't be downloaded because there's no disk space left")
     public static let translationErrorDownloadFailed = NSLocalizedString("translation.error.download-failed", value: "Language pack couldn’t be downloaded", comment: "Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry")
     public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
-    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Couldn’t translate this page", comment: "Toast when translating a web page failed before any of it was translated")
+    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
 
     public static func translationMenuTranslate(language: String) -> String {
-        String(format: NSLocalizedString("translation.menu.translate", value: "Translate Page to %@", comment: "Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to"), language)
+        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
+        return message.format(arguments: language)
     }
 
     public static let translationMenuTranslating = NSLocalizedString("translation.menu.translating", value: "Translating…", comment: "Browsing menu item shown, disabled, while the current web page is being translated")

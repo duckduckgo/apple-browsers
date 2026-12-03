@@ -1993,7 +1993,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         updateToolbarAIVoiceChat()
     }
 
-    func updateOmnibarInputVisibility(_ isInputVisible: Bool) {
+    func updateOmnibarInputVisibility(_ isInputVisible: Bool, isDismissingOmnibar: Bool = false) {
         guard isInputVisibleForKeyboard != isInputVisible else { return }
         isInputVisibleForKeyboard = isInputVisible
         syncInputBehaviorToHandler()
@@ -2001,6 +2001,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let isAITabSearch = isSearchOnAITab
 
         switch (displayState, isInputVisible) {
+        case (.omnibar(.active), false) where isDismissingOmnibar:
+            keyboardMonitor.disarm()
         case (.omnibar(.active), false) where keyboardMonitor.isAwaitingPresentation:
             return
         case (.omnibar(.active), false) where viewController.isInputFirstResponder:

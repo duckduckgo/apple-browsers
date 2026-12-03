@@ -242,6 +242,8 @@ struct Launching: LaunchingHandling {
 
         reportingService.syncService = syncService
         autofillService.syncService = syncService
+        let searchCountStore = SearchCountStore()
+        let searchCountMonitor = SearchCountMonitor(store: searchCountStore, featureFlagger: featureFlagger)
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
@@ -423,7 +425,9 @@ struct Launching: LaunchingHandling {
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
-                                              translationModels: translationModels
+                                              translationModels: translationModels,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                                                                                   featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
 
@@ -517,7 +521,8 @@ struct Launching: LaunchingHandling {
                                wideEventService: wideEventService,
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
-                               eventHubService: eventHubService
+                               eventHubService: eventHubService,
+                               searchCountMonitor: searchCountMonitor
         )
 
         // Clean up wide event data at launch

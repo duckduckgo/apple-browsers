@@ -174,9 +174,12 @@ final class AIChatHistoryViewModel: ObservableObject {
         chat(at: indexPath)?.title
     }
 
+    /// Unpinned rows show no icon once voice can continue any chat: the chat type no longer says how the user can
+    /// carry on. Pinned rows keep the pin.
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
-        guard let chat = chat(at: indexPath) else { return nil }
-        return Self.icon(for: chat, showsTypeGlyph: !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat))
+        guard let chat = chat(at: indexPath),
+              chat.pinned || !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat) else { return nil }
+        return Self.icon(for: chat)
     }
 
     // MARK: - Row identity
@@ -395,9 +398,7 @@ final class AIChatHistoryViewModel: ObservableObject {
         return pool[indexPath.row]
     }
 
-    /// Once voice can continue any chat, the chat type no longer says how the user can carry on, so every unpinned row
-    /// shows the chat glyph with that flag (`showsTypeGlyph` off), close to Duck.ai on the web, which shows no type icons.
-    private static func icon(for chat: DuckAiChat, showsTypeGlyph: Bool) -> UIImage {
+    private static func icon(for chat: DuckAiChat) -> UIImage {
         let image: UIImage
         // Pinned rows show the standard pin regardless of chat type; non-pinned rows use their
         // type glyph. Switch on `chat.chatType` rather than `AIChatSuggestion.kind(forModel:)` so
@@ -405,8 +406,6 @@ final class AIChatHistoryViewModel: ObservableObject {
         // the image glyph — same precedence the exporter uses.
         if chat.pinned {
             image = DesignSystemImages.Glyphs.Size24.pin
-        } else if !showsTypeGlyph {
-            image = DesignSystemImages.Glyphs.Size24.chat
         } else {
             switch chat.chatType {
             case .discussion:

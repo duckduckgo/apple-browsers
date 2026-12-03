@@ -485,6 +485,7 @@ class TabViewCell: UICollectionViewCell {
                 preview: UIImage?,
                 isFireModeEnabled: Bool,
                 duckAIGridItem: DuckAIGridItem? = nil,
+                showsTypeChip: Bool = true,
                 thumbnailLoader: DuckAIThumbnailLoading? = nil) {
         self.tab = tab
         self.isSelectionModeEnabled = isSelectionModeEnabled
@@ -538,6 +539,7 @@ class TabViewCell: UICollectionViewCell {
             }
 
             configureAIContent(duckAIGridItem: duckAIGridItem,
+                               showsTypeChip: showsTypeChip,
                                screenshotPreview: preview,
                                thumbnailLoader: thumbnailLoader)
 
@@ -619,6 +621,7 @@ class TabViewCell: UICollectionViewCell {
     /// Chooses what fills an AI tab's preview slot: the bare-empty new-tab logo, the rich card,
     /// or the screenshot fallback.
     private func configureAIContent(duckAIGridItem: DuckAIGridItem?,
+                                    showsTypeChip: Bool,
                                     screenshotPreview: UIImage?,
                                     thumbnailLoader: DuckAIThumbnailLoading?) {
         if case .empty(nil, nil) = duckAIGridItem {
@@ -628,7 +631,7 @@ class TabViewCell: UICollectionViewCell {
             preview?.image = DesignSystemImages.Color.Size96.duckAI
             preview?.contentMode = .center
         } else if let item = duckAIGridItem {
-            richCardContainer?.configure(with: item)
+            richCardContainer?.configure(with: item, showsTypeChip: showsTypeChip)
             richCardContainer?.isHidden = false
             preview?.isHidden = true
             startThumbnailLoadIfNeeded(for: item, loader: thumbnailLoader)

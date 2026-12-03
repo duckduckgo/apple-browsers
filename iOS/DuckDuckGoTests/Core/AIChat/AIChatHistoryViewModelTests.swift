@@ -727,7 +727,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
 
     // MARK: - Row icons
 
-    func testRowIconsForEachChatType_everyUnpinnedChatShowsTheChatGlyphOnceVoiceContinuesChats() {
+    func testRowIconsForEachChatType_onlyPinnedRowsShowAnIconOnceVoiceContinuesChats() {
         typealias Glyphs = DesignSystemImages.Glyphs.Size24
         let chats = [
             DuckAiChat(chatId: "text", title: "t", model: "gpt-4o-mini", lastEdit: "2026-05-04T00:00:00.000Z", pinned: false),
@@ -738,7 +738,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         ]
         let expected: [(flags: [FeatureFlag], icons: [String: UIImage])] = [
             ([], ["text": Glyphs.chat, "voice": Glyphs.voice, "image": Glyphs.images, "pinned-voice": Glyphs.pin]),
-            ([.aiChatVoiceInExistingChat], ["text": Glyphs.chat, "voice": Glyphs.chat, "image": Glyphs.chat, "pinned-voice": Glyphs.pin])
+            ([.aiChatVoiceInExistingChat], ["pinned-voice": Glyphs.pin])
         ]
         for (flags, icons) in expected {
             let sut = makeSUT(chats: chats, featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flags))

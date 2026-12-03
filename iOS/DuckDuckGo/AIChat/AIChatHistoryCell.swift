@@ -52,13 +52,29 @@ final class AIChatHistoryCell: UITableViewCell {
         fatalError("init(coder:) is not supported.")
     }
 
+    private var titleLeadingToIcon: NSLayoutConstraint!
+    private var titleLeadingToContent: NSLayoutConstraint!
+
+    /// Sets the row icon; `nil` drops the icon column so the title starts at the row's leading inset.
+    func setIcon(_ image: UIImage?) {
+        iconImageView.image = image
+        let hasIcon = image != nil
+        iconImageView.isHidden = !hasIcon
+        titleLeadingToContent.isActive = !hasIcon
+        titleLeadingToIcon.isActive = hasIcon
+        if sidebarRowIsCurrentChat == nil {
+            // Separator starts where the text starts.
+            separatorInset = UIEdgeInsets(top: 0, left: hasIcon ? 48 : 16, bottom: 0, right: 0)
+        }
+    }
+
     /// Set only by the iPad sidebar, which draws rows on the column instead of grouped cards.
     private var sidebarRowIsCurrentChat: Bool?
 
     override func prepareForReuse() {
         super.prepareForReuse()
         titleLabel.text = nil
-        iconImageView.image = nil
+        setIcon(nil)
     }
 
     func applySidebarAppearance(isCurrentChat: Bool) {
@@ -104,6 +120,8 @@ final class AIChatHistoryCell: UITableViewCell {
         // larger Dynamic Type sizes rather than clipping.
         let rowHeight = contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: 52)
         rowHeight.priority = .required - 1
+        titleLeadingToIcon = titleLabel.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: 8)
+        titleLeadingToContent = titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16)
 
         NSLayoutConstraint.activate([
             rowHeight,
@@ -113,7 +131,7 @@ final class AIChatHistoryCell: UITableViewCell {
             iconImageView.widthAnchor.constraint(equalToConstant: 24),
             iconImageView.heightAnchor.constraint(equalToConstant: 24),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: 8),
+            titleLeadingToIcon,
             titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             titleLabel.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 11.5),

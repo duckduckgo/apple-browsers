@@ -54,6 +54,7 @@ final class DuckAIGridCardView: UIView {
     private let thumbnailImageView = UIImageView()
     private let mascotImageView = UIImageView()
     private let logoImageView = UIImageView()
+    private var chipHeight: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -67,13 +68,14 @@ final class DuckAIGridCardView: UIView {
 
     /// Apply the supplied grid item to the view.
     /// Callers pass `nil` when they want the screenshot fallback
-    func configure(with item: DuckAIGridItem) {
+    /// - Parameter showsTypeChip: `false` hides the chip on every card, the live voice card included.
+    func configure(with item: DuckAIGridItem, showsTypeChip: Bool = true) {
         resetAppearance() // the `.voice` arm overrides for the dark card
         configureSnippet(for: item)
         configureTitle(for: item)
         configureThumbnail(for: item)
         configureLogo(for: item)
-        configureChip(for: item)
+        configureChip(for: item, showsTypeChip: showsTypeChip)
         configureVoiceUIIfNeeded(for: item)
         updateAccessibility(for: item)
     }
@@ -147,11 +149,14 @@ final class DuckAIGridCardView: UIView {
         }
     }
     
-    private func configureChip(for item: DuckAIGridItem) {
-        guard let kind = item.chipKind else {
+    private func configureChip(for item: DuckAIGridItem, showsTypeChip: Bool) {
+        guard showsTypeChip, let kind = item.chipKind else {
+            // Collapse the chip row so the snippet or thumbnail takes its space.
             chipView.isHidden = true
+            chipHeight.constant = 0
             return
         }
+        chipHeight.constant = Metrics.chipHeight
         switch kind {
         case .chat:
             chipView.configure(icon: DesignSystemImages.Glyphs.Size12.chat,
@@ -272,6 +277,8 @@ final class DuckAIGridCardView: UIView {
         snippetBottom.priority = .defaultHigh
 
         // Target 80pt, but yield on short cells so the clamps below win instead of breaking.
+        chipHeight = chipView.heightAnchor.constraint(equalToConstant: Metrics.chipHeight)
+
         let mascotHeight = mascotImageView.heightAnchor.constraint(equalToConstant: Metrics.voiceMascotHeight)
         mascotHeight.priority = .defaultHigh
 
@@ -297,7 +304,7 @@ final class DuckAIGridCardView: UIView {
 
             chipView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.contentHorizontalInset),
             chipView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Metrics.contentBottomInset),
-            chipView.heightAnchor.constraint(equalToConstant: Metrics.chipHeight),
+            chipHeight,
 
             thumbnailTop,
             thumbnailImageView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.contentHorizontalInset),

@@ -32,6 +32,10 @@ protocol DuckAIGridItemProviding: AnyObject {
     /// - Parameter liveVoiceActive: when `true`, the tab has a live voice session in progress
     /// and must render the live voice card regardless of any persisted classification.
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem?
+
+    /// Whether cards show their Chat/Transcript/Voice chip. Off once voice can continue any chat: the type no longer
+    /// says how the user can carry on. The live voice card still shows "Listening…" without its chip.
+    var showsTypeChips: Bool { get }
 }
 
 /// Loads thumbnail images for `DuckAIGridItem.image` cards.
@@ -75,6 +79,10 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     /// `DuckAIGridItemProviding` entry point. Applies the outer feature-flag gate, the live-voice
     /// override, and the no-chat-ID case, then defers to `gridItem(forChatID:)`. Returns `nil` only
     /// when the rich card can't be shown at all (flag off) — the caller falls back to the screenshot.
+    var showsTypeChips: Bool {
+        !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
+    }
+
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem? {
         guard featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard) else { return nil }
         // A live voice session overrides any persisted classification

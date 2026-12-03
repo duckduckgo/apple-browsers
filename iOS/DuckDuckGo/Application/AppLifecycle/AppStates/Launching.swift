@@ -285,6 +285,10 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -533,7 +537,8 @@ struct Launching: LaunchingHandling {
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
-                               searchCountMonitor: searchCountMonitor
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentEvaluator: atRiskSegmentEvaluator
         )
 
         // Clean up wide event data at launch

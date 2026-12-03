@@ -75,13 +75,39 @@ struct SelectionContextMenuManagerTests {
 
     /// WebKit's menu for selected text, as the manager gets it.
     private func openMenu(_ manager: ContextMenuManager, selectedText: String?) -> NSMenu {
+        openMenu(manager, items: [.lookUp, .searchWeb, .copy], selectedText: selectedText, linkURL: nil)
+    }
+
+    /// WebKit's menu for a link, which has no Search Web item, opened by a right-click.
+    private func openLinkMenu(_ manager: ContextMenuManager, selectedText: String?) -> NSMenu {
+        manager.webViewWillReceiveContextClick(webView)
+        return openMenu(manager, items: [.openLinkInNewWindow, .copyLink, .shareMenu], selectedText: selectedText,
+                        linkURL: "https://example.com/linked")
+    }
+
+    private func userSelected(_ text: String, forContextMenu: Bool = false) {
+        let selection = SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: [],
+                                                  rect: SelectionRect(left: 0, top: 0, right: 10, bottom: 10), devicePixelRatio: 1,
+                                                  maxVisibleActions: 5, selectionType: .text, pageURL: Self.page)
+        events.send(.toolbarRequested(selection, forContextMenu: forContextMenu))
+    }
+
+    private func reportForMenu(_ text: String) {
+        events.send(report(text, key: SelectedTextKey.of(text), actions: [SelectionAction(id: "explain-selection", options: nil)]))
+    }
+
+    private func linkMenuDuckAIItem(in menu: NSMenu) -> NSMenuItem? {
+        menu.items.first { $0.submenu?.title == UserText.aiChatTitle }
+    }
+
+    private func openMenu(_ manager: ContextMenuManager, items: [WKMenuItemIdentifier], selectedText: String?, linkURL: String?) -> NSMenu {
         let menu = NSMenu()
-        for identifier: WKMenuItemIdentifier in [.lookUp, .searchWeb, .copy] {
+        for identifier in items {
             let item = NSMenuItem(title: identifier.rawValue, action: nil, keyEquivalent: "")
             item.identifier = NSUserInterfaceItemIdentifier(identifier.rawValue)
             menu.addItem(item)
         }
-        manager.willShowContextMenu(withSelectedText: selectedText, linkURL: nil)
+        manager.willShowContextMenu(withSelectedText: selectedText, linkURL: linkURL)
         let event = NSEvent.mouseEvent(with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
                                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         manager.webView(webView, willOpenContextMenu: menu, with: event)
@@ -201,6 +227,85 @@ struct SelectionContextMenuManagerTests {
 
         #expect(titles(menu) == [WKMenuItemIdentifier.lookUp.rawValue, UserText.searchWithDuckDuckGo, WKMenuItemIdentifier.copy.rawValue])
         #expect(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    // Windows offers the selection's actions on a link too.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func offersTheDuckAISubmenuUnderCopy_InALinksMenuOnTheUsersSelection() throws {
+        let manager = makeManager()
+        userSelected("Some text")
+        reportForMenu("Some text")
+
+        let menu = openLinkMenu(manager, selectedText: "Some text")
+
+        let copyIndex = try #require(menu.items.firstIndex { $0.title == UserText.copySelection })
+        let item = try #require(linkMenuDuckAIItem(in: menu))
+        #expect(menu.items.firstIndex(of: item) == copyIndex + 1)
+        #expect(!item.isHidden)
+        #expect(titles(try openSubmenu(of: menu)) == [Self.ask, "Explain"])
+    }
+
+    // A right-click on a link with nothing selected selects the link's text.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func offersNoDuckAISubmenuInALinksMenu_OnTheTextTheClickSelected() {
+        let manager = makeManager()
+        reportForMenu("Linked page")
+
+        let menu = openLinkMenu(manager, selectedText: "Linked page")
+
+        #expect(linkMenuDuckAIItem(in: menu) == nil)
+        #expect(menu.items.contains { $0.title == UserText.copySelection })
+    }
+
+    // A right-click on a link outside the selection selects the link instead.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func hidesTheDuckAISubmenuInALinksMenu_WhenTheClickSelectedTheLinkInstead() {
+        let manager = makeManager()
+        userSelected("Some text")
+        let menu = openLinkMenu(manager, selectedText: "Linked page")
+
+        reportForMenu("Linked page")
+
+        #expect(linkMenuDuckAIItem(in: menu)?.isHidden != false)
+    }
+
+    // A Control-click clears the page's report as it presses; the menu's report brings it back.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsOfferingTheDuckAISubmenuInALinksMenu_AfterAControlClick() throws {
+        let manager = makeManager()
+        userSelected("Some text")
+        manager.webViewWillReceiveContextClick(webView)
+        events.send(.cleared)
+        reportForMenu("Some text")
+        userSelected("Some text", forContextMenu: true)
+        _ = openMenu(manager, items: [.openLinkInNewWindow, .copyLink, .shareMenu], selectedText: "Some text", linkURL: "https://example.com/linked")
+        manager.webView(webView, didCloseContextMenu: NSMenu(), with: nil)
+
+        manager.webViewWillReceiveContextClick(webView)
+        events.send(.cleared)
+        reportForMenu("Some text")
+        let menu = openMenu(manager, items: [.openLinkInNewWindow, .copyLink, .shareMenu], selectedText: "Some text",
+                            linkURL: "https://example.com/linked")
+
+        #expect(try #require(linkMenuDuckAIItem(in: menu)).isHidden == false)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func offersNoDuckAISubmenuInALinksMenu_WithoutASelectionOrWithTheToolsOff() {
+        let noSelection = openLinkMenu(makeManager(), selectedText: nil)
+        availability.send(.unavailable)
+        let manager = makeManager()
+        userSelected("Some text")
+        let toolsOff = openLinkMenu(manager, selectedText: "Some text")
+
+        #expect(linkMenuDuckAIItem(in: noSelection) == nil)
+        #expect(linkMenuDuckAIItem(in: toolsOff) == nil)
+        #expect(toolsOff.items.contains { $0.title == UserText.copySelection })
     }
 
     // The page's report usually comes first but can land while the menu is open.

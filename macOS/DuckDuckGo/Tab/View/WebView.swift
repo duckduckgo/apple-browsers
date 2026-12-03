@@ -26,6 +26,8 @@ import WebKit
 
 @MainActor
 protocol WebViewContextMenuDelegate: AnyObject {
+    /// A right-click or Control-click is about to reach the page, which may select the word or link under it.
+    func webViewWillReceiveContextClick(_ webView: WebView)
     func webView(_ webView: WebView, willOpenContextMenu menu: NSMenu, with event: NSEvent)
     func webView(_ webView: WebView, didCloseContextMenu menu: NSMenu, with event: NSEvent?)
 }
@@ -287,6 +289,9 @@ final class WebView: WKWebView {
     // MARK: - Events
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            contextMenuDelegate?.webViewWillReceiveContextClick(self)
+        }
         if shouldApplyControlClickFix(for: event),
             let modifierReleased  = NSEvent.keyEvent(with: .flagsChanged,
                                                 location: event.locationInWindow,
@@ -310,6 +315,11 @@ final class WebView: WKWebView {
 
         super.mouseDown(with: event)
         interactionEventsPublisher.send(.mouseDown(event))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        contextMenuDelegate?.webViewWillReceiveContextClick(self)
+        super.rightMouseDown(with: event)
     }
 
     override func otherMouseDown(with event: NSEvent) {

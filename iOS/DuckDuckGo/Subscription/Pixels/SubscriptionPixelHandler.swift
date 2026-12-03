@@ -72,7 +72,7 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
             let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: keychainErrorSource.rawValue,
-                              PixelParameters.authVersion: "v2"]
+                              PixelParameters.authVersion: SubscriptionAuthVersion.current]
             PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))

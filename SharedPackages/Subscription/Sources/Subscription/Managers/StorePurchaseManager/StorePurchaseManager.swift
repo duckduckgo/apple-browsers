@@ -211,11 +211,21 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
     private var unfinishedTransactionUpdates: Task<Void, Never>?
     private var productFetcher: ProductFetching
 
-    public init(subscriptionFeatureMappingCache: any SubscriptionFeatureMappingCache,
-                subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
-                productFetcher: ProductFetching = DefaultProductFetcher(),
-                pendingTransactionHandler: PendingTransactionHandling? = nil,
-                monthlyFreeTrialDecider: any MonthlyFreeTrialDeciding = DefaultMonthlyFreeTrialDecider()) {
+    public convenience init(subscriptionFeatureMappingCache: DefaultSubscriptionEndpointService,
+                            subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
+                            pendingTransactionHandler: PendingTransactionHandling? = nil,
+                            monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) {
+        self.init(subscriptionFeatureMappingCache: subscriptionFeatureMappingCache as any SubscriptionFeatureMappingCache,
+                  subscriptionFeatureFlagger: subscriptionFeatureFlagger,
+                  pendingTransactionHandler: pendingTransactionHandler,
+                  monthlyFreeTrialDecider: monthlyFreeTrialDecider ?? DefaultMonthlyFreeTrialDecider())
+    }
+
+    init(subscriptionFeatureMappingCache: any SubscriptionFeatureMappingCache,
+         subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
+         productFetcher: ProductFetching = DefaultProductFetcher(),
+         pendingTransactionHandler: PendingTransactionHandling? = nil,
+         monthlyFreeTrialDecider: any MonthlyFreeTrialDeciding = DefaultMonthlyFreeTrialDecider()) {
         self.storeSubscriptionConfiguration = DefaultStoreSubscriptionConfiguration()
         self.monthlyFreeTrialDecider = monthlyFreeTrialDecider
         self.subscriptionFeatureMappingCache = subscriptionFeatureMappingCache

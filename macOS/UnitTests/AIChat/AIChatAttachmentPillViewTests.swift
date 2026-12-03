@@ -235,7 +235,7 @@ struct AIChatAttachmentPillViewTests {
         #expect(layOut(width: 800) == [174], "full size while there is room")
 
         carousel.setAttachments(Array(six.prefix(3)))
-        let shared = (400 - 2 * AIChatAttachmentsCarouselView.shadowMargin - 2 * 4) / 3
+        let shared = (400 - 4 - AIChatAttachmentsCarouselView.shadowMargin - 2 * 4) / 3 // 4 leading inset, shadow margin trailing, 4 between
         #expect(layOut(width: 400).allSatisfy { abs($0 - shared) < 1 }, "three pills split 400 points equally")
         #expect(scrollView.documentView!.frame.width <= scrollView.contentView.bounds.width + 0.5, "no scrolling while they fit")
 

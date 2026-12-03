@@ -18,8 +18,7 @@
 
 import Foundation
 
-@_spi(Testing)
-public final class APIServiceMock: SubscriptionAPIService {
+final class APIServiceMock: SubscriptionAPIService {
     public var mockAuthHeaders: [String: String] = [String: String]()
 
     public var mockResponseJSONData: Data?

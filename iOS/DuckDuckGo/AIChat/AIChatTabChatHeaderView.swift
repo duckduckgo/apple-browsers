@@ -27,6 +27,7 @@ protocol AIChatTabChatHeaderViewDelegate: AnyObject {
     func aiChatTabChatHeaderDidTapChatList()
     func aiChatTabChatHeaderDidTapUpgrade()
     func aiChatTabChatHeaderDidTapClose()
+    func aiChatTabChatHeaderDidTapHome()
     func aiChatTabChatHeaderDidTapNewChat()
     func aiChatTabChatHeaderDidTapNewVoiceChat()
     func aiChatTabChatHeaderDidTapNewImage()
@@ -52,11 +53,16 @@ final class AIChatTabChatHeaderView: UIView {
         case standard
         /// No close button; every Plus menu row opens a new tab.
         case newTabActions
+        /// `newTabActions` with a home button where the close button was. iPhone only.
+        case newTabActionsWithHomeButton
 
-        var showsCloseButton: Bool { self == .standard }
-
-        init(featureFlagger: FeatureFlagger) {
-            self = featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) ? .newTabActions : .standard
+        init(featureFlagger: FeatureFlagger, homeButton: AIChatTabHomeButtonFeature) {
+            // When `aiChatTabHandoffImprovements` is retired, treat it as on: delete this guard and `.standard`, keep the home check.
+            guard featureFlagger.isFeatureOn(.aiChatTabHandoffImprovements) else {
+                self = .standard
+                return
+            }
+            self = homeButton.isAvailable ? .newTabActionsWithHomeButton : .newTabActions
         }
     }
 
@@ -128,11 +134,19 @@ final class AIChatTabChatHeaderView: UIView {
         delegate?.aiChatTabChatHeaderUpgradePlateDidBecomeVisible()
     }
 
-    private lazy var closeButton: UIButton = makeIconButton(
-        image: DesignSystemImages.Glyphs.Size24.close,
-        accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
-        action: #selector(closeTapped)
-    )
+    /// The left pill's first button: close, home, or none, by layout.
+    private lazy var leadingButton: UIButton? = switch layout {
+    case .standard:
+        makeIconButton(image: DesignSystemImages.Glyphs.Size24.close,
+                       accessibilityLabel: UserText.aiChatHeaderCloseTabAccessibilityLabel,
+                       action: #selector(closeTapped))
+    case .newTabActionsWithHomeButton:
+        makeIconButton(image: DesignSystemImages.Glyphs.Size24.chevronLeft,
+                       accessibilityLabel: UserText.homeTabTitle,
+                       action: #selector(homeTapped))
+    case .newTabActions:
+        nil
+    }
 
     private lazy var chatListButton: UIButton = makeIconButton(
         image: DesignSystemImages.Glyphs.Size24.chats,
@@ -140,11 +154,11 @@ final class AIChatTabChatHeaderView: UIView {
         action: #selector(chatListTapped)
     )
 
-    lazy var closeButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
+    lazy var leadingButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
     lazy var chatListButtonPill = AIChatHeaderGlassPill(cornerRadius: Constants.buttonSize / 2, usesFloatingAIChrome: usesFloatingAIChrome)
     private lazy var rightPairPill = Self.makeRightPairPill(holding: [newChatButton, tabSwitcherButton], usesFloatingAIChrome: usesFloatingAIChrome)
 
-    private var glassPills: [AIChatHeaderGlassPill] { [closeButtonPill, chatListButtonPill, rightPairPill] }
+    private var glassPills: [AIChatHeaderGlassPill] { [leadingButtonPill, chatListButtonPill, rightPairPill] }
 
     private var titleSpacingConstraints: [NSLayoutConstraint] = []
 
@@ -218,7 +232,7 @@ final class AIChatTabChatHeaderView: UIView {
     private func makeNewChatPlusMenu() -> UIMenu {
         switch layout {
         case .standard: makeStandardPlusMenu()
-        case .newTabActions: makeNewTabActionsPlusMenu()
+        case .newTabActions, .newTabActionsWithHomeButton: makeNewTabActionsPlusMenu()
         }
     }
 
@@ -465,14 +479,14 @@ final class AIChatTabChatHeaderView: UIView {
     /// Lock/unlock header controls during onboarding (close included — would otherwise let users escape via the NTP).
     /// Dimming is applied to the enclosing pills so the glass background and tab-count label fade uniformly with the icons.
     func setOnboardingLocked(_ locked: Bool) {
-        closeButton.isEnabled = !locked
+        leadingButton?.isEnabled = !locked
         newChatButton.isEnabled = !locked
         chatListButton.isEnabled = !locked
         tabSwitcherButton.isEnabled = !locked
         titleContainer.isUserInteractionEnabled = !locked
 
         let dimmedAlpha: CGFloat = locked ? 0.5 : 1
-        closeButtonPill.alpha = dimmedAlpha
+        leadingButtonPill.alpha = dimmedAlpha
         chatListButtonPill.alpha = dimmedAlpha
         rightPairPill.alpha = dimmedAlpha
         titleContainer.alpha = dimmedAlpha
@@ -493,8 +507,8 @@ final class AIChatTabChatHeaderView: UIView {
         // background also disappears during voice sessions. Voice mode owns its own dismiss UI.
         chatListButtonPill.isHidden = voiceActive
         chatListButton.isHidden = voiceActive
-        closeButtonPill.isHidden = voiceActive
-        closeButton.isHidden = voiceActive
+        leadingButtonPill.isHidden = voiceActive
+        leadingButton?.isHidden = voiceActive
         titleSpacingConstraints.forEach { $0.isActive = !titleHolder.isHidden }
     }
 
@@ -549,11 +563,11 @@ final class AIChatTabChatHeaderView: UIView {
         titleHolder.addSubview(titleContainer)
         addSubview(bottomSeparator)
 
-        if layout.showsCloseButton {
-            leftStack.addArrangedSubview(closeButtonPill)
+        if let leadingButton {
+            leftStack.addArrangedSubview(leadingButtonPill)
+            leadingButtonPill.contentView.addSubview(leadingButton)
         }
         leftStack.addArrangedSubview(chatListButtonPill)
-        closeButtonPill.contentView.addSubview(closeButton)
         chatListButtonPill.contentView.addSubview(chatListButton)
         rightStack.addArrangedSubview(rightPairPill)
 
@@ -581,16 +595,11 @@ final class AIChatTabChatHeaderView: UIView {
             titleContainer.trailingAnchor.constraint(equalTo: titleHolder.trailingAnchor),
             titleContainer.bottomAnchor.constraint(equalTo: titleHolder.bottomAnchor),
 
-            closeButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
-            closeButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
-
             chatListButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
             chatListButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
 
-            closeButtonPill.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
-            closeButtonPill.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
-            closeButton.centerXAnchor.constraint(equalTo: closeButtonPill.centerXAnchor),
-            closeButton.centerYAnchor.constraint(equalTo: closeButtonPill.centerYAnchor),
+            leadingButtonPill.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
+            leadingButtonPill.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
 
             chatListButtonPill.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
             chatListButtonPill.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
@@ -615,6 +624,15 @@ final class AIChatTabChatHeaderView: UIView {
             bottomSeparator.bottomAnchor.constraint(equalTo: bottomAnchor),
             bottomSeparator.heightAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale),
         ])
+
+        if let leadingButton {
+            NSLayoutConstraint.activate([
+                leadingButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
+                leadingButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
+                leadingButton.centerXAnchor.constraint(equalTo: leadingButtonPill.centerXAnchor),
+                leadingButton.centerYAnchor.constraint(equalTo: leadingButtonPill.centerYAnchor),
+            ])
+        }
 
         upgradeLabel.accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: UserText.aiChatHeaderUpgrade) { [weak self] _ in
@@ -762,6 +780,7 @@ final class AIChatTabChatHeaderView: UIView {
     }
 
     @objc private func closeTapped() { delegate?.aiChatTabChatHeaderDidTapClose() }
+    @objc private func homeTapped() { delegate?.aiChatTabChatHeaderDidTapHome() }
     @objc private func chatListTapped() { delegate?.aiChatTabChatHeaderDidTapChatList() }
     @objc private func newChatTapped() { delegate?.aiChatTabChatHeaderDidTapNewChat() }
     @objc private func tabSwitcherTapped() { delegate?.aiChatTabChatHeaderDidTapTabSwitcher() }

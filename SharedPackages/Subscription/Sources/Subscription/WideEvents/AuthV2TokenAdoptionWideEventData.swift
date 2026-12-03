@@ -22,7 +22,7 @@ import FoundationExtensions
 import Networking
 import WideEvent
 
-public class AuthV2TokenAdoptionWideEventData: WideEventData {
+final class AuthV2TokenAdoptionWideEventData: WideEventData {
     public static let metadata = WideEventMetadata(
         pixelName: "auth_v2_token_adoption",
         featureName: "authv2-token-adoption",

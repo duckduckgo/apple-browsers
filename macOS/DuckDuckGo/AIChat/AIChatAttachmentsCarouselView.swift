@@ -68,6 +68,8 @@ final class AIChatAttachmentsCarouselView: NSView {
         didSet {
             guard usesPills != oldValue else { return }
             stackView.spacing = usesPills ? Constants.pillSpacing : Constants.cardSpacing
+            stackView.distribution = usesPills ? .fillEqually : .fill
+            pillsFitConstraint?.isActive = usesPills
             stackLeadingConstraint?.constant = usesPills ? Constants.pillLeadingInset : Self.shadowMargin
             for view in viewsByAttachmentId.values {
                 view.removeFromSuperview()
@@ -135,6 +137,9 @@ final class AIChatAttachmentsCarouselView: NSView {
     private var viewsByAttachmentId: [String: NSView] = [:]
     private var stackLeadingConstraint: NSLayoutConstraint?
 
+    /// Caps the row at the visible width, so pills shrink equally to their minimum before the row scrolls.
+    private var pillsFitConstraint: NSLayoutConstraint?
+
     /// The id of the attachment most recently appended in the latest `setAttachments` call.
     /// Stashed here so the caller can scroll it into view after applying its own layout (the
     /// carousel's outer height constraint is owned by the container VC, so the scroll has to
@@ -183,6 +188,10 @@ final class AIChatAttachmentsCarouselView: NSView {
         scrollView.documentView = documentView
 
         addSubview(scrollView)
+
+        // Beats the pills' preferred width, loses to their minimum and to every constraint sizing the omnibar.
+        pillsFitConstraint = documentView.trailingAnchor.constraint(lessThanOrEqualTo: scrollView.contentView.trailingAnchor)
+            .priority(AIChatAttachmentPillView.shrinkPriority.rawValue + 10)
 
         let stackLeading = stackView.leadingAnchor.constraint(equalTo: documentView.leadingAnchor, constant: usesPills ? Constants.pillLeadingInset : Self.shadowMargin)
         stackLeadingConstraint = stackLeading

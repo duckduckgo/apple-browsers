@@ -65,7 +65,7 @@ enum SyncSettingsPixelKitEvent: PixelKit.Event {
         case syncAnotherDevice = "sync_another_device"
     }
 
-    case settingsScreenShown(isSyncEnabled: Bool)
+    case settingsScreenShown(isSyncEnabled: Bool, source: SyncDeviceButtonTouchpoint? = nil)
     case backUpThisDeviceTapped
     case recoverSyncedDataTapped
     case recoveryConfirmedTapped
@@ -121,8 +121,9 @@ enum SyncSettingsPixelKitEvent: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .settingsScreenShown(let isSyncEnabled):
-            return [ParameterKey.isEnabled: isSyncEnabled ? "1" : "0"]
+        case .settingsScreenShown(let isSyncEnabled, let source):
+            let launchSource = source.flatMap { SyncPairingURL(rawValue: $0.rawValue) }?.rawValue ?? "other"
+            return [ParameterKey.isEnabled: isSyncEnabled ? "1" : "0", "source": launchSource]
         case .anotherDevicePromptOptionTapped(let option):
             return [ParameterKey.syncPromptOption: option.rawValue]
         default:
@@ -280,6 +281,7 @@ enum SyncSetupPixelKitEvent: PixelKit.Event {
 
     enum ParameterKey {
         static let source = "source"
+        static let launchSource = "launch_source"
         static let flowVersion = "flow_version"
         static let myKind = "my_kind"
         static let codeType = "code_type"

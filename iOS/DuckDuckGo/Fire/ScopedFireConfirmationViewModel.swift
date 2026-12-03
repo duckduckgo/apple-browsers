@@ -48,7 +48,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
         /// New-tab-page escape hatch single-tab burn: one "Delete Tab" button scoped to the target tab.
         case singleTab
         /// Search Suggestions allow deleting History Entries
-        case custom(title: String, subtitle: String, action: String)
+        /// `subtitle` is optional: nil shows only the title and the action button.
+        case custom(title: String, subtitle: String?, action: String)
         /// Duck.ai chat-history delete confirmation (all chats or a selected subset). `count`
         /// drives the title; `onDelete` is caller-supplied, off the `burn(request:)` path.
         case deleteChats(count: Int, onDelete: () -> Void)
@@ -98,7 +99,8 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
          browsingMode: BrowsingMode,
          onConfirm: @escaping (FireRequest) -> Void,
          onCancel: @escaping () -> Void,
-         onOpenSettings: (() -> Void)? = nil) {
+         onOpenSettings: (() -> Void)? = nil,
+         onConfirmBeforeDismiss: ((FireRequest) -> Void)? = nil) {
         self.fireContext = fireContext
         self.onCancel = onCancel
         if let settingsPixelSource = Self.settingsPixelSource(fireContext: fireContext, source: source),
@@ -126,6 +128,29 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                                    browsingMode: browsingMode,
                                                    appSettings: appSettings)
         self.showAnimation = !(isRefinementsEnabled && appSettings.currentFireButtonAnimation == .none)
+        let confirmationUI: FireRequest.ConfirmationUI?
+        let startsBeforeDismissal: Bool
+        switch fireContext {
+        case .default where isSingleChatConfirmation:
+            confirmationUI = nil
+            startsBeforeDismissal = true
+        case .default:
+            confirmationUI = featureFlagger.isFeatureOn(.slideToDelete) ? .slide : .legacy
+            startsBeforeDismissal = confirmationUI == .slide
+        default:
+            confirmationUI = nil
+            startsBeforeDismissal = false
+        }
+        let confirm = startsBeforeDismissal && appSettings.currentFireButtonAnimation != .none
+            ? onConfirmBeforeDismiss ?? onConfirm
+            : onConfirm
+        let onButtonConfirm: (FireRequest) -> Void = { request in
+            confirm(FireRequest(options: request.options,
+                                trigger: request.trigger,
+                                scope: request.scope,
+                                source: request.source,
+                                confirmationUI: confirmationUI))
+        }
         let buttons = Self.makeButtons(fireContext: fireContext,
                                         tabViewModel: tabViewModel,
                                         browsingMode: browsingMode,
@@ -133,9 +158,9 @@ final class ScopedFireConfirmationViewModel: ObservableObject {
                                         isRefinementsEnabled: isRefinementsEnabled,
                                         isSingleChatConfirmation: isSingleChatConfirmation,
                                         showDeleteAllOnlyForSingleTab: showDeleteAllOnlyForSingleTab,
-                                        onConfirm: onConfirm,
+                                        onConfirm: onButtonConfirm,
                                         onCancel: onCancel)
-        if case .default = fireContext, featureFlagger.isFeatureOn(.slideToDelete) {
+        if confirmationUI == .slide {
             self.buttons = buttons.map { button in
                 guard button.accessibilityIdentifier == AccessibilityIdentifiers.deleteAll else { return button }
                 return FireConfirmationButton(title: UserText.scopedFireConfirmationSlideToDeleteAll,

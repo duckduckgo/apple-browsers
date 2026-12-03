@@ -858,10 +858,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),
             vpnConnectivityIssuesProvider: ConnectivityIssueObserverThroughDistributedNotifications(),
-            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout),
-            isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout))
 
-        memoryPressureProvider = MemoryPressureMonitor(isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+        memoryPressureProvider = MemoryPressureMonitor()
 
         webExtensionAvailability = WebExtensionAvailability(
             featureFlagger: featureFlagger,

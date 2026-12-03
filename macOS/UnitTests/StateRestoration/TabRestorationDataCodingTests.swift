@@ -141,10 +141,16 @@ final class TabRestorationDataCodingTests: XCTestCase {
         XCTAssertEqual(decoded.content, .newtab)
     }
 
+    func testSettingsRestorationDoesNotRetainLaunchAttribution() throws {
+        let original = makeRestorationData(content: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: .typedURLDuckCom)))
+        let decoded = try encodeThenDecode(original)
+        XCTAssertEqual(decoded.content, .settings(pane: .sync))
+    }
+
     func testSettingsContentRoundTrip() throws {
         let original = makeRestorationData(content: .settings(pane: .general))
         let decoded = try encodeThenDecode(original)
-        if case .settings(let pane) = decoded.content {
+        if case .settings(let pane, _) = decoded.content {
             XCTAssertEqual(pane, .general)
         } else {
             XCTFail("Expected .settings content, got \(decoded.content)")

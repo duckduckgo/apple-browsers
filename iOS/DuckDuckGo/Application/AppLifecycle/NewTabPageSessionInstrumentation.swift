@@ -36,7 +36,8 @@ protocol NewTabPageSessionInstrumentation: AnyObject {
     /// The New Tab Page was displayed. Supersedes any visit still open.
     func visitStarted(trigger: NewTabPageSessionWideEventData.Trigger,
                       launchKeyboardMode: NewTabPageSessionWideEventData.LaunchKeyboardMode,
-                      toggleEnabled: Bool)
+                      toggleEnabled: Bool,
+                      redesignEnabled: Bool)
 
     /// Updates the New Tab page's recorded starting keyboard state to `.up`.
     /// Use when the app shows the keyboard after the page appears, such as when the app opens.
@@ -177,7 +178,8 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
 
     func visitStarted(trigger: NewTabPageSessionWideEventData.Trigger,
                       launchKeyboardMode: NewTabPageSessionWideEventData.LaunchKeyboardMode,
-                      toggleEnabled: Bool) {
+                      toggleEnabled: Bool,
+                      redesignEnabled: Bool = false) {
         // The only gate needed: with no visit open, every action and terminal already
         // no-ops on its `activeVisit` guard.
         guard isEnabled() else { return }
@@ -213,6 +215,7 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
                                                   toggleEnabled: toggleEnabled,
                                                   startedAt: dateProvider(),
                                                   globalData: WideEventGlobalData(sampleRate: sampleRate()))
+        visit.redesignEnabled = redesignEnabled
         activeVisit = visit
         lastRecordedAction = nil
         isAwaitingReturnFromAnotherScreen = false

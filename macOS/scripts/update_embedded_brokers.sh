@@ -95,7 +95,7 @@ installBrokerJSONs() {
 	while IFS= read -r file_path; do
 		file_name=$(basename "$file_path")
 
-		if ! printf '%s\n' "$active_brokers" | grep -Fxq "$file_name"; then
+		if ! grep -Fxq "$file_name" <<< "$active_brokers"; then
 			printf "  Skipping %s: not in active_data_brokers\n" "$file_name"
 			skipped_inactive=$(( skipped_inactive + 1 ))
 			continue
@@ -117,7 +117,7 @@ checkUniqueBrokerNames() {
 
 	find "$dir" -name '*.json' -exec jq -r '.name' {} \; > "$temp_file"
 
-	if sort "$temp_file" | uniq -d | grep -q .; then
+	if [[ -n "$(sort "$temp_file" | uniq -d)" ]]; then
 		printf "Error: Duplicate broker names found:\n"
 		sort "$temp_file" | uniq -d | while read -r name; do
 			printf "\nBroker name '%s' found in:\n" "$name"

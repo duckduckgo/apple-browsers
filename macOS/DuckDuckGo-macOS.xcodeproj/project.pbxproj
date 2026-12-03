@@ -126,12 +126,12 @@
 		4B9EE3622D76CA8F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3612D76CA8F00DDC75C /* Subscription */; };
 		4B9EE3642D76CA9700DDC75C /* Suggestions in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3632D76CA9700DDC75C /* Suggestions */; };
 		4B9EE3662D76CABB00DDC75C /* SyncDataProviders in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3652D76CABB00DDC75C /* SyncDataProviders */; };
-		4B9EE3682D76CB1600DDC75C /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */; };
+		4B9EE3682D76CB1600DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3672D76CB1600DDC75C /* Subscription */; };
 		4B9EE36A2D76CB2300DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3692D76CB2300DDC75C /* PixelKit */; };
 		4B9EE36C2D76CB3800DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36B2D76CB3800DDC75C /* PixelKit */; };
 		4B9EE36E2D76CB4000DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36D2D76CB4000DDC75C /* Common */; };
 		4B9EE3702D76CB5600DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36F2D76CB5600DDC75C /* PixelKit */; };
-		4B9EE3722D76CB5F00DDC75C /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */; };
+		4B9EE3722D76CB5F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3712D76CB5F00DDC75C /* Subscription */; };
 		4B9EE3742D76CB6D00DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3732D76CB6D00DDC75C /* Common */; };
 		4B9EE3762D76CBD000DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3752D76CBD000DDC75C /* Common */; };
 		4B9EE3782D76CBD600DDC75C /* Configuration in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3772D76CBD600DDC75C /* Configuration */; };
@@ -373,13 +373,13 @@
 		F124E0DF2D6E12190035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0DE2D6E12190035C7BA /* Persistence */; };
 		F124E0E12D6E12260035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E02D6E12260035C7BA /* Networking */; };
 		F124E0E32D6E12260035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E22D6E12260035C7BA /* Persistence */; };
-		F124E0E52D6E12260035C7BA /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */; };
+		F124E0E52D6E12260035C7BA /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E42D6E12260035C7BA /* Subscription */; };
 		F124E0E72D6E122F0035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E62D6E122F0035C7BA /* Networking */; };
 		F124E0E92D6E122F0035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E82D6E122F0035C7BA /* Persistence */; };
 		F124E0EB2D6E123A0035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EA2D6E123A0035C7BA /* Networking */; };
 		F124E0ED2D6E123A0035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EC2D6E123A0035C7BA /* Persistence */; };
 		F124E0EF2D6E123A0035C7BA /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EE2D6E123A0035C7BA /* PixelKit */; };
-		F124E0F12D6E123A0035C7BA /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */; };
+		F124E0F12D6E123A0035C7BA /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0F02D6E123A0035C7BA /* Subscription */; };
 		F158DE022E9E992C00628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE012E9E992C00628DD0 /* ContentBlocking */; };
 		F158DE042E9E995F00628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE032E9E995F00628DD0 /* ContentBlocking */; };
 		F158DE062E9E9DF100628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE052E9E9DF100628DD0 /* ContentBlocking */; };
@@ -1142,7 +1142,7 @@
 				379C68E130933649007A52B1 /* DesignResourcesKit in Frameworks */,
 				CC55B2362E82BD160032E8BD /* BrowserServicesKitTestsUtils in Frameworks */,
 				9DC5FACD2C6B8E620011F068 /* AppKitExtensions in Frameworks */,
-				4B9EE3722D76CB5F00DDC75C /* SubscriptionTestingUtilities in Frameworks */,
+				4B9EE3722D76CB5F00DDC75C /* Subscription in Frameworks */,
 				8448016E2E3BA42400E8A2C1 /* Clocks in Frameworks */,
 				F1A9DD032E9E42C900D37BE0 /* AttributedMetricTestsUtils in Frameworks */,
 				F158DE062E9E9DF100628DD0 /* ContentBlocking in Frameworks */,
@@ -1173,7 +1173,7 @@
 				F124E0ED2D6E123A0035C7BA /* Persistence in Frameworks */,
 				9F33033C2E8E606400D6F0C9 /* RemoteMessagingTestsUtils in Frameworks */,
 				9DC5FACF2C6BA23C0011F068 /* AppKitExtensions in Frameworks */,
-				F124E0F12D6E123A0035C7BA /* SubscriptionTestingUtilities in Frameworks */,
+				F124E0F12D6E123A0035C7BA /* Subscription in Frameworks */,
 				84B49F0F2CB10F0900FF08BB /* OHHTTPStubsSwift in Frameworks */,
 				4B9EE3742D76CB6D00DDC75C /* Common in Frameworks */,
 				F158DE082E9E9DF700628DD0 /* ContentBlocking in Frameworks */,
@@ -1213,7 +1213,7 @@
 				15D0B63A69CB3A8D4725D037 /* WideEvent in Frameworks */,
 				8448016C2E3BA41F00E8A2C1 /* Clocks in Frameworks */,
 				845F57192E97CE9600C7F78A /* NoARCObjCTestUtilities in Frameworks */,
-				F124E0E52D6E12260035C7BA /* SubscriptionTestingUtilities in Frameworks */,
+				F124E0E52D6E12260035C7BA /* Subscription in Frameworks */,
 				9F0F46A22E865BEC00A9FC4D /* RemoteMessagingTestsUtils in Frameworks */,
 				F124E0E32D6E12260035C7BA /* Persistence in Frameworks */,
 				9DC5FAC92C6B8B910011F068 /* AppKitExtensions in Frameworks */,
@@ -1540,7 +1540,7 @@
 				8448016A2E3BA41A00E8A2C1 /* Clocks in Frameworks */,
 				F1A9DD012E9E42C400D37BE0 /* AttributedMetricTestsUtils in Frameworks */,
 				F158DE022E9E992C00628DD0 /* ContentBlocking in Frameworks */,
-				4B9EE3682D76CB1600DDC75C /* SubscriptionTestingUtilities in Frameworks */,
+				4B9EE3682D76CB1600DDC75C /* Subscription in Frameworks */,
 				374EFDEF2D01C70300B30939 /* Utilities in Frameworks */,
 				F124E0DD2D6E12190035C7BA /* Networking in Frameworks */,
 				845F571B2E97CE9B00C7F78A /* NoARCObjCTestUtilities in Frameworks */,
@@ -1832,7 +1832,7 @@
 				F124E0E62D6E122F0035C7BA /* Networking */,
 				F124E0E82D6E122F0035C7BA /* Persistence */,
 				4B9EE36F2D76CB5600DDC75C /* PixelKit */,
-				4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */,
+				4B9EE3712D76CB5F00DDC75C /* Subscription */,
 				8448016D2E3BA42400E8A2C1 /* Clocks */,
 				7B4659A32FAC000000CCB375 /* AddressBarPerformance */,
 				D668401B2E82BE31007DAAB2 /* PerformanceTest */,
@@ -1880,7 +1880,7 @@
 				F124E0EA2D6E123A0035C7BA /* Networking */,
 				F124E0EC2D6E123A0035C7BA /* Persistence */,
 				F124E0EE2D6E123A0035C7BA /* PixelKit */,
-				F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */,
+				F124E0F02D6E123A0035C7BA /* Subscription */,
 				4B9EE3732D76CB6D00DDC75C /* Common */,
 				8448016F2E3BA42800E8A2C1 /* Clocks */,
 				845F570A2E97BFF900C7F78A /* SharedTestUtilities */,
@@ -1970,7 +1970,7 @@
 				9DC5FAC82C6B8B910011F068 /* AppKitExtensions */,
 				F124E0E02D6E12260035C7BA /* Networking */,
 				F124E0E22D6E12260035C7BA /* Persistence */,
-				F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */,
+				F124E0E42D6E12260035C7BA /* Subscription */,
 				4B9EE36B2D76CB3800DDC75C /* PixelKit */,
 				4B9EE36D2D76CB4000DDC75C /* Common */,
 				8448016B2E3BA41F00E8A2C1 /* Clocks */,
@@ -2491,7 +2491,7 @@
 				F124E0DC2D6E12190035C7BA /* Networking */,
 				F124E0DE2D6E12190035C7BA /* Persistence */,
 				EC2E83ED38F4FAB06EE3D557 /* EventHub */,
-				4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */,
+				4B9EE3672D76CB1600DDC75C /* Subscription */,
 				4B9EE3692D76CB2300DDC75C /* PixelKit */,
 				844801692E3BA41A00E8A2C1 /* Clocks */,
 				7B4659A72FAC000000CCB375 /* AddressBarPerformance */,
@@ -5304,9 +5304,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = SyncDataProviders;
 		};
-		4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */ = {
+		4B9EE3672D76CB1600DDC75C /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		4B9EE3692D76CB2300DDC75C /* PixelKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -5324,9 +5324,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PixelKit;
 		};
-		4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */ = {
+		4B9EE3712D76CB5F00DDC75C /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		4B9EE3732D76CB6D00DDC75C /* Common */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -6236,7 +6236,6 @@
 		};
 		DC3F73D49B2D44464AFEFCD8 /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 3FFD51CF7C19ACBDB9687474 /* XCRemoteSwiftPackageReference "BrowserServicesKit" */;
 			productName = Subscription;
 		};
 		E2E9392DAE76D4A028C3D79E /* WideEvent */ = {
@@ -6313,9 +6312,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = Persistence;
 		};
-		F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */ = {
+		F124E0E42D6E12260035C7BA /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		F124E0E62D6E122F0035C7BA /* Networking */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -6337,9 +6336,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PixelKit;
 		};
-		F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */ = {
+		F124E0F02D6E123A0035C7BA /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		F158DE012E9E992C00628DD0 /* ContentBlocking */ = {
 			isa = XCSwiftPackageProductDependency;

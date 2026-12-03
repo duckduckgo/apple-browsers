@@ -97,6 +97,9 @@ public enum WebExtensionPixelEvent {
     /// The replacement is committed, either loaded with existing approval or installed disabled without executing it.
     case updateApplied(extension: WebExtensionPixelExtension)
     case updateInstallFailed(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateInstallFailure)
+    /// An update turned off an enabled catalog extension because the new version lacks approval, when the update
+    /// is committed or at its first load. `version` is the new version, from `WebExtensionPixelExtension.version(_:)`.
+    case updateDisabled(extension: ExtensionsCatalogSubfeature, version: String)
     /// A fresh install; updates aren't reported.
     case installed(extension: WebExtensionPixelExtension)
     case installError(extension: WebExtensionPixelExtension, error: Error)

@@ -149,8 +149,17 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Adopt a token provided by the FE during a Subscription purchase
     func adopt(accessToken: String, refreshToken: String) async throws
 
-    /// Adopt a token provided by an external entity, typically the main app when this is used by the VPN
-    func adopt(tokenContainer: TokenContainer) async throws
+    /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
+    /// stop sharing a refresh token.
+    /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to.
+    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
+    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the session can't be exported or the refresh fails.
+    func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff
+
+    /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
+    /// processes stop sharing a refresh token.
+    /// - Parameter handoff: The session to adopt.
+    func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
 
     // MARK: - Sign-out and session cleanup
 
@@ -987,8 +996,23 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: tokenContainer, source: .webRestore)
     }
 
-    public func adopt(tokenContainer: TokenContainer) async throws {
-        try await adopt(tokenContainer: tokenContainer, source: nil)
+    public func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff {
+        let tokenContainer = try await getTokenContainer(policy: .localValid)
+        let handoff: SubscriptionSessionHandoff
+        do {
+            handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+        } catch {
+            throw .tokenTemporarilyUnavailable(underlying: error)
+        }
+
+        // It’s important to force refresh the token here to immediately branch the token kept by this process from the one handed off.
+        // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
+        try await getTokenContainer(policy: .localForceRefresh)
+        return handoff
+    }
+
+    public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
+        try await adopt(tokenContainer: handoff.tokenContainer, source: .vpn)
     }
 
     func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {

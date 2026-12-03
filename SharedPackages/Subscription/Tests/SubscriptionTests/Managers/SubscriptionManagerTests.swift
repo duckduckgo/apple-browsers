@@ -922,11 +922,12 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertEqual(adoptionData.adoptionSource, .webRestore)
     }
 
-    func testAdoptToken_FromVPN_RecordsVPNAdoptionSource() async throws {
+    func testAdoptSession_FromVPN_RecordsVPNAdoptionSource() async throws {
         let tokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         mockOAuthClient.getTokensResponse = .success(tokenContainer)
+        let handoff = try XCTUnwrap(SubscriptionSessionHandoff(data: try XCTUnwrap(tokenContainer.data) as Data))
 
-        try await subscriptionManager.adoptToken(tokenContainer)
+        try await subscriptionManager.adoptSession(handoff)
 
         XCTAssertEqual(mockWideEvent.completions.count, 1)
         let (data, status) = try XCTUnwrap(mockWideEvent.completions.first)

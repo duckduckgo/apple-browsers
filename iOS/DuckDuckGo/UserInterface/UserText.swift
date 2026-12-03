@@ -3613,7 +3613,7 @@ public struct UserText {
     public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
 
     public static func translationMenuTranslate(language: String) -> String {
-        String(format: NSLocalizedString("translation.menu.translate", value: "Translate Page to %@", comment: "Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to"), language)
+        String(format: NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change"), language)
     }
 
     public static let translationMenuTranslating = NSLocalizedString("translation.menu.translating", value: "Translating…", comment: "Browsing menu item shown, disabled, while the current web page is being translated")

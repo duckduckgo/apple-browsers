@@ -23,10 +23,9 @@ import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// The band the host reserves for the card and the card itself must agree from the first open: the
 /// Terms of Service disclaimer is required before anything else ever resolves the card.

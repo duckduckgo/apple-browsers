@@ -163,7 +163,14 @@ final class TimeBoundContextualOnboardingUITests: XCTestCase {
 
     /// Completes the iPhone linear onboarding by searching from its last step, which lands on the search results page.
     private func finishLinearOnboarding() {
-        tapButton("Let’s get started!")
+        let startButton = app.buttons["Let’s get started!"].firstMatch
+        tap(startButton)
+        // XCTest can miss the welcome button even after reporting it as hittable.
+        if !startButton.waitForNonExistence(timeout: UITestTimeouts.elementExistence), startButton.isEnabled {
+            XCTContext.runActivity(named: "Retry the onboarding welcome button tap") { _ in
+                startButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+        }
         waitForText("Set things up your way")
         tap(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Search and")).firstMatch)
         tapButton("Next")
@@ -279,8 +286,8 @@ final class TimeBoundContextualOnboardingUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["searchEntry"].firstMatch.waitForExistence(timeout: timeout))
     }
 
-    private func waitForText(_ text: String) {
-        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: timeout))
+    private func waitForText(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: timeout), "Expected onboarding text: \(text)", file: file, line: line)
     }
 
     private func tapButton(_ label: String) {

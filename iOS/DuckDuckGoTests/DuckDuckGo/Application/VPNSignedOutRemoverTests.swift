@@ -19,8 +19,7 @@
 
 import XCTest
 @_spi(Testing) import Networking
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 final class VPNSignedOutRemoverTests: XCTestCase {

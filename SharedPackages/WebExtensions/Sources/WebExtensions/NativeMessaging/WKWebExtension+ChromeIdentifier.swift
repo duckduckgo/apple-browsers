@@ -90,8 +90,7 @@ extension WKWebExtension {
     ///
     /// Returns `nil` when the extension has no derivable ``chromeExtensionIdentifier``.
     public var chromeExtensionOrigin: String? {
-        guard let chromeExtensionIdentifier else { return nil }
-        return "\(ChromeExtensionIdentity.extensionScheme)://\(chromeExtensionIdentifier)/"
+        chromeExtensionIdentifier.map(Self.chromeOrigin(identifier:))
     }
 
     /// The Chrome origin to present to a native messaging host, given the Web Store identifier
@@ -104,12 +103,21 @@ extension WKWebExtension {
     ///
     /// Returns `nil` when the extension has neither.
     public func chromeOrigin(webStoreIdentifier: String?) throws -> String? {
-        guard let webStoreIdentifier else { return chromeExtensionOrigin }
+        try chromeIdentifier(webStoreIdentifier: webStoreIdentifier).map(Self.chromeOrigin(identifier:))
+    }
 
-        let webStoreOrigin = "\(ChromeExtensionIdentity.extensionScheme)://\(webStoreIdentifier)/"
-        if let manifestOrigin = chromeExtensionOrigin, manifestOrigin != webStoreOrigin {
-            throw ChromeExtensionOriginError.manifestKeyMismatch(manifestOrigin: manifestOrigin, webStoreOrigin: webStoreOrigin)
+    /// The bare identifier of ``chromeOrigin(webStoreIdentifier:)``, under the same rules.
+    public func chromeIdentifier(webStoreIdentifier: String?) throws -> String? {
+        guard let webStoreIdentifier else { return chromeExtensionIdentifier }
+
+        if let manifestIdentifier = chromeExtensionIdentifier, manifestIdentifier != webStoreIdentifier {
+            throw ChromeExtensionOriginError.manifestKeyMismatch(manifestOrigin: Self.chromeOrigin(identifier: manifestIdentifier),
+                                                                 webStoreOrigin: Self.chromeOrigin(identifier: webStoreIdentifier))
         }
-        return webStoreOrigin
+        return webStoreIdentifier
+    }
+
+    private static func chromeOrigin(identifier: String) -> String {
+        "\(ChromeExtensionIdentity.extensionScheme)://\(identifier)/"
     }
 }

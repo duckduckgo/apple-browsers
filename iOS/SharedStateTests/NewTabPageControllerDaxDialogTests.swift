@@ -27,7 +27,7 @@ import SwiftUI
 import BrowserServicesKit
 import RemoteMessaging
 import RemoteMessagingTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Onboarding
 
 @testable import Configuration

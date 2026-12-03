@@ -89,7 +89,7 @@ let package = Package(
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
                 "Freemium",
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SubscriptionTestingUtilities", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "BrowserServicesKit"),
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "FeatureFlags-macOS", package: "FeatureFlags-macOS"),
             ]

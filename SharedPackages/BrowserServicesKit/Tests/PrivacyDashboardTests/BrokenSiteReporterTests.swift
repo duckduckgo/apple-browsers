@@ -190,6 +190,13 @@ final class BrokenSiteReporterTests: XCTestCase {
         XCTAssertNil(report.requestParameters["isAfterTabTermination"])
     }
 
+#if os(iOS)
+    func testIsBlankFrameOptimizedIsOnlySentWhenTrue() {
+        XCTAssertEqual(makeReport(cookieConsentInfo: nil, isBlankFrameOptimized: true).requestParameters["isBlankFrameOptimized"], "true")
+        XCTAssertNil(makeReport(cookieConsentInfo: nil).requestParameters["isBlankFrameOptimized"])
+    }
+#endif
+
     func testWhenSignalsArePresentThenTheyAreIncluded() {
         let networkSignals = NetworkSignals(isNetworkAvailable: true, networkType: .wifi, isLowDataModeEnabled: true, hasVPNConnectivityIssues: false, pingQuality: .poor)
         let pageSignals = PageSignals(resourceFailures: ["b.com": [.statusCode(500)], "a.com": [Self.dnsError, Self.certificateError]],
@@ -242,6 +249,7 @@ final class BrokenSiteReporterTests: XCTestCase {
     private func makeReport(cookieConsentInfo: CookieConsentInfo?,
                             reportFlow: BrokenSiteReport.Source = .appMenu,
                             isAfterTabTermination: Bool = false,
+                            isBlankFrameOptimized: Bool = false,
                             networkSignals: NetworkSignals? = nil,
                             dnsResolution: DNSResolution? = nil,
                             memoryPressure: MemoryPressureLevel? = nil,
@@ -278,6 +286,7 @@ final class BrokenSiteReporterTests: XCTestCase {
                          isPirEnabled: nil,
                          isForceDarkModeEnabled: nil,
                          isAfterTabTermination: isAfterTabTermination,
+                         isBlankFrameOptimized: isBlankFrameOptimized,
                          networkSignals: networkSignals,
                          dnsResolution: dnsResolution,
                          memoryPressure: memoryPressure,

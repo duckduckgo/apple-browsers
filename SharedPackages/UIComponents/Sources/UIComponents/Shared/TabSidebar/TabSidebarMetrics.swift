@@ -18,22 +18,23 @@
 
 import SwiftUI
 
-/// Sidebar geometry. macOS follows the Windows browser's vertical tabs; iPad keeps touch-sized capsules.
+/// Sidebar geometry. macOS follows Duck.ai's sidebar spacing and motion; iPad keeps touch-sized capsules.
 public enum TabSidebarMetrics {
 
 #if os(macOS)
-    public static let rowHeight: CGFloat = 32
+    public static let rowHeight: CGFloat = 36
     /// Hit area of the close and audio buttons; the drawn button stays `accessoryButtonSize`.
     public static let accessoryHitSize: CGFloat = 20
     /// Default icon rail width; the macOS host passes its measured traffic-light width instead.
     public static let compactWidth: CGFloat = 76
-    public static let rowHorizontalPadding: CGFloat = 10
-    static let titleFont: Font = .system(size: 12)
-    public static let rowSpacing: CGFloat = 4
+    public static let rowHorizontalPadding: CGFloat = 12
+    public static let rowContentSpacing: CGFloat = 12
+    static let titleFont: Font = .system(size: 14)
+    public static let rowSpacing: CGFloat = 2
     public static let pinnedSpacing: CGFloat = 4
     /// Pinned tiles share a row down to this width, then wrap.
-    static let pinnedTileMinWidth: CGFloat = 32
-    public static let shape = RoundedRectangle(cornerRadius: 8, style: .circular)
+    static let pinnedTileMinWidth: CGFloat = 36
+    public static let shape = RoundedRectangle(cornerRadius: 12, style: .circular)
     static let accessoryShape = RoundedRectangle(cornerRadius: 6, style: .circular)
     /// Inset of the line under pinned tabs, from the sidebar's edges.
     static let separatorInset: CGFloat = 16
@@ -57,15 +58,16 @@ public enum TabSidebarMetrics {
     static let fillFade: Animation = .linear(duration: 0.083)
 
     /// Width of the expand/collapse; the host drives it with the same timing.
-    public static let unfurlDuration: TimeInterval = 0.15
-    /// CSS `ease`, as on Windows.
-    public static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
-    static let reflowAnimation: Animation = .timingCurve(0.25, 0.1, 0.25, 1, duration: unfurlDuration)
-    /// Titles fade out over the first 60% of the change and in over the last 60%.
-    static let titleFadeIn: Animation = .linear(duration: unfurlDuration * 0.6).delay(unfurlDuration * 0.4)
-    static let titleFadeOut: Animation = .linear(duration: unfurlDuration * 0.6)
+    public static let unfurlDuration: TimeInterval = 0.38
+    /// Duck.ai's sidebar spring as a cubic curve: it overshoots by about 3% and settles.
+    public static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.4, 1.4, 0, 0.94)
+    static let reflowAnimation: Animation = .timingCurve(0.4, 1.4, 0, 0.94, duration: unfurlDuration)
+    /// Duck.ai's label keyframes: gone within the first 10% of a collapse; held for 20% of an expand, then fading in.
+    static let titleFadeIn: Animation = .linear(duration: unfurlDuration * 0.8).delay(unfurlDuration * 0.2)
+    static let titleFadeOut: Animation = .linear(duration: unfurlDuration * 0.1)
 #else
     public static let rowHeight: CGFloat = 44
+    public static let rowContentSpacing: CGFloat = 8
     public static let accessoryHitSize: CGFloat = 36
     /// Icon rail width: one circular row plus list padding.
     public static let compactWidth: CGFloat = 60
@@ -95,7 +97,6 @@ public enum TabSidebarMetrics {
     public static let listBottomPadding: CGFloat = 8
     /// Only shows once large text outgrows `rowHeight`.
     public static let rowVerticalPadding: CGFloat = 4
-    public static let rowContentSpacing: CGFloat = 8
     public static let faviconSize: CGFloat = 16
 
     public static let accessoryButtonSize: CGFloat = 20

@@ -120,6 +120,7 @@ public struct TabSidebarView: View {
             let inset = listHorizontalPadding + TabSidebarMetrics.rowHorizontalPadding
                 + (TabSidebarMetrics.faviconSize - TabSidebarMetrics.toggleButtonSize) / 2
             // ⋯ sits in an overlay so the rail, too narrow for both, still centres the toggle on the favicons.
+            // Nothing here animates its position: ⋯ fades in place, as Duck.ai's header does.
             TabSidebarMacToggleButton(toolbar: toolbar)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
@@ -130,7 +131,6 @@ public struct TabSidebarView: View {
                 .padding(.horizontal, inset)
                 .frame(minHeight: TabSidebarMetrics.rowHeight)
                 .padding(.top, TabSidebarMetrics.listTopPadding)
-                .animation(paddingAnimation, value: isCompact)
         }
     }
 
@@ -504,11 +504,24 @@ private struct TabSidebarPinnedTile: View {
 private struct TabSidebarUnfurlOpacity: ViewModifier {
     let isCompact: Bool
 
+    private var animation: Animation { isCompact ? TabSidebarMetrics.titleFadeOut : TabSidebarMetrics.titleFadeIn }
+
     // Fades stay under Reduce Motion: they carry the state change without spatial travel.
     func body(content: Content) -> some View {
+#if os(macOS)
+        // Only the opacity animates; anything that moves with the layout jumps to its new place.
+        if #available(macOS 14, *) {
+            content.animation(animation) { $0.opacity(isCompact ? 0 : 1) }
+        } else {
+            content
+                .opacity(isCompact ? 0 : 1)
+                .animation(animation, value: isCompact)
+        }
+#else
         content
             .opacity(isCompact ? 0 : 1)
-            .animation(isCompact ? TabSidebarMetrics.titleFadeOut : TabSidebarMetrics.titleFadeIn, value: isCompact)
+            .animation(animation, value: isCompact)
+#endif
     }
 }
 

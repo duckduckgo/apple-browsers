@@ -24,13 +24,6 @@ import os.log
 import Networking
 import WideEvent
 
-public enum AuthVersion: String {
-    // case v1 // removed
-    case v2
-
-    public static let key = "auth_version"
-}
-
 public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider, SubscriptionTokenRefreshing {
 
     // MARK: - Environment and App Store
@@ -279,20 +272,46 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
 
-    public init(storePurchaseManager: StorePurchaseManager? = nil,
-                oAuthClient: any OAuthClient,
-                userDefaults: UserDefaults,
-                subscriptionEndpointService: SubscriptionEndpointService,
-                subscriptionCachingService: SubscriptionCachingService = DefaultSubscriptionCachingService(),
-                subscriptionEnvironment: SubscriptionEnvironment,
-                pixelHandler: SubscriptionPixelHandling,
-                initForPurchase: Bool = true,
-                isInternalUserEnabled: @escaping () -> Bool = { false },
-                wideEvent: WideEventManaging? = nil,
-                isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
-                authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
-                isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
-                tierOptionsProvider: SubscriptionTierOptionsProviding? = nil) {
+    public convenience init(storePurchaseManager: StorePurchaseManager? = nil,
+                            oAuthClient: any OAuthClient,
+                            userDefaults: UserDefaults,
+                            subscriptionEndpointService: DefaultSubscriptionEndpointService,
+                            subscriptionEnvironment: SubscriptionEnvironment,
+                            pixelHandler: SubscriptionPixelHandling,
+                            initForPurchase: Bool = true,
+                            isInternalUserEnabled: @escaping () -> Bool = { false },
+                            wideEvent: WideEventManaging? = nil,
+                            isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
+                            authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
+                            isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
+        self.init(storePurchaseManager: storePurchaseManager,
+                  oAuthClient: oAuthClient,
+                  userDefaults: userDefaults,
+                  subscriptionEndpointService: subscriptionEndpointService as SubscriptionEndpointService,
+                  subscriptionEnvironment: subscriptionEnvironment,
+                  pixelHandler: pixelHandler,
+                  initForPurchase: initForPurchase,
+                  isInternalUserEnabled: isInternalUserEnabled,
+                  wideEvent: wideEvent,
+                  isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
+                  authV2TokenRefreshInstrumentation: authV2TokenRefreshInstrumentation as AuthV2TokenRefreshInstrumenting?,
+                  isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled)
+    }
+
+    init(storePurchaseManager: StorePurchaseManager? = nil,
+         oAuthClient: any OAuthClient,
+         userDefaults: UserDefaults,
+         subscriptionEndpointService: SubscriptionEndpointService,
+         subscriptionCachingService: SubscriptionCachingService = DefaultSubscriptionCachingService(),
+         subscriptionEnvironment: SubscriptionEnvironment,
+         pixelHandler: SubscriptionPixelHandling,
+         initForPurchase: Bool = true,
+         isInternalUserEnabled: @escaping () -> Bool = { false },
+         wideEvent: WideEventManaging? = nil,
+         isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
+         authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
+         isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
+         tierOptionsProvider: SubscriptionTierOptionsProviding? = nil) {
         self._storePurchaseManager = storePurchaseManager
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
@@ -951,7 +970,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: tokenContainer, source: nil)
     }
 
-    public func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {
+    func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {
         let adoptionID = UUID().uuidString
 
         if isAuthV2WideEventEnabled(), let wideEvent {

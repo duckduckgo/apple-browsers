@@ -23,7 +23,7 @@ import Foundation
 import Networking
 import os.log
 
-public struct GetCustomerPortalURLResponse: Codable, Equatable {
+struct GetCustomerPortalURLResponse: Codable, Equatable {
     public let customerPortalUrl: String
 }
 
@@ -62,12 +62,12 @@ public struct WithdrawSubscriptionResponse: Codable, Equatable {
     }
 }
 
-public struct ConfirmPurchaseResponse: Codable, Equatable {
+struct ConfirmPurchaseResponse: Codable, Equatable {
     public let email: String?
     public let subscription: DuckDuckGoSubscription
 }
 
-public struct GetSubscriptionTierFeaturesResponse: Codable {
+struct GetSubscriptionTierFeaturesResponse: Codable {
     public let features: [String: [TierFeature]]
 }
 
@@ -119,7 +119,7 @@ public enum SubscriptionEndpointServiceError: DDGError {
     }
 }
 
-public protocol SubscriptionEndpointService {
+protocol SubscriptionEndpointService {
 
     /// Fetches the subscription from the remote backend.
     /// - Parameter accessToken: The user's access token for authentication
@@ -218,7 +218,7 @@ public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
 
     // MARK: - Products
 
-    public func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse {
+    func getTierProducts(location: TierProductsLocation, platform: String?) async throws -> GetTierProductsResponse {
         guard let request = SubscriptionRequest.getTierProducts(baseURL: baseURL, location: location, platform: platform) else {
             throw SubscriptionEndpointServiceError.invalidRequest
         }
@@ -235,7 +235,7 @@ public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
 
     // MARK: - Customer Portal
 
-    public func getCustomerPortalURL(accessToken: String, externalID: String) async throws -> GetCustomerPortalURLResponse {
+    func getCustomerPortalURL(accessToken: String, externalID: String) async throws -> GetCustomerPortalURLResponse {
         guard let request = SubscriptionRequest.getCustomerPortalURL(baseURL: baseURL, accessToken: accessToken, externalID: externalID) else {
             throw SubscriptionEndpointServiceError.invalidRequest
         }
@@ -265,7 +265,7 @@ public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
         }
     }
 
-    public func withdrawSubscription(accessToken: String) async throws -> WithdrawSubscriptionResponse {
+    func withdrawSubscription(accessToken: String) async throws -> WithdrawSubscriptionResponse {
         guard let request = SubscriptionRequest.withdrawSubscription(baseURL: baseURL, accessToken: accessToken) else {
             throw SubscriptionEndpointServiceError.invalidRequest
         }
@@ -286,9 +286,9 @@ public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
 
     // MARK: - Purchase Confirmation
 
-    public func confirmPurchase(accessToken: String,
-                                signature: String,
-                                experimentAttribution: PurchaseExperimentAttribution?) async throws -> ConfirmPurchaseResponse {
+    func confirmPurchase(accessToken: String,
+                         signature: String,
+                         experimentAttribution: PurchaseExperimentAttribution?) async throws -> ConfirmPurchaseResponse {
         guard let request = SubscriptionRequest.confirmPurchase(baseURL: baseURL,
                                                                 accessToken: accessToken,
                                                                 signature: signature,
@@ -305,7 +305,7 @@ public struct DefaultSubscriptionEndpointService: SubscriptionEndpointService {
         }
     }
 
-    public func getSubscriptionTierFeatures(for subscriptionIDs: [String]) async throws -> GetSubscriptionTierFeaturesResponse {
+    func getSubscriptionTierFeatures(for subscriptionIDs: [String]) async throws -> GetSubscriptionTierFeaturesResponse {
         guard !subscriptionIDs.isEmpty else {
             return GetSubscriptionTierFeaturesResponse(features: [:])
         }

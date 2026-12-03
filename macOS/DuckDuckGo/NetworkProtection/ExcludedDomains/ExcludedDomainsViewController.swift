@@ -329,9 +329,14 @@ extension ExcludedDomainsViewController: NSTableViewDataSource, NSTableViewDeleg
 
         let domain = visibleDomains[row]
 
+        if cell.textField?.stringValue != domain {
+            cell.imageView?.image = NSImage(resource: .web)
+        }
         cell.textField?.stringValue = domain
         cell.toolTip = domain
-        cell.imageView?.image = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)?.image
+        if let image = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)?.image {
+            cell.imageView?.image = image
+        }
 
         return cell
     }

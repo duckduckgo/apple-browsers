@@ -3584,6 +3584,19 @@ public struct UserText {
         String(format: NSLocalizedString("translation.banner.subtitle", value: "%1$@ to %2$@", comment: "Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to"), source, target)
     }
 
+    public static let translationBannerTranslatingTitle = NSLocalizedString("translation.banner.translating.title", value: "Translating page…", comment: "Title of the translation banner while the current web page is being translated")
+    public static let translationBannerTranslatedTitle = NSLocalizedString("translation.banner.translated.title", value: "Page translated", comment: "Title of the translation banner once the whole web page has been translated")
+
+    public static func translationBannerDownloadingTitle(language: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading.title", value: "Downloading %@…", comment: "Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language")
+        return message.format(arguments: language)
+    }
+
+    public static func translationBannerDownloadingSubtitle(size: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading.subtitle", value: "Language pack, %@", comment: "Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB")
+        return message.format(arguments: size)
+    }
+
     public static func translationDownloadSheetTitle(language: String) -> String {
         let message = NSLocalizedString("translation.download-sheet.title", value: "Download %@ language pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language")
         return message.format(arguments: language)

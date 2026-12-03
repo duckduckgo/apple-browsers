@@ -880,7 +880,13 @@ class TabViewController: UIViewController {
     private var pageTranslationSession: PageTranslationSession?
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
     private var pageLoads = 0
-    private(set) var pageTranslationOffer: PageTranslationOffer?
+    private(set) var pageTranslationOffer: PageTranslationOffer? {
+        // An open menu shows the Translate row only while there's an offer.
+        didSet {
+            guard pageTranslationOffer != oldValue else { return }
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
@@ -3038,19 +3044,20 @@ extension TabViewController: LoginFormDetectionDelegate {
     
 }
 
-// The page's translation shows on the same bar as page loads.
+// The translation's progress shows in the translation banner; a swiped-away banner stays away.
 extension TabViewController: PageTranslationProgress {
 
-    func translationDidStart() {
-        progressWorker.didStartLoading(.translation)
+    func translationDidProgress(_ progress: PageTranslationSession.Progress) {
+        translationBannerPresenter.update(TranslationBannerState(progress))
     }
 
-    func translationDidProgress(_ fraction: Double) {
-        progressWorker.progressDidChange(fraction, for: .translation)
-    }
-
+    /// The check for a whole page; a failure or an empty page just closes the banner.
     func translationDidFinish() {
-        progressWorker.didFinishLoading(.translation)
+        if let finished = TranslationBannerState.finished(pageTranslationState) {
+            translationBannerPresenter.update(finished)
+        } else {
+            translationBannerPresenter.dismiss(animated: true)
+        }
     }
 
     func translationStateDidChange(_ state: PageTranslationSession.State) {
@@ -3079,7 +3086,7 @@ extension TabViewController: PageTranslationProgress {
                                       onAction: { [weak self] in
                 guard let self, pageLoads == pageLoad, let offer = pageTranslationOffer?.offer else { return }
                 // The download was already agreed to, so it doesn't ask again.
-                startTranslation(offer)
+                startTranslation(offer, downloading: true)
             })
             return
         }
@@ -3292,18 +3299,38 @@ extension TabViewController: WKNavigationDelegate {
 
     /// One prompt at a time, and only on the tab the user is looking at.
     private func showTranslationBanner(_ offer: TranslationOffer) {
+        guard delegate?.tabIsShowingOtherPrompt(self) != true, let addressBar = translationBannerAddressBar() else {
+            return
+        }
+        translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
+            // Takes the Translate button away at once, so a second tap can't start it twice.
+            self?.translationBannerPresenter.update(.translating(0))
+            self?.translatePage(offer)
+        }
+    }
+
+    /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
+    /// other prompts, since the user just asked for it.
+    private func showTranslationProgress(_ offer: TranslationOffer, downloading: Bool) {
+        let state: TranslationBannerState = downloading ? .downloading(0) : .translating(0)
+        if translationBannerPresenter.isPresented {
+            translationBannerPresenter.update(state)
+        } else if let addressBar = translationBannerAddressBar() {
+            translationBannerPresenter.present(offer, state: state, in: self, nextTo: addressBar)
+        }
+    }
+
+    /// The address bar the banner sits next to, when this tab is on screen; also keeps the banner clear of the chrome.
+    private func translationBannerAddressBar() -> UIView? {
         guard view.window != nil,
-              delegate?.tabIsShowingOtherPrompt(self) != true,
               let addressBar = chromeDelegate?.addressBarChromeView,
               addressBar.window === view.window else {
-            return
+            return nil
         }
         if floatingUIManager.isFloatingUIEnabled, let chromeDelegate {
             translationBannerPresenter.chromeInsets = chromeDelegate.floatingWebViewObscuredInsets(for: 0)
         }
-        translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
-            self?.translatePage(offer)
-        }
+        return addressBar
     }
 
     /// One bridge per tab: rebuilt scripts (a config refresh, protections toggled) keep the page and its bundle, whose
@@ -3323,16 +3350,20 @@ extension TabViewController: WKNavigationDelegate {
         guard let pageTranslator else { return }
         let pageLoad = pageLoads
         Task { [weak self] in
-            guard await pageTranslator.needsDownload(offer.pairID) else {
-                self?.startTranslation(offer)
+            let needsDownload = await pageTranslator.needsDownload(offer.pairID)
+            // The page can navigate on its own while this waits, or while the sheet is up; the offer was for the page that showed it.
+            guard let self, pageLoads == pageLoad else { return }
+            guard needsDownload else {
+                startTranslation(offer, downloading: false)
                 return
             }
+            // Closing the sheet without downloading leaves no banner behind.
+            translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
-                // The page can navigate on its own while the sheet is up; the offer was for the page that showed it.
                 guard let self, pageLoads == pageLoad else { return }
-                self.startTranslation(offer)
+                self.startTranslation(offer, downloading: true)
             }
-            self?.present(sheet, animated: true)
+            present(sheet, animated: true)
         }
     }
 
@@ -3363,8 +3394,9 @@ extension TabViewController: WKNavigationDelegate {
         return !isSamePage(url, as: reverted)
     }
 
-    private func startTranslation(_ offer: TranslationOffer) {
+    private func startTranslation(_ offer: TranslationOffer, downloading: Bool) {
         guard let bridge = pageTranslationBridge, let pageTranslator else { return }
+        showTranslationProgress(offer, downloading: downloading)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager)
         let session = pageTranslationSession ?? PageTranslationSession(bridge: bridge,
                                                                        translator: pageTranslator,
@@ -3392,11 +3424,10 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    /// Stops the page's translation, if any, and clears its bar; a bar that a page load has taken over stays.
     private func cancelPageTranslation() {
         pageTranslationSession?.cancel()
         pageTranslationSession = nil
-        progressWorker.didCancelLoading(.translation)
+        translationBannerPresenter.dismiss(animated: false)
         if restoredTranslationState != nil {
             restoredTranslationState = nil
             delegate?.tabDidChangePageTranslationState(self)
@@ -3534,7 +3565,6 @@ extension TabViewController: WKNavigationDelegate {
         if webView === self.webView {
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
-            translationBannerPresenter.dismiss(animated: false)
             cancelPageTranslation()
             pageTranslationOffer = nil
             translatedPageID = nil

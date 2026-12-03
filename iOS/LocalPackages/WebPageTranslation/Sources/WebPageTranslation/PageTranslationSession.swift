@@ -36,11 +36,11 @@ public protocol PageTranslating: Sendable {
 
 extension PageTranslator: PageTranslating {}
 
-/// Where a translation shows its progress, the tab's progress bar.
+/// Where a translation shows its progress.
 @MainActor
 public protocol PageTranslationProgress: AnyObject {
-    func translationDidStart()
-    func translationDidProgress(_ fraction: Double)
+    func translationDidProgress(_ progress: PageTranslationSession.Progress)
+    /// Called once when a translation ends, after its last state change; never after `cancel()`.
     func translationDidFinish()
     func translationStateDidChange(_ state: PageTranslationSession.State)
     /// Only when nothing was written: a page that's partly translated stays as it is, without an error.
@@ -105,6 +105,13 @@ public final class PageTranslationSession {
 
     public private(set) var state = State.idle
 
+    /// Each phase reports from 0 to 1. A download is reported only when the pair isn't installed.
+    public enum Progress: Equatable {
+        case downloading(Double)
+        /// The share of the page's units written so far.
+        case translating(Double)
+    }
+
     var isTranslating: Bool { task != nil }
 
     /// - Parameter batchCharacterLimit: read when each translation starts, so a config update applies to the next one.
@@ -123,36 +130,38 @@ public final class PageTranslationSession {
         guard task == nil else { return }
         written = 0
         setState(.translating)
-        progress?.translationDidStart()
         task = Task {
             await translate(offer)
             task = nil
         }
     }
 
-    /// Stops before the next batch and leaves the progress bar alone: the navigation that cancels owns it now.
+    /// Stops before the next batch and reports no more progress, nor a finish.
     public func cancel() {
         task?.cancel()
         setState(.idle)
     }
 
     private func translate(_ offer: TranslationOffer) async {
-        var bar = BarProgress()
         var translatedAll = false
         var isPreparing = true
         var failure = PageTranslationFailure.translationFailed
         do {
             let downloaded = try await prepare(offer.pairID)
             isPreparing = false
+            if downloaded {
+                // Reading and batching a big page takes a while; the download is done, so stop showing it.
+                progress?.translationDidProgress(.translating(0))
+            }
             let (units, documentID) = try await bridge.extract()
-            bar = BarProgress(tracking: units, startingAt: downloaded ? Constants.downloadShare : 0)
+            var pageProgress = PageProgress(tracking: units)
             let limit = batchCharacterLimit()
             // Measuring every HTML unit takes long enough on a big page to stall scrolling, so batching runs off the main actor.
             let batches = await Task.detached { PageTranslationBatches.make(units, characterLimit: limit) }.value
             for batch in batches {
                 written += try await translateAndApply(batch, offer: offer, in: documentID)
-                advance(&bar, past: batch)
-                if bar.isFinished && written > 0 && !Task.isCancelled {
+                advance(&pageProgress, past: batch)
+                if pageProgress.isVisiblePartDone && written > 0 && !Task.isCancelled {
                     setState(.partiallyTranslated)
                 }
             }
@@ -173,7 +182,7 @@ public final class PageTranslationSession {
         } else {
             setState(translatedAll ? .fullyTranslated : .partiallyTranslated)
         }
-        if !bar.isFinished && !Task.isCancelled {
+        if !Task.isCancelled {
             progress?.translationDidFinish()
         }
         if written == 0 && !Task.isCancelled {
@@ -181,19 +190,19 @@ public final class PageTranslationSession {
         }
     }
 
-    /// Waits for the pair's model, showing its download on the first part of the bar.
-    /// - Returns: whether it had to download; an installed pair reports only 1.
+    /// Waits for the pair's model, reporting its download if it has one; an installed pair reports only 1.
+    /// - Returns: whether it had to download.
     private func prepare(_ pairID: String) async throws -> Bool {
-        var downloaded = false
+        var downloads = false
         for try await fraction in translator.prepare(pairID) {
-            downloaded = downloaded || fraction < 1
-            if downloaded {
-                progress?.translationDidProgress(Constants.downloadShare * fraction)
+            downloads = downloads || fraction < 1
+            if downloads {
+                progress?.translationDidProgress(.downloading(fraction))
             }
         }
         // A cancel ends the stream rather than throwing; the download carries on for whoever asks next.
         try Task.checkCancellation()
-        return downloaded
+        return downloads
     }
 
     /// - Returns: how many of the batch's translations the page wrote.
@@ -204,14 +213,10 @@ public final class PageTranslationSession {
         return try await bridge.apply(updates, from: offer.source, to: offer.target, in: documentID)
     }
 
-    /// Moves the bar past the batch's tracked units, and finishes it with the last of them.
-    private func advance(_ bar: inout BarProgress, past batch: [PageTranslationUnit]) {
-        guard !bar.isFinished, !Task.isCancelled else { return }
-        bar.add(batch)
-        progress?.translationDidProgress(bar.fraction)
-        if bar.isFinished {
-            progress?.translationDidFinish()
-        }
+    private func advance(_ pageProgress: inout PageProgress, past batch: [PageTranslationUnit]) {
+        guard !Task.isCancelled else { return }
+        pageProgress.add(batch)
+        progress?.translationDidProgress(.translating(pageProgress.fraction))
     }
 
     private func setState(_ newState: State) {
@@ -229,41 +234,30 @@ public final class PageTranslationSession {
     }
 }
 
-private extension PageTranslationSession {
-    enum Constants {
-        /// How much of the bar a download fills before the translation takes the rest.
-        static let downloadShare = 0.8
-    }
-}
+/// Progress counts every unit on the page. The visible units are counted apart, since writing them is what makes
+/// the page partly translated. A page with nothing visible counts all its units as visible.
+private struct PageProgress {
 
-/// The bar tracks the visible units: it finishes once the screen is translated, and the rest of the page
-/// carries on without it. A page with nothing visible tracks all its units.
-private struct BarProgress {
-
-    private let isTracked: (PageTranslationUnit) -> Bool
+    private let isVisible: (PageTranslationUnit) -> Bool
     private let total: Int
-    /// Where the translation's part of the bar begins, after a download's.
-    private let start: Double
+    private let visibleTotal: Int
     private var done = 0
+    private var visibleDone = 0
 
-    init(tracking units: [PageTranslationUnit] = [], startingAt start: Double = 0) {
-        let isTracked: (PageTranslationUnit) -> Bool = units.contains(where: \.isVisible) ? { $0.isVisible } : { _ in true }
-        self.isTracked = isTracked
-        self.total = units.filter(isTracked).count
-        self.start = start
+    init(tracking units: [PageTranslationUnit]) {
+        let isVisible: (PageTranslationUnit) -> Bool = units.contains(where: \.isVisible) ? { $0.isVisible } : { _ in true }
+        self.isVisible = isVisible
+        self.total = units.count
+        self.visibleTotal = units.filter(isVisible).count
     }
 
-    /// Never true for a page with no units: its bar finishes when the translation ends.
-    var isFinished: Bool { total > 0 && done == total }
+    /// Never true for a page with no units.
+    var isVisiblePartDone: Bool { visibleTotal > 0 && visibleDone == visibleTotal }
 
-    /// The whole bar's fill: the translation's share of the visible units, placed after the download's part.
-    var fraction: Double {
-        let translated = Double(done) / Double(total)
-        let translationShare = 1 - start
-        return start + translationShare * translated
-    }
+    var fraction: Double { Double(done) / Double(total) }
 
     mutating func add(_ batch: [PageTranslationUnit]) {
-        done += batch.filter(isTracked).count
+        done += batch.count
+        visibleDone += batch.filter(isVisible).count
     }
 }

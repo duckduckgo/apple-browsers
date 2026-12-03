@@ -21,7 +21,7 @@ import Security
 
 // MARK: - Keychain Operations Protocol
 
-public protocol KeychainOperationsProviding {
+protocol KeychainOperationsProviding {
     func add(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
     func copyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
     func update(_ query: CFDictionary, _ attributesToUpdate: CFDictionary) -> OSStatus
@@ -30,7 +30,7 @@ public protocol KeychainOperationsProviding {
 
 // MARK: - Real Keychain Operations
 
-public final class DefaultKeychainOperations: KeychainOperationsProviding {
+final class DefaultKeychainOperations: KeychainOperationsProviding {
 
     public init() {}
 

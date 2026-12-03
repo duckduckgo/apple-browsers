@@ -33,7 +33,7 @@ enum SubscriptionAppMenuEntryStatus: String {
 
 enum SubscriptionPixel: PixelKit.Event {
     // Subscription
-    case subscriptionActive(AuthVersion)
+    case subscriptionActive
     case subscriptionOfferScreenImpression(origin: String?)
     case subscriptionPurchaseAttempt(origin: String?)
     case subscriptionPurchaseFailureOther
@@ -294,6 +294,7 @@ enum SubscriptionPixel: PixelKit.Event {
         static let activationDayKey = "activation_day"
         static let statusKey = "status"
         static let recoveryMethodKey = "recovery_method"
+        static let authVersionKey = "auth_version"
     }
 
     var parameters: [String: String]? {
@@ -318,8 +319,8 @@ enum SubscriptionPixel: PixelKit.Event {
             var parameters = data.parameters
             parameters[SubscriptionPixelsDefaults.sourceKey] = source.description
             return parameters
-        case .subscriptionActive(let authVersion):
-            return [AuthVersion.key: authVersion.rawValue]
+        case .subscriptionActive:
+            return [SubscriptionPixelsDefaults.authVersionKey: "v2"]
         case .freeTrialVPNActivation(let activationDay),
              .freeTrialPIRActivation(let activationDay),
              .freeTrialDuckAIActivation(let activationDay):
@@ -511,8 +512,7 @@ enum SubscriptionErrorPixel: PixelKit.Event {
 
     case subscriptionKeychainAccessError(accessType: AccountKeychainAccessType,
                                        accessError: AccountKeychainAccessError,
-                                       source: KeychainErrorSource,
-                                       authVersion: KeychainErrorAuthVersion )
+                                       source: KeychainErrorSource)
 
     var name: String {
         switch self {
@@ -522,12 +522,12 @@ enum SubscriptionErrorPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .subscriptionKeychainAccessError(let accessType, let accessError, let source, let authVersion):
+        case .subscriptionKeychainAccessError(let accessType, let accessError, let source):
             return [
                 "access_type": accessType.rawValue,
                 "error": accessError.description,
                 "source": source.rawValue,
-                "authVersion": authVersion.rawValue
+                "authVersion": "v2"
             ]
         }
     }

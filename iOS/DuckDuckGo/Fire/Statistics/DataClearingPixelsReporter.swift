@@ -23,7 +23,7 @@ import QuartzCore
 
 protocol DataClearingInstrumentation {
     @MainActor func fireRetriggerPixelIfNeeded(request: FireRequest)
-    @MainActor func burnDidStart()
+    @MainActor func burnDidStart(request: FireRequest)
     @MainActor func fireDroppedBurnPixel(request: FireRequest)
     func fireUserActionBeforeCompletionPixel()
     func fireSingleTabBurnRequested(optimized: Bool, dropped: Bool)
@@ -73,8 +73,11 @@ final class DataClearingPixelsReporter: DataClearingInstrumentation {
 
     /// Marks the start of a burn, so `fireDroppedBurnPixel` can report how long it had been running.
     @MainActor
-    func burnDidStart() {
+    func burnDidStart(request: FireRequest) {
         currentBurnMeasurement = beginMeasurement()
+        if let confirmationUI = request.confirmationUI {
+            pixelFiring?.fire(DataClearingPixels.burnStarted(confirmationUI: confirmationUI), frequency: .standard)
+        }
     }
 
     /// Fires when a burn request is dropped because another burn is still in progress.

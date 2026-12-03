@@ -44,7 +44,6 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         duckPlayerStorage: DuckPlayerStorage,
         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
         themeManager: ThemeManaging = ThemeManager.shared,
-        syncService: DDGSyncing,
         winBackOfferService: WinBackOfferService,
         dbpRunPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate? = nil,
         freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking,
@@ -53,7 +52,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         idleReturnEligibilityManager: IdleReturnEligibilityManaging,
         aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
         onboardingSearchExperience: OnboardingSearchExperienceProvider = OnboardingSearchExperience(),
-        aiChatBonusStateProvider: AIChatBonusStateProviding
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        featureUsageProvider: FeatureUsageProviding
     ) {
         self.bookmarksDatabase = bookmarksDatabase
         self.appSettings = appSettings
@@ -61,7 +61,6 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         self.duckPlayerStorage = duckPlayerStorage
         self.featureFlagger = featureFlagger
         self.themeManager = themeManager
-        self.syncService = syncService
         self.winBackOfferService = winBackOfferService
         self.dbpRunPrerequisitesDelegate = dbpRunPrerequisitesDelegate
         self.freemiumPIREligibilityChecker = freemiumPIREligibilityChecker
@@ -71,6 +70,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         self.aiChatSettings = aiChatSettings
         self.onboardingSearchExperience = onboardingSearchExperience
         self.aiChatBonusStateProvider = aiChatBonusStateProvider
+        self.featureUsageProvider = featureUsageProvider
     }
 
     let bookmarksDatabase: CoreDataDatabase
@@ -79,7 +79,6 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
     let internalUserDecider: InternalUserDecider
     let featureFlagger: FeatureFlagger
     let themeManager: ThemeManaging
-    let syncService: DDGSyncing
     let winBackOfferService: WinBackOfferService
     let dbpRunPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?
     let freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking
@@ -89,6 +88,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
     let aiChatSettings: AIChatSettingsProvider
     let onboardingSearchExperience: OnboardingSearchExperienceProvider
     let aiChatBonusStateProvider: AIChatBonusStateProviding
+    let featureUsageProvider: FeatureUsageProviding
 
     func refreshConfigMatcher(using store: RemoteMessagingStoring) async -> RemoteMessagingConfigMatcher {
 
@@ -104,7 +104,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         let featureDiscovery = DefaultFeatureDiscovery()
         let variantManager = DefaultVariantManager()
         let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
-        let isDuckDuckGoSubscriber = subscriptionManager.isUserAuthenticated
+        let isDuckDuckGoSubscriber = featureUsageProvider.isSubscriber
         let isSubscriptionEligibleUser = subscriptionManager.isSubscriptionPurchaseEligible
 
         let activationDateStore = DefaultVPNActivationDateStore()
@@ -127,7 +127,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
             appSettings.duckPlayerMode != .disabled
         }
         var isSyncEnabled: Bool {
-            syncService.authState != .inactive
+            featureUsageProvider.isSyncEnabled
         }
 
         let shouldShowWinBackOfferUrgencyMessage = winBackOfferService.shouldShowUrgencyMessage
@@ -146,7 +146,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         }
 
         let isFreemiumPIREligible = freemiumPIREligibilityChecker.canShowEntryPoint()
-        let didActivateFreemiumPIR = freemiumDBPUserStateManager.didActivate
+        let didActivateFreemiumPIR = featureUsageProvider.didActivateFreemiumPIR
         let freemiumPIRFirstScanResult = freemiumDBPUserStateManager.firstScanResult?.rawValue
 
         let surveyActionMapper: DefaultRemoteMessagingSurveyURLBuilder

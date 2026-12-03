@@ -599,7 +599,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncAnotherDeviceFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.syncAnotherDevice)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
+        ])
     }
 
     func testWhenSyncThisDeviceOnlyFromConnectingSheetThenFiresOptionTappedPixelForThisDeviceOnly() async {
@@ -608,7 +611,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.thisDeviceOnly)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
+        ])
     }
 
     func testWhenAnotherDevicePromptIsDismissedWithoutSelectionThenFiresPromptDismissedPixel() {
@@ -634,7 +640,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.syncAnotherDevice)
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
         ])
     }
 
@@ -650,7 +657,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.thisDeviceOnly)
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
         ])
     }
 

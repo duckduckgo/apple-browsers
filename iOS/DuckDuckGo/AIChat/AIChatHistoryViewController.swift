@@ -557,13 +557,12 @@ final class AIChatHistoryViewController: UIViewController {
     private func presentDeleteAllChatsConfirmation(from sender: AnyObject) {
         guard viewModel.totalChatCount > 0 else { return }
         viewModel.fireAllTapped()
-        presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: sender) { [weak self] in
-            self?.burnAllChats()
+        presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: sender) { [viewModel] in
+            await viewModel.burnAllChats()
         }
     }
 
-    /// Shared delete-confirmation sheet; runs `onDelete` once it dismisses. No-op when `count` is 0.
-    private func presentDeleteChatsConfirmation(count: Int, attachPopoverTo source: AnyObject, onDelete: @escaping () -> Void) {
+    private func presentDeleteChatsConfirmation(count: Int, attachPopoverTo source: AnyObject, onDelete: @escaping () async -> Void) {
         guard count > 0 else { return }
         let presenter = FireConfirmationPresenter()
         presenter.presentFireConfirmation(
@@ -572,7 +571,11 @@ final class AIChatHistoryViewController: UIViewController {
             tabViewModel: nil,
             pixelSource: .browsing,
             fireContext: .deleteChats(count: count, onDelete: { [weak self] in
-                self?.dismiss(animated: true) { onDelete() }
+                guard let self else { return }
+                fireButtonAnimator.animate(dismissing: presentedViewController,
+                                           onAnimationStart: onDelete,
+                                           onTransitionCompleted: {},
+                                           completion: {})
             }),
             browsingMode: .normal,
             onConfirm: { _ in },
@@ -581,26 +584,6 @@ final class AIChatHistoryViewController: UIViewController {
                 self?.viewModel.openDataClearingSettings()
             }
         )
-    }
-
-    /// Plays the fire animation while the view model burns all chats; the list then
-    /// reactively falls through to its empty state without dismissing the sheet.
-    private func burnAllChats() {
-        let viewModel = self.viewModel
-        fireButtonAnimator.animate {
-            await viewModel.burnAllChats()
-        } onTransitionCompleted: {
-        } completion: {
-        }
-    }
-
-    private func burnSelectedChats(chatIds: [String]) {
-        let viewModel = self.viewModel
-        fireButtonAnimator.animate {
-            await viewModel.burnSelectedChats(chatIds: chatIds)
-        } onTransitionCompleted: {
-        } completion: {
-        }
     }
 
     @objc private func editButtonTapped() {
@@ -674,15 +657,13 @@ final class AIChatHistoryViewController: UIViewController {
         let selectedChatIds = (tableView.indexPathsForSelectedRows ?? [])
             .compactMap { viewModel.chatId(forRowAt: $0) }
         let source: AnyObject = deleteSelectionItem?.customView ?? view
-        if selectedChatIds.isEmpty {
-            presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: source) { [weak self] in
-                self?.burnAllChats()
-                self?.exitSelectionMode()
-            }
-        } else {
-            presentDeleteChatsConfirmation(count: selectedChatIds.count, attachPopoverTo: source) { [weak self] in
-                self?.burnSelectedChats(chatIds: selectedChatIds)
-                self?.exitSelectionMode()
+        let count = selectedChatIds.isEmpty ? viewModel.totalChatCount : selectedChatIds.count
+        presentDeleteChatsConfirmation(count: count, attachPopoverTo: source) { [weak self, viewModel] in
+            self?.exitSelectionMode()
+            if selectedChatIds.isEmpty {
+                await viewModel.burnAllChats()
+            } else {
+                await viewModel.burnSelectedChats(chatIds: selectedChatIds)
             }
         }
     }

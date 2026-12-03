@@ -2,19 +2,6 @@
     // This file will define pixels sent by the native experiments framework
     "defaultSuffixes": [],
     "activeExperiments": {
-        "onboardingChromeExtension": {
-            "cohorts": ["control", "treatment"],
-            "metrics": {
-                "setAsDefault": {
-                    "description": "User clicked the Set as Default call to action during onboarding",
-                    "enum": ["true"]
-                },
-                "onboardingCompleted": {
-                    "description": "User completed the full onboarding flow",
-                    "enum": ["true"]
-                }
-            }
-        },
         "onboardingFavoritesStepExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {

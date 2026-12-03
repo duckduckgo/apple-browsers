@@ -34,7 +34,8 @@ extension IOSLaunchSettings {
          fireAnimation(settings),
          autoClearOptions(settings),
          autoClearTiming(settings),
-         segmentSkip(keyValueStore)]
+         segmentSkip(keyValueStore),
+         askToTranslatePages(settings)]
     }
 
     static func addressBarPosition(_ settings: AppSettings) -> LaunchSetting {
@@ -87,6 +88,12 @@ extension IOSLaunchSettings {
                 summary: "Skip Sponsored Content: skip automatically, show a Skip button, or never skip.",
                 options: SegmentSkipSetting.allCases,
                 name: \.rawValue) { SegmentSkipPreferences(store: try keyValueStore()).setting = $0 }
+    }
+
+    static func askToTranslatePages(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("settings.askToTranslatePages", summary: "Ask to Translate Pages") { (isOn: Bool) in
+            settings.askToTranslatePages = isOn
+        }
     }
 }
 

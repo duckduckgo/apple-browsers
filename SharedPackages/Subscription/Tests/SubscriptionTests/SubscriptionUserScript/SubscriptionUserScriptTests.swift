@@ -17,8 +17,7 @@
 //
 
 @_spi(Testing) @testable import Subscription
-import BrowserServicesKitTestsUtils
-import UserScript
+@_spi(Testing) import UserScript
 import WebKit
 import XCTest
 

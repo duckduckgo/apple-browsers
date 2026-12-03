@@ -70,7 +70,10 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             for button in buttons {
                 button.isHidden = !buttonsAreVisible
             }
-            if !buttonsAreVisible {
+            if buttonsAreVisible {
+                // A window that opened on a page without buttons could not show the prompt until now.
+                showPendingUpdatePermissionsPrompt()
+            } else {
                 updatePermissionsPopover?.dismiss(nil)
             }
         }
@@ -181,6 +184,8 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         if let identifier = updatePermissionsPopoverIdentifier, manager?.updateDisabledExtensions[identifier] == nil {
             updatePermissionsPopover?.dismiss(nil)
         }
+
+        showPendingUpdatePermissionsPrompt()
 
         container.needsDisplay = true
     }
@@ -401,6 +406,19 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             extensionName: WebExtensionAPICompatibilityLog.sanitizedField(context.webExtension.displayName),
             version: WebExtensionAPICompatibilityLog.sanitizedField(context.webExtension.version)
         )
+    }
+
+    /// Opens unasked, in the first window that can, the prompt of an extension an update turned off during launch.
+    func showPendingUpdatePermissionsPrompt() {
+        guard updatePermissionsPopover == nil, buttonsAreVisible, container.window != nil,
+              let manager = webExtensionManagerProvider() else { return }
+
+        for (identifier, webExtension) in manager.updateDisabledExtensions {
+            guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }),
+                  manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
+
+            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+        }
     }
 
     /// A second click on the button closes the popover, like the extension's own popup.

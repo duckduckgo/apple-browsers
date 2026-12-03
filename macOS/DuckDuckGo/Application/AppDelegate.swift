@@ -153,7 +153,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     let visualizeFireSettingsDecider: VisualizeFireSettingsDecider
     let contentScopeExperimentsManager: ContentScopeExperimentsManaging
-    let experimentCohortsDebugger: ExperimentCohortsDebugging?
     let contentScopePreferences: ContentScopePreferences
     private(set) lazy var segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
     /// One instance for the app, so every tab shares the segments cache.
@@ -824,16 +823,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if [.unitTests, .integrationTests, .xcPreviews].contains(AppVersion.runType)  {
             featureFlagger = MockFeatureFlagger()
             self.contentScopeExperimentsManager = MockContentScopeExperimentManager()
-            self.experimentCohortsDebugger = nil
 
         } else {
-            let featureFlagOverrides = FeatureFlagLocalOverrides(
-                keyValueStore: UserDefaults.appConfiguration,
-                actionHandler: featureFlagOverridesPublishingHandler
-            )
             let experimentCohortsManager = ExperimentCohortsManager(
                 store: ExperimentsDataStore(),
                 fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
+            )
+            let featureFlagOverrides = FeatureFlagLocalOverrides(
+                keyValueStore: UserDefaults.appConfiguration,
+                actionHandler: featureFlagOverridesPublishingHandler,
+                experimentEnrollment: experimentCohortsManager
             )
             let defaultFeatureFlagger = DefaultFeatureFlagger(
                 internalUserDecider: internalUserDecider,
@@ -847,7 +846,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             featureFlagger = defaultFeatureFlagger
             self.contentScopeExperimentsManager = defaultFeatureFlagger
-            self.experimentCohortsDebugger = experimentCohortsManager
 
             featureFlagOverrides.applyUITestsFeatureFlagsIfNeeded()
         }

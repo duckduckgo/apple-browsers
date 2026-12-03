@@ -76,8 +76,7 @@ final class Application: NSApplication, WarnBeforeQuitManagerDelegate {
             contentScopePreferences: delegate.contentScopePreferences,
             quitSurveyPersistor: QuitSurveyUserDefaultsPersistor(keyValueStore: delegate.keyValueStore),
             pinningManager: delegate.pinningManager,
-            subscriptionManager: delegate.subscriptionManager,
-            experimentCohortsDebugger: delegate.experimentCohortsDebugger
+            subscriptionManager: delegate.subscriptionManager
         )
         self.mainMenu = mainMenu
 

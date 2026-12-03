@@ -73,13 +73,10 @@ public protocol ExperimentCohortsManaging {
     func resolveCohort(for experiment: ExperimentSubfeature, allowCohortAssignment: Bool) -> CohortID?
 }
 
-/// Enrolls or unenrolls the user by hand, for debug tools.
+/// Enrolls or unenrolls the user by hand, when an internal user overrides an experiment's cohort.
 ///
-/// Unlike a local cohort override, an enrollment made here is stored like a real one,
-/// so experiment metric pixels fire for it.
+/// An enrollment made here is stored like a real one, so experiment pixels fire for it.
 public protocol ExperimentCohortsDebugging {
-    var experiments: Experiments? { get }
-
     /// Stores `experiment` as the user's enrollment in `subfeatureID`, replacing any earlier one, and fires the enrollment pixel.
     func enroll(in subfeatureID: SubfeatureID, experiment: ExperimentData)
 

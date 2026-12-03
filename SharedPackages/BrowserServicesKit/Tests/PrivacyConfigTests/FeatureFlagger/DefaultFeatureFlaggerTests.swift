@@ -486,7 +486,37 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(overrides.overrideCalls.first as? TestFeatureFlag), .overridableFlagDisabledByDefault)
     }
 
+    func testWhenEnrollmentMatchesCohortOverrideThenExperimentIsActiveEvenThoughConfigDoesNotRunIt() {
+        internalUserDeciderStore.isInternalUser = true
+        let enrollment = enrollInOverriddenExperiment(cohort: .cohortA)
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(experimentManager: experimentManager)
+        overrides.experimentOverride = { _ in TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue }
+
+        let activeExperiments = featureFlagger.allActiveExperiments
+
+        XCTAssertEqual(activeExperiments, [MacOSBrowserConfigSubfeature.intentionallyLocalOnlySubfeatureForTests.rawValue: enrollment])
+    }
+
+    func testWhenUserIsNotInternalThenEnrollmentMatchingCohortOverrideIsNotActive() {
+        internalUserDeciderStore.isInternalUser = false
+        enrollInOverriddenExperiment(cohort: .cohortA)
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(experimentManager: experimentManager)
+        overrides.experimentOverride = { _ in TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue }
+
+        let activeExperiments = featureFlagger.allActiveExperiments
+
+        XCTAssertTrue(activeExperiments.isEmpty)
+    }
+
     // MARK: - Helpers
+
+    @discardableResult
+    private func enrollInOverriddenExperiment(cohort: TestFeatureFlag.FakeExperimentCohort) -> ExperimentData {
+        let subfeature = MacOSBrowserConfigSubfeature.intentionallyLocalOnlySubfeatureForTests
+        let enrollment = ExperimentData(parentID: subfeature.parent.rawValue, cohortID: cohort.rawValue, enrollmentDate: Date())
+        experimentManager.experiments = [subfeature.rawValue: enrollment]
+        return enrollment
+    }
 
     private func createFeatureFlagger(withMockedConfigData data: Data = DefaultFeatureFlaggerTests.embeddedConfig()) -> DefaultFeatureFlagger {
         let mockEmbeddedData = MockEmbeddedDataProvider(data: data, etag: "embeddedConfigETag")
@@ -500,7 +530,8 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     private func createFeatureFlaggerWithLocalOverrides(withMockedConfigData data: Data = DefaultFeatureFlaggerTests.embeddedConfig(),
-                                                        allowOverrides: (() -> Bool)? = nil) -> DefaultFeatureFlagger {
+                                                        allowOverrides: (() -> Bool)? = nil,
+                                                        experimentManager: ExperimentCohortsManaging? = nil) -> DefaultFeatureFlagger {
         let mockEmbeddedData = MockEmbeddedDataProvider(data: data, etag: "embeddedConfigETag")
         let manager = PrivacyConfigurationManager(fetchedETag: nil,
                                                   fetchedData: nil,
@@ -514,7 +545,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
                                      privacyConfigManager: manager,
                                      localOverrides: overrides,
                                      allowOverrides: allowOverrides,
-                                     experimentManager: nil,
+                                     experimentManager: experimentManager,
                                      for: TestFeatureFlag.self)
     }
 

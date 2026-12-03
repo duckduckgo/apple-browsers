@@ -169,8 +169,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -205,8 +204,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -243,8 +241,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -280,8 +277,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -358,8 +354,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
     }
 
@@ -390,8 +385,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -427,8 +421,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         sut.update()
@@ -464,8 +457,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
         let bookmarksMenu = try XCTUnwrap(sut.item(withTitle: UserText.bookmarks))
 
@@ -514,8 +506,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
     }
 
@@ -659,8 +650,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile))
@@ -691,8 +681,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile))
@@ -726,8 +715,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile))
@@ -758,8 +746,7 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock(),
-            experimentCohortsDebugger: nil
+            subscriptionManager: SubscriptionManagerMock()
         )
 
         let fileMenu = try XCTUnwrap(sut.item(withTitle: UserText.mainMenuFile))

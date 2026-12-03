@@ -47,6 +47,7 @@ class OnboardingManagerTests: XCTestCase {
     var importProvider: CapturingDataImportProvider!
     private var onboardingSharedPixelHandler: MockOnboardingSharedPixelHandler!
     private var chromeExtensionInstaller: MockThirdPartyBrowserExtensionInstalling!
+    private var featureFlagger: MockFeatureFlagger!
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -74,6 +75,7 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = CapturingDataImportProvider()
         onboardingSharedPixelHandler = MockOnboardingSharedPixelHandler()
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
+        featureFlagger = MockFeatureFlagger()
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -84,7 +86,7 @@ class OnboardingManagerTests: XCTestCase {
             dataImportProvider: importProvider,
             bookmarkManager: MockBookmarkManager(),
             aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
-            featureFlagger: MockFeatureFlagger(),
+            featureFlagger: featureFlagger,
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             regionCode: { "GB" },
@@ -109,6 +111,7 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = nil
         onboardingSharedPixelHandler = nil
         chromeExtensionInstaller = nil
+        featureFlagger = nil
     }
 
     func testReturnsExpectedOnboardingConfig_WhenSearchOrChatFlagOff() {
@@ -144,19 +147,19 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     func testConfiguration_EnrolsInSegmentedExperiment() {
-        let featureFlagger = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingSegmentedCohort.treatment)
-        let manager = makeChromeEligibleManager(featureFlagger: featureFlagger)
-
         _ = manager.configuration
 
         XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
     }
 
     func testConfiguration_TreatmentGetsSameStepsAsControl() {
-        let control = makeChromeEligibleManager(featureFlagger: MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingSegmentedCohort.control))
-        let treatment = makeChromeEligibleManager(featureFlagger: MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingSegmentedCohort.treatment))
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
+        let control = manager.configuration
 
-        XCTAssertEqual(treatment.configuration, control.configuration)
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        let treatment = manager.configuration
+
+        XCTAssertEqual(treatment, control)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {

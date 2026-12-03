@@ -75,6 +75,14 @@ final class TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func namesStartWithACapitalInEveryLanguage() throws {
+        let store = FakePacksStore(packs: [try pack("de-es", fileSizes: [1])])
+
+        #expect(makeViewModel(store, locale: Locale(identifier: "es")).packs.map(\.name) == ["Alemán → Español"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func oddPairIDFallsBackToTheID() throws {
         let store = FakePacksStore(packs: [try pack("xx", fileSizes: [1])])
 
@@ -240,11 +248,13 @@ final class TranslationSettingsViewModelTests {
 
     private let toasts = FakeToasts()
 
-    private func makeViewModel(_ store: FakePacksStore, appSettings: AppSettings = AppSettingsMock()) -> TranslationSettingsViewModel {
+    private func makeViewModel(_ store: FakePacksStore,
+                               appSettings: AppSettings = AppSettingsMock(),
+                               locale: Locale = Locale(identifier: "en")) -> TranslationSettingsViewModel {
         let toasts = toasts
         let viewModel = TranslationSettingsViewModel(store: store,
                                                      appSettings: appSettings,
-                                                     locale: Locale(identifier: "en"),
+                                                     locale: locale,
                                                      presentToast: { toasts.present(undo: $0, didDismiss: $1) },
                                                      presentDeleteFailedToast: { toasts.presentDeleteFailed() })
         viewModel.reload()

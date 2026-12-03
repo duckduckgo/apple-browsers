@@ -731,7 +731,7 @@ private extension OnboardingSharedPixelEvent {
                 }
             }
         case .topSitesPicker(.clicked(let sites)):
-            return sites.map(\.rawValue).joined(separator: ",")
+            return String(sites.count)
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -794,6 +794,9 @@ private extension OnboardingSharedPixelEvent {
                 "cookie_popup_protection_enabled": String(cookiePopUpProtectionEnabled),
                 "popups_without_optouts_enabled": String(popUpsWithoutOptOutsEnabled)
             ]
+        case .topSitesPicker(.clicked(let sites)):
+            // Sorted, so fewer distinct values can be sent.
+            return ["sites": sites.map(\.rawValue).sorted().joined(separator: ",")]
         default:
             return [:]
         }

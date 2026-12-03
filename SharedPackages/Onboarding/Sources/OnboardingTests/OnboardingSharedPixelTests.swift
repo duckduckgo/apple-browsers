@@ -271,7 +271,7 @@ final class OnboardingSharedPixelTests: XCTestCase {
         XCTAssertEqual(event.pixel.parameters?["value"], "dismiss")
     }
 
-    func testWhenTopSitesPickerSitesAddedThenValueIsTheSiteIDs() throws {
+    func testWhenTopSitesPickerSitesAddedThenValueIsTheCountAndSitesAreTheSortedSiteIDs() throws {
         let pixelFiring = PixelKitMock()
         let pixelHandler = makeHandler(pixelFiring: pixelFiring)
 
@@ -280,7 +280,8 @@ final class OnboardingSharedPixelTests: XCTestCase {
         let event = try XCTUnwrap(pixelFiring.actualFireCalls.first)
         XCTAssertEqual(event.pixel.name, "onboarding_top-sites-picker")
         XCTAssertEqual(event.pixel.parameters?["event"], "clicked")
-        XCTAssertEqual(event.pixel.parameters?["value"], "youtube,reddit,bbcNews")
+        XCTAssertEqual(event.pixel.parameters?["value"], "3")
+        XCTAssertEqual(event.pixel.parameters?["sites"], "bbcNews,reddit,youtube")
     }
 
     func testWhenInstallTypeIsProvidedThenInstallTypeParameterIsIncluded() throws {

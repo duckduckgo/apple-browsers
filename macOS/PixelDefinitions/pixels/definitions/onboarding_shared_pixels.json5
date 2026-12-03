@@ -114,7 +114,13 @@
             {
                 "key": "value",
                 "type": "string",
-                "description": "Comma-separated ids of the sites added as favorites, in the order the page sends them. Sites that were already favorites and ids outside the picker's list are left out",
+                "description": "Number of sites added as favorites",
+                "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+            },
+            {
+                "key": "sites",
+                "type": "string",
+                "description": "Comma-separated ids of the sites added as favorites, sorted alphabetically. Sites that were already favorites and ids outside the picker's list are left out",
                 "pattern": "^(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon)(,(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon))*$"
             },
             "onboardingInstallType",

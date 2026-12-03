@@ -170,6 +170,11 @@ final class MainMenu: NSMenu {
         keyEquivalent: [.option, .command, "l"]
     )
     private let toggleDuckAISidebarSeparatorMenuItem = NSMenuItem.separator()
+    private let toggleTabSidebarMenuItem = NSMenuItem(
+        title: UserText.collapseTabSidebar,
+        action: #selector(MainViewController.toggleTabSidebar(_:)),
+        keyEquivalent: [.command, .shift, "l"]
+    ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")
     var showTabsAndBookmarksBarOnFullScreenMenuItem = NSMenuItem(title: "ShowTabsAndBookmarksBarOnFullScreenMenuItem")
@@ -489,6 +494,7 @@ final class MainMenu: NSMenu {
             showTabsAndBookmarksBarOnFullScreenMenuItem
 
             toggleBookmarksBarMenuItem
+            toggleTabSidebarMenuItem
 
             NSMenuItem(title: UserText.openDownloads, action: #selector(MainViewController.toggleDownloads), keyEquivalent: "j")
                 .withImage(DesignSystemImages.Glyphs.Size12.download)
@@ -667,6 +673,7 @@ final class MainMenu: NSMenu {
         updateWebExtensionsMenuItem()
         updateAlwaysShowFirstTimeQuitSurvey()
         updateDuckAIChromeButtonMenuItems()
+        toggleTabSidebarMenuItem.isHidden = !(appearancePreferences.isTabSidebarAvailable && appearancePreferences.showTabsInSidebar)
 
         alignItemTextWithIconsRecursively()
     }

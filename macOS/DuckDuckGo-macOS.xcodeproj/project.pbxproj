@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9D1C2FA8BA842403E410B8A9 /* UIComponents in Frameworks */ = {isa = PBXBuildFile; productRef = CBD0C25A13522EAE62EDAE13 /* UIComponents */; };
+		A5757CF8C805B98635F6EE09 /* UIComponents in Frameworks */ = {isa = PBXBuildFile; productRef = B492D6855E8AA576CC178604 /* UIComponents */; };
 		0322CFF4BD0A08EC26D3DFD7 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = E59994348B609380F6349489 /* WideEvent */; };
 		04CF7A0DE37F204EE912B270 /* WebExtensionsTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = E6A0F47EFD7E0E7B21606696 /* WebExtensionsTestSupport */; };
 		08355A13D28C7D20D863D8DE /* AIChatDebugServer in Frameworks */ = {isa = PBXBuildFile; productRef = 052E3BE94C5927500125A19C /* AIChatDebugServer */; };
@@ -1133,6 +1135,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9D1C2FA8BA842403E410B8A9 /* UIComponents in Frameworks */,
 				8D6186F0686CC9257F2B7DD1 /* WideEvent in Frameworks */,
 				FD8C554D30455000D23DB903 /* EventHub in Frameworks */,
 				3706FE88293F661700E42796 /* OHHTTPStubs in Frameworks */,
@@ -1527,6 +1530,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A5757CF8C805B98635F6EE09 /* UIComponents in Frameworks */,
 				C5401A7B1CC72C4B1A8C3390 /* WideEvent in Frameworks */,
 				35F0EEDB46C5B99058C0A95A /* EventHub in Frameworks */,
 				B6DA44172616C13800DD1EC2 /* OHHTTPStubs in Frameworks */,
@@ -1821,6 +1825,7 @@
 			);
 			name = "Unit Tests App Store";
 			packageProductDependencies = (
+				CBD0C25A13522EAE62EDAE13 /* UIComponents */,
 				CA57AD4FC8F1853F05E21997 /* WideEvent */,
 				3706FDD6293F661700E42796 /* OHHTTPStubs */,
 				75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */,
@@ -2481,6 +2486,7 @@
 			);
 			name = "Unit Tests";
 			packageProductDependencies = (
+				B492D6855E8AA576CC178604 /* UIComponents */,
 				083E8F2C1E9FFCBA04A4C9EB /* WideEvent */,
 				B6DA44162616C13800DD1EC2 /* OHHTTPStubs */,
 				9A8B4B015C6759D3F71FE70B /* ZIPFoundation */,
@@ -4930,6 +4936,14 @@
 			productName = AIChat;
 		};
 		31D49A3A2DC294A200262F26 /* UIComponents */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = UIComponents;
+		};
+		CBD0C25A13522EAE62EDAE13 /* UIComponents */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = UIComponents;
+		};
+		B492D6855E8AA576CC178604 /* UIComponents */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = UIComponents;
 		};

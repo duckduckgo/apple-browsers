@@ -75,8 +75,7 @@ struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
 
 private extension OnboardingIntroContentProvider {
 
-    /// Duck.ai CPP install with the AI chat reason preset (iPhone and iPad).
-    var isDuckAICPPInstallWithAIChatReason: Bool {
+    var isDuckAICPPSourceWithAIChatReason: Bool {
         onboardingSourceProvider() == .duckAICPP && downloadReasonProvider() == .privateAIChat
     }
 }
@@ -129,7 +128,7 @@ extension OnboardingIntroContentProvider {
 
     var introStepContent: OnboardingIntroStepContent {
         let introMessage = switch flowType {
-        case .default where isDuckAICPPInstallWithAIChatReason: UserText.Onboarding.DuckAICPP.Intro.message
+        case .default where isDuckAICPPSourceWithAIChatReason: UserText.Onboarding.DuckAICPP.Intro.message
         case .default: UserText.Onboarding.Rebranding.Intro.message
         case .duckAI: UserText.Onboarding.DuckAICPP.Intro.message
         }

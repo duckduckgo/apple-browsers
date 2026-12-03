@@ -21,18 +21,7 @@ import Onboarding
 @testable import DuckDuckGo
 
 struct OnboardingStepsHelper {
-    static func expectedIPhoneSteps(isReturningUser: Bool) -> [OnboardingIntroStep] {
-        [
-            .introDialog(isReturningUser: isReturningUser),
-            .setDefaultBrowser,
-            .addToDockPromo,
-            .appIconSelection,
-            .addressBarPositionSelection,
-            .searchExperienceSelection
-        ]
-    }
-
-    /// The default flow (iPhone and iPad) before the user answers the Download Screen.
+    /// The default flow before the user answers the Download Screen.
     static func expectedDownloadReasonSteps(isReturningUser: Bool) -> [OnboardingIntroStep] {
         [
             .introDialog(isReturningUser: isReturningUser),
@@ -40,16 +29,13 @@ struct OnboardingStepsHelper {
         ]
     }
 
-    static func expectedIPadSteps(isReturningUser: Bool) -> [OnboardingIntroStep] {
-        [
-            .introDialog(isReturningUser: isReturningUser),
-            .setDefaultBrowser,
-            .appIconSelection
-        ]
-    }
-
-    static func expectedIPadStepsWithSearchExperience(isReturningUser: Bool) -> [OnboardingIntroStep] {
-        expectedIPadSteps(isReturningUser: isReturningUser) + [.searchExperienceSelection]
+    /// The full default flow after the user answers the Download Screen.
+    static func expectedDefaultFlowSteps(
+        for reason: OnboardingDownloadReason = .browserPrivately,
+        isIphone: Bool = true,
+        isReturningUser: Bool = false
+    ) -> [OnboardingIntroStep] {
+        expectedDownloadReasonSteps(isReturningUser: isReturningUser) + expectedRemainingSteps(for: reason, isIphone: isIphone)
     }
 
     static func expectedDuckAISteps(isReturningUser: Bool) -> [OnboardingIntroStep] {

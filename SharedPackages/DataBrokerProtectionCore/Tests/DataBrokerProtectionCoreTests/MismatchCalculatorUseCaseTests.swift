@@ -25,11 +25,15 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
 
     private let database = MockDatabase()
     private let pixelHandler = MockDataBrokerProtectionPixelsHandler()
+    private var settings: DataBrokerProtectionSettings!
+    private var now = Date()
 
     override func setUp() {
         super.setUp()
         pixelHandler.clear()
         database.clear()
+        settings = DataBrokerProtectionSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        now = Date()
     }
 
     override func tearDown() {
@@ -49,10 +53,7 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
             .mockParentWith(historyEvents: parentHistoryEvents),
             .mockChildtWith(historyEvents: childHistoryEvents)
         ]
-        let sut = DefaultMismatchCalculator(
-            database: database,
-            pixelHandler: pixelHandler
-        )
+        let sut = makeSUT()
 
         sut.calculateMismatches()
 
@@ -74,10 +75,7 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
             .mockParentWith(historyEvents: parentHistoryEvents),
             .mockChildtWith(historyEvents: childHistoryEvents)
         ]
-        let sut = DefaultMismatchCalculator(
-            database: database,
-            pixelHandler: pixelHandler
-        )
+        let sut = makeSUT()
 
         sut.calculateMismatches()
 
@@ -99,10 +97,7 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
             .mockParentWith(historyEvents: parentHistoryEvents),
             .mockChildtWith(historyEvents: childHistoryEvents)
         ]
-        let sut = DefaultMismatchCalculator(
-            database: database,
-            pixelHandler: pixelHandler
-        )
+        let sut = makeSUT()
 
         sut.calculateMismatches()
 
@@ -124,10 +119,7 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
             .mockParentWith(historyEvents: parentHistoryEvents),
             .mockChildtWith(historyEvents: childHistoryEvents)
         ]
-        let sut = DefaultMismatchCalculator(
-            database: database,
-            pixelHandler: pixelHandler
-        )
+        let sut = makeSUT()
 
         sut.calculateMismatches()
 
@@ -145,14 +137,58 @@ final class MismatchCalculatorUseCaseTests: XCTestCase {
         database.brokerProfileQueryDataToReturn = [
             .mockParentWith(historyEvents: parentHistoryEvents)
         ]
-        let sut = DefaultMismatchCalculator(
-            database: database,
-            pixelHandler: pixelHandler
-        )
+        let sut = makeSUT()
 
         sut.calculateMismatches()
 
         XCTAssertTrue(MockDataBrokerProtectionPixelsHandler.lastPixelsFired.isEmpty)
+    }
+
+    func testWhenCalculatedTwiceOnSameDay_thenPixelsAreFiredOnce() {
+        givenOneParentChildPairWithResults()
+        let sut = makeSUT()
+
+        sut.calculateMismatches()
+        sut.calculateMismatches()
+
+        XCTAssertEqual(MockDataBrokerProtectionPixelsHandler.lastPixelsFired.count, 1)
+    }
+
+    func testWhenCalculatedOnNextDay_thenPixelsAreFiredAgain() {
+        givenOneParentChildPairWithResults()
+        let sut = makeSUT()
+
+        sut.calculateMismatches()
+        now = Calendar.current.date(byAdding: .day, value: 1, to: now)!
+        sut.calculateMismatches()
+
+        XCTAssertEqual(MockDataBrokerProtectionPixelsHandler.lastPixelsFired.count, 2)
+    }
+
+    func testWhenNoPairHasResults_thenLaterRunOnSameDayStillFires() {
+        database.brokerProfileQueryDataToReturn = [
+            .mockParentWith(historyEvents: []),
+            .mockChildtWith(historyEvents: [])
+        ]
+        let sut = makeSUT()
+        sut.calculateMismatches()
+        XCTAssertTrue(MockDataBrokerProtectionPixelsHandler.lastPixelsFired.isEmpty)
+
+        givenOneParentChildPairWithResults()
+        sut.calculateMismatches()
+
+        XCTAssertEqual(MockDataBrokerProtectionPixelsHandler.lastPixelsFired.count, 1)
+    }
+
+    private func makeSUT() -> DefaultMismatchCalculator {
+        DefaultMismatchCalculator(database: database, pixelHandler: pixelHandler, settings: settings) { [unowned self] in self.now }
+    }
+
+    private func givenOneParentChildPairWithResults() {
+        database.brokerProfileQueryDataToReturn = [
+            .mockParentWith(historyEvents: [.init(brokerId: 1, profileQueryId: 1, type: .matchesFound(count: 2))]),
+            .mockChildtWith(historyEvents: [.init(brokerId: 2, profileQueryId: 1, type: .noMatchFound)])
+        ]
     }
 }
 

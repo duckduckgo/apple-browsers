@@ -202,6 +202,11 @@ final class SettingsViewModel: ObservableObject {
     )
 
     @MainActor
+    private(set) lazy var translationSettingsViewModel: TranslationSettingsViewModel? = legacyViewProvider.translationModels.map {
+        TranslationSettingsViewModel(store: $0, appSettings: appSettings)
+    }
+
+    @MainActor
     private(set) lazy var localModelAccessSettingsViewModel: LocalModelAccessSettingsViewModel? = {
         guard let service = userScriptsDependencies.aiChatLocalModel?.service else { return nil }
         return LocalModelAccessSettingsViewModel(service: service)
@@ -1307,6 +1312,7 @@ extension SettingsViewModel {
             speechRecognitionAvailable: voiceSearchHelper.isSpeechRecognizerAvailable,
             loginsEnabled: featureFlagger.isFeatureOn(.autofillAccessCredentialManagement),
             sitePermissionsEnabled: isSitePermissionsEnabled,
+            translationsEnabled: WebPageTranslationCapability.create(featureFlagger: featureFlagger).isWebPageTranslationEnabled,
             networkProtectionConnected: false,
             subscription: SettingsState.defaults.subscription,
             sync: getSyncState(),

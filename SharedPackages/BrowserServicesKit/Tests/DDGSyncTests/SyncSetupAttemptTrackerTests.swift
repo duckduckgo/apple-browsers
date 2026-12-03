@@ -70,14 +70,41 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Ending a replaced attempt by its ID leaves the new attempt open", .timeLimit(.minutes(1)))
+    func endingReplacedAttemptByIDLeavesNewAttemptOpen() {
+        start(entryPoint: "settings_page")
+        let replacedAttemptID = tracker.currentAttemptID
+        start(entryPoint: "deep_link")
+
+        tracker.end(SyncSetupWideEventData.Outcome(status: .success), ifCurrentAttemptIs: replacedAttemptID)
+        tracker.end(with: .unexpectedFailure, underlyingError: nil, ifCurrentAttemptIs: replacedAttemptID)
+
+        #expect(sent.count == 1)
+        #expect(sent.first?.status == .unknown(reason: "duplicated"))
+        #expect(tracker.currentAttemptID != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Ending the current attempt by its ID ends it", .timeLimit(.minutes(1)))
+    func endingCurrentAttemptByID() {
+        start()
+        let attemptID = tracker.currentAttemptID
+
+        tracker.end(with: .unexpectedFailure, underlyingError: nil, ifCurrentAttemptIs: attemptID)
+
+        #expect(sent.count == 1)
+        #expect(sent.first?.status == .failure)
+        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "unexpected_failure")
+        #expect(tracker.currentAttemptID == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("With the flag off, nothing is sent", .timeLimit(.minutes(1)))
     func flagOffSendsNothing() {
         isEnabled = false
 
         start()
         tracker.recordDeviceAuthShown()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
         start()
         tracker.succeed(.recoveryCodeShown)
 
@@ -114,66 +141,6 @@ final class SyncSetupAttemptTrackerTests {
 
         #expect(sent.count == 1)
         #expect(sent.first?.status == .unknown(reason: "duplicated"))
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Try Again then success ends as SUCCESS with error_screen in steps", .timeLimit(.minutes(1)))
-    func tryAgainThenSuccess() {
-        start()
-        tracker.recordStep(.preparingSync)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-
-        #expect(wideEvent.completions.isEmpty)
-
-        tracker.recordStep(.preparingSync)
-        tracker.succeed(.successScreenShown)
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
-        #expect(sent.first?.parameters["feature.data.ext.steps"] == "started,preparing_sync,error_screen,preparing_sync,success_screen_shown")
-        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen ends as FAILURE with that error as status_reason", .timeLimit(.minutes(1)))
-    func closingErrorScreen() {
-        start()
-        tracker.recordStep(.preparingSync)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .failure)
-        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "account_creation_failed")
-        #expect(sent.first?.parameters["feature.data.ext.last_step"] == "error_screen")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen after a successful retry sends nothing more", .timeLimit(.minutes(1)))
-    func closingErrorScreenAfterAttemptEnded() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.succeed(.successScreenShown)
-        tracker.closeErrorScreen()
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen after Try Again moved on leaves the retry open", .timeLimit(.minutes(1)))
-    func closingErrorScreenDuringRetry() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.recordStep(.preparingSync)
-        tracker.closeErrorScreen()
-
-        #expect(wideEvent.completions.isEmpty)
-
-        tracker.succeed(.successScreenShown)
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -525,18 +492,6 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen sends the error the screen showed", .timeLimit(.minutes(1)))
-    func closingErrorScreenSendsItsUnderlyingError() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: underlyingError)
-        tracker.closeErrorScreen()
-
-        #expect(sent.first?.status == .failure)
-        #expect(sent.first?.parameters["feature.data.ext.error.domain"] == "TestDomain")
-        #expect(sent.first?.parameters["feature.data.ext.error.code"] == "42")
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A FAILURE without an underlying error sends no error fields", .timeLimit(.minutes(1)))
     func failureWithoutUnderlyingError() {
         start()
@@ -547,11 +502,28 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A recorded failure detail is sent only with a FAILURE of the same attempt", .timeLimit(.minutes(1)))
+    func failureDetailIsSentOnlyWithFailureOfSameAttempt() {
+        start()
+        tracker.recordFailureDetail(NSError(domain: "TestDomain", code: 7))
+        tracker.end(.userClosed)
+        start()
+        tracker.end(with: .accountCreationFailed, underlyingError: nil)
+        start()
+        tracker.recordFailureDetail(NSError(domain: "TestDomain", code: 7))
+        tracker.end(with: .transportFailure, underlyingError: nil)
+
+        #expect(sent.count == 3)
+        #expect(sent[0].parameters["feature.data.ext.error.domain"] == nil)
+        #expect(sent[1].parameters["feature.data.ext.error.domain"] == nil)
+        #expect(sent[2].parameters["feature.data.ext.error.domain"] == "TestDomain")
+        #expect(sent[2].parameters["feature.data.ext.error.code"] == "7")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Calls without an open attempt send nothing", .timeLimit(.minutes(1)))
     func callsWithoutOpenAttempt() {
         tracker.recordStep(.codeScreen)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
         tracker.end(.userClosed)
         tracker.succeed(.successScreenShown)
 

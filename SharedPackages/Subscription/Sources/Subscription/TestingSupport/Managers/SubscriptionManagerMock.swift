@@ -232,8 +232,10 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var resultFeatures: [SubscriptionEntitlement] = []
     public var resultFeaturesError: Error?
     public var currentSubscriptionFeaturesCallCount: Int = 0
+    public var onCurrentSubscriptionFeatures: (() async -> Void)?
     public func currentSubscriptionFeatures(forceRefresh: Bool) async throws -> [SubscriptionEntitlement] {
         currentSubscriptionFeaturesCallCount += 1
+        await onCurrentSubscriptionFeatures?()
         if let resultFeaturesError {
             throw resultFeaturesError
         }

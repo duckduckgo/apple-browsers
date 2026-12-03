@@ -17,6 +17,7 @@
 //
 
 import AppKit
+import Common
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
@@ -35,6 +36,38 @@ enum SelectionToolbarMetrics {
     static let menuRowHeight: CGFloat = 30
     static let menuRowCornerRadius: CGFloat = 6
     static let menuMinWidth: CGFloat = 168
+}
+
+extension View {
+
+    /// The toolbar's and its menus' backing: Liquid Glass where macOS draws it, so they match the system's own
+    /// floating controls, and the solid surface with a border elsewhere.
+    @ViewBuilder
+    func selectionToolbarSurface(cornerRadius: CGFloat, palette: DesignResourcesKit.ColorPalette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(macOS 26, *), AppVersion.isLiquidGlassSupported {
+            modifier(SelectionToolbarGlass(shape: shape, palette: palette))
+        } else {
+            background(shape.fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+                .overlay(shape.strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
+        }
+    }
+}
+
+@available(macOS 26, *)
+private struct SelectionToolbarGlass: ViewModifier {
+
+    let shape: RoundedRectangle
+    let palette: DesignResourcesKit.ColorPalette
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            // Dark glass over a white page measured 3.5:1 for the white labels; under the glass, this brings them to
+            // 5.4:1. Light glass stays above 9:1 over a black page without it.
+            .background(shape.fill(colorScheme == .dark ? Color(designSystemColor: .surfaceTertiary, palette: palette).opacity(0.6) : .clear))
+            .glassEffect(.regular, in: shape)
+    }
 }
 
 /// The selection toolbar: the Duck.ai logo leads, as Ask's button when Ask is available; then the actions that fit and
@@ -79,14 +112,7 @@ struct SelectionToolbarView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: SelectionToolbarMetrics.barHeight)
-        .background(
-            RoundedRectangle(cornerRadius: SelectionToolbarMetrics.barCornerRadius, style: .continuous)
-                .fill(color(.surfaceTertiary))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: SelectionToolbarMetrics.barCornerRadius, style: .continuous)
-                .strokeBorder(color(.containerBorderPrimary), lineWidth: 1)
-        )
+        .selectionToolbarSurface(cornerRadius: SelectionToolbarMetrics.barCornerRadius, palette: themeManager.designColorPalette)
         .background(SelectionToolbarHoverArea { isInside in
             // Pointing at the chip opens the full toolbar; nothing the user does collapses it.
             if isInside {
@@ -178,7 +204,7 @@ struct SelectionToolbarView: View {
     }
 
     private var logo: some View {
-        Image(nsImage: DesignSystemImages.Color.Size16.aiChat)
+        Image(nsImage: DesignSystemImages.Color.Size16.duckAI)
             .frame(width: SelectionToolbarMetrics.iconSize, height: SelectionToolbarMetrics.iconSize)
     }
 

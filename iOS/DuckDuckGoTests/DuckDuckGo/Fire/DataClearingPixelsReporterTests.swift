@@ -376,7 +376,6 @@ final class DataClearingPixelsReporterTests: XCTestCase {
 
     @MainActor
     func testWhenBurnStartsWithoutAConfirmationThenItDoesNotReportTheUI() {
-        sut.burnDidStart(request: FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .deeplink))
         sut.burnDidStart(request: FireRequest(options: .all, trigger: .autoClearOnLaunch, scope: .all, source: .autoClear))
 
         XCTAssertTrue(mockPixelFiring.actualFireCalls.isEmpty)

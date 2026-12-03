@@ -63,7 +63,8 @@ final class IOSLaunchSettingsTests {
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
-            statistics: StatisticsUserDefaults(groupName: Self.suiteName)
+            statistics: StatisticsUserDefaults(groupName: Self.suiteName),
+            appKeyValueStore: { InMemoryThrowingKeyValueStore() }
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }

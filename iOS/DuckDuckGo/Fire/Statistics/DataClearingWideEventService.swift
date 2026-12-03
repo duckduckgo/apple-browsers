@@ -243,8 +243,6 @@ private extension FireRequest {
             return .tabSwitcher
         case .settings:
             return .settings
-        case .quickFire:
-            return .quickFire
         case .deeplink:
             return .deeplink
         case .autoClear:

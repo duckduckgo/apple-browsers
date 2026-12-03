@@ -627,6 +627,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case tabHandoffImprovements
 
+    /// iPhone: a home button in the Duck.ai tab header that opens a new Search tab. Needs `tabHandoffImprovements`.
+    /// https://app.asana.com/1/137249556945/task/1220945602610504
+    case tabHomeButton
+
     /// iPhone: Duck.ai chrome refinements while swiping between tabs (bar position, placeholder, gestures).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
@@ -897,6 +901,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219771272198496
     /// macOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219810901971905
     case authBackupToken
+    /// Gates the AuthV2 token keep-alive: when on, the iOS app refreshes the token once its refresh token is 15 days old,
+    /// including from a background task, so a session isn't lost when the app isn't opened for a long time.
+    /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
+    case authBackgroundTokenRefresh
 }
 
 public enum DuckPlayerSubfeature: String, PrivacySubfeature {

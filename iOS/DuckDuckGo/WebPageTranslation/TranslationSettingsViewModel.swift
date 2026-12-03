@@ -146,8 +146,7 @@ final class TranslationSettingsViewModel: ObservableObject {
     private func name(forPairID pairID: String) -> String {
         let languages = Self.languagesOverrides[pairID] ?? pairID.split(separator: "-").map(String.init)
         guard languages.count == 2 else { return pairID }
-        let names = languages.map { locale.localizedString(forIdentifier: $0) ?? $0 }
-        return "\(names[0]) → \(names[1])"
+        return locale.translationPairName(source: languages[0], target: languages[1])
     }
 
     private static func size(of folder: URL) -> String {

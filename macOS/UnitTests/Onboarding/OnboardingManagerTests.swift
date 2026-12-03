@@ -152,14 +152,16 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
     }
 
-    func testConfiguration_TreatmentGetsSameStepsAsControl() {
+    func testConfiguration_WhenSegmentedControl_SendsDefaultSteps() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
-        let control = manager.configuration
 
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsDefaultSteps() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
-        let treatment = manager.configuration
 
-        XCTAssertEqual(treatment, control)
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {

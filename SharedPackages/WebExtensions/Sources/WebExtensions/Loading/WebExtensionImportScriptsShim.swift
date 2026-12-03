@@ -51,6 +51,14 @@ import Foundation
 ///   Proton Pass turned it into an empty generated password. A bundle whose chunk naming we failed
 ///   to predict then fails at the point of the missing file rather than later with a confusing error.
 ///
+/// Some workers load their chunks through a forwarder: Dashlane's calls
+/// `importScripts("preload-async-chunks.js")`, a small file that only calls `importScripts` on five
+/// chunks. The page can't preload a forwarder: it would run before the bundle, when the chunk arrays
+/// are still plain arrays, so the shim would mark every captured entry replayed without the runtime
+/// ever seeing them. The patcher lists forwarders on the shim's own tag instead, as
+/// `data-forwarders="/preload-async-chunks.js"`, and the shim serves a request for one the way it
+/// serves a preloaded chunk: by replaying the captured chunks, which the forwarder's chunks are among.
+///
 /// Defining `importScripts` also fixes webpack's public path probe, which does
 /// `o.g.importScripts && (e = o.g.location + "")`: with the global present, the bundle derives its
 /// public path from the background page URL minus its last path segment, which is the extension root.
@@ -73,8 +81,26 @@ enum WebExtensionImportScriptsShim {
         // runtime without holding on to them.
         var replayedEntries = new WeakSet();
 
+        // Read now: `currentScript` is only set while this runs.
+        var shimScript = globalThis.document && globalThis.document.currentScript;
+        function shimAttribute(name) {
+            return (shimScript && typeof shimScript.getAttribute === "function" && shimScript.getAttribute(name)) || "";
+        }
+
+        // A worker resolves `importScripts` urls against its own script, which the page lists on this
+        // script's tag when the worker isn't next to the page.
+        var baseURL = globalThis.location.href;
+        try {
+            var workerPath = shimAttribute("data-worker");
+            if (workerPath) {
+                baseURL = new URL(workerPath, globalThis.location.href).href;
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] importScripts: reading the worker failed: " + error);
+        }
+
         function resolveURL(url) {
-            return new URL(url, globalThis.location.href).href;
+            return new URL(url, baseURL).href;
         }
 
         // The page preloads chunk files with ordinary <script src> tags, so a requested url is only
@@ -138,10 +164,24 @@ enum WebExtensionImportScriptsShim {
             });
         }
 
+        // Files that only call `importScripts` on preloaded chunks, which the page lists on this
+        // script's tag instead of loading.
+        var forwarders = new Set();
+        try {
+            shimAttribute("data-forwarders").split(/\\s+/).forEach(function(path) {
+                if (path) {
+                    forwarders.add(resolveURL(path));
+                }
+            });
+        } catch (error) {
+            console.info("[DuckDuckGo] importScripts: reading the forwarders failed: " + error);
+        }
+
         globalThis.importScripts = function() {
             for (var index = 0; index < arguments.length; index++) {
                 var url = String(arguments[index]);
-                if (!isPreloaded(resolveURL(url))) {
+                var resolvedURL = resolveURL(url);
+                if (!forwarders.has(resolvedURL) && !isPreloaded(resolvedURL)) {
                     var message = "[DuckDuckGo] importScripts: " + url + " was not preloaded by the background page";
                     console.error(message);
                     throw new Error(message);

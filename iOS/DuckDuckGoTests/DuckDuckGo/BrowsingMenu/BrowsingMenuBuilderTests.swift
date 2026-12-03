@@ -518,7 +518,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     func testWhenEntryHasDetailCountThenSheetEntryShowsCountWithoutDot() throws {
-        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), detailCount: 3, action: {})
+        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), showNotificationDot: true, detailCount: 3, action: {})
 
         let sheetEntry = try XCTUnwrap(BrowsingMenuModel.Entry(entry))
 
@@ -526,6 +526,16 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             return XCTFail("Expected a count of 3, got \(String(describing: sheetEntry.detail))")
         }
         XCTAssertFalse(sheetEntry.showNotificationDot)
+        XCTAssertEqual(sheetEntry.accessibilityLabel, "Downloads, 3 new")
+    }
+
+    func testWhenEntryHasDotWithoutDetailCountThenSheetEntryShowsDotWithoutCount() throws {
+        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), showNotificationDot: true, detailCount: nil, action: {})
+
+        let sheetEntry = try XCTUnwrap(BrowsingMenuModel.Entry(entry))
+
+        XCTAssertTrue(sheetEntry.showNotificationDot)
+        XCTAssertNil(sheetEntry.detail)
     }
 
     private func makePrivacyInfo(url: URL) -> PrivacyInfo {

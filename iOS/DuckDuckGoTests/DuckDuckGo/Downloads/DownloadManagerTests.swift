@@ -19,6 +19,7 @@
 
 import XCTest
 import WebKit
+@_spi(Testing) import Persistence
 
 @testable import DuckDuckGo
 import WidgetKit
@@ -354,7 +355,7 @@ class DownloadManagerTests: XCTestCase {
 
         downloadManager.startDownload(download)
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 1)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 1)
         wait(for: [finished], timeout: 5)
     }
 
@@ -363,7 +364,7 @@ class DownloadManagerTests: XCTestCase {
 
         try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 1)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 1)
     }
 
     func testWhenTemporaryDownloadFinishesThenItDoesNotCount() throws {
@@ -371,7 +372,7 @@ class DownloadManagerTests: XCTestCase {
 
         try startAndFinishDownload(mimeType: "model/vnd.usdz+zip", downloadManager: downloadManager, notificationCenter: notificationCenter)
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 0)
     }
 
     func testWhenDownloadFailsThenItDoesNotCount() throws {
@@ -382,7 +383,7 @@ class DownloadManagerTests: XCTestCase {
                                    notificationCenter: notificationCenter,
                                    error: URLError(.networkConnectionLost))
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 0)
     }
 
     func testWhenDownloadedFileIsRemovedFromDownloadsDirectoryThenItStopsCounting() throws {
@@ -393,25 +394,33 @@ class DownloadManagerTests: XCTestCase {
 
         try FileManager.default.removeItem(at: downloadManager.downloadsDirectory.appendingPathComponent(download.filename))
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 0)
     }
 
     func testWhenAllDownloadsMarkedSeenThenCountIsZero() throws {
         let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads()
         try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
         try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
-        XCTAssertEqual(downloadManager.newDownloadsCount, 2)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 2)
 
         downloadManager.markAllDownloadsSeen()
 
-        XCTAssertEqual(downloadManager.newDownloadsCount, 0)
+        XCTAssertEqual(downloadManager.unseenDownloadsCount, 0)
     }
 
-    private func makeDownloadManagerWithNoNewDownloads() -> (DownloadManager, NotificationCenter) {
+    func testWhenAppRelaunchesThenFinishedUnseenDownloadsStillCount() throws {
+        let storage = InMemoryKeyValueStore()
+        let (downloadManager, notificationCenter) = makeDownloadManagerWithNoNewDownloads(storage: storage)
+        try startAndFinishDownload(mimeType: "application/octet-stream", downloadManager: downloadManager, notificationCenter: notificationCenter)
+
+        let relaunchedDownloadManager = DownloadManager(NotificationCenter(), storage: storage.keyedStoring())
+
+        XCTAssertEqual(relaunchedDownloadManager.unseenDownloadsCount, 1)
+    }
+
+    private func makeDownloadManagerWithNoNewDownloads(storage: InMemoryKeyValueStore = InMemoryKeyValueStore()) -> (DownloadManager, NotificationCenter) {
         let notificationCenter = NotificationCenter()
-        let downloadManager = DownloadManager(notificationCenter)
-        // Unseen downloads persist in the app's UserDefaults, so clear what earlier tests left behind.
-        downloadManager.markAllDownloadsSeen()
+        let downloadManager = DownloadManager(notificationCenter, storage: storage.keyedStoring())
         return (downloadManager, notificationCenter)
     }
 

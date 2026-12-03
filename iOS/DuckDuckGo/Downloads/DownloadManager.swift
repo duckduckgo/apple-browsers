@@ -22,6 +22,7 @@ import DDGError
 import FoundationExtensions
 import Foundation
 import Core
+import Persistence
 import WebKit
 import UniformTypeIdentifiers
 import os.log
@@ -74,7 +75,13 @@ protocol DownloadManaging {
 extension DownloadManaging {
     var hasUnseenActiveDownloads: Bool {
         // `.downloadStarted` is posted just before the session flips to running.
-        downloadList.contains { !$0.temporary && !$0.hasBeenSeenInDownloads }
+        downloadList.contains(where: \.isUnseenActiveDownload)
+    }
+}
+
+private extension Download {
+    var isUnseenActiveDownload: Bool {
+        !temporary && !hasBeenSeenInDownloads
     }
 }
 
@@ -83,12 +90,21 @@ extension DownloadManager {
         hasUnseenActiveDownloads || unseenDownloadsAvailable
     }
 
-    var newDownloadsCount: Int {
-        let unseenActiveDownloadsCount = downloadList.filter { !$0.temporary && !$0.hasBeenSeenInDownloads }.count
+    var unseenDownloadsCount: Int {
+        let unseenActiveDownloadsCount = downloadList.filter(\.isUnseenActiveDownload).count
+        guard !unseenDownloadedFilenames.isEmpty else { return unseenActiveDownloadsCount }
         let downloadedFilenames = Set(((try? downloadsDirectoryFiles) ?? []).map(\.lastPathComponent))
         let unseenDownloadedFilesCount = unseenDownloadedFilenames.filter(downloadedFilenames.contains).count
         return unseenActiveDownloadsCount + unseenDownloadedFilesCount
     }
+}
+
+enum DownloadManagerStorageKeys: String, StorageKeyDescribing {
+    case unseenDownloadedFilenames = "com-duckduckgo-ios-unseenDownloadedFilenames"
+}
+
+struct DownloadManagerKeys: StoringKeys {
+    let unseenDownloadedFilenames = StorageKey<[String]>(DownloadManagerStorageKeys.unseenDownloadedFilenames)
 }
 
 class DownloadManager: DownloadManaging {
@@ -106,13 +122,19 @@ class DownloadManager: DownloadManaging {
     @UserDefaultsWrapper(key: .unseenDownloadsAvailable, defaultValue: false)
     private(set) var unseenDownloadsAvailable: Bool
 
-    @UserDefaultsWrapper(key: .unseenDownloadedFilenames, defaultValue: [])
-    private(set) var unseenDownloadedFilenames: [String]
+    private let storage: any KeyedStoring<DownloadManagerKeys>
+
+    private var unseenDownloadedFilenames: [String] {
+        get { storage.unseenDownloadedFilenames ?? [] }
+        set { storage.unseenDownloadedFilenames = newValue }
+    }
 
     init(_ notificationCenter: NotificationCenter = NotificationCenter.default,
-         downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler()) {
+         downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler(),
+         storage: (any KeyedStoring<DownloadManagerKeys>)? = nil) {
         self.notificationCenter = notificationCenter
         self.downloadsDirectoryHandler = downloadsDirectoryHandler
+        self.storage = if let storage { storage } else { UserDefaults.app.keyedStoring() }
     }
 
     func makeDownload(response: URLResponse,

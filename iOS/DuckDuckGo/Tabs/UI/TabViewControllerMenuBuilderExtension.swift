@@ -151,8 +151,7 @@ extension TabViewController {
     func buildAITabMenu(useSmallIcon: Bool = true,
                         includeSettings: Bool = true,
                         separateUtilityItems: Bool = false,
-                        useDetailTextForZoom: Bool = false,
-                        showsNewDownloadsCount: Bool = false) -> [BrowsingMenuEntry] {
+                        useDetailTextForZoom: Bool = false) -> [BrowsingMenuEntry] {
         var entries = [BrowsingMenuEntry]()
 
         if unifiedToggleInputFeature.isAvailable {
@@ -176,7 +175,7 @@ extension TabViewController {
                 entries.append(buildAutoFillEntry(useSmallIcon: useSmallIcon))
             }
 
-            entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon, showsNewDownloadsCount: showsNewDownloadsCount))
+            entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon))
 
             if let vpnEntry = makeVPNEntry(useSmallIcon: useSmallIcon, origin: .aiChatMenu) {
                 entries.append(.separator)
@@ -198,7 +197,7 @@ extension TabViewController {
             entries.append(buildAutoFillEntry(useSmallIcon: useSmallIcon))
         }
 
-        entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon, showsNewDownloadsCount: showsNewDownloadsCount))
+        entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon))
 
         entries.append(buildAIChatSidebarEntry(useSmallIcon: useSmallIcon))
 
@@ -257,17 +256,14 @@ extension TabViewController {
         })
     }
 
-    private func buildDownloadsEntry(useSmallIcon: Bool = true, showsNewDownloadsCount: Bool = false) -> BrowsingMenuEntry {
+    private func buildDownloadsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let downloadManager = AppDependencyProvider.shared.downloadManager
-        let showsCount = showsNewDownloadsCount && featureFlagger.isFeatureOn(.downloadsCountBadge)
-        let newDownloadsCount = showsCount ? downloadManager.newDownloadsCount : 0
-        let badgeCount: Int? = newDownloadsCount > 0 ? newDownloadsCount : nil
+        let unseenDownloadsCount = featureFlagger.isFeatureOn(.downloadsCountBadge) ? downloadManager.unseenDownloadsCount : 0
 
         return .regular(name: UserText.actionDownloads,
-                        accessibilityLabel: badgeCount.map { "\(UserText.actionDownloads), \($0)" },
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
-                        showNotificationDot: badgeCount == nil && downloadManager.hasDownloadsNeedingAttention,
-                        detailCount: badgeCount,
+                        showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
+                        detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })
@@ -1084,8 +1080,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildAITabMenu(useSmallIcon: false,
                        includeSettings: unifiedToggleInputFeature.isAvailable,
                        separateUtilityItems: true,
-                       useDetailTextForZoom: true,
-                       showsNewDownloadsCount: true)
+                       useDetailTextForZoom: true)
     }
 
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry] {
@@ -1175,7 +1170,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeDownloadsEntry() -> BrowsingMenuEntry {
-        buildDownloadsEntry(useSmallIcon: false, showsNewDownloadsCount: true)
+        buildDownloadsEntry(useSmallIcon: false)
     }
     
     func makeOpenBookmarksEntry() -> BrowsingMenuEntry {

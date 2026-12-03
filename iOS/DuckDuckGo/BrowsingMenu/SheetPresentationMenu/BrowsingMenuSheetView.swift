@@ -321,9 +321,9 @@ extension BrowsingMenuModel.Entry {
             }
             self.init(
                 name: name,
-                accessibilityLabel: accessibilityLabel,
+                accessibilityLabel: accessibilityLabel ?? detailCount.map { UserText.browsingMenuItemWithNewCount(name: name, count: $0) },
                 image: image,
-                showNotificationDot: showNotificationDot,
+                showNotificationDot: showNotificationDot && detailCount == nil,
                 customDotColor: customDotColor,
                 detail: detail,
                 action: action,

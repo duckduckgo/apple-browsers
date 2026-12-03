@@ -17,6 +17,7 @@
 //
 
 import AppKit
+@_spi(Testing) import PixelKit
 import WebExtensions
 import WebKit
 import XCTest
@@ -27,14 +28,17 @@ import XCTest
 final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
 
     private var manager: StubWebExtensionManager!
+    private var pixels: PixelKitMock!
 
     override func setUp() {
         super.setUp()
         manager = StubWebExtensionManager()
+        pixels = PixelKitMock()
     }
 
     override func tearDown() {
         manager = nil
+        pixels = nil
         super.tearDown()
     }
 
@@ -47,6 +51,7 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
 
         bar.click("a")
         XCTAssertNil(bar.presenter.presentedIdentifier)
+        XCTAssertEqual(pixels.actualFireCalls, [shownPixel(source: .toolbarClick)])
     }
 
     func testWhenAnotherButtonIsClicked_ThenThePromptMovesToIt() async throws {
@@ -90,6 +95,7 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
 
         XCTAssertEqual(first.presenter.presentedIdentifier, "a")
         XCTAssertNil(second.presenter.presentedIdentifier)
+        XCTAssertEqual(pixels.actualFireCalls, [shownPixel(source: .automatic)])
     }
 
     func testWhenWindowCannotPresentThePromptYet_ThenTheNextWindowThatCanShowsIt() async throws {
@@ -132,6 +138,44 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
 
         XCTAssertEqual(acceptedRequest, manager.updatePermissionRequests["a"])
         XCTAssertNil(bar.presenter.presentedIdentifier)
+        XCTAssertEqual(pixels.actualFireCalls, [
+            shownPixel(source: .toolbarClick),
+            ExpectedFireCall(pixel: WebExtensionPixel.updatePermissionsAccepted(extension: .other), frequency: .dailyAndCount)
+        ])
+    }
+
+    func testWhenAcceptingFails_ThenTheFailureIsReported() async throws {
+        try await setUpdateDisabled(["a"])
+        let bar = makeNavigationBar()
+        bar.click("a")
+        let failed = expectation(description: "failed")
+        manager.acceptUpdatePermissionsHandler = { _, _ in
+            failed.fulfill()
+            throw WebExtensionError.extensionNotInstalled
+        }
+
+        bar.presenter.onAccept?()
+        await fulfillment(of: [failed], timeout: 1)
+
+        XCTAssertEqual(pixels.actualFireCalls, [
+            shownPixel(source: .toolbarClick),
+            ExpectedFireCall(pixel: WebExtensionPixel.updatePermissionsAcceptFailed(extension: .other, error: WebExtensionError.extensionNotInstalled),
+                             frequency: .dailyAndCount)
+        ])
+    }
+
+    func testWhenRemoveIsClicked_ThenThePromptClosesAndTheClickIsReported() async throws {
+        try await setUpdateDisabled(["a"])
+        let bar = makeNavigationBar()
+        bar.click("a")
+
+        bar.presenter.onRemove?()
+
+        XCTAssertNil(bar.presenter.presentedIdentifier)
+        XCTAssertEqual(pixels.actualFireCalls, [
+            shownPixel(source: .toolbarClick),
+            ExpectedFireCall(pixel: WebExtensionPixel.updatePermissionsRemoveClicked(extension: .other), frequency: .dailyAndCount)
+        ])
     }
 
     func testWhenPermissionsChangedBeforeAccepting_ThenThePromptOpensAgain() async throws {
@@ -148,9 +192,14 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
         await fulfillment(of: [reopened], timeout: 1)
 
         XCTAssertEqual(bar.presenter.presentedIdentifier, "a")
+        XCTAssertEqual(pixels.actualFireCalls, [shownPixel(source: .toolbarClick), shownPixel(source: .permissionsChanged)])
     }
 
     // MARK: - Helpers
+
+    private func shownPixel(source: WebExtensionUpdatePermissionsPromptSource) -> ExpectedFireCall {
+        ExpectedFireCall(pixel: WebExtensionPixel.updatePermissionsPromptShown(extension: .other, source: source), frequency: .dailyAndCount)
+    }
 
     private func setUpdateDisabled(_ identifiers: [String]) async throws {
         for identifier in identifiers {
@@ -175,7 +224,7 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
         let updater = WebExtensionNavigationBarUpdater(webExtensionManagerProvider: { [manager] in manager },
                                                        themeManager: ThemeManager(appearancePreferences: .mock),
                                                        container: container,
-                                                       pixelFiring: nil,
+                                                       pixelFiring: pixels,
                                                        updatePermissionsPromptPresenter: presenter)
         updater.buttonsAreVisible = buttonsAreVisible
         updater.startUpdating()
@@ -210,6 +259,7 @@ private final class MockPromptPresenter: WebExtensionUpdatePermissionsPromptPres
     var onPresent: (() -> Void)?
     private(set) var presentedIdentifier: String?
     private(set) var onAccept: (() -> Void)?
+    private(set) var onRemove: (() -> Void)?
 
     func canPresent(relativeTo view: NSView) -> Bool {
         canPresent
@@ -223,6 +273,7 @@ private final class MockPromptPresenter: WebExtensionUpdatePermissionsPromptPres
                  onAccept: @escaping () -> Void) {
         presentedIdentifier = identifier
         self.onAccept = onAccept
+        self.onRemove = onRemove
         onPresent?()
     }
 

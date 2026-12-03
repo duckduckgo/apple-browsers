@@ -101,7 +101,6 @@ enum SlideToDeleteVariant: String, CaseIterable, Identifiable {
 
 struct SlideToDeleteControl: View {
     let title: String
-    let accessibilityIdentifier: String
     var variant: SlideToDeleteVariant = .defaultValue
     var style: SlideToDeleteStyle = .defaultValue
     var onHapticRequest: () -> Void = { }
@@ -120,38 +119,31 @@ struct SlideToDeleteControl: View {
     @State private var state = SlideToDeleteState()
     @StateObject private var feedback = SlideToDeleteFeedback()
 
-    private let trackHeight: CGFloat = 60
+    private let minimumHeight: CGFloat = 60
     private let handleInset: CGFloat = 3
     private var effectiveStyle: SlideToDeleteStyle { style.resolved(isGlassAvailable: SlideToDeleteStyle.isGlassAvailable) }
     private var direction: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
 
     var body: some View {
-        VStack(spacing: 8) {
-            sliderControl
-            Text(title)
-                .font(.body.weight(.medium))
-                .foregroundColor(Color(designSystemColor: .destructivePrimary))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-        }
-    }
-
-    private var sliderControl: some View {
-        Color.clear
-            .frame(height: trackHeight)
-            .overlay {
+        // Keep height when label shrinks.
+        Text(" ")
+            .font(.body.weight(.medium))
+            .padding(.vertical)
+            .frame(maxWidth: .infinity, minHeight: minimumHeight)
+            .background {
                 GeometryReader { geometry in
-                    ZStack {
-                        track(size: geometry.size)
-                        slider(size: geometry.size)
-                    }
+                    track(size: geometry.size)
                 }
             }
+            .overlay {
+                GeometryReader { geometry in
+                    slider(size: geometry.size)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .background(SlideToDeleteFeedbackView(feedback: feedback))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
-            .accessibilityIdentifier(accessibilityIdentifier)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 _ = state.complete(translation: 1, travel: 1)
@@ -203,6 +195,14 @@ struct SlideToDeleteControl: View {
         return ZStack {
             Capsule()
                 .fill(Color(designSystemColor: .controlsFillPrimary))
+            Text(title)
+                .font(.body.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .allowsTightening(true)
+                .foregroundColor(Color(designSystemColor: .destructivePrimary))
+                .padding(.horizontal, max(minimumHeight + 8, size.height))
+                .frame(width: size.width, height: size.height)
             ZStack {
                 if variant == .gradient {
                     LinearGradient(colors: [Color(designSystemColor: .destructivePrimary), Color(singleUseColor: .fireModeAccent)],

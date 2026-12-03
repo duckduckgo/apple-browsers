@@ -46,6 +46,7 @@ struct RedesignedFocusedSearchModulesView: View {
                             .opacity(showsEscapeHatch ? 1 : 0)
                             .allowsHitTesting(showsEscapeHatch)
                             .accessibilityHidden(!showsEscapeHatch)
+                            .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
                     }
                     if let embeddedModules {
                         RedesignedNewTabPageModulesView(favoritesModel: embeddedModules.favoritesModel)

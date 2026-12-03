@@ -31,6 +31,20 @@ struct RedesignedNewTabPageEscapeHatchView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Metrics.horizontalPadding)
                 .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
+                .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+        }
+    }
+}
+
+/// Removes the redesigned hatch, along with any spacing applied to it, once the user has turned the return
+/// shortcut off. The tab switcher pill that remains after the target tab closes is kept.
+struct RedesignedEscapeHatchVisibility: ViewModifier {
+    @ObservedObject var model: EscapeHatchModel
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if model.isLastTabShortcutEnabled {
+            content
         }
     }
 }

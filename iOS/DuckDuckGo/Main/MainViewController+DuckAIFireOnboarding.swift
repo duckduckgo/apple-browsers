@@ -180,8 +180,9 @@ extension MainViewController {
         viewCoordinator.toolbarTabSwitcherView.alpha = locked ? 0.5 : 1
         viewCoordinator.toolbarTabSwitcherView.isUserInteractionEnabled = !locked
         swipeTabsCoordinator?.isEnabled = !locked
-        // iPad has the tab controls in the tab bar, not the toolbar.
+        // iPad: lock the tab bar (tabs, New Tab, tab switcher, Duck.ai) and the Duck.ai Chats list, if shown.
         tabsBarController?.setOnboardingControlsLocked(locked)
+        setIPadChatListSidebarLocked(locked)
         viewCoordinator.omniBar.barView.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.menuButton.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.alpha = locked ? 0.5 : 1

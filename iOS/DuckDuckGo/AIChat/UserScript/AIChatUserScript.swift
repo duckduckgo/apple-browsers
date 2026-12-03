@@ -392,12 +392,12 @@ final class AIChatUserScript: NSObject, Subfeature {
             return { @MainActor [weak self] params, message in
                 guard let self else { return nil }
                 let section = (params as? [String: Any])?["section"] as? String
-                guard section == "browserPermissions" else {
+                guard section == "browserPermissions", self.isBrowserToolsMessage(message) else {
                     self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
                     return nil
                 }
-                if self.isBrowserToolsMessage(message) {
-                    self.browserToolsService?.requestBrowserAccessSettings(from: self)
+                if self.browserToolsService?.requestBrowserAccessSettings(from: self) != true {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
                 }
                 return nil
             }

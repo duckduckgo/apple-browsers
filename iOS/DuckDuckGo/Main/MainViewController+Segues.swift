@@ -426,41 +426,32 @@ extension MainViewController {
         }
     }
 
-    func segueToBrowserAccessSettings(from ownerTabID: String) {
-        guard let tab = currentTab, tab.tabModel.uid == ownerTabID else { return }
+    func segueToBrowserAccessSettings(from ownerTabID: String) -> Bool {
+        guard let tab = currentTab, tab.tabModel.uid == ownerTabID else { return true }
+
+        let presenter = topMostPresentedViewController(startingFrom: self)
+        if let navigationController = presenter as? UINavigationController,
+           navigationController.viewControllers.first is UIHostingController<SettingsBrowserAccessView>,
+           !navigationController.isBeingDismissed {
+            return true
+        }
 
         let service = tabManager.browserToolsService
-        if aiChatSettings.isAIChatEnabled, !service.catalog.enabledTools.isEmpty {
-            let presenter = topMostPresentedViewController(startingFrom: self)
-            guard presenter === self || presenter === tab.aiChatContextualSheetCoordinator.sheetViewController,
-                  !presenter.isBeingPresented, !presenter.isBeingDismissed else { return }
+        guard aiChatSettings.isAIChatEnabled, !service.catalog.enabledTools.isEmpty,
+              presenter === self || presenter === tab.aiChatContextualSheetCoordinator.sheetViewController,
+              !presenter.isBeingPresented, !presenter.isBeingDismissed else { return false }
 
-            hideAllHighlightsIfNeeded()
-            let browserAccess = SettingsBrowserAccessView(service: service, aiChatSettings: aiChatSettings)
-            let controller = UIHostingController(rootView: browserAccess)
-            let navigationController = UINavigationController(rootViewController: controller)
-            navigationController.modalPresentationStyle = .pageSheet
-            navigationController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
-            controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak navigationController] _ in
-                navigationController?.dismiss(animated: true)
-            })
-            presenter.present(navigationController, animated: true)
-            return
-        }
-
-        let showAIFeatures = { [weak self] in
-            guard let self, self.currentTab?.tabModel.uid == ownerTabID else { return }
-            self.segueToSettingsAIChat()
-        }
-
-        let coordinator = tab.aiChatContextualSheetCoordinator
-        if coordinator.isSheetPresented {
-            coordinator.dismissSheet(completion: showAIFeatures)
-        } else if let tabSwitcherController {
-            tabSwitcherController.dismiss(animated: true, completion: showAIFeatures)
-        } else {
-            showAIFeatures()
-        }
+        hideAllHighlightsIfNeeded()
+        let browserAccess = SettingsBrowserAccessView(service: service, aiChatSettings: aiChatSettings)
+        let controller = UIHostingController(rootView: browserAccess)
+        let navigationController = UINavigationController(rootViewController: controller)
+        navigationController.modalPresentationStyle = .pageSheet
+        navigationController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
+        controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak navigationController] _ in
+            navigationController?.dismiss(animated: true)
+        })
+        presenter.present(navigationController, animated: true)
+        return true
     }
 
     func segueToSettingsDataClearing() {

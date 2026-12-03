@@ -64,7 +64,7 @@ final class AIChatBrowserToolsService {
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
-    private let openBrowserAccessSettings: @MainActor (String) -> Void
+    private let openBrowserAccessSettings: @MainActor (String) -> Bool
     private let instrumentation: BrowserToolsPixelInstrumentation
 
     private var supportedCapabilities: [ClientToolCapability] = [
@@ -86,7 +86,7 @@ final class AIChatBrowserToolsService {
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
-         openBrowserAccessSettings: @escaping @MainActor (String) -> Void = { _ in },
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true },
          capabilities: [ClientToolCapability]? = nil,
          pixelFiring: PixelKitFiring? = PixelKit.shared) {
         self.bookmarksDatabase = bookmarksDatabase
@@ -241,9 +241,10 @@ extension AIChatBrowserToolsService {
 // MARK: - Tool calls and permissions
 
 extension AIChatBrowserToolsService {
-    func requestBrowserAccessSettings(from source: AIChatUserScript) {
-        guard let binding = binding(for: source), !binding.isBurner else { return }
-        openBrowserAccessSettings(binding.ownerTabID)
+    /// Returns false only when the caller should fall back to standard AI Features settings.
+    func requestBrowserAccessSettings(from source: AIChatUserScript) -> Bool {
+        guard let binding = binding(for: source), !binding.isBurner else { return true }
+        return openBrowserAccessSettings(binding.ownerTabID)
     }
 
     func invoke(_ request: ExecuteClientToolRequest, from source: AIChatUserScript) async -> ExecuteClientToolResponse {

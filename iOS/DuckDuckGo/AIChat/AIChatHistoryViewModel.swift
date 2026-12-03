@@ -305,10 +305,19 @@ final class AIChatHistoryViewModel: ObservableObject {
     /// One batch burn. Persistent deletes flush sync once; Fire-mode deletes stay local.
     func burnSelectedChats(chatIds: [String]) async {
         guard let fireExecutor, !chatIds.isEmpty else { return }
+        let selectedChatIds = Set(chatIds)
+        let selectedAllChats = storedChatIds == selectedChatIds
         // Reached only after the user confirms the multi-select delete action.
         instrumentation.selectionDeleteConfirmed()
         let result = await fireExecutor.burnChats(chatIDs: chatIds, isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            if selectedAllChats, storedChatIds?.isSubset(of: selectedChatIds) == true {
+                delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+            } else {
+                delegate?.viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: selectedChatIds)
+            }
+        }
         guard !isFireMode else { return }
         fireExecutor.scheduleSync()
     }
@@ -466,6 +475,8 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// restart Duck.ai on a blank chat in the same tab and confirm the deletion.
     func viewModelDidDeleteAllChatsOverDuckAI()
 
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>)
+
     /// Dismiss the sheet and open `chatId` in Duck.ai.
     func viewModelDidRequestOpenChat(chatId: String)
 
@@ -491,4 +502,8 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
 
     /// The sheet is closing, whether or not it opened anything.
     func viewModelWillClose()
+}
+
+extension AIChatHistoryViewModelDelegate {
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) {}
 }

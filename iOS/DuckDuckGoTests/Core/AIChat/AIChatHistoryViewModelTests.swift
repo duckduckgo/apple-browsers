@@ -293,7 +293,9 @@ final class AIChatHistoryViewModelTests: XCTestCase {
     func testBurnSelectedChats_burnsEachChatAndFlushesSyncOnce() {
         let fireExecutor = MockChatHistoryFireExecutor()
         let sut = makeSUT(chats: [chat(id: "p1", pinned: true), chat(id: "r1", pinned: false), chat(id: "r2", pinned: false)],
-                          fireExecutor: fireExecutor)
+                          fireExecutor: fireExecutor, isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
 
         let done = expectation(description: "burnSelectedChats")
         Task { await sut.burnSelectedChats(chatIds: ["p1", "r2"]); done.fulfill() }
@@ -305,6 +307,24 @@ final class AIChatHistoryViewModelTests: XCTestCase {
                        "chat-history sheet deletes persistent chats when not in fire mode")
         XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 1,
                        "sync must be flushed once for the whole batch, not per chat")
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 0)
+        XCTAssertEqual(delegate.deletedSelectedChatsOverDuckAI, [Set(["p1", "r2"])])
+    }
+
+    func testBurnSelectedChats_selectingAllChatsOverDuckAITab_asksToRestartDuckAI() {
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true), chat(id: "r1", pinned: false)], isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let done = expectation(description: "burnSelectedChats")
+        Task {
+            await sut.burnSelectedChats(chatIds: ["r1", "p1"])
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 1)
+        XCTAssertTrue(delegate.deletedSelectedChatsOverDuckAI.isEmpty)
     }
 
     func testBurnSelectedChats_emptyIds_isNoOp() {
@@ -918,11 +938,13 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var didRequestReturnToCurrentChat = false
         private(set) var didRequestDuckAISettings = false
         private(set) var deletedAllChatsOverDuckAICount = 0
+        private(set) var deletedSelectedChatsOverDuckAI: [Set<String>] = []
 
         func viewModelDidRequestOpenNewChat() { didRequestOpenNewChat = true }
         func viewModelDidRequestReturnToCurrentChat() { didRequestReturnToCurrentChat = true }
         func viewModelDidRequestDuckAISettings() { didRequestDuckAISettings = true }
         func viewModelDidDeleteAllChatsOverDuckAI() { deletedAllChatsOverDuckAICount += 1 }
+        func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) { deletedSelectedChatsOverDuckAI.append(chatIds) }
         func viewModelDidRequestOpenChat(chatId: String) { requestedChatId = chatId }
         func viewModelDidExportChat(filename: String) { exportedFilenames.append(filename) }
         func viewModelDidExportChats(count: Int) { exportedChatCounts.append(count) }

@@ -20,6 +20,7 @@
 import Combine
 import UIKit
 import AIChat
+import Common
 
 extension MainViewController: AIChatHistoryViewModelDelegate {
 
@@ -116,6 +117,15 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
             loadUrl(tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil))
         }
         dismiss(animated: true)
+    }
+
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) {
+        guard let tab = currentTab, tab.isAITab,
+              let chatId = tab.webView.url?.getParameter(named: "chatID"),
+              chatIds.contains(chatId) else { return }
+        duckAIInputFocus.forget()
+        unifiedToggleInputCoordinator?.startNewChat()
+        tab.submitStartChatAction()
     }
 
     /// Focus and a toast during the reload would leave with the old page, so both wait for the new one.

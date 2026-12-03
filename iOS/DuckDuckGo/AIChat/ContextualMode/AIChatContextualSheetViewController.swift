@@ -24,7 +24,6 @@ import FoundationExtensions
 import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Lottie
 import MetricBuilder
 import OSLog
 import PrivacyConfig
@@ -185,6 +184,7 @@ final class AIChatContextualSheetViewController: UIViewController {
     private let webViewControllerFactory: WebViewControllerFactory
     private let pixelHandler: AIChatContextualModePixelFiring
     private let appSettings: AppSettings
+    private lazy var fireButtonAnimator = FireButtonAnimator(appSettings: appSettings)
     private let featureFlagger: FeatureFlagger
     private let suggestionsReader: AIChatSuggestionsReading?
     private let persistentUTIHost: AIChatContextualUTIHost?
@@ -988,42 +988,11 @@ private extension AIChatContextualSheetViewController {
     func handleDeleteChatConfirmed() {
         pixelHandler.fireFireButtonConfirmed()
         isShowingFireConfirmation = false
-        dismiss(animated: true) { [weak self] in
-            self?.playFireAnimationAndDismiss()
-        }
-    }
-
-    func playFireAnimationAndDismiss() {
-        let animationType = appSettings.currentFireButtonAnimation
-        guard let composition = animationType.composition else {
+        fireButtonAnimator.animate(dismissing: presentedViewController) { [weak self] in
+            guard let self else { return }
             delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-            return
-        }
-
-        guard let window = view.window,
-              let snapshot = window.snapshotView(afterScreenUpdates: false) else {
-            delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-            return
-        }
-
-        window.addSubview(snapshot)
-
-        let animationView = LottieAnimationView(animation: composition)
-        animationView.contentMode = .scaleAspectFill
-        animationView.animationSpeed = CGFloat(animationType.speed)
-        animationView.frame = window.frame
-        window.addSubview(animationView)
-
-        let speed = animationType.speed
-        let duration = Double(composition.duration) / speed
-        let delay = duration * animationType.transition
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            snapshot.removeFromSuperview()
-        }
-
-        self.delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-        animationView.play(fromProgress: 0, toProgress: 1) { [weak animationView] _ in
-            animationView?.removeFromSuperview()
+        } onTransitionCompleted: {
+        } completion: {
         }
     }
 }

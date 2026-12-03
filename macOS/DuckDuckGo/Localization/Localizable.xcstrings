@@ -128209,6 +128209,18 @@
         }
       }
     },
+    "vpn.excluded.domains.reconnect.notice" : {
+      "comment" : "Note in the excluded websites view explaining that changes may take time to apply and that restarting the VPN applies them now",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changes will take effect in a few minutes. Restart the VPN to apply now."
+          }
+        }
+      }
+    },
     "vpn.excluded.domains.title" : {
       "comment" : "Title for the excluded sites view",
       "extractionState" : "extracted_with_value",

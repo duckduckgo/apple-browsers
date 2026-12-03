@@ -221,6 +221,65 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
         try assertTrue("pushedEntries.length === 0")
     }
 
+    // MARK: - Workers in a Subfolder
+
+    // A worker at `background/worker.js` calling `importScripts('preload.js')` means
+    // `background/preload.js`, not a file next to the page.
+    func testWhenTheWorkerIsInASubfolder_ThenAForwarderNextToItIsServed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) {
+                if (name === "data-worker") { return "/background/worker.js"; }
+                return name === "data-forwarders" ? "/background/preload.js" : null;
+            }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('preload.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+    }
+
+    func testWhenTheWorkerIsInASubfolder_ThenAChunkNextToItIsServed() throws {
+        context.evaluateScript("""
+        document.scripts = [{ src: "chrome-extension://abc/background/719.background.js" }];
+        document.currentScript = {
+            getAttribute: function(name) { return name === "data-worker" ? "/background/worker.js" : null; }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('719.background.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+    }
+
+    func testWhenTheWorkerIsInASubfolder_ThenAFileNextToThePageIsNotServed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) { return name === "data-worker" ? "/background/worker.js" : null; }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        // The preloaded `/719.background.js` is next to the page, not next to the worker.
+        context.evaluateScript("""
+        var thrownError = null;
+        try { importScripts('719.background.js'); } catch (error) { thrownError = error; }
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("thrownError instanceof Error")
+        try assertTrue("pushedEntries.length === 0")
+    }
+
     // MARK: - Helpers
 
     /// Replaces the chunk array's `push` the way the webpack runtime does on startup, recording what

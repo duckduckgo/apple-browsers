@@ -406,7 +406,7 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
         XCTAssertFalse(try loadBackgroundPage(in: extensionDirectory).contains("data-forwarders"))
     }
 
-    func testWhenWorkerIsInASubdirectory_ThenItsForwardersAreListedFromThatSubdirectory() throws {
+    func testWhenWorkerIsInASubdirectory_ThenTheShimTagNamesTheWorkerAndItsForwardersFromThatSubdirectory() throws {
         let extensionDirectory = try makeExtensionDirectory(manifest: """
         { "manifest_version": 3, "background": { "service_worker": "background/worker.js" } }
         """)
@@ -419,7 +419,9 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
         XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
 
         let backgroundPage = try loadBackgroundPage(in: extensionDirectory)
-        XCTAssertTrue(backgroundPage.contains(#"data-forwarders="/background/preload.js""#), backgroundPage)
+        XCTAssertTrue(backgroundPage.contains(
+            #"<script src="/\#(WebExtensionImportScriptsShim.filename)" data-worker="/background/worker.js" data-forwarders="/background/preload.js"></script>"#
+        ), backgroundPage)
         assertScriptSources(["/\(WebExtensionImportScriptsShim.filename)", "/background/chunk.a.js", "/background/worker.js"],
                             appearInOrderIn: backgroundPage)
         XCTAssertEqual(scriptTagCount(in: backgroundPage), 3, backgroundPage)

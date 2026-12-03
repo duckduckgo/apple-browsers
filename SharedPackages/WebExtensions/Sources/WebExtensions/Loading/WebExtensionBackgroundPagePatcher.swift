@@ -550,8 +550,9 @@ struct WebExtensionBackgroundPagePatcher {
     /// A module worker loads its extra files itself, so its page loads only the extension's script.
     ///
     /// The shim's tag lists the forwarders, space-separated, in its `data-forwarders` attribute, which
-    /// the shim reads to serve them. Without forwarders the attribute is left out, so the page stays
-    /// what earlier releases generated.
+    /// the shim reads to serve them. A worker in a subfolder is named in a `data-worker` attribute, so
+    /// the shim resolves `importScripts` urls against it, as the worker itself would. Without forwarders
+    /// or a subfolder the attributes are left out, so the page stays what earlier releases generated.
     ///
     /// Paths start with `/` so they resolve from the extension folder, like the manifest's path does.
     private static func backgroundPage(loading normalizedWorkerPath: String,
@@ -563,10 +564,11 @@ struct WebExtensionBackgroundPagePatcher {
 
         var preloadedScripts: [String] = []
         if !isModule {
+            let workerAttribute = normalizedWorkerPath.contains("/") ? " data-worker=\"\(source)\"" : ""
             let forwardersAttribute = forwarderPaths.isEmpty
                 ? ""
                 : " data-forwarders=\"\(forwarderPaths.map { htmlEscaped("/" + $0) }.joined(separator: " "))\""
-            preloadedScripts.append("    <script src=\"/\(WebExtensionImportScriptsShim.filename)\"\(forwardersAttribute)></script>")
+            preloadedScripts.append("    <script src=\"/\(WebExtensionImportScriptsShim.filename)\"\(workerAttribute)\(forwardersAttribute)></script>")
         }
         preloadedScripts += chunkPaths.map { "    <script src=\"\(htmlEscaped("/" + $0))\"></script>" }
 

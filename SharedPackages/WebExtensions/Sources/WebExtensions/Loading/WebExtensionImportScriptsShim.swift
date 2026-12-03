@@ -81,8 +81,26 @@ enum WebExtensionImportScriptsShim {
         // runtime without holding on to them.
         var replayedEntries = new WeakSet();
 
+        // Read now: `currentScript` is only set while this runs.
+        var shimScript = globalThis.document && globalThis.document.currentScript;
+        function shimAttribute(name) {
+            return (shimScript && typeof shimScript.getAttribute === "function" && shimScript.getAttribute(name)) || "";
+        }
+
+        // A worker resolves `importScripts` urls against its own script, which the page lists on this
+        // script's tag when the worker isn't next to the page.
+        var baseURL = globalThis.location.href;
+        try {
+            var workerPath = shimAttribute("data-worker");
+            if (workerPath) {
+                baseURL = new URL(workerPath, globalThis.location.href).href;
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] importScripts: reading the worker failed: " + error);
+        }
+
         function resolveURL(url) {
-            return new URL(url, globalThis.location.href).href;
+            return new URL(url, baseURL).href;
         }
 
         // The page preloads chunk files with ordinary <script src> tags, so a requested url is only
@@ -147,13 +165,10 @@ enum WebExtensionImportScriptsShim {
         }
 
         // Files that only call `importScripts` on preloaded chunks, which the page lists on this
-        // script's tag instead of loading. Read now: `currentScript` is only set while this runs.
+        // script's tag instead of loading.
         var forwarders = new Set();
         try {
-            var shimScript = globalThis.document && globalThis.document.currentScript;
-            var listed = (shimScript && typeof shimScript.getAttribute === "function"
-                && shimScript.getAttribute("data-forwarders")) || "";
-            listed.split(/\\s+/).forEach(function(path) {
+            shimAttribute("data-forwarders").split(/\\s+/).forEach(function(path) {
                 if (path) {
                     forwarders.add(resolveURL(path));
                 }

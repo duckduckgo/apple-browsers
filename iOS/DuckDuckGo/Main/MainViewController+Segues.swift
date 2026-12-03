@@ -426,6 +426,43 @@ extension MainViewController {
         }
     }
 
+    func segueToBrowserAccessSettings(from ownerTabID: String) {
+        guard let tab = currentTab, tab.tabModel.uid == ownerTabID else { return }
+
+        let service = tabManager.browserToolsService
+        if aiChatSettings.isAIChatEnabled, !service.catalog.enabledTools.isEmpty {
+            let presenter = topMostPresentedViewController(startingFrom: self)
+            guard presenter === self || presenter === tab.aiChatContextualSheetCoordinator.sheetViewController,
+                  !presenter.isBeingPresented, !presenter.isBeingDismissed else { return }
+
+            hideAllHighlightsIfNeeded()
+            let browserAccess = SettingsBrowserAccessView(service: service, aiChatSettings: aiChatSettings)
+            let controller = UIHostingController(rootView: browserAccess)
+            let navigationController = UINavigationController(rootViewController: controller)
+            navigationController.modalPresentationStyle = .pageSheet
+            navigationController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
+            controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak navigationController] _ in
+                navigationController?.dismiss(animated: true)
+            })
+            presenter.present(navigationController, animated: true)
+            return
+        }
+
+        let showAIFeatures = { [weak self] in
+            guard let self, self.currentTab?.tabModel.uid == ownerTabID else { return }
+            self.segueToSettingsAIChat()
+        }
+
+        let coordinator = tab.aiChatContextualSheetCoordinator
+        if coordinator.isSheetPresented {
+            coordinator.dismissSheet(completion: showAIFeatures)
+        } else if let tabSwitcherController {
+            tabSwitcherController.dismiss(animated: true, completion: showAIFeatures)
+        } else {
+            showAIFeatures()
+        }
+    }
+
     func segueToSettingsDataClearing() {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()

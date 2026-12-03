@@ -59,6 +59,7 @@ final class AIChatBrowserToolsService {
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
+    private let openBrowserAccessSettings: @MainActor (String) -> Void
 
     private var supportedCapabilities: [ClientToolCapability] = [
         .listOpenTabs,
@@ -79,10 +80,12 @@ final class AIChatBrowserToolsService {
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Void = { _ in },
          capabilities: [ClientToolCapability]? = nil) {
         self.bookmarksDatabase = bookmarksDatabase
         self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
+        self.openBrowserAccessSettings = openBrowserAccessSettings
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         injectedScopeProvider = scopeProvider
         if let capabilities {
@@ -223,6 +226,11 @@ extension AIChatBrowserToolsService {
 // MARK: - Tool calls and permissions
 
 extension AIChatBrowserToolsService {
+    func requestBrowserAccessSettings(from source: AIChatUserScript) {
+        guard let binding = binding(for: source), !binding.isBurner else { return }
+        openBrowserAccessSettings(binding.ownerTabID)
+    }
+
     func invoke(_ request: ExecuteClientToolRequest, from source: AIChatUserScript) async -> ExecuteClientToolResponse {
         guard let scope = admittedScope(for: source) else {
             return .failure(callId: request.callId, error: .unavailable)

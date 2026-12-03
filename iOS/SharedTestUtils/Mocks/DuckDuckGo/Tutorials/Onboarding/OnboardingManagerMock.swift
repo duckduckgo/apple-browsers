@@ -29,7 +29,7 @@ final class OnboardingManagerMock: OnboardingStepsProvider, OnboardingDownloadRe
     private(set) var capturedURL: URL?
     private(set) var didCallEvaluateOnboardingFlow = false
 
-    var onboardingSteps: [DuckDuckGo.OnboardingIntroStep] = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+    var onboardingSteps: [DuckDuckGo.OnboardingIntroStep] = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
 
     private(set) var didCallSelectDownloadReason = false
     private(set) var capturedDownloadReason: OnboardingDownloadReason?

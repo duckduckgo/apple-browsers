@@ -258,9 +258,7 @@ private final class UnloadableStubEngine: AIChatLocalModelEngine, AIChatLocalMod
         unloadCount += 1
     }
 
-    func unloadModelAndWait() async {
-        unloadCount += 1
-    }
+    func shutDown() async {}
 }
 
 @MainActor

@@ -55,6 +55,7 @@ public final class AIChatLlamaEngine: AIChatLocalModelEngine {
     // Only touched on `queue`, which also runs every llama.cpp call, one at a time.
     private var loaded: (fileURL: URL, model: AIChatLlamaLoadedModel)?
     private var idleUnload: DispatchWorkItem?
+    private var isShutDown = false
 
     /// - Parameters:
     ///   - idleUnloadDelay: How long the model stays in memory after a run.
@@ -98,7 +99,8 @@ public final class AIChatLlamaEngine: AIChatLocalModelEngine {
     /// Opens llama.cpp ahead of the first run. The first open on a device compiles llama.cpp's GPU
     /// code, which took 18 s on an iPhone; later opens reuse it.
     public func prepare() {
-        queue.async { [runtime] in
+        queue.async { [self] in
+            guard !isShutDown else { return }
             do {
                 try runtime.openLibrary()
             } catch {
@@ -114,10 +116,13 @@ public final class AIChatLlamaEngine: AIChatLocalModelEngine {
         }
     }
 
-    /// Like `unloadModel()`, but returns once the memory is freed.
-    public func unloadModelAndWait() async {
+    /// Frees the model for good, once any run in progress ends, and returns when the memory is freed.
+    /// llama.cpp aborts the app in `exit()` while a model is loaded, so later runs end as cancelled
+    /// instead of loading it again.
+    public func shutDown() async {
         await withCheckedContinuation { continuation in
             queue.async { [weak self] in
+                self?.isShutDown = true
                 self?.unloadNow()
                 continuation.resume()
             }
@@ -150,6 +155,7 @@ public final class AIChatLlamaEngine: AIChatLocalModelEngine {
                           fileURL: URL?,
                           stop: StopFlag,
                           continuation: AsyncThrowingStream<AIChatLocalModelEngineEvent, Error>.Continuation) throws {
+        if isShutDown { throw CancellationError() }
         idleUnload?.cancel()
         defer { scheduleIdleUnload() }
         guard let fileURL else {

@@ -265,7 +265,8 @@ final class AIChatLocalModelServiceDownloadableTests {
         await waitUntil { page.chunks.last?.done == true }
 
         #expect(page.chunks.last?.status == .cancelled)
-        #expect(llama.unloadCount == 1)
+        #expect(llama.shutDownCount == 1)
+        #expect(llama.unloadCount == 0)
         #expect(installer.userCalls.isEmpty)
     }
 
@@ -304,6 +305,7 @@ private final class SettableEngine: AIChatLocalModelEngine, AIChatLocalModelUnlo
     var keepsRunning = false
     private(set) var runRequests: [AIChatLocalRunRequest] = []
     private(set) var unloadCount = 0
+    private(set) var shutDownCount = 0
 
     init(model: AIChatLocalModelInfo) {
         self.model = model
@@ -323,8 +325,8 @@ private final class SettableEngine: AIChatLocalModelEngine, AIChatLocalModelUnlo
         unloadCount += 1
     }
 
-    func unloadModelAndWait() async {
-        unloadCount += 1
+    func shutDown() async {
+        shutDownCount += 1
     }
 }
 

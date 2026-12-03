@@ -891,7 +891,6 @@ class MainViewController: UIViewController {
         )
         self.duckAIEntryInstrumentation = DefaultDuckAIEntryInstrumentation(
             wideEvent: AppDependencyProvider.shared.wideEvent,
-            isEnabled: { featureFlagger.isFeatureOn(.duckAIEntryWideEvent) },
             completeOrphanedFlowsOnInit: true
         )
         self.syncAutoRestoreHandler = syncAutoRestoreHandler

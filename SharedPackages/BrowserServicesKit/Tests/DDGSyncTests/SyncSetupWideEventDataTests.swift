@@ -120,13 +120,13 @@ struct SyncSetupWideEventDataTests {
         for index in 0..<30 {
             data.recordStep(index.isMultiple(of: 2) ? .codeScreen : .codeEntry)
         }
-        data.recordStep(.errorScreen)
+        data.recordStep(.restoreOffer)
 
         let steps = params(data)["feature.data.ext.steps"]?.components(separatedBy: ",") ?? []
         #expect(steps.count == 20)
         #expect(steps.first == "started")
         #expect(steps.last == "truncated")
-        #expect(params(data)["feature.data.ext.last_step"] == "error_screen")
+        #expect(params(data)["feature.data.ext.last_step"] == "restore_offer")
     }
 
     @available(iOS 16, macOS 13, *)

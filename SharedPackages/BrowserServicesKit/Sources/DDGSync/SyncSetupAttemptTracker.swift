@@ -51,12 +51,6 @@ public final class SyncSetupAttemptTracker {
     private let now: () -> Date
     private var attempt: SyncSetupWideEventData?
     private var supportedFlowVersion: SyncSetupWideEventData.FlowVersion?
-    private struct ErrorOnScreen {
-        let error: SyncConnectionError
-        let underlyingError: Error?
-    }
-
-    private var errorOnScreen: ErrorOnScreen?
     private var failureDetail: Error?
 
     public init(wideEvent: WideEventManaging,
@@ -188,17 +182,6 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
-    public func recordErrorScreen(for error: SyncConnectionError, underlyingError: Error?) {
-        guard attempt != nil else { return }
-        errorOnScreen = ErrorOnScreen(error: error, underlyingError: underlyingError)
-        recordStep(.errorScreen)
-    }
-
-    public func closeErrorScreen() {
-        guard let errorOnScreen, attempt?.steps.last == .errorScreen else { return }
-        end(with: errorOnScreen.error, underlyingError: errorOnScreen.underlyingError)
-    }
-
     public func end(with error: SyncConnectionError, underlyingError: Error?) {
         end(error.syncSetupWideEventOutcome, underlyingError: underlyingError)
     }
@@ -228,7 +211,6 @@ public final class SyncSetupAttemptTracker {
         attempt.end(at: now())
         wideEvent.completeFlow(attempt, status: outcome.status, onComplete: { _, _ in })
         self.attempt = nil
-        errorOnScreen = nil
         failureDetail = nil
     }
 

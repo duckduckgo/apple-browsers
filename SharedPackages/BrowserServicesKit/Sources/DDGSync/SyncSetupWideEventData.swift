@@ -259,7 +259,6 @@ extension SyncSetupWideEventData {
         case accountCreated = "account_created"
         case syncThisDeviceOffer = "sync_this_device_offer"
         case restoreOffer = "restore_offer"
-        case errorScreen = "error_screen"
         case recoveryCodeShown = "recovery_code_shown"
         case successScreenShown = "success_screen_shown"
     }

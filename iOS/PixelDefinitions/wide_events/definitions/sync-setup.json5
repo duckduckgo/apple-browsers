@@ -78,7 +78,6 @@
                             "account_created",
                             "sync_this_device_offer",
                             "restore_offer",
-                            "error_screen",
                             "recovery_code_shown",
                             "success_screen_shown"
                         ]

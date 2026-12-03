@@ -105,8 +105,6 @@ final class SyncSetupAttemptTrackerTests {
 
         start()
         tracker.recordDeviceAuthShown()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
         start()
         tracker.succeed(.recoveryCodeShown)
 
@@ -143,66 +141,6 @@ final class SyncSetupAttemptTrackerTests {
 
         #expect(sent.count == 1)
         #expect(sent.first?.status == .unknown(reason: "duplicated"))
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Try Again then success ends as SUCCESS with error_screen in steps", .timeLimit(.minutes(1)))
-    func tryAgainThenSuccess() {
-        start()
-        tracker.recordStep(.preparingSync)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-
-        #expect(wideEvent.completions.isEmpty)
-
-        tracker.recordStep(.preparingSync)
-        tracker.succeed(.successScreenShown)
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
-        #expect(sent.first?.parameters["feature.data.ext.steps"] == "started,preparing_sync,error_screen,preparing_sync,success_screen_shown")
-        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen ends as FAILURE with that error as status_reason", .timeLimit(.minutes(1)))
-    func closingErrorScreen() {
-        start()
-        tracker.recordStep(.preparingSync)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .failure)
-        #expect(sent.first?.parameters["feature.data.ext.status_reason"] == "account_creation_failed")
-        #expect(sent.first?.parameters["feature.data.ext.last_step"] == "error_screen")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen after a successful retry sends nothing more", .timeLimit(.minutes(1)))
-    func closingErrorScreenAfterAttemptEnded() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.succeed(.successScreenShown)
-        tracker.closeErrorScreen()
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen after Try Again moved on leaves the retry open", .timeLimit(.minutes(1)))
-    func closingErrorScreenDuringRetry() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.recordStep(.preparingSync)
-        tracker.closeErrorScreen()
-
-        #expect(wideEvent.completions.isEmpty)
-
-        tracker.succeed(.successScreenShown)
-
-        #expect(sent.count == 1)
-        #expect(sent.first?.status == .success)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -554,18 +492,6 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Closing the error screen sends the error the screen showed", .timeLimit(.minutes(1)))
-    func closingErrorScreenSendsItsUnderlyingError() {
-        start()
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: underlyingError)
-        tracker.closeErrorScreen()
-
-        #expect(sent.first?.status == .failure)
-        #expect(sent.first?.parameters["feature.data.ext.error.domain"] == "TestDomain")
-        #expect(sent.first?.parameters["feature.data.ext.error.code"] == "42")
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A FAILURE without an underlying error sends no error fields", .timeLimit(.minutes(1)))
     func failureWithoutUnderlyingError() {
         start()
@@ -598,8 +524,6 @@ final class SyncSetupAttemptTrackerTests {
     @Test("Calls without an open attempt send nothing", .timeLimit(.minutes(1)))
     func callsWithoutOpenAttempt() {
         tracker.recordStep(.codeScreen)
-        tracker.recordErrorScreen(for: .accountCreationFailed, underlyingError: nil)
-        tracker.closeErrorScreen()
         tracker.end(.userClosed)
         tracker.succeed(.successScreenShown)
 

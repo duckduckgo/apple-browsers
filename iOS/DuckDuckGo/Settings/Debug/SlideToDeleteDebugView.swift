@@ -91,6 +91,7 @@ struct SlideToDeleteDebugView: View {
                 }
                 .accessibilityIdentifier("SlideToDelete.Debug.DoubleLength")
                 SlideToDeleteControl(title: title,
+                                     accessibilityIdentifier: "SlideToDelete.Debug.Preview",
                                      variant: variant,
                                      style: style,
                                      onHapticRequest: { hapticRequests += 1 },
@@ -98,7 +99,6 @@ struct SlideToDeleteDebugView: View {
                     completed = true
                 }
                 .id(previewID)
-                .accessibilityIdentifier("SlideToDelete.Debug.Preview")
                 .listRowInsets(EdgeInsets(top: 16, leading: 12, bottom: 16, trailing: 12))
                 Text(verbatim: completed ? "Slide completed. No data deleted." : "Slide to the end, move back, then try again. Release at the end to complete.")
                     .font(.footnote)

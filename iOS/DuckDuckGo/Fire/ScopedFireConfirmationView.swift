@@ -153,8 +153,11 @@ struct ScopedFireConfirmationView: View {
             ForEach(viewModel.buttons.indices, id: \.self) { index in
                 let button = viewModel.buttons[index]
                 if button.style == .slide {
-                    SlideToDeleteControl(title: button.title, variant: slideVariant, style: slideStyle, action: button.action)
-                        .accessibilityIdentifier(button.accessibilityIdentifier)
+                    SlideToDeleteControl(title: button.title,
+                                         accessibilityIdentifier: button.accessibilityIdentifier,
+                                         variant: slideVariant,
+                                         style: slideStyle,
+                                         action: button.action)
                 } else {
                     Button(action: button.action) {
                         Text(button.title)

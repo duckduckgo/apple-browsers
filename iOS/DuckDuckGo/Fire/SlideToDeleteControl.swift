@@ -101,6 +101,7 @@ enum SlideToDeleteVariant: String, CaseIterable, Identifiable {
 
 struct SlideToDeleteControl: View {
     let title: String
+    let accessibilityIdentifier: String
     var variant: SlideToDeleteVariant = .defaultValue
     var style: SlideToDeleteStyle = .defaultValue
     var onHapticRequest: () -> Void = { }
@@ -150,6 +151,7 @@ struct SlideToDeleteControl: View {
             .background(SlideToDeleteFeedbackView(feedback: feedback))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
+            .accessibilityIdentifier(accessibilityIdentifier)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 _ = state.complete(translation: 1, travel: 1)

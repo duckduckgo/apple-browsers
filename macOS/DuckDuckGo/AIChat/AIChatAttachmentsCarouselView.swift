@@ -34,7 +34,6 @@ final class AIChatAttachmentsCarouselView: NSView {
     private enum Constants {
         static let cardSpacing: CGFloat = 6
         static let pillSpacing: CGFloat = 4
-        /// Puts a pill's left edge under the left edge of the attach icon in the tools row below.
         static let pillLeadingInset: CGFloat = 4
     }
 

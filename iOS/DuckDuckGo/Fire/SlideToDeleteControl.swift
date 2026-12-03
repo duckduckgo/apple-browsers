@@ -119,28 +119,34 @@ struct SlideToDeleteControl: View {
     @State private var state = SlideToDeleteState()
     @StateObject private var feedback = SlideToDeleteFeedback()
 
-    private let minimumHeight: CGFloat = 60
+    private let trackHeight: CGFloat = 60
     private let handleInset: CGFloat = 3
     private var effectiveStyle: SlideToDeleteStyle { style.resolved(isGlassAvailable: SlideToDeleteStyle.isGlassAvailable) }
     private var direction: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
 
     var body: some View {
-        // Keep height when label shrinks.
-        Text(" ")
-            .font(.body.weight(.medium))
-            .padding(.vertical)
-            .frame(maxWidth: .infinity, minHeight: minimumHeight)
-            .background {
-                GeometryReader { geometry in
-                    track(size: geometry.size)
-                }
-            }
+        VStack(spacing: 8) {
+            sliderControl
+            Text(title)
+                .font(.body.weight(.medium))
+                .foregroundColor(Color(designSystemColor: .destructivePrimary))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var sliderControl: some View {
+        Color.clear
+            .frame(height: trackHeight)
             .overlay {
                 GeometryReader { geometry in
-                    slider(size: geometry.size)
+                    ZStack {
+                        track(size: geometry.size)
+                        slider(size: geometry.size)
+                    }
                 }
             }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .background(SlideToDeleteFeedbackView(feedback: feedback))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
@@ -192,17 +198,9 @@ struct SlideToDeleteControl: View {
         let fillHeight = max(size.height - handleInset * 2, 0)
         let fillWidth = fillHeight + progress * travel
         let trackWidth = max(size.width - handleInset * 2, 0)
-        let label = Text(title)
-            .font(.body.weight(.medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
-            .allowsTightening(true)
-            .padding(.horizontal, max(minimumHeight + 8, size.height))
-            .frame(width: size.width, height: size.height)
         return ZStack {
             Capsule()
                 .fill(Color(designSystemColor: .controlsFillPrimary))
-            label.foregroundColor(Color(designSystemColor: .destructivePrimary))
             ZStack {
                 if variant == .gradient {
                     LinearGradient(colors: [Color(designSystemColor: .destructivePrimary), Color(singleUseColor: .fireModeAccent)],
@@ -212,9 +210,6 @@ struct SlideToDeleteControl: View {
                 }
             }
             .frame(width: trackWidth, height: fillHeight)
-            .overlay {
-                label.foregroundColor(Color(designSystemColor: .destructiveContentPrimary))
-            }
             .mask(alignment: .leading) {
                 Capsule().frame(width: fillWidth, height: fillHeight)
             }

@@ -79,7 +79,7 @@ private struct RedesignedFavoritesSection: View {
         if model.isEmpty {
             if onAddFavorite != nil {
                 emptyState
-                    .padding(Metrics.contentPadding)
+                    .padding(.horizontal, Metrics.contentPadding)
             }
         } else {
             FavoritesExpansionContainer(
@@ -376,7 +376,9 @@ private struct FavoritesExpansionContainer<Header: View, Grid: View>: View, Anim
                 .padding(.top, -Metrics.liftPreviewPadding)
                 .padding(.horizontal, -Metrics.liftPreviewPadding)
         }
-        .padding(Metrics.contentPadding)
+        .padding(.horizontal, Metrics.contentPadding)
+        // Without the card, vertical padding would only widen the gaps to the neighboring modules.
+        .padding(.vertical, Metrics.contentPadding * progress)
         .background {
             RedesignedNewTabPageModuleBackground()
                 .opacity(progress)

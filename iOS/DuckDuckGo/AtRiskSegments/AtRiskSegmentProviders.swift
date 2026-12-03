@@ -96,6 +96,7 @@ struct ActiveDaysProvider: ActiveDaysProviding {
 protocol DefaultBrowserStatusProviding {
     /// `nil` when the status can't be determined.
     func isDefaultBrowser() -> Bool?
+    func savedIsDefaultBrowser() -> Bool?
 }
 
 /// Reads only the status the default browser check last saved.
@@ -104,6 +105,10 @@ extension DefaultBrowserInfoStore: DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool? {
         defaultBrowserContext?.isDefaultBrowser
     }
+
+    func savedIsDefaultBrowser() -> Bool? {
+        storage.defaultBrowserContext?.isDefaultBrowser
+    }
 }
 
 /// The app's real inputs to the evaluator.
@@ -111,6 +116,12 @@ struct AtRiskSegmentAppInputs {
     let installDate: () -> Date?
     let activeDays: ActiveDaysProviding
     let defaultBrowser: DefaultBrowserStatusProviding
+
+    init(installDate: @escaping () -> Date?, activeDays: ActiveDaysProviding, defaultBrowser: DefaultBrowserStatusProviding) {
+        self.installDate = installDate
+        self.activeDays = activeDays
+        self.defaultBrowser = defaultBrowser
+    }
 
     init(storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>) {
         let installDate = { StatisticsUserDefaults().installDate }

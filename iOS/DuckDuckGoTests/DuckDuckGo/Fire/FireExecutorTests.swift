@@ -784,20 +784,19 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockTabManager.isCurrentTabCalledWith, tabViewModel.tab)
     }
     
-    func testSingleTabBurnMetricsCoverWholeExecutorAndReadFlagForEachRequest() async {
+    func testSingleTabBurnMetricsCoverWholeExecutorForEachRequest() async {
         let pixels = PixelKitMock()
         var now: CFTimeInterval = 0
         let reporter = DataClearingPixelsReporter(pixelFiring: pixels, timeProvider: { now })
         let executor = makeFireExecutor(pixelsReporter: reporter, clearAppSwitcherSnapshots: { now += 2 })
         let request = makeFireRequest(options: [.tabs, .data], scope: .tab(viewModel: makeTabViewModel()))
 
-        for enabled in [false, true, false] {
-            mockFeatureFlagger.enabledFeatureFlags = enabled ? [.singleTabBurnOptimization] : []
+        for _ in 0..<2 {
             await executor.burn(request: request, applicationState: .unknown)
             let calls = pixels.actualFireCalls.filter { $0.pixel is SingleTabBurnPixels }
             XCTAssertEqual(calls.suffix(2).map(\.pixel.name), ["fire_single-tab-burn_requested", "fire_single-tab-burn_finished"])
             XCTAssertEqual(calls.last?.pixel.parameters, [
-                "optimization_enabled": String(enabled), "duration_ms": "2000", "tab_closure_ms": "100"
+                "duration_ms": "2000", "tab_closure_ms": "100"
             ])
             XCTAssertFalse(executor.burnInProgress)
         }

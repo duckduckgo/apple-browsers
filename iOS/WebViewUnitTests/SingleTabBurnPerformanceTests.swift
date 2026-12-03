@@ -26,7 +26,7 @@ import WKAbstractions
 
 @MainActor
 final class SingleTabBurnPerformanceTests: XCTestCase {
-    func testPairedWebsiteDataCleanupPerformance() async throws {
+    func testWebsiteDataCleanupPerformance() async throws {
         let environment = ProcessInfo.processInfo.environment
         guard environment["RUN_SINGLE_TAB_BURN_BENCHMARK"] == "1" else {
             throw XCTSkip("Opt in with RUN_SINGLE_TAB_BURN_BENCHMARK=1")
@@ -75,32 +75,29 @@ final class SingleTabBurnPerformanceTests: XCTestCase {
                                       fireModeMemoryCacheCleaner: MockMemoryCacheCleaner())
         var samples: [[String: Any]] = []
         for fixture in [Fixture.dense, Fixture.small] {
-            for pair in 0..<(warmups + iterations) {
-                for enabled in pair.isMultiple(of: 2) ? [false, true] : [true, false] {
-                    flags.enabledFeatureFlags = enabled ? [.singleTabBurnOptimization] : []
-                    try await prepare(fixture, store: store)
-                    let start = ProcessInfo.processInfo.systemUptime
-                    let result = await manager.clear(dataStore: WebsiteDataStoreWrapper(wrapped: store), forDomains: fixture.visitedDomains, isFireMode: false)
-                    let milliseconds = (ProcessInfo.processInfo.systemUptime - start) * 1_000
-                    try result.safelyRemovableData.result.get()
-                    try result.fireproofableData.result.get()
-                    try result.cookies.result.get()
-                    try result.observationsData.result.get()
-                    try await validate(fixture, store: store)
-                    let sample: [String: Any] = [
-                        "workload": fixture.name, "pair": pair - warmups, "warmup": pair < warmups,
-                        "enabled": enabled, "total_ms": milliseconds,
-                        "cookies_ms": try duration(result.cookies),
-                        "safe_data_ms": try duration(result.safelyRemovableData),
-                        "fireproofable_data_ms": try duration(result.fireproofableData),
-                        "cookie_count": fixture.cookies.count, "deleted_cookie_count": fixture.deletedCookieCount,
-                        "validation": "passed", "debug": _isDebugAssertConfiguration(),
-                        "os": ProcessInfo.processInfo.operatingSystemVersionString
-                    ]
-                    samples.append(sample)
-                    let json = try JSONSerialization.data(withJSONObject: sample, options: [.sortedKeys])
-                    print("BURN_BENCHMARK_SAMPLE \(try XCTUnwrap(String(data: json, encoding: .utf8)))")
-                }
+            for iteration in 0..<(warmups + iterations) {
+                try await prepare(fixture, store: store)
+                let start = ProcessInfo.processInfo.systemUptime
+                let result = await manager.clear(dataStore: WebsiteDataStoreWrapper(wrapped: store), forDomains: fixture.visitedDomains, isFireMode: false)
+                let milliseconds = (ProcessInfo.processInfo.systemUptime - start) * 1_000
+                try result.safelyRemovableData.result.get()
+                try result.fireproofableData.result.get()
+                try result.cookies.result.get()
+                try result.observationsData.result.get()
+                try await validate(fixture, store: store)
+                let sample: [String: Any] = [
+                    "workload": fixture.name, "iteration": iteration - warmups, "warmup": iteration < warmups,
+                    "total_ms": milliseconds,
+                    "cookies_ms": try duration(result.cookies),
+                    "safe_data_ms": try duration(result.safelyRemovableData),
+                    "fireproofable_data_ms": try duration(result.fireproofableData),
+                    "cookie_count": fixture.cookies.count, "deleted_cookie_count": fixture.deletedCookieCount,
+                    "validation": "passed", "debug": _isDebugAssertConfiguration(),
+                    "os": ProcessInfo.processInfo.operatingSystemVersionString
+                ]
+                samples.append(sample)
+                let json = try JSONSerialization.data(withJSONObject: sample, options: [.sortedKeys])
+                print("BURN_BENCHMARK_SAMPLE \(try XCTUnwrap(String(data: json, encoding: .utf8)))")
             }
         }
         let attachment = XCTAttachment(data: try JSONSerialization.data(withJSONObject: samples, options: [.sortedKeys]),

@@ -266,13 +266,10 @@ class FireExecutor: FireExecuting {
     func burn(request: FireRequest,
               applicationState: DataStoreWarmup.ApplicationState) async {
         let singleTabMeasurement: DataClearingPixelsReporter.Measurement?
-        let singleTabOptimizationEnabled: Bool
         if case .tab = request.scope {
-            singleTabOptimizationEnabled = featureFlagger.isFeatureOn(.singleTabBurnOptimization)
             singleTabMeasurement = pixelsReporter.beginMeasurement()
-            pixelsReporter.fireSingleTabBurnRequested(optimized: singleTabOptimizationEnabled, dropped: burnInProgress)
+            pixelsReporter.fireSingleTabBurnRequested(dropped: burnInProgress)
         } else {
-            singleTabOptimizationEnabled = false
             singleTabMeasurement = nil
         }
         var tabClosureDuration: TimeInterval?
@@ -367,8 +364,7 @@ class FireExecutor: FireExecuting {
         // Reset prepared state for next burn cycle
         preparedOptions = []
         if let singleTabMeasurement {
-            pixelsReporter.fireSingleTabBurnFinished(optimized: singleTabOptimizationEnabled,
-                                                     measurement: singleTabMeasurement,
+            pixelsReporter.fireSingleTabBurnFinished(measurement: singleTabMeasurement,
                                                      tabClosure: tabClosureDuration)
         }
     }

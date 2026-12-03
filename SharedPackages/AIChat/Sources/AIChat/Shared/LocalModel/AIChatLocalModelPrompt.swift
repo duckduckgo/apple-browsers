@@ -32,7 +32,7 @@ enum AIChatLocalModelPrompt {
     ///
     /// The prompts come from Windows' chip eval: given the summarize prompt, Gemma 4 E2B answered every
     /// chip as a plain summary, and the Q&A chip ignored the questions.
-    enum SummaryChip: String, CaseIterable {
+    enum SummaryChip: String {
         case keyTakeaways = "key-takeaways"
         case summarizeThread = "summarize-thread"
         case faqSummary = "faq-summary"

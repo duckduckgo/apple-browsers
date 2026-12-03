@@ -77,7 +77,6 @@ struct FireRequest {
         case escapeHatch
         case tabSwitcher
         case settings
-        case quickFire
         case deeplink
         case autoClear
         case chatSuggestions

@@ -638,7 +638,6 @@ final class DataClearingWideEventDataTests: XCTestCase {
         XCTAssertEqual(DataClearingWideEventData.Source.browsing.rawValue, "browsing")
         XCTAssertEqual(DataClearingWideEventData.Source.tabSwitcher.rawValue, "tabSwitcher")
         XCTAssertEqual(DataClearingWideEventData.Source.settings.rawValue, "settings")
-        XCTAssertEqual(DataClearingWideEventData.Source.quickFire.rawValue, "quickFire")
         XCTAssertEqual(DataClearingWideEventData.Source.deeplink.rawValue, "deeplink")
         XCTAssertEqual(DataClearingWideEventData.Source.autoClear.rawValue, "autoClear")
     }

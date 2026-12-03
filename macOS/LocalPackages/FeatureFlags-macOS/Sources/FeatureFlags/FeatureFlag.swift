@@ -1178,11 +1178,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow), category: .sync)
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent), category: .sync)
-
         case .syncLoginAuditLog:
-            Config(source: .remoteReleasable(SyncSubfeature.loginAuditLog), category: .sync)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginAuditLog), category: .sync)
         case .syncLoginNotification:
-            Config(source: .remoteReleasable(SyncSubfeature.loginNotification), category: .sync)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginNotification), category: .sync)
         case .syncAuditLogBackgroundPolling:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.auditLogBackgroundPolling), category: .sync)
         case .bookmarksReorderByName:

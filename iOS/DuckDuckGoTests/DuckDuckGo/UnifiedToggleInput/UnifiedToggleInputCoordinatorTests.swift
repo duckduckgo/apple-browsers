@@ -1033,6 +1033,15 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                        "Unlocking must restore normal showExpanded behaviour")
     }
 
+    func test_setOnboardingControlsLocked_disablesTheChatsButtonUntilUnlocked() {
+        sut.setOnboardingControlsLocked(true)
+        XCTAssertFalse(sut.viewController.aiTabChatsButton.isEnabled,
+                       "The iPad Chats button must not open the chats list while the onboarding lock is active")
+
+        sut.setOnboardingControlsLocked(false)
+        XCTAssertTrue(sut.viewController.aiTabChatsButton.isEnabled)
+    }
+
     // MARK: - Display State: hide
 
     func test_hide_setsDisplayState() {

@@ -2672,7 +2672,8 @@ class MainViewController: UIViewController {
         idleReturnEligibilityManager: idleReturnEligibilityManager,
         afterInactivityOptionAdapter: afterInactivityOptionAdapter,
         lastTabShortcutAdapter: lastTabShortcutAdapter,
-        instrumentation: ntpAfterIdleInstrumentation
+        instrumentation: ntpAfterIdleInstrumentation,
+        duckAIGridContentProvider: DuckAIGridContentResolver(featureFlagger: featureFlagger, storageHandler: duckAiNativeStorageHandler)
     )
 
     /// Re-presents the tab switcher after a burn. No-op when the NTP isn't showing.

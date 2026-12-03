@@ -200,12 +200,13 @@ extension MainViewController {
         guard animated && !UIAccessibility.isReduceMotionEnabled else {
             // The page modules only come back through the return steps, so a close without travel runs them too.
             coordinator.beginReturnToNewTabPage(inputMode: restingMode)
+            // Resigning first: reparenting a focused text field into the slot makes UIKit refocus it, which re-opens the session.
+            coordinator.viewController.deactivateInput()
             UIView.performWithoutAnimation {
                 coordinator.applyRenderStateForReturnTravel()
                 resizeNewTabPageInputSlotForReturn()
                 transitionSource?.setFocusedPose(nil)
             }
-            coordinator.viewController.deactivateInput()
             viewCoordinator.finishUnifiedToggleInputOmnibarDismiss()
             finish()
             return
@@ -315,6 +316,9 @@ extension MainViewController {
                                          safeAreaTop: view.safeAreaInsets.top,
                                          bottomInputHeight: coordinator.editingHeight(),
                                          showsModules: coordinator.contentViewController.isShowingRedesignedSearchModules)
+        // The focused frame is the input card, the resting one the whole input view, so the modules travel from where
+        // they start rather than from the resting frame's bottom.
+        pose.modulesOffset += transitionSource.modulesOverlapWithSearchInput
         // The same input view travels between the chrome and the slot, top pinned in both, and its height changes with the
         // mode. Aligning its top keeps it landing on the slot whatever height it had when the slot was measured.
         let focusedInputViewFrame = inputContainer.untransformedFrame(of: inputContainer.bounds, in: view)

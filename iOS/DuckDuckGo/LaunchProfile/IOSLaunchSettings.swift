@@ -26,6 +26,7 @@ import Core
 import FeatureFlags_iOS
 import Foundation
 import LaunchProfile
+import Persistence
 import PrivacyConfig
 
 /// Every key a `-launchProfile` can set on iOS. Settings apply in the order listed in `make`.
@@ -45,10 +46,13 @@ enum IOSLaunchSettings {
         var tabsPersistence: () throws -> TabsModelPersisting
         var isPad: Bool
         var appSettings: AppSettings
+        /// The app's file-backed key-value store, opened only when a key writes to it.
+        var keyValueStore: () throws -> ThrowingKeyValueStoring
         var appDefaults: UserDefaults
         /// The app-configuration group: Duck.ai settings and custom configuration URLs.
         var appConfigurationDefaults: UserDefaults
         var aiChatDebugSettings: AIChatDebugSettingsHandling
+        var statistics: StatisticsUserDefaults
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
@@ -59,11 +63,12 @@ enum IOSLaunchSettings {
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
-            + settingsScreen(dependencies.appSettings)
+            + settingsScreen(dependencies.appSettings, keyValueStore: dependencies.keyValueStore)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
+                        statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults))
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )

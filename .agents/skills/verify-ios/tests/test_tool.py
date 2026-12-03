@@ -6,10 +6,11 @@ from unittest import mock
 
 TMP = tempfile.mkdtemp(prefix="verify-ios-test-")
 os.environ["VERIFY_IOS_HOME"] = TMP   # before importing: every path below lives in this temp dir
+os.environ["VERIFY_IOS_REAP"] = "0"   # CLI runs here must never reap the Mac's real simulators; ReaperTests fake simctl
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 
-from verify_ios import compare, device, env, gallery, harness, page, steps, telemetry, video, web  # noqa: E402
+from verify_ios import compare, device, env, gallery, harness, page, reap, steps, telemetry, video, web  # noqa: E402
 from verify_ios.device import parse_locator  # noqa: E402
 
 
@@ -208,6 +209,45 @@ class AppLogTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path + ".missing"))
 
 
+class AppBuildPackagesTests(unittest.TestCase):
+    """The app build uses pre-resolved packages only when VERIFY_IOS_PACKAGES names them, so a machine without access
+    to the private packages can still build"""
+
+    def app_build_command(self, packages):
+        calls = []
+
+        def fake_run(cmd, **_):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1)   # a failed build stops before any build state is recorded
+
+        with mock.patch.object(device.Device, "_ensure", return_value=False), \
+                mock.patch.object(device.Device, "udid", new_callable=mock.PropertyMock, return_value="UDID"), \
+                mock.patch.object(env, "source_stamp", return_value="stamp"), \
+                mock.patch.object(env, "PACKAGES", packages), \
+                mock.patch.object(device.subprocess, "run", side_effect=fake_run):
+            with self.assertRaises(env.Failed):
+                device.Device("iphone").build(app=True, runner=False)
+        self.assertEqual(len(calls), 1)
+        return calls[0]
+
+    def test_packages_dir_is_used_without_resolving(self):
+        cmd = self.app_build_command("/resolved/packages")
+        i = cmd.index("-clonedSourcePackagesDirPath")
+        self.assertEqual(cmd[i + 1], "/resolved/packages")
+        self.assertIn("-disableAutomaticPackageResolution", cmd)
+
+    def test_a_relative_packages_dir_is_made_absolute_for_every_build(self):
+        script = "import os; from verify_ios import env; print(env.PACKAGES); print(os.environ['VERIFY_IOS_PACKAGES'])"
+        p = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, cwd=TMP,
+                           env={**os.environ, "VERIFY_IOS_PACKAGES": "pkgs", "PYTHONPATH": os.path.join(env.SKILL, "lib")})
+        self.assertEqual(p.stdout.split(), [os.path.join(os.path.realpath(TMP), "pkgs")] * 2, p.stderr)
+
+    def test_without_packages_dir_the_build_resolves_its_own(self):
+        cmd = self.app_build_command("")
+        self.assertNotIn("-clonedSourcePackagesDirPath", cmd)
+        self.assertNotIn("-disableAutomaticPackageResolution", cmd)
+
+
 class BuildLocationTests(unittest.TestCase):
     def test_builds_live_in_the_worktree_and_git_ignores_them(self):
         for path in (env.APP_DD, env.RUNNER_DD):
@@ -222,6 +262,15 @@ class LocatorTests(unittest.TestCase):
         self.assertEqual(parse_locator("name=x")["sel"], {"label": "x"})
         self.assertEqual(parse_locator("web:css=#token"), {"web": "css", "value": "#token"})
 
+    def test_system_app_scope(self):
+        from verify_ios.driver import scoped
+        sel = parse_locator('app=springboard id="Passcode field"')["sel"]
+        self.assertEqual(scoped({"op": "type", "sel": sel}),
+                         {"op": "type", "sel": {"id": "Passcode field"}, "app": "com.apple.springboard"})
+        self.assertEqual(scoped({"op": "tap", "sel": {"id": "x"}}), {"op": "tap", "sel": {"id": "x"}})
+        with self.assertRaises(env.Failed):
+            scoped({"op": "tap", "sel": {"app": "com.apple.Preferences", "id": "x"}})
+
 
 class LaunchProfileTests(unittest.TestCase):
     def test_profile_pins_the_flags_without_internal_user(self):
@@ -230,6 +279,11 @@ class LaunchProfileTests(unittest.TestCase):
 
     def test_no_flags_means_no_profile(self):   # an empty object is an unknown key to the app
         self.assertIsNone(device.launch_profile({}))
+        self.assertIsNone(device.launch_profile({}, {}))
+
+    def test_proof_profile_is_sent_with_the_flags(self):
+        profile = json.loads(device.launch_profile({"a": True}, {"settings": {"theme": "dark"}, "tabs": ["https://example.com"]}))
+        self.assertEqual(profile, {"featureFlags": {"a": True}, "settings": {"theme": "dark"}, "tabs": ["https://example.com"]})
 
     def test_newest_result_line_is_read_from_the_log(self):
         log = ("2026-11-25 14:49:20.1 Df DuckDuckGo[1:2] [com.duckduckgo.mobile.ios:LaunchProfile] LAUNCH_PROFILE_APPLIED keys=a\n"
@@ -237,6 +291,126 @@ class LaunchProfileTests(unittest.TestCase):
                'LAUNCH_PROFILE_FAILED Unknown key "featureFlags.x".\n')
         self.assertEqual(device.launch_profile_line(log), 'LAUNCH_PROFILE_FAILED Unknown key "featureFlags.x".')
         self.assertIsNone(device.launch_profile_line("Timestamp Ty Process[PID:TID]\n"))
+
+
+class LaunchArgsTests(unittest.TestCase):
+    """The arguments `Device.launch` starts the app with, and the served-configuration check."""
+
+    def device(self, config_line=None):
+        d = device.Device.__new__(device.Device)
+        d.device, d._udid, d.web_port, d.runner_port, d.token, d.language = "iphone", "UDID", 1, 2, "tok", None
+        d.booted = lambda: True
+        d.install = lambda fresh=False: None
+        d.web = mock.Mock(ready_now=lambda: True, wait_ready=lambda t: {})
+        d._driver = mock.Mock(start=lambda: [], name="fake")
+        d.identity = lambda: {"ok": True}
+        d.launch_profile_line = lambda since: "LAUNCH_PROFILE_APPLIED keys=x"
+        logs = []
+        def run(cmd, **_):
+            logs.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, config_line or "", "")
+        d.logs = logs
+        patches = [mock.patch.object(env, "PINNED_FLAGS", {}), mock.patch.object(env, "flag_problem", lambda f: None),
+                   mock.patch.object(env, "port_listening", lambda *a: False), mock.patch.object(device, "run", run),
+                   mock.patch.object(device.time, "sleep", lambda s: None)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return d
+
+    def test_a_profile_without_internal_user_launches_as_before(self):
+        d = self.device()
+        out = d.launch(flags={"a": True}, profile={"settings": {"theme": "dark"}})
+        args = d.driver.launch.call_args[0][1]
+        # what main sends: UI-test mode, en-US, the profile with the flags, then the -ff. fallbacks
+        self.assertEqual(args, ["isRunningUITests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchProfile",
+                                '{"featureFlags": {"a": true}, "settings": {"theme": "dark"}}', "-ff.a", "true"])
+        self.assertNotIn("configOverride", out)
+        self.assertEqual(d.logs, [], "no configuration check without privacyConfigURL")
+
+    def test_a_served_configuration_must_be_applied(self):
+        url = "http://127.0.0.1:9/served/abc/config.json"
+        line = f"2026 Df DuckDuckGo[1:2] [x:Configuration] CONFIG_OVERRIDE_APPLIED version=42 etag=e source={url}\n"
+        out = self.device(line).launch(profile={"internalUser": True, "privacyConfigURL": url})
+        self.assertEqual(out["configOverride"], f"CONFIG_OVERRIDE_APPLIED version=42 etag=e source={url}")
+
+    def test_a_configuration_the_app_could_not_fetch_fails_the_launch(self):
+        url = "http://127.0.0.1:9/served/abc/config.json"
+        line = f"x CONFIG_OVERRIDE_FAILED action=set_url reason=download_failed source={url}\n"
+        with self.assertRaises(env.Failed) as cm:
+            self.device(line).launch(profile={"internalUser": True, "privacyConfigURL": url})
+        self.assertIn("download_failed", str(cm.exception))
+
+    def test_internal_user_keys_are_read_flat_and_nested(self):
+        url = "http://127.0.0.1:9/c.json"
+        self.assertEqual(device.internal_user_keys({"privacyConfigURL": url}), ["privacyConfigURL"])
+        self.assertEqual(device.internal_user_keys({"debug": {"configURLs": {"privacyConfiguration": url}}}),
+                         ["debug.configURLs.privacyConfiguration"])
+        self.assertEqual(device.internal_user_keys({"debug.configURLs": {"surrogates": url}}), ["debug.configURLs.surrogates"])
+        self.assertEqual(device.internal_user_keys({"tabs": [url], "debug": {"daysSinceInstall": 8}}), [])
+
+
+class ServeTests(unittest.TestCase):
+    def test_served_files_are_named_by_content_and_reachable_from_the_fixture_port(self):
+        a, b = steps.serve("config.json", {"v": 1}), steps.serve("config.json", {"v": 2})
+        self.assertNotEqual(a, b, "two proofs serving different files under one name must not collide")
+        self.assertTrue(a.startswith(f"http://127.0.0.1:{env.fixture_port()}/served/"), a)
+        with open(os.path.join(env.served_dir(), *a.split("/served/")[1].split("/"))) as f:
+            self.assertEqual(json.load(f), {"v": 1})
+
+    def test_a_served_name_is_one_quoted_path_segment(self):
+        url = steps.serve("privacy config.json", "x")
+        self.assertTrue(url.endswith("/privacy%20config.json"), url)
+        for bad in ("../x.json", "a/b.json", "..", "."):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                steps.serve(bad, "x")
+
+    def test_serving_the_same_content_again_never_rewrites_the_file(self):
+        url = steps.serve("same.json", {"v": 3})
+        path = os.path.join(env.served_dir(), *url.split("/served/")[1].split("/"))
+        before = os.stat(path).st_ino
+        self.assertEqual(steps.serve("same.json", {"v": 3}), url)
+        self.assertEqual(os.stat(path).st_ino, before, "a server may be reading it")
+
+    def test_a_fixture_server_from_before_served_files_is_replaced(self):
+        import socket
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        old = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory",
+                                os.path.join(env.SKILL, "fixture")], stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               start_new_session=True)
+        self.addCleanup(lambda: old.poll() is None and (old.kill(), old.wait(5)))
+        with mock.patch.object(env, "fixture_port", lambda: port):
+            for _ in range(100):
+                if env.port_listening(port):
+                    break
+                time.sleep(0.05)
+            env.update_state(lambda st: st.__setitem__("fixture", dict(env.process_identity(old.pid), users=["cli"])))
+            out = device.fixture(user="iphone")
+            self.addCleanup(lambda: device.fixture(stop=True))
+            self.assertTrue(out["started"], out)
+            self.assertNotEqual(out["pid"], old.pid)
+            fx = env.load_state()["fixture"]
+            self.assertIn("fixture_server.py", fx["command"])
+            self.assertEqual(fx["users"], ["cli", "iphone"], "whoever needed the old server still needs this one")
+
+    def test_the_fixture_server_serves_pages_and_served_files(self):
+        import socket, urllib.request
+        url = steps.serve("hello.txt", "hi")
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        p = subprocess.Popen([sys.executable, "-I", os.path.join(env.SKILL, "lib/verify_ios/fixture_server.py"), str(port),
+                              os.path.join(env.SKILL, "fixture"), env.served_dir()], stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: (p.terminate(), p.wait(5)))
+        for _ in range(100):
+            if env.port_listening(port):
+                break
+            time.sleep(0.05)
+        base = f"http://127.0.0.1:{port}"
+        self.assertEqual(urllib.request.urlopen(f"{base}/served/{url.split('/served/')[1]}").read(), b"hi")
+        self.assertIn(b"verify-ios fixture", urllib.request.urlopen(f"{base}/index.html").read())
 
 
 class PreflightTests(unittest.TestCase):
@@ -266,11 +440,37 @@ class PreflightTests(unittest.TestCase):
             "flag the app won't override": ('"""x"""\nFLAGS = {"duckPlayer": True}\ndef run(ios): pass\n', "local overrides"),
             "language without a locale": ('"""x"""\nLANGUAGE = {"language": "fr"}\ndef run(ios): pass\n', "LANGUAGE"),
             "language as a string": ('"""x"""\nLANGUAGE = "fr"\ndef run(ios): pass\n', "LANGUAGE"),
+            "profile as a list": ('"""x"""\nPROFILE = ["tabs"]\ndef run(ios): pass\n', "PROFILE"),
+            "flags in the profile": ('"""x"""\nPROFILE = {"featureFlags": {"a": True}}\ndef run(ios): pass\n', "FLAGS"),
+            "flattened flag in the profile": ('"""x"""\nPROFILE = {"featureFlags.a": True}\ndef run(ios): pass\n', "FLAGS"),
+            "internal user on its own": ('"""x"""\nPROFILE = {"internalUser": True}\ndef run(ios): pass\n', "privacyConfigURL"),
+            "internal user for keys that don't need it": (
+                '"""x"""\nPROFILE = {"internalUser": True, "tabs": ["https://example.com"]}\ndef run(ios): pass\n',
+                "debug.configURLs"),
+            "internal user false": (
+                '"""x"""\nPROFILE = {"internalUser": False, "privacyConfigURL": "http://127.0.0.1:9/c.json"}\n'
+                'def run(ios): pass\n', "privacyConfigURL"),
+            "a key that needs internal user without it": (
+                '"""x"""\nPROFILE = {"debug": {"configURLs": {"surrogates": "http://127.0.0.1:9/s.json"}}}\n'
+                'def run(ios): pass\n', '"internalUser": true'),
         }
         for name, (body, expected) in cases.items():
             with self.subTest(name):
                 _, problems = harness.load(self.write(body))
                 self.assertTrue(any(expected in p for p in problems), problems)
+
+    def test_internal_user_is_accepted_with_a_key_that_needs_it(self):
+        url = '"http://127.0.0.1:9/c.json"'
+        for profile in (f'{{"internalUser": True, "privacyConfigURL": {url}}}',
+                        f'{{"internalUser": True, "debug": {{"configURLs": {{"privacyConfiguration": {url}}}}}}}',
+                        f'{{"internalUser": True, "debug.configURLs.privacyConfiguration": {url}}}'):
+            with self.subTest(profile):
+                _, problems = harness.load(self.write(f'"""x"""\nPROFILE = {profile}\ndef run(ios): pass\n'))
+                self.assertEqual(problems, [])
+
+    def test_profile_is_accepted(self):
+        _, problems = harness.load(self.write('"""x"""\nPROFILE = {"settings": {"theme": "dark"}}\ndef run(ios): pass\n'))
+        self.assertEqual(problems, [])
 
     def test_language_override_is_accepted(self):
         _, problems = harness.load(self.write('"""x"""\nLANGUAGE = {"language": "fr", "locale": "fr_FR"}\ndef run(ios): pass\n'))
@@ -419,16 +619,18 @@ class FakeDevice:
         self.cleaned = 0
         self.language = None
 
-    def launch(self, flags=None, language=None):
+    def launch(self, flags=None, language=None, profile=None):
+        self.launch_profile = profile
         if self.fail_launch:
             raise env.Failed("running app is not this worktree's build")
         self.language = dict(language or env.LANGUAGE)
         return dict(build=dict(runningSha="a" * 64), flags=flags, language=self.language)
 
-    def reset(self, flags=None, language=None):
+    def reset(self, flags=None, language=None, profile=None):
         if getattr(self, "fail_reset", False):
             raise env.Failed("AutomationServer never reported /contentBlockerReady true")
-        return self.launch(flags, language)
+        self.reset_profile = profile
+        return self.launch(flags, language, profile)
 
     def foreground(self):
         return self.fg
@@ -623,6 +825,29 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(r["video"], "recording.mp4")
             self.assertTrue(os.path.isfile(os.path.join(r["evidence"], "recording.mp4")))
 
+    def test_proof_profile_reaches_the_fresh_install(self):
+        profile = {"settings": {"theme": "dark"}}
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: (ios.reset(), ios.check("ok", True)))})
+        r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={}, device_obj=self.fake,
+                                profile=profile)
+        self.assertEqual(r["status"], "pass", r)
+        self.assertEqual(self.fake.reset_profile, profile)
+
+    def test_a_relaunch_reapplies_the_proof_profile(self):
+        profile = {"debug": {"daysSinceInstall": 8}}
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: (ios.reset(), ios.launch(), ios.check("ok", True)))})
+        r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={}, device_obj=self.fake,
+                                profile=profile)
+        self.assertEqual(r["status"], "pass", r)
+        self.assertEqual(self.fake.launch_profile, profile)
+
+    def test_profile_never_applied_is_an_error_not_a_pass(self):
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: ios.check("ok", True))})   # no reset
+        r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={}, device_obj=self.fake,
+                                profile={"settings": {"theme": "dark"}})
+        self.assertEqual(r["status"], "error", r)
+        self.assertIn("PROFILE was never applied", r["reason"])
+
     def test_recording_failure_is_an_evidence_problem_not_a_failed_proof(self):
         FakeVideo.fail_start = True
         r = self.run_proof(lambda ios: ios.check("ok", True))
@@ -743,6 +968,23 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(argv[-2:], ["--evidence-dir", os.path.realpath(out_dir)], manifest["rerun"])
         code, again = harness.prove(proof, evidence_dir=out_dir)
         self.assertNotEqual(again["evidence"], out["evidence"], "each run gets a fresh attempt folder")
+
+    def test_an_internal_user_run_says_so_in_the_report_and_manifest(self):
+        def write(profile):
+            proof = os.path.join(tempfile.mkdtemp(dir=TMP), "scenario.py")
+            with open(proof, "w") as f:
+                f.write(f'"""Served config."""\nDEVICES = ["iphone"]\nPROFILE = {profile}\n\n'
+                        'def run(ios):\n    ios.reset()\n    ios.check("ok", True)\n')
+            code, out = harness.prove(proof, evidence_dir=tempfile.mkdtemp(dir=TMP))
+            self.assertEqual(code, 0, out)
+            with open(out["report"]) as f, open(os.path.join(out["evidence"], "manifest.json")) as m:
+                return f.read(), json.load(m)
+        report, manifest = write('{"internalUser": True, "privacyConfigURL": "http://127.0.0.1:9/c.json"}')
+        self.assertTrue(manifest["internalUser"])
+        self.assertIn("- Internal user: on, for privacyConfigURL.", report)
+        report, manifest = write('{"tabs": ["https://example.com"]}')
+        self.assertFalse(manifest["internalUser"])
+        self.assertNotIn("Internal user", report)
 
     def test_passes_with_a_passing_check(self):
         r = self.run_proof(lambda ios: ios.check("something", True))
@@ -874,6 +1116,35 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(r["status"], "cancelled")
         self.assertEqual(self.fake.cleaned, 1)
         env.DeviceLock("iphone").acquire("lock was released").release()
+
+    def test_a_proof_stopped_by_its_session_still_deletes_its_simulator(self):
+        """Stopping or closing the session that runs `prove` (SIGTERM, SIGHUP) cancels the proof like Ctrl-C does."""
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig.name):
+                self.fake = FakeDevice()
+                path = os.path.join(tempfile.mkdtemp(dir=TMP), "stopped.py")
+                with open(path, "w") as f:
+                    f.write(f'"""The session running this proof goes away."""\nimport os\n\n\ndef run(ios):\n'
+                            f'    os.kill(os.getpid(), {int(sig)})\n    ios.check("never reached", True)\n')
+                before = signal.getsignal(sig)
+                code, out = harness.prove(path, ["iphone"], evidence_dir=tempfile.mkdtemp(dir=TMP), video=False)
+                self.assertEqual((code, out["results"][0]["status"]), (130, "cancelled"), out)
+                self.assertEqual(self.fake.cleaned, 1, "the simulator is deleted")
+                self.assertIs(signal.getsignal(sig), before)
+
+    def test_a_proof_started_with_nohup_survives_its_terminal_closing(self):
+        self.fake = FakeDevice()
+        path = os.path.join(tempfile.mkdtemp(dir=TMP), "nohup.py")
+        with open(path, "w") as f:
+            f.write('"""The terminal closes during a nohup proof."""\nimport os\nimport signal\n\n\ndef run(ios):\n'
+                    '    os.kill(os.getpid(), signal.SIGHUP)\n    ios.check("still running", True)\n')
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)   # what nohup does
+        try:
+            code, out = harness.prove(path, ["iphone"], evidence_dir=tempfile.mkdtemp(dir=TMP), video=False)
+            self.assertIs(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+        finally:
+            signal.signal(signal.SIGHUP, before)
+        self.assertEqual((code, out["results"][0]["status"]), (0, "pass"), out)
 
     def test_app_log_is_kept_whatever_the_outcome(self):
         outcomes = {"pass": lambda ios: ios.check("ok", True), "fail": lambda ios: ios.check("broken", False),
@@ -1064,6 +1335,158 @@ class SelftestTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         prove = next(c for c in calls if c[0] == "prove")
         self.assertEqual(prove[-2:], ("--evidence-dir", out_dir))
+
+
+class ReaperTests(unittest.TestCase):
+    """Simulators whose worktree is gone, or that sat idle too long, are deleted from any worktree; nothing a live
+    proof holds, and nothing that isn't a verify-ios simulator, is ever touched."""
+    HOUR = 3600
+
+    def setUp(self):
+        self.calls, self.sims = [], []
+        self.saved = (reap.run, os.environ.get("VERIFY_IOS_REAP"))
+        reap.run = self.fake_run
+        os.environ["VERIFY_IOS_REAP"] = "1"
+        self.gone = os.path.join(TMP, "removed-worktree")   # never created: its worktree was removed
+
+    def tearDown(self):
+        reap.run = self.saved[0]
+        os.environ["VERIFY_IOS_REAP"] = self.saved[1]
+
+    def fake_run(self, cmd, **_):
+        self.calls.append(cmd)
+        out = ""
+        if cmd[2:4] == ["list", "devices"]:
+            out = json.dumps({"devices": {env.RUNTIME: self.sims}})
+        elif cmd[2] == "delete":
+            self.sims = [s for s in self.sims if s["udid"] != cmd[3]]
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    def worktree(self, name, root, used, device="iphone"):
+        """A simulator and the state its worktree recorded (env.touch): where the worktree is, when it was last used."""
+        key = f"{name}-{abs(hash(name)) % 999999:06d}"
+        home = os.path.join(env.BASE, key)
+        env.update_state(lambda st: st.update(root=root, devices={device: dict(lastUsed=used)}), home)
+        os.makedirs(f"{home}/evidence/a-proof", exist_ok=True)
+        udid = f"UDID-{key}-{device}"
+        self.sims.append(dict(name=f"verify-ios-{key}-{device}", udid=udid, state="Booted", isAvailable=True))
+        return key, home, udid
+
+    def deleted(self):
+        return [c[3] for c in self.calls if c[2] == "delete"]
+
+    def test_a_simulator_name_maps_back_to_its_worktree_state(self):
+        d = device.Device("ipad")
+        self.assertEqual(reap.parse_name(d.name), (env.KEY, "ipad"))
+        self.assertEqual(os.path.join(env.BASE, reap.parse_name(d.name)[0]), env.HOME)
+        self.assertEqual(reap.parse_name("verify-ios-pr-review-verify-ios-7077a0-0a07df-iphone"),
+                         ("pr-review-verify-ios-7077a0-0a07df", "iphone"))
+        self.assertEqual(env.load_state()["root"], env.ROOT, "using a device records where its worktree is")
+        for other in ("iPhone 17 Pro", "verify-ios-", "verify-ios-iphone", "verify-ios-abc-watch", "my-verify-ios-abc-iphone"):
+            self.assertIsNone(reap.parse_name(other), other)
+
+    def test_an_orphan_is_deleted_with_its_state_but_not_its_evidence(self):
+        now = time.time()
+        key, home, udid = self.worktree("orphan", self.gone, now)   # used just now, but its worktree is gone
+        out = reap.reap(now=now)
+        self.assertEqual(self.deleted(), [udid])
+        self.assertEqual(out, [dict(name=f"verify-ios-{key}-iphone", why="orphan", deleted=True)])
+        self.assertEqual(sorted(os.listdir(home)), ["evidence"], "pull requests link to the evidence")
+
+    def test_a_live_worktrees_recent_simulator_is_kept(self):
+        now = time.time()
+        self.worktree("live", env.ROOT, now - 1.5 * self.HOUR)
+        self.assertEqual(reap.reap(now=now), [])
+        self.assertEqual(self.deleted(), [])
+
+    def test_an_idle_simulator_expires_and_its_worktree_keeps_its_state(self):
+        now = time.time()
+        _, home, udid = self.worktree("kept", env.ROOT, now - 2.5 * self.HOUR)
+        self.assertEqual(reap.reap(now=now)[0]["why"], "idle")
+        self.assertEqual(self.deleted(), [udid])
+        self.assertEqual(env.load_state(home)["root"], env.ROOT, "the worktree still exists: only the simulator goes")
+
+    def test_the_idle_limit_is_configurable_and_can_be_turned_off(self):
+        now = time.time()
+        self.worktree("idle", env.ROOT, now - 0.75 * self.HOUR)
+        with mock.patch.dict(os.environ, VERIFY_IOS_IDLE_HOURS="0"):
+            self.assertEqual(reap.reap(now=now), [])
+        with mock.patch.dict(os.environ, VERIFY_IOS_IDLE_HOURS="0.5"):
+            self.assertEqual(reap.reap(now=now)[0]["why"], "idle")
+
+    def test_a_held_lock_blocks_deletion(self):
+        now = time.time()
+        _, home, _ = self.worktree("busy", self.gone, now - 9 * self.HOUR)
+        os.makedirs(f"{home}/locks", exist_ok=True)
+        holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(f"""
+            import fcntl, time
+            f = open({home + '/locks/iphone.lock'!r}, 'a+'); fcntl.flock(f, fcntl.LOCK_EX); print('held', flush=True); time.sleep(30)""")],
+            stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), "held")
+            out = reap.reap(now=now)
+        finally:
+            holder.kill()
+            holder.wait()
+            holder.stdout.close()
+        self.assertEqual(self.deleted(), [], "a live proof holds it, however old its worktree's state")
+        self.assertTrue(out[0]["busy"])
+        self.assertTrue(os.path.exists(f"{home}/state.json"))
+        reap.reap(now=now)
+        self.assertEqual(len(self.deleted()), 1, "once the lock is released, the next command reaps it")
+
+    def test_a_simulator_used_again_while_reaping_is_kept(self):
+        """Read commands (snapshot, find) take no lock, so the reaper checks again once it holds the lock."""
+        now = time.time()
+        key, home, _ = self.worktree("reused", env.ROOT, now - 3 * self.HOUR)
+        real_lock = reap.try_lock
+
+        def used_meanwhile(h, device):
+            env.update_state(lambda st: st["devices"][device].__setitem__("lastUsed", now), home)
+            return real_lock(h, device)
+        with mock.patch.object(reap, "try_lock", used_meanwhile):
+            self.assertEqual(reap.reap(now=now), [])
+        self.assertEqual(self.deleted(), [])
+
+    def test_a_worktree_the_reaper_cannot_see_is_not_an_orphan(self):
+        hidden = tempfile.mkdtemp(dir=TMP)
+        root = os.path.join(hidden, "worktree")
+        os.makedirs(os.path.join(root, ".git"))
+        self.worktree("hidden", root, time.time())
+        os.chmod(hidden, 0)   # no permission, as with another user's folder or an unreadable volume
+        try:
+            self.assertEqual(reap.reap(), [])
+        finally:
+            os.chmod(hidden, 0o700)
+        self.assertEqual(self.deleted(), [])
+
+    def test_only_verify_ios_simulators_are_ever_picked(self):
+        now = time.time()
+        for name in ("iPhone 17 Pro", "verify-ios-abc-watch", "my-verify-ios-orphan-iphone", "verify-ios"):
+            self.sims.append(dict(name=name, udid=f"PERSONAL-{name}", state="Booted", isAvailable=True))
+        self.assertEqual(reap.reap(now=now + 1000 * self.HOUR), [])
+        self.assertEqual([c for c in self.calls if c[2:4] != ["list", "devices"]], [], "no simctl call but the listing")
+
+    def test_untracked_simulators_age_by_their_own_files(self):
+        """A verify-ios simulator with no state folder at all (made before worktree paths were recorded) is idle by
+        the time its own simulator files last changed, and unknown files count as long unused."""
+        self.sims.append(dict(name="verify-ios-803a95fcadd3-b74a35-ipad", udid="NO-SUCH-UDID", state="Booted",
+                              isAvailable=True))
+        self.assertEqual(reap.reap(now=time.time())[0]["why"], "idle")
+
+    def test_the_commands_own_device_is_spared(self):
+        now = time.time()
+        own = env.KEY, "iphone"
+        self.sims.append(dict(name=f"verify-ios-{own[0]}-iphone", udid="OURS", state="Booted", isAvailable=True))
+        env.update_state(lambda st: st.setdefault("devices", {}).setdefault("iphone", {}).__setitem__("lastUsed", 0))
+        self.assertEqual(reap.reap(spare={own}, now=now), [])
+        self.assertEqual(reap.reap(now=now)[0]["why"], "idle", "another worktree's command would reap it")
+
+    def test_reaping_can_be_turned_off(self):
+        self.worktree("off", self.gone, 0)
+        with mock.patch.dict(os.environ, VERIFY_IOS_REAP="0"):
+            self.assertEqual(reap.reap(), [])
+        self.assertEqual(self.calls, [])
 
 
 class CliTests(unittest.TestCase):
@@ -1547,6 +1970,24 @@ class ProveAgainstBaseTests(unittest.TestCase):
             code, out = compare.prove_against_base(self.proof(), "HEAD", evidence_dir=tempfile.mkdtemp(dir=TMP))
         self.assertEqual((code, out["code"]), (2, "BUILD_NOT_CURRENT"))
         base.assert_not_called()
+
+    def test_a_base_with_other_packages_is_refused_when_packages_are_pre_resolved(self):
+        differs = subprocess.CompletedProcess([], 1)
+        real_run = compare.run
+        with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \
+                mock.patch.object(env, "PACKAGES", "/resolved/packages"), \
+                mock.patch.object(compare, "run", side_effect=lambda cmd, **kw: differs if "diff" in cmd else real_run(cmd, **kw)), \
+                mock.patch.object(compare, "_prove_base") as base:
+            code, out = compare.prove_against_base(self.proof(), "HEAD", evidence_dir=tempfile.mkdtemp(dir=TMP))
+        self.assertEqual((code, out["code"]), (2, "BASE_PACKAGES_DIFFER"))
+        base.assert_not_called()
+
+    def test_a_base_with_the_same_packages_goes_ahead_when_packages_are_pre_resolved(self):
+        with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \
+                mock.patch.object(env, "PACKAGES", "/resolved/packages"), \
+                mock.patch.object(compare, "_prove_base", return_value=(None, "stop here")) as base:
+            compare.prove_against_base(self.proof(), "HEAD", evidence_dir=tempfile.mkdtemp(dir=TMP))
+        base.assert_called_once()
 
     def test_a_ref_that_is_not_a_commit_is_refused(self):
         with mock.patch.object(compare.Device, "check_build_current", staticmethod(lambda: {})), \

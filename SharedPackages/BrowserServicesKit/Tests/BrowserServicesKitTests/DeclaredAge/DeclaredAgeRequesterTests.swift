@@ -17,6 +17,7 @@
 //
 
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import XCTest
 @testable import BrowserServicesKit
 
@@ -25,27 +26,56 @@ final class DeclaredAgeRequesterTests: XCTestCase {
 
     private let start = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01 UTC
     private var storage: (any ThrowingKeyedStoring<DeclaredAgeSettings>)!
+    private var pixelKit: PixelKitMock!
 
     override func setUp() async throws {
         try await super.setUp()
         storage = InMemoryKeyValueStore().throwingKeyedStoring()
+        pixelKit = PixelKitMock()
     }
 
-    func testFirstLaunchIsRequestNeeded() async {
-        let isNeeded = await makeRequester().isRequestNeeded(isReinstall: false)
+    func testFirstLaunchIsRequestNeeded() async throws {
+        let isNeeded = try await makeRequester().isRequestNeeded()
 
         XCTAssertTrue(isNeeded)
     }
 
-    func testNotRequiredIsNotRequestNeeded() async {
-        let isNeeded = await makeRequester(service: ServiceMock(isRequired: false)).isRequestNeeded(isReinstall: false)
+    func testNotRequiredIsNotRequestNeeded() async throws {
+        let isNeeded = try await makeRequester(service: ServiceMock(isRequired: false)).isRequestNeeded()
 
         XCTAssertFalse(isNeeded)
     }
 
+    func testNotRequiredIsNotCheckedAgainOnceMarked() async throws {
+        makeRequester().markNotRequired()
+
+        let service = ServiceMock(isRequired: true)
+        let isNeeded = try await makeRequester(service: service).isRequestNeeded()
+
+        XCTAssertFalse(isNeeded)
+        XCTAssertEqual(service.checkCount, 0)
+    }
+
+    func testAlreadyRequestedIsNotMarkedAsNotRequired() throws {
+        try storeMarker(at: start)
+
+        makeRequester().markNotRequired()
+
+        XCTAssertNil(try storage.requestWasNotRequired)
+    }
+
+    func testFailedCheckThrowsAndStoresNothing() async {
+        let requester = makeRequester(service: ServiceMock(isRequired: true, checkError: CancellationError()))
+
+        let isNeeded = try? await requester.isRequestNeeded()
+
+        XCTAssertNil(isNeeded)
+        XCTAssertTrue(requester.isRequestDue())
+    }
+
     func testSuccessfulRequestStoresMarker() async throws {
         let service = ServiceMock(isRequired: true)
-        let succeeded = await makeRequester(service: service).requestDeclaredAge(isReinstall: false, in: makeAnchor())
+        let succeeded = await makeRequester(service: service).requestDeclaredAge(in: makeAnchor())
 
         XCTAssertTrue(succeeded)
         XCTAssertEqual(service.requestCount, 1)
@@ -54,7 +84,7 @@ final class DeclaredAgeRequesterTests: XCTestCase {
 
     func testFailedRequestDoesNotStoreMarker() async throws {
         let service = ServiceMock(isRequired: true, requestError: CancellationError())
-        let succeeded = await makeRequester(service: service).requestDeclaredAge(isReinstall: false, in: makeAnchor())
+        let succeeded = await makeRequester(service: service).requestDeclaredAge(in: makeAnchor())
 
         XCTAssertFalse(succeeded)
         XCTAssertNil(try storage.lastRequestDate)
@@ -64,30 +94,54 @@ final class DeclaredAgeRequesterTests: XCTestCase {
         try storeMarker(at: start)
         let requester = makeRequester(now: start.addingTimeInterval(364 * 24 * 3600))
 
-        XCTAssertFalse(requester.isRequestDue(isReinstall: false))
+        XCTAssertFalse(requester.isRequestDue())
     }
 
     func testNotDueAfterAYear() throws {
         try storeMarker(at: start)
         let requester = makeRequester(now: start.addingTimeInterval(366 * 24 * 3600))
 
-        XCTAssertFalse(requester.isRequestDue(isReinstall: false))
+        XCTAssertFalse(requester.isRequestDue())
     }
 
-    func testDueAfterReinstall() throws {
-        try storeMarker(at: start)
-
-        XCTAssertTrue(makeRequester().isRequestDue(isReinstall: true))
-    }
-
-    func testReinstallIsHandledOnce() async throws {
-        try storeMarker(at: start)
+    func testMarkNotRequiredFiresPixelOnce() {
         let requester = makeRequester()
 
-        _ = await requester.requestDeclaredAge(isReinstall: true, in: makeAnchor())
-        let isNeeded = await requester.isRequestNeeded(isReinstall: true)
+        requester.markNotRequired()
+        requester.markNotRequired()
 
-        XCTAssertFalse(isNeeded)
+        XCTAssertEqual(pixelKit.actualFireCalls, [
+            ExpectedFireCall(pixel: DeclaredAgePixel.checkNotRequired, frequency: .standard)
+        ])
+    }
+
+    func testSuccessfulRequestFiresShownAndCompleted() async {
+        _ = await makeRequester().requestDeclaredAge(in: makeAnchor())
+
+        XCTAssertEqual(pixelKit.actualFireCalls, [
+            ExpectedFireCall(pixel: DeclaredAgePixel.requestShown, frequency: .standard),
+            ExpectedFireCall(pixel: DeclaredAgePixel.requestCompleted, frequency: .standard)
+        ])
+    }
+
+    func testFailedRequestFiresShownAndFailed() async {
+        let service = ServiceMock(isRequired: true, requestError: CancellationError())
+
+        _ = await makeRequester(service: service).requestDeclaredAge(in: makeAnchor())
+
+        XCTAssertEqual(pixelKit.actualFireCalls, [
+            ExpectedFireCall(pixel: DeclaredAgePixel.requestShown, frequency: .standard),
+            ExpectedFireCall(pixel: DeclaredAgePixel.requestFailed, frequency: .dailyAndCount)
+        ])
+    }
+
+    func testRequestNotDueFiresNoPixel() async throws {
+        try storeMarker(at: start)
+
+        _ = try await makeRequester().isRequestNeeded()
+        makeRequester().markNotRequired()
+
+        XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
     }
 
     private func storeMarker(at date: Date) throws {
@@ -107,6 +161,7 @@ final class DeclaredAgeRequesterTests: XCTestCase {
         let date = now ?? start
         return DeclaredAgeRequester(service: service ?? ServiceMock(isRequired: true),
                                   storage: storage,
+                                  pixelFiring: pixelKit,
                                   now: { date })
     }
 }
@@ -114,16 +169,23 @@ final class DeclaredAgeRequesterTests: XCTestCase {
 @MainActor
 private final class ServiceMock: DeclaredAgeServicing {
     let isRequired: Bool
+    let checkError: Error?
     let requestError: Error?
+    private(set) var checkCount = 0
     private(set) var requestCount = 0
 
-    init(isRequired: Bool, requestError: Error? = nil) {
+    init(isRequired: Bool, checkError: Error? = nil, requestError: Error? = nil) {
         self.isRequired = isRequired
+        self.checkError = checkError
         self.requestError = requestError
     }
 
     func isRequestRequired() async throws -> Bool {
-        isRequired
+        checkCount += 1
+        if let checkError {
+            throw checkError
+        }
+        return isRequired
     }
 
     func requestDeclaredAge(in anchor: DeclaredAgeAnchor) async throws -> Bool {

@@ -24,6 +24,7 @@ import Combine
 @testable import DDGSync
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
+@_spi(Testing) import WideEvent
 import Common
 import FoundationExtensions
 import SyncUI_iOS
@@ -81,8 +82,50 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
+    }
+
+    @MainActor
+    func testPairingLaunchAuthenticatesOnceForActiveAndInactiveSync() async {
+        let sources = [SyncSettingsViewController.SourceConstants.pairingFromDuckCom,
+                       SyncSettingsViewController.SourceConstants.pairingFromDuckAI]
+        for source in sources {
+            for state in [SyncAuthState.active, .inactive] {
+                ddgSyncing.authState = state
+                let controller = PairingLaunchSyncSettingsViewController(
+                    syncService: ddgSyncing,
+                    syncBookmarksAdapter: syncBookmarksAdapter,
+                    syncCredentialsAdapter: syncCredentialsAdapter,
+                    syncCreditCardsAdapter: syncCreditCardsAdapter,
+                    appSettings: AppSettingsMock(),
+                    syncPausedStateManager: errorHandler,
+                    source: source,
+                    featureFlagger: featureFlagger,
+                    syncAutoRestoreHandler: syncAutoRestoreHandler,
+                    syncPromoStorage: MockKeyValueStore().keyedStoring(),
+                    syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }))
+                let authentication = expectation(description: "Authenticates before scanner presentation")
+                authentication.assertForOverFulfill = true
+                controller.onAuthenticate = { authentication.fulfill() }
+
+                controller.loadViewIfNeeded()
+                XCTAssertEqual(controller.authenticationCount, 0)
+                for _ in 0..<2 {
+                    controller.beginAppearanceTransition(true, animated: false)
+                    controller.endAppearanceTransition()
+                    controller.beginAppearanceTransition(false, animated: false)
+                    controller.endAppearanceTransition()
+                }
+                await fulfillment(of: [authentication], timeout: 2)
+
+                XCTAssertEqual(controller.authenticationCount, 1)
+                XCTAssertNil(controller.scanCodeViewModel)
+                XCTAssertNil(controller.pairingInfo)
+                XCTAssertEqual(controller.source, source)
+            }
+        }
     }
 
     override func tearDown() {
@@ -425,7 +468,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
 
         spyVC.controllerDidFinishTransmittingRecoveryKey(shouldWaitForDevicesToChange: false)
@@ -444,7 +488,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
         spyVC.viewModel.connectingSheetPhase = .connecting(isRecovery: false)
 
@@ -465,7 +510,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
         spyVC.viewModel.connectingSheetPhase = .connecting(isRecovery: false)
         spyVC.onPresent = { [weak spyVC] _ in
@@ -492,7 +538,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
         spyVC.viewModel.connectingSheetPhase = .connecting(isRecovery: false)
         let confirmationTask = Task { @MainActor in
@@ -752,7 +799,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
 
         spyVC.controllerDidCreateSyncAccount(shouldShowSyncEnabled: false)
@@ -770,7 +818,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
 
         spyVC.controllerDidCreateSyncAccount(shouldShowSyncEnabled: true)
@@ -791,7 +840,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             syncPausedStateManager: errorHandler,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
         spyVC.viewModel.connectingSheetPhase = .connecting(isRecovery: false)
         syncAutoRestoreHandler.isAutoRestoreFeatureEnabled = true
@@ -903,7 +953,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
             pixelFiring: pixelFiring,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
     }
 
@@ -1135,7 +1186,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             source: source,
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: syncPromoStorage
+            syncPromoStorage: syncPromoStorage,
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
     }
 
@@ -1150,7 +1202,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             source: source,
             featureFlagger: MockFeatureFlagger(),
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
     }
 
@@ -1182,7 +1235,8 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
             pairingInfo: try XCTUnwrap(PairingInfo(url: pairingURL)),
             featureFlagger: featureFlagger,
             syncAutoRestoreHandler: syncAutoRestoreHandler,
-            syncPromoStorage: MockKeyValueStore().keyedStoring()
+            syncPromoStorage: MockKeyValueStore().keyedStoring(),
+            syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false })
         )
     }
 
@@ -1342,5 +1396,17 @@ private final class SpySyncSettingsViewController: SyncSettingsViewController {
         presentCallCount += 1
         onPresent?(viewControllerToPresent)
         completion?()
+    }
+}
+
+@MainActor
+private final class PairingLaunchSyncSettingsViewController: SyncSettingsViewController {
+    var authenticationCount = 0
+    var onAuthenticate: (() -> Void)?
+
+    override func authenticateUser(completion: @escaping (UserAuthenticator.AuthError?) -> Void) {
+        authenticationCount += 1
+        onAuthenticate?()
+        completion(.failedToAuthenticate)
     }
 }

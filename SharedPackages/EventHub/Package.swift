@@ -37,6 +37,7 @@ let package = Package(
         .package(path: "../Common"),
         .package(path: "../Persistence"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../UserScript"),
     ],
     targets: [
         .target(
@@ -44,7 +45,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Common", package: "Common"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
             ]),
         .testTarget(

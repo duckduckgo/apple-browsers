@@ -122,6 +122,23 @@ final class EphemeralPromptDraftStoreTests: XCTestCase {
         XCTAssertEqual(store.aiChatPanelAttachments.map(\.attachmentId), ["file:\(file.id.uuidString)"])
     }
 
+    func testWhenPastedTextsAreMixedWithOtherAttachmentsThenThePanelListKeepsInsertionOrder() {
+        let firstPaste = AIChatPastedText(content: "first paste")
+        let image = makeImageAttachment(name: "shot.png")
+        let secondPaste = AIChatPastedText(content: "second paste")
+        let file = makeFileAttachment(name: "report.pdf")
+
+        store.setAIChatPastedTexts([firstPaste])
+        store.setAIChatAttachments([image])
+        store.setAIChatPastedTexts([firstPaste, secondPaste])
+        store.setAIChatFileAttachments([file])
+        store.setAIChatPastedTexts([secondPaste])
+
+        XCTAssertEqual(store.aiChatPastedTexts, [secondPaste])
+        XCTAssertEqual(store.aiChatPanelAttachments.map(\.attachmentId),
+                       ["image:\(image.id.uuidString)", "pastedText:\(secondPaste.id.uuidString)", "file:\(file.id.uuidString)"])
+    }
+
     // MARK: - Reset
 
     func testWhenTheStoreIsResetThenEveryFieldIsCleared() {
@@ -130,6 +147,7 @@ final class EphemeralPromptDraftStoreTests: XCTestCase {
         store.setAIChatToolMode(.imageGeneration)
         store.setAIChatAttachments([makeImageAttachment(name: "shot.png")])
         store.setAIChatFileAttachments([makeFileAttachment(name: "report.pdf")])
+        store.setAIChatPastedTexts([AIChatPastedText(content: "long paste")])
 
         store.reset()
 
@@ -140,6 +158,7 @@ final class EphemeralPromptDraftStoreTests: XCTestCase {
         XCTAssertTrue(store.aiChatAttachments.isEmpty)
         XCTAssertTrue(store.aiChatFileAttachments.isEmpty)
         XCTAssertTrue(store.aiChatTabAttachments.isEmpty)
+        XCTAssertTrue(store.aiChatPastedTexts.isEmpty)
         XCTAssertTrue(store.aiChatPanelAttachments.isEmpty)
     }
 }

@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import DDGSync
 import Foundation
@@ -41,6 +42,7 @@ final class IOSLaunchSettingsTests {
                                                        fireStore: InMemoryThrowingKeyValueStore(),
                                                        legacyStore: UserDefaults(suiteName: suiteName)!)
     private let appSettings = AppSettingsMock()
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private let defaults = UserDefaults(suiteName: suiteName)!
     private let appConfigurationDefaults = UserDefaults(suiteName: appConfigurationSuiteName)!
     private var launchArguments: [String: String] = [:]
@@ -57,9 +59,11 @@ final class IOSLaunchSettingsTests {
             tabsPersistence: { [tabsPersistence] in tabsPersistence },
             isPad: false,
             appSettings: appSettings,
+            keyValueStore: { [keyValueStore] in keyValueStore },
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
-            aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults)
+            aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
+            statistics: StatisticsUserDefaults(groupName: Self.suiteName)
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }
@@ -188,6 +192,17 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func segmentSkipIsReadBackBySegmentSkipPreferences() throws {
+        let invalid = try apply(#"{"settings.segmentSkip": "sometimes"}"#)
+        let valid = try apply(#"{"settings.segmentSkip": "always"}"#)
+
+        #expect(!invalid.isSuccess)
+        #expect(valid.isSuccess)
+        #expect(SegmentSkipPreferences(store: keyValueStore).setting == .always)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",
@@ -231,6 +246,7 @@ final class IOSLaunchSettingsTests {
                    "duckAI": {"customURL": "http://localhost:8080/chat"},
                    "idleReturnThresholdSeconds": 5,
                    "syncEnvironment": "Development",
+                   "daysSinceInstall": 8,
                    "configURLs": {"remoteMessagingConfig": "http://localhost:8080/rmf.json"}}}
         """#)
 
@@ -241,6 +257,8 @@ final class IOSLaunchSettingsTests {
         let idleReturnOverrides: some KeyedStoring<IdleReturnDebugOverridesKeys> = defaults.keyedStoring()
         #expect(idleReturnOverrides.thresholdSecondsOverride == 5)
         #expect(ServerEnvironment(UserDefaultsWrapper(key: .syncEnvironment, defaultValue: "", container: defaults).wrappedValue) == .development)
+        let installDate = try #require(StatisticsUserDefaults(groupName: Self.suiteName).installDate)
+        #expect(Calendar.current.dateComponents([.day], from: installDate, to: Date()).day == 8)
         #expect(CustomConfigurationURLStorage(defaults: appConfigurationDefaults).customRemoteMessagingConfigURL == URL(string: "http://localhost:8080/rmf.json"))
     }
 

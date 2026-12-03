@@ -17,9 +17,8 @@
 //
 
 import XCTest
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) @testable import Networking
-import SubscriptionTestingUtilities
 
 final class SubscriptionManagerProcessTests: XCTestCase {
 

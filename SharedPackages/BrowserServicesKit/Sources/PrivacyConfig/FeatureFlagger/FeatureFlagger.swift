@@ -378,7 +378,6 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         allowOverrides: (() -> Bool)? = nil,
         experimentManager: ExperimentCohortsManaging?,
         for: Flag.Type,
-        /// Disable for helpers that share overrides owned by the main app.
         clearOverridesForNonInternalUser: Bool
     ) {
  #if DEBUG

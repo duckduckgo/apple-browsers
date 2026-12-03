@@ -21,6 +21,7 @@ let appcastFilePath = specificDir.appendingPathComponent("appcast2.xml")
 let backupAppcastFilePath = "\(tmpDir)/appcast.xml.backup"
 let backupFileURL = URL(fileURLWithPath: backupAppcastFilePath)
 let lastBigSurBuildVersion = "736" // 1.193.1 – last build shipped with minimumSystemVersion 11.4 (Big Sur)
+let internalChannel = "internal-channel"
 let sparkleNamespace = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 // Same options that generate_appcast uses, so that rewriting the appcast keeps its formatting
 let appcastReadOptions: XMLNode.Options = [.nodeLoadExternalEntitiesNever, .nodePreserveCDATA, .nodePreserveWhitespace]
@@ -163,7 +164,7 @@ case .releaseToInternalChannel, .releaseHotfixToPublicChannel:
 
     // Differentiate between the two actions
     if arguments.action == .releaseToInternalChannel {
-        runGenerateAppcast(with: versionNumber, channel: "internal-channel", keyFile: keyFile)
+        runGenerateAppcast(with: versionNumber, channel: internalChannel, keyFile: keyFile)
     } else {
         runGenerateAppcast(with: versionNumber, keyFile: keyFile)
     }
@@ -962,7 +963,7 @@ func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool
     // Marketing version -> build number and item of the newest build that generate_appcast removed
     var removedBuilds: [String: (build: String, item: XMLElement)] = [:]
     for item in items(in: originalDoc) {
-        guard item.sparkleChannel != nil, let version = item.marketingVersion, let build = item.buildNumber,
+        guard item.sparkleChannel == internalChannel, let version = item.marketingVersion, let build = item.buildNumber,
               !versionsInAppcast.contains(version) else {
             continue
         }
@@ -979,9 +980,11 @@ func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool
         return true
     }
 
-    for (version, removed) in removedBuilds.sorted(by: { isVersion($0.key, olderThan: $1.key) }) {
+    let keptBuilds = removedBuilds.sorted(by: { isVersion($0.key, olderThan: $1.key) })
+    for (version, removed) in keptBuilds {
         guard let item = removed.item.copy() as? XMLElement else {
-            continue
+            print("❌ Failed to copy the appcast item of \(version) (\(removed.build)).")
+            return false
         }
         // generate_appcast places a new item the same way: above the first item with an older build
         let olderItem = items(in: doc).first { existingItem in
@@ -992,9 +995,14 @@ func restoreUnreleasedVersions(originalAppcastURL: URL, appcastURL: URL) -> Bool
         } else {
             channel.addChild(item)
         }
+    }
+    guard rewriteAppcast(doc, at: appcastURL) else {
+        return false
+    }
+    for (version, removed) in keptBuilds {
         print("♻️  Kept \(version) (\(removed.build)) in the appcast, because \(version) is not released to the public channel yet.")
     }
-    return rewriteAppcast(doc, at: appcastURL)
+    return true
 }
 
 func items(in doc: XMLDocument) -> [XMLElement] {

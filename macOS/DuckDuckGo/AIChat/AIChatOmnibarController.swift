@@ -453,12 +453,14 @@ final class AIChatOmnibarController {
     }
 
     private func setUpUsageWarnings() {
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.currentModelId }
         usageWarningViewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: { [weak self] in self?.models ?? [] },
-                currentModelIdProvider: { [weak self] in self?.currentModelId },
+                currentModelIdProvider: selectedModelIdProvider,
                 requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: { [weak self] in self?.shouldOfferFreeTrial ?? false },
             allowsSubscriptionUpsell: { [weak self] in self?.allowsSubscriptionUpsell ?? false },
             isFireMode: { [weak self] in self?.isBurner ?? false }

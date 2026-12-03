@@ -402,7 +402,7 @@ private struct MenuRowButton: View {
         let count: Int
 
         var body: some View {
-            Text(count >= TabSwitcherStaticView.maxTextTabs ? "∞" : "\(count)")
+            Text("\(count)")
                 .daxFootnoteSemibold()
                 .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
                 .padding(.horizontal, Metrics.countBadgeHorizontalPadding)

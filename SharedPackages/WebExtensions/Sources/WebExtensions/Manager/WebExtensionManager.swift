@@ -1346,12 +1346,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     /// Parses the extensions an earlier update turned off, since they are never loaded.
+    /// Runs whatever the prompt's flag says, so turning the flag on later needs no relaunch.
     @MainActor
     private func cacheUpdateDisabledExtensions() async {
-        guard isUpdatePermissionsPromptEnabled() else {
-            return
-        }
-
         for installed in installationStore.installedExtensions where installed.isDisabledByUpdate && updateDisabledExtensionCache[installed.uniqueIdentifier] == nil {
             guard let url = storageProvider.resolveInstalledExtension(identifier: installed.resourceIdentifier),
                   let webExtension = try? await WKWebExtension.makeCopyingErrors(at: url),
@@ -2046,7 +2043,8 @@ extension WebExtensionManager {
             try unloadForStoreUpdate(incumbent, installed: installed, generation: generation)
             // This is the sole publication point. No suspension or payload deletion separates the final check and update.
             installationStore.update(replacement)
-            updateDisabledExtensionCache[identifier] = replacement.isDisabledByUpdate ? candidate : nil
+            // Kept even when the update isn't turned off here, because its first load can still turn it off.
+            updateDisabledExtensionCache[identifier] = candidate
             _ = didCommitStoreUpdate(replacement, versionOverrideIdentifier)
             pixelFiring.fire(.updateApplied(extension: pixelExtension(for: replacement.storeIdentity)))
             if disabled, !installed.isDisabled {
@@ -2064,8 +2062,9 @@ extension WebExtensionManager {
         }
         // The selected package is durable now. An activation error must never discard it or restore an older version.
         if application == .whileInactive, !replacement.isDisabled {
+            // A first load that lacks approval turns the extension off, which observers need to hear about too.
+            defer { notifyUpdate() }
             _ = try await loadInitialExtensionUpdate(replacement, ownedGeneration: generation)
-            notifyUpdate()
         }
         return replacement.isDisabled ? .installedDisabled : .applied
     }

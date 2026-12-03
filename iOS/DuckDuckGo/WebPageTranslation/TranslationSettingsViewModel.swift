@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import os.log
 import WebPageTranslation
 
 /// The installed language packs, as the Translations settings page reads and deletes them.
@@ -39,10 +40,20 @@ struct TranslationPack: Identifiable, Equatable {
     let size: String
 }
 
+typealias PackDeletedToastPresenter = @MainActor (_ undo: @escaping () -> Void, _ didDismiss: @escaping () -> Void) -> Void
+
 @MainActor
 final class TranslationSettingsViewModel: ObservableObject {
 
-    @Published private(set) var packs: [TranslationPack] = []
+    @Published private(set) var packs: [TranslationPack] = [] {
+        // With nothing left to edit, the Done button disappears, so Edit mode has to end here.
+        didSet {
+            if packs.isEmpty {
+                isEditing = false
+            }
+        }
+    }
+    @Published var isEditing = false
     @Published var askToTranslatePages: Bool {
         didSet { appSettings.askToTranslatePages = askToTranslatePages }
     }
@@ -50,17 +61,24 @@ final class TranslationSettingsViewModel: ObservableObject {
     private let store: TranslationPacksStoring
     private let appSettings: AppSettings
     private let locale: Locale
+    private let presentToast: PackDeletedToastPresenter
+    /// Packs hidden from the list while their Undo toast is on screen.
+    private var pendingDeletes: Set<String> = []
 
-    init(store: TranslationPacksStoring, appSettings: AppSettings, locale: Locale = .current) {
+    init(store: TranslationPacksStoring,
+         appSettings: AppSettings,
+         locale: Locale = .current,
+         presentToast: @escaping PackDeletedToastPresenter = TranslationSettingsViewModel.presentToastDefault) {
         self.store = store
         self.appSettings = appSettings
         self.locale = locale
+        self.presentToast = presentToast
         self.askToTranslatePages = appSettings.askToTranslatePages
     }
 
     /// Reads the installed packs from disk; the page calls it each time it appears.
     func reload() {
-        let installed = store.installedPacks().map { pack in
+        let installed = store.installedPacks().filter { !pendingDeletes.contains($0.id) }.map { pack in
             TranslationPack(id: pack.id,
                             name: name(forPairID: pack.id),
                             size: Self.size(of: pack.folder))
@@ -68,6 +86,44 @@ final class TranslationSettingsViewModel: ObservableObject {
         packs = installed.sorted { first, second in
             first.name.localizedCaseInsensitiveCompare(second.name) == .orderedAscending
         }
+    }
+
+    /// Hides the pack at once and deletes its files when the toast closes without Undo.
+    /// The toast's closures hold the store, so leaving the page doesn't cancel the delete.
+    func delete(_ pack: TranslationPack) {
+        let pairID = pack.id
+        let store = store
+        let undo = UndoState()
+        pendingDeletes.insert(pairID)
+        packs.removeAll { $0.id == pairID }
+
+        presentToast({ [weak self] in
+            undo.isUndone = true
+            self?.pendingDeletes.remove(pairID)
+            self?.reload()
+        }, { [weak self] in
+            guard !undo.isUndone else { return }
+            self?.pendingDeletes.remove(pairID)
+            do {
+                try store.delete(pairID)
+            } catch {
+                Logger.webPageTranslation.error("Deleting \(pairID, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                self?.reload()
+            }
+        })
+    }
+
+    private final class UndoState {
+        var isUndone = false
+    }
+
+    private static func presentToastDefault(undo: @escaping () -> Void,
+                                            didDismiss: @escaping () -> Void) {
+        ActionMessageView.presentTracked(message: UserText.settingsTranslationsPackDeleted,
+                                         actionTitle: UserText.actionGenericUndo,
+                                         presentationLocation: .withoutBottomBar,
+                                         onAction: undo,
+                                         onDidDismiss: didDismiss)
     }
 
     /// Pair ids whose language codes contain "-", so splitting on "-" can't find the two languages.

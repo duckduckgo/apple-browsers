@@ -22,12 +22,11 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
 
-/// Windows' sizes, which match the toolbar the page drew before it moved to native.
+/// Windows' sizes, which match the toolbar the page drew before it moved to native. The bar and its buttons are
+/// capsules on macOS, unlike Windows' rounded rectangles.
 enum SelectionToolbarMetrics {
     static let barHeight: CGFloat = 36
-    static let barCornerRadius: CGFloat = 8
     static let buttonHeight: CGFloat = 28
-    static let buttonCornerRadius: CGFloat = 12
     static let labelSize: CGFloat = 13
     static let dividerHeight: CGFloat = 20
     static let iconSize: CGFloat = 16
@@ -43,8 +42,7 @@ extension View {
     /// The toolbar's and its menus' backing: Liquid Glass where macOS draws it, so they match the system's own
     /// floating controls, and the solid surface with a border elsewhere.
     @ViewBuilder
-    func selectionToolbarSurface(cornerRadius: CGFloat, palette: DesignResourcesKit.ColorPalette) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    func selectionToolbarSurface(_ shape: some InsettableShape, palette: DesignResourcesKit.ColorPalette) -> some View {
         if #available(macOS 26, *), AppVersion.isLiquidGlassSupported {
             modifier(SelectionToolbarGlass(shape: shape, palette: palette))
         } else {
@@ -55,9 +53,9 @@ extension View {
 }
 
 @available(macOS 26, *)
-private struct SelectionToolbarGlass: ViewModifier {
+private struct SelectionToolbarGlass<SurfaceShape: Shape>: ViewModifier {
 
-    let shape: RoundedRectangle
+    let shape: SurfaceShape
     let palette: DesignResourcesKit.ColorPalette
     @Environment(\.colorScheme) private var colorScheme
 
@@ -112,7 +110,7 @@ struct SelectionToolbarView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: SelectionToolbarMetrics.barHeight)
-        .selectionToolbarSurface(cornerRadius: SelectionToolbarMetrics.barCornerRadius, palette: themeManager.designColorPalette)
+        .selectionToolbarSurface(Capsule(style: .continuous), palette: themeManager.designColorPalette)
         .background(SelectionToolbarHoverArea { isInside in
             // Pointing at the chip opens the full toolbar; nothing the user does collapses it.
             if isInside {
@@ -255,7 +253,7 @@ private struct SelectionToolbarButton<Label: View>: View {
                 .padding(.horizontal, horizontalPadding)
                 .frame(height: SelectionToolbarMetrics.buttonHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: SelectionToolbarMetrics.buttonCornerRadius, style: .continuous)
+                    Capsule(style: .continuous)
                         .fill(isHovered || isActive ? Color(designSystemColor: .controlsFillPrimary, palette: palette) : .clear)
                 )
                 .contentShape(Rectangle())

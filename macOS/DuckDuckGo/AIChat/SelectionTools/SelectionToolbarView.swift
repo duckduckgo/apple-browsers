@@ -178,7 +178,7 @@ struct SelectionToolbarView: View {
     }
 
     private var logo: some View {
-        Image(nsImage: DesignSystemImages.Color.Size16.aiChat)
+        Image(nsImage: DesignSystemImages.Color.Size16.duckAI)
             .frame(width: SelectionToolbarMetrics.iconSize, height: SelectionToolbarMetrics.iconSize)
     }
 

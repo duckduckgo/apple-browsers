@@ -520,7 +520,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(chromeEligibleManager.configuration.stepDefinitions.getStarted.options.isEmpty)
         chromeEligibleManager.stepShown(step: .getStarted)
         XCTAssertFalse(onboardingSharedPixelHandler.eventsReceived.contains(.chromeExtensionInstall(.shown)))
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
+        XCTAssertFalse(featureFlagger.resolveCohortFlagRawValues.contains(FeatureFlag.onboardingChromeExtension.rawValue))
     }
 
     func testSearchOrChatStep_FiresShownPixel_AndNothingOnCompletion() {

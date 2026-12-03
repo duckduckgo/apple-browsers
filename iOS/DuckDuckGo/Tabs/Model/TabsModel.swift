@@ -293,7 +293,8 @@ public class TabsModel: NSObject, NSCoding, TabsModelManaging {
         guard !tabsShowingMissingFiles.isEmpty else { return }
         removeTabs(tabsShowingMissingFiles)
         if tabs.isEmpty && !allowsEmpty {
-            tabs.append(Tab(fireTab: shouldCreateFireTabs))
+            // Runs at launch before any width is recorded, so the desktop default from the width observer would be wrong.
+            tabs.append(Tab(desktop: UIDevice.current.userInterfaceIdiom == .pad, fireTab: shouldCreateFireTabs))
         }
     }
 

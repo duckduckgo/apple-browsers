@@ -872,6 +872,7 @@ extension MainCoordinator: URLHandling {
 
     /// Documents arrive from "Open With" in place, readable only while their security scope is held,
     /// so the tab loads a copy. The temporary directory is emptied on every launch.
+    /// Senders that can't share in place drop a copy into Documents/Inbox, which is moved instead so it doesn't stay visible in Files.
     private func copyOpenedDocumentToTemporaryDirectory(_ documentURL: URL) -> URL? {
         let isAccessingSecurityScope = documentURL.startAccessingSecurityScopedResource()
         defer {
@@ -885,12 +886,25 @@ extension MainCoordinator: URLHandling {
         let copyURL = copyDirectory.appendingPathComponent(documentURL.lastPathComponent)
         do {
             try FileManager.default.createDirectory(at: copyDirectory, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: documentURL, to: copyURL)
+            if isInDocumentsInbox(documentURL) {
+                try FileManager.default.moveItem(at: documentURL, to: copyURL)
+            } else {
+                try FileManager.default.copyItem(at: documentURL, to: copyURL)
+            }
             return copyURL
         } catch {
             Logger.general.error("Failed to copy opened document: \(error.localizedDescription)")
             return nil
         }
+    }
+
+    private func isInDocumentsInbox(_ documentURL: URL) -> Bool {
+        guard let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return false
+        }
+        let inboxDirectory = documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
+        return documentURL.deletingLastPathComponent().resolvingSymlinksInPath().path
+            == inboxDirectory.resolvingSymlinksInPath().path
     }
 
     private func handleEmailSignUpDeepLink(_ url: URL) -> Bool {

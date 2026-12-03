@@ -26,7 +26,7 @@ final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
         static let width: CGFloat = 174
-        static let minimumWidth: CGFloat = 110
+        static let minimumWidth: CGFloat = 96
         static let height: CGFloat = 40
         static let horizontalPadding: CGFloat = 12
         static let iconSize: CGFloat = 16

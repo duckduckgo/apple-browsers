@@ -56,6 +56,32 @@ delete_group_containers() {
     done
 }
 
+delete_pixel_history() {
+    group_ids_glob="$1"
+
+    # shellcheck disable=SC2046
+    read -r -a group_ids <<< $(
+        find "${HOME}/Library/Group Containers/" \
+            -type d \
+            -maxdepth 1 \
+            -name "${group_ids_glob}" \
+            -exec basename {} \;
+    )
+    for group_id in "${group_ids[@]}"; do
+        plist="${HOME}/Library/Group Containers/${group_id}/Library/Preferences/${group_id}.plist"
+        [[ -f "${plist}" ]] || continue
+        printf '%s' "Deleting fired pixel history in ${group_id} ... "
+        entries=$(/usr/libexec/PlistBuddy -c Print "${plist}") || { echo "❌"; exit 1; }
+        # Only PixelKit's keys: the rest of this group holds VPN settings.
+        # Delete through `defaults`, since cfprefsd writes its cached copy back over direct file edits.
+        while IFS= read -r key; do
+            [[ -n "${key}" ]] || continue
+            defaults delete "${plist}" "${key}" || { echo "❌"; exit 1; }
+        done <<< "$(sed -n 's/^    \(com\.duckduckgo\.network-protection\.pixel\..*\) = [^=]*$/\1/p' <<< "${entries}")"
+        echo "✅"
+    done
+}
+
 bundle_id=
 config_ids=
 pixelkit_group_ids=
@@ -106,7 +132,7 @@ esac
 delete_data "${bundle_id}"
 
 delete_group_containers "${config_ids}"
-delete_group_containers "${pixelkit_group_ids}"
+delete_pixel_history "${pixelkit_group_ids}"
 
 if [[ -n "${netp_bundle_ids_glob}" ]]; then
     # shellcheck disable=SC2046

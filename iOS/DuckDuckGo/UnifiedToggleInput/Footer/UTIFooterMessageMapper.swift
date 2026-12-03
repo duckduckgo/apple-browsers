@@ -85,7 +85,7 @@ struct UTIFooterMessageMapper {
         )
     }
 
-    /// Web's own, already localized reason that voice can't continue this chat.
+    /// Why voice can't continue this chat.
     func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
         UTIFooterMessage(icon: .alert, title: reason, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }

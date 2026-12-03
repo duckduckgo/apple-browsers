@@ -1750,7 +1750,6 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidRequestAIVoiceChat() {
-        // Once voice can hand back to typing, an empty Duck.ai chat starts voice in its own tab instead of leaving itself behind.
         let isEmptyDuckAIChat = currentTab?.isAITab == true && unifiedToggleInputCoordinator?.hasSubmittedPrompt == false
         guard featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat), isEmptyDuckAIChat else {
             onDuckAIVoiceModeRequested()

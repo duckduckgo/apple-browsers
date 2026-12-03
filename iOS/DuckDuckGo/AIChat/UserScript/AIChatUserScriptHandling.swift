@@ -630,10 +630,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         )
         config.supportsResponseStateReporting = true
         config.supportsiPadNativeChatList = isIPadNativeChatListOn
-        // Only the full-tab chat's own native input continues a chat by voice; the contextual sheet doesn't.
         config.supportsVoiceInChat = featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
             && displayMode == .fullTab && supportsNativeChatInput
-        // A page load ends any in-chat voice request the previous page didn't start.
         isVoiceRequestedInCurrentChat = false
         if simplifiedPromptBoxFeature.isAvailable {
             config.supportsCustomizeResponsesInSettings = true

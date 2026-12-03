@@ -155,17 +155,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         static let attachmentsBottomSpacing: CGFloat = 16
         static let attachmentsRowHeight: CGFloat = AIChatImageAttachmentThumbnailView.totalHeight
         static let attachmentsErrorHeight: CGFloat = 18
-        /// Carousel's outer height when populated — includes the row content height plus an
-        /// internal shadow-margin band on top and bottom, so card shadows render without clipping.
-        static let attachmentsCarouselRowHeight: CGFloat = AIChatAttachmentsCarouselView.expandedHeight
         /// Visible vertical spacing between the cards' bottom edge and the tools row.
         static let attachmentsCarouselBottomSpacing: CGFloat = 8
         /// Anchor offset for the carousel's bottom: the carousel's lower shadow-margin band
         /// already provides part of the visual spacing, so the actual constraint constant is the
         /// remaining gap = `bottomSpacing - shadowMargin`. Negated for the layout API.
         static let attachmentsCarouselBottomAnchorOffset: CGFloat = -(attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin)
-        /// Total panel height the carousel + below-spacing reserves when populated.
-        static let attachmentsCarouselTotalPanelReservation: CGFloat = AIChatAttachmentsCarouselView.expandedHeight + (attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin)
         static let containerTopPadding: CGFloat = 5
         static let contentLeadingInset: CGFloat = 2
         /// Also the difference between the two borders' radii — see `innerBorderCornerRadius(for:)`.
@@ -287,7 +282,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     /// Unified attachments carousel height constraint — 0 when both image and tab attachment
-    /// lists are empty, `attachmentsCarouselRowHeight + attachmentsCarouselBottomSpacing` otherwise.
+    /// lists are empty, the carousel's `expandedHeight` otherwise.
     /// (Named `attachmentsCarouselHeightConstraint` for the property's introduction history; it now
     /// drives the combined image + tab row.)
     private var attachmentsCarouselHeightConstraint: NSLayoutConstraint?
@@ -456,7 +451,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The carousel filters out attachments the model can't accept, so its `attachments`
         // count reflects what the user actually sees.
         if !attachmentsCarouselView.attachments.isEmpty {
-            height += Constants.attachmentsCarouselTotalPanelReservation
+            height += attachmentsCarouselView.expandedHeight + Constants.attachmentsCarouselBottomSpacing - AIChatAttachmentsCarouselView.shadowMargin
         }
         if shouldShowAttachmentError {
             height += Constants.attachmentsErrorHeight
@@ -625,11 +620,19 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
+                self.applyChipRedesignFlag()
                 guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
                 // A shown rejection swaps between the label and the notice with the flag, so both repaint.
                 self.scheduleAttachmentErrorExpiry()
                 self.updateAttachmentsLayout()
             }
+    }
+
+    private func applyChipRedesignFlag() {
+        let usesPills = omnibarController.featureFlagger.isFeatureOn(.aiChatChipRedesign)
+        guard usesPills != attachmentsCarouselView.usesPills else { return }
+        attachmentsCarouselView.usesPills = usesPills
+        updateAttachmentsLayout()
     }
 
     private func subscribeToToolsVisibilityChanges() {
@@ -1095,6 +1098,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         containerView.addSubview(attachmentsErrorLabel)
 
         attachmentsCarouselView.translatesAutoresizingMaskIntoConstraints = false
+        attachmentsCarouselView.usesPills = omnibarController.featureFlagger.isFeatureOn(.aiChatChipRedesign)
         attachmentsCarouselView.onAttachmentsChanged = { [weak self] in
             self?.updateAttachmentsCarouselLayout()
         }
@@ -1129,10 +1133,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             self?.omnibarController.removeFileAttachmentFromActiveTab(id: id)
         }
         attachmentsCarouselView.onPastedTextRemoveRequested = { [weak self] id in
+            self?.omnibarController.pixelHandler.fire(.pastedTextRemoved)
             self?.omnibarController.removePastedTextFromActiveTab(id: id)
         }
         attachmentsCarouselView.onPastedTextEditRequested = { [weak self] id in
             guard let self, let viewModel = omnibarController.pastedTextEditorViewModel(id: id) else { return }
+            omnibarController.pixelHandler.fire(.pastedTextDialogOpened)
             AIChatPastedTextEditorModal(viewModel: viewModel).show(in: view.window)
         }
         containerView.addSubview(attachmentsCarouselView)
@@ -1202,7 +1208,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             attachmentsErrorLabel.bottomAnchor.constraint(equalTo: attachmentsCarouselView.topAnchor, constant: -2),
         ])
 
-        // Carousel height: 0 when empty, `attachmentsCarouselRowHeight` when there's at least one
+        // Carousel height: 0 when empty, the carousel's `expandedHeight` when there's at least one
         // image thumbnail or tab card. The row collapses to nothing when both kinds are empty.
         attachmentsCarouselHeightConstraint = attachmentsCarouselView.heightAnchor.constraint(equalToConstant: 0)
         attachmentsCarouselHeightConstraint?.isActive = true
@@ -2686,7 +2692,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // reserve the expanded height for zero visible cards in that filtered-out scenario.
         let hasAnyVisibleAttachment = !attachmentsCarouselView.attachments.isEmpty
         attachmentsCarouselHeightConstraint?.constant = hasAnyVisibleAttachment
-            ? Constants.attachmentsCarouselRowHeight
+            ? attachmentsCarouselView.expandedHeight
             : 0
         // Adding/removing a tab attachment changes whether suggestions should be visible —
         // mirroring the behavior of the image attachments path. (`shouldSuppressSuggestions`

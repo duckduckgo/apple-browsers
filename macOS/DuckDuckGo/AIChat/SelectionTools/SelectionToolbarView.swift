@@ -61,8 +61,8 @@ private struct SelectionToolbarGlass<SurfaceShape: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Dark glass over a white page measured 3.5:1 for the white labels; under the glass, this brings them to
-            // 5.4:1. Light glass stays above 9:1 over a black page without it.
+            // Dark glass over a white page measured 3.2:1 for the white labels; under the glass, this brings them to
+            // 5.9:1. Light glass stays above 11:1 over a black page without it.
             .background(shape.fill(colorScheme == .dark ? Color(designSystemColor: .surfaceTertiary, palette: palette).opacity(0.6) : .clear))
             .glassEffect(.regular, in: shape)
     }

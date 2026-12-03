@@ -9,6 +9,13 @@ export default [
             {
                 file: 'DuckDuckGo/Autoconsent/autoconsent-bundle.js',
                 format: 'iife'
+            },
+            {
+                // Used by the `blankFrameOptimizations` treatment cohort; skips about: frames.
+                file: 'DuckDuckGo/Autoconsent/autoconsent-bundle-skip-blank-frames.js',
+                format: 'iife',
+                banner: "'use strict';\n{\nconst ddgAutoconsent = () => {",
+                footer: "};\nif (window.location.protocol !== 'about:') {\n    ddgAutoconsent();\n}\n}"
             }
         ],
         plugins: [

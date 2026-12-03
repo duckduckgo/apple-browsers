@@ -25,7 +25,7 @@ import CoreLocation
 @_spi(Testing) import Persistence
 import PrivacyDashboard
 @testable import SitePermissions
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import WebKit
 import XCTest

@@ -21,8 +21,7 @@ import XCTest
 import Common
 import FoundationExtensions
 @_spi(Testing) import WideEvent
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import BrowserServicesKit
 import DDGSync
 @testable import DuckDuckGo

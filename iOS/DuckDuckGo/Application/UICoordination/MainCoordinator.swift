@@ -155,7 +155,8 @@ final class MainCoordinator {
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
          promptExposureReporter: PromptExposureReporting,
-         translationModels: TranslationModels?
+         translationModels: TranslationModels?,
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil
     ) throws {
         self.subscriptionManager = subscriptionManager
         self.featureFlagger = featureFlagger
@@ -224,9 +225,11 @@ final class MainCoordinator {
             await appSwitcherSnapshotCleaner.clearSnapshots()
         }
         WebContentFreezeMonitor.reportFreezeEndedWithApp(featureFlagger: featureFlagger)
+        let appSettings = AppDependencyProvider.shared.appSettings
         let translationOfferProvider = Self.makeTranslationOfferProvider(translationModels: translationModels,
                                                                          featureFlagger: featureFlagger,
-                                                                         privacyConfig: privacyConfigurationManager)
+                                                                         privacyConfig: privacyConfigurationManager,
+                                                                         appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
         let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
 
@@ -246,7 +249,7 @@ final class MainCoordinator {
                                 featureFlagger: featureFlagger,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
-                                appSettings: AppDependencyProvider.shared.appSettings,
+                                appSettings: appSettings,
                                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                 autoconsentManagementProvider: autoconsentManagementProvider,
                                 websiteDataManager: websiteDataManager,
@@ -375,7 +378,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
-                                        translationModels: translationModels)
+                                        translationModels: translationModels,
+                                        atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
         onboardingTimeLimitCancellable = daxDialogs.isDismissedPublisher
             .filter { [weak daxDialogs] isDismissed in
@@ -703,7 +707,8 @@ final class MainCoordinator {
     /// One detector shared by every tab, so detection never sets up TranslateKit per page.
     private static func makeTranslationOfferProvider(translationModels: TranslationModels?,
                                                      featureFlagger: FeatureFlagger,
-                                                     privacyConfig: PrivacyConfigurationManaging) -> PageTranslationOfferProvider? {
+                                                     privacyConfig: PrivacyConfigurationManaging,
+                                                     appSettings: AppSettings) -> PageTranslationOfferProvider? {
         guard let translationModels else {
             return nil
         }
@@ -712,7 +717,8 @@ final class MainCoordinator {
         return PageTranslationOfferProvider(detector: PageLanguageDetector(),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
-                                            settings: settings)
+                                            settings: settings,
+                                            asksToTranslate: { appSettings.askToTranslatePages })
     }
 
     // MARK: - Public API
@@ -916,7 +922,7 @@ extension MainCoordinator: URLHandling {
             AppStoreCustomProductPageDeepLinkHandler().handleDeepLink(url, on: controller)
         default:
             if let syncPairingInfo {
-                controller.segueToSettingsSync(with: nil, pairingInfo: syncPairingInfo)
+                controller.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.deepLink, pairingInfo: syncPairingInfo)
                 return true
             }
             return false

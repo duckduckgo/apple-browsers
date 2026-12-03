@@ -231,6 +231,7 @@ struct BrowsingMenuSheetView: View {
                     MenuRowButton(entryData: item, isHighlighted: isHighlighted) {
                         select(item)
                     }
+                    .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
                 }
             }
@@ -256,6 +257,7 @@ extension BrowsingMenuModel {
         let action: () -> Void
         let tag: Tag?
         let accessibilityIdentifier: String?
+        var isEnabled: Bool = true
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(id)
@@ -309,6 +311,7 @@ extension BrowsingMenuModel.Entry {
             detailCount,
             entryTag,
             identifier,
+            isEnabled,
             action):
             let detail: Detail? = if let detailCount {
                 .count(detailCount)
@@ -329,6 +332,7 @@ extension BrowsingMenuModel.Entry {
                 action: action,
                 tag: tag ?? entryTag,
                 accessibilityIdentifier: identifier,
+                isEnabled: isEnabled,
             )
         }
     }

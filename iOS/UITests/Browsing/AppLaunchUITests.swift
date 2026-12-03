@@ -213,17 +213,7 @@ final class AppLaunchUITests: UITestCase {
             "-com.duckduckgo.app.currentFireButtonAnimationKey", "none",
         ]
         app.launch()
-        app.dismissAddressBarEditing()
-
-        let menuIdentifier = UIDevice.current.userInterfaceIdiom == .pad
-            ? "Browser.OmniBar.Button.BrowsingMenu"
-            : "Browser.Toolbar.Button.Menu"
-        let menuButton = app.buttons[menuIdentifier]
-        XCTAssertTrue(menuButton.waitForExistence(timeout: UITestTimeouts.navigation))
-        menuButton.tap()
-        let newTab = app.buttons["New Tab"]
-        XCTAssertTrue(newTab.waitForExistence(timeout: UITestTimeouts.navigation))
-        newTab.tap()
+        app.openNewTab()
         app.openTabSwitcher()
         app.assertTabCount(2)
         app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)

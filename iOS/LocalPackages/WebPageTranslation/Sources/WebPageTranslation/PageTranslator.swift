@@ -71,7 +71,7 @@ public protocol TranslationModelsProviding: Sendable {
 }
 
 /// Translates page units with an installed model. One instance is shared by all tabs, so only one
-/// model is in memory: the most recently used pair's.
+/// model is in memory: the most recently used pair's. It's dropped once its pack is deleted.
 public final class PageTranslator: @unchecked Sendable {
 
     /// TranslateKit blocks and isn't thread-safe, so every call, loading included, goes through this queue.
@@ -148,10 +148,16 @@ public final class PageTranslator: @unchecked Sendable {
     }
 
     private func engine(for pairID: String) throws -> TranslationEngine {
+        guard let (pair, folder) = modelsProvider.installedPair(pairID) else {
+            // The pack may have been deleted since its model was loaded; releasing it frees the memory.
+            if loaded?.pairID == pairID {
+                loaded = nil
+            }
+            throw PageTranslatorError.notInstalled(pairID)
+        }
         if let loaded, loaded.pairID == pairID {
             return loaded.engine
         }
-        guard let (pair, folder) = modelsProvider.installedPair(pairID) else { throw PageTranslatorError.notInstalled(pairID) }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
         let engine = try loadEngine(try pair.modelSpec(in: folder))

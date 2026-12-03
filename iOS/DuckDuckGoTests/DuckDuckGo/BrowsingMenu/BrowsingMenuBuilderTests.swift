@@ -111,7 +111,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 ]
                 for (menu, origin) in legacyMenus {
                     let entry = try XCTUnwrap(menu.first { $0.name == UserText.actionVPN })
-                    guard case .regular(_, _, _, _, _, _, _, _, _, _, let action) = entry else {
+                    guard case .regular(_, _, _, _, _, _, _, _, _, _, _, let action) = entry else {
                         return XCTFail("Expected a VPN menu action")
                     }
                     actions.append((origin, action))
@@ -265,6 +265,61 @@ final class BrowsingMenuBuilderTests: XCTestCase {
 
             XCTAssertFalse(model.sections.flatMap(\.items).contains { $0.name == MockBrowsingMenuEntryBuilder.sitePermissionsName })
         }
+    }
+
+    func testWebsiteMenuPlacesTranslateInItsOwnFirstSectionInBothLayouts() throws {
+        for mergesActionsAndBookmarks in [false, true] {
+            let entryBuilder = MockBrowsingMenuEntryBuilder(
+                chatsEntry: nil,
+                includesBookmarkEntries: true,
+                sitePermissionsEntry: .named(MockBrowsingMenuEntryBuilder.sitePermissionsName),
+                includesYouTubeEntry: true,
+                translateEntry: .named(MockBrowsingMenuEntryBuilder.translateName)
+            )
+            let model = try XCTUnwrap(makeWebsiteMenu(
+                entryBuilder: entryBuilder,
+                mergesActionsAndBookmarks: mergesActionsAndBookmarks
+            ))
+
+            XCTAssertEqual(model.sections.first?.items.map(\.name), [MockBrowsingMenuEntryBuilder.translateName])
+        }
+    }
+
+    func testSheetEntryKeepsTheDisabledState() {
+        XCTAssertEqual(BrowsingMenuModel.Entry(.regular(name: "Off", image: UIImage(), isEnabled: false) {})?.isEnabled, false)
+        XCTAssertEqual(BrowsingMenuModel.Entry(.regular(name: "On", image: UIImage()) {})?.isEnabled, true)
+    }
+
+    func testPopoverMenuDoesNotSelectADisabledEntry() {
+        let menu = BrowsingMenuViewController(headerEntries: [],
+                                              menuEntries: [.regular(name: "Off", image: UIImage(), isEnabled: false) {},
+                                                            .regular(name: "On", image: UIImage()) {}],
+                                              daxDialogsManager: MockDaxDialogsManager(),
+                                              appSettings: AppSettingsMock())
+        let tableView = UITableView()
+
+        XCTAssertNil(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 0, section: 0)))
+        XCTAssertEqual(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 1, section: 0)), IndexPath(row: 1, section: 0))
+    }
+
+    func testPopoverMenuShowsUpdatedEntries() {
+        let menu = BrowsingMenuViewController(headerEntries: [],
+                                              menuEntries: [.regular(name: "Translating…", image: UIImage(), isEnabled: false) {}],
+                                              daxDialogsManager: MockDaxDialogsManager(),
+                                              appSettings: AppSettingsMock())
+        let tableView = UITableView()
+
+        menu.update(menuEntries: [.regular(name: "Show Original Page", image: UIImage()) {}, .separator])
+
+        XCTAssertEqual(menu.tableView(tableView, numberOfRowsInSection: 0), 2)
+        XCTAssertEqual(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 0, section: 0)), IndexPath(row: 0, section: 0))
+    }
+
+    func testWebsiteMenuOmitsTranslateWhenEntryIsUnavailable() throws {
+        let entryBuilder = MockBrowsingMenuEntryBuilder(chatsEntry: nil, includesBookmarkEntries: true)
+        let model = try XCTUnwrap(makeWebsiteMenu(entryBuilder: entryBuilder))
+
+        XCTAssertFalse(model.sections.flatMap(\.items).contains { $0.name == MockBrowsingMenuEntryBuilder.translateName })
     }
 
     func testWebsiteMenuPreferredDetentTracksOpenBookmarksPosition() throws {
@@ -744,6 +799,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     static let internalFeedbackName = "Send Internal Feedback"
     static let openBookmarksName = "Bookmarks"
     static let sitePermissionsName = "Site Permissions"
+    static let translateName = "Translate"
 
     private let chatsEntry: BrowsingMenuEntry?
     private let internalFeedbackEntry: BrowsingMenuEntry?
@@ -751,6 +807,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     private let sitePermissionsEntry: BrowsingMenuEntry?
     private let includesTabActions: Bool
     private let includesYouTubeEntry: Bool
+    private let translateEntry: BrowsingMenuEntry?
 
     init(
         chatsEntry: BrowsingMenuEntry?,
@@ -758,7 +815,8 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         includesBookmarkEntries: Bool = false,
         sitePermissionsEntry: BrowsingMenuEntry? = nil,
         includesTabActions: Bool = false,
-        includesYouTubeEntry: Bool = false
+        includesYouTubeEntry: Bool = false,
+        translateEntry: BrowsingMenuEntry? = nil
     ) {
         self.chatsEntry = chatsEntry
         self.internalFeedbackEntry = internalFeedbackEntry
@@ -766,6 +824,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         self.sitePermissionsEntry = sitePermissionsEntry
         self.includesTabActions = includesTabActions
         self.includesYouTubeEntry = includesYouTubeEntry
+        self.translateEntry = translateEntry
     }
 
     func makeAITabMenu() -> [BrowsingMenuEntry] { [] }
@@ -801,6 +860,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? { includesYouTubeEntry ? .named("YouTube Ad Block") : nil }
     func makeSendInternalFeedbackEntry() -> BrowsingMenuEntry? { internalFeedbackEntry }
+    func makeTranslateEntry() -> BrowsingMenuEntry? { translateEntry }
 }
 
 private final class MockMenuBookmarksInteractor: MenuBookmarksInteracting {
@@ -817,7 +877,7 @@ private final class MockMenuBookmarksInteractor: MenuBookmarksInteracting {
 private extension BrowsingMenuEntry {
 
     var name: String? {
-        guard case let .regular(name, _, _, _, _, _, _, _, _, _, _) = self else { return nil }
+        guard case let .regular(name, _, _, _, _, _, _, _, _, _, _, _) = self else { return nil }
         return name
     }
 

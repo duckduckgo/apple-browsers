@@ -104757,7 +104757,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Ask to Skip"
+            "value" : "Ask to skip"
           }
         }
       }
@@ -104786,14 +104786,26 @@
         }
       }
     },
-    "preferences.segment-skip.title" : {
-      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings and the YouTube address bar popover",
+    "preferences.segment-skip.popover.title" : {
+      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in the YouTube address bar popover",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Skip Sponsored Content"
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.title" : {
+      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skip sponsored content"
           }
         }
       }
@@ -106965,7 +106977,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "DuckDuckGo removes video ads on YouTube, so you can watch videos without interruption. You can also skip paid promotions within videos."
+            "value" : "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption."
           }
         }
       }
@@ -107043,7 +107055,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Always Off"
+            "value" : "Always off"
           }
         },
         "es" : {
@@ -107103,7 +107115,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Always On"
+            "value" : "Always on"
           }
         },
         "es" : {
@@ -107343,7 +107355,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Disable Until Relaunch"
+            "value" : "Disable until relaunch"
           }
         },
         "es" : {

@@ -20,6 +20,6 @@ import Foundation
 import os.log
 import Networking
 
-public protocol SubscriptionFeatureMappingCache {
+protocol SubscriptionFeatureMappingCache {
     func subscriptionTierFeatures(for subscriptionIdentifiers: [String]) async throws -> [String: [TierFeature]]
 }

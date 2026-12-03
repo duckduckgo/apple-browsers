@@ -21,7 +21,7 @@ import Common
 import Networking
 import WideEvent
 
-public protocol AuthV2TokenRefreshInstrumenting: AnyObject {
+protocol AuthV2TokenRefreshInstrumenting: AnyObject {
     var eventMapping: EventMapping<OAuthClientRefreshEvent> { get }
 
     /// Completes the refresh flow that reached the invalid-token recovery.
@@ -46,11 +46,22 @@ public final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshI
     private let subscriptionCachingService: SubscriptionCachingService
     private let netpIsRunningProvider: () -> Bool?
 
-    public init(wideEvent: WideEventManaging,
-                isFeatureEnabled: @escaping () -> Bool,
-                shouldSuppressFailure: @escaping () -> Bool = { false },
-                subscriptionCachingService: SubscriptionCachingService = DefaultSubscriptionCachingService(),
-                netpIsRunningProvider: @escaping () -> Bool? = { nil }) {
+    public convenience init(wideEvent: WideEventManaging,
+                            isFeatureEnabled: @escaping () -> Bool,
+                            shouldSuppressFailure: @escaping () -> Bool = { false },
+                            netpIsRunningProvider: @escaping () -> Bool? = { nil }) {
+        self.init(wideEvent: wideEvent,
+                  isFeatureEnabled: isFeatureEnabled,
+                  shouldSuppressFailure: shouldSuppressFailure,
+                  subscriptionCachingService: DefaultSubscriptionCachingService(),
+                  netpIsRunningProvider: netpIsRunningProvider)
+    }
+
+    init(wideEvent: WideEventManaging,
+         isFeatureEnabled: @escaping () -> Bool,
+         shouldSuppressFailure: @escaping () -> Bool = { false },
+         subscriptionCachingService: SubscriptionCachingService,
+         netpIsRunningProvider: @escaping () -> Bool? = { nil }) {
         self.wideEvent = wideEvent
         self.isFeatureEnabled = isFeatureEnabled
         self.shouldSuppressFailure = shouldSuppressFailure
@@ -64,11 +75,11 @@ public final class DefaultAuthV2TokenRefreshInstrumentation: AuthV2TokenRefreshI
         }
     }
 
-    public func completeInvalidTokenRecovery(outcome: TokenRecoveryOutcome,
-                                             method: TokenRecoveryMethod?,
-                                             backupOutcome: BackupRecoveryOutcome,
-                                             error: Error?,
-                                             signedOut: Bool) {
+    func completeInvalidTokenRecovery(outcome: TokenRecoveryOutcome,
+                                      method: TokenRecoveryMethod?,
+                                      backupOutcome: BackupRecoveryOutcome,
+                                      error: Error?,
+                                      signedOut: Bool) {
         guard isFeatureEnabled(),
               let data = newestPendingRecoveryFlow() else {
             return

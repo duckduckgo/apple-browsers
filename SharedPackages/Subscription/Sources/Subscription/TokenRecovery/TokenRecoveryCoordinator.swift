@@ -52,7 +52,7 @@ public final class TokenRecoveryCoordinator {
     /// - Returns: The result of each strategy that ran, and the outcome: `.recovered` from the first strategy that recovers;
     ///   `.sessionChanged` as soon as a strategy reports it, without trying the next ones; `.failed` with the error of the last
     ///   strategy that failed; `.deferred` when no strategy failed and one deferred; `.notApplicable` when no strategy applied.
-    public func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryReport {
+    func recover(_ context: TokenRecoveryContext) async -> TokenRecoveryReport {
         guard context.trigger == .invalidToken else {
             return await runStrategies(missingTokenStrategies, for: context)
         }
@@ -120,7 +120,7 @@ public final class TokenRecoveryCoordinator {
 }
 
 /// What a token recovery did: its outcome and the result of each strategy that ran.
-public struct TokenRecoveryReport {
+struct TokenRecoveryReport {
 
     /// A strategy that ran and its result.
     public struct Attempt {

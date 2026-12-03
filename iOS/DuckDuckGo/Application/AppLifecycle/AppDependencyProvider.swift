@@ -249,7 +249,7 @@ final class AppDependencyProvider: DependencyProvider {
             let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: KeychainErrorSource.browser.rawValue,
-                              PixelParameters.authVersion: KeychainErrorAuthVersion.v2.rawValue]
+                              PixelParameters.authVersion: "v2"]
             PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))

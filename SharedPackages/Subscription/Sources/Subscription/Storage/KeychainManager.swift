@@ -122,17 +122,27 @@ public final class KeychainManager: KeychainManaging {
 
     // MARK: - Initialization
 
-    /// Initializes a new KeychainManager with the specified operations and attributes.
-    /// 
+    /// Initializes a new KeychainManager that uses the system keychain.
+    ///
     /// - Parameters:
-    ///   - keychainOperations: The keychain operations provider (defaults to system keychain)
     ///   - attributes: Base keychain query attributes for all operations
+    ///   - pixelHandler: Receives the keychain error pixels
+    public convenience init(attributes: KeychainAttributes, pixelHandler: SubscriptionPixelHandling) {
+        self.init(keychainOperations: DefaultKeychainOperations(), attributes: attributes, pixelHandler: pixelHandler)
+    }
+
+    /// Initializes a new KeychainManager with the specified operations and attributes.
+    ///
+    /// - Parameters:
+    ///   - keychainOperations: The keychain operations provider
+    ///   - attributes: Base keychain query attributes for all operations
+    ///   - pixelHandler: Receives the keychain error pixels
     ///   - initialBacklogRetryDelay: Delay before the first scheduled backlog retry. It doubles after each retry that
     ///     leaves items queued, up to 5 minutes, and resets once the backlog is empty.
-    public init(keychainOperations: KeychainOperationsProviding = DefaultKeychainOperations(),
-                attributes: KeychainAttributes,
-                pixelHandler: SubscriptionPixelHandling,
-                initialBacklogRetryDelay: TimeInterval = 5) {
+    init(keychainOperations: KeychainOperationsProviding,
+         attributes: KeychainAttributes,
+         pixelHandler: SubscriptionPixelHandling,
+         initialBacklogRetryDelay: TimeInterval = 5) {
         self.keychainOperations = keychainOperations
         self.attributes = attributes
         self.pixelHandler = pixelHandler

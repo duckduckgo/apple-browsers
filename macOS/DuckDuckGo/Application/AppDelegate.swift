@@ -942,8 +942,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs) { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                                  accessError: error,
-                                                                                 source: KeychainErrorSource.browser,
-                                                                                 authVersion: KeychainErrorAuthVersion.v2),
+                                                                                 source: KeychainErrorSource.browser),
                           frequency: .legacyDailyAndCount)
         }
         let backupTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,

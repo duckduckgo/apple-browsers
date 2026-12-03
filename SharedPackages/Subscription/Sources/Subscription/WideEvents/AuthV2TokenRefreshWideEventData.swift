@@ -44,7 +44,7 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
     public var refreshTokenDuration: WideEvent.MeasuredInterval?
     public var fetchJWKSDuration: WideEvent.MeasuredInterval?
     public var recoveryDuration: WideEvent.MeasuredInterval?
-    public var recoveryOutcome: TokenRecoveryOutcome?
+    var recoveryOutcome: TokenRecoveryOutcome?
     /// How the token was recovered, when a recovery strategy recovered it.
     public var recoveryMethod: TokenRecoveryMethod?
     /// The outcome of the backup restore, when the recovery path was reached.
@@ -139,7 +139,7 @@ public class AuthV2TokenRefreshWideEventData: WideEventData {
 ///
 /// The values keep the meaning they had before the backup token existed, so the reported series stays comparable;
 /// the backup restore's own outcome is reported separately as `BackupRecoveryOutcome`.
-public enum TokenRecoveryOutcome: String, Codable, CaseIterable {
+enum TokenRecoveryOutcome: String, Codable, CaseIterable {
     /// The App Store restore didn't run, and no other recovery yielded a valid token.
     case notAttempted = "not_attempted"
     /// A recovery yielded a valid token.

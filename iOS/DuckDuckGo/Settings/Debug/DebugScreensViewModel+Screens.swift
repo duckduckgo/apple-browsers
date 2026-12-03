@@ -136,6 +136,10 @@ extension DebugScreensViewModel {
             .view(title: "DuckPlayer", { _ in
                 DuckPlayerDebugSettingsView()
             }),
+            .view(title: "At-Risk Segments", { d in
+                d.atRiskSegmentDebugSupport.map { AnyView(AtRiskSegmentsDebugView(support: $0)) }
+                    ?? AnyView(Text(verbatim: "Not available"))
+            }),
             .view(title: "Idle Return NTP", { _ in
                 IdleReturnNTPDebugView()
             }),

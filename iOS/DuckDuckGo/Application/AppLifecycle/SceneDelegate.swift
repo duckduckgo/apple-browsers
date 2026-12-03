@@ -38,7 +38,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             appStateMachine.handle(.handleShortcutItem(shortcutItem))
         } else if let urlContext = connectionOptions.urlContexts.first {
             // We should be supporting opening multiple URLs at once
-            appStateMachine.handle(.openURL(urlContext.url))
+            appStateMachine.handle(.receivedURL(urlContext.url))
         } else if let userActivity = connectionOptions.userActivities.first {
             appStateMachine.handle(.handleUserActivity(userActivity))
         }
@@ -99,7 +99,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
         // We should be supporting opening multiple URLs at once
         if let urlContext = urlContexts.first {
-            appStateMachine.handle(.openURL(urlContext.url))
+            appStateMachine.handle(.receivedURL(urlContext.url))
         }
     }
 

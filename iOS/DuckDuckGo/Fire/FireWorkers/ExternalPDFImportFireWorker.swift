@@ -40,7 +40,45 @@ struct ExternalPDFImportFireWorker: FireExecutorWorker {
 }
 
 enum ExternalPDFImport {
-    @MainActor static var queuedInboxPDFPaths: Set<String> = []
+    private static let registry = ReservationRegistry()
+
+    final class Reservation: Sendable {
+        private let id = UUID()
+
+        init(_ url: URL) {
+            registry.insert(url, id: id)
+        }
+
+        func release() {
+            registry.remove(id)
+        }
+
+        deinit {
+            release()
+        }
+    }
+
+    private final class ReservationRegistry: @unchecked Sendable {
+        private let lock = NSLock()
+        private var paths: [UUID: String] = [:]
+
+        func insert(_ url: URL, id: UUID) {
+            let path = url.resolvingSymlinksInPath().path
+            lock.withLock { paths[id] = path }
+        }
+
+        func remove(_ id: UUID) {
+            lock.withLock { paths[id] = nil }
+        }
+
+        var reservedPaths: Set<String> {
+            lock.withLock { Set(paths.values) }
+        }
+    }
+
+    static func reserveInboxPDF(_ url: URL, fileManager: FileManager = .default) -> Reservation? {
+        isInboxPDF(url, fileManager: fileManager) ? Reservation(url) : nil
+    }
 
     private static func inbox(fileManager: FileManager) -> URL? {
         fileManager.urls(for: .documentDirectory, in: .userDomainMask).first?
@@ -71,14 +109,20 @@ enum ExternalPDFImport {
     }
 
     static func removeCopies(in mode: BrowsingMode, fileManager: FileManager) {
-        try? fileManager.removeItem(at: copiesDirectory(for: mode, fileManager: fileManager))
+        let directory = copiesDirectory(for: mode, fileManager: fileManager).resolvingSymlinksInPath()
+        guard let entries = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        let reservedPaths = registry.reservedPaths
+        for url in entries where !reservedPaths.contains(url.path) {
+            try? fileManager.removeItem(at: url)
+        }
     }
 
     @MainActor
     static func removeInboxPDFs(fileManager: FileManager) {
         guard let inbox = inbox(fileManager: fileManager), inbox.resolvingSymlinksInPath().path == inbox.path,
               let entries = try? fileManager.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.isRegularFileKey]) else { return }
-        for url in entries where url.pathExtension.lowercased() == "pdf" && !queuedInboxPDFPaths.contains(url.path) {
+        let reservedPaths = registry.reservedPaths
+        for url in entries where url.pathExtension.lowercased() == "pdf" && !reservedPaths.contains(url.path) {
             if (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
                 try? fileManager.removeItem(at: url)
             }

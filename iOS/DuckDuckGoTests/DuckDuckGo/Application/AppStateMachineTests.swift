@@ -306,7 +306,7 @@ final class ConnectedTests {
 
         #expect(machine.currentState.name == "connected")
         let launchAction = try #require(connected.foregroundLaunchActions.first.flatMap { $0 })
-        guard case .openURL(let foregroundURL) = launchAction else {
+        guard case .openURL(let foregroundURL, _) = launchAction else {
             Issue.record("Expected the buffered URL")
             return
         }
@@ -321,7 +321,7 @@ final class ConnectedTests {
             return
         }
         let foreground = try #require(state as? MockForeground)
-        guard case .openURL(let handledURL) = foreground.actionToHandle else {
+        guard case .openURL(let handledURL, _) = foreground.actionToHandle else {
             Issue.record("Missing launch URL")
             return
         }

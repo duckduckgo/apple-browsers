@@ -3262,11 +3262,9 @@ class MainViewController: UIViewController {
     func loadExternalLinkInNewTab(_ url: URL) {
         guard url.isDuckAIURL else {
             let isInboxPDF = ExternalPDFImport.isInboxPDF(url)
-            if isInboxPDF, clearInProgress {
-                let path = url.resolvingSymlinksInPath().path
-                ExternalPDFImport.queuedInboxPDFPaths.insert(path)
+            if clearInProgress, let reservation = ExternalPDFImport.reserveInboxPDF(url) {
                 deferUntilDataClearEnds { [weak self] in
-                    ExternalPDFImport.queuedInboxPDFPaths.remove(path)
+                    defer { reservation.release() }
                     self?.loadExternalLinkInNewTab(url)
                 }
                 return

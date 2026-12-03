@@ -37,6 +37,7 @@ final class ExternalPDF {
     let url: URL
     private let hasSecurityScope: Bool
     private let importedCopyDirectory: URL?
+    private let importedCopyReservation: ExternalPDFImport.Reservation?
     private let fileManager: FileManager
 
     init?(url: URL, browsingMode: BrowsingMode? = nil, fileManager: FileManager = .default) {
@@ -46,10 +47,13 @@ final class ExternalPDF {
         if let browsingMode, ExternalPDFImport.isInboxPDF(url, fileManager: fileManager) {
             guard let imported = try? ExternalPDFImport.takeInboxPDF(url, in: browsingMode, fileManager: fileManager) else { return nil }
             openedURL = imported
-            importedCopyDirectory = imported.deletingLastPathComponent()
+            let directory = imported.deletingLastPathComponent()
+            importedCopyDirectory = directory
+            importedCopyReservation = ExternalPDFImport.Reservation(directory)
         } else {
             openedURL = url
             importedCopyDirectory = nil
+            importedCopyReservation = nil
         }
         self.url = openedURL
         hasSecurityScope = openedURL.startAccessingSecurityScopedResource()
@@ -74,6 +78,7 @@ final class ExternalPDF {
         }
         if let importedCopyDirectory {
             try? fileManager.removeItem(at: importedCopyDirectory)
+            importedCopyReservation?.release()
         }
     }
 }

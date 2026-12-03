@@ -47,9 +47,13 @@ enum AppEvent {
 
 enum AppAction {
 
-    case openURL(URL)
+    case openURL(URL, inboxReservation: ExternalPDFImport.Reservation? = nil)
     case handleShortcutItem(UIApplicationShortcutItem)
     case handleUserActivity(NSUserActivity)
+
+    static func receivedURL(_ url: URL, fileManager: FileManager = .default) -> Self {
+        .openURL(url, inboxReservation: ExternalPDFImport.reserveInboxPDF(url, fileManager: fileManager))
+    }
 
 }
 

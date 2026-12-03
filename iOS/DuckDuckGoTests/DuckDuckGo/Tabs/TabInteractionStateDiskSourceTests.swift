@@ -97,30 +97,53 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
     }
 
     @MainActor
-    func testFireClearsOwnedCopiesAndOrphanedInboxPDFsWithinItsScope() async throws {
+    func testDataOnlyFireClearsOrphansAndKeepsCopiesHeldByOpenTabs() async throws {
         let normalInboxPDF = try makeInboxFile(named: "Normal.pdf")
         let fireInboxPDF = try makeInboxFile(named: "Fire.pdf")
         let normal = try XCTUnwrap(ExternalPDF(url: normalInboxPDF, browsingMode: .normal, fileManager: mockFileManager))
         let fire = try XCTUnwrap(ExternalPDF(url: fireInboxPDF, browsingMode: .fire, fileManager: mockFileManager))
         let orphan = try makeInboxFile(named: "Orphan.PDF")
-        let queued = try makeInboxFile(named: "Queued.pdf").resolvingSymlinksInPath()
+        let orphanNormal = try ExternalPDFImport.takeInboxPDF(makeInboxFile(named: "OrphanNormal.pdf"), in: .normal, fileManager: mockFileManager)
+        let orphanFire = try ExternalPDFImport.takeInboxPDF(makeInboxFile(named: "OrphanFire.pdf"), in: .fire, fileManager: mockFileManager)
         let unrelated = try makeInboxFile(named: "Other.txt")
         let original = mockFileManager.documentsRoot.appendingPathComponent("Original.pdf")
         try Data("original".utf8).write(to: original)
         let worker = ExternalPDFImportFireWorker(fileManager: mockFileManager)
-        ExternalPDFImport.queuedInboxPDFPaths.insert(queued.path)
-        defer { ExternalPDFImport.queuedInboxPDFPaths.remove(queued.path) }
 
         await worker.burnNormalModeData()
-        XCTAssertFalse(mockFileManager.fileExists(atPath: normal.url.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: normal.url.path))
+        XCTAssertFalse(mockFileManager.fileExists(atPath: orphanNormal.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: orphanFire.path))
         XCTAssertFalse(mockFileManager.fileExists(atPath: orphan.path))
         XCTAssertTrue(mockFileManager.fileExists(atPath: fire.url.path))
-        XCTAssertTrue(mockFileManager.fileExists(atPath: queued.path))
         XCTAssertTrue(mockFileManager.fileExists(atPath: unrelated.path))
         XCTAssertTrue(mockFileManager.fileExists(atPath: original.path))
 
         await worker.burnFireModeData()
-        XCTAssertFalse(mockFileManager.fileExists(atPath: fire.url.path))
+        XCTAssertTrue(mockFileManager.fileExists(atPath: fire.url.path))
+        XCTAssertFalse(mockFileManager.fileExists(atPath: orphanFire.path))
+    }
+
+    @MainActor
+    func testInboxPDFIsProtectedBeforeTheLaunchActionRuns() async throws {
+        let inboxPDF = try makeInboxFile(named: "Launch.pdf")
+        var buffered: AppAction? = .receivedURL(inboxPDF, fileManager: mockFileManager)
+        let worker = ExternalPDFImportFireWorker(fileManager: mockFileManager)
+
+        await worker.burnNormalModeData()
+        XCTAssertTrue(mockFileManager.fileExists(atPath: inboxPDF.path))
+
+        let launch = LaunchAction(actionToHandle: buffered, lastBackgroundDate: nil)
+        buffered = nil
+        guard case .openURL(let incomingURL, let reservation) = launch else { return XCTFail("Expected URL action") }
+        XCTAssertEqual(incomingURL, inboxPDF)
+
+        await worker.burnNormalModeData()
+        XCTAssertTrue(mockFileManager.fileExists(atPath: inboxPDF.path))
+        try XCTUnwrap(reservation).release()
+
+        await worker.burnNormalModeData()
+        XCTAssertFalse(mockFileManager.fileExists(atPath: inboxPDF.path))
     }
 
     func testUnavailablePDFBookmarkDoesNotDiscardInteractionState() {

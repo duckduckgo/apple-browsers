@@ -231,14 +231,7 @@ struct Foreground: ForegroundHandling {
     }
 
     func handle(_ action: AppAction) {
-        switch action {
-        case .openURL(let url):
-            launchActionHandler.handleLaunchAction(.openURL(url))
-        case .handleShortcutItem(let shortcutItem):
-            launchActionHandler.handleLaunchAction(.handleShortcutItem(shortcutItem))
-        case .handleUserActivity(let userActivity):
-            launchActionHandler.handleLaunchAction(.handleUserActivity(userActivity))
-        }
+        launchActionHandler.handleLaunchAction(LaunchAction(actionToHandle: action, lastBackgroundDate: nil))
     }
 
 }

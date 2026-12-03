@@ -23,7 +23,7 @@ import PixelKit
 
 enum LaunchAction {
 
-    case openURL(URL)
+    case openURL(URL, inboxReservation: ExternalPDFImport.Reservation? = nil)
     case handleShortcutItem(UIApplicationShortcutItem)
     case handleUserActivity(NSUserActivity)
     /// `hasCompletedAuthentication` is `false` while App Lock has not been unlocked since launch.
@@ -31,8 +31,8 @@ enum LaunchAction {
 
     init(actionToHandle: AppAction?, lastBackgroundDate: Date?, isFirstForeground: Bool = false, hasCompletedAuthentication: Bool = true) {
         switch actionToHandle {
-        case .openURL(let url)?:
-            self = .openURL(url)
+        case .openURL(let url, let inboxReservation)?:
+            self = .openURL(url, inboxReservation: inboxReservation)
         case .handleShortcutItem(let shortcutItem)?:
             self = .handleShortcutItem(shortcutItem)
         case .handleUserActivity(let userActivity)?:
@@ -46,7 +46,7 @@ enum LaunchAction {
 
     var url: URL? {
         switch self {
-        case .openURL(let url):
+        case .openURL(let url, _):
             return url
         case .handleShortcutItem, .handleUserActivity, .standardLaunch:
             return nil
@@ -147,7 +147,8 @@ final class LaunchActionHandler: LaunchActionHandling {
         let drewNewTabPage = self.drewNewTabPage
         self.drewNewTabPage = false
         switch action {
-        case .openURL(let url):
+        case .openURL(let url, let inboxReservation):
+            defer { inboxReservation?.release() }
             launchSourceManager.setSource(.URL)
             keyboardPresenter.appOpenKeyboardDeclined()
             openURL(url)

@@ -43,10 +43,12 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
         dismiss(animated: true)
     }
 
-    /// A Duck.ai tab whose address names no chat, so it shows a new chat with nothing sent yet.
     var isCurrentTabBlankDuckAIChat: Bool {
         guard let tab = currentTab, tab.isAITab else { return false }
-        return (tab.url ?? tab.link?.url)?.duckAIChatID == nil
+        let url = tab.url ?? tab.link?.url
+        let coordinator = unifiedToggleInputCoordinator
+        let hasSubmittedPrompt = coordinator?.currentTabUID == tab.tabModel.uid && coordinator?.hasSubmittedPrompt == true
+        return url?.duckAIChatID == nil && url?.duckAISharedChatID == nil && !hasSubmittedPrompt
     }
 
     private func openNewChatFromHistoryInNewTab(from tab: TabViewController) {

@@ -168,6 +168,33 @@ final class TranslationSettingsViewModelTests {
         toasts.dismiss()
 
         #expect(viewModel.packs.map(\.id) == ["es-en"])
+        #expect(toasts.deleteFailedCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func failedDeleteShowsTheToastAfterLeavingThePage() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        store.failsToDelete = true
+        var viewModel: TranslationSettingsViewModel? = makeViewModel(store)
+
+        viewModel?.delete(viewModel!.packs[0])
+        viewModel = nil
+        toasts.dismiss()
+
+        #expect(toasts.deleteFailedCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func successfulDeleteShowsNoFailureToast() throws {
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        let viewModel = makeViewModel(store)
+
+        viewModel.delete(viewModel.packs[0])
+        toasts.dismiss()
+
+        #expect(toasts.deleteFailedCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -218,7 +245,8 @@ final class TranslationSettingsViewModelTests {
         let viewModel = TranslationSettingsViewModel(store: store,
                                                      appSettings: appSettings,
                                                      locale: Locale(identifier: "en"),
-                                                     presentToast: { toasts.present(undo: $0, didDismiss: $1) })
+                                                     presentToast: { toasts.present(undo: $0, didDismiss: $1) },
+                                                     presentDeleteFailedToast: { toasts.presentDeleteFailed() })
         viewModel.reload()
         return viewModel
     }
@@ -241,7 +269,12 @@ final class TranslationSettingsViewModelTests {
 /// Like `ActionMessageView`, presenting a toast first dismisses the one on screen.
 private final class FakeToasts {
     private(set) var presentedCount = 0
+    private(set) var deleteFailedCount = 0
     private var current: (undo: () -> Void, didDismiss: () -> Void)?
+
+    func presentDeleteFailed() {
+        deleteFailedCount += 1
+    }
 
     func present(undo: @escaping () -> Void, didDismiss: @escaping () -> Void) {
         dismiss()

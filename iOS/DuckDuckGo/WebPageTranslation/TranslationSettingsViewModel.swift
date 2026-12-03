@@ -62,17 +62,20 @@ final class TranslationSettingsViewModel: ObservableObject {
     private let appSettings: AppSettings
     private let locale: Locale
     private let presentToast: PackDeletedToastPresenter
+    private let presentDeleteFailedToast: @MainActor () -> Void
     /// Packs hidden from the list while their Undo toast is on screen.
     private var pendingDeletes: Set<String> = []
 
     init(store: TranslationPacksStoring,
          appSettings: AppSettings,
          locale: Locale = .current,
-         presentToast: @escaping PackDeletedToastPresenter = TranslationSettingsViewModel.presentToastDefault) {
+         presentToast: @escaping PackDeletedToastPresenter = TranslationSettingsViewModel.presentToastDefault,
+         presentDeleteFailedToast: @escaping @MainActor () -> Void = TranslationSettingsViewModel.presentDeleteFailedToastDefault) {
         self.store = store
         self.appSettings = appSettings
         self.locale = locale
         self.presentToast = presentToast
+        self.presentDeleteFailedToast = presentDeleteFailedToast
         self.askToTranslatePages = appSettings.askToTranslatePages
     }
 
@@ -93,6 +96,7 @@ final class TranslationSettingsViewModel: ObservableObject {
     func delete(_ pack: TranslationPack) {
         let pairID = pack.id
         let store = store
+        let presentDeleteFailedToast = presentDeleteFailedToast
         let undo = UndoState()
         pendingDeletes.insert(pairID)
         packs.removeAll { $0.id == pairID }
@@ -109,6 +113,7 @@ final class TranslationSettingsViewModel: ObservableObject {
             } catch {
                 Logger.webPageTranslation.error("Deleting \(pairID, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 self?.reload()
+                presentDeleteFailedToast()
             }
         })
     }
@@ -124,6 +129,11 @@ final class TranslationSettingsViewModel: ObservableObject {
                                          presentationLocation: .withoutBottomBar,
                                          onAction: undo,
                                          onDidDismiss: didDismiss)
+    }
+
+    private static func presentDeleteFailedToastDefault() {
+        ActionMessageView.present(message: UserText.settingsTranslationsPackDeleteFailed,
+                                  presentationLocation: .withoutBottomBar)
     }
 
     /// Pair ids whose language codes contain "-", so splitting on "-" can't find the two languages.

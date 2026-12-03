@@ -3057,6 +3057,34 @@ extension TabViewController: PageTranslationProgress {
         rememberTranslatedPage(state)
         delegate?.tabDidChangePageTranslationState(self)
     }
+
+    /// Only on the tab the user is looking at; Retry is offered for this page only.
+    func translationDidFail(_ failure: PageTranslationFailure) {
+        guard view.window != nil else { return }
+        let addressBarBottom = appSettings.currentAddressBarPosition.isBottom
+        let location = ActionMessageView.PresentationLocation.withBottomBar(andAddressBarBottom: addressBarBottom)
+        let message: String
+        switch failure {
+        case .offline:
+            message = UserText.translationErrorOffline
+        case .notEnoughStorage:
+            message = UserText.translationErrorNotEnoughStorage
+        case .translationFailed:
+            message = UserText.translationErrorTranslationFailed
+        case .downloadFailed:
+            let pageLoad = pageLoads
+            ActionMessageView.present(message: UserText.translationErrorDownloadFailed,
+                                      actionTitle: UserText.translationErrorRetry,
+                                      presentationLocation: location,
+                                      onAction: { [weak self] in
+                guard let self, pageLoads == pageLoad, let offer = pageTranslationOffer?.offer else { return }
+                // The download was already agreed to, so it doesn't ask again.
+                startTranslation(offer)
+            })
+            return
+        }
+        ActionMessageView.present(message: message, presentationLocation: location)
+    }
 }
 
 // MARK: - WKNavigationDelegate

@@ -103,9 +103,9 @@
         ]
     },
     "m_mac_onboarding_top-sites-picker": {
-        "description": "Fired on the Top Sites Picker step of the linear onboarding flow, which offers popular sites to add as favorites.",
+        "description": "Fired when the user adds sites as favorites on the Top Sites Picker step of the linear onboarding flow. Not fired when the user skips the step or adds only sites that were already favorites.",
         "owners": ["andremartingo"],
-        "triggers": ["impression", "user_interaction"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -114,14 +114,8 @@
             {
                 "key": "value",
                 "type": "string",
-                "description": "Number of sites added as favorites (0 to 10), not counting sites that were already favorites, or dismiss if the user skipped the step",
-                "enum": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "dismiss"]
-            },
-            {
-                "key": "sites",
-                "type": "string",
-                "description": "Comma-separated ids of the sites added as favorites, in the order the page sends them, from the picker's ids (gmail, outlook, yahooMail, youtube, reddit, facebook, netflix, bbcNews, wikipedia, amazon). Only sent when at least one site was added",
-                "pattern": "^[A-Za-z]+(,[A-Za-z]+)*$"
+                "description": "Comma-separated ids of the sites added as favorites, in the order the page sends them. Sites that were already favorites and ids outside the picker's list are left out",
+                "pattern": "^(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon)(,(gmail|outlook|yahooMail|youtube|reddit|facebook|netflix|bbcNews|wikipedia|amazon))*$"
             },
             "onboardingInstallType",
             "onboardingDaysSinceInstall"

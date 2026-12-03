@@ -301,15 +301,22 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
 
     /// The step that offers popular sites to add as favorites.
     public enum TopSitesPickerEvent: Equatable {
-        public enum Value: Equatable {
-            /// The user left the step without adding any site.
-            case skipped
-            /// The user added sites, by the picker's site ids; sites that were already favorites are left out.
-            case added(siteIDs: [String])
+        /// The picker's sites, by the ids the onboarding page uses.
+        public enum Site: String, CaseIterable {
+            case gmail
+            case outlook
+            case yahooMail
+            case youtube
+            case reddit
+            case facebook
+            case netflix
+            case bbcNews
+            case wikipedia
+            case amazon
         }
 
-        case shown
-        case clicked(Value)
+        /// The user added these sites as favorites; sites that were already favorites are left out.
+        case clicked(sites: [Site])
     }
 
     public enum SearchExperienceEvent: Equatable {
@@ -588,13 +595,8 @@ private extension OnboardingSharedPixelEvent {
             case .clicked:
                 return ParameterValues.clicked
             }
-        case .topSitesPicker(let event):
-            switch event {
-            case .shown:
-                return ParameterValues.shown
-            case .clicked:
-                return ParameterValues.clicked
-            }
+        case .topSitesPicker(.clicked):
+            return ParameterValues.clicked
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -728,15 +730,8 @@ private extension OnboardingSharedPixelEvent {
                     return value.map { $0.rawValue }.joined(separator: ",")
                 }
             }
-        case .topSitesPicker(let event):
-            switch event {
-            case .shown:
-                return nil
-            case .clicked(.skipped):
-                return ParameterValues.dismiss
-            case .clicked(.added(let siteIDs)):
-                return String(siteIDs.count)
-            }
+        case .topSitesPicker(.clicked(let sites)):
+            return sites.map(\.rawValue).joined(separator: ",")
         case .searchChatToggle(let event):
             switch event {
             case .shown:
@@ -799,8 +794,6 @@ private extension OnboardingSharedPixelEvent {
                 "cookie_popup_protection_enabled": String(cookiePopUpProtectionEnabled),
                 "popups_without_optouts_enabled": String(popUpsWithoutOptOutsEnabled)
             ]
-        case .topSitesPicker(.clicked(.added(let siteIDs))) where !siteIDs.isEmpty:
-            return ["sites": siteIDs.joined(separator: ",")]
         default:
             return [:]
         }

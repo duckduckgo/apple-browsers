@@ -970,42 +970,23 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testStepShown_TopSitesPicker_FiresShownPixel() {
+    func testAddFavorites_FiresTheAddedSiteIDsAndDropsUnknownOnes() {
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 
-        manager.stepShown(step: .topSitesPicker)
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.shown)])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube, .reddit]))])
     }
 
     @MainActor
-    func testStepCompleted_TopSitesPickerAfterAddingSites_FiresOnlyTheAddedCount() {
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
-        manager.addFavorites([pickedSite("youtube"), pickedSite("reddit")])
-
-        manager.stepCompleted(step: .topSitesPicker)
-
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(siteIDs: ["youtube", "reddit"])))])
-    }
-
-    @MainActor
-    func testAddFavorites_WhenSiteIsAlreadyAFavorite_LeavesItOutOfTheAddedSites() {
+    func testAddFavorites_WhenEverySiteIsAlreadyAFavorite_FiresNoPixel() {
         let bookmarkManager = MockBookmarkManager()
         bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
         let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
 
         manager.addFavorites([pickedSite("youtube")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.added(siteIDs: [])))])
-    }
-
-    @MainActor
-    func testStepCompleted_TopSitesPickerWithoutAddingSites_FiresSkippedPixel() {
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
-
-        manager.stepCompleted(step: .topSitesPicker)
-
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(.skipped))])
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 }
 

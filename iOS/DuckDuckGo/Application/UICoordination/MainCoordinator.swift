@@ -880,8 +880,7 @@ extension MainCoordinator: URLHandling {
                 documentURL.stopAccessingSecurityScopedResource()
             }
         }
-        let copyDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OpenedDocuments", isDirectory: true)
+        let copyDirectory = OpenedDocuments.directory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let copyURL = copyDirectory.appendingPathComponent(documentURL.lastPathComponent)
         do {

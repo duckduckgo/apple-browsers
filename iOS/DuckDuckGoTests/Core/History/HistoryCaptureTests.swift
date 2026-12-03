@@ -43,6 +43,16 @@ final class HistoryCaptureTests: XCTestCase {
     }
 
     @MainActor
+    func test_whenLocalFileIsCommitted_ThenNoVisitOrTitleIsStored() async {
+        let fileURL = URL(fileURLWithPath: "/tmp/OpenedDocuments/document.pdf")
+        sut.webViewDidCommit(url: fileURL)
+        sut.titleDidChange("document.pdf", forURL: fileURL)
+
+        XCTAssertTrue(mockHistoryManager.addVisitCalls.isEmpty)
+        XCTAssertTrue(mockHistoryManager.updateTitleIfNeededCalls.isEmpty)
+    }
+
+    @MainActor
     func test_whenTitleIsUpdatedForMatchingURL_ThenTitleIsSaved() async {
         sut.webViewDidCommit(url: URL.example)
         sut.titleDidChange("test", forURL: URL.example)

@@ -1356,7 +1356,7 @@ extension OnboardingIntroViewModelTests {
         // A checkpoint saved by an older build for a step that has since been removed (the search privacy settings step)
         let store = MockKeyValueStore()
         store.set("searchPrivacySettingsSelection", forKey: OnboardingStorageKeys.resumeStep.rawValue)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(resumeStepStore: store)
 
         // WHEN
@@ -1377,7 +1377,7 @@ extension OnboardingIntroViewModelTests {
         // Users mid-way through the old iPhone default flow when the download-reason flow rolls out
         let store = MockKeyValueStore()
         setResumeStep(.appIconSelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         _ = makeSUT(resumeStepStore: store)
         XCTAssertNil(resumeStepRawValue(in: store))
     }
@@ -1488,7 +1488,7 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenStartOnboardingActionFromIntroThenEnrollsInVPNExperiment() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: false))
 
         // WHEN
@@ -1501,7 +1501,7 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenStartOnboardingActionResumingThenDoesNotEnrollInVPNExperiment() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: false))
 
         // WHEN

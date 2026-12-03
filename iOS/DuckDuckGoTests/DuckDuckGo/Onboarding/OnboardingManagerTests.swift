@@ -57,7 +57,7 @@ struct OnboardingManagerTests {
         func checkOnboardingSteps_iPhone() async throws {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.newUserVariantManagerMock, isIphone: true, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false))
-            let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -70,7 +70,7 @@ struct OnboardingManagerTests {
         func checkOnboardingSteps_iPad() {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.newUserVariantManagerMock, isIphone: false, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false))
-            let expectedSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -87,7 +87,7 @@ struct OnboardingManagerTests {
         func checkOnboardingSteps_iPhone() async throws {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.returningUserVariantManagerMock, isIphone: true, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: true))
-            let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: true)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: true)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -100,7 +100,7 @@ struct OnboardingManagerTests {
         func checkOnboardingSteps_iPad() {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.returningUserVariantManagerMock, isIphone: false, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: true))
-            let expectedSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: true)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: true)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -117,7 +117,7 @@ struct OnboardingManagerTests {
         func checkOnboardingStepsNewUser() {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.newUserVariantManagerMock, isIphone: true, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false))
-            let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -130,7 +130,7 @@ struct OnboardingManagerTests {
         func checkOnboardingStepsReturningUser() {
             // GIVEN
             let sut = OnboardingManager(appDefaults: AppSettingsMock(), featureFlagger: MockFeatureFlagger(), variantManager: OnboardingManagerVariants.returningUserVariantManagerMock, isIphone: true, tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false))
-            let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: true)
+            let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: true)
 
             // WHEN
             let result = sut.onboardingSteps
@@ -339,7 +339,7 @@ struct OnboardingFlowConfiguration {
         // THEN - Should fall back to .default since Duck.ai onboarding is iPhone-only
         #expect(tutorialSettings.onboardingFlowType == .default)
         #expect(sharedPixelStorage.onboardingSource == .duckAICustomProductPage)
-        #expect(sharedPixelStorage.onboardingFlow == .default)
+        #expect(sharedPixelStorage.onboardingFlow == .tailoredByDownloadReason)
     }
 
     @Test("Check Duck.ai flow is configured when feature flag is enabled")
@@ -525,7 +525,7 @@ struct OnboardingStepsForConfiguredFlow {
             isIphone: true,
             tutorialSettings: tutorialSettings
         )
-        let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: isReturningUser)
+        let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: isReturningUser)
 
         // WHEN
         let result = sut.onboardingSteps
@@ -550,7 +550,7 @@ struct OnboardingStepsForConfiguredFlow {
             isIphone: true,
             tutorialSettings: tutorialSettings
         )
-        let expectedSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: isReturningUser)
+        let expectedSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: isReturningUser)
 
         // WHEN
         let result = sut.onboardingSteps
@@ -740,8 +740,8 @@ struct OnboardingDownloadReasonFlowTests {
         #expect(sharedPixelStorage.onboardingFlow == .tailoredByDownloadReason)
     }
 
-    @Test("iPad default-flow users report under the default pixel", arguments: [true, false])
-    func iPadDefaultFlowReportsDefaultPixel(isReturningUser: Bool) {
+    @Test("iPad default-flow users report under the tailored-by-download-reason pixel", arguments: [true, false])
+    func iPadDefaultFlowReportsTailoredPixel(isReturningUser: Bool) {
         // GIVEN
         let sharedPixelStorage = makePixelStore()
         let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
@@ -759,7 +759,7 @@ struct OnboardingDownloadReasonFlowTests {
 
         // THEN
         #expect(tutorialSettings.onboardingFlowType == .default)
-        #expect(sharedPixelStorage.onboardingFlow == .default)
+        #expect(sharedPixelStorage.onboardingFlow == .tailoredByDownloadReason)
     }
 
     @Test("Duck.ai flow users report duckAI pixel")
@@ -806,24 +806,27 @@ struct OnboardingDownloadReasonFlowTests {
         #expect(sut.onboardingSteps == expected)
     }
 
-    @Test("iPad users get the standard default flow", arguments: [true, false])
-    func iPadGetsStandardFlow(isReturningUser: Bool) {
+    @Test("iPad users start with just the intro and the Download Screen before a reason is chosen", arguments: [true, false])
+    func iPadStartsWithDownloadReasonStep(isReturningUser: Bool) {
         // GIVEN
         let sut = makeManager(isIphone: false, variantManager: makeVariantManager(isReturningUser: isReturningUser))
 
         // THEN
-        #expect(sut.onboardingSteps == OnboardingStepsHelper.expectedIPadSteps(isReturningUser: isReturningUser))
+        #expect(sut.onboardingSteps == [.introDialog(isReturningUser: isReturningUser), .downloadReasonSelection])
     }
 
-    @Test("iPad users get the standard default flow even with a persisted reason")
-    func iPadIgnoresPersistedReason() {
+    @Test("iPad rebuilds the full flow without Address Bar Position and Add to Dock once a reason is persisted (resume)", arguments: OnboardingDownloadReason.allCases)
+    func iPadRebuildsFullFlowAfterReason(_ reason: OnboardingDownloadReason) {
         // GIVEN
         let tutorialSettings = makeTutorialSettings()
-        tutorialSettings.onboardingDownloadReason = .blockAds
+        tutorialSettings.onboardingDownloadReason = reason
         let sut = makeManager(isIphone: false, tutorialSettings: tutorialSettings)
+        let expected: [OnboardingIntroStep] = [.introDialog(isReturningUser: false), .downloadReasonSelection] + OnboardingStepsHelper.expectedRemainingSteps(for: reason, isIphone: false)
 
         // THEN
-        #expect(sut.onboardingSteps == OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false))
+        #expect(sut.onboardingSteps == expected)
+        #expect(!sut.onboardingSteps.contains(.addressBarPositionSelection))
+        #expect(!sut.onboardingSteps.contains(.addToDockPromo))
     }
 
     @Test("selectDownloadReason persists the reason", arguments: OnboardingDownloadReason.allCases)
@@ -1172,8 +1175,8 @@ struct OnboardingDuckAICPPDownloadReasonTests {
         #expect(relaunched.currentDownloadReason == .privateAIChat)
     }
 
-    @Test("iPad CPP install with the Duck.ai flow flag off keeps the iPad flow and stores no reason")
-    func iPadCPPFlagOffKeepsIPadFlow() {
+    @Test("iPad CPP install with the Duck.ai flow flag off stores the AI chat reason and skips the Download Screen")
+    func iPadCPPFlagOffStoresReasonAndSkipsDownloadScreen() {
         // GIVEN
         let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
         let sharedPixelStorage = makePixelStore()
@@ -1185,11 +1188,11 @@ struct OnboardingDuckAICPPDownloadReasonTests {
         // THEN
         #expect(tutorialSettings.onboardingFlowType == .default)
         #expect(tutorialSettings.onboardingSource == .duckAICPP)
-        #expect(tutorialSettings.onboardingDownloadReason == nil)
-        #expect(sut.onboardingSteps == OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false))
+        #expect(tutorialSettings.onboardingDownloadReason == .privateAIChat)
+        #expect(sut.onboardingSteps == [.introDialog(isReturningUser: false)] + OnboardingStepsHelper.expectedRemainingSteps(for: .privateAIChat, isIphone: false))
         #expect(sharedPixelStorage.onboardingSource == .duckAICustomProductPage)
-        #expect(sharedPixelStorage.onboardingFlow == .default)
-        #expect(sharedPixelStorage.onboardingDownloadReasonVariant == nil)
+        #expect(sharedPixelStorage.onboardingFlow == .tailoredByDownloadReason)
+        #expect(sharedPixelStorage.onboardingDownloadReasonVariant == .downloadReasonAIChat)
     }
 
     @Test(

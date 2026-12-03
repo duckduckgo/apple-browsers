@@ -32,8 +32,8 @@ struct OnboardingStepsHelper {
         ]
     }
 
-    /// The iPhone default flow before the user answers the Download Screen.
-    static func expectedIPhoneDownloadReasonSteps(isReturningUser: Bool) -> [OnboardingIntroStep] {
+    /// The default flow (iPhone and iPad) before the user answers the Download Screen.
+    static func expectedDownloadReasonSteps(isReturningUser: Bool) -> [OnboardingIntroStep] {
         [
             .introDialog(isReturningUser: isReturningUser),
             .downloadReasonSelection
@@ -64,9 +64,12 @@ struct OnboardingStepsHelper {
         ]
     }
 
-    /// The remaining steps that follow the Download Screen for a given reason
-    static func expectedRemainingSteps(for reason: OnboardingDownloadReason) -> [OnboardingIntroStep] {
-        let commonSteps: [OnboardingIntroStep] = [.addressBarPositionSelection, .addToDockPromo, .appIconSelection, .duckAIQuerySelection]
+    /// The remaining steps that follow the Download Screen for a given reason.
+    /// iPad skips Address Bar Position and Add to Dock.
+    static func expectedRemainingSteps(for reason: OnboardingDownloadReason, isIphone: Bool = true) -> [OnboardingIntroStep] {
+        let commonSteps: [OnboardingIntroStep] = isIphone
+            ? [.addressBarPositionSelection, .addToDockPromo, .appIconSelection, .duckAIQuerySelection]
+            : [.appIconSelection, .duckAIQuerySelection]
 
         let personalisationSteps: [OnboardingIntroStep]
         switch reason {

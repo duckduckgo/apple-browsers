@@ -75,7 +75,7 @@ struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
 
 private extension OnboardingIntroContentProvider {
 
-    /// Duck.ai CPP install with the AI chat reason preset. The reason is preset only on iPhone, so iPad is excluded.
+    /// Duck.ai CPP install with the AI chat reason preset (iPhone and iPad).
     var isDuckAICPPInstallWithAIChatReason: Bool {
         onboardingSourceProvider() == .duckAICPP && downloadReasonProvider() == .privateAIChat
     }

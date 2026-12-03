@@ -54,10 +54,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private let selectedTabProvider: () -> WKWebExtensionTab?
     private let pixelFiring: (any PixelKitFiring)?
     private let nativeMessagingAlertPresenter: NativeMessagingAlertPresenterProtocol?
-    private weak var presentingViewController: NSViewController?
-    /// The parent retains a presented popover, so this clears itself once it closes.
-    private weak var updatePermissionsPopover: WebExtensionUpdatePermissionsPopoverViewController?
-    private var updatePermissionsPopoverIdentifier: String?
+    private let updatePermissionsPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting?
     private var buttons = Set<ExtensionButton>()
     private var updateCancellable: AnyCancellable?
     private var actionCancellable: AnyCancellable?
@@ -74,7 +71,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
                 // A window that opened on a page without buttons could not show the prompt until now.
                 showPendingUpdatePermissionsPrompt()
             } else {
-                updatePermissionsPopover?.dismiss(nil)
+                updatePermissionsPromptPresenter?.dismiss()
             }
         }
     }
@@ -86,9 +83,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
          selectedTabProvider: @escaping () -> WKWebExtensionTab? = { nil },
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          nativeMessagingAlertPresenter: NativeMessagingAlertPresenterProtocol? = nil,
-         presentingViewController: NSViewController? = nil) {
+         updatePermissionsPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting? = nil) {
          self.webExtensionManagerProvider = webExtensionManagerProvider
-        self.presentingViewController = presentingViewController
+        self.updatePermissionsPromptPresenter = updatePermissionsPromptPresenter
         self.nativeMessagingAlertPresenter = nativeMessagingAlertPresenter
         self.selectedTabProvider = selectedTabProvider
         self.pixelFiring = pixelFiring
@@ -181,8 +178,8 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         refreshActions()
 
         // Its extension may no longer be turned off.
-        if let identifier = updatePermissionsPopoverIdentifier, manager?.updateDisabledExtensions[identifier] == nil {
-            updatePermissionsPopover?.dismiss(nil)
+        if let identifier = updatePermissionsPromptPresenter?.presentedIdentifier, manager?.updateDisabledExtensions[identifier] == nil {
+            updatePermissionsPromptPresenter?.dismiss()
         }
 
         showPendingUpdatePermissionsPrompt()
@@ -410,11 +407,12 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
     /// Opens unasked, in the first window that can, the prompt of an extension an update turned off during launch.
     func showPendingUpdatePermissionsPrompt() {
-        guard updatePermissionsPopover == nil, buttonsAreVisible, container.window != nil,
+        guard let presenter = updatePermissionsPromptPresenter, presenter.presentedIdentifier == nil, buttonsAreVisible,
               let manager = webExtensionManagerProvider() else { return }
 
         for (identifier, webExtension) in manager.updateDisabledExtensions {
             guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }),
+                  presenter.canPresent(relativeTo: button),
                   manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
 
             return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
@@ -423,36 +421,34 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
     /// A second click on the button closes the popover, like the extension's own popup.
     private func toggleUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
-        if let updatePermissionsPopover {
-            updatePermissionsPopover.dismiss(nil)
+        if let presentedIdentifier = updatePermissionsPromptPresenter?.presentedIdentifier {
+            updatePermissionsPromptPresenter?.dismiss()
             // A click on another extension's button moves the prompt to it.
-            guard updatePermissionsPopoverIdentifier != identifier else { return }
+            guard presentedIdentifier != identifier else { return }
         }
 
         showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
     }
 
     private func showUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
-        guard let presentingViewController, let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
+        guard let presenter = updatePermissionsPromptPresenter,
+              let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
             return
         }
 
-        let popover = WebExtensionUpdatePermissionsPopoverViewController(
+        presenter.present(
             extensionName: Self.displayName(of: webExtension),
             permissions: WebExtensionPermissionFormatter.messages(for: request),
-            themeManager: appThemeManager,
+            identifier: identifier,
+            relativeTo: button,
             onRemove: { [weak self] in
-                self?.updatePermissionsPopover?.dismiss(nil)
+                self?.updatePermissionsPromptPresenter?.dismiss()
                 self?.confirmRemoval(ofExtensionWithIdentifier: identifier)
             },
             onAccept: { [weak self] in
-                self?.updatePermissionsPopover?.dismiss(nil)
+                self?.updatePermissionsPromptPresenter?.dismiss()
                 self?.acceptUpdatePermissions(request, identifier: identifier)
             })
-
-        popover.show(onParent: presentingViewController, relativeTo: button)
-        updatePermissionsPopover = popover
-        updatePermissionsPopoverIdentifier = identifier
     }
 
     /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.

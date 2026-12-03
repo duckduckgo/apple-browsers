@@ -807,7 +807,9 @@ final class NavigationBarViewController: NSViewController {
                                                            isPrivateWindow: tabCollectionViewModel.isBurner,
                                                            selectedTabProvider: { [weak self] in self?.tabCollectionViewModel.selectedTabViewModel?.tab },
                                                            nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter(),
-                                                           presentingViewController: self)
+                                                           updatePermissionsPromptPresenter: DefaultWebExtensionUpdatePermissionsPromptPresenter(
+                                                               presentingViewController: self,
+                                                               themeManager: appThemeManager))
             updater.startUpdating()
             webExtensionNavigationBarUpdater = updater
             subscribeToWebExtensionInstalls(updater: updater)

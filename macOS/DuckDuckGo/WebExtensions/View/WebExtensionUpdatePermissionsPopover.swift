@@ -22,6 +22,71 @@ import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
 
+/// Shows and closes the prompt of an extension an update turned off.
+@MainActor
+protocol WebExtensionUpdatePermissionsPromptPresenting: AnyObject {
+    /// The extension whose prompt is open, if any.
+    var presentedIdentifier: String? { get }
+
+    func canPresent(relativeTo view: NSView) -> Bool
+
+    func present(extensionName: String,
+                 permissions: [String],
+                 identifier: String,
+                 relativeTo view: NSView,
+                 onRemove: @escaping () -> Void,
+                 onAccept: @escaping () -> Void)
+
+    func dismiss()
+}
+
+@MainActor
+final class DefaultWebExtensionUpdatePermissionsPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting {
+
+    private weak var presentingViewController: NSViewController?
+    private let themeManager: ThemeManager
+    /// The parent retains a presented popover, so this clears itself once it closes.
+    private weak var popover: WebExtensionUpdatePermissionsPopoverViewController?
+    private var identifier: String?
+
+    var presentedIdentifier: String? {
+        popover == nil ? nil : identifier
+    }
+
+    init(presentingViewController: NSViewController, themeManager: ThemeManager) {
+        self.presentingViewController = presentingViewController
+        self.themeManager = themeManager
+    }
+
+    func canPresent(relativeTo view: NSView) -> Bool {
+        view.window != nil
+    }
+
+    func present(extensionName: String,
+                 permissions: [String],
+                 identifier: String,
+                 relativeTo view: NSView,
+                 onRemove: @escaping () -> Void,
+                 onAccept: @escaping () -> Void) {
+        guard let presentingViewController else {
+            return
+        }
+
+        let popover = WebExtensionUpdatePermissionsPopoverViewController(extensionName: extensionName,
+                                                                         permissions: permissions,
+                                                                         themeManager: themeManager,
+                                                                         onRemove: onRemove,
+                                                                         onAccept: onAccept)
+        popover.show(onParent: presentingViewController, relativeTo: view)
+        self.popover = popover
+        self.identifier = identifier
+    }
+
+    func dismiss() {
+        popover?.dismiss(nil)
+    }
+}
+
 /// Asks the user to accept the permissions an update added, or to remove the extension the update turned off.
 final class WebExtensionUpdatePermissionsPopoverViewController: NSHostingController<WebExtensionUpdatePermissionsPopoverView> {
 

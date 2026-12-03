@@ -84,11 +84,11 @@ protocol AIChatContextualSheetViewControllerDelegate: AnyObject {
     func aiChatContextualSheetViewControllerDidRequestOpenDuckAI(_ viewController: AIChatContextualSheetViewController)
 
     /// Called when the user submits a prompt from native input. `termsAccepted` is `true` only for a prompt sent with Ask.
-    /// `localTask` is set for a page summary, which Duck.ai can run on the local model.
+    /// `suggestionId` names the suggestion chip the prompt came from, which Duck.ai may run on the local model.
     func aiChatContextualSheetViewController(_ viewController: AIChatContextualSheetViewController,
                                              didSubmitPrompt prompt: String,
                                              termsAccepted: Bool,
-                                             localTask: AIChatLocalModelTask?)
+                                             suggestionId: String?)
 
     /// Called when the user taps a suggested prompt.
     func aiChatContextualSheetViewControllerAttachContextForSuggestion(_ viewController: AIChatContextualSheetViewController) async
@@ -210,8 +210,8 @@ final class AIChatContextualSheetViewController: UIViewController {
     /// The single web view controller for this sheet, created once and reused
     private var webViewController: AIChatContextualWebViewController?
 
-    /// Set only while `submittingSummary` runs, so the prompt it submits is marked as a summary.
-    private var localTaskForSubmission: AIChatLocalModelTask?
+    /// Set only while `submitting(suggestionId:)` runs, so the prompt it submits carries the id.
+    private var suggestionIdForSubmission: String?
 
     /// Whether the web view is currently visible (vs native input being visible)
     private var isWebViewVisible = false
@@ -821,7 +821,7 @@ private extension AIChatContextualSheetViewController {
         updateContentContainerBottomConstraint()
     }
 
-    func showWebViewWithPrompt(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool, localTask: AIChatLocalModelTask? = nil) {
+    func showWebViewWithPrompt(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool, suggestionId: String? = nil) {
         Logger.aiChat.debug("[SheetVC] showWebViewWithPrompt called")
 
         guard let webVC = webViewController else {
@@ -832,7 +832,7 @@ private extension AIChatContextualSheetViewController {
 
         // Don't transition immediately - wait for delegate callback after prompt is submitted
         // This prevents showing the initial duck.ai page before the prompt navigates it
-        webVC.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted, localTask: localTask)
+        webVC.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted, suggestionId: suggestionId)
         if !isWaitingForInitialPromptResponseState {
             expandToLargeDetent()
         }
@@ -1203,25 +1203,24 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard isFrontendReady else { return false }
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
 
-        if suggestion.id == Self.summarizePageSuggestionID {
-            submittingSummary { submitSuggestionPrompt(suggestion.prompt) }
-        } else {
-            submitSuggestionPrompt(suggestion.prompt)
-        }
+        submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(suggestion.prompt) }
         return true
     }
 
-    private static let summarizePageSuggestionID = "summarize-page"
-
-    /// Tells Duck.ai the prompt is a page summary, which it can run on the local model.
+    /// Submits as the "Summarize this page" chip, which Duck.ai can run on the local model.
     func submittingSummary(_ submit: () -> Void) {
-        localTaskForSubmission = .summarize
-        defer { localTaskForSubmission = nil }
+        submitting(suggestionId: AIChatNativePrompt.summarizePageSuggestionId, submit)
+    }
+
+    /// Tells Duck.ai which suggestion chip the prompt came from. It decides which chips run on the local model.
+    func submitting(suggestionId: String, _ submit: () -> Void) {
+        suggestionIdForSubmission = suggestionId
+        defer { suggestionIdForSubmission = nil }
         guard let webViewController else {
             submit()
             return
         }
-        webViewController.submitting(localTask: .summarize, submit)
+        webViewController.submitting(suggestionId: suggestionId, submit)
     }
 
     /// A sheet promoted for a submission that never arrived would sit on the web view with no input at
@@ -1422,8 +1421,8 @@ private extension AIChatContextualSheetViewController {
 
     func apply(_ effect: SheetEffect) {
         switch effect {
-        case .submitPrompt(let prompt, let context, let termsAccepted, let localTask):
-            showWebViewWithPrompt(prompt, pageContext: context, termsAccepted: termsAccepted, localTask: localTask)
+        case .submitPrompt(let prompt, let context, let termsAccepted, let suggestionId):
+            showWebViewWithPrompt(prompt, pageContext: context, termsAccepted: termsAccepted, suggestionId: suggestionId)
         case .reloadWebView:
             webViewController?.reload()
         case .deliverPageContext:
@@ -1502,9 +1501,9 @@ private extension AIChatContextualSheetViewController {
         }
         contextualInputViewController.hideStartActionsForSubmittedPrompt()
         beginWaitingForInitialPromptResponseState()
-        // The prompt reaches the web view a main-queue hop later, so the mark travels with it.
+        // The prompt reaches the web view a main-queue hop later, so the id travels with it.
         delegate?.aiChatContextualSheetViewController(self, didSubmitPrompt: prompt, termsAccepted: termsAccepted,
-                                                      localTask: localTaskForSubmission)
+                                                      suggestionId: suggestionIdForSubmission)
     }
 
     /// `isSuggestedPrompt` is false for a search query handed over from the results page.

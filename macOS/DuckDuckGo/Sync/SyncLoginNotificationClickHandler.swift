@@ -60,11 +60,11 @@ final class SyncLoginNotificationClickHandler {
               Self.canOpenActivity(for: accountID, syncService: syncService, featureFlagger: featureFlagger) else { return }
 
         sheetObserver = nil
+        if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        }
         guard let window, window.attachedSheet != nil else {
-            if let window {
-                if window.isMiniaturized { window.deminiaturize(nil) }
-                window.makeKeyAndOrderFront(nil)
-            }
             present()
             return
         }

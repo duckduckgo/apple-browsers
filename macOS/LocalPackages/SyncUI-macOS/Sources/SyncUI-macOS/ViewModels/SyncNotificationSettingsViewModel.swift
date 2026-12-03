@@ -42,6 +42,7 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
 
     private let provider: SyncNotificationSettingsProviding
     private var cancellables = Set<AnyCancellable>()
+    private var authorizationRevision = 0
 
     public init(provider: SyncNotificationSettingsProviding) {
         self.provider = provider
@@ -57,7 +58,11 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
         // The initial cached status can be a placeholder. refresh() reads the live status.
         provider.authorizationUpdates.dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] status in self?.authorization = status }
+            .sink { [weak self] status in
+                guard let self else { return }
+                authorizationRevision += 1
+                authorization = status
+            }
             .store(in: &cancellables)
     }
 
@@ -72,7 +77,7 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
 
     func refresh() async {
         refreshPreferences()
-        authorization = await provider.authorizationStatus()
+        await refreshAuthorization()
     }
 
     func setEnabled(_ enabled: Bool) async {
@@ -86,20 +91,19 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
         isRequestingPermission = true
         defer { isRequestingPermission = false }
 
-        var status = await provider.authorizationStatus()
-        guard provider.isAvailable else { return }
+        await refreshAuthorization()
+        guard let status = authorization, provider.isAvailable, !Task.isCancelled else { return }
         switch status {
         case .notDetermined, .provisional:
             await provider.requestAuthorization()
-            status = await provider.authorizationStatus()
+            await refreshAuthorization()
         case .denied:
             provider.isEnabled = true
             provider.openNotificationSettings()
         default:
             break
         }
-        authorization = status
-        if status == .authorized && provider.isAvailable {
+        if authorization == .authorized && provider.isAvailable && !Task.isCancelled {
             provider.isEnabled = true
         }
         refreshPreferences()
@@ -108,6 +112,14 @@ public final class SyncNotificationSettingsViewModel: ObservableObject {
     func dismissPermissionCard() {
         provider.isPermissionCardDismissed = true
         refreshPreferences()
+    }
+
+    private func refreshAuthorization() async {
+        authorizationRevision += 1
+        let revision = authorizationRevision
+        let status = await provider.authorizationStatus()
+        guard revision == authorizationRevision, !Task.isCancelled else { return }
+        authorization = status
     }
 
     private func refreshPreferences() {

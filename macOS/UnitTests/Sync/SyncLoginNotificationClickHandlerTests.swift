@@ -68,6 +68,7 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
         let window = makeWindow()
         let sheet = makeWindow()
         window.testSheet = sheet
+        window.minimized = true
 
         let opened = expectation(description: "Device Activity opens after the existing sheet closes")
         handler.openWhenReady(for: "user", in: window) {
@@ -75,6 +76,8 @@ final class SyncLoginNotificationClickHandlerTests: XCTestCase {
             opened.fulfill()
         }
         XCTAssertTrue(window.attachedSheet === sheet)
+        XCTAssertFalse(window.isMiniaturized)
+        XCTAssertTrue(window.wasBroughtForward)
         window.dismissTestSheet()
         await fulfillment(of: [opened], timeout: 2)
     }

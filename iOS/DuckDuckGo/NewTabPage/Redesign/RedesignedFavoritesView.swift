@@ -426,7 +426,7 @@ private enum Metrics {
     static let regularColumnCount = 6
     static let columnSpacing: CGFloat = 8
     static let rowSpacing: CGFloat = 20
-    static let tileSize: CGFloat = 48
+    static let tileSize = RedesignedFavoriteTileMetrics.tileSize
     static let placeholderStrokeWidth: CGFloat = 1
     static let placeholderDashPattern: [CGFloat] = [4, 4]
 }

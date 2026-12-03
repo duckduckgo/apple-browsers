@@ -84,7 +84,7 @@ struct RedesignedFavoriteIconView: View {
     let faviconLoading: FavoritesFaviconLoading?
 
     var body: some View {
-        FavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: false)
+        FavoriteIconView(favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: false, cornerRadius: Metrics.sourceCornerRadius)
             .frame(width: Metrics.sourceIconSize, height: Metrics.sourceIconSize)
             .scaleEffect(Metrics.faviconSize / Metrics.sourceIconSize)
             .frame(width: Metrics.faviconSize, height: Metrics.faviconSize)
@@ -97,6 +97,9 @@ struct RedesignedFavoriteIconView: View {
 
 private enum Metrics {
     static let sourceIconSize: CGFloat = 64
-    static let faviconSize: CGFloat = 32
-    static let tileSize: CGFloat = 48
+    static let tileSize = RedesignedFavoriteTileMetrics.tileSize
+    static let faviconInset: CGFloat = 4
+    static let faviconSize = tileSize - 2 * faviconInset
+    static let faviconCornerRadius = RedesignedFavoriteTileMetrics.cornerRadius - faviconInset
+    static let sourceCornerRadius = faviconCornerRadius * sourceIconSize / faviconSize
 }

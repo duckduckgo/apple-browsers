@@ -204,5 +204,95 @@
             "underlyingErrorCode",
             "underlyingErrorDomain"
         ]
+    },
+    "page-translation_download_completed": {
+        "description": "A language pack downloaded and installed for a page translation the user started. Sent once per download, as a timing sample.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the start of the download to the pack being installed, bucketed.",
+                "type": "string",
+                "enum": ["<2s", "2-5s", "5-10s", "10-30s", "30-60s", ">60s"]
+            }
+        ]
+    },
+    "page-translation_viewport_translated": {
+        "description": "The visible part of a page finished translating. Sent once per translation, as a timing sample against the 2s viewport target. Timing starts once the language pack is ready, so a download isn't included.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the language pack being ready to the visible part being written, bucketed.",
+                "type": "string",
+                "enum": ["<1s", "1-2s", "2-3s", "3-5s", "5-10s", ">10s"]
+            },
+            {
+                "key": "engine",
+                "description": "cold: the translation model was loaded first, and the first batch's time includes it. warm: the model was already in memory.",
+                "type": "string",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "description": "How many text units the page had, bucketed, so long pages aren't read as slow ones.",
+                "type": "string",
+                "enum": ["<100", "100-500", "500-2000", ">2000"]
+            }
+        ]
+    },
+    "page-translation_page_translated": {
+        "description": "A whole page finished translating. Sent once per translation, as a timing sample against the 5s full-page target. Timing starts once the language pack is ready, so a download isn't included. Not sent when nothing was written or the translation was cancelled.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the language pack being ready to the last batch being written, bucketed.",
+                "type": "string",
+                "enum": ["<5s", "5-10s", "10-20s", "20-30s", "30-60s", ">60s"]
+            },
+            {
+                "key": "engine",
+                "description": "cold: the translation model was loaded first, and the first batch's time includes it. warm: the model was already in memory.",
+                "type": "string",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "description": "How many text units the page had, bucketed, so long pages aren't read as slow ones.",
+                "type": "string",
+                "enum": ["<100", "100-500", "500-2000", ">2000"]
+            },
+            {
+                "key": "coverage",
+                "description": "Units written out of units extracted. Below 100% means some text on the page wasn't translated.",
+                "type": "string",
+                "enum": ["100%", "90-99%", "<90%"]
+            }
+        ]
     }
 }

@@ -228,7 +228,7 @@ public final class PageTranslationSession {
         // A cancel ends the stream rather than throwing; the download carries on for whoever asks next.
         try Task.checkCancellation()
         if downloads {
-            report(.downloadCompleted(pairID: offer.pairID, duration: Self.now - start, bytes: offer.downloadBytes))
+            report(.downloadCompleted(pairID: offer.pairID, duration: Self.now - start))
         }
         return downloads
     }

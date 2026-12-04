@@ -52,6 +52,11 @@ enum WebPageTranslationPixel: PixelKit.Event {
     case languageDetectionFailed(error: Error)
     case manifestUnavailable(reason: PageTranslationEvent.ManifestProblem, error: Error?)
 
+    // Performance, one per translation. Times are bucketed around the 2s viewport and 5s full-page targets.
+    case downloadCompleted(pair: String, duration: TimeInterval)
+    case viewportTranslated(pair: String, duration: TimeInterval, coldEngine: Bool, units: Int)
+    case pageTranslated(pair: String, duration: TimeInterval, coldEngine: Bool, units: Int, written: Int)
+
     /// The pixel for what the package reported.
     init(_ event: PageTranslationEvent) {
         switch event {
@@ -65,6 +70,12 @@ enum WebPageTranslationPixel: PixelKit.Event {
             self = .languageDetectionFailed(error: error)
         case .manifestUnavailable(let reason, let error):
             self = .manifestUnavailable(reason: reason, error: error)
+        case .downloadCompleted(let pairID, let duration):
+            self = .downloadCompleted(pair: pairID, duration: duration)
+        case .viewportTranslated(let pairID, let duration, let coldEngine, let units):
+            self = .viewportTranslated(pair: pairID, duration: duration, coldEngine: coldEngine, units: units)
+        case .pageTranslated(let pairID, let duration, let coldEngine, let units, let written):
+            self = .pageTranslated(pair: pairID, duration: duration, coldEngine: coldEngine, units: units, written: written)
         }
     }
 
@@ -82,6 +93,9 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case .setupFailed: return "page-translation_setup_failed"
         case .languageDetectionFailed: return "page-translation_language-detection_failed"
         case .manifestUnavailable: return "page-translation_manifest_unavailable"
+        case .downloadCompleted: return "page-translation_download_completed"
+        case .viewportTranslated: return "page-translation_viewport_translated"
+        case .pageTranslated: return "page-translation_page_translated"
         }
     }
 
@@ -89,6 +103,8 @@ enum WebPageTranslationPixel: PixelKit.Event {
         switch self {
         // Reported on every page load while there's no list, so only whether a device had none that day counts.
         case .manifestUnavailable: return .daily
+        // One sample per translation, so every run counts toward the timings.
+        case .downloadCompleted, .viewportTranslated, .pageTranslated: return .standard
         default: return .dailyAndCount
         }
     }
@@ -115,10 +131,36 @@ enum WebPageTranslationPixel: PixelKit.Event {
             return [Parameter.component: component.rawValue]
         case .manifestUnavailable(let reason, _):
             return [Parameter.reason: reason.rawValue]
+        case .downloadCompleted(let pair, let duration):
+            return [Parameter.pair: pair,
+                    Parameter.duration: Self.bucket(duration, below: [(2, "<2s"), (5, "2-5s"), (10, "5-10s"), (30, "10-30s"), (60, "30-60s")],
+                                                    otherwise: ">60s")]
+        case .viewportTranslated(let pair, let duration, let coldEngine, let units):
+            return [Parameter.pair: pair,
+                    Parameter.duration: Self.bucket(duration, below: [(1, "<1s"), (2, "1-2s"), (3, "2-3s"), (5, "3-5s"), (10, "5-10s")],
+                                                    otherwise: ">10s"),
+                    Parameter.engine: coldEngine ? "cold" : "warm",
+                    Parameter.units: Self.unitsBucket(units)]
+        case .pageTranslated(let pair, let duration, let coldEngine, let units, let written):
+            return [Parameter.pair: pair,
+                    Parameter.duration: Self.bucket(duration, below: [(5, "<5s"), (10, "5-10s"), (20, "10-20s"), (30, "20-30s"), (60, "30-60s")],
+                                                    otherwise: ">60s"),
+                    Parameter.engine: coldEngine ? "cold" : "warm",
+                    Parameter.units: Self.unitsBucket(units),
+                    Parameter.coverage: written >= units ? "100%" : Double(written) >= Double(units) * 0.9 ? "90-99%" : "<90%"]
         }
     }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
+
+    /// The label of the first bound `value` is under, else `otherwise`. Bounds go from lowest to highest.
+    private static func bucket(_ value: Double, below bounds: [(Double, String)], otherwise: String) -> String {
+        bounds.first { value < $0.0 }?.1 ?? otherwise
+    }
+
+    private static func unitsBucket(_ units: Int) -> String {
+        bucket(Double(units), below: [(100, "<100"), (500, "100-500"), (2000, "500-2000")], otherwise: ">2000")
+    }
 
     private enum Parameter {
         static let pair = "pair"
@@ -130,5 +172,9 @@ enum WebPageTranslationPixel: PixelKit.Event {
         static let stage = "stage"
         static let partial = "partial"
         static let component = "component"
+        static let duration = "duration"
+        static let engine = "engine"
+        static let units = "units"
+        static let coverage = "coverage"
     }
 }

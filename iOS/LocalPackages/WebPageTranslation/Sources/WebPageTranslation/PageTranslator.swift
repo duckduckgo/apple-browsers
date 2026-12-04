@@ -79,17 +79,23 @@ public final class PageTranslator: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.duckduckgo.webPageTranslation.translation", qos: .userInitiated)
     private let modelsProvider: TranslationModelsProviding
     private let customLoadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)?
+    private let report: PageTranslationEventReporter
     /// Set up on first use, so launch never waits on TranslateKit, and kept: the models it loads live in its
-    /// context. A failed setup isn't retried. Touched only on `queue`.
-    private lazy var translateKit = Result { try TranslateKit() }
+    /// context. A failed setup isn't retried, and is reported once. Touched only on `queue`.
+    private lazy var translateKit = Result { try TranslateKit() }.mapError { error -> Error in
+        report(.setupFailed(.translator, error: error))
+        return error
+    }
     /// Touched only on `queue`.
     private var loaded: (pairID: String, version: String, engine: TranslationEngine)?
 
     /// - Parameter loadEngine: loads a model; TranslateKit's `loadModel` when `nil`.
     public init(modelsProvider: TranslationModelsProviding,
-                loadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)? = nil) {
+                loadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)? = nil,
+                report: @escaping PageTranslationEventReporter = { _ in }) {
         self.modelsProvider = modelsProvider
         self.customLoadEngine = loadEngine
+        self.report = report
     }
 
     public func isInstalled(_ pairID: String) -> Bool {

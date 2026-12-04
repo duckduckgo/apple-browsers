@@ -44,9 +44,9 @@ final class IdentityTheftRestorationPagesFeature: Subfeature, ObservableObject {
         static let getFeatureConfig = "getFeatureConfig"
     }
         
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding & SubscriptionAccessTokenProviding
 
-    init(subscriptionManager: any SubscriptionManager) {
+    init(subscriptionManager: any SubscriptionURLProviding & SubscriptionAccessTokenProviding) {
         self.subscriptionManager = subscriptionManager
     }
 

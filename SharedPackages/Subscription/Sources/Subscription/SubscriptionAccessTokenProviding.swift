@@ -1,5 +1,5 @@
 //
-//  SubscriptionTokenProvider.swift
+//  SubscriptionAccessTokenProviding.swift
 //
 //  Copyright © 2025 DuckDuckGo. All rights reserved.
 //
@@ -19,8 +19,8 @@
 import Foundation
 import Networking
 
-/// The sole entity responsible of obtaining, storing and refreshing an OAuth Token
-public protocol SubscriptionTokenProvider {
+/// Provides the access token that authenticates requests to subscription services, such as the VPN, PIR and Duck.ai.
+public protocol SubscriptionAccessTokenProviding {
 
     /// Returns a valid access token, refreshing it when it has expired or is about to.
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and

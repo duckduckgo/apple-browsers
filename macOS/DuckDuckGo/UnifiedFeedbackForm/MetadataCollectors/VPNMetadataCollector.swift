@@ -145,11 +145,11 @@ final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     private let statusReporter: NetworkProtectionStatusReporter
     private let ipcClient: VPNControllerXPCClient
     private let defaults: UserDefaults
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let settings: VPNSettings
 
     init(defaults: UserDefaults = .netP,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding) {
 
         let ipcClient = VPNControllerXPCClient.shared
         ipcClient.register { _ in }

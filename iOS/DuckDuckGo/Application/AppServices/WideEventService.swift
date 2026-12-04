@@ -27,14 +27,14 @@ import VPN
 
 actor WideEventService {
     private let wideEvent: WideEventManaging
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let subscriptionCancellationObserver: SubscriptionCancellationWideEventObserving
     private let isSyncSetupWideEventEnabled: () -> Bool
 
     private var isProcessing = false
     private var isProcessingLaunchOnlyEvents = false
 
-    init(wideEvent: WideEventManaging, subscriptionManager: SubscriptionManager, isSyncSetupWideEventEnabled: @escaping () -> Bool) {
+    init(wideEvent: WideEventManaging, subscriptionManager: any SubscriptionStatusProviding, isSyncSetupWideEventEnabled: @escaping () -> Bool) {
         self.wideEvent = wideEvent
         self.subscriptionManager = subscriptionManager
         self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled
@@ -129,7 +129,7 @@ actor WideEventService {
 extension WideEventService {
 
     private static func makeSubscriptionCancellationObserver(wideEvent: WideEventManaging,
-                                                             subscriptionManager: SubscriptionManager) -> SubscriptionCancellationWideEventObserving {
+                                                             subscriptionManager: any SubscriptionStatusProviding) -> SubscriptionCancellationWideEventObserving {
         let observer = SubscriptionCancellationWideEventObserver(
             wideEvent: wideEvent,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }

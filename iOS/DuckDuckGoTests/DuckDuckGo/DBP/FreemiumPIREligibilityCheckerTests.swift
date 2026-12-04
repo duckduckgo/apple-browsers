@@ -21,7 +21,7 @@ import DataBrokerProtection_iOS
 import FeatureFlags_iOS
 @_spi(Testing) import Networking
 @_spi(Testing) import Persistence
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Testing
 @testable import DuckDuckGo
 

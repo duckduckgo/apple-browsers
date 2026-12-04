@@ -235,6 +235,7 @@ public extension DesignSystemImages {
             public static var deviceLaptopLock: DesignSystemImage { .init(resource: .deviceLaptopLock16) }
             public static var deviceMobile: DesignSystemImage { .init(resource: .deviceMobile16) }
             public static var deviceMobileLock: DesignSystemImage { .init(resource: .deviceMobileLock16) }
+            public static var deviceTablet: DesignSystemImage { .init(resource: .deviceTablet16) }
             public static var dictionary: DesignSystemImage { .init(resource: .dictionary16) }
             public static var downloads: DesignSystemImage { .init(resource: .downloads16) }
             public static var duckAi: DesignSystemImage { .init(resource: .duckAi16) }
@@ -331,6 +332,7 @@ public extension DesignSystemImages {
             public static var platformWindows: DesignSystemImage { .init(resource: .platformWindows16) }
             public static var playSolid: DesignSystemImage { .init(resource: .playSolid16) }
             public static var permissionAutoplay: DesignSystemImage { .init(resource: .playerVideo16) }
+            public static var playerVideoAuto: DesignSystemImage { .init(resource: .playerVideoAuto16) }
             public static var pointUpSolid: DesignSystemImage { .init(resource: .pointUpSolid16) }
             public static var popupBlocked: DesignSystemImage { .init(resource: .popupBlocked16) }
             public static var print: DesignSystemImage { .init(resource: .print16) }
@@ -496,6 +498,7 @@ public extension DesignSystemImages {
             public static var assistAlt: DesignSystemImage { .init(resource: .assistAlt24) }
             public static var attach: DesignSystemImage { .init(resource: .attach24) }
             public static var bell: DesignSystemImage { .init(resource: .bell24) }
+            public static var bellNotification: DesignSystemImage { .init(resource: .bellNotification24) }
             public static var bookmark: DesignSystemImage { .init(resource: .bookmark24) }
             public static var bookmarkSolid: DesignSystemImage { .init(resource: .bookmarkSolid24) }
             public static var bookmarkFavorite: DesignSystemImage { .init(resource: .bookmarkFavorite24) }

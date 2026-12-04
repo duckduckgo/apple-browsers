@@ -52,6 +52,9 @@ import Foundation
 ///
 /// A background page holds a keep-alive port when the app asks, so WebKit keeps the page loaded while
 /// the extension has a native messaging port open, as Chrome does (see `keepBackgroundAliveFunctionName`).
+/// WebKit also unloads a background page 30 seconds after the extension's last event even while its other
+/// pages hold ports to it, and those pages never hear a disconnect. So while another page holds such a port,
+/// it messages the background page every 15 seconds (see `backgroundKeepAliveMessageKey`).
 ///
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
 /// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
@@ -95,6 +98,11 @@ public enum WebExtensionAPIStubScript {
     /// which keeps WebKit from unloading the page, or closes that port when called with `false`. It
     /// returns whether it succeeded.
     public static let keepBackgroundAliveFunctionName = "__ddgKeepBackgroundAlive"
+
+    /// Key of the `runtime.sendMessage` message an extension page sends its background page every 15 seconds
+    /// while it holds a port to it, so WebKit keeps the background page loaded. The extension's own
+    /// `runtime.onMessage` listeners never see it.
+    static let backgroundKeepAliveMessageKey = "__ddgKeepBackgroundLoaded"
 
     /// Permissions WebKit doesn't know that the script implements itself, or that WebKit covers under
     /// another name (`webRequestAuthProvider`). They are always granted, without asking the user.
@@ -1649,9 +1657,20 @@ public enum WebExtensionAPIStubScript {
         // from relay messages in all of them, and only the background page answers.
         var actionOpenPopupRelayKey = "__ddgActionOpenPopup";
 
+        // See the background keep-alive below.
+        var backgroundKeepAliveMessageKey = "\(Self.backgroundKeepAliveMessageKey)";
+
+        function hasOwnKey(message, key) {
+            return message !== null && typeof message === "object" && Object.prototype.hasOwnProperty.call(message, key);
+        }
+
         function isActionOpenPopupRelay(message) {
-            return message !== null && typeof message === "object"
-                && Object.prototype.hasOwnProperty.call(message, actionOpenPopupRelayKey);
+            return hasOwnKey(message, actionOpenPopupRelayKey);
+        }
+
+        // Messages the script sends between the extension's pages, which the extension never sees.
+        function isStubMessage(message) {
+            return isActionOpenPopupRelay(message) || hasOwnKey(message, backgroundKeepAliveMessageKey);
         }
 
         // Frames inside the extension's own pages run in its process, where WebKit's `openPopup` works.
@@ -1704,7 +1723,7 @@ public enum WebExtensionAPIStubScript {
 
         // Returns a function that registers a listener directly, past the filter, or `null` when the
         // listeners couldn't be wrapped.
-        function hideActionOpenPopupRelays() {
+        function hideStubMessages() {
             var onMessage = api.runtime.onMessage;
             var addListener = onMessage.addListener;
             var removeListener = onMessage.removeListener;
@@ -1714,7 +1733,7 @@ public enum WebExtensionAPIStubScript {
                 return null;
             }
 
-            // Each extension listener is registered through one wrapper that skips relay messages,
+            // Each extension listener is registered through one wrapper that skips stub messages,
             // so removing or looking up the original listener finds the same wrapper.
             var wrappers = new WeakMap();
             function wrapperFor(listener) {
@@ -1724,7 +1743,7 @@ public enum WebExtensionAPIStubScript {
                 var wrapper = wrappers.get(listener);
                 if (wrapper === undefined) {
                     wrapper = function(message) {
-                        return isActionOpenPopupRelay(message) ? undefined : listener.apply(this, arguments);
+                        return isStubMessage(message) ? undefined : listener.apply(this, arguments);
                     };
                     wrappers.set(listener, wrapper);
                 }
@@ -1767,9 +1786,17 @@ public enum WebExtensionAPIStubScript {
         }
 
         var relayedMembers = [];
+        var addListenerDirectly = null;
+        try {
+            if (api.runtime && api.runtime.onMessage) {
+                addListenerDirectly = hideStubMessages();
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not hide stub messages from runtime.onMessage: " + error);
+        }
+
         try {
             if (api.action && api.action.openPopup !== undefined && api.runtime) {
-                var addListenerDirectly = api.runtime.onMessage ? hideActionOpenPopupRelays() : null;
                 if (isEmbeddedInWebsite()) {
                     if (typeof api.runtime.sendMessage === "function"
                         && define(api.action, "openPopup", makeRelayedOpenPopup())) {
@@ -1782,6 +1809,87 @@ public enum WebExtensionAPIStubScript {
             }
         } catch (error) {
             console.info("[DuckDuckGo] Could not relay chrome.action.openPopup: " + error);
+        }
+
+        // WebKit unloads a background page 30 seconds after the extension's last event, even while
+        // the extension's other pages hold ports to it, and those pages never hear a disconnect.
+        // Dashlane's popup then posts into a page that is gone, and its "Continue" button does nothing.
+        //
+        // So while a page other than the background page holds a port to its own extension, it sends
+        // a `backgroundKeepAliveMessageKey` message every 15 seconds. Each one is an event in the
+        // background page, which restarts WebKit's 30 seconds. The background page has a listener of
+        // its own for it, since WebKit may not deliver a message to a page with no listeners, and the
+        // extension's listeners never see it (see `hideStubMessages`).
+        var backgroundKeepAliveIntervalInMilliseconds = 15000;
+        var portsToOwnExtension = new Set();
+        var backgroundKeepAliveTimer = null;
+
+        function sendBackgroundKeepAlive() {
+            var message = {};
+            message[backgroundKeepAliveMessageKey] = true;
+            try {
+                var result = api.runtime.sendMessage(message);
+                if (result && typeof result.then === "function") {
+                    result.then(undefined, function() {});
+                }
+            } catch (error) {
+                // No page received it. The next one may.
+            }
+        }
+
+        function updateBackgroundKeepAliveTimer() {
+            if (portsToOwnExtension.size > 0 && backgroundKeepAliveTimer === null) {
+                backgroundKeepAliveTimer = setInterval(sendBackgroundKeepAlive, backgroundKeepAliveIntervalInMilliseconds);
+            } else if (portsToOwnExtension.size === 0 && backgroundKeepAliveTimer !== null) {
+                clearInterval(backgroundKeepAliveTimer);
+                backgroundKeepAliveTimer = null;
+            }
+        }
+
+        function forgetPortToOwnExtension(port) {
+            portsToOwnExtension.delete(port);
+            updateBackgroundKeepAliveTimer();
+        }
+
+        // Wraps `runtime.connect` to track the page's open ports to its own extension. The page that
+        // calls `port.disconnect()` hears no `onDisconnect`, so that call is wrapped too.
+        function keepBackgroundLoadedWhileConnected() {
+            var connect = api.runtime.connect;
+            return define(api.runtime, "connect", function(extensionId) {
+                var port = connect.apply(api.runtime, arguments);
+                var isOwnExtension = typeof extensionId !== "string" || extensionId === api.runtime.id;
+                if (!isOwnExtension || !port || !port.onDisconnect) {
+                    return port;
+                }
+                portsToOwnExtension.add(port);
+                port.onDisconnect.addListener(function() {
+                    forgetPortToOwnExtension(port);
+                });
+                var disconnect = port.disconnect;
+                if (typeof disconnect === "function") {
+                    port.disconnect = function() {
+                        forgetPortToOwnExtension(port);
+                        return disconnect.apply(this, arguments);
+                    };
+                }
+                updateBackgroundKeepAliveTimer();
+                return port;
+            });
+        }
+
+        try {
+            if (addListenerDirectly !== null) {
+                if (isBackgroundPage()) {
+                    addListenerDirectly(function() {
+                        return undefined;
+                    });
+                } else if (typeof api.runtime.connect === "function" && typeof api.runtime.sendMessage === "function"
+                    && typeof setInterval === "function") {
+                    keepBackgroundLoadedWhileConnected();
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not keep the background page loaded for extension page ports: " + error);
         }
 
         // Chrome keeps a background running as long as it has a native messaging port open, and

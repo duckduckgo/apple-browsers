@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import DDGSync
 import Foundation
@@ -41,6 +42,7 @@ final class IOSLaunchSettingsTests {
                                                        fireStore: InMemoryThrowingKeyValueStore(),
                                                        legacyStore: UserDefaults(suiteName: suiteName)!)
     private let appSettings = AppSettingsMock()
+    private let keyValueStore = InMemoryThrowingKeyValueStore()
     private let defaults = UserDefaults(suiteName: suiteName)!
     private let appConfigurationDefaults = UserDefaults(suiteName: appConfigurationSuiteName)!
     private var launchArguments: [String: String] = [:]
@@ -57,10 +59,13 @@ final class IOSLaunchSettingsTests {
             tabsPersistence: { [tabsPersistence] in tabsPersistence },
             isPad: false,
             appSettings: appSettings,
+            keyValueStore: { [keyValueStore] in keyValueStore },
+            syncNotificationSettings: SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter()),
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
-            statistics: StatisticsUserDefaults(groupName: Self.suiteName)
+            statistics: StatisticsUserDefaults(groupName: Self.suiteName),
+            appKeyValueStore: { InMemoryThrowingKeyValueStore() }
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }
@@ -159,6 +164,21 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func syncNotificationPreferencesCanBePresetIndependently() throws {
+        let settings = SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter())
+        let optedOut = try apply(#"{"settings.syncNotifications.enabled": false}"#)
+        #expect(optedOut.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(!settings.isPermissionCardDismissed)
+
+        let dismissed = try apply(#"{"settings.syncNotifications.permissionCardDismissed": true}"#)
+        #expect(dismissed.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(settings.isPermissionCardDismissed)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func settingsScreenOptionsAreWrittenThroughAppSettings() throws {
         let outcome = try apply(#"""
         {"settings": {"addressBarPosition": "bottom", "theme": "dark", "textZoom": 120, "fireAnimation": "none",
@@ -185,6 +205,37 @@ final class IOSLaunchSettingsTests {
         #expect(autoClear == .rejected([LaunchProfileProblem(key: "settings.autoClear.options",
                                                              message: #""settings.autoClear.options" is invalid: use any of aiChats, data, tabs."#)]))
         #expect(appSettings.currentThemeStyle == .systemDefault)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func segmentSkipIsReadBackBySegmentSkipPreferences() throws {
+        let invalid = try apply(#"{"settings.segmentSkip": "sometimes"}"#)
+        let valid = try apply(#"{"settings.segmentSkip": "always"}"#)
+
+        #expect(!invalid.isSuccess)
+        #expect(valid.isSuccess)
+        #expect(SegmentSkipPreferences(store: keyValueStore).setting == .always)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func segmentSkipAnalyticsFlagsAreReadBackBySegmentSkipPreferences() throws {
+        let outcome = try apply(#"{"debug.segmentSkip.analyticsEnabled": true, "debug.segmentSkip.shouldHideDisclosure": true}"#)
+
+        #expect(outcome.isSuccess)
+        let preferences = SegmentSkipPreferences(store: keyValueStore)
+        #expect(preferences.analyticsEnabled == true)
+        #expect(!preferences.isDisclaimerVisible)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func askToTranslatePagesCanBeTurnedOff() throws {
+        let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!appSettings.askToTranslatePages)
     }
 
     @available(iOS 16, macOS 13, *)

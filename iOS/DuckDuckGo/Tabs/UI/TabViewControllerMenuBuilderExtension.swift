@@ -34,6 +34,7 @@ import UIComponents
 import FeatureFlags_iOS
 import PixelKit
 import AIChat
+import WebPageTranslation
 
 extension TabViewController {
 
@@ -97,6 +98,11 @@ extension TabViewController {
                            clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         
         var entries = [BrowsingMenuEntry]()
+
+        if let translateEntry = buildTranslateEntry(useSmallIcon: true) {
+            entries.append(translateEntry)
+            entries.append(.separator)
+        }
 
         let linkEntries = buildLinkEntries(with: bookmarksInterface)
         entries.append(contentsOf: linkEntries)
@@ -253,10 +259,13 @@ extension TabViewController {
 
     private func buildDownloadsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let downloadManager = AppDependencyProvider.shared.downloadManager
+        let unseenDownloadsCount = featureFlagger.isFeatureOn(.downloadsCountBadge) ? downloadManager.unseenDownloadsCount : 0
 
         return .regular(name: UserText.actionDownloads,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
                         showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
+                        detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
+                        accessibilityIdentifier: "Browser.Menu.Downloads",
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })
@@ -1235,6 +1244,31 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     func makeKeepSignInEntry() -> BrowsingMenuEntry? {
         guard let link = validLink else { return nil }
         return buildKeepSignInEntry(forLink: link, useSmallIcon: false)
+    }
+
+    func makeTranslateEntry() -> BrowsingMenuEntry? {
+        buildTranslateEntry(useSmallIcon: false)
+    }
+
+    private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
+        let state = pageTranslationState
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
+        return BrowsingMenuEntry.regular(name: content.name,
+                                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
+                                         showNotificationDot: content.showsDot,
+                                         isEnabled: content.isEnabled) { [weak self] in
+            // The open menu can show an older page or state than the tab's; act on the tab's.
+            guard let self, let offer = pageTranslationOffer?.offer else { return }
+            switch pageTranslationState {
+            case .idle:
+                translatePageFromMenu(offer)
+            case .translating:
+                break
+            case .partiallyTranslated, .fullyTranslated:
+                showOriginalPage()
+            }
+        }
     }
 
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? {

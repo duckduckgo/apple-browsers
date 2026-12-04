@@ -19,19 +19,27 @@
 
 #if DEBUG || ALPHA
 
+import BrowserServicesKit
 import Foundation
 import LaunchProfile
+import Persistence
 
-/// Settings screen options, written through `AppSettings` exactly as the Settings screen writes them.
+/// Settings screen options, written through the same stores the Settings screen writes.
 extension IOSLaunchSettings {
 
-    static func settingsScreen(_ settings: AppSettings) -> [LaunchSetting] {
+    static func settingsScreen(_ settings: AppSettings,
+                               keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                               syncNotifications: SyncNotificationSettings) -> [LaunchSetting] {
         [addressBarPosition(settings),
          theme(settings),
          textZoom(settings),
          fireAnimation(settings),
          autoClearOptions(settings),
-         autoClearTiming(settings)]
+         autoClearTiming(settings),
+         segmentSkip(keyValueStore),
+         askToTranslatePages(settings),
+         syncNotificationsEnabled(syncNotifications),
+         syncNotificationPermissionCardDismissed(syncNotifications)]
     }
 
     static func addressBarPosition(_ settings: AppSettings) -> LaunchSetting {
@@ -77,6 +85,33 @@ extension IOSLaunchSettings {
                        summary: "When Automatically Clear Data runs.",
                        options: timings,
                        name: { String(describing: $0) }) { settings.autoClearTiming = $0 }
+    }
+
+    static func segmentSkip(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        .choice("settings.segmentSkip",
+                summary: "Skip Sponsored Content: skip automatically, show a Skip button, or never skip.",
+                options: SegmentSkipSetting.allCases,
+                name: \.rawValue) { SegmentSkipPreferences(store: try keyValueStore()).setting = $0 }
+    }
+
+    static func askToTranslatePages(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("settings.askToTranslatePages", summary: "Ask to Translate Pages") { (isOn: Bool) in
+            settings.askToTranslatePages = isOn
+        }
+    }
+
+    static func syncNotificationsEnabled(_ settings: SyncNotificationSettings) -> LaunchSetting {
+        LaunchSetting("settings.syncNotifications.enabled",
+                      summary: "Sets the Sync notification preference. False opts out. Delivery requires system permission.") { (enabled: Bool) in
+            settings.isEnabled = enabled
+        }
+    }
+
+    static func syncNotificationPermissionCardDismissed(_ settings: SyncNotificationSettings) -> LaunchSetting {
+        LaunchSetting("settings.syncNotifications.permissionCardDismissed",
+                      summary: "Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false.") { (dismissed: Bool) in
+            settings.isPermissionCardDismissed = dismissed
+        }
     }
 }
 

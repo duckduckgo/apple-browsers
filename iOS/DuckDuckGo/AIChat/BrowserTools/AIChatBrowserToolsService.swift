@@ -25,6 +25,7 @@ import Foundation
 import FoundationExtensions
 import Persistence
 import PrivacyConfig
+import PixelKit
 import SitePermissions
 
 @MainActor
@@ -40,25 +41,31 @@ final class AIChatBrowserToolsService {
     private(set) lazy var catalog = BrowserToolCatalog(
         tools: makeTools(),
         configuration: configuration, capabilities: supportedCapabilities)
-    private(set) lazy var invoker = BrowserToolInvoker(
-        catalog: catalog,
-        clientToolPermissions: AIChatNativePermissionCoordinator(base: clientToolPermissions) { [weak self] toolName, requiresRequestAccess, prompter in
+    private(set) lazy var invoker: BrowserToolInvoker = {
+        let invoker = BrowserToolInvoker(
+            catalog: catalog,
+            clientToolPermissions: AIChatNativePermissionCoordinator(base: clientToolPermissions) { [weak self] toolName, requiresRequestAccess, prompter in
 #if DEBUG || ALPHA
-            if let source = prompter as? BrowserToolsDebugSession {
-                guard let self else { return .unavailable }
-                return self.debugAdmissionFailure(toolName: toolName, requiresRequestAccess: requiresRequestAccess, from: source)
-            }
+                if let source = prompter as? BrowserToolsDebugSession {
+                    guard let self else { return .unavailable }
+                    return self.debugAdmissionFailure(toolName: toolName, requiresRequestAccess: requiresRequestAccess, from: source)
+                }
 #endif
-            guard let source = prompter as? AIChatUserScript else { return nil }
-            guard let self else { return .unavailable }
-            return self.permissionAdmissionFailure(toolName: toolName, requiresRequestAccess: requiresRequestAccess, from: source)
-        })
+                guard let source = prompter as? AIChatUserScript else { return nil }
+                guard let self else { return .unavailable }
+                return self.permissionAdmissionFailure(toolName: toolName, requiresRequestAccess: requiresRequestAccess, from: source)
+            })
+        invoker.instrumentation = instrumentation
+        return invoker
+    }()
     let permissions: BrowserToolSitePermissions
     let clientToolPermissions: ClientToolPermissionCoordinator
     private let bookmarksDatabase: CoreDataDatabase?
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
+    private let openBrowserAccessSettings: @MainActor (String) -> Bool
+    private let instrumentation: BrowserToolsPixelInstrumentation
 
     private var supportedCapabilities: [ClientToolCapability] = [
         .listOpenTabs,
@@ -79,11 +86,15 @@ final class AIChatBrowserToolsService {
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
-         capabilities: [ClientToolCapability]? = nil) {
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true },
+         capabilities: [ClientToolCapability]? = nil,
+         pixelFiring: PixelKitFiring? = PixelKit.shared) {
         self.bookmarksDatabase = bookmarksDatabase
         self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
+        self.openBrowserAccessSettings = openBrowserAccessSettings
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
+        instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: pixelFiring)
         injectedScopeProvider = scopeProvider
         if let capabilities {
             self.supportedCapabilities = capabilities
@@ -92,6 +103,7 @@ final class AIChatBrowserToolsService {
         let permissions = BrowserToolSitePermissions(store: store)
         self.permissions = permissions
         clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
+        clientToolPermissions.instrumentation = instrumentation
         lastClientToolsConfiguration = clientToolsConfiguration
         featureFlagChanges = featureFlagger.updatesPublisher.sink { [weak self] in
             Task { @MainActor in
@@ -150,7 +162,9 @@ extension AIChatBrowserToolsService {
             }
             return nil
         }
-        return clientToolsConfiguration
+        guard let configuration = clientToolsConfiguration else { return nil }
+        instrumentation.toolsOffered()
+        return configuration
     }
 
     func canPushConfiguration(from source: AIChatUserScript) -> Bool {
@@ -173,8 +187,12 @@ extension AIChatBrowserToolsService {
             binding.pendingConfigurationRefresh = false
             return
         }
-        if source.pushClientToolsChanged(ClientToolsChangedData(clientTools: clientToolsConfiguration)) {
+        let configuration = clientToolsConfiguration
+        if source.pushClientToolsChanged(ClientToolsChangedData(clientTools: configuration)) {
             binding.pendingConfigurationRefresh = false
+            if configuration != nil {
+                instrumentation.toolsOffered()
+            }
         }
     }
 }
@@ -223,17 +241,58 @@ extension AIChatBrowserToolsService {
 // MARK: - Tool calls and permissions
 
 extension AIChatBrowserToolsService {
+    /// Returns false only when the caller should fall back to standard AI Features settings.
+    func requestBrowserAccessSettings(from source: AIChatUserScript) -> Bool {
+        guard let binding = binding(for: source), !binding.isBurner else { return false }
+        return openBrowserAccessSettings(binding.ownerTabID)
+    }
+
     func invoke(_ request: ExecuteClientToolRequest, from source: AIChatUserScript) async -> ExecuteClientToolResponse {
         guard let scope = admittedScope(for: source) else {
             return .failure(callId: request.callId, error: .unavailable)
         }
-        if request.capability == .requestAccess,
+        guard request.capability == .requestAccess || supportedCapabilities.contains(request.capability) else {
+            instrumentation.protocolError(.unknownCapability, tool: request.capability.name)
+            return .failure(callId: request.callId, error: .unavailable)
+        }
+        if request.capability == .requestAccess, catalog.offersRequestAccess,
            let failure = permissionAdmissionFailure(toolName: request.capability.name, from: source) {
             return .failure(callId: request.callId, error: failure.clientToolError)
         }
         let context = BrowserToolCallContext(ownerTabID: scope.ownerTabID, ownerWindowToken: scope.token,
                                              isBurner: scope.isBurner)
-        return await invoker.invokeClientTool(request, context: context, permissionPrompter: source)
+        let (response, trace) = await invoker.invokeClientToolWithTrace(request, context: context, permissionPrompter: source)
+        let limitedResponse = response.limitedToResultBytes()
+        if let trace {
+            instrumentation.toolCallDidFinish(tool: request.capability.name, response: limitedResponse, trace: trace)
+        }
+        return limitedResponse
+    }
+
+    func reportMalformedCall(_ params: Any, from source: AIChatUserScript) {
+        guard admittedScope(for: source) != nil else { return }
+        let name = ((params as? [String: Any])?["capability"] as? [String: Any])?["name"] as? String
+        instrumentation.protocolError(.invalidRequest, tool: name)
+    }
+
+    func reportAnswerMetric(_ metric: AIChatMetric, from source: AIChatUserScript) {
+        guard admittedScope(for: source) != nil, clientToolsConfiguration != nil else { return }
+        instrumentation.answerMetricReceived(metric)
+    }
+
+    func setPermissionFromSettings(_ state: BrowserToolPermissionState, for capability: ClientToolCapability) {
+        guard let tool = catalog.tool(for: capability), !(tool.asksEveryTime && state == .allow) else { return }
+        let previous = permissions.effectiveState(for: tool)
+        permissions.setState(state == tool.permissionMode.defaultState ? nil : state, forToolNamed: tool.name)
+        instrumentation.permissionChanged(tool: tool.name, from: previous, to: permissions.effectiveState(for: tool))
+    }
+
+    func resetPermissionsFromSettings() {
+        let hadStoredPermissions = !permissions.storedDecisions.isEmpty
+        permissions.clearAll()
+        if hadStoredPermissions {
+            instrumentation.permissionsReset()
+        }
     }
 
     private func isPermissionAvailable(toolName: String, requiresRequestAccess: Bool) -> Bool {

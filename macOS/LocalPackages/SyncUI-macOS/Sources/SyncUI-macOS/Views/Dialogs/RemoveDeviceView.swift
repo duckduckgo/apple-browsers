@@ -33,7 +33,7 @@ struct RemoveDeviceView: View {
         switch device.kind {
         case .current, .desktop:
             return Image(.syncRemoveDeviceDesktop)
-        case .mobile, .thirdParty, .unknown:
+        case .mobile, .tablet, .thirdParty, .unknown:
             return Image(.syncRemoveDeviceMobile)
         }
     }

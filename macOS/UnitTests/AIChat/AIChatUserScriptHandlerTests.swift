@@ -28,8 +28,7 @@ import FoundationExtensions
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 @_spi(Testing) import SharedTestUtilities
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Testing
 import UserScript
 import WebKit
@@ -2118,10 +2117,9 @@ struct AIChatUserScriptHandlerTests {
         )
     }
 
-    /// Module-qualified because this test target has its own unrelated `MockWKWebView`. Bind the
-    /// result to a local — `WKScriptMessage.mock` holds the web view weakly.
+    /// Bind the result to a local — `WKScriptMessage.mock` holds the web view weakly.
     private func mockWebView(url: String) -> WKWebView {
-        SubscriptionTestingUtilities.MockWKWebView(url: URL(string: url)!)
+        MockWKWebView(url: URL(string: url)!)
     }
 
     // MARK: - First answer
@@ -3022,7 +3020,7 @@ struct AIChatUserScriptAskAboutPageTests {
     }
 
     private func webView(_ url: String) -> WKWebView {
-        SubscriptionTestingUtilities.MockWKWebView(url: URL(string: url)!)
+        MockWKWebView(url: URL(string: url)!)
     }
 
     private func supportsAskAboutPage(_ webView: WKWebView, isMainFrame: Bool = true) async -> Bool? {

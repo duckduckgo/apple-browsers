@@ -174,6 +174,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
     }
 
+    var voiceInChatAvailability: AIChatVoiceInChatAvailability? {
+        didSet {
+            guard oldValue != voiceInChatAvailability else { return }
+            persistDraftToStore()
+            updateToolbarAIVoiceChat()
+        }
+    }
+
     /// The bound page sets this on every bind, so only `unbind` clears it.
     var isAIChatPromoVisible: Bool? {
         didSet {
@@ -292,7 +300,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var modelSelector: UTIModelSelector!
     private var attachmentController: UTIAttachmentController!
     private(set) var promptLengthGate: UTIPromptLengthGate!
-    private var isPastedTextEnabled: Bool { featureFlagger.isFeatureOn(.unifiedToggleInputPastedText) }
     private var tabAttachmentContext: MultiTabAttachmentContext?
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
     private var transferredTabAttachmentIDs = Set<UUID>()
@@ -592,6 +599,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             onTextChanged: { [weak self] in
                 self?.promptLengthGate?.refresh()
                 self?.refreshNewChatState()
+                self?.footerController?.syncVoiceUnavailable(nil)
             }
         ))
         keyboardMonitor = UTIKeyboardMonitor(environment: .init(
@@ -707,7 +715,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 pageContextRemoveHandler: { [weak self] in self?.onPageContextRemoveRequested },
                 isFireTab: { [weak self] in self?.viewController.handler.isFireTab ?? false },
                 isAttachmentPasteEnabled: { attachmentPasteEnabled },
-                isPastedTextEnabled: { [weak self] in self?.isPastedTextEnabled ?? false },
                 isEditing: { [weak self] in self?.isEditing ?? false },
                 isVoiceSessionActive: { [weak self] in self?.isVoiceSessionActive ?? false },
                 pastedTextSheetMode: { [weak self] in self?.promptLengthGate.sheetMode(for: $0) ?? .editable(limit: 0) },
@@ -741,7 +748,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 attachmentLimits: { [weak self] in self?.modelStore.attachmentLimits },
                 isEnabled: { [weak self] in
                     guard let self else { return false }
-                    return isPastedTextEnabled && inputMode == .aiChat
+                    return inputMode == .aiChat
                 }
             ),
             onOverLimitChanged: { [weak self] overLimit in
@@ -749,7 +756,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 self?.viewController.isPromptOverLimit = overLimit != nil
             }
         )
-        viewController.attachmentPasteHandler = attachmentPasteEnabled || isPastedTextEnabled ? attachmentController.pasteHandler : nil
+        viewController.attachmentPasteHandler = attachmentController.pasteHandler
         viewController.onAttachmentTapped = { [weak self] id in
             self?.attachmentController.presentPastedTextSheet(id: id)
         }
@@ -961,6 +968,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
         isModelPickerForcedVisible = state.isModelPickerForcedVisible
+        voiceInChatAvailability = state.voiceInChatAvailability
         if !isParkedOnNewTabPage {
             setText(state.text)
             syncInputModeFromExternalSource(state.toggleMode)
@@ -995,6 +1003,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             toolsController.clearSelection()
         }
         footerController?.clearModelSwitchNotice()
+        footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
 
@@ -1009,7 +1018,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             selectedTool: toolsController.selectedTool,
             aiChatInputBoxVisibility: aiChatInputBoxVisibility,
             isVoiceSessionActive: isVoiceSessionActive,
-            isModelPickerForcedVisible: isModelPickerForcedVisible
+            isModelPickerForcedVisible: isModelPickerForcedVisible,
+            voiceInChatAvailability: voiceInChatAvailability
         )
     }
 
@@ -1026,6 +1036,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isAIChatStatusFromEarlierDocument = true
             aiChatInputBoxVisibility = visibility
             isVoiceSessionActive = false
+            voiceInChatAvailability = nil
             if didChangeChat {
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
@@ -1037,6 +1048,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         var updated = current
         updated.aiChatInputBoxVisibility = visibility
         updated.isVoiceSessionActive = false
+        updated.voiceInChatAvailability = nil
         if didChangeChat {
             updated.clearDraft()
             updated.chatOnlyModelID = nil
@@ -1227,7 +1239,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func editPrompt(_ request: EditPromptRequest) async -> EditPromptReply {
         resolveEdit(.cancelled)
         pixelReporter.reportEditReceived()
-        editCarriesPastedText = isPastedTextEnabled && request.attachments.textPasted?.isEmpty == false
+        editCarriesPastedText = request.attachments.textPasted?.isEmpty == false
         beginEditMode(prompt: request.prompt,
                       attachments: makeAttachments(from: request),
                       hasResponsesToLose: request.hasResponsesToLose)
@@ -1995,7 +2007,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         updateToolbarAIVoiceChat()
     }
 
-    func updateOmnibarInputVisibility(_ isInputVisible: Bool) {
+    func updateOmnibarInputVisibility(_ isInputVisible: Bool, isDismissingOmnibar: Bool = false) {
         guard isInputVisibleForKeyboard != isInputVisible else { return }
         isInputVisibleForKeyboard = isInputVisible
         syncInputBehaviorToHandler()
@@ -2003,6 +2015,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let isAITabSearch = isSearchOnAITab
 
         switch (displayState, isInputVisible) {
+        case (.omnibar(.active), false) where isDismissingOmnibar:
+            keyboardMonitor.disarm()
         case (.omnibar(.active), false) where keyboardMonitor.isAwaitingPresentation:
             return
         case (.omnibar(.active), false) where viewController.isInputFirstResponder:
@@ -2333,6 +2347,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         fetchModels()
     }
 
+    func startVoiceSessionInCurrentChat() {
+        guard hasSubmittedPrompt, toolbarVoiceButton == .available, let boundUserScript else { return }
+        boundUserScript.submitStartVoiceSessionInCurrentChat()
+    }
+
     func startNewChat() {
         Logger.unifiedInputState.debug("startNewChat [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
         // The chat this replaces is over, even when both are blank, so the new one counts and reports fresh.
@@ -2357,6 +2376,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentUsage = nil
         // End voice before clearing its hold: closing voice arms the post-close hold.
         isVoiceSessionActive = false
+        voiceInChatAvailability = nil
         isVoiceRequestedForPage = false
         voiceHoldRelease?.cancel()
         voiceHoldRelease = nil
@@ -2867,7 +2887,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let userScript = boundUserScript
         let tools = toolsController.selectedToolsForSubmission()
 
-        if let validationMessage = attachmentController.submissionValidationMessage(for: text, mode: .aiChat) {
+        if let validationMessage = attachmentController.submissionValidationMessage(mode: .aiChat) {
             attachmentController.presentValidationError(validationMessage)
             return
         }
@@ -3222,7 +3242,7 @@ private extension UnifiedToggleInputCoordinator {
             return
         }
 
-        if let validationMessage = attachmentController.submissionValidationMessage(for: currentText, mode: inputMode) {
+        if let validationMessage = attachmentController.submissionValidationMessage(mode: inputMode) {
             attachmentController.presentValidationError(validationMessage)
             return
         }
@@ -3370,8 +3390,26 @@ private extension UnifiedToggleInputCoordinator {
 
     // MARK: Toolbar
 
+    private var continuesChatsByVoice: Bool {
+        host == .omnibar && featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
+    }
+
+    var toolbarVoiceButton: UnifiedToggleInputVoiceButton {
+        UnifiedToggleInputVoiceButton(isDuckAIMode: inputMode == .aiChat,
+                                      hasSubmittedPrompt: hasSubmittedPrompt,
+                                      continuesChatsByVoice: continuesChatsByVoice,
+                                      isCreatingImage: toolsController.selectedTool == .imageGeneration,
+                                      availability: voiceInChatAvailability)
+    }
+
     func updateToolbarAIVoiceChat() {
-        viewController.isToolbarAIVoiceChatActive = inputMode == .aiChat && !hasSubmittedPrompt
+        let button = toolbarVoiceButton
+        viewController.toolbarVoiceButton = button
+        if case .unavailable(let message) = button {
+            footerController?.syncVoiceUnavailable(message)
+        } else {
+            footerController?.syncVoiceUnavailable(nil)
+        }
     }
 
     func applyToolbarPresentation() {
@@ -3400,6 +3438,7 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     func refreshToolsPresentation() {
+        updateToolbarAIVoiceChat()
         let usesSimplifiedPromptBox = simplifiedPromptBoxFeature.isAvailable
         let wasSimplifiedPromptBox = viewController.usesSimplifiedPromptBox
         let presentation = toolsPresentation
@@ -3549,6 +3588,7 @@ private extension UnifiedToggleInputCoordinator {
     func subscribeToTextInputFocus() {
         viewController.handler.textInputFocusChangedPublisher
             .sink { [weak self] isFocused in
+                if !isFocused { self?.footerController?.syncVoiceUnavailable(nil) }
                 self?.didChangeInputFocus.send(isFocused)
             }
             .store(in: &cancellables)
@@ -3575,13 +3615,30 @@ private extension UnifiedToggleInputCoordinator {
     func subscribeToAIVoiceChatTap() {
         viewController.handler.aiVoiceChatButtonTappedPublisher
             .sink { [weak self] in
-                guard let self else { return }
-                let hasPendingPageContext = self.hasPendingPageContextProvider?() ?? false
-                self.pixelReporter.reportVoiceTapped(hasPendingPageContext: hasPendingPageContext)
-                self.inputOutcomeMeasurement.record(.voiceStarted)
-                self.delegate?.unifiedToggleInputDidRequestAIVoiceChat()
+                self?.handleAIVoiceChatTap()
             }
             .store(in: &cancellables)
+    }
+
+    private func handleAIVoiceChatTap() {
+        switch (hasSubmittedPrompt, toolbarVoiceButton) {
+        case (true, .unavailable(let message)):
+            footerController?.showVoiceUnavailable(message)
+            if case .unavailable(let reason) = voiceInChatAvailability {
+                pixelReporter.reportVoiceInChatUnavailableTapped(reason: reason)
+            }
+        case (true, .available):
+            reportVoiceStarted()
+            delegate?.unifiedToggleInputDidRequestAIVoiceChatInCurrentChat()
+        default:
+            reportVoiceStarted()
+            delegate?.unifiedToggleInputDidRequestAIVoiceChat()
+        }
+    }
+
+    private func reportVoiceStarted() {
+        pixelReporter.reportVoiceTapped(hasPendingPageContext: hasPendingPageContextProvider?() ?? false)
+        inputOutcomeMeasurement.record(.voiceStarted)
     }
 
     func subscribeToClearButtonTap() {
@@ -3694,5 +3751,41 @@ extension UnifiedToggleInputCoordinator {
             isFirstPrompt: isFirstPrompt,
             hasPageContext: hasPageContext
         )
+    }
+}
+
+// MARK: - Voice Button
+
+extension UnifiedToggleInputVoiceButton {
+
+    init(isDuckAIMode: Bool,
+         hasSubmittedPrompt: Bool,
+         continuesChatsByVoice: Bool,
+         isCreatingImage: Bool,
+         availability: AIChatVoiceInChatAvailability?) {
+        guard isDuckAIMode else { self = .hidden; return }
+        guard hasSubmittedPrompt else { self = .available; return }
+        // The page doesn't know about the native Create Image tool until the prompt is sent.
+        guard continuesChatsByVoice, !isCreatingImage else { self = .hidden; return }
+        switch availability {
+        case .available:
+            self = .available
+        case .unavailable(let reason):
+            self = reason.unavailableVoiceMessage.map { .unavailable(message: $0) } ?? .hidden
+        case nil:
+            self = .hidden
+        }
+    }
+}
+
+extension AIChatVoiceInChatAvailability.Reason {
+
+    var unavailableVoiceMessage: String? {
+        switch self {
+        case .files: return UserText.aiChatVoiceUnavailableFiles
+        case .encryptedModel: return UserText.aiChatVoiceUnavailableEncryptedModel
+        case .unsupportedContent: return UserText.aiChatVoiceUnavailableUnsupportedContent
+        case .unavailable: return nil
+        }
     }
 }

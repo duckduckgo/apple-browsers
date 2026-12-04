@@ -20,6 +20,7 @@
 #if DEBUG || ALPHA
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import Core
 import DDGSync
@@ -35,7 +36,9 @@ extension IOSLaunchSettings {
                           appDefaults: UserDefaults,
                           aiChatDebugSettings: AIChatDebugSettingsHandling,
                           statistics: StatisticsUserDefaults,
-                          customConfigurationURLs urlStore: CustomConfigurationURLStoring) -> [LaunchSetting] {
+                          customConfigurationURLs urlStore: CustomConfigurationURLStoring,
+                          appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
          duckAICustomURL(aiChatDebugSettings),
@@ -43,6 +46,20 @@ extension IOSLaunchSettings {
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
         + customConfigurationURLs(urlStore)
+        + subscriptionTokenRefresh(appKeyValueStore)
+        + segmentSkipAnalytics(keyValueStore)
+    }
+
+    /// The same stored flags as the Segment Skip section of the Ad Blocking debug screen.
+    static func segmentSkipAnalytics(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+        [LaunchSetting("debug.segmentSkip.analyticsEnabled",
+                       summary: "Stores the Segment Skip analytics consent.") { (isOn: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).analyticsEnabled = isOn
+        },
+         LaunchSetting("debug.segmentSkip.shouldHideDisclosure",
+                       summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
+        }]
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -102,6 +119,28 @@ extension IOSLaunchSettings {
                        name: \.description) { environment in
             appDefaults.set(environment.description, forKey: UserDefaultsWrapper<String>.Key.syncEnvironment.rawValue)
         }
+    }
+
+    /// Only internal users get the token refresh overrides; see `SubscriptionTokenRefreshIntervals`.
+    static func subscriptionTokenRefresh(_ store: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+        [LaunchSetting("debug.subscription.tokenRefreshAgeSeconds",
+                       summary: "Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days.",
+                       requires: requiresInternalUser,
+                       validate: requirePositiveSeconds,
+                       write: { (seconds: Int) in
+            SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).maxRefreshTokenAgeOverride = TimeInterval(seconds)
+        }),
+         LaunchSetting("debug.subscription.tokenRefreshRetrySeconds",
+                       summary: "Retries a failed subscription token refresh after this many seconds, instead of 6 hours.",
+                       requires: requiresInternalUser,
+                       validate: requirePositiveSeconds,
+                       write: { (seconds: Int) in
+            SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).retryIntervalOverride = TimeInterval(seconds)
+        })]
+    }
+
+    private static func requirePositiveSeconds(_ seconds: Int) throws {
+        guard seconds > 0 else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
     }
 
     /// Only internal users load configuration from custom URLs.

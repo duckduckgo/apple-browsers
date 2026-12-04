@@ -1966,6 +1966,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         fireAutoconsentDailyPixel()
         fireThemeDailyPixel()
+        fireDailyTabSidebarInUsePixel()
 
         initializeSync()
 
@@ -2075,6 +2076,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func fireThemeDailyPixel() {
         PixelKit.fire(ThemePixels.themeNameDaily(themeName: themeManager.theme.name), frequency: .daily)
+    }
+
+    private func fireDailyTabSidebarInUsePixel() {
+        guard appearancePreferences.isTabSidebarAvailable, appearancePreferences.showTabsInSidebar else { return }
+        DefaultTabSidebarInstrumentation().sidebarInUse(layout: appearancePreferences.isTabSidebarCompact ? .rail : .expanded)
     }
 
     private func initializeSync() {

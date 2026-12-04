@@ -1215,7 +1215,7 @@ extension TabBarViewItem: NSMenuDelegate {
     }
 
     @objc private func showTabsVerticallyAction(_ sender: NSMenuItem) {
-        NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = true
+        NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(true, source: .tabMenu)
     }
 
     private func addCrashMenuItem(to menu: NSMenu) {

@@ -469,6 +469,15 @@ final class AppearancePreferences: ObservableObject {
         }
     }
 
+    /// Changes Show Tabs Vertically for the user and reports where; app-driven changes set `showTabsInSidebar` directly.
+    func setShowTabsInSidebar(_ isOn: Bool,
+                              source: TabSidebarPixel.ToggleSource,
+                              instrumentation: TabSidebarInstrumentation = DefaultTabSidebarInstrumentation()) {
+        guard showTabsInSidebar != isOn else { return }
+        showTabsInSidebar = isOn
+        instrumentation.showTabsVerticallyChanged(isOn: isOn, source: source)
+    }
+
     var isTabSidebarAvailable: Bool {
         featureFlagger?.isFeatureOn(.verticalTabs) ?? false
     }

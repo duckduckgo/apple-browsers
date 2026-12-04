@@ -32,7 +32,9 @@ extension MainViewController {
                 return tabBarViewController.tabSidebarMenuItems(for: index)
             }
             adapter.model.sidebarMenu = {
-                [.toggle(UserText.showTabsVertically, isOn: true) { NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false }]
+                [.toggle(UserText.showTabsVertically, isOn: true) {
+                    NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(false, source: .sidebarMenu)
+                }]
             }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,

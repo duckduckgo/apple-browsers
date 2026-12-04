@@ -1455,7 +1455,7 @@ extension MainViewController {
 
     /// The toolbar button unfurls the sidebar; the View menu and ⌘⇧L switch it at once.
     @objc func toggleTabSidebar(_ sender: Any?) {
-        tabSidebarViewController?.handle(.toggle, animated: !(sender is NSMenuItem))
+        tabSidebarViewController?.handle(.toggle, source: .mainMenu, animated: !(sender is NSMenuItem))
     }
 
     /// Duck.ai → Ask About Page / Close Sidebar (⌥⌘L in menu-button layout): toggles the Duck.ai chat —

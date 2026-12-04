@@ -285,17 +285,19 @@ public class TabsModel: NSObject, NSCoding, TabsModelManaging {
         _currentIndex = 0
     }
 
-    func removeTabsShowingMissingLocalFiles() {
+    @discardableResult
+    func removeTabsShowingMissingLocalFiles() -> [Tab] {
         let tabsShowingMissingFiles = tabs.filter { tab in
             guard let url = tab.link?.url, url.isFileURL else { return false }
             return !FileManager.default.fileExists(atPath: url.path)
         }
-        guard !tabsShowingMissingFiles.isEmpty else { return }
+        guard !tabsShowingMissingFiles.isEmpty else { return [] }
         removeTabs(tabsShowingMissingFiles)
         if tabs.isEmpty && !allowsEmpty {
             // Runs at launch before any width is recorded, so the desktop default from the width observer would be wrong.
             tabs.append(Tab(desktop: UIDevice.current.userInterfaceIdiom == .pad, fireTab: shouldCreateFireTabs))
         }
+        return tabsShowingMissingFiles
     }
 
     func tabExists(withHost host: String) -> Bool {

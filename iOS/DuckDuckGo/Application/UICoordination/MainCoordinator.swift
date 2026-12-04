@@ -678,8 +678,8 @@ final class MainCoordinator {
             fireModel = try tabsPersistence.getTabsModel(for: .fire)
                 ?? TabsModel(desktop: isPadDevice, mode: .fire)
             // Documents opened from other apps are copies in the temporary directory, which is emptied on launch.
-            normalModel.removeTabsShowingMissingLocalFiles()
-            fireModel.removeTabsShowingMissingLocalFiles()
+            let removedTabs = normalModel.removeTabsShowingMissingLocalFiles() + fireModel.removeTabsShowingMissingLocalFiles()
+            removedTabs.forEach(previewsSource.removePreview(forTab:))
         }
         return TabsModelProvider(normalTabsModel: normalModel,
                                  fireModeTabsModel: fireModel,

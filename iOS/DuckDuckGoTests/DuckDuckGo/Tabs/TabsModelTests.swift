@@ -72,8 +72,9 @@ class TabsModelTests: XCTestCase {
         let model = TabsModel(tabs: [missingFileTab, existingFileTab, webTab], desktop: false)
         model.select(tab: webTab)
 
-        model.removeTabsShowingMissingLocalFiles()
+        let removedTabs = model.removeTabsShowingMissingLocalFiles()
 
+        XCTAssertEqual(removedTabs, [missingFileTab])
         XCTAssertEqual(model.tabs, [existingFileTab, webTab])
         XCTAssertEqual(model.currentTab, webTab)
     }

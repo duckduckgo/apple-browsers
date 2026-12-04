@@ -72,6 +72,9 @@
          location = "group:SecureStorage">
       </FileRef>
       <FileRef
+         location = "group:SegmentSkipPrefixList">
+      </FileRef>
+      <FileRef
          location = "group:SERPInstallOrigin">
       </FileRef>
       <FileRef

@@ -69,6 +69,21 @@ final class AIChatHistoryCell: UITableViewCell {
         fatalError("init(coder:) is not supported.")
     }
 
+    private var titleLeadingToIcon: NSLayoutConstraint!
+    private var titleLeadingToContent: NSLayoutConstraint!
+
+    func setIcon(_ image: UIImage?) {
+        iconImageView.image = image
+        let hasIcon = image != nil
+        iconImageView.isHidden = !hasIcon
+        let (off, on) = hasIcon ? (titleLeadingToContent, titleLeadingToIcon) : (titleLeadingToIcon, titleLeadingToContent)
+        off?.isActive = false
+        on?.isActive = true
+        if sidebarRowIsCurrentChat == nil {
+            separatorInset = UIEdgeInsets(top: 0, left: hasIcon ? 48 : 16, bottom: 0, right: 0)
+        }
+    }
+
     /// The title ends at the Fire Button normally, and at the row's edge while multi-selecting (the button is hidden then).
     private lazy var titleTrailingToFireButton = titleLabel.trailingAnchor.constraint(equalTo: fireButton.leadingAnchor, constant: -4)
     private lazy var titleTrailingToEdge = titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16)
@@ -79,7 +94,7 @@ final class AIChatHistoryCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         titleLabel.text = nil
-        iconImageView.image = nil
+        setIcon(nil)
         onFireTapped = nil
     }
 
@@ -135,6 +150,8 @@ final class AIChatHistoryCell: UITableViewCell {
         // larger Dynamic Type sizes rather than clipping.
         let rowHeight = contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: 52)
         rowHeight.priority = .required - 1
+        titleLeadingToIcon = titleLabel.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: 8)
+        titleLeadingToContent = titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16)
 
         NSLayoutConstraint.activate([
             rowHeight,
@@ -144,7 +161,7 @@ final class AIChatHistoryCell: UITableViewCell {
             iconImageView.widthAnchor.constraint(equalToConstant: 24),
             iconImageView.heightAnchor.constraint(equalToConstant: 24),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconImageView.trailingAnchor, constant: 8),
+            titleLeadingToIcon,
             titleTrailingToFireButton,
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             titleLabel.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 11.5),

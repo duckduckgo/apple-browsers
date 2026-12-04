@@ -58,6 +58,60 @@ final class FaviconImageCacheTests: XCTestCase {
     // MARK: lazy FaviconImageCache (F1 / F2)
 
     @MainActor
+    func testDecodedImageNotificationRemainsUsableAfterCacheIsCleared() async throws {
+        let store = FaviconStoringMock()
+        let faviconURL = try XCTUnwrap("https://example.com/favicon.ico".url)
+        let documentURL = try XCTUnwrap("https://example.com".url)
+        let identifier = UUID()
+        let image = makeBitmapImage(pixelsWide: 32, pixelsHigh: 32)
+        store.metadataToLoad = [
+            FaviconMetadata(identifier: identifier, url: faviconURL, documentUrl: documentURL, dateCreated: Date(), relation: .favicon)
+        ]
+        store.imagesByIdentifier = [identifier: image]
+        let cache = FaviconImageCache(faviconStoring: store)
+        try await cache.load()
+
+        var deliveredImage: NSImage?
+        let imageReady = expectation(forNotification: .faviconCacheUpdated, object: nil) { notification in
+            guard let update = notification.faviconsCacheUpdate, let decodedImage = update.imagesByURL[faviconURL] else { return false }
+            XCTAssertEqual(update.faviconURLs, [faviconURL])
+            XCTAssertEqual(update.hosts, ["example.com"])
+            deliveredImage = decodedImage
+            return true
+        }
+
+        XCTAssertNil(cache.get(faviconUrl: faviconURL)?.image)
+        await fulfillment(of: [imageReady], timeout: 5)
+        cache.clearInMemoryCache()
+
+        XCTAssertTrue(deliveredImage === image)
+        XCTAssertEqual(store.loadImageCallCount, 1)
+    }
+
+    @MainActor
+    func testResolvedFaviconNotificationIncludesDecodedImage() async throws {
+        let store = FaviconStoringMock()
+        let faviconURL = try XCTUnwrap("https://example.com/favicon.ico".url)
+        let documentURL = try XCTUnwrap("https://example.com".url)
+        let identifier = UUID()
+        let image = makeBitmapImage(pixelsWide: 32, pixelsHigh: 32)
+        store.metadataToLoad = [
+            FaviconMetadata(identifier: identifier, url: faviconURL, documentUrl: documentURL, dateCreated: Date(), relation: .favicon)
+        ]
+        store.imagesByIdentifier = [identifier: image]
+        let cache = FaviconImageCache(faviconStoring: store)
+        try await cache.load()
+        let imageReady = expectation(forNotification: .faviconCacheUpdated, object: nil) { notification in
+            notification.faviconsCacheUpdate?.imagesByURL[faviconURL] === image
+        }
+
+        let resolved = await cache.resolvedFavicon(faviconUrl: faviconURL)
+        await fulfillment(of: [imageReady], timeout: 5)
+
+        XCTAssertTrue(resolved?.image === image)
+    }
+
+    @MainActor
     func testLazyCacheColdPathReturnsMetadataOnlyThenLoadsImageAsync() async throws {
         let store = FaviconStoringMock()
         let faviconURL = try XCTUnwrap("https://example.com/favicon.ico".url)

@@ -54,6 +54,7 @@ struct AppServices {
     let launchTimeMetricsService: LaunchTimeMetricsService
     let hangMetricsService: HangMetricsService
     let maliciousSiteProtectionService: MaliciousSiteProtectionService
+    let segmentSkipPrefixListService: SegmentSkipPrefixListService
     let statisticsService: StatisticsService
     let keyValueFileStoreService: AppKeyValueFileStoreService
     let defaultBrowserPromptService: DefaultBrowserPromptService

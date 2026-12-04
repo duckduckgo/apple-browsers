@@ -90,6 +90,22 @@ final class FeatureFlagsTests: XCTestCase {
         XCTAssertTrue(flag.supportsLocalOverriding)
     }
 
+    func testTabHomeButtonIsRemoteReleasableAndInternalOnlyByDefault() {
+        let flag = FeatureFlag.aiChatTabHomeButton
+        guard case let .remoteReleasable(subfeature) = flag.source else {
+            XCTFail("Expected remote-releasable source")
+            return
+        }
+        XCTAssertEqual(subfeature as? AIChatSubfeature, .tabHomeButton)
+        XCTAssertEqual(subfeature.parent.rawValue, "aiChat")
+        XCTAssertEqual(subfeature.rawValue, "tabHomeButton")
+        guard case .internalOnly = flag.defaultValue else {
+            XCTFail("Expected internal-only default")
+            return
+        }
+        XCTAssertTrue(flag.supportsLocalOverriding)
+    }
+
     func testAttachmentPrivacyUsesRemoteKillSwitchAndInternalOnlyDefault() {
         let flag = FeatureFlag.unifiedToggleInputAttachmentPrivacy
         guard case let .remoteReleasable(subfeature) = flag.source else {

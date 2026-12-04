@@ -114,8 +114,6 @@ public final class MockWebExtensionManaging: WebExtensionManaging {
 
     public func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
 
-    public func claimUpdatePermissionsPrompt(for identifier: String) -> Bool { false }
-
     public func isRemotelyDisabled(identifier: String) -> Bool {
         remotelyDisabledIdentifiers.contains(identifier)
     }

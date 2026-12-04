@@ -40,6 +40,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         keyValueStore = MockKeyValueStore()
         featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
         tabOpener = MockAIChatTabOpener()
         pixelFiring = PixelKitMock()
         baseline = .newChatDefault(modelId: "luna")
@@ -58,9 +59,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore).state
     }
 
-    private func makeNudge(isBurner: Bool = false,
-                           surface: DuckAiUsageWarningPixelSurface = .addressBar,
-                           seenAfter: TimeInterval = 0.05) -> AIChatDefaultModelNudge {
+    private func makeNudge(isBurner: Bool = false, surface: DuckAiUsageWarningPixelSurface = .addressBar) -> AIChatDefaultModelNudge {
         AIChatDefaultModelNudge(store: DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore),
                                 featureFlagger: featureFlagger,
                                 isBurner: isBurner,
@@ -68,185 +67,205 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
                                 selectedModelId: { [unowned self] in selectedModelId },
                                 surface: surface,
                                 tabOpener: tabOpener,
-                                pixelFiring: pixelFiring,
-                                seenAfter: seenAfter)
+                                pixelFiring: pixelFiring)
     }
 
-    /// What the picker does: report the pick while the old model is still selected, then switch.
-    private func pick(_ modelId: String, on nudge: AIChatDefaultModelNudge) {
-        nudge.recordPick(of: modelId)
+    /// One prompt from this input: it starts a new chat on `modelId`, then the input closes.
+    private func sendChat(on modelId: String, with nudge: AIChatDefaultModelNudge) {
         selectedModelId = modelId
+        nudge.promptSubmitted()
+        nudge.inputLeft()
     }
 
-    private func waitUntilShown(timeout: TimeInterval = 2) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !storedState.shown, Date() < deadline {
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+    /// A new prompt with `modelId` picked, and the card putting the nudge on screen if it should show.
+    private func startPrompt(on modelId: String, with nudge: AIChatDefaultModelNudge) {
+        selectedModelId = modelId
+        nudge.displayChanged(isDisplayed: nudge.shouldShow)
     }
 
-    // MARK: - Counting picks
+    // MARK: - Streak
 
-    func testWhenTheUserPicksTwoModelsOtherThanTheDefaultThenTheNudgeIsDueOnTheSecond() {
+    func testWhenOneChatWasSentOnAModelOtherThanTheDefaultThenPickingItAgainShowsTheNudge() {
         let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
 
-        pick("terra", on: nudge)
+        selectedModelId = "sol"
+        XCTAssertFalse(nudge.shouldShow, "Another model is not the streak's")
+        selectedModelId = "luna"
+        XCTAssertFalse(nudge.shouldShow, "The default is what it asks for")
+        selectedModelId = "terra"
+        XCTAssertTrue(nudge.shouldShow)
+    }
+
+    func testWhenAChatIsSentOnTheDefaultOrAnotherModelThenTheStreakStartsOver() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        sendChat(on: "luna", with: nudge)
+        selectedModelId = "terra"
         XCTAssertFalse(nudge.shouldShow)
 
-        pick("sol", on: nudge)
+        sendChat(on: "terra", with: nudge)
+        sendChat(on: "sol", with: nudge)
+        selectedModelId = "terra"
+        XCTAssertFalse(nudge.shouldShow)
+        selectedModelId = "sol"
         XCTAssertTrue(nudge.shouldShow)
-        XCTAssertEqual(storedState.nonDefaultPicks, 2)
     }
 
-    func testWhenTheUserPicksTheDefaultOrTheModelAlreadySelectedThenThePickIsNotCounted() {
+    func testAfterTheNudgeShowsThenItTakesTwoMoreChatsOnTheModelToShowAgain() {
         let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        nudge.inputLeft()
 
-        pick("terra", on: nudge)
-        pick("terra", on: nudge)
-        pick("luna", on: nudge)
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        XCTAssertFalse(nudge.shouldShow, "One chat after a shown nudge is not enough")
+        nudge.inputLeft()
 
-        XCTAssertEqual(storedState.nonDefaultPicks, 1)
+        sendChat(on: "terra", with: nudge)
+        selectedModelId = "terra"
+        XCTAssertTrue(nudge.shouldShow)
     }
 
-    func testWhenTheUserSetTheirOwnDefaultThenPicksAreNotCountedAndTheNudgeNeverShows() {
+    func testWhenTheNudgeAppearedInAChatThenSendingItDoesNotCount() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+
+        nudge.promptSubmitted()
+        nudge.inputLeft()
+
+        XCTAssertEqual(storedState.streakChats, 0)
+    }
+
+    func testWhileAnotherMessageHoldsTheCardThenTheNudgeStaysDue() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        selectedModelId = "terra"
+
+        nudge.displayChanged(isDisplayed: false)
+
+        XCTAssertTrue(nudge.shouldShow)
+        XCTAssertEqual(storedState.nudgesShown, 0)
+    }
+
+    // MARK: - In the prompt it appeared in
+
+    func testOnceShownThenTheNudgeStaysForThePromptEvenOnTheDefaultModel() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        XCTAssertEqual(storedState.nudgesShown, 1)
+
+        selectedModelId = "luna"
+        nudge.displayChanged(isDisplayed: true)
+
+        XCTAssertTrue(nudge.shouldShow)
+        XCTAssertEqual(storedState.nudgesShown, 1, "Counted once per prompt")
+    }
+
+    func testWhenTheInputLeavesThenAShownNudgeDoesNotComeBack() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+
+        nudge.inputLeft()
+
+        XCTAssertFalse(nudge.shouldShow)
+    }
+
+    func testWhenTheUserClosesTheNudgeTwiceThenItIsRetired() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        nudge.dismiss()
+        XCTAssertFalse(nudge.shouldShow)
+        XCTAssertEqual(storedState.dismissals, 1)
+        nudge.promptSubmitted()
+        nudge.inputLeft()
+
+        sendChat(on: "terra", with: nudge)
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        XCTAssertTrue(nudge.shouldShow, "One close keeps it coming")
+        nudge.dismiss()
+        nudge.inputLeft()
+
+        sendChat(on: "terra", with: nudge)
+        sendChat(on: "terra", with: nudge)
+        selectedModelId = "terra"
+        XCTAssertFalse(nudge.shouldShow)
+        XCTAssertTrue(storedState.isRetired)
+    }
+
+    // MARK: - Eligibility
+
+    func testWhenTheUserSetTheirOwnDefaultThenChatsAreNotCountedAndTheNudgeNeverShows() {
+        DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore).recordSentChat(nonDefaultModelId: "terra")
         baseline = .userDefault
         let nudge = makeNudge()
 
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
+        sendChat(on: "terra", with: nudge)
+        selectedModelId = "terra"
 
-        XCTAssertEqual(storedState.nonDefaultPicks, 0)
+        XCTAssertEqual(storedState.streakChats, 1)
         XCTAssertFalse(nudge.shouldShow)
     }
 
-    func testWhenTheUserSetsTheirOwnDefaultAfterItBecameDueThenTheNudgeNoLongerShows() {
-        let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-        XCTAssertTrue(nudge.shouldShow)
-
-        baseline = .userDefault
-
-        XCTAssertFalse(nudge.shouldShow)
-    }
-
-    func testWhenTheDefaultIsNotKnownYetThenPicksAreNotCounted() {
+    func testWhenTheDefaultIsNotKnownYetThenChatsAreNotCounted() {
         baseline = .newChatDefault(modelId: nil)
         let nudge = makeNudge()
 
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
+        sendChat(on: "terra", with: nudge)
 
-        XCTAssertEqual(storedState.nonDefaultPicks, 0)
-        XCTAssertFalse(nudge.shouldShow)
+        XCTAssertEqual(storedState.streakChats, 0)
     }
 
-    func testInAFireWindowThenPicksAreNotCountedAndTheNudgeNeverShows() {
-        DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore).recordNonDefaultPick()
-        DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore).recordNonDefaultPick()
+    func testInAFireWindowThenChatsAreNotCountedAndTheNudgeNeverShows() {
+        DuckAiDefaultModelNudgeStore(keyValueStore: keyValueStore).recordSentChat(nonDefaultModelId: "terra")
         let nudge = makeNudge(isBurner: true)
+
+        sendChat(on: "terra", with: nudge)
         selectedModelId = "terra"
 
-        pick("sol", on: nudge)
-
-        XCTAssertEqual(storedState.nonDefaultPicks, 2)
+        XCTAssertEqual(storedState.streakChats, 1)
         XCTAssertFalse(nudge.shouldShow, "Due from a regular window, still never in a Fire Window")
     }
 
-    func testWhenTheFlagIsOffThenPicksAreNotCountedAndTheNudgeNeverShows() {
-        featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = false
-        let nudge = makeNudge()
+    func testWhenEitherFlagIsOffThenChatsAreNotCountedAndTheNudgeNeverShows() {
+        for flag in [FeatureFlag.aiChatDefaultModelNudge, .aiChatNewChatDefaultModel] {
+            keyValueStore = MockKeyValueStore()
+            featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+            featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+            let nudge = makeNudge()
+            sendChat(on: "terra", with: nudge)
 
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
+            featureFlagger.featuresStub[flag.rawValue] = false
+            sendChat(on: "terra", with: nudge)
+            selectedModelId = "terra"
 
-        XCTAssertEqual(storedState.nonDefaultPicks, 0)
-        XCTAssertFalse(nudge.shouldShow)
-    }
-
-    func testWhenTheFlagTurnsOffWhileDueThenTheNudgeStopsShowing() {
-        let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-
-        featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = false
-
-        XCTAssertFalse(nudge.shouldShow)
-    }
-
-    func testWhenTheUserSwitchesBackToTheDefaultThenTheNudgeHidesButStaysDue() {
-        let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-
-        pick("luna", on: nudge)
-
-        XCTAssertFalse(nudge.shouldShow)
-        XCTAssertTrue(storedState.isDue)
-    }
-
-    // MARK: - Shown
-
-    func testWhenTheNudgeStaysOnScreenThenItCountsAsShownAndStaysUntilTheNextSubmit() async {
-        let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-
-        nudge.displayChanged(isDisplayed: true)
-        await waitUntilShown()
-
-        XCTAssertTrue(storedState.shown)
-        XCTAssertTrue(nudge.shouldShow, "Read, so it stays for the prompt it was shown for")
-
-        nudge.promptEnded()
-
-        XCTAssertFalse(nudge.shouldShow)
-    }
-
-    func testWhenTheNudgeLeavesTheScreenBeforeTheDelayThenItIsNotShownAndStaysDueAfterSubmit() async throws {
-        let nudge = makeNudge(seenAfter: 0.2)
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-
-        nudge.displayChanged(isDisplayed: true)
-        nudge.displayChanged(isDisplayed: false)
-        try await Task.sleep(nanoseconds: 400_000_000)
-        nudge.promptEnded()
-
-        XCTAssertFalse(storedState.shown)
-        XCTAssertTrue(nudge.shouldShow)
-    }
-
-    func testWhenTheUserClosesTheNudgeThenItIsShownAndGone() {
-        let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
-        nudge.displayChanged(isDisplayed: true)
-
-        nudge.dismiss()
-
-        XCTAssertTrue(storedState.shown)
-        XCTAssertFalse(nudge.shouldShow)
-        pick("terra", on: nudge)
-        XCTAssertFalse(nudge.shouldShow, "Shown is terminal")
+            XCTAssertFalse(nudge.shouldShow, "\(flag) off")
+            XCTAssertEqual(storedState.streakChats, 1, "\(flag) off")
+        }
     }
 
     // MARK: - Settings link
 
-    func testWhenTheUserFollowsTheSettingsLinkThenDuckAISettingsOpenAtTheDefaultModelPickerInANewTab() {
+    func testWhenTheUserFollowsTheSettingsLinkThenDuckAISettingsOpenAtTheDefaultModelPickerAndTheNudgeRetires() {
         let nudge = makeNudge()
-        pick("terra", on: nudge)
-        pick("sol", on: nudge)
+        sendChat(on: "terra", with: nudge)
+        startPrompt(on: "terra", with: nudge)
+        var shouldShowWhenLeavingCard: Bool?
 
-        nudge.openSettings()
+        nudge.openSettings(leavingCard: { shouldShowWhenLeavingCard = nudge.shouldShow })
 
-        guard case .openSettings(let params)? = tabOpener.lastTrigger else {
-            return XCTFail("Expected an open-settings trigger, got \(String(describing: tabOpener.lastTrigger))")
+        XCTAssertEqual(shouldShowWhenLeavingCard, false, "Off the card before the tab opens")
+        guard case .defaultModelSettings? = tabOpener.lastTrigger else {
+            return XCTFail("Expected the default model settings trigger, got \(String(describing: tabOpener.lastTrigger))")
         }
-        XCTAssertEqual(params, .defaultModelPicker)
-        XCTAssertEqual(tabOpener.lastBehavior, .newTab(selected: true))
-        XCTAssertTrue(storedState.shown)
-        XCTAssertFalse(nudge.shouldShow)
+        XCTAssertTrue(storedState.isRetired)
+        XCTAssertEqual(storedState.dismissals, 0, "Following the link is not a close")
     }
 
     func testWhenTheUserFollowsTheSettingsLinkThenOnePixelReportsTheSurface() {
@@ -254,7 +273,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
             pixelFiring = PixelKitMock()
             let nudge = makeNudge(surface: surface)
 
-            nudge.openSettings()
+            nudge.openSettings(leavingCard: {})
 
             XCTAssertEqual(pixelFiring.actualFireCalls.count, 1)
             let call = pixelFiring.actualFireCalls.first

@@ -4113,11 +4113,10 @@ extension AIChatOmnibarControllerTests {
 
 extension AIChatOmnibarControllerTests {
 
-    private func makeNudgeController(newChatDefaultFlag: Bool,
-                                     isBurner: Bool = false,
+    private func makeNudgeController(isBurner: Bool = false,
                                      userDefaultStorage: DuckAiNativeStorageHandling? = try! DuckAiNativeStorageHandler(.memory()),
                                      nudgeKeyValueStore: MockKeyValueStore = MockKeyValueStore()) -> AIChatOmnibarController {
-        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = newChatDefaultFlag
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
         mockModelsService.modelsToReturn = [makeRemoteModel(id: "luna"), makeRemoteModel(id: "terra"), makeRemoteModel(id: "sol")]
         mockModelsService.newChatDefaultToReturn = .model(id: "terra", reasoningEffort: nil)
@@ -4139,107 +4138,111 @@ extension AIChatOmnibarControllerTests {
         )
     }
 
-    /// The picker's order: the nudge hears of the pick before the switch.
-    private func pick(_ modelId: String, on controller: AIChatOmnibarController) {
-        controller.defaultModelNudge.recordPick(of: modelId)
+    private func openInput(_ controller: AIChatOmnibarController) async {
+        controller.onOmnibarActivated()
+        await waitForModels()
+    }
+
+    /// Sends a prompt on `modelId` and closes the input, as the window does once a prompt is submitted.
+    private func sendChat(on modelId: String, from controller: AIChatOmnibarController) async {
         controller.updateSelectedModel(modelId)
+        controller.updateText("hello")
+        controller.submit()
+        await waitForModels()
+        controller.cleanup()
     }
 
-    func testWhenNewChatsStartOnTheDefaultThenTheNudgeWeighsPicksAgainstIt() async {
-        let controller = makeNudgeController(newChatDefaultFlag: true)
-        controller.onOmnibarActivated()
-        await waitForModels()
+    /// The card puts the nudge on screen whenever it should show.
+    private func showNudgeIfDue(_ controller: AIChatOmnibarController) -> Bool {
+        let shouldShow = controller.defaultModelNudge.shouldShow
+        controller.defaultModelNudge.displayChanged(isDisplayed: shouldShow)
+        return shouldShow
+    }
+
+    func testTheNudgeWeighsTheSelectedModelAgainstTheNewChatDefault() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
 
         XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "terra"))
     }
 
-    func testWhenNewChatsStartOnTheLastPickThenTheNudgeWeighsPicksAgainstTheServerDefault() async {
-        let controller = makeNudgeController(newChatDefaultFlag: false)
-        controller.onOmnibarActivated()
-        await waitForModels()
+    func testWhenTheUserSetTheirOwnDefaultThenTheNudgeStaysAway() async throws {
+        let controller = makeNudgeController(userDefaultStorage: try makeUserDefaultStorage("luna"))
+        await openInput(controller)
 
-        XCTAssertNil(controller.newChatDefaultSelection)
-        XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "terra"))
-    }
-
-    func testWhenTheServerSendsNoDefaultThenTheNudgeWeighsPicksAgainstTheFirstModelANewChatCouldStartOn() async {
-        let controller = makeNudgeController(newChatDefaultFlag: false)
-        mockModelsService.newChatDefaultToReturn = .unavailable
-        controller.onOmnibarActivated()
-        await waitForModels()
-
-        XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "luna"))
-    }
-
-    func testWhenTheUserSetTheirOwnDefaultThenTheNudgeStaysAwayWhetherOrNotNewChatsStartOnIt() async throws {
-        for newChatDefaultFlag in [true, false] {
-            let controller = makeNudgeController(newChatDefaultFlag: newChatDefaultFlag,
-                                                 userDefaultStorage: try makeUserDefaultStorage("luna"))
-            controller.onOmnibarActivated()
-            await waitForModels()
-
-            XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault, "new-chat default flag: \(newChatDefaultFlag)")
-        }
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
     }
 
     func testWithoutNativeStorageThenTheNudgeStaysAwayAsTheUsersDefaultCannotBeRead() async {
-        for newChatDefaultFlag in [true, false] {
-            let controller = makeNudgeController(newChatDefaultFlag: newChatDefaultFlag, userDefaultStorage: nil)
-            controller.onOmnibarActivated()
-            await waitForModels()
+        let controller = makeNudgeController(userDefaultStorage: nil)
+        await openInput(controller)
 
-            XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault, "new-chat default flag: \(newChatDefaultFlag)")
-        }
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
     }
 
-    func testWhenTheUserPicksTwoModelsOtherThanTheDefaultThenTheNudgeIsDueUntilAShownOneIsSubmitted() async throws {
-        let controller = makeNudgeController(newChatDefaultFlag: false)
-        controller.onOmnibarActivated()
-        await waitForModels()
+    func testWhenAChatWasSentOnAModelOtherThanTheDefaultThenPickingItForTheNextChatShowsTheNudge() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
 
-        // Nothing picked yet, so `luna`, the first model, is selected.
-        pick("sol", on: controller)
-        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
-        pick("luna", on: controller)
-        XCTAssertTrue(controller.defaultModelNudge.shouldShow)
+        await openInput(controller)
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow, "The next chat starts on the default")
+        controller.updateSelectedModel("sol")
 
-        controller.defaultModelNudge.displayChanged(isDisplayed: true)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        XCTAssertTrue(controller.defaultModelNudge.shouldShow, "Shown, and kept for this prompt")
-        controller.updateText("hello")
-        controller.submit()
-
-        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+        XCTAssertTrue(showNudgeIfDue(controller))
     }
 
-    func testWhenTheInputClosesAfterTheNudgeWasShownThenItDoesNotComeBackOnReopen() async throws {
-        let controller = makeNudgeController(newChatDefaultFlag: false)
-        controller.onOmnibarActivated()
-        await waitForModels()
-        pick("sol", on: controller)
-        pick("luna", on: controller)
+    func testWhenTheInputIsHiddenWithTheNudgeUpThenItIsGoneOnReopen() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
 
-        controller.defaultModelNudge.displayChanged(isDisplayed: true)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        XCTAssertTrue(controller.defaultModelNudge.shouldShow)
-        controller.defaultModelNudge.displayChanged(isDisplayed: false)
-        controller.cleanup()
-        controller.onOmnibarActivated()
+        // Esc and a click into the page.
+        controller.inputHidden()
+        await openInput(controller)
 
         XCTAssertFalse(controller.defaultModelNudge.shouldShow)
     }
 
-    func testInAFireWindowThenTwoNonDefaultPicksNeverMakeTheNudgeDue() async {
+    func testWhenTheUserMovesToAnotherTabWithTheNudgeUpThenItDoesNotFollow() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        tabCollectionViewModel.appendNewTab()
+        controller.updateSelectedModel("sol")
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheNudgeIsSentWithItsChatThenThatChatDoesNotCount() async {
         let nudgeStore = MockKeyValueStore()
-        let controller = makeNudgeController(newChatDefaultFlag: false, isBurner: true, nudgeKeyValueStore: nudgeStore)
-        controller.onOmnibarActivated()
-        await waitForModels()
+        let controller = makeNudgeController(nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
 
-        pick("sol", on: controller)
-        pick("luna", on: controller)
+        await sendChat(on: "sol", from: controller)
 
-        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
-        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.nonDefaultPicks, 0)
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
+    }
+
+    func testInAFireWindowThenChatsAreNotCounted() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(isBurner: true, nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
     }
 }
 

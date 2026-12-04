@@ -69,16 +69,25 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
 
         XCTAssertTrue(card.isShowingTermsOfService)
         XCTAssertFalse(card.isShowingDefaultModelNudge)
-        XCTAssertFalse(nudgeState.shown, "Still due, waiting for the slot")
+        XCTAssertEqual(nudgeState.nudgesShown, 0, "Still due, waiting for the slot")
     }
 
-    func testWhenTheUserClosesTheNudgeThenTheCardGoesAndTheNudgeIsShown() async throws {
+    func testWhenTheCardShowsTheNudgeThenItIsCountedShownOnce() async throws {
+        let (container, _) = try await loadDueContainer(requiresTermsOfService: false)
+
+        container.view.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(nudgeState.nudgesShown, 1)
+        XCTAssertEqual(nudgeState.streakChats, 0, "The next nudge needs a fresh streak")
+    }
+
+    func testWhenTheUserClosesTheNudgeThenTheCardGoesAndOneCloseIsCounted() async throws {
         let (_, card) = try await loadDueContainer(requiresTermsOfService: false)
 
         try XCTUnwrap(closeButton(in: card)).performClick(nil)
 
         XCTAssertTrue(card.isHidden)
-        XCTAssertTrue(nudgeState.shown)
+        XCTAssertEqual(nudgeState.dismissals, 1)
     }
 
     func testWhenTheUserClicksSettingsThenDuckAISettingsOpenAtTheDefaultModelPickerAndTheCardGoes() async throws {
@@ -87,24 +96,24 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
 
         _ = card.textView(textView, clickedOnLink: URL.duckAi, at: 0)
 
-        guard case .openSettings(let params)? = tabOpener.lastTrigger else {
-            return XCTFail("Expected an open-settings trigger, got \(String(describing: tabOpener.lastTrigger))")
+        guard case .defaultModelSettings? = tabOpener.lastTrigger else {
+            return XCTFail("Expected the default model settings trigger, got \(String(describing: tabOpener.lastTrigger))")
         }
-        XCTAssertEqual(params, .defaultModelPicker)
         XCTAssertTrue(card.isHidden)
-        XCTAssertTrue(nudgeState.shown)
+        XCTAssertTrue(nudgeState.isRetired)
+        XCTAssertEqual(nudgeState.dismissals, 0, "Following the link is not also a close")
     }
 
     // MARK: - Assembly
 
-    /// Two non-default picks already counted, `sol` selected and `terra` the default new chats start on.
+    /// One chat already sent on `sol`, `sol` picked again and `terra` the default new chats start on.
     private func loadDueContainer(requiresTermsOfService: Bool) async throws -> (AIChatOmnibarContainerViewController, AIChatUsageWarningCardView) {
         let nudgeStore = DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore)
-        nudgeStore.recordNonDefaultPick()
-        nudgeStore.recordNonDefaultPick()
+        nudgeStore.recordSentChat(nonDefaultModelId: "sol")
 
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
         let appearancePreferences = AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
@@ -113,7 +122,6 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
             aiChatMenuConfig: MockAIChatConfig()
         )
         let preferences = StubAIChatPreferences()
-        preferences.selectedModelId = "sol"
         let omnibarController = AIChatOmnibarController(
             aiChatTabOpener: tabOpener,
             surface: .addressBar,
@@ -141,6 +149,7 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
         let cancellable = omnibarController.$models.first { !$0.isEmpty }.sink { _ in modelsLoaded.fulfill() }
         await fulfillment(of: [modelsLoaded], timeout: 5)
         cancellable.cancel()
+        omnibarController.updateSelectedModel("sol")
         // The panel hears of the models on the main queue.
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         container.view.layoutSubtreeIfNeeded()

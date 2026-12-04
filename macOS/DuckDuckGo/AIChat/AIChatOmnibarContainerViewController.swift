@@ -1361,11 +1361,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .aiChat)
         }
         usageWarningCardView.onOpenDefaultModelSettings = { [weak self] in
-            // Opening the tab can close this panel, so take the nudge off the card first.
-            let nudge = self?.omnibarController.defaultModelNudge
-            nudge?.dismiss()
-            self?.refreshUsageCard()
-            nudge?.openSettings()
+            self?.omnibarController.defaultModelNudge.openSettings(leavingCard: { self?.refreshUsageCard() })
         }
         usageWarningCardView.onDismiss = { [weak self] in
             guard let self else { return }
@@ -2890,8 +2886,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // Before the switch, like the card's own CTA does: applying it refreshes the card, and a
         // message replaced there would take the credit while the one acted on is called abandoned.
         omnibarController.usageWarningMeasurement.modelSwitched()
-        // Before the switch too, so the refresh it triggers already counts this pick.
-        omnibarController.defaultModelNudge.recordPick(of: model.id)
         // `updateSelectedModel` calls back into `refreshForSelectedModel`, whichever route changed it.
         omnibarController.updateSelectedModel(model.id)
         if isPresentingModelPickerFromUsageCard {

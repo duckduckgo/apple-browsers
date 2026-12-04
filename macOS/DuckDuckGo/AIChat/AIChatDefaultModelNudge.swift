@@ -22,13 +22,14 @@ import Foundation
 import PixelKit
 import PrivacyConfig
 
-/// Points a user who keeps picking a model other than the default to the default model setting in
-/// Duck.ai Settings. Due after the second such pick on this device, and shown once: it counts as
-/// shown after a second on screen, or as soon as the user closes it or follows its link.
+/// Points a user who keeps starting new chats on the same model other than the default to the default
+/// model setting in Duck.ai Settings, on the streak rule web and Android use: the store says when it is
+/// due, and this type keeps it for the prompt it appears in. Every prompt from this input starts a new
+/// chat, in the current tab or a new one.
 @MainActor
 final class AIChatDefaultModelNudge {
 
-    /// What a pick is weighed against.
+    /// What a selection is weighed against.
     enum Baseline: Equatable {
         /// The user chose their own default in Duck.ai Settings, so there is nothing to point them to.
         case userDefault
@@ -36,9 +37,15 @@ final class AIChatDefaultModelNudge {
         case newChatDefault(modelId: String?)
     }
 
-    /// How long the nudge has to stay on screen to count as read. A send clears the card's other
-    /// messages a moment before the prompt is counted, which can flash the nudge into the slot.
-    nonisolated static let seenAfter: TimeInterval = 1
+    /// The nudge in the prompt being written. Leaving the input starts the next prompt `open`.
+    private enum Prompt {
+        /// Nothing yet: a send counts toward the streak, and a due nudge can show.
+        case open
+        /// The nudge reached the screen in this prompt, and stays up until closed or the input leaves.
+        case showingNudge
+        /// Closed, followed or sent: nothing shows or counts until the input leaves.
+        case finished
+    }
 
     private let store: DuckAiDefaultModelNudgeStore
     private let featureFlagger: FeatureFlagger
@@ -48,11 +55,8 @@ final class AIChatDefaultModelNudge {
     private let surface: DuckAiUsageWarningPixelSurface
     private let tabOpener: AIChatTabOpening
     private let pixelFiring: PixelFiring?
-    private let seenAfter: TimeInterval
 
-    /// Keeps the nudge up for the rest of the prompt once read, after the store stops calling it due.
-    private var isSeenThisPrompt = false
-    private var seenTask: Task<Void, Never>?
+    private var prompt = Prompt.open
 
     init(store: DuckAiDefaultModelNudgeStore,
          featureFlagger: FeatureFlagger,
@@ -61,8 +65,7 @@ final class AIChatDefaultModelNudge {
          selectedModelId: @escaping () -> String?,
          surface: DuckAiUsageWarningPixelSurface,
          tabOpener: AIChatTabOpening,
-         pixelFiring: PixelFiring? = PixelKit.shared,
-         seenAfter: TimeInterval = AIChatDefaultModelNudge.seenAfter) {
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.store = store
         self.featureFlagger = featureFlagger
         self.isBurner = isBurner
@@ -71,12 +74,14 @@ final class AIChatDefaultModelNudge {
         self.surface = surface
         self.tabOpener = tabOpener
         self.pixelFiring = pixelFiring
-        self.seenAfter = seenAfter
     }
 
-    /// Fire Windows keep their own Duck.ai session, so a setting changed there would not stick.
+    /// Fire Windows keep their own Duck.ai session, so a setting changed there would not stick. Without a
+    /// new-chat default there is no default for the nudge to point to.
     private var isEnabled: Bool {
-        !isBurner && featureFlagger.isFeatureOn(.aiChatDefaultModelNudge)
+        !isBurner
+            && featureFlagger.isFeatureOn(.aiChatDefaultModelNudge)
+            && featureFlagger.isFeatureOn(.aiChatNewChatDefaultModel)
     }
 
     /// The model new chats start on, unless the user set their own default.
@@ -85,60 +90,54 @@ final class AIChatDefaultModelNudge {
         return modelId
     }
 
-    /// Call before the pick is applied, while the selected model is still the one being left.
-    func recordPick(of modelId: String) {
-        guard let defaultModelId, modelId != defaultModelId, modelId != selectedModelId() else { return }
-        store.recordNonDefaultPick()
-    }
-
-    /// Only while a model other than the default is selected: switching back is what it asks for.
     var shouldShow: Bool {
-        guard let defaultModelId, let selectedModelId = selectedModelId(), selectedModelId != defaultModelId else { return false }
-        return isSeenThisPrompt || store.state.isDue
+        guard let defaultModelId else { return false }
+        switch prompt {
+        case .showingNudge:
+            return true
+        case .finished:
+            return false
+        case .open:
+            guard let selectedModelId = selectedModelId(), selectedModelId != defaultModelId else { return false }
+            return store.state.isDue(for: selectedModelId)
+        }
     }
 
-    /// Reports whether the card is on screen showing the nudge.
+    /// Reports whether the card is on screen showing the nudge. Counted when it gets there, so a message
+    /// holding the slot keeps the streak intact.
     func displayChanged(isDisplayed: Bool) {
-        guard isDisplayed else {
-            seenTask?.cancel()
-            seenTask = nil
-            return
-        }
-        guard seenTask == nil, !isSeenThisPrompt else { return }
-        seenTask = Task { [weak self, seenAfter] in
-            try? await Task.sleep(nanoseconds: UInt64(seenAfter * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            self?.markSeen()
-        }
+        guard isDisplayed, prompt == .open else { return }
+        prompt = .showingNudge
+        store.recordNudgeShown()
     }
 
     /// The close button.
     func dismiss() {
-        seenTask?.cancel()
-        seenTask = nil
-        isSeenThisPrompt = false
-        store.markShown()
+        prompt = .finished
+        store.recordDismissal()
     }
 
-    /// The Settings link: Duck.ai Settings open in a new Duck.ai tab, at the default model picker.
-    func openSettings() {
+    /// The Settings link: Duck.ai Settings open at the default model picker. `leaveCard` runs once the
+    /// nudge is off, before the tab opens, as opening it can close the input.
+    func openSettings(leavingCard leaveCard: () -> Void) {
         pixelFiring?.fire(AIChatDefaultModelNudgePixel(surface: surface), frequency: .dailyAndCount)
-        dismiss()
-        tabOpener.openAIChatTab(with: .openSettings(at: .defaultModelPicker), behavior: .newTab(selected: true))
+        prompt = .finished
+        store.recordSettingsOpened()
+        leaveCard()
+        tabOpener.openAIChatTab(with: .defaultModelSettings, behavior: .newTab(selected: true))
     }
 
-    /// Once shown, the nudge goes with the prompt it was shown for, whether that prompt was sent or
-    /// the input closed without sending it.
-    func promptEnded() {
-        seenTask?.cancel()
-        seenTask = nil
-        isSeenThisPrompt = false
+    /// A prompt was sent, which starts a new chat. Counted toward the streak unless the nudge appeared in it.
+    func promptSubmitted() {
+        defer { prompt = .finished }
+        guard prompt == .open, let defaultModelId, let selectedModelId = selectedModelId(), !selectedModelId.isEmpty else { return }
+        store.recordSentChat(nonDefaultModelId: selectedModelId == defaultModelId ? nil : selectedModelId)
     }
 
-    private func markSeen() {
-        seenTask = nil
-        isSeenThisPrompt = true
-        store.markShown()
+    /// The input closed, lost focus or moved to another tab. A nudge shown in it does not come back: the
+    /// store started the streak over when it showed.
+    func inputLeft() {
+        prompt = .open
     }
 }
 

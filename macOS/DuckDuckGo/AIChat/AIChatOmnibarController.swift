@@ -163,7 +163,7 @@ final class AIChatOmnibarController {
 
     var onPromptSubmitted: (() -> Void)?
 
-    /// Counted from the picker and cleared by submit, which are this type's to report.
+    /// Counted on submit and reset when the input leaves, which are this type's to report.
     private(set) lazy var defaultModelNudge = AIChatDefaultModelNudge(
         store: defaultModelNudgeStore,
         featureFlagger: featureFlagger,
@@ -174,11 +174,8 @@ final class AIChatOmnibarController {
         tabOpener: aiChatTabOpener
     )
     private let defaultModelNudgeStore: DuckAiDefaultModelNudgeStore
-    /// Read on its own as well as through `newChatDefaults`: the nudge stays away from a user who set a
-    /// default even while new chats don't start on it.
+    /// Read on its own so that a missing store keeps the nudge away: the default is then only in the page.
     private let userDefaultModel: AIChatUserDefaultModelProviding?
-    /// What `/models` says new chats start on, kept for the nudge while `newChatDefaults` is off.
-    private var serverNewChatDefault: AIChatNewChatDefault = .unavailable
 
     /// Turns the card's lifecycle into pixels. Lives here rather than on the container VC because
     /// submit and teardown — two of the events — are this type's to report.
@@ -625,7 +622,6 @@ final class AIChatOmnibarController {
                 self.attachmentLimits = response.attachmentLimits?.limits(for: userTier)
                 let models = response.models.map { AIChatModel(remoteModel: $0, userTier: userTier) }
                 self.newChatDefaults?.update(models: models, serverDefault: response.newChatDefault)
-                self.serverNewChatDefault = response.newChatDefault
                 self.models = models
                 self.clearStaleModelSelectionIfNeeded()
                 self.clearStaleReasoningEffortIfNeeded()
@@ -709,18 +705,10 @@ final class AIChatOmnibarController {
         newChatDefaults?.selectionOrLocalDefaultBeforeModelsLoad
     }
 
-    /// While new chats start on the last pick there is no new-chat default, so the nudge weighs picks
-    /// against the one they would start on: the `/models` default for the tier, resolved the same way.
     var defaultModelNudgeBaseline: AIChatDefaultModelNudge.Baseline {
         // Without native storage the user's default lives only in the page, so it can't be ruled out.
         guard let userDefaultModel, userDefaultModel.modelId == nil else { return .userDefault }
-        if let newChatDefaultSelection {
-            return .newChatDefault(modelId: newChatDefaultSelection.modelId)
-        }
-        let serverDefault = AIChatNewChatDefaultResolver.resolve([.init(serverNewChatDefault, origin: .server)],
-                                                                 models: models,
-                                                                 userTier: userTier)
-        return .newChatDefault(modelId: serverDefault?.modelId)
+        return .newChatDefault(modelId: newChatDefaultSelection?.modelId)
     }
 
     private var newChatDefaultReasoningEffort: AIChatReasoningEffort? {
@@ -1405,6 +1393,13 @@ final class AIChatOmnibarController {
         return reordered
     }
 
+    /// Esc, a click outside and a switch to another Duck.ai tab hide the input without `cleanup()`,
+    /// which keeps the tab's draft.
+    func inputHidden() {
+        inputOutcomeMeasurement.inputClosed()
+        defaultModelNudge.inputLeft()
+    }
+
     func cleanup() {
         isCleaningUp = true
         defer { isCleaningUp = false }
@@ -1415,7 +1410,7 @@ final class AIChatOmnibarController {
         // Whatever the user was going to do about the card, they have now done it.
         usageWarningMeasurement.inputSessionEnded()
         inputOutcomeMeasurement.inputClosed()
-        defaultModelNudge.promptEnded()
+        defaultModelNudge.inputLeft()
         usageWarningViewModel?.clear()
         suggestionsViewModel.clearAllChats()
         currentFetchTask?.cancel()
@@ -1480,6 +1475,8 @@ final class AIChatOmnibarController {
                 /// Cache the incoming store now so synchronous delegate chains driven off the same emission
                 /// (e.g. AddressBarVC → MainVC → onOmnibarActivated) read it rather than the outgoing tab's.
                 self.draftStore = store
+                // The window's one input moved to another tab, which has not seen the nudge.
+                self.defaultModelNudge.inputLeft()
                 self.clearPastedTextsIfDisabled()
                 self.notifySelectedModelChangedIfNeeded(since: previousSelection)
                 self.subscribeToDraftStoreText(store)
@@ -1649,7 +1646,7 @@ final class AIChatOmnibarController {
         firePromptSubmissionPixels()
         // After the URL branch: navigating away is not a prompt spent against the allowance.
         usageWarningMeasurement.promptSubmitted()
-        defaultModelNudge.promptEnded()
+        defaultModelNudge.promptSubmitted()
         inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
         if sentWithAsk {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)

@@ -1510,6 +1510,7 @@ final class AIChatOmnibarController {
                 self.draftStore = store
                 // The window's one input moved to another tab, which has not seen the nudge.
                 self.defaultModelNudge.inputLeft()
+                self.filledPromptSuggestion = nil
                 self.clearPastedTextsIfDisabled()
                 self.notifySelectedModelChangedIfNeeded(since: previousSelection)
                 self.subscribeToDraftStoreText(store)

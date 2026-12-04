@@ -261,7 +261,7 @@ extension Foreground {
     /// Show the App Lock cover here so the App Switcher can capture it before the app enters the background.
     func willLeave() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
-        sceneDependencies.authenticationService.showCoverBeforeBackgrounding()
+        sceneDependencies.authenticationService.showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: UserAuthenticator.isAuthenticationInProgress)
         services.applicationShortcutItemsService.suspend()
     }
 

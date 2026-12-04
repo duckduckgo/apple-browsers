@@ -48,8 +48,8 @@ final class AuthenticationService {
     // MARK: - Suspend
 
     @MainActor
-    func showCoverBeforeBackgrounding() {
-        guard isUnlocked, privacyStore.authenticationEnabled else { return }
+    func showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: Bool) {
+        guard isUnlocked, privacyStore.authenticationEnabled, !isInAppAuthenticationInProgress else { return }
         showPassiveCover()
     }
 

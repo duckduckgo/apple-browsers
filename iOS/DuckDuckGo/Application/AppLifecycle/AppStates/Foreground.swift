@@ -168,6 +168,7 @@ struct Foreground: ForegroundHandling {
         services.subscriptionService.resume()
         services.autofillService.resume()
         services.maliciousSiteProtectionService.resume()
+        services.segmentSkipPrefixListService.resume()
         services.syncService.resume()
         services.remoteMessagingService.resume()
         services.statisticsService.resume()

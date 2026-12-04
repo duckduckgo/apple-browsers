@@ -64,6 +64,7 @@ import PrivacyDashboard
 import PrivacyStats
 import RemoteMessaging
 import ScreenTimeDataCleaner
+import SegmentSkipPrefixList
 import ServiceManagement
 import Subscription
 import SyncDataProviders
@@ -157,6 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
     /// One instance for the app, so every tab shares the segments cache.
     let segmentSkipSegmentsProvider = SegmentSkipSegmentsProvider()
+    /// Local hash-prefix list checked before every segment lookup.
+    private(set) lazy var segmentSkipPrefixList = SegmentSkipPrefixListManager(
+        directory: FileManager.default.configurationDirectory(),
+        keyValueStore: keyValueStore,
+        isEnabled: { [featureFlagger, segmentSkipPreferences] in
+            featureFlagger.isFeatureOn(.segmentSkip) && segmentSkipPreferences.setting != .off
+        })
+    private var segmentSkipPrefixListCancellables = Set<AnyCancellable>()
     let featureFlagOverridesPublishingHandler = FeatureFlagOverridesPublishingHandler<FeatureFlag>()
     private var appIconChanger: AppIconChanger!
     private var autoClearHandler: AutoClearHandler!
@@ -1811,6 +1820,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        startSegmentSkipPrefixListUpdates()
         subscribeToEmailProtectionStatusNotifications()
         subscribeToDataImportCompleteNotification()
         subscribeToInternalUserChanges()
@@ -1938,6 +1948,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         promoService?.applicationDidBecomeActive()
 
         hangMetricsService.resume()
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.appDidBecomeActive() }
 
         // Reads and writes end an expired boost too, but neither may happen soon after the app becomes active.
         try? aiChatBonusService.endBoostIfExpired()
@@ -2712,6 +2723,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     syncService.scheduler.resumeSyncQueue()
                 }
             }
+    }
+
+    private func startSegmentSkipPrefixListUpdates() {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.start() }
+
+        let enabledStateDidChange: () -> Void = { [segmentSkipPrefixList] in
+            Task { await segmentSkipPrefixList.enabledStateDidChange() }
+        }
+        segmentSkipPreferences.updates
+            .sink { enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        featureFlagOverridesPublishingHandler.flagDidChangePublisher
+            .filter { $0.0 == .segmentSkip }
+            .sink { _ in enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [segmentSkipPrefixList] _ in
+                Task { await segmentSkipPrefixList.systemDidWake() }
+            }
+            .store(in: &segmentSkipPrefixListCancellables)
     }
 
     private func subscribeToEmailProtectionStatusNotifications() {

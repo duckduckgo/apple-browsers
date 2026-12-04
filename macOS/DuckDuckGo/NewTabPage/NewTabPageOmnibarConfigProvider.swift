@@ -117,7 +117,8 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private let isTrialEligibleProvider: () -> Bool
     private let allowsSubscriptionUpsellProvider: () -> Bool
     private let defaultModelNudgeStore: DuckAiDefaultModelNudgeStore
-    private let aiChatTabOpener: AIChatTabOpening
+    /// `nil` falls back to the app's opener, read on the main actor when the nudge is built.
+    private let aiChatTabOpener: AIChatTabOpening?
     /// Read on its own so that a missing store keeps the nudge away: the default is then only in the page.
     private let userDefaultModel: AIChatUserDefaultModelProviding?
     private let showCustomizePopoverSubject = PassthroughSubject<Bool, Never>()
@@ -152,7 +153,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          isTrialEligibleProvider: @escaping () -> Bool = { false },
          allowsSubscriptionUpsellProvider: @escaping () -> Bool = { true },
          defaultModelNudgeStore: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore(),
-         aiChatTabOpener: AIChatTabOpening = Application.appDelegate.aiChatTabOpener,
+         aiChatTabOpener: AIChatTabOpening? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
         self.aiChatShortcutSettingProvider = aiChatShortcutSettingProvider
@@ -346,8 +347,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     /// The drawer's CTA by another route, so it settles the message too.
     func modelPicked(modelId: String, previousModelId: String?) {
         usageWarningViewModel?.userSwitchedModel(from: previousModelId, to: modelId)
-        defaultModelNudgePickedModelId = modelId
-        usageLimitsChangedSubject.send(())
+        defaultModelNudgeModelPicked(modelId)
         PixelKit.fire(AIChatPixel.aiChatNtpModelSelected, frequency: .dailyAndCount, includeAppVersionParameter: true)
     }
 
@@ -561,6 +561,13 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         defaultModelNudge?.inputLeft()
     }
 
+    /// The pick can make the nudge due, so the page gets a fresh config.
+    private func defaultModelNudgeModelPicked(_ modelId: String) {
+        defaultModelNudgePickedModelId = modelId
+        guard defaultModelNudge != nil else { return }
+        usageLimitsChangedSubject.send(())
+    }
+
     @MainActor
     func defaultModelNudgeChatSubmitted(modelId: String?) {
         if let modelId {
@@ -577,7 +584,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
                                 baseline: { [weak self] in self?.defaultModelNudgeBaseline ?? .userDefault },
                                 selectedModelId: { [weak self] in self?.defaultModelNudgePickedModelId ?? self?.selectedModelId },
                                 surface: .newTabPage,
-                                tabOpener: aiChatTabOpener)
+                                tabOpener: aiChatTabOpener ?? Application.appDelegate.aiChatTabOpener)
     }
 
     private var defaultModelNudgeBaseline: AIChatDefaultModelNudge.Baseline {

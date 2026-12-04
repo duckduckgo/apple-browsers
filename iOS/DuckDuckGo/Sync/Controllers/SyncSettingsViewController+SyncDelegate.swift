@@ -188,7 +188,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             defer { optionsViewModel.isBusy = false }
             do {
                 guard await self.performDeferredPreservedAccountCleanupIfNeeded() else {
-                    optionsViewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+                    optionsViewModel.connectingSheetPhase = nil
                     return
                 }
                 syncSetupAttemptTracker.recordStep(.preparingSync)
@@ -203,7 +203,11 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
                 optionsViewModel.showSuccess(recoveryCode: self.recoveryCode, destination: .newlySyncing)
             } catch {
-                syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
+                if (error as? SyncError) == .accountAlreadyExists {
+                    syncSetupAttemptTracker.end(.alreadySignedIn, underlyingError: error)
+                } else {
+                    syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
+                }
                 optionsViewModel.connectingSheetPhase = nil
                 self.firePixelIfNeededFor(event: .syncSignupError, error: error)
                 ActionMessageView.present(message: UserText.simplifiedSyncSetupFailedToast)
@@ -476,6 +480,11 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             syncSetupAttemptTracker.recordStep(.choiceScreen)
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptShown,
                               options: .parameters(uiVersionParameters))
+        case .anotherDevicePromptOptionAccepted(let option):
+            switch option {
+            case .syncAnotherDevice: syncSetupAttemptTracker.switchMode(to: .multiDevice)
+            case .thisDeviceOnly: syncSetupAttemptTracker.switchMode(to: .singleDevice)
+            }
         case .anotherDevicePromptOptionTapped(let option):
             var parameters = uiVersionParameters
             parameters[PixelParameters.syncPromptOption] = option.rawValue
@@ -518,6 +527,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         guard needsPreservedAccountCleanupBeforeServerOperation else {
             return true
         }
+        let attemptID = syncSetupAttemptTracker.currentAttemptID
 
         if let preservedDeviceId = syncService.account?.deviceId {
             do {
@@ -533,6 +543,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         } catch {
             pixelFiring?.fire(Pixel.Event.syncAutoRestorePreservedAccountClearFailed.withError(error), options: .parameters(autoRestorePromptSourceParameters))
             Logger.sync.error("Failed to clear preserved sync account before server operation: \(error.localizedDescription, privacy: .public)")
+            syncSetupAttemptTracker.end(with: .localStorageFailed, underlyingError: error, ifCurrentAttemptIs: attemptID)
             presentPreservedAccountCleanupFailureAlert()
             return false
         }
@@ -1104,16 +1115,16 @@ extension SyncSettingsViewController {
         syncSetupDeviceAuthFailure = nil
         syncSetupAttemptTracker.start(entryPoint: syncSetupContextName,
                                       setupMode: SyncSetupWideEventData.SetupMode(continuation),
-                                      existingAccount: isSyncEnabled,
+                                      existingAccount: syncService.authState != .inactive,
                                       flowVersion: syncSetupFlowVersion,
                                       uiVersion: syncSetupUIVersion)
     }
 
     func startDeepLinkSyncSetupAttempt(flowVersion: SyncSetupWideEventData.FlowVersion) {
         syncSetupDeviceAuthFailure = nil
-        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLinkContextName,
+        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLink,
                                       setupMode: .multiDevice,
-                                      existingAccount: isSyncEnabled,
+                                      existingAccount: syncService.authState != .inactive,
                                       flowVersion: flowVersion,
                                       uiVersion: syncSetupUIVersion)
     }

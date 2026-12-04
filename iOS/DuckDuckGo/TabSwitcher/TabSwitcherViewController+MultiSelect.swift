@@ -128,6 +128,7 @@ extension TabSwitcherViewController {
                 pixelSource: .tabSwitcher,
                 fireContext: .default(daxDialogsManager: daxDialogsManager),
                 browsingMode: selectedBrowsingMode,
+                hasDuckAIChats: delegate?.tabSwitcherHasDuckAIChats(self) ?? false,
                 onConfirm: { [weak self] fireRequest in
                     self?.forgetAll(fireRequest)
                 },

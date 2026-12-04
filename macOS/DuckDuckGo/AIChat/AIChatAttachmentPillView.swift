@@ -26,6 +26,7 @@ final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
         static let width: CGFloat = 174
+        static let minimumWidth: CGFloat = 96
         static let height: CGFloat = 40
         static let horizontalPadding: CGFloat = 12
         static let iconSize: CGFloat = 16
@@ -38,6 +39,15 @@ final class AIChatAttachmentPillView: NSView {
     }
 
     static let totalHeight: CGFloat = Constants.height
+
+    /// Below this a carousel scrolls instead of shrinking its pills further.
+    static let minimumWidth: CGFloat = Constants.minimumWidth
+
+    /// Just above fitting-size compression, so a carousel narrows its pills before it widens anything around it.
+    static let shrinkPriority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.fittingSizeCompression.rawValue + 10)
+
+    /// Below `shrinkPriority`, so a count line wider than the title keeps its width while the pill has room.
+    private static let textHuggingPriority = NSLayoutConstraint.Priority(shrinkPriority.rawValue - 5)
 
     var onRemove: (() -> Void)?
 
@@ -60,7 +70,8 @@ final class AIChatAttachmentPillView: NSView {
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
         label.font = .systemFont(ofSize: 13)
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return label
     }()
 
@@ -70,6 +81,8 @@ final class AIChatAttachmentPillView: NSView {
         label.maximumNumberOfLines = 1
         label.font = .systemFont(ofSize: 11)
         label.isHidden = true
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return label
     }()
 
@@ -81,7 +94,8 @@ final class AIChatAttachmentPillView: NSView {
         stack.alignment = .leading
         stack.spacing = 0
         stack.detachesHiddenViews = true
-        stack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        stack.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        stack.setHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return stack
     }()
 
@@ -173,7 +187,9 @@ final class AIChatAttachmentPillView: NSView {
 
         NSLayoutConstraint.activate([
             removeTrailing,
-            widthAnchor.constraint(equalToConstant: Constants.width),
+            widthAnchor.constraint(lessThanOrEqualToConstant: Constants.width),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.minimumWidth),
+            widthAnchor.constraint(equalToConstant: Constants.width).priority(Self.shrinkPriority),
             heightAnchor.constraint(equalToConstant: Constants.height),
 
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.horizontalPadding),
@@ -216,6 +232,9 @@ final class AIChatAttachmentPillView: NSView {
     func update(with pastedText: AIChatPastedText) {
         characterCount = pastedText.length
         characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        let snippet = pastedText.title
+        titleLabel.stringValue = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTitle : "\"" + String(snippet.prefix(40))
+        toolTip = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTooltip : String(pastedText.content.prefix(200))
         baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
         applyCharacterCount()
     }

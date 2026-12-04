@@ -75,6 +75,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
             (Constants.aiChat, "ai_chat"),
             (Constants.aiChatHistory, "ai_chat_history"),
             (Constants.passwordsImportPromotion, "promotion_passwords_import"),
+            (Constants.passwordsImportPromotionAutofillSettings, "promotion_passwords_import_autofill_settings"),
+            (Constants.passwordsImportPromotionDataImportHub, "promotion_passwords_import_data_import_hub"),
             (Constants.startSyncFlow, "sync_recovery_prompt"),
             (Constants.startBackupFlow, "sync_recovery_prompt"),
             (Constants.bookmarksPromotion, "promotion_bookmarks"),
@@ -83,7 +85,8 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
             (Constants.passwordsAnotherDevicePromotion, "promotion_passwords_multi_device"),
             (Constants.aiChatPromotion, "promotion_ai_chat"),
             (Constants.dataImportSummary, "data_import_summary"),
-            (Constants.dataImportSummarySyncPromotion, "promotion_data_import_summary")
+            (Constants.dataImportSummarySyncPromotion, "promotion_data_import_summary"),
+            (Constants.deepLink, "deep_link")
           ] as [(String?, String)])
     func entryPointSetsContextName(source: String?, expectedContextName: String) throws {
         let vc = makeViewController(source: source)
@@ -115,14 +118,21 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("existing_account reflects whether the device had a Sync account", .timeLimit(.minutes(1)), arguments: [false, true])
-    func existingAccountReflectsSyncAccount(hasAccount: Bool) throws {
-        ddgSyncing.account = hasAccount ? makeAccount() : nil
+    @Test("existing_account is true only when Sync was on when the attempt started",
+          .timeLimit(.minutes(1)),
+          arguments: [
+            (SyncAuthState.inactive, false, false),
+            (.inactive, true, false),
+            (.active, true, true)
+          ])
+    func existingAccountReflectsWhetherSyncWasOn(authState: SyncAuthState, hasStoredAccount: Bool, expected: Bool) throws {
+        ddgSyncing.authState = authState
+        ddgSyncing.account = hasStoredAccount ? makeAccount() : nil
         let vc = makeViewController(source: Constants.settingsPage)
 
         vc.startSyncSetupAttempt(for: .setup(.pairing))
 
-        #expect(try startedAttempt().existingAccount == hasAccount)
+        #expect(try startedAttempt().existingAccount == expected)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -212,19 +222,70 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Tapping Sync with another device then failing device auth keeps setup_mode single_device", .timeLimit(.minutes(1)))
-    func choosingAnotherDeviceThenFailingAuthKeepsMode() throws {
+    @Test("Tapping Sync with another device then failing device auth ends with setup_mode multi_device", .timeLimit(.minutes(1)))
+    func choosingAnotherDeviceThenFailingAuthSwitchesMode() throws {
         let vc = makeViewController(source: Constants.settingsPage)
         vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
         vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
-        vc.fireSyncSetupPixel(event: .anotherDevicePromptOptionTapped(.syncAnotherDevice))
+        vc.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.syncAnotherDevice))
         vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
 
         vc.viewModel.dismissAnotherDevicePrompt()
 
         let event = try sentEvent()
-        #expect(event.parameters["feature.data.ext.setup_mode"] == "single_device")
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "multi_device")
+        #expect(event.parameters["feature.data.ext.initial_setup_mode"] == "single_device")
         #expect(event.parameters["feature.data.ext.status_reason"] == "device_auth_cancelled")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Tapping Sync with another device then Sync this device only ends with setup_mode single_device", .timeLimit(.minutes(1)))
+    func choosingAnotherDeviceThenThisDeviceOnlySwitchesBack() throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.syncAnotherDevice))
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .settingsNotSynced))
+        vc.fireSyncSetupPixel(event: .anotherDevicePromptOptionAccepted(.thisDeviceOnly))
+        vc.fireSyncSetupPixel(event: .authenticationResult(.failed, source: .thisDevice))
+
+        vc.viewModel.dismissAnotherDevicePrompt()
+
+        let event = try sentEvent()
+        #expect(event.parameters["feature.data.ext.setup_mode"] == "single_device")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A choice prompt tap ignored while busy doesn't change setup_mode", .timeLimit(.minutes(1)))
+    func ignoredChoiceTapKeepsMode() async throws {
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.viewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+        vc.viewModel.isBusy = true
+
+        await vc.viewModel.syncAnotherDeviceFromConnectingSheet()
+
+        #expect(try startedAttempt().setupMode == .singleDevice)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Failing to remove the preserved account when syncing this device only ends as FAILURE local_storage_failed",
+          .timeLimit(.minutes(1)))
+    func failingToRemovePreservedAccountWhenSyncingThisDeviceOnly() async throws {
+        ddgSyncing.account = makeAccount()
+        ddgSyncing.removePreservedSyncAccountError = NSError(domain: "test.local-remove", code: 7)
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+        vc.needsPreservedAccountCleanupBeforeServerOperation = true
+
+        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "local_storage_failed")
+        #expect(event.parameters["feature.data.ext.error.domain"] == "test.local-remove")
+        #expect(event.parameters["feature.data.ext.last_step"] == "started")
+        #expect(vc.viewModel.connectingSheetPhase == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -258,6 +319,21 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
         #expect(event.parameters["feature.data.ext.last_step"] == "preparing_sync")
         #expect(event.parameters["feature.data.ext.error.domain"] == "TestDomain")
         #expect(vc.viewModel.connectingSheetPhase == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Backing up while an account is already stored ends as FAILURE already_signed_in", .timeLimit(.minutes(1)))
+    func syncingThisDeviceOnlyWithStoredAccountFails() async throws {
+        ddgSyncing.createAccountError = SyncError.accountAlreadyExists
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .setup(.simplifiedToggle))
+
+        vc.simplifiedCreateAccountAndStartSyncing(optionsViewModel: vc.viewModel)
+
+        let event = try await nextSentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "already_signed_in")
+        #expect(event.parameters["feature.data.ext.last_step"] == "preparing_sync")
     }
 
     @available(iOS 16, macOS 13, *)
@@ -562,6 +638,25 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Failing to remove the preserved account before a server call ends as FAILURE local_storage_failed", .timeLimit(.minutes(1)))
+    func failingToRemovePreservedAccount() async throws {
+        ddgSyncing.account = makeAccount()
+        ddgSyncing.removePreservedSyncAccountError = NSError(domain: "test.local-remove", code: 7)
+        let vc = makeViewController(source: Constants.settingsPage)
+        vc.startSyncSetupAttempt(for: .recover)
+        vc.needsPreservedAccountCleanupBeforeServerOperation = true
+
+        let allowed = await vc.controllerWillPerformServerSyncOperation(setupRole: .receiver(.recovery, .pastedCode))
+
+        #expect(!allowed)
+        let event = try sentEvent()
+        #expect(event.status == .failure)
+        #expect(event.parameters["feature.data.ext.status_reason"] == "local_storage_failed")
+        #expect(event.parameters["feature.data.ext.error.domain"] == "test.local-remove")
+        #expect(event.parameters["feature.data.ext.error.code"] == "7")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Failing to prepare the code ends as FAILURE", .timeLimit(.minutes(1)))
     func codePreparationFails() async throws {
         let vc = makeViewController(source: Constants.settingsPage)
@@ -582,13 +677,16 @@ final class SyncSettingsViewControllerSyncSetupAttemptTests {
     @Test("The success screen ends as SUCCESS with the step it shows",
           .timeLimit(.minutes(1)),
           arguments: [
-            (SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
-            (.alreadySyncing, "success_screen_shown"),
-            (.recovery, "success_screen_shown")
+            (SyncSettingsViewModel.PreservedAccountContinuation.setup(.simplifiedToggle), SyncSettingsViewModel.SuccessDestination.newlySyncing, "recovery_code_shown"),
+            (.setup(.pairing), .newlySyncing, "recovery_code_shown"),
+            (.setup(.pairing), .alreadySyncing, "success_screen_shown"),
+            (.recover, .recovery, "success_screen_shown")
           ])
-    func successScreen(destination: SyncSettingsViewModel.SuccessDestination, expectedLastStep: String) throws {
+    func successScreen(continuation: SyncSettingsViewModel.PreservedAccountContinuation,
+                       destination: SyncSettingsViewModel.SuccessDestination,
+                       expectedLastStep: String) throws {
         let vc = makeViewController(source: Constants.settingsPage)
-        vc.startSyncSetupAttempt(for: .setup(.pairing))
+        vc.startSyncSetupAttempt(for: continuation)
 
         vc.presentSuccessScreen(destination: destination)
 

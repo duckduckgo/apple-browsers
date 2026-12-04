@@ -30,6 +30,8 @@ final class AuthenticationService {
     private let authenticator: Authenticating
     private let overlayWindowManager: OverlayWindowManaging
     private let privacyStore: PrivacyStore
+    private var cover: AuthenticationViewController?
+    private var authenticationAttempt: UUID?
     /// Whether the app has been unlocked, or needed no unlock, since launch.
     private(set) var hasCompletedAuthentication = false
     /// Whether the app is unlocked right now, or needs no unlock. Cleared each time the app locks.
@@ -45,11 +47,14 @@ final class AuthenticationService {
 
     // MARK: - Suspend
 
+    @MainActor
     func suspend() {
-        if privacyStore.authenticationEnabled {
-            isUnlocked = false
-            overlayWindowManager.displayBlankSnapshotWindow(for: .authentication)
-        }
+        authenticationAttempt = nil
+        guard privacyStore.authenticationEnabled else { return }
+        isUnlocked = false
+        let cover = authenticationCover()
+        cover.hideUnlockInstructions()
+        overlayWindowManager.showAuthenticationCover(cover, isInteractive: false)
     }
 
 }
@@ -59,13 +64,12 @@ extension AuthenticationService: AuthenticationServiceProtocol {
     @MainActor
     func authenticate() async {
         guard shouldAuthenticate else {
-            overlayWindowManager.removeBlankSnapshotWindow(for: .authentication)
-            hasCompletedAuthentication = true
-            isUnlocked = true
+            completeAuthentication()
             return
         }
-        let authenticationViewController = showAuthenticationScreen()
-        await authenticate(with: authenticationViewController)
+        let cover = authenticationCover()
+        overlayWindowManager.showAuthenticationCover(cover, isInteractive: true)
+        await authenticate(with: cover)
     }
 
     private var shouldAuthenticate: Bool {
@@ -73,33 +77,49 @@ extension AuthenticationService: AuthenticationServiceProtocol {
     }
 
     @MainActor
-    private func authenticate(with authenticationViewController: AuthenticationViewController) async {
+    private func authenticate(with cover: AuthenticationViewController) async {
+        guard authenticationAttempt == nil else { return }
+        let attempt = UUID()
+        authenticationAttempt = attempt
+        cover.hideUnlockInstructions()
         let didAuthenticate = await authenticator.authenticate(reason: UserText.appUnlock)
+        guard authenticationAttempt == attempt else { return }
+        authenticationAttempt = nil
         if didAuthenticate {
-            hasCompletedAuthentication = true
-            isUnlocked = true
-            overlayWindowManager.removeAnyOverlay()
-            authenticationViewController.dismiss(animated: true)
+            completeAuthentication()
         } else {
-            authenticationViewController.showUnlockInstructions()
+            cover.showUnlockInstructions()
         }
     }
 
-    private func showAuthenticationScreen() -> AuthenticationViewController {
-        let authenticationViewController = AuthenticationViewController()
-        authenticationViewController.delegate = self
-        overlayWindowManager.displayOverlay(with: authenticationViewController)
-        return authenticationViewController
+    @MainActor
+    private func completeAuthentication() {
+        authenticationAttempt = nil
+        cover?.hideUnlockInstructions()
+        cover = nil
+        hasCompletedAuthentication = true
+        isUnlocked = true
+        overlayWindowManager.removeAuthenticationCover()
+    }
+
+    @MainActor
+    private func authenticationCover() -> AuthenticationViewController {
+        if let cover { return cover }
+        let cover = AuthenticationViewController()
+        cover.delegate = self
+        self.cover = cover
+        return cover
     }
 
 }
 
 extension AuthenticationService: AuthenticationViewControllerDelegate {
 
-    func authenticationViewController(authenticationViewController: AuthenticationViewController, didTapWithSender sender: Any) {
+    @MainActor
+    func authenticationViewControllerDidRequestUnlock(_ cover: AuthenticationViewController) {
         Task { @MainActor in
-            authenticationViewController.hideUnlockInstructions()
-            await authenticate(with: authenticationViewController)
+            guard cover === self.cover, cover.isShowingUnlockInstructions else { return }
+            await authenticate(with: cover)
         }
     }
 

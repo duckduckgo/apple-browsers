@@ -17,38 +17,33 @@
 //  limitations under the License.
 //
 
-import UIKit
 @testable import DuckDuckGo
 
 final class MockOverlayWindowManager: OverlayWindowManaging {
 
-    var prepareBlankSnapshotWindowCalled = false
     var displayBlankSnapshotWindowCalled = false
-    var displayOverlayCalled = false
-    var removeOverlayCalled = false
-    var removeNonAuthenticationOverlayCalled = false
+    var removeBlankSnapshotWindowCalled = false
+    var removeAuthenticationCoverCalled = false
+    var authenticationCover: AuthenticationViewController?
+    var isAuthenticationCoverInteractive = false
 
-    var lastDisplayedViewController: UIViewController?
-
-    func prepareBlankSnapshotWindow() {
-        prepareBlankSnapshotWindowCalled = true
-    }
-
-    func displayBlankSnapshotWindow(for reason: DuckDuckGo.BlankSnapshotOverlayReason) {
+    func displayBlankSnapshotWindow() {
         displayBlankSnapshotWindowCalled = true
     }
 
-    func displayOverlay(with viewController: UIViewController) {
-        displayOverlayCalled = true
-        lastDisplayedViewController = viewController
+    func removeBlankSnapshotWindow() {
+        removeBlankSnapshotWindowCalled = true
     }
 
-    func removeAnyOverlay() {
-        removeOverlayCalled = true
+    func showAuthenticationCover(_ cover: AuthenticationViewController, isInteractive: Bool) {
+        authenticationCover = cover
+        isAuthenticationCoverInteractive = isInteractive
     }
 
-    func removeBlankSnapshotWindow(for reason: DuckDuckGo.BlankSnapshotOverlayReason) {
-        removeNonAuthenticationOverlayCalled = true
+    func removeAuthenticationCover() {
+        removeAuthenticationCoverCalled = true
+        authenticationCover = nil
+        isAuthenticationCoverInteractive = false
     }
 
 }

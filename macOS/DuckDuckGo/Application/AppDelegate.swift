@@ -1354,7 +1354,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventHubIntegration = MacOSEventHubIntegration(
             privacyConfigurationManager: privacyConfigurationManager,
             keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"),
-            segmentSkipPreferences: segmentSkipPreferences)
+            // Not the lazy `segmentSkipPreferences`, which needs `self`; instances on the same store share every write.
+            segmentSkipPreferences: SegmentSkipPreferences(store: keyValueStore))
         autoconsentManagement.eventHub = eventHubIntegration.eventHub
         autoconsentManagement.pixelFiring = PixelKit.shared
 

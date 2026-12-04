@@ -204,7 +204,7 @@ struct TranslationDownloadSheetView: View {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
                 .padding(4)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle())
         .accessibilityLabel(UserText.translationDownloadSheetClose)
         // With the style's outer padding, 20 pt from the sheet's top and trailing edges.
         .padding(.top, 16)

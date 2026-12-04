@@ -388,6 +388,19 @@ final class AIChatUserScript: NSObject, Subfeature {
         Logger.aiChat.debug("AIChatUserScript: handled message: \(methodName)")
 
         switch message {
+        case .openAIChatSettings:
+            return { @MainActor [weak self] params, message in
+                guard let self else { return nil }
+                let section = (params as? [String: Any])?["section"] as? String
+                guard section == "browserPermissions", self.isBrowserToolsMessage(message) else {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                    return nil
+                }
+                if self.browserToolsService?.requestBrowserAccessSettings(from: self) != true {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                }
+                return nil
+            }
         case .newChatStarted, .newImageGenerationChatStarted, .closeAIChat:
             Task { @MainActor [weak self] in
                 self?.cancelPendingTabContextSubmission()

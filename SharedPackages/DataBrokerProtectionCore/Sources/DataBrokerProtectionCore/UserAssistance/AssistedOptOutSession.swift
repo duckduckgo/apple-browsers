@@ -187,4 +187,11 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         phase = .userTurn
         onUserTurnStarted?(self)
     }
+
+    public func attemptUserTurnEnded(actionID: String) {
+        guard !ended, !isCancelled, phase == .userTurn, userTurnActionID == actionID else { return }
+        endUserTurn()
+        userTurnActionID = nil
+        phase = .agentInControl
+    }
 }

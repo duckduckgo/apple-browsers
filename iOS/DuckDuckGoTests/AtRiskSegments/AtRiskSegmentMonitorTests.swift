@@ -149,6 +149,16 @@ struct AtRiskSegmentMonitorTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Entered leaves out the app version, so an app update doesn't send it again", .timeLimit(.minutes(1)))
+    func enteredOmitsAppVersion() {
+        let context = Context()
+        context.result = [.weekly, .daily]
+        context.makeMonitor().evaluateIfNeeded()
+        let calls = context.pixelFiring.actualFireCalls
+        #expect(calls.map(\.includeAppVersionParameter) == [true, false, false])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A segment entered on a later day is sent as entered", .timeLimit(.minutes(1)))
     func laterSegmentFiresEntered() {
         let context = Context()

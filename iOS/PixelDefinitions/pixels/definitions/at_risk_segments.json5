@@ -19,7 +19,6 @@
         "triggers": ["startup"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
-            "appVersion",
             {
                 "key": "segment",
                 "description": "The segment the install qualifies for.",

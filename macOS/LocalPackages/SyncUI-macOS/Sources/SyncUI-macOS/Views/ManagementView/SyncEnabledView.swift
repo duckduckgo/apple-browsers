@@ -43,7 +43,37 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
         let pendingActivity = model.pendingDeviceActivity
         let pendingActivityIDs = Set(pendingActivity.map(\.id))
 
-        syncWarnings
+        // Errors
+        VStack(alignment: .leading, spacing: 16) {
+            syncUnavailableView()
+            if model.isSyncPaused {
+                syncPaused()
+            }
+            if model.isSyncBookmarksPaused {
+                syncPaused(for: .bookmarks)
+            }
+            if model.isSyncCredentialsPaused {
+                syncPaused(for: .credentials)
+            }
+            if model.isSyncCreditCardsPaused {
+                syncPaused(for: .creditCards)
+            }
+            if model.isSyncIdentitiesPaused {
+                syncPaused(for: .identities)
+            }
+            if !model.invalidBookmarksTitles.isEmpty {
+                syncHasInvalidItems(for: .bookmarks)
+            }
+            if !model.invalidCredentialsTitles.isEmpty {
+                syncHasInvalidItems(for: .credentials)
+            }
+            if !model.invalidCreditCardsTitles.isEmpty {
+                syncHasInvalidItems(for: .creditCards)
+            }
+            if !model.invalidIdentitiesTitles.isEmpty {
+                syncHasInvalidItems(for: .identities)
+            }
+        }
 
         // Intro text
         SyncUIViews.LeadingSecondaryBody(text: model.isAIChatSyncEnabled ? UserText.syncEnabledFooter : UserText.syncEnabledFooterWithoutAIChat)
@@ -133,39 +163,6 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
             } label: {
                 Text(model.isImprovedPairingFlowEnabled ? UserText.turnOffSyncButtonImproved : UserText.turnOffAndDeleteServerData)
                     .foregroundColor(Color(designSystemColor: .destructivePrimary))
-            }
-        }
-    }
-
-    private var syncWarnings: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            syncUnavailableView()
-            if model.isSyncPaused {
-                syncPaused()
-            }
-            if model.isSyncBookmarksPaused {
-                syncPaused(for: .bookmarks)
-            }
-            if model.isSyncCredentialsPaused {
-                syncPaused(for: .credentials)
-            }
-            if model.isSyncCreditCardsPaused {
-                syncPaused(for: .creditCards)
-            }
-            if model.isSyncIdentitiesPaused {
-                syncPaused(for: .identities)
-            }
-            if !model.invalidBookmarksTitles.isEmpty {
-                syncHasInvalidItems(for: .bookmarks)
-            }
-            if !model.invalidCredentialsTitles.isEmpty {
-                syncHasInvalidItems(for: .credentials)
-            }
-            if !model.invalidCreditCardsTitles.isEmpty {
-                syncHasInvalidItems(for: .creditCards)
-            }
-            if !model.invalidIdentitiesTitles.isEmpty {
-                syncHasInvalidItems(for: .identities)
             }
         }
     }

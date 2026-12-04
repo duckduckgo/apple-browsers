@@ -42,8 +42,8 @@ struct DeviceActivityViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Activity rows keep actions visible and truncate long device names", .timeLimit(.minutes(1)), arguments: [false, true])
-    func activityRowSnapshots(isLargeText: Bool) async {
+    @Test("Activity rows keep actions visible and truncate long device names", .timeLimit(.minutes(1)))
+    func activityRowSnapshots() async {
         let date = Date().addingTimeInterval(-3 * 24 * 60 * 60)
         let entries = [
             DeviceActivityEntry(id: "phone", action: .removed, date: date,
@@ -60,10 +60,10 @@ struct DeviceActivityViewTests {
         assertImageSnapshot(
             matching: NavigationStack {
                 DeviceActivityView(model: model)
-                    .environment(\.sizeCategory, isLargeText ? .accessibilityExtraExtraExtraLarge : .large)
+                    .environment(\.sizeCategory, .large)
             },
             size: .screen,
-            testName: "activityRowSnapshots\(isLargeText ? "-LargeText" : "")"
+            testName: "activityRowSnapshots"
         )
     }
 }

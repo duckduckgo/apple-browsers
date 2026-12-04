@@ -904,12 +904,6 @@ final class PairingV2CoordinatorTests: XCTestCase {
         dependencies.isLoginAuditLogEnabled = { true }
         try dependencies.keyValueStore.set(true, forKey: DDGSync.Constants.syncEnabledKey)
         let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
-        let polled = expectation(description: "Failed pairing does not poll the audit log")
-        polled.isInverted = true
-        accountManager.fetchAuditLogHandler = { _, _, _ in
-            polled.fulfill()
-            return AuditLogPage(entries: [], after: "cursor", before: nil)
-        }
         let setup = try await makeV21HostWaitingForJoinStatus(joinStatusDeadline: 10, now: Date.init, dependencies: dependencies)
         let encrypted = try setup.messageCrypto.encrypt(
             .recoveryCodeDone(.init(reason: .loginFailed)),
@@ -921,7 +915,8 @@ final class PairingV2CoordinatorTests: XCTestCase {
         try await setup.coordinator.pollOnce()
 
         XCTAssertEqual(setup.coordinator.state, .completed(.recoveryCodeSent(credentialKind: .ddg)))
-        await fulfillment(of: [polled], timeout: 0.1)
+        await setup.coordinator.postPairingAuditLogPollTask?.value
+        XCTAssertTrue(accountManager.fetchAuditLogCalls.isEmpty)
     }
 
     func testRecoveryCodeDoneJustBeforeJoinStatusDeadlineCompletesHost() async throws {

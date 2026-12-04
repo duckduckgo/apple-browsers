@@ -415,6 +415,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         modelPickerButton.takeKeyboardFocus()
     }
 
+    /// Returns whether a prompt suggestion chip took focus.
+    func focusFirstPromptSuggestion() -> Bool {
+        promptSuggestionsRowView.focusFirstChip()
+    }
+
     /// Advances focus to the next tool button after the given one, or to model picker, then to the
     /// voice-mode submit button (when active), and finally back to the text view.
     private func advanceFocusAfter(_ button: AIChatOmnibarToolButton) {
@@ -449,7 +454,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// The chips sit below every control, so they come last before focus returns to the text.
     private func advanceFocusToChipsOrText() {
-        if !promptSuggestionsRowView.focusFirstChip() {
+        if !focusFirstPromptSuggestion() {
             onToolButtonTabPressed?()
         }
     }

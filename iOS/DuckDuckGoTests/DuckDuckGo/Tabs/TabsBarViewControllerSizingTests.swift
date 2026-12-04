@@ -49,6 +49,41 @@ final class TabsBarViewControllerSizingTests: XCTestCase {
         XCTAssertIdentical(controller.addTabButton.superview, controller.view)
     }
 
+    // MARK: - Onboarding lock
+
+    @MainActor
+    func testWhenOnboardingControlsAreLockedThenOnlyTheFireButtonStaysEnabled() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+
+        controller.setOnboardingControlsLocked(true)
+
+        XCTAssertTrue(controller.areOnboardingControlsLocked)
+        XCTAssertFalse(controller.collectionView.isUserInteractionEnabled)
+        for control in [controller.addTabButton, controller.aiChatChip, controller.aiChatMenuButton] as [UIView] {
+            XCTAssertFalse(control.isUserInteractionEnabled)
+            XCTAssertEqual(control.alpha, 0.5)
+        }
+        XCTAssertTrue(controller.fireButton.isUserInteractionEnabled)
+        XCTAssertEqual(controller.fireButton.alpha, 1)
+    }
+
+    @MainActor
+    func testWhenOnboardingControlsAreUnlockedThenTheTabBarIsEnabledAgain() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        controller.setOnboardingControlsLocked(true)
+
+        controller.setOnboardingControlsLocked(false)
+
+        XCTAssertFalse(controller.areOnboardingControlsLocked)
+        XCTAssertTrue(controller.collectionView.isUserInteractionEnabled)
+        for control in [controller.addTabButton, controller.aiChatChip, controller.aiChatMenuButton] as [UIView] {
+            XCTAssertTrue(control.isUserInteractionEnabled)
+            XCTAssertEqual(control.alpha, 1)
+        }
+    }
+
     // MARK: - Duck.ai chrome controls
 
     @MainActor

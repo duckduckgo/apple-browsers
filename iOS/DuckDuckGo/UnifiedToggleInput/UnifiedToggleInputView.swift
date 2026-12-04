@@ -1048,6 +1048,8 @@ final class UnifiedToggleInputView: UIView {
         }
         // Show the voice button as cleanly disabled (design-system icon tint) rather than dimmed.
         aiTabCollapsedMenuButton.isEnabled = !dimmed
+        // The iPad Chats button opens the chats list, so it must not take taps.
+        aiTabCollapsedChatsButton.isEnabled = !dimmed
         // Block the text view from directly becoming first responder when the user taps the pill.
         textEntryView.isUserInteractionEnabled = !dimmed
         // Suppress the stop-generating button during onboarding — its red color is distracting even when dimmed.
@@ -1423,7 +1425,9 @@ final class UnifiedToggleInputView: UIView {
                        delay: Constants.aiTabCollapsedAccessoryFadeDelay,
                        options: .curveEaseOut) {
             for (accessory, button) in self.flankingButtons where appearing.contains(accessory) {
-                button.alpha = 1
+                // The Chats button stays dimmed while onboarding locks the input.
+                let isDimmed = button === self.aiTabCollapsedChatsButton && self.handler.isOnboardingLocked
+                button.alpha = isDimmed ? 0.5 : 1
             }
         }
     }

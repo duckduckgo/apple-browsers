@@ -135,7 +135,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let aiChatURL: () -> URL
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
-    private let chromeExtensionExperiment: OnboardingChromeExtensionExperiment
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
@@ -190,7 +189,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
+        let activeSteps = steps(for: resolveSegmentedCohort())
         // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
@@ -202,6 +201,27 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        locale: preferredLocale,
                                        region: regionCode(),
                                        platform: platform)
+    }
+
+    /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
+    private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
+        guard #available(macOS 13, *) else { return nil }
+        return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
+    }
+
+    private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
+        switch cohort {
+        case .treatment:
+            Logger.general.debug("Segmented onboarding cohort: treatment")
+            // Same steps as control until the download reason steps are added.
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case .control:
+            Logger.general.debug("Segmented onboarding cohort: control")
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case nil:
+            Logger.general.debug("Segmented onboarding cohort: not enrolled")
+            return OnboardingSteps.allCases.filter(isStepActive)
+        }
     }
 
     /// Whether the page may show `step`; the page decides the order.
@@ -230,7 +250,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var shouldShowChromeInstallOption: Bool {
         isEligibleForChromeExtensionInstall
-            && chromeExtensionExperiment.cohort == .treatment
+            && featureFlagger.isFeatureOn(.onboardingChromeExtension)
     }
 
     convenience init(
@@ -309,7 +329,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.aiChatURL = aiChatURL
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
-        self.chromeExtensionExperiment = OnboardingChromeExtensionExperiment(featureFlagger: featureFlagger)
         self.topSitesPickerExperiment = topSitesPickerExperiment
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
@@ -321,9 +340,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
-        if isEligibleForChromeExtensionInstall {
-            chromeExtensionExperiment.enroll()
-        }
     }
 
     @MainActor
@@ -405,7 +421,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
     /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
     /// Each site without a favicon then gets the icon the page showed for it.
+    /// Picking any site turns the bookmarks bar on, so the new favorites show up right away.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        if !sites.isEmpty {
+            appearancePreferences.showBookmarksBar = true
+        }
         var newFavorites: [WebsiteInfo] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
@@ -425,7 +445,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
-        chromeExtensionExperiment.fireMetric(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -633,7 +652,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         if !isStepActive(.searchOrChat) {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
-        chromeExtensionExperiment.fireMetric(.onboardingCompleted)
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

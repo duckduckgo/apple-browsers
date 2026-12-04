@@ -33,6 +33,7 @@ import DataBrokerProtection_iOS
 import Subscription
 import WebExtensions
 import PixelKit
+import SegmentSkipPrefixList
 import WebPageTranslation
 
 class SettingsLegacyViewProvider: ObservableObject {
@@ -69,7 +70,9 @@ class SettingsLegacyViewProvider: ObservableObject {
     let promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding?
     let promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting?
     let translationModels: TranslationModels?
+    let atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport?
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let daxGreetingDebugging: DaxGreetingDebugging
 
     init(syncService: any DDGSyncing,
@@ -100,7 +103,9 @@ class SettingsLegacyViewProvider: ObservableObject {
          promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding? = nil,
          promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil,
          translationModels: TranslationModels? = nil,
-         aiChatLocalModel: AIChatLocalModelDependencies? = nil) {
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil,
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager) {
         self.syncService = syncService
         self.syncDataProviders = syncDataProviders
         self.appSettings = appSettings
@@ -128,7 +133,9 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.promoCoordinationDiagnosticsProvider = promoCoordinationDiagnosticsProvider
         self.promoCoordinationCooldownResetter = promoCoordinationCooldownResetter
         self.translationModels = translationModels
+        self.atRiskSegmentDebugSupport = atRiskSegmentDebugSupport
         self.aiChatLocalModel = aiChatLocalModel
+        self.segmentSkipPrefixList = segmentSkipPrefixList
         self.daxGreetingDebugging = daxGreetingDebugging
     }
     
@@ -186,8 +193,10 @@ class SettingsLegacyViewProvider: ObservableObject {
             promoCoordinationDiagnosticsProvider: self.promoCoordinationDiagnosticsProvider,
             promoCoordinationCooldownResetter: self.promoCoordinationCooldownResetter,
             translationModels: self.translationModels,
+            atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingDebugging,
-            aiChatLocalModel: self.aiChatLocalModel))
+            aiChatLocalModel: self.aiChatLocalModel,
+            segmentSkipPrefixList: self.segmentSkipPrefixList))
     }
 
     // Legacy UIKit Views (Pushed unmodified)

@@ -186,6 +186,8 @@ struct Launching: LaunchingHandling {
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -194,6 +196,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
@@ -242,6 +245,8 @@ struct Launching: LaunchingHandling {
 
         reportingService.syncService = syncService
         autofillService.syncService = syncService
+        let searchCountStore = SearchCountStore()
+        let searchCountMonitor = SearchCountMonitor(store: searchCountStore, featureFlagger: featureFlagger)
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
@@ -253,10 +258,11 @@ struct Launching: LaunchingHandling {
         let winBackOfferService = WinBackOfferFactory.makeService(keyValueFilesStore: appKeyValueFileStoreService.keyValueFilesStore,
                                                                   featureFlagger: featureFlagger,
                                                                   daxDialogs: daxDialogs)
+        let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
         let freemiumPIREligibilityChecker = DefaultFreemiumPIREligibilityChecker(
             featureFlagger: featureFlagger,
             runPrerequisitesDelegate: dbpService.dbpIOSPublicInterface,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
+            subscriptionManager: subscriptionManager,
             freemiumPIRDebugSettings: freemiumPIRDebugSettings
         )
 
@@ -274,6 +280,11 @@ struct Launching: LaunchingHandling {
         self.idleReturnEvaluator = IdleReturnEvaluator(eligibilityManager: idleReturnEligibilityManager,
                                                        lastBackgroundDateStorage: lastBackgroundDateStorage)
 
+        let featureUsageProvider = FeatureUsageProvider(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
+                                                        subscriptionAuthenticationState: subscriptionManager,
+                                                        syncService: syncService.sync,
+                                                        freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
+                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -281,7 +292,6 @@ struct Launching: LaunchingHandling {
                                                             configurationStore: AppDependencyProvider.shared.configurationStore,
                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
                                                             configurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
-                                                            syncService: syncService.sync,
                                                             winBackOfferService: winBackOfferService,
                                                             freemiumPIREligibilityChecker: freemiumPIREligibilityChecker,
                                                             freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
@@ -290,8 +300,10 @@ struct Launching: LaunchingHandling {
                                                             remoteMessagingImageLoader: remoteMessagingImageLoader,
                                                             idleReturnEligibilityManager: idleReturnEligibilityManager,
                                                             aiChatBonusStateProvider: aiChatBonusService,
+                                                            featureUsageProvider: featureUsageProvider,
                                                             dbpRunPrerequisitesDelegate: dbpService.dbpIOSPublicInterface)
         let subscriptionService = SubscriptionService(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                      keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                                       featureFlagger: featureFlagger,
                                                       onboardingVPNExperimentMetrics: .live,
                                                       notificationCenter: .default)
@@ -300,7 +312,7 @@ struct Launching: LaunchingHandling {
         let systemSettingsPiPTutorialService = SystemSettingsPiPTutorialService()
         let wideEventService = WideEventService(
             wideEvent: AppDependencyProvider.shared.wideEvent,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
+            subscriptionManager: subscriptionManager,
             isSyncSetupWideEventEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
         )
 
@@ -325,7 +337,7 @@ struct Launching: LaunchingHandling {
         // Subscription promo for reinstallers / skipped-onboarding users
         let subscriptionPromoCoordinator = SubscriptionPromoCoordinator(
             featureFlagger: featureFlagger,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager
+            subscriptionManager: subscriptionManager
         )
         let subscriptionPromoPresenter = SubscriptionPromoPresenter(coordinator: subscriptionPromoCoordinator)
 
@@ -333,7 +345,7 @@ struct Launching: LaunchingHandling {
         let subscriptionPromoExistingUserCoordinator = SubscriptionPromoExistingUserCoordinator(
             daxDialogs: daxDialogs,
             featureFlagger: featureFlagger,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager
+            subscriptionManager: subscriptionManager
         )
         let subscriptionPromoExistingUserPresenter = SubscriptionPromoPresenter(coordinator: subscriptionPromoExistingUserCoordinator)
 
@@ -423,7 +435,9 @@ struct Launching: LaunchingHandling {
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
-                                              translationModels: translationModels
+                                              translationModels: translationModels,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                                                                                   featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
 
@@ -477,7 +491,7 @@ struct Launching: LaunchingHandling {
         let mainViewController = mainCoordinator.controller
         let mainMenuBookmarks = mainViewController.mainMenuBookmarks
         let bookmarksMenuTree = BookmarksMenuTree(children: { mainMenuBookmarks.children(ofFolderWithID: $0) })
-        let mainMenuService = MainMenuService(featureFlagger: featureFlagger, contextProvider: { [weak mainViewController] in
+        let mainMenuService = MainMenuService(contextProvider: { [weak mainViewController] in
             .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled, fireModeEnabled: fireModeCapability.isFireModeEnabled,
                   aiChatEnabled: aiChatSettings.isAIChatEnabled, favorites: mainMenuBookmarks.favorites,
                   isOnboarding: mainViewController?.needsToShowOnboardingIntro() ?? false)
@@ -508,6 +522,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,
@@ -517,7 +532,8 @@ struct Launching: LaunchingHandling {
                                wideEventService: wideEventService,
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
-                               eventHubService: eventHubService
+                               eventHubService: eventHubService,
+                               searchCountMonitor: searchCountMonitor
         )
 
         // Clean up wide event data at launch

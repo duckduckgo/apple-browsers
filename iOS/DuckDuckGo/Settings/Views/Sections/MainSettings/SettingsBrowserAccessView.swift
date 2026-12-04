@@ -71,7 +71,7 @@ struct SettingsBrowserAccessView: View {
             Button(UserText.actionCancel, role: .cancel) {}
             Button(UserText.settingsBrowserAccessResetAlertConfirm, role: .destructive) {
                 guard viewModel.isAiChatEnabledBinding.wrappedValue, !service.catalog.enabledTools.isEmpty else { return }
-                service.permissions.clearAll()
+                service.resetPermissionsFromSettings()
             }
         } message: {
             Text(UserText.settingsBrowserAccessResetAlertMessage)
@@ -107,10 +107,8 @@ struct SettingsBrowserAccessView: View {
     }
 
     private func setState(_ state: BrowserToolPermissionState, for capability: ClientToolCapability) {
-        guard viewModel.isAiChatEnabledBinding.wrappedValue,
-              let tool = service.catalog.tool(for: capability),
-              !(tool.asksEveryTime && state == .allow) else { return }
-        service.permissions.setState(state == tool.permissionMode.defaultState ? nil : state, forToolNamed: tool.name)
+        guard viewModel.isAiChatEnabledBinding.wrappedValue else { return }
+        service.setPermissionFromSettings(state, for: capability)
     }
 
     private func reload() {

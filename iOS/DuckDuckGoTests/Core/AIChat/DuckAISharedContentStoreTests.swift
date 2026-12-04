@@ -1,0 +1,198 @@
+//
+//  DuckAISharedContentStoreTests.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Foundation
+import Testing
+@testable import Core
+
+@Suite("Duck.ai shared content store")
+final class DuckAISharedContentStoreTests {
+
+    private let containerURL: URL
+    private let store: DuckAISharedContentStore
+    private let fileManager = FileManager.default
+
+    init() throws {
+        containerURL = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+        store = DuckAISharedContentStore(containerURL: containerURL)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: containerURL)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A written share loads back with its files readable", .timeLimit(.minutes(1)))
+    func writtenShareLoadsBack() throws {
+        let id = UUID()
+        let file = try store.importFile(at: makeSourceFile(named: "photo.jpg", contents: "jpeg"),
+                                        typeIdentifier: "public.jpeg", preferredName: nil, contentID: id)
+        let content = DuckAISharedContent(id: id, createdAt: Date(timeIntervalSince1970: 1_000), files: [file], text: "What is this?")
+
+        try store.write(content)
+
+        let loaded = try store.load(contentID: id)
+        #expect(loaded == content)
+        let data = try Data(contentsOf: try store.fileURL(for: file, contentID: id))
+        #expect(String(decoding: data, as: UTF8.self) == "jpeg")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Imported files keep their names, made unique and safe", .timeLimit(.minutes(1)))
+    func importedFileNames() throws {
+        let id = UUID()
+        let first = try store.importFile(at: makeSourceFile(named: "a.jpg"), typeIdentifier: "public.jpeg",
+                                         preferredName: "photo.jpg", contentID: id)
+        let second = try store.importFile(at: makeSourceFile(named: "b.jpg"), typeIdentifier: "public.jpeg",
+                                          preferredName: "photo.jpg", contentID: id)
+        let noExtension = try store.importFile(at: makeSourceFile(named: "c"), typeIdentifier: "com.adobe.pdf",
+                                               preferredName: "Invoice", contentID: id)
+        let traversal = try store.importFile(at: makeSourceFile(named: "d.png"), typeIdentifier: "public.png",
+                                             preferredName: "../../.secret.png", contentID: id)
+        let manifestName = try store.importFile(at: makeSourceFile(named: "e"), typeIdentifier: "public.json",
+                                                preferredName: "manifest.json", contentID: id)
+
+        #expect(first.fileName == "photo.jpg")
+        #expect(second.fileName == "photo 2.jpg")
+        #expect(noExtension.fileName == "Invoice.pdf")
+        #expect(traversal.fileName == "secret.png")
+        #expect(manifestName.fileName == "manifest 2.json")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A manifest naming a file outside its folder is rejected", .timeLimit(.minutes(1)))
+    func unsafeManifestIsRejected() throws {
+        let id = UUID()
+        let content = DuckAISharedContent(id: id, createdAt: Date(),
+                                          files: [.init(fileName: "../other/manifest.json", typeIdentifier: "public.jpeg")], text: nil)
+        try store.write(content)
+
+        #expect(throws: DuckAISharedContentStore.StoreError.invalidFileName) {
+            try self.store.load(contentID: id)
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A manifest under another share's folder is rejected", .timeLimit(.minutes(1)))
+    func mismatchedManifestIsRejected() throws {
+        let id = UUID()
+        let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "hi")
+        let folder = containerURL.appendingPathComponent("DuckAIShare/\(id.uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(content).write(to: folder.appendingPathComponent("manifest.json"))
+
+        #expect(throws: DuckAISharedContentStore.StoreError.contentMismatch) {
+            try self.store.load(contentID: id)
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Removing a share deletes its files", .timeLimit(.minutes(1)))
+    func removeDeletesShare() throws {
+        let id = UUID()
+        let file = try store.importFile(at: makeSourceFile(named: "a.pdf"), typeIdentifier: "com.adobe.pdf",
+                                        preferredName: nil, contentID: id)
+        try store.write(DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil))
+        let fileURL = try store.fileURL(for: file, contentID: id)
+
+        store.remove(contentID: id)
+
+        #expect(throws: (any Error).self) { try self.store.load(contentID: id) }
+        #expect(!fileManager.fileExists(atPath: fileURL.path))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Expired, unfinished and foreign entries are removed; recent shares stay", .timeLimit(.minutes(1)))
+    func removeExpired() throws {
+        let now = Date(timeIntervalSince1970: 10_000_000)
+        let recent = DuckAISharedContent(id: UUID(), createdAt: now.addingTimeInterval(-60), files: [], text: "recent")
+        let expired = DuckAISharedContent(id: UUID(), createdAt: now.addingTimeInterval(-25 * 60 * 60), files: [], text: "old")
+        try store.write(recent)
+        try store.write(expired)
+        let root = containerURL.appendingPathComponent("DuckAIShare", isDirectory: true)
+        let unfinished = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: unfinished, withIntermediateDirectories: true)
+        try fileManager.setAttributes([.creationDate: now.addingTimeInterval(-48 * 60 * 60)], ofItemAtPath: unfinished.path)
+        let foreign = root.appendingPathComponent("not-a-share", isDirectory: true)
+        try fileManager.createDirectory(at: foreign, withIntermediateDirectories: true)
+
+        store.removeExpired(now: now)
+
+        #expect(try store.load(contentID: recent.id) == recent)
+        #expect(throws: (any Error).self) { try self.store.load(contentID: expired.id) }
+        #expect(!fileManager.fileExists(atPath: unfinished.path))
+        #expect(!fileManager.fileExists(atPath: foreign.path))
+    }
+
+    private func makeSourceFile(named name: String, contents: String = "data") throws -> URL {
+        let folder = containerURL.appendingPathComponent("source-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try Data(contents.utf8).write(to: url)
+        return url
+    }
+}
+
+@Suite("Duck.ai share deep link and items")
+struct DuckAIShareDeepLinkTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The share link carries the content id and the share sheet source", .timeLimit(.minutes(1)))
+    func linkRoundTrips() throws {
+        let id = UUID()
+
+        let url = DuckAIShareDeepLink.url(contentID: id)
+
+        #expect(url.absoluteString == "ddgOpenAIChat://?share=\(id.uuidString)&source=shareSheet")
+        #expect(DuckAIShareDeepLink.contentID(from: url) == id)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Links without a valid content id carry none", .timeLimit(.minutes(1)), arguments: [
+        "ddgOpenAIChat://?source=quickActions",
+        "ddgOpenAIChat://?share=../../etc",
+        "ddgQuickLink://?share=6F1D8C1A-1C4A-4A57-9B0A-2C1E4E6C7B11"
+    ])
+    func linksWithoutContent(urlString: String) throws {
+        let url = try #require(URL(string: urlString))
+
+        #expect(DuckAIShareDeepLink.contentID(from: url) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Share items are read as files, links or text", .timeLimit(.minutes(1)))
+    func classifiesItems() {
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.jpeg"]) == .file(typeIdentifier: "public.jpeg"))
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.file-url", "com.adobe.pdf"]) == .file(typeIdentifier: "com.adobe.pdf"))
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.url", "public.png"]) == .file(typeIdentifier: "public.png"))
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.url"]) == .url)
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.plain-text"]) == .text)
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.zip-archive"]) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A shared file's kind comes from its type", .timeLimit(.minutes(1)))
+    func fileKinds() {
+        #expect(DuckAISharedContent.File(fileName: "a.heic", typeIdentifier: "public.heic").kind == .image)
+        #expect(DuckAISharedContent.File(fileName: "a.pdf", typeIdentifier: "com.adobe.pdf").kind == .pdf)
+        #expect(DuckAISharedContent.File(fileName: "a.txt", typeIdentifier: "public.plain-text").kind == nil)
+        #expect(DuckAISharedContent.File(fileName: "a.pdf", typeIdentifier: "com.adobe.pdf").mimeType == "application/pdf")
+    }
+}

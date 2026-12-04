@@ -165,9 +165,11 @@ public final class TabSidebarModel: ObservableObject {
     }
 
     /// `gap` is an insertion point in `tabs`, from 0 (above the first row) to `tabs.count` (below the last).
+    /// `gap` counts within the tab's own section, as `move(_:by:)` does.
     func drop(_ id: TabSidebarItem.ID, atGap gap: Int) {
-        guard let source = content.tabs.firstIndex(where: { $0.id == id }),
-              let destination = TabSidebarReorder.destinationIndex(movingFrom: source, toGap: gap, count: content.tabs.count) else { return }
+        let section = content.pinned.contains { $0.id == id } ? content.pinned : content.tabs
+        guard let source = section.firstIndex(where: { $0.id == id }),
+              let destination = TabSidebarReorder.destinationIndex(movingFrom: source, toGap: gap, count: section.count) else { return }
         send(.move(id, toIndex: destination))
     }
 }

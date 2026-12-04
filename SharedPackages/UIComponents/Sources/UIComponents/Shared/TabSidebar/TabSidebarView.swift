@@ -39,12 +39,17 @@ public struct TabSidebarView: View {
     @State private var rowFrames: [TabSidebarItem.ID: CGRect] = [:]
     @State private var draggingID: TabSidebarItem.ID?
     @State private var dropGap: Int?
+#if os(macOS)
+    @State private var pinnedRowFrames: [TabSidebarItem.ID: CGRect] = [:]
+    @State private var pinnedDropGap: Int?
+#endif
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var contentBottom: CGFloat = 0
     @State private var listContentHeight: CGFloat = 0
 
     private static let listCoordinateSpace = "TabSidebarList"
+    private static let pinnedListCoordinateSpace = "TabSidebarPinnedList"
     private static let sidebarCoordinateSpace = "TabSidebar"
 
     /// - Parameters:
@@ -163,8 +168,23 @@ public struct TabSidebarView: View {
                                      strings: strings,
                                      isPinned: true)
                     .id(item.id)
+                    .background(rowFrameReader(for: item.id, in: Self.pinnedListCoordinateSpace))
+                    .onDrag {
+                        draggingID = item.id
+                        return NSItemProvider(object: item.id as NSString)
+                    }
                 }
             }
+            .coordinateSpace(name: Self.pinnedListCoordinateSpace)
+            .onPreferenceChange(TabSidebarRowFramesKey.self) { pinnedRowFrames = $0 }
+            .overlay(alignment: .topLeading) {
+                insertionIndicator(items: model.content.pinned, rowFrames: pinnedRowFrames, gap: pinnedDropGap,
+                                   spacing: TabSidebarMetrics.pinnedRowSpacing)
+            }
+            .onDrop(of: [UTType.plainText],
+                    delegate: TabSidebarDropDelegate(model: model, items: model.content.pinned, rowFrames: pinnedRowFrames,
+                                                     draggingID: $draggingID, gap: $pinnedDropGap))
+            .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.pinned.map(\.id))
                 .padding(.horizontal, listHorizontalPadding)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(strings.pinnedTabs)
@@ -312,9 +332,12 @@ public struct TabSidebarView: View {
         }
         .coordinateSpace(name: Self.listCoordinateSpace)
         .onPreferenceChange(TabSidebarRowFramesKey.self) { rowFrames = $0 }
-        .overlay(alignment: .topLeading) { insertionIndicator }
+        .overlay(alignment: .topLeading) {
+            insertionIndicator(items: model.content.tabs, rowFrames: rowFrames, gap: dropGap, spacing: TabSidebarMetrics.rowSpacing)
+        }
         .onDrop(of: [UTType.plainText],
-                delegate: TabSidebarDropDelegate(model: model, rowFrames: rowFrames, draggingID: $draggingID, gap: $dropGap))
+                delegate: TabSidebarDropDelegate(model: model, items: model.content.tabs, rowFrames: rowFrames,
+                                                 draggingID: $draggingID, gap: $dropGap))
         .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.tabs.map(\.id))
         .padding(.horizontal, listHorizontalPadding)
         .padding(.top, pinnedRowsTopPadding)
@@ -332,16 +355,16 @@ public struct TabSidebarView: View {
 #endif
     }
 
-    private func rowFrameReader(for id: TabSidebarItem.ID) -> some View {
+    private func rowFrameReader(for id: TabSidebarItem.ID, in space: String = Self.listCoordinateSpace) -> some View {
         GeometryReader { geometry in
             Color.clear.preference(key: TabSidebarRowFramesKey.self,
-                                   value: [id: geometry.frame(in: .named(Self.listCoordinateSpace))])
+                                   value: [id: geometry.frame(in: .named(space))])
         }
     }
 
     @ViewBuilder
-    private var insertionIndicator: some View {
-        if let y = insertionIndicatorY {
+    private func insertionIndicator(items: [TabSidebarItem], rowFrames: [TabSidebarItem.ID: CGRect], gap: Int?, spacing: CGFloat) -> some View {
+        if let y = insertionIndicatorY(items: items, rowFrames: rowFrames, gap: gap, spacing: spacing) {
             TabSidebarMetrics.shape
                 .fill(Color(designSystemColor: .accentPrimary, palette: palette))
                 .frame(height: TabSidebarMetrics.insertionIndicatorHeight)
@@ -351,15 +374,14 @@ public struct TabSidebarView: View {
     }
 
     /// Hidden when the drop would leave the order unchanged.
-    private var insertionIndicatorY: CGFloat? {
-        let tabs = model.content.tabs
-        guard let gap = dropGap,
+    private func insertionIndicatorY(items: [TabSidebarItem], rowFrames: [TabSidebarItem.ID: CGRect], gap: Int?, spacing: CGFloat) -> CGFloat? {
+        guard let gap,
               let draggingID,
-              let source = tabs.firstIndex(where: { $0.id == draggingID }),
-              TabSidebarReorder.destinationIndex(movingFrom: source, toGap: gap, count: tabs.count) != nil else { return nil }
+              let source = items.firstIndex(where: { $0.id == draggingID }),
+              TabSidebarReorder.destinationIndex(movingFrom: source, toGap: gap, count: items.count) != nil else { return nil }
         return TabSidebarReorder.indicatorY(forGap: gap,
-                                            rowFrames: TabSidebarDropDelegate.indexedFrames(rowFrames, tabs: tabs),
-                                            spacing: TabSidebarMetrics.rowSpacing)
+                                            rowFrames: TabSidebarDropDelegate.indexedFrames(rowFrames, tabs: items),
+                                            spacing: spacing)
     }
 
     private func scrollToSelection(_ proxy: ScrollViewProxy, animated: Bool) {

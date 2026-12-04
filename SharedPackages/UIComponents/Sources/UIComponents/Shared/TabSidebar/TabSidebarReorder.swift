@@ -58,13 +58,15 @@ struct TabSidebarRowFramesKey: PreferenceKey {
 
 struct TabSidebarDropDelegate: DropDelegate {
     let model: TabSidebarModel
+    /// The section this drop target reorders; drags from the other section are refused.
+    let items: [TabSidebarItem]
     let rowFrames: [TabSidebarItem.ID: CGRect]
     @Binding var draggingID: TabSidebarItem.ID?
     @Binding var gap: Int?
 
     func validateDrop(info: DropInfo) -> Bool {
         guard let draggingID else { return false }
-        return model.content.tabs.contains { $0.id == draggingID }
+        return items.contains { $0.id == draggingID }
     }
 
     func dropEntered(info: DropInfo) {
@@ -91,11 +93,11 @@ struct TabSidebarDropDelegate: DropDelegate {
     }
 
     private func insertionGap(at location: CGPoint) -> Int {
-        TabSidebarReorder.insertionGap(atY: location.y, rowFrames: indexedFrames(), rowCount: model.content.tabs.count)
+        TabSidebarReorder.insertionGap(atY: location.y, rowFrames: indexedFrames(), rowCount: items.count)
     }
 
     private func indexedFrames() -> [Int: CGRect] {
-        Self.indexedFrames(rowFrames, tabs: model.content.tabs)
+        Self.indexedFrames(rowFrames, tabs: items)
     }
 
     static func indexedFrames(_ frames: [TabSidebarItem.ID: CGRect], tabs: [TabSidebarItem]) -> [Int: CGRect] {

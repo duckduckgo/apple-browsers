@@ -155,7 +155,7 @@ struct TabSidebarModelActionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Dropping a tab where it already is, or dropping a pinned tab, sends nothing", .timeLimit(.minutes(1)))
+    @Test("Dropping a tab or pinned tab where it already is sends nothing", .timeLimit(.minutes(1)))
     func noOpDropsAreIgnored() {
         let (model, sent) = makeModel()
 
@@ -164,6 +164,20 @@ struct TabSidebarModelActionTests {
         model.drop("pinned", atGap: 0)
 
         #expect(sent().isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Dropping a pinned tab counts gaps among pinned tabs", .timeLimit(.minutes(1)))
+    func pinnedDropsMoveWithinPinnedSection() {
+        var sent: [TabSidebarAction] = []
+        let pinned = ["p1", "p2", "p3"].map { TabSidebarItem(id: $0, title: $0) }
+        let tabs = ["a", "b"].map { TabSidebarItem(id: $0, title: $0) }
+        let model = TabSidebarModel(content: TabSidebarContent(pinned: pinned, tabs: tabs, selectedID: "a")) { sent.append($0) }
+
+        model.drop("p1", atGap: 3)
+        model.drop("p3", atGap: 0)
+
+        #expect(sent == [.move("p1", toIndex: 2), .move("p3", toIndex: 0)])
     }
 }
 

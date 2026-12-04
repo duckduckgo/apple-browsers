@@ -661,16 +661,16 @@ struct Launching: LaunchingHandling {
         }
 
         // Translation gets its own store, so its cached manifest never shares a file with app settings.
+        let instrumentation = WebPageTranslationInstrumentation()
         let keyValueStore: KeyValueFileStore
         do {
             keyValueStore = try KeyValueFileStore(location: applicationSupport, name: "WebPageTranslationStore")
         } catch {
-            WebPageTranslationInstrumentation().report(.setupFailed(.modelStore, error: error))
+            instrumentation.report(.setupFailed(.modelStore, error: error))
             return nil
         }
 
         let modelsDirectory = applicationSupport.appendingPathComponent("WebPageTranslation")
-        let instrumentation = WebPageTranslationInstrumentation()
         do {
             return try TranslationModels(directory: modelsDirectory, keyValueStore: keyValueStore, report: { instrumentation.report($0) })
         } catch {

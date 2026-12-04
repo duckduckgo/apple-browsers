@@ -104,7 +104,7 @@ struct WebPageTranslationPixelTests {
 }
 
 /// Records what translation measured, as the pixel it would fire.
-final class WebPageTranslationInstrumentationSpy: WebPageTranslationInstrumenting {
+final class WebPageTranslationInstrumentationSpy: WebPageTranslationInstrumenting, @unchecked Sendable {
 
     private(set) var pixels: [WebPageTranslationPixel] = []
 

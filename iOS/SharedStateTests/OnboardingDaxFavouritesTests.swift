@@ -677,6 +677,22 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         }
         XCTAssertFalse(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
     }
+
+    func testWhenTabsBarIsVisibleThenFireConfirmationAnchorsToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = false
+
+        XCTAssertTrue(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
+
+    func testWhenTabsBarIsHiddenThenFireConfirmationDoesNotAnchorToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = true
+
+        XCTAssertFalse(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
 }
 
 @MainActor

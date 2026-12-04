@@ -99,7 +99,7 @@ struct PageTranslationSessionTests {
         /// Whether the pair's model is already in memory when a translation starts.
         var isModelLoaded = true
 
-        func isLoaded(_ pairID: String) async -> Bool { isModelLoaded }
+        func isLoaded(_ pairID: String) -> Bool { isModelLoaded }
 
         func needsDownload(_ pairID: String) async -> Bool {
             !downloadProgress.isEmpty || downloadError != nil || holdsDownload

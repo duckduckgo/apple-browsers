@@ -219,9 +219,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the start of the download to the pack being installed, bucketed.",
+                "description": "Time from the start of the download to the pack being installed, as the bucket's lower bound in seconds: 0 is under 2s, 60 is 60s or more.",
                 "type": "string",
-                "enum": ["<2s", "2-5s", "5-10s", "10-30s", "30-60s", ">60s"]
+                "enum": ["0", "2", "5", "10", "30", "60"]
             }
         ]
     },
@@ -239,9 +239,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the visible part being written, bucketed.",
+                "description": "Time from the language pack being ready to the visible part being written, as the bucket's lower bound in seconds: 0 is under 1s, 10 is 10s or more.",
                 "type": "string",
-                "enum": ["<1s", "1-2s", "2-3s", "3-5s", "5-10s", ">10s"]
+                "enum": ["0", "1", "2", "3", "5", "10"]
             },
             {
                 "key": "engine",
@@ -251,9 +251,9 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, bucketed, so long pages aren't read as slow ones.",
+                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
                 "type": "string",
-                "enum": ["<100", "100-500", "500-2000", ">2000"]
+                "enum": ["0", "100", "500", "2000"]
             }
         ]
     },
@@ -271,9 +271,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the last batch being written, bucketed.",
+                "description": "Time from the language pack being ready to the last batch being written, as the bucket's lower bound in seconds: 0 is under 5s, 60 is 60s or more.",
                 "type": "string",
-                "enum": ["<5s", "5-10s", "10-20s", "20-30s", "30-60s", ">60s"]
+                "enum": ["0", "5", "10", "20", "30", "60"]
             },
             {
                 "key": "engine",
@@ -283,15 +283,15 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, bucketed, so long pages aren't read as slow ones.",
+                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
                 "type": "string",
-                "enum": ["<100", "100-500", "500-2000", ">2000"]
+                "enum": ["0", "100", "500", "2000"]
             },
             {
                 "key": "coverage",
-                "description": "Units written out of units extracted. Below 100% means some text on the page wasn't translated.",
+                "description": "Percent of extracted units that were written, as the bucket's lower bound: 100 is all of them, 90 is 90-99%, 0 is under 90%. Below 100 means some text on the page wasn't translated.",
                 "type": "string",
-                "enum": ["100%", "90-99%", "<90%"]
+                "enum": ["0", "90", "100"]
             }
         ]
     }

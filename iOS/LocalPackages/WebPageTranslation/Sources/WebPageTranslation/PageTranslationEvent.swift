@@ -74,12 +74,15 @@ public enum PageTranslationEvent: Sendable {
     case setupFailed(Component, error: Error)
     case languageDetectionFailed(error: Error)
     case manifestUnavailable(ManifestProblem, error: Error?)
+    /// A pair the manifest no longer lists couldn't be deleted.
+    case modelDeleteFailed(pairID: String, error: Error)
 
     // Timings, in seconds. A translation's timings start once its pair is ready, so they leave out the download.
     case downloadCompleted(pairID: String, duration: TimeInterval)
     /// `coldEngine` when the model had to be loaded first, which the first batch's time includes.
     case viewportTranslated(pairID: String, duration: TimeInterval, coldEngine: Bool, units: Int)
     case pageTranslated(pairID: String, duration: TimeInterval, coldEngine: Bool, units: Int, written: Int)
+    case modelLoaded(pairID: String, duration: TimeInterval)
 }
 
 public typealias PageTranslationEventReporter = @Sendable (PageTranslationEvent) -> Void

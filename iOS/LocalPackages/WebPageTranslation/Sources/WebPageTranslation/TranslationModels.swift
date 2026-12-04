@@ -94,6 +94,7 @@ public final class TranslationModels: TranslationModelsProviding, @unchecked Sen
                 try store.delete(bundle.id)
             } catch {
                 Logger.webPageTranslation.error("Deleting translation pair \(bundle.id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                report(.modelDeleteFailed(pairID: bundle.id, error: error))
             }
         }
     }

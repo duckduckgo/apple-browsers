@@ -103,12 +103,14 @@ final class TranslationSettingsViewModel: ObservableObject {
         let pairID = pack.id
         let store = store
         let presentDeleteFailedToast = presentDeleteFailedToast
+        let instrumentation = instrumentation
         let undo = UndoState()
         pendingDeletes.insert(pairID)
         packs.removeAll { $0.id == pairID }
 
         presentToast({ [weak self] in
             undo.isUndone = true
+            instrumentation.fire(.packDeleteUndone(pair: pairID))
             self?.pendingDeletes.remove(pairID)
             self?.reload()
         }, { [weak self] in
@@ -116,7 +118,9 @@ final class TranslationSettingsViewModel: ObservableObject {
             self?.pendingDeletes.remove(pairID)
             do {
                 try store.delete(pairID)
+                instrumentation.fire(.packDeleted(pair: pairID))
             } catch {
+                instrumentation.fire(.modelDeleteFailed(source: .settings, pair: pairID, error: error))
                 Logger.webPageTranslation.error("Deleting \(pairID, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 self?.reload()
                 presentDeleteFailedToast()

@@ -175,7 +175,9 @@ public final class PageTranslator: @unchecked Sendable {
         }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
+        let start = ProcessInfo.processInfo.systemUptime
         let engine = try loadEngine(try pair.modelSpec(in: folder))
+        report(.modelLoaded(pairID: pairID, duration: ProcessInfo.processInfo.systemUptime - start))
         loaded = (pairID, engine)
         return engine
     }

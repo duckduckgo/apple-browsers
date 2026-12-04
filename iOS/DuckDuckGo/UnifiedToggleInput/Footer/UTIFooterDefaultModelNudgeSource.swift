@@ -56,9 +56,12 @@ struct UTIDefaultModelNudgeContext: Equatable {
 @MainActor
 final class UTIFooterDefaultModelNudgeSource {
 
-    /// The chat on this input that showed the nudge. It never counts toward the streak, and the nudge
-    /// stays up there, sends included, until it is closed or the input moves to another chat.
+    /// What the nudge has done in the chat on this input, until the input moves to another chat.
     private enum NudgeChat {
+        /// Sent without the nudge. The chat is counted and no longer new, even before the input learns the
+        /// prompt landed, so the send that makes the nudge due can't bring it up in the chat it just counted.
+        case counted
+        /// Showed the nudge, which stays up, sends included. A chat that showed it never counts.
         case open
         case closed
     }
@@ -77,7 +80,7 @@ final class UTIFooterDefaultModelNudgeSource {
         guard let context = context(), context.isEligible else { return false }
         switch nudgeChat {
         case .open: return true
-        case .closed: return false
+        case .counted, .closed: return false
         case nil: return context.isNewChat && store.state.isDue(for: context.nonDefaultModelId)
         }
     }
@@ -93,6 +96,7 @@ final class UTIFooterDefaultModelNudgeSource {
     func recordPromptSubmitted() {
         guard nudgeChat == nil, let context = context(), context.isEligible, context.isNewChat,
               context.selectedModelId != nil else { return }
+        nudgeChat = .counted
         store.recordSentChat(nonDefaultModelId: context.nonDefaultModelId)
     }
 

@@ -89,9 +89,10 @@ final class UTIDefaultModelNudgeTests {
         reportVisible()
     }
 
-    /// As the coordinator does: the footer hears the prompt before the chat counts as started.
+    /// As the coordinator does: the footer hears the prompt, and lays out, before the chat counts as started.
     private func send() {
         controller.recordPromptSubmitted()
+        reportVisible()
         isNewChat = false
         controller.refreshDefaultModelNudge()
         reportVisible()

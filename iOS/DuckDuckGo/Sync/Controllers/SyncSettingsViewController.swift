@@ -257,6 +257,40 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         fatalError("init(coder:) has not been implemented")
     }
 
+    func showDeviceActivity() {
+        guard viewModel.canShowDeviceActivity else { return }
+        let showActivity = { [weak self] in
+            guard let self, self.viewModel.canShowDeviceActivity,
+                  !self.viewModel.isDeviceActivityPresented else { return }
+            self.navigationController?.popToViewController(self, animated: false)
+            self.viewModel.isDeviceActivityPresented = true
+        }
+        let presenter: UIViewController
+        if let navigationController, navigationController.presentedViewController != nil {
+            presenter = navigationController
+        } else {
+            presenter = self
+        }
+        guard let sheet = presenter.presentedViewController else {
+            showActivity()
+            return
+        }
+
+        let dismissSheet = {
+            guard presenter.presentedViewController === sheet else {
+                showActivity()
+                return
+            }
+            presenter.dismiss(animated: false, completion: showActivity)
+        }
+        if sheet.presentedViewController != nil {
+            // Complete the nested dismissal before removing its presenter.
+            sheet.dismiss(animated: false, completion: dismissSheet)
+        } else {
+            dismissSheet()
+        }
+    }
+
     func authenticateUser(completion: @escaping (UserAuthenticator.AuthError?) -> Void) {
         if !userSession.isSessionValid {
             userAuthenticator.logOut()
@@ -298,14 +332,17 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     }
 
     private func setUpDeviceActivityFeatureFlag(_ viewModel: SyncSettingsViewModel) {
+        viewModel.isDeviceActivityAvailable = featureFlagger.isFeatureOn(.syncLoginAuditLog)
         featureFlagger.updatesPublisher
-            .prepend(())
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
                 let isAvailable = self.featureFlagger.isFeatureOn(.syncLoginAuditLog)
                 viewModel.isDeviceActivityAvailable = isAvailable
-                if !isAvailable { viewModel.deviceActivityViewModel?.cancelAndClear() }
+                if !isAvailable {
+                    viewModel.isDeviceActivityPresented = false
+                    viewModel.deviceActivityViewModel?.cancelAndClear()
+                }
             }
             .store(in: &cancellables)
     }

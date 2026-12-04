@@ -510,7 +510,7 @@
     "m_mac_web_extension_daily_ad_blocking_state": {
         "description": "Fires once daily to report whether YouTube ad blocking is currently enabled (feature flag on and user opted in).",
         "owners": ["miasma13"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -524,6 +524,17 @@
                 "key": "analytics_enabled",
                 "type": "string",
                 "description": "Whether the user opted in to anonymous breakage reports for YouTube ad blocking (true/false)"
+            },
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode in effect; off while the feature is off",
+                "enum": ["ask", "skip", "off"]
+            },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether the user opted in to anonymous Segment Skip breakage reports and Segment Skip is on; false while the feature is off"
             },
             "channel"
         ]

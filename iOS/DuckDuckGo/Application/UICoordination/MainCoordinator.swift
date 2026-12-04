@@ -843,11 +843,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 

@@ -25,8 +25,6 @@ import os.log
 import Persistence
 import PrivacyConfig
 
-/// Owns the prompt-suggestion chip sets and who may see them: the flag is on and the user has fewer than
-/// `chatLimit` saved chats. Reaching the limit is persisted, so burning chats doesn't bring the chips back.
 final class AIChatPromptSuggestionsProvider {
     typealias Chip = NewTabPageDataModel.OmnibarPromptSuggestion
 
@@ -37,7 +35,6 @@ final class AIChatPromptSuggestionsProvider {
     private let featureFlagger: FeatureFlagger
     private let changedSubject = PassthroughSubject<Void, Never>()
     private var chatCountCancellable: AnyCancellable?
-    /// Holds the latch when persisting it failed, so the chips still stay hidden for this launch.
     private var isLatchedInMemory = false
 
     @MainActor
@@ -45,7 +42,6 @@ final class AIChatPromptSuggestionsProvider {
         self.keyValueStore = keyValueStore
         self.featureFlagger = featureFlagger
 
-        // Observed only while the flag is on, since the chats table is written to on every streamed response chunk.
         chatCountCancellable = featureFlagger.updatesPublisher
             .map { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatPromptSuggestions) }
             .prepend(featureFlagger.isFeatureOn(.aiChatPromptSuggestions))
@@ -61,13 +57,11 @@ final class AIChatPromptSuggestionsProvider {
             }
     }
 
-    /// The chip sets, or nil when the chips may not show.
     var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? {
         guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions), !isLatched else { return nil }
         return Self.chipSets
     }
 
-    /// Fires when `promptSuggestions` may have changed.
     var changesPublisher: AnyPublisher<Void, Never> {
         featureFlagger.updatesPublisher
             .map { [featureFlagger] _ in featureFlagger.isFeatureOn(.aiChatPromptSuggestions) }
@@ -87,7 +81,6 @@ final class AIChatPromptSuggestionsProvider {
         isLatchedInMemory || isPersisted
     }
 
-    /// While the write keeps failing, each later count retries it.
     private func latchIfReached(_ count: Int) {
         let wasLatched = isLatched
         if count >= Self.chatLimit { isLatchedInMemory = true }
@@ -132,8 +125,6 @@ final class AIChatPromptSuggestionsProvider {
         .init(id: id, label: label, text: label)
     }
 
-    /// Splits `template`'s one `[bracketed]` part out: the text without brackets, and the part as a UTF-16 range.
-    /// A template without a complete bracketed part is used as is, with no selection.
     static func template(id: String, label: String, template: String) -> Chip {
         let text = template as NSString
         let open = text.range(of: "[")

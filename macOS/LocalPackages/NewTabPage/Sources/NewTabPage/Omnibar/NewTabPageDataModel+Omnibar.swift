@@ -345,9 +345,7 @@ public extension NewTabPageDataModel {
     struct OmnibarPromptSuggestion: Codable, Equatable {
         public let id: String
         public let label: String
-        /// What a click puts in the input.
         public let text: String
-        /// Create Image chips only: the part of `text` to select.
         public let selection: Selection?
 
         public init(id: String, label: String, text: String, selection: Selection? = nil) {

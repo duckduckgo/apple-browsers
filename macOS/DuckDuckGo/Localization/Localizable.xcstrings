@@ -139021,6 +139021,42 @@
         }
       }
     },
+    "webExtensions.updatePermissions.accept" : {
+      "comment" : "Button that grants an updated extension its new permissions and turns it back on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept Permissions"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.message" : {
+      "comment" : "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An update turned %@ off. To turn it back on, accept its new permissions:"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.title" : {
+      "comment" : "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs new permissions"
+          }
+        }
+      }
+    },
     "whats.new.menu.item" : {
       "comment" : "Title of the dialog menu item that opens the 'What's New' page",
       "extractionState" : "extracted_with_value",

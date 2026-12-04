@@ -1473,7 +1473,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.sessionState.shouldDeliverToUTIChip(makeTestContext().contextData))
     }
 
-    // MARK: - Double Present Guard Tests
+    // MARK: - Modal Presentation Tests
 
     @MainActor
     func testPresentSheetSkipsPresentationWhenSheetIsAlreadyPresented() async {
@@ -1493,6 +1493,38 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
 
         // Then
         XCTAssertEqual(secondPresenter.presentCallCount, 0)
+    }
+
+    @MainActor
+    func testDismissSheetClosesNestedModalAndSheet() async throws {
+        mockSettings.aiChatURL = URL(string: "https://duck.ai")!
+        let window = UIWindow()
+        let presenter = UIViewController()
+        window.rootViewController = presenter
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        await sut.presentSheet(from: presenter)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        let sheetPresented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            presenter.presentedViewController === sheet && !sheet.isBeingPresented
+        }, object: nil)
+        await fulfillment(of: [sheetPresented], timeout: 5)
+
+        let modal = UINavigationController(rootViewController: UIViewController())
+        modal.modalPresentationStyle = .pageSheet
+        let modalPresented = expectation(description: "Nested modal presented")
+        sheet.present(modal, animated: false) { modalPresented.fulfill() }
+        await fulfillment(of: [modalPresented], timeout: 5)
+        XCTAssertTrue(sheet.presentedViewController === modal)
+
+        let dismissed = expectation(description: "Contextual chat dismissed")
+        sut.dismissSheet(animated: false) { dismissed.fulfill() }
+        await fulfillment(of: [dismissed], timeout: 5)
+
+        XCTAssertNil(presenter.presentedViewController)
+        XCTAssertNil(modal.presentingViewController)
+        XCTAssertFalse(sut.isSheetPresented)
     }
 
     // MARK: - iPad Sidebar Tests

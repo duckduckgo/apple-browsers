@@ -463,6 +463,36 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
         XCTAssertEqual(pixels.events, [.disabled(.onePassword, version: "2.0")])
     }
 
+    func testUpdateDisabledExtensionIsListedOnlyWhileThePromptFlagIsOn() async throws {
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        var isPromptEnabled = false
+        let manager = makeManager(enforcePermissions: true, isUpdatePermissionsPromptEnabled: { isPromptEnabled })
+        _ = try await manager.applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, isEligible: { true })
+        XCTAssertEqual(installationStore.installedExtensions.first?.isDisabledByUpdate, true)
+        XCTAssertTrue(manager.updateDisabledExtensions.isEmpty)
+        XCTAssertNil(manager.updatePermissionRequest(for: identifier))
+
+        isPromptEnabled = true
+        XCTAssertEqual(Array(manager.updateDisabledExtensions.keys), [identifier])
+        XCTAssertNotNil(manager.updatePermissionRequest(for: identifier))
+
+        isPromptEnabled = false
+        XCTAssertTrue(manager.updateDisabledExtensions.isEmpty)
+    }
+
+    func testExtensionAnEarlierUpdateDisabledIsListedAfterLoadingOnlyWhenThePromptFlagIsOn() async throws {
+        try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
+        _ = try await makeManager(enforcePermissions: true).applyVerifiedUpdate(makeUpdate(permissions: ["storage"]), replacing: original, isEligible: { true })
+
+        let flagOff = makeManager(enforcePermissions: true)
+        await flagOff.loadInstalledExtensions()
+        XCTAssertTrue(flagOff.updateDisabledExtensions.isEmpty)
+
+        let flagOn = makeManager(enforcePermissions: true, isUpdatePermissionsPromptEnabled: { true })
+        await flagOn.loadInstalledExtensions()
+        XCTAssertEqual(Array(flagOn.updateDisabledExtensions.keys), [identifier])
+    }
+
     func testConsentRemovedDuringParsingCannotPromptOrUninstallTheSelectedPackage() async throws {
         try permissionStore.save(WebExtensionPermissionSettings(), for: identifier)
         let (manager, loader) = makeInterceptedManager(enforcePermissions: true)
@@ -823,11 +853,13 @@ final class WebExtensionUpdateInstallationTests: XCTestCase {
     }
 
     private func makeManager(enforcePermissions: Bool = false, pixels: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
-                             catalogEntry: ExtensionsCatalogSubfeature? = nil) -> WebExtensionManager {
+                             catalogEntry: ExtensionsCatalogSubfeature? = nil,
+                             isUpdatePermissionsPromptEnabled: @escaping @MainActor () -> Bool = { false }) -> WebExtensionManager {
         let permissions = enforcePermissions ? WebExtensionPermissionController(store: permissionStore, installationStore: installationStore, prompter: NoUpdatePrompt()) : nil
         let manager = WebExtensionManager(configuration: WebExtensionConfigurationProvidingMock(), controllerConfiguration: .nonPersistent(),
                                           windowTabProvider: WebExtensionWindowTabProvidingMock(), storageProvider: WebExtensionStorageProvider(extensionsDirectory: directory),
-                                          installationStore: installationStore, permissionController: permissions, pixelFiring: pixels)
+                                          installationStore: installationStore, permissionController: permissions, pixelFiring: pixels,
+                                          isUpdatePermissionsPromptEnabled: isUpdatePermissionsPromptEnabled)
         if let catalogEntry {
             manager.chromeWebStore = CatalogNamingWebStore(entries: [storeID: catalogEntry])
         }

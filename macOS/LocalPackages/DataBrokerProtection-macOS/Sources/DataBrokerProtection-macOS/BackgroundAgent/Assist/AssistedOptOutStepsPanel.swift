@@ -60,6 +60,8 @@ struct AssistedOptOutStepsPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            AssistedOptOutStatus(session: session)
+                .padding(.bottom, 14)
             header
                 .padding(.bottom, 18)
             if session.phase == .submitted {

@@ -167,24 +167,27 @@ struct AssistedOptOutStatus: View {
     var body: some View {
         switch session.phase {
         case .ready:
-            plain(Text(AssistedOptOutText.notStarted)
+            pill(Text(AssistedOptOutText.notStarted)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette)))
         case .queued, .agentInControl:
             AssistedOptOutAgentPill()
         case .userTurn:
-            plain(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+            pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
         case .submitted:
-            plain(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+            pill(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
         case .failed:
-            plain(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
+            pill(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
         }
     }
 
-    private func plain(_ status: some View) -> some View {
+    private func pill(_ status: some View) -> some View {
         status
             .font(.system(size: 13))
             .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             .padding(.horizontal, 12)
+            .frame(height: AssistedOptOutAgentPill.height)
+            .background(Capsule().fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+            .overlay(Capsule().strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
             .fixedSize()
     }
 
@@ -202,8 +205,7 @@ struct AssistedOptOutStatus: View {
 /// The light blue capsule shown while DuckDuckGo works on the page, with a ring that keeps pulsing out of its edge.
 @MainActor
 private struct AssistedOptOutAgentPill: View {
-    /// The height of the toolbar's glass capsules, so the pill lines up with the address beside it.
-    private static let height: CGFloat = 36
+    fileprivate static let height: CGFloat = 30
     private static let pulseSpread: CGFloat = 6
     private static let pulseCycle: TimeInterval = 2.4
     private static let pulseActiveFraction = 0.7
@@ -229,7 +231,6 @@ private struct AssistedOptOutAgentPill: View {
         .background(Capsule().fill(accent.opacity(0.1)))
         .overlay(Capsule().strokeBorder(accent.opacity(0.25), lineWidth: 1))
         .background(pulse(accent))
-        .padding(Self.pulseSpread)
         .fixedSize()
     }
 

@@ -103,7 +103,6 @@ final class AssistedOptOutWindowPresenter: AssistedOptOutPresenting {
 @MainActor
 final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     private static let addressItem = NSToolbarItem.Identifier("AssistedOptOutAddress")
-    private static let statusItem = NSToolbarItem.Identifier("AssistedOptOutStatus")
     private static let panelWidth: CGFloat = 300
 
     private let session: AssistedOptOutSession
@@ -118,7 +117,6 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     private var cancellables = Set<AnyCancellable>()
     private var isClosed = false
     private var isConfirmingStop = false
-    private weak var statusToolbarItem: NSToolbarItem?
     private weak var embeddedWebView: WKWebView?
 
     init(session: AssistedOptOutSession, window: NSWindow,
@@ -267,7 +265,6 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         let showsPanel = phase != .ready
         panelViews.forEach { $0.isHidden = !showsPanel }
         panelWidths.forEach { $0.constraint.constant = showsPanel ? $0.width : 0 }
-        styleStatusItem(for: phase)
         if phase == .userTurn, let webView = session.webView {
             window?.makeFirstResponder(webView)
         }
@@ -283,23 +280,13 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         phase == .queued || phase == .agentInControl || phase == .submitted || phase == .failed
     }
 
-    private func styleStatusItem(for phase: AssistedAttemptPhase) {
-        guard #available(macOS 26.0, *), let statusToolbarItem else { return }
-        // The agent pill draws its own capsule, so it leaves the glass the toolbar puts behind custom views.
-        statusToolbarItem.isBordered = phase != .queued && phase != .agentInControl
-        // The toolbar regroups its glass only when an item's style changes.
-        statusToolbarItem.style = .prominent
-        statusToolbarItem.style = .plain
-    }
-
     override func close() {
         guard !isClosed else { return }
         super.close()
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        // The space keeps the status out of the address's glass capsule.
-        [Self.addressItem, .space, Self.statusItem, .flexibleSpace]
+        [Self.addressItem, .flexibleSpace]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -308,21 +295,9 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let view: NSView
-        switch itemIdentifier {
-        case Self.addressItem:
-            view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutAddress(session: session, page: page)))
-        case Self.statusItem:
-            view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutStatus(session: session)))
-        default:
-            return nil
-        }
+        guard itemIdentifier == Self.addressItem else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.view = view
-        if itemIdentifier == Self.statusItem {
-            statusToolbarItem = item
-            styleStatusItem(for: session.phase)
-        }
+        item.view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutAddress(session: session, page: page)))
         return item
     }
 

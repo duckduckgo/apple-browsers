@@ -173,8 +173,8 @@ struct PageTranslationSessionTests {
     private var reportedTimings: [String] {
         recorder.events.compactMap {
             switch $0 {
-            case .downloadCompleted(let pairID, let duration, let bytes):
-                return duration >= 0 ? "download \(pairID) \(bytes)" : nil
+            case .downloadCompleted(let pairID, let duration):
+                return duration >= 0 ? "download \(pairID)" : nil
             case .viewportTranslated(let pairID, let duration, let coldEngine, let units):
                 return duration >= 0 ? "viewport \(pairID) cold:\(coldEngine) units:\(units)" : nil
             case .pageTranslated(let pairID, let duration, let coldEngine, let units, let written):
@@ -185,17 +185,16 @@ struct PageTranslationSessionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a download reports its completion with the offer's size", .timeLimit(.minutes(1)))
-    func downloadReportsCompletedWithOfferBytes() async {
+    @Test("a download reports its completion", .timeLimit(.minutes(1)))
+    func downloadReportsCompleted() async {
         bridge.units = units(visible: [1])
         translator.downloadProgress = [0.5, 1]
-        let session = PageTranslationSession(bridge: bridge, translator: translator, batchCharacterLimit: { 2000 }, progress: progress,
-                                             report: recorder.report)
+        let session = makeSession()
 
-        session.start(TranslationOffer(source: "fr", target: "en", pairID: "fr-en-base", downloadBytes: 42))
+        session.start(offer)
         await waitUntilDone(session)
 
-        #expect(reportedTimings.first == "download fr-en-base 42")
+        #expect(reportedTimings.first == "download fr-en-base")
     }
 
     @available(iOS 16, macOS 13, *)

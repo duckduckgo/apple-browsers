@@ -935,8 +935,10 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeTitleButton = titleButton
         duckAIChromeSidebarButton = sidebarButton
         titleButton.postsFrameChangedNotifications = true
-        translateDotLayout = NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: titleButton)
-            .sink { [weak self] _ in self?.layoutTranslateDot() }
+        // The layer keeps a resolved color, so an appearance change has to set it again.
+        translateDotLayout = NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: titleButton).map { _ in }
+            .merge(with: NSApp.publisher(for: \.effectiveAppearance).dropFirst().map { _ in })
+            .sink { [weak self] in self?.layoutTranslateDot() }
         duckAIChromeDivider = divider
 
         aiChatButtonHoverCancellable = Publishers.Merge4(
@@ -1712,6 +1714,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
            browserTools.permissionPrompts.translateOfferLanguageCode(for: tabID) != nil {
             let translateItem = NSMenuItem(title: UserText.aiChatMenuTranslateAndSummarize, action: #selector(duckAIMenuTranslateAction), keyEquivalent: "")
             translateItem.target = self
+            // The tab the menu was built for, even if a tool prompt selects another one while it is open.
+            translateItem.representedObject = tabID
             translateItem.withImage(DesignSystemImages.Glyphs.Size16.translateAi, visibleOnMacOS27: true)
             menu.addItem(translateItem)
         }
@@ -1803,9 +1807,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         mainViewController.openNewDuckAIChatTab()
     }
 
-    @objc private func duckAIMenuTranslateAction() {
+    @objc private func duckAIMenuTranslateAction(_ sender: NSMenuItem) {
         duckAIMenuContext = nil
-        guard let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid else { return }
+        guard let tabID = sender.representedObject as? TabIdentifier else { return }
         NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.translate(tabID: tabID, in: tabCollectionViewModel)
     }
 

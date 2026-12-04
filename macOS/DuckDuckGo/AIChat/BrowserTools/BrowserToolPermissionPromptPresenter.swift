@@ -133,6 +133,8 @@ final class BrowserToolPermissionPromptPresenter {
 
     /// Marks the page `tabID` just loaded in `window` as translatable; nil clears it and is sent for every new document.
     func offerTranslation(languageCode: String?, tabID: TabIdentifier, window: NSWindow? = nil) {
+        // Every commit sends nil, and most tabs have no page to clear.
+        guard languageCode != nil || translatablePages[tabID] != nil else { return }
         if let languageCode,
            let collection = ownerCollection(ofTabID: tabID, shownIn: window),
            !collection.isBurner,

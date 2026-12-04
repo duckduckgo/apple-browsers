@@ -120,6 +120,33 @@ struct AIChatPromptSuggestionsProviderTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A failed latch write still hides the chips", .timeLimit(.minutes(1)))
+    func latchWriteFails() async {
+        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
+        setFlag(true)
+        let provider = makeProvider()
+
+        await setChatCount(5)
+        await setChatCount(0)
+
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A flag refresh that doesn't change the flag doesn't notify", .timeLimit(.minutes(1)))
+    func unchangedFlagRefreshIsSilent() {
+        setFlag(true)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        featureFlagger.triggerUpdate()
+
+        #expect(changes == 0)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Reaching the limit notifies once", .timeLimit(.minutes(1)))
     func latchNotifies() async {
         setFlag(true)

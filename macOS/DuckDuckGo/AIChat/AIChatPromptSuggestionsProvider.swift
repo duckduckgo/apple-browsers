@@ -37,6 +37,8 @@ final class AIChatPromptSuggestionsProvider {
     private let featureFlagger: FeatureFlagger
     private let changedSubject = PassthroughSubject<Void, Never>()
     private var chatCountCancellable: AnyCancellable?
+    /// Holds the latch when persisting it failed, so the chips still stay hidden for this launch.
+    private var isLatchedInMemory = false
 
     @MainActor
     init(keyValueStore: ThrowingKeyValueStoring, featureFlagger: FeatureFlagger, chatsObserver: DuckAiNativeChatsObserving?) {
@@ -68,17 +70,22 @@ final class AIChatPromptSuggestionsProvider {
     /// Fires when `promptSuggestions` may have changed.
     var changesPublisher: AnyPublisher<Void, Never> {
         featureFlagger.updatesPublisher
+            .map { [featureFlagger] _ in featureFlagger.isFeatureOn(.aiChatPromptSuggestions) }
+            .prepend(featureFlagger.isFeatureOn(.aiChatPromptSuggestions))
+            .removeDuplicates()
+            .dropFirst()
             .map { _ in () }
             .merge(with: changedSubject)
             .eraseToAnyPublisher()
     }
 
     private var isLatched: Bool {
-        (try? keyValueStore.object(forKey: Self.latchKey) as? Bool) ?? false
+        isLatchedInMemory || ((try? keyValueStore.object(forKey: Self.latchKey) as? Bool) ?? false)
     }
 
     private func latchIfReached(_ count: Int) {
         guard !isLatched, count >= Self.chatLimit else { return }
+        isLatchedInMemory = true
         do {
             try keyValueStore.set(true, forKey: Self.latchKey)
         } catch {

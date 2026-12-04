@@ -18,6 +18,7 @@
 
 import ConcurrencyExtensions
 import Foundation
+import os.log
 
 @MainActor
 /// Shows and closes the window where the user works through an assisted opt-out.
@@ -39,6 +40,12 @@ public final class AssistedOptOutQueue {
         let id: AssistedOptOutID
     }
 
+    private struct Snapshot {
+        let config: UserAssistanceConfig
+        let candidates: [Candidate]
+        let brokers: [AssistedOptOutList.BrokerRecordCount]
+    }
+
     private let dependencies: BrokerProfileJobDependencyProviding
     private let attemptTimeout: TimeInterval
     private let now: () -> Date
@@ -48,7 +55,7 @@ public final class AssistedOptOutQueue {
     private var session: AssistedOptOutSession?
     private var runningTask: Task<Void, Never>?
     private var runningCancellation: AttemptCancellation?
-    private var cache: (config: UserAssistanceConfig, candidates: [Candidate])?
+    private var cache: Snapshot?
 
     public init(dependencies: BrokerProfileJobDependencyProviding,
                 attemptTimeout: TimeInterval = AssistedOptOutQueue.defaultAttemptTimeout,
@@ -76,21 +83,34 @@ public final class AssistedOptOutQueue {
         cancelAttemptNotEnabled()
     }
 
-    public func assistedOptOuts() async throws -> [AssistedOptOut] {
-        guard let candidates = try await availableCandidates() else { return [] }
+    public func assistedOptOutList() async throws -> AssistedOptOutList {
+        guard let snapshot = try await availableSnapshot() else { return AssistedOptOutList(optOuts: []) }
         let live = session.map { [$0.dashboardItem] } ?? []
-        let waiting = candidates.filter { $0.id != session?.id && needsUser($0) }.map {
+        let waiting = snapshot.candidates.filter { $0.id != session?.id && needsUser($0) }.map {
             AssistedOptOut(id: $0.id.description,
                            dataBroker: .init(name: $0.data.dataBroker.name, url: $0.data.dataBroker.url),
                            state: .waiting)
         }
-        return live + waiting
+        return AssistedOptOutList(optOuts: live + waiting, assistedLimit: snapshot.config.maxAssistedRecords, brokers: snapshot.brokers)
+    }
+
+    nonisolated static func assistedSlots(among records: [AssistedOptOutID], limit: Int?) -> [AssistedOptOutID] {
+        let ordered = records.sorted { $0.extractedProfileId < $1.extractedProfileId }
+        return Array(ordered.prefix(limit ?? ordered.count))
     }
 
     public func start(id: AssistedOptOutID) async throws {
-        guard let candidates = try await availableCandidates() else { return }
-        if let session, session.phase != .submitted || session.id == id {
+        if let session, session.id == id, session.phase == .failed { invalidate() }
+        guard let candidates = try await availableSnapshot()?.candidates else { return }
+        if let session, !session.isFinished || session.id == id {
+            let isRetry = session.id == id && session.phase == .failed
+            if isRetry, !candidates.contains(where: { $0.id == id && needsUser($0) }) {
+                self.session = nil
+                presenter?.dismiss(session)
+                return
+            }
             presenter?.present(session)
+            if isRetry { session.begin() }
             return
         }
         guard let candidate = candidates.first(where: { $0.id == id && needsUser($0) }),
@@ -101,6 +121,7 @@ public final class AssistedOptOutQueue {
         }
         let session = AssistedOptOutSession(id: id,
                                             broker: .init(name: candidate.data.dataBroker.name, url: candidate.data.dataBroker.url),
+                                            record: AssistedOptOut.Record(candidate.job.extractedProfile),
                                             steps: AssistedOptOutSteps(actions: actions),
                                             instrumentation: instrumentation, now: now)
         session.onBeginRequested = { [weak self] in self?.begin($0, candidate: candidate) }
@@ -110,11 +131,12 @@ public final class AssistedOptOutQueue {
         presenter?.present(session)
     }
 
+    /// The user stopped the attempt or closed its window, so the window closes.
     public func cancel(_ id: AssistedOptOutID) {
         guard let session, session.id == id else { return }
         session.markCancelled()
-        if runningTask != nil {
-            runningCancellation?.cancel()
+        if let runningCancellation {
+            runningCancellation.cancel(byUser: true)
             runningTask?.cancel()
         } else {
             session.finish(outcome: .cancelled)
@@ -123,21 +145,29 @@ public final class AssistedOptOutQueue {
         }
     }
 
+    /// Stops a running attempt the user didn't stop. Its window stays open on the error so the user can try again.
     public func cancelAll() {
         invalidate()
-        if let session { cancel(session.id) }
+        stopRunningAttempt()
     }
 
     private func cancelAttemptNotEnabled() {
         if let session, !config.isEnabled(forBrokerURL: session.broker.url) {
-            cancel(session.id)
+            stopRunningAttempt()
         }
     }
 
+    private func stopRunningAttempt() {
+        runningCancellation?.cancel(byUser: false)
+        runningTask?.cancel()
+    }
+
     private func begin(_ session: AssistedOptOutSession, candidate: Candidate) {
-        guard self.session === session, runningTask == nil,
-              config.isEnabled(forBrokerURL: session.broker.url), !dependencies.isPausedForRevokedSigningKey else {
-            cancel(session.id)
+        guard self.session === session, runningTask == nil else { return }
+        guard config.isEnabled(forBrokerURL: session.broker.url), !dependencies.isPausedForRevokedSigningKey else {
+            session.finish(outcome: .failed)
+            session.markFailed()
+            presenter?.userTurnStarted(in: session)
             return
         }
         let cancellation = AttemptCancellation()
@@ -148,7 +178,15 @@ public final class AssistedOptOutQueue {
             self.runningTask = nil
             self.runningCancellation = nil
             session.finish(outcome: outcome)
-            if outcome != .submitted {
+            Logger.dataBrokerProtection.log("Assisted opt-out ended: \(outcome.rawValue, privacy: .public)")
+            switch outcome {
+            case .submitted:
+                break
+            case .failed, .timedOut:
+                // Keep the window open on the error, so the user can try again from there.
+                session.markFailed(timedOut: outcome == .timedOut)
+                self.presenter?.userTurnStarted(in: session)
+            case .cancelled:
                 self.session = nil
                 self.presenter?.dismiss(session)
             }
@@ -158,7 +196,8 @@ public final class AssistedOptOutQueue {
 
     private func run(_ session: AssistedOptOutSession, candidate: Candidate,
                      cancellation: AttemptCancellation) async -> AssistedOptOutOutcome {
-        guard await dependencies.isAuthenticatedUser(), !cancellation.isCancelled else { return .cancelled }
+        guard await dependencies.isAuthenticatedUser() else { return cancellation.outcome ?? .failed }
+        if let outcome = cancellation.outcome { return outcome }
         let subJob = BrokerProfileOptOutSubJob(dependencies: dependencies)
         do {
             let submitted = try await withTimeout(attemptTimeout, throwing: DataBrokerProtectionError.jobTimeout) {
@@ -167,46 +206,52 @@ public final class AssistedOptOutQueue {
                                                    observer: session,
                                                    shouldRunNextStep: { !cancellation.isCancelled })
             }
-            guard !cancellation.isCancelled else { return .cancelled }
+            if let outcome = cancellation.outcome { return outcome }
             if submitted { session.markSubmitted() }
             return submitted ? .submitted : .failed
         } catch {
-            if cancellation.isCancelled || error is CancellationError { return .cancelled }
+            Logger.dataBrokerProtection.error("Assisted opt-out error: \(error.localizedDescription, privacy: .public)")
+            if let outcome = cancellation.outcome { return outcome }
             if case DataBrokerProtectionError.jobTimeout = error { return .timedOut }
-            if case DataBrokerProtectionError.cancelled = error { return .cancelled }
             return .failed
         }
     }
 
-    private func availableCandidates() async throws -> [Candidate]? {
+    private func availableSnapshot() async throws -> Snapshot? {
         let isAuthenticated = await dependencies.isAuthenticatedUser()
         guard isAuthenticated, !dependencies.isPausedForRevokedSigningKey else {
             cancelAll()
             return nil
         }
         cancelAttemptNotEnabled()
-        return try loadCandidates()
+        return try loadSnapshot()
     }
 
-    private func loadCandidates() throws -> [Candidate] {
+    private func loadSnapshot() throws -> Snapshot {
         let config = config
-        if let cache, cache.config == config { return cache.candidates }
+        if let cache, cache.config == config { return cache }
         let database = dependencies.database
-        let candidates = try config.enabledBrokers.sorted().flatMap { url -> [Candidate] in
+        var records: [Candidate] = []
+        var brokers: [AssistedOptOutList.BrokerRecordCount] = []
+        for url in config.enabledBrokers.sorted() {
             guard let broker = try database.fetchBroker(withURL: url), let brokerID = broker.id,
-                  broker.requiresUserAssistance, !broker.isRemoved, !broker.performsOptOutWithinParent() else { return [] }
-            return try database.fetchBrokerProfileQueryData(forBrokerId: brokerID).flatMap { data in
+                  broker.requiresUserAssistance, !broker.isRemoved, !broker.performsOptOutWithinParent() else { continue }
+            let brokerRecords = try database.fetchBrokerProfileQueryData(forBrokerId: brokerID).flatMap { data in
                 data.optOutJobData.compactMap { job -> Candidate? in
-                    guard job.extractedProfile.removedDate == nil, !job.isRemovedByUser,
-                          let extractedID = job.extractedProfile.id else { return nil }
+                    guard job.mayHoldAssistedSlot, let extractedID = job.extractedProfile.id else { return nil }
                     return Candidate(data: data, job: job,
                                      id: .init(brokerId: job.brokerId, profileQueryId: job.profileQueryId,
                                                extractedProfileId: extractedID))
                 }
             }
+            records += brokerRecords
+            brokers.append(.init(url: broker.url, recordCount: brokerRecords.count))
         }
-        cache = (config, candidates)
-        return candidates
+        let slots = Set(Self.assistedSlots(among: records.map(\.id), limit: config.maxAssistedRecords))
+        let candidates = records.filter { slots.contains($0.id) && $0.job.extractedProfile.removedDate == nil }
+        let snapshot = Snapshot(config: config, candidates: candidates, brokers: brokers)
+        cache = snapshot
+        return snapshot
     }
 
     private func needsUser(_ candidate: Candidate) -> Bool {
@@ -221,11 +266,27 @@ public final class AssistedOptOutQueue {
     }
 }
 
+private extension OptOutJobData {
+    var mayHoldAssistedSlot: Bool {
+        guard !isRemovedByUser else { return false }
+        return extractedProfile.removedDate == nil || hasOptOutStarted
+    }
+
+    var hasOptOutStarted: Bool {
+        historyEvents.contains { $0.type == .optOutStarted || $0.isFormSubmittedEvent() }
+    }
+}
+
 private final class AttemptCancellation: @unchecked Sendable {
     private let lock = NSLock()
-    private var cancelled = false
+    private var cancelledByUser: Bool?
 
-    var isCancelled: Bool { lock.withLock { cancelled } }
+    var isCancelled: Bool { lock.withLock { cancelledByUser != nil } }
 
-    func cancel() { lock.withLock { cancelled = true } }
+    /// Only the user's own cancel counts as cancelled. Any other stop is a failure the user can retry.
+    var outcome: AssistedOptOutOutcome? {
+        lock.withLock { cancelledByUser.map { $0 ? .cancelled : .failed } }
+    }
+
+    func cancel(byUser: Bool) { lock.withLock { if byUser || cancelledByUser == nil { cancelledByUser = byUser } } }
 }

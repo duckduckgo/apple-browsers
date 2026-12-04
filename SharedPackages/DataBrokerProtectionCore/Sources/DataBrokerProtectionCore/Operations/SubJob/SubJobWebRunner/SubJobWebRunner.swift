@@ -502,6 +502,9 @@ public extension SubJobWebRunning {
                          actionType: actionType,
                          details: DebugHelper.prettyPrintedJSON(from: ["actionId": actionId, "actionType": actionType.rawValue]))
         let isForOptOut = actionsHandler?.isForOptOut == true
+        if actionType == .userAssist {
+            await assistanceObserver?.attemptUserTurnEnded(actionID: actionId)
+        }
 
         switch actionType {
         case .click:

@@ -74,7 +74,7 @@ struct TranslationManifestTests {
     @Test("a pair with one vocabulary passes it for both languages", .timeLimit(.minutes(1)))
     func modelSpecUsesSharedVocab() throws {
         let folder = try Self.folder(containing: ["model", "vocab", "lexicalShortlist"])
-        let spec = try Self.pair(files: ["model": "a/model.bin", "vocab": "a/vocab.spm", "lexicalShortlist": "a/lex.bin"])
+        let spec = Self.pair(files: ["model": "a/model.bin", "vocab": "a/vocab.spm", "lexicalShortlist": "a/lex.bin"])
             .modelSpec(in: folder)
 
         #expect(spec.sourceLang == "fr")
@@ -88,7 +88,7 @@ struct TranslationManifestTests {
     @Test("a pair with split vocabularies passes the source's first", .timeLimit(.minutes(1)))
     func modelSpecUsesSplitVocabs() throws {
         let folder = try Self.folder(containing: ["model", "srcVocab", "trgVocab", "lexicalShortlist"])
-        let spec = try Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
+        let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
             .modelSpec(in: folder)
 
         #expect(spec.vocabPaths == [folder.appendingPathComponent("srcVocab").path, folder.appendingPathComponent("trgVocab").path])
@@ -98,7 +98,7 @@ struct TranslationManifestTests {
     @Test("the vocabularies come from the installed files, not the manifest entry", .timeLimit(.minutes(1)))
     func modelSpecIgnoresManifestFileNames() throws {
         let folder = try Self.folder(containing: ["model", "vocab", "lexicalShortlist"])
-        let spec = try Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
+        let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
             .modelSpec(in: folder)
 
         #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab").path])

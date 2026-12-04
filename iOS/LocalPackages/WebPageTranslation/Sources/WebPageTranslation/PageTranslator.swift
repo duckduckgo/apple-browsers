@@ -37,6 +37,7 @@ extension TranslationModel: TranslationEngine {
 
 public enum PageTranslatorError: DDGError {
     case notInstalled(String)
+    case packChanged(String)
     case countMismatch
 
     public static var errorDomain: String { "com.duckduckgo.webPageTranslation.PageTranslatorError" }
@@ -44,6 +45,7 @@ public enum PageTranslatorError: DDGError {
     public var errorCode: Int {
         switch self {
         case .notInstalled: return 1
+        case .packChanged: return 2
         case .countMismatch: return 3
         }
     }
@@ -51,6 +53,7 @@ public enum PageTranslatorError: DDGError {
     public var description: String {
         switch self {
         case .notInstalled(let pairID): return "Translation model \(pairID) isn't installed"
+        case .packChanged(let pairID): return "Translation model \(pairID) was updated while it loaded"
         case .countMismatch: return "TranslateKit returned a different number of results than inputs"
         }
     }
@@ -159,7 +162,11 @@ public final class PageTranslator: @unchecked Sendable {
         }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
-        let engine = try loadEngine(try pair.modelSpec(in: folder))
+        let engine = try loadEngine(pair.modelSpec(in: folder))
+        // An update that swapped the folder while its files were opened can mix two versions.
+        guard modelsProvider.installedPair(pairID)?.version == version else {
+            throw PageTranslatorError.packChanged(pairID)
+        }
         loaded = (pairID, version, engine)
         return engine
     }

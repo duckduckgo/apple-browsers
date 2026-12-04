@@ -89,7 +89,7 @@ extension TranslationManifest.Pair {
     }
 
     /// The files of this pair installed in `folder`, as TranslateKit loads them.
-    public func modelSpec(in folder: URL) throws -> ModelSpec {
+    public func modelSpec(in folder: URL) -> ModelSpec {
         ModelSpec(sourceLang: sourceLanguage,
                   targetLang: targetLanguage,
                   modelPath: installedPath(of: FileRole.model, in: folder),

@@ -22,7 +22,7 @@ import SwiftUI
 import WebKit
 import BrowserServicesKit
 import FoundationExtensions
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 import Core
 import Common
 import VPN

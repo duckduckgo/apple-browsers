@@ -125,6 +125,8 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
     ///     `SubscriptionTokenError.tokenTemporarilyUnavailable` when the token can't be read, refreshed or created right now,
     ///     for example because of a network, server or keychain failure. The session is kept.
+    /// - Note: For the debug menus only. Apps get the access token with `accessToken()` and the account with `account()`.
+    @_spi(SubscriptionDebug)
     @discardableResult
     func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 
@@ -760,6 +762,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     // MARK: - Tokens
 
+    @_spi(SubscriptionDebug)
     @discardableResult public func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
         Logger.subscriptionTokensManagement.log("Get tokens \(policy.description, privacy: .public)")
         // Snapshot of the stored token before the request, used to detect a replacement and for the sign-out pixel
@@ -783,7 +786,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
             throw .noTokenAvailable
         } catch let tokenRequestError {
             // Any other failure: report it, then handle the server rejections
-            pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(policy, tokenRequestError))
+            pixelHandler.handle(pixel: SubscriptionPixelType.getTokensError(SubscriptionTokenCachePolicy(policy), tokenRequestError))
             Logger.subscriptionTokensManagement.error("Getting token \(policy, privacy: .public) failed: \(tokenRequestError, privacy: .public)")
 
             switch tokenRequestError {

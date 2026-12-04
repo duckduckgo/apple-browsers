@@ -35,7 +35,6 @@ final class UserContentControllerTests: XCTestCase {
     class MockScriptProvider: UserScriptsProvider {
         var userScripts: [UserScript] { [] }
         var essentialProtections: [UserScript] { [] }
-        func userScript(for wkUserScript: WKUserScript) -> UserScript? { nil }
         var loadScripts: (() async -> [WKUserScript])?
         func loadWKUserScripts() async -> [WKUserScript] {
             await loadScripts?() ?? []
@@ -46,7 +45,6 @@ final class UserContentControllerTests: XCTestCase {
         private let scripts: [UserScript]
         private let essentialScripts: [UserScript]
         private let preparesInReverse: Bool
-        private var scriptsByPrepared: [ObjectIdentifier: UserScript] = [:]
         init(scripts: [UserScript], essentialScripts: [UserScript] = [], preparesInReverse: Bool = false) {
             self.scripts = scripts
             self.essentialScripts = essentialScripts
@@ -55,15 +53,8 @@ final class UserContentControllerTests: XCTestCase {
         override var userScripts: [UserScript] { scripts }
         override var essentialProtections: [UserScript] { essentialScripts }
         override func loadWKUserScripts() async -> [WKUserScript] {
-            let prepared = scripts.map { ($0, $0.makeWKUserScriptSync()) }
-            for (script, wkUserScript) in prepared {
-                scriptsByPrepared[ObjectIdentifier(wkUserScript)] = script
-            }
-            let wkUserScripts = prepared.map { $0.1 }
+            let wkUserScripts = scripts.map { $0.makeWKUserScriptSync() }
             return preparesInReverse ? wkUserScripts.reversed() : wkUserScripts
-        }
-        override func userScript(for wkUserScript: WKUserScript) -> UserScript? {
-            scriptsByPrepared[ObjectIdentifier(wkUserScript)]
         }
     }
 

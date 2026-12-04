@@ -304,19 +304,10 @@ final class UserScripts: UserScriptsProvider {
 
         return scripts.compactMap { $0 }
     }()
-
-    /// Kept in subframes during a reduced termination reload: the content scope script with our privacy protections.
-    /// Every other script, including autofill, autoconsent, site permissions, find in page and the isolated
-    /// content scope script with its detectors, runs in the main frame only. Element hiding already skips subframes.
+    
+    /// Scripts that stay in subframes during a reduced termination reload; all others run in the main frame only.
     var essentialProtections: [UserScript] {
         [contentScopeUserScript]
-    }
-
-    /// Filled by `loadWKUserScripts()`.
-    private var userScriptsByPreparedScript: [ObjectIdentifier: UserScript] = [:]
-
-    func userScript(for wkUserScript: WKUserScript) -> UserScript? {
-        userScriptsByPreparedScript[ObjectIdentifier(wkUserScript)]
     }
 
     // Initialize DuckPlayer scripts
@@ -348,10 +339,6 @@ final class UserScripts: UserScriptsProvider {
             for await result in group {
                 indexedScripts.append(result)
             }
-            let userScripts = userScripts
-            userScriptsByPreparedScript = Dictionary(uniqueKeysWithValues: indexedScripts.map {
-                (ObjectIdentifier($0.1.wkUserScript), userScripts[$0.0])
-            })
 
             guard geolocationUserScript != nil else {
                 return indexedScripts.map { $0.1.wkUserScript }

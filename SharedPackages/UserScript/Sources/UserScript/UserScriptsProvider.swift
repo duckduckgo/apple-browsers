@@ -31,17 +31,10 @@ public protocol UserScriptsProvider: AnyObject {
     /// properties, so the app names these scripts here.
     var essentialProtections: [UserScript] { get }
 
-    /// The script from `userScripts` that `loadWKUserScripts()` made `wkUserScript` from. A limited frame scope copies
-    /// `wkUserScript` into that script's content world, which `WKUserScript` doesn't expose. Without it the script
-    /// keeps its frame scope.
-    func userScript(for wkUserScript: WKUserScript) -> UserScript?
-
 }
 
 public extension UserScriptsProvider {
 
     var essentialProtections: [UserScript] { [] }
-
-    func userScript(for wkUserScript: WKUserScript) -> UserScript? { nil }
 
 }

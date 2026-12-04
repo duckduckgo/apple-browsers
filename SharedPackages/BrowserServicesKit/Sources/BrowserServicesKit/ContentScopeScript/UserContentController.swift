@@ -140,7 +140,8 @@ final public class UserContentController: WKUserContentController {
         let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialProtections : []
         let inSubframes = Set(subframeScripts.map { ObjectIdentifier($0) })
         return prepared.map { wkUserScript in
-            guard let userScript = provider.userScript(for: wkUserScript) else { return wkUserScript }
+            // The copy needs the source script's content world, which `WKUserScript` doesn't expose.
+            guard let userScript = wkUserScript.userScript else { return wkUserScript }
             let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !inSubframes.contains(ObjectIdentifier(userScript))
             return WKUserScript(source: wkUserScript.source,
                                 injectionTime: wkUserScript.injectionTime,

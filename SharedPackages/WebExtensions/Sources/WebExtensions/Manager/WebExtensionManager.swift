@@ -879,6 +879,23 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         storePixelsReporter?.backdateInstalls(by: interval)
     }
 
+    /// Debug: turns the extension off as an update needing new permissions would, by forgetting what the user approved.
+    @MainActor
+    public func simulateUpdateDisabled(identifier: String) async throws {
+        try await disableExtension(identifier: identifier)
+
+        guard var installed = installationStore.installedExtension(withUniqueIdentifier: identifier) else {
+            throw WebExtensionError.extensionNotInstalled
+        }
+
+        try permissionController?.forget(identifier)
+        installed.isDisabledByUpdate = true
+        installationStore.update(installed)
+
+        await cacheUpdateDisabledExtensions()
+        notifyUpdate()
+    }
+
     @MainActor
     public func scriptletDebugInfo() -> [ScriptletDebugInfo] {
         guard let config = scriptletConfiguration else { return [] }

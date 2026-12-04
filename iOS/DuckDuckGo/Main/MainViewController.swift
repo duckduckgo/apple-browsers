@@ -3745,7 +3745,8 @@ class MainViewController: UIViewController {
     private func addToContentContainer(controller: UIViewController) {
         viewCoordinator.contentContainer.isHidden = false
         addChild(controller)
-        viewCoordinator.contentContainer.subviews.forEach { $0.removeFromSuperview() }
+        // A bare web view here is a background tab's, lent for its preview; it returns itself once the capture is done.
+        viewCoordinator.contentContainer.subviews.filter { !($0 is WKWebView) }.forEach { $0.removeFromSuperview() }
         viewCoordinator.contentContainer.addSubview(controller.view)
 
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -8573,6 +8574,16 @@ extension MainViewController: TabDelegate {
         guard currentTab != tab else { return }
         tabManager.save()
         tabsBarController?.reloadCell(for: tab.tabModel)
+        updatePreviewForUnviewedBackgroundTab(tab)
+    }
+
+    /// Without this, a tab opened in the background shows blank in the tab switcher until it's opened.
+    private func updatePreviewForUnviewedBackgroundTab(_ tab: TabViewController) {
+        guard featureFlagger.isFeatureOn(.backgroundTabPreviews), !tab.tabModel.viewed else { return }
+        tab.preparePreviewOffScreen(in: viewCoordinator.contentContainer) { [weak self, weak tab] image in
+            guard let self, let tab, let image else { return }
+            previewsSource.update(preview: image, forTab: tab.tabModel)
+        }
     }
 
     func tab(_ tab: TabViewController, didUpdatePreview preview: UIImage) {

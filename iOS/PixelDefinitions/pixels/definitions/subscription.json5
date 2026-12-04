@@ -1338,6 +1338,21 @@
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
+    // Stripe
+    "subscription_stripe-purchase_success": {
+        "description": "Fired when the subscription page reports that a Stripe checkout for a new purchase completed, including purchases through the win-back offer. Plan changes fire subscription_stripe-plan-change_success instead.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource"]
+    },
+    "subscription_stripe-plan-change_success": {
+        "description": "Fired when the subscription page reports that a Stripe checkout for a plan change (upgrade or downgrade) completed.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource"]
+    },
     "m_privacy-pro_app-settings_partner-benefits_click": {
         "description": "Fires when the user taps 'Subscriber Offers' in the DuckDuckGo Subscription section of Settings, which opens the Partnerships Hub. The name says 'partner-benefits' because it is shared verbatim with Android and Windows, and predates the label being renamed to 'Subscriber Offers'.",
         "owners": ["bwaresiak", "jozsef-vesza"],

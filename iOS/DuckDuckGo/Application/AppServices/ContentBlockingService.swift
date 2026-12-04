@@ -22,6 +22,7 @@ import BrowserServicesKit
 import ContentBlocking
 import Persistence
 import PrivacyConfig
+import SegmentSkipPrefixList
 import Core
 import DDGSync
 import WebExtensions
@@ -45,6 +46,7 @@ final class ContentBlockingService {
          internalUserDecider: InternalUserDecider,
          syncErrorHandler: SyncErrorHandler,
          keyValueStore: ThrowingKeyValueStoring,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager,
          webExtensionAvailability: WebExtensionAvailabilityProviding? = nil,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
          fireModeStorageController: FireModeNativeStorageController? = nil,
@@ -69,6 +71,7 @@ final class ContentBlockingService {
                                                                            webExtensionAvailability: webExtensionAvailability,
                                                                            aiChatBonusOffer: aiChatBonusOffer,
                                                                            aiChatLocalModel: aiChatLocalModel,
+                                                                           segmentSkipPrefixList: segmentSkipPrefixList,
                                                                            isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled)
 
         segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)

@@ -33,6 +33,7 @@ import DataBrokerProtection_iOS
 import Subscription
 import WebExtensions
 import PixelKit
+import SegmentSkipPrefixList
 import WebPageTranslation
 
 class SettingsLegacyViewProvider: ObservableObject {
@@ -71,6 +72,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     let translationModels: TranslationModels?
     let atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport?
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let daxGreetingDebugging: DaxGreetingDebugging
 
     init(syncService: any DDGSyncing,
@@ -102,7 +104,8 @@ class SettingsLegacyViewProvider: ObservableObject {
          promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil,
          translationModels: TranslationModels? = nil,
          atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil,
-         aiChatLocalModel: AIChatLocalModelDependencies? = nil) {
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager) {
         self.syncService = syncService
         self.syncDataProviders = syncDataProviders
         self.appSettings = appSettings
@@ -132,6 +135,7 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.translationModels = translationModels
         self.atRiskSegmentDebugSupport = atRiskSegmentDebugSupport
         self.aiChatLocalModel = aiChatLocalModel
+        self.segmentSkipPrefixList = segmentSkipPrefixList
         self.daxGreetingDebugging = daxGreetingDebugging
     }
     
@@ -191,7 +195,8 @@ class SettingsLegacyViewProvider: ObservableObject {
             translationModels: self.translationModels,
             atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingDebugging,
-            aiChatLocalModel: self.aiChatLocalModel))
+            aiChatLocalModel: self.aiChatLocalModel,
+            segmentSkipPrefixList: self.segmentSkipPrefixList))
     }
 
     // Legacy UIKit Views (Pushed unmodified)

@@ -6286,7 +6286,14 @@ extension MainViewController: BrowserChromeDelegate {
         let slotHeight = toolbarHeight + view.safeAreaInsets.bottom
         let capsuleFrame = viewCoordinator.toolbar.restingCapsuleFrame(in: view)
         guard !capsuleFrame.isEmpty else { return slotHeight }
-        return max(slotHeight, view.bounds.maxY - capsuleFrame.minY)
+        let capsuleObscuredHeight = view.bounds.maxY - capsuleFrame.minY
+        // The slot doesn't match the glass, so measure from the glass and keep fixed footers 4pt above it.
+        // The buttons-only toolbar of the top address bar gets only this clearance, not the other spacing.
+        let isTopBarToolbar = !isPad && viewCoordinator.addressBarPosition == .top
+        if BrowserToolbarView.usesCompactBottomSpacing, viewCoordinator.isOmnibarInToolbar || isTopBarToolbar {
+            return max(view.safeAreaInsets.bottom, capsuleObscuredHeight + FloatingDomainCapsuleController.fixedElementClearance)
+        }
+        return max(slotHeight, capsuleObscuredHeight)
     }
 
     private func floatingChromeOnScreenFraction(for percent: CGFloat) -> CGFloat {

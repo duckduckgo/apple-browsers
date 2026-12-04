@@ -1651,6 +1651,9 @@
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Browser Access";
 
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
+
 /* Close All Tabs */
 "close.all.tabs" = "Close All Tabs";
 

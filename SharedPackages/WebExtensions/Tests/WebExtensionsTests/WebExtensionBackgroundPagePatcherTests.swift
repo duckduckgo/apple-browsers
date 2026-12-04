@@ -308,6 +308,125 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: backgroundPageURL(in: extensionDirectory)), patchedPage)
     }
 
+    // Copies made by earlier releases are rewritten only when the page changes, so a page without
+    // forwarders must stay exactly what those releases generated.
+    func testWhenClassicWorkerHasChunksAndNoForwarders_ThenThePageIsWhatEarlierReleasesGenerated() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        { "manifest_version": 3, "background": { "service_worker": "background.js" } }
+        """)
+        try writeFiles(["background.js": "importScripts('chunk.a.js');",
+                        "12.background.js": "// 12",
+                        "chunk.a.js": "(self.webpackChunk_app=self.webpackChunk_app||[]).push([[\"a\"],{}]);"],
+                       in: extensionDirectory)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        XCTAssertEqual(try loadBackgroundPage(in: extensionDirectory), """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Background</title>
+        </head>
+        <body>
+            <script src="/ddg-import-scripts.js"></script>
+            <script src="/12.background.js"></script>
+            <script src="/chunk.a.js"></script>
+            <script defer src="/background.js"></script>
+        </body>
+        </html>
+
+        """)
+    }
+
+    // Dashlane's worker calls `importScripts("preload-async-chunks.js")`, which only loads chunks.
+    func testWhenAFileOnlyImportsPreloadedChunks_ThenItIsListedAsAForwarderAndNotPreloaded() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        { "manifest_version": 3, "background": { "service_worker": "background-service-worker.js" } }
+        """)
+        try writeFiles([
+            "background-service-worker.js": #"importScripts("preload-async-chunks.js");"#,
+            "background-async-argon2.js": #"(globalThis.webpackChunk_d=globalThis.webpackChunk_d||[]).push([["715"],{}]);"#,
+            "background-async-misc.js": #""use strict";(globalThis.webpackChunk_d=globalThis.webpackChunk_d||[]).push([["470"],{}]);"#,
+            "preload-async-chunks.js": """
+            try{importScripts("background-async-argon2.js","background-async-misc.js")}catch(c){for(var a of["background-async-argon2.js",\
+            'background-async-misc.js'])try{importScripts(a)}catch(c){console.error("[preload-async-chunks] failed to preload "+a,c)}}
+            """
+        ], in: extensionDirectory)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        let backgroundPage = try loadBackgroundPage(in: extensionDirectory)
+        XCTAssertTrue(backgroundPage.contains(
+            #"<script src="/\#(WebExtensionImportScriptsShim.filename)" data-forwarders="/preload-async-chunks.js"></script>"#
+        ), backgroundPage)
+        assertScriptSources(["/\(WebExtensionImportScriptsShim.filename)",
+                             "/background-async-argon2.js",
+                             "/background-async-misc.js",
+                             "/background-service-worker.js"],
+                            appearInOrderIn: backgroundPage)
+        XCTAssertFalse(backgroundPage.contains(#"src="/preload-async-chunks.js""#), backgroundPage)
+        XCTAssertEqual(scriptTagCount(in: backgroundPage), 4, backgroundPage)
+    }
+
+    func testWhenAFileImportsSomethingThatIsNotAPreloadedChunk_ThenItIsNotAForwarder() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        { "manifest_version": 3, "background": { "service_worker": "background.js" } }
+        """)
+        try writeFiles([
+            "background.js": "1;",
+            "chunk.a.js": "(self.webpackChunk_app=self.webpackChunk_app||[]).push([[\"a\"],{}]);",
+            "loads-other.js": "importScripts('chunk.a.js', 'other.js');",
+            "other.js": "var other = 1;",
+            "names-no-file.js": "importScripts(name);",
+            "mentions-chunk-only.js": "var file = 'chunk.a.js';"
+        ], in: extensionDirectory)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        let backgroundPage = try loadBackgroundPage(in: extensionDirectory)
+        XCTAssertFalse(backgroundPage.contains("data-forwarders"), backgroundPage)
+        assertScriptSources(["/\(WebExtensionImportScriptsShim.filename)", "/chunk.a.js", "/background.js"],
+                            appearInOrderIn: backgroundPage)
+        XCTAssertEqual(scriptTagCount(in: backgroundPage), 3, backgroundPage)
+    }
+
+    func testWhenAForwarderIsLargerThanTheReadLimit_ThenItIsNotAForwarder() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        { "manifest_version": 3, "background": { "service_worker": "background.js" } }
+        """)
+        try writeFiles([
+            "background.js": "1;",
+            "chunk.a.js": "(self.webpackChunk_app=self.webpackChunk_app||[]).push([[\"a\"],{}]);",
+            "big.js": "importScripts('chunk.a.js');" + String(repeating: " ", count: 8192)
+        ], in: extensionDirectory)
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        XCTAssertFalse(try loadBackgroundPage(in: extensionDirectory).contains("data-forwarders"))
+    }
+
+    func testWhenWorkerIsInASubdirectory_ThenTheShimTagNamesTheWorkerAndItsForwardersFromThatSubdirectory() throws {
+        let extensionDirectory = try makeExtensionDirectory(manifest: """
+        { "manifest_version": 3, "background": { "service_worker": "background/worker.js" } }
+        """)
+        try writeFiles([
+            "worker.js": "importScripts('preload.js');",
+            "chunk.a.js": "(self.webpackChunk_app=self.webpackChunk_app||[]).push([[\"a\"],{}]);",
+            "preload.js": "importScripts('chunk.a.js');"
+        ], in: extensionDirectory.appendingPathComponent("background"))
+
+        XCTAssertTrue(patcher.patchIfNeeded(installedExtensionURL: extensionDirectory))
+
+        let backgroundPage = try loadBackgroundPage(in: extensionDirectory)
+        XCTAssertTrue(backgroundPage.contains(
+            #"<script src="/\#(WebExtensionImportScriptsShim.filename)" data-worker="/background/worker.js" data-forwarders="/background/preload.js"></script>"#
+        ), backgroundPage)
+        assertScriptSources(["/\(WebExtensionImportScriptsShim.filename)", "/background/chunk.a.js", "/background/worker.js"],
+                            appearInOrderIn: backgroundPage)
+        XCTAssertEqual(scriptTagCount(in: backgroundPage), 3, backgroundPage)
+    }
+
     // MARK: - Manifests Left Untouched
 
     func testWhenManifestDeclaresBackgroundScripts_ThenManifestIsUntouched() throws {

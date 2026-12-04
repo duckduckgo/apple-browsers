@@ -2141,6 +2141,13 @@ public struct UserText {
         return String(format: localized, expiration)
     }
 
+    static func expiringSubscriptionHeaderInfo(expiryDate: String) -> String {
+        let localized = NSLocalizedString("subscription.expiring.header.caption",
+                                          value: "Your subscription will expire on %@.",
+                                          comment: "Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).'")
+        return String(format: localized, expiryDate)
+    }
+
     static func renewingTrialSubscriptionInfo(billingPeriod: DuckDuckGoSubscription.BillingPeriod, renewalDate: String) -> String {
         let localized: String
 

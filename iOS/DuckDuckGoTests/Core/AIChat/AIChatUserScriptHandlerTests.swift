@@ -1548,7 +1548,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(aiChatUserScriptErrorEventMapper: mockUserScriptErrorEventMapper)
 
         _ = await aiChatUserScriptHandler.getResponseState(
-            params: ["status": "not-a-real-status"],
+            params: ["status": 123],
             message: MockUserScriptMessage(name: "test", body: [:])
         )
 
@@ -1557,7 +1557,100 @@ class AIChatUserScriptHandlerTests: XCTestCase {
             return
         }
         XCTAssertNotNil(error)
-        XCTAssertEqual(failureReason, .dataCorrupted)
+        XCTAssertEqual(failureReason, .typeMismatch)
+    }
+
+    @MainActor
+    func testGetResponseStateWithMissingStatusReportsEvent() async {
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler(aiChatUserScriptErrorEventMapper: mockUserScriptErrorEventMapper)
+
+        _ = await aiChatUserScriptHandler.getResponseState(
+            params: ["attachments": [:]],
+            message: MockUserScriptMessage(name: "test", body: [:])
+        )
+
+        guard case .responseStateDecodingFailed(_, let failureReason) = mockUserScriptErrorEventMapper.events.first else {
+            XCTFail("Expected responseStateDecodingFailed event")
+            return
+        }
+        XCTAssertEqual(failureReason, .keyNotFound)
+    }
+
+    /// The page may add statuses before the app knows them; those are not decoding failures.
+    @MainActor
+    func testGetResponseStateWithUnrecognizedStatusDoesNotReportEvent() async {
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler(aiChatUserScriptErrorEventMapper: mockUserScriptErrorEventMapper)
+
+        _ = await aiChatUserScriptHandler.getResponseState(
+            params: ["status": "some_future_state"],
+            message: MockUserScriptMessage(name: "test", body: [:])
+        )
+
+        XCTAssertTrue(mockUserScriptErrorEventMapper.events.isEmpty)
+    }
+
+    /// A status the app doesn't know says nothing about whether the input is ready, so the input keeps its state.
+    @MainActor
+    func testGetResponseStateWithUnrecognizedStatusLeavesTheInputBoxStatusUnchanged() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+        var reportedStatuses: [AIChatStatusValue] = []
+        aiChatUserScriptHandler.setChatStatusHandler { reportedStatuses.append($0) }
+        await reportStatus("ready")
+
+        await reportStatus("some_future_state")
+
+        XCTAssertEqual(inputBox.aiChatStatus, .ready)
+        XCTAssertEqual(aiChatUserScriptHandler.aiChatStatusOnPage, .ready)
+        XCTAssertEqual(reportedStatuses, [.ready])
+    }
+
+    /// Attachment usage arrives alongside the status and is still applied when the status is unrecognized.
+    @MainActor
+    func testGetResponseStateWithUnrecognizedStatusStillUpdatesAttachmentUsage() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        _ = await aiChatUserScriptHandler.getResponseState(
+            params: ["status": "some_future_state", "attachments": ["imagesUsed": 2, "filesUsed": 1, "fileSizeBytesUsed": 10]],
+            message: MockUserScriptMessage(name: "test", body: [:])
+        )
+
+        XCTAssertEqual(inputBox.attachmentUsage, AIChatAttachmentUsage(imagesUsed: 2, filesUsed: 1, fileSizeBytesUsed: 10))
+    }
+
+    func testStatusValueDecodesEveryKnownStatus() throws {
+        let known: [String: AIChatStatusValue] = [
+            "start_stream:new_prompt": .startStreamNewPrompt,
+            "start_stream:restart_stream": .startStreamRestartStream,
+            "loading": .loading,
+            "streaming": .streaming,
+            "error": .error,
+            "ready": .ready,
+            "blocked": .blocked,
+            "unknown": .unknown
+        ]
+
+        for (raw, expected) in known {
+            let data = try JSONSerialization.data(withJSONObject: ["status": raw])
+            XCTAssertEqual(try JSONDecoder().decode(AIChatStatus.self, from: data).status, expected, raw)
+        }
+    }
+
+    func testStatusValueDecodesUnrecognizedStatusAsUnknown() throws {
+        let data = Data(#"{"status":"some_future_state"}"#.utf8)
+
+        XCTAssertEqual(try JSONDecoder().decode(AIChatStatus.self, from: data).status, .unknown)
+    }
+
+    func testStatusValueWithNonStringStatusThrows() {
+        let data = Data(#"{"status":123}"#.utf8)
+
+        XCTAssertThrowsError(try JSONDecoder().decode(AIChatStatus.self, from: data)) { error in
+            guard case DecodingError.typeMismatch = error else {
+                return XCTFail("Expected typeMismatch, got \(error)")
+            }
+        }
     }
 
     func testUserScriptErrorEventMapperMapsReportMetricDecodeFailureToPixel() {

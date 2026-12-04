@@ -564,7 +564,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     /// The pick can make the nudge due, so the page gets a fresh config.
     private func defaultModelNudgeModelPicked(_ modelId: String) {
         defaultModelNudgePickedModelId = modelId
-        guard defaultModelNudge != nil else { return }
+        guard defaultModelNudge != nil, featureFlagger.isFeatureOn(.aiChatDefaultModelNudge) else { return }
         usageLimitsChangedSubject.send(())
     }
 

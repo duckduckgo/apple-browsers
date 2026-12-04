@@ -1765,10 +1765,11 @@ private final class NewChatDefaultModelsService: AIChatModelsProviding {
 extension NewTabPageOmnibarConfigProviderTests {
 
     private func makeNudgeProvider(nudgeKeyValueStore: MockKeyValueStore,
-                                   tabOpener: MockAIChatTabOpener) throws -> NewTabPageOmnibarConfigProvider {
+                                   tabOpener: MockAIChatTabOpener,
+                                   isNudgeOn: Bool = true) throws -> NewTabPageOmnibarConfigProvider {
         let flagger = flaggerWithReasoningOn()
         flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
-        flagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        flagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = isNudgeOn
         let models = [makeModel(id: "luna", supportedReasoningEffort: [.none]),
                       makeModel(id: "terra", supportedReasoningEffort: [.none])]
         let newChatDefaults = AIChatNewChatDefaultSource()
@@ -1842,6 +1843,19 @@ extension NewTabPageOmnibarConfigProviderTests {
         XCTAssertTrue(tabOpener.openAIChatTabCalled)
         XCTAssertTrue(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.settingsOpened)
         XCTAssertNil(provider.usageLimits())
+    }
+
+    func testWhenNudgeFlagIsOff_ThenNudgeNeverShows() throws {
+        let store = MockKeyValueStore()
+        DuckAiDefaultModelNudgeStore(keyValueStore: store).recordSentChat(nonDefaultModelId: "luna")
+        DuckAiDefaultModelNudgeStore(keyValueStore: store).recordSentChat(nonDefaultModelId: "luna")
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener(), isNudgeOn: false)
+
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+
+        XCTAssertNil(provider.usageLimits())
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.nudgesShown, 0)
     }
 
     func testWhenPageLeavesDuckAiMode_ThenNudgeDoesNotShow() throws {

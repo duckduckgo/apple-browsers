@@ -184,6 +184,20 @@ extension StubbedNetworkTests {
             #expect(models.installedPair("fr-en")?.version == "1.0")
         }
 
+        @available(iOS 16, macOS 13, *)
+        @Test("refreshing deletes a pack installed before files were named by role", .timeLimit(.minutes(1)))
+        func refreshDeletesPackWithOldFileNames() async throws {
+            let models = try makeModels(manifest: manifest(), file: zst)
+            await models.refreshManifest()
+            for try await _ in models.install("fr-en") {}
+            let folder = try #require(models.installed().first?.folder)
+            try FileManager.default.moveItem(at: folder.appendingPathComponent("model"), to: folder.appendingPathComponent("hello.txt"))
+
+            await models.refreshManifest()
+
+            #expect(models.installed().isEmpty)
+        }
+
         // MARK: - Helpers
 
         /// Requests for model files, not the manifest.

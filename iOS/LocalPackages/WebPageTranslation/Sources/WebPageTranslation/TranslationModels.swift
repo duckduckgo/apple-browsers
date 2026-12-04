@@ -88,7 +88,8 @@ public final class TranslationModels: TranslationModelsProviding, @unchecked Sen
         }
 
         for installed in store.installed() {
-            guard let pair = manifest.models[installed.id], let bundle = manifest.bundle(for: installed.id) else {
+            let hasLegacyFileNames = !FileManager.default.fileExists(atPath: installed.folder.appendingPathComponent("model").path)
+            guard !hasLegacyFileNames, let pair = manifest.models[installed.id], let bundle = manifest.bundle(for: installed.id) else {
                 delete(droppedPair: installed.id)
                 continue
             }

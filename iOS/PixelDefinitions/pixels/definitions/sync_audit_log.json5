@@ -82,7 +82,7 @@
                 "key": "state",
                 "type": "string",
                 "description": "Effective state of the Sync notification preference and system permission.",
-                "enum": ["enabled", "disabled", "provisional"]
+                "enum": ["enabled", "disabled", "provisional", "not_determined"]
             }
         ]
     }

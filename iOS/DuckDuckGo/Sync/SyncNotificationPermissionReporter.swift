@@ -69,6 +69,7 @@ final class SyncNotificationPermissionReporter: SyncCustomOperation {
         switch (settings.isEnabled, status) {
         case (true, .authorized): state = .enabled
         case (true, .provisional): state = .provisional
+        case (true, .notDetermined): state = .notDetermined
         default: state = .disabled
         }
         pixelFiring?.fire(SyncAuditLogPixel.notificationPermission(state), frequency: .daily)

@@ -205,6 +205,28 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationPermission(.provisional), frequency: .daily)])
     }
 
+    func testUndeterminedSystemPermissionReportsNotDeterminedWhenSyncNotificationsAreOn() async {
+        center.authorizationStatus = .notDetermined
+        let settings = SyncNotificationSettings(storage: settingsStorage, notificationCenter: center)
+        settings.isEnabled = true
+        let reporter = SyncNotificationPermissionReporter(featureFlagger: flags, pixelFiring: pixels, makeSettings: { settings })
+
+        await reporter.reportIfNeeded()
+
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationPermission(.notDetermined), frequency: .daily)])
+    }
+
+    func testUndeterminedSystemPermissionReportsDisabledWhenSyncNotificationsAreOff() async {
+        center.authorizationStatus = .notDetermined
+        let settings = SyncNotificationSettings(storage: settingsStorage, notificationCenter: center)
+        settings.isEnabled = false
+        let reporter = SyncNotificationPermissionReporter(featureFlagger: flags, pixelFiring: pixels, makeSettings: { settings })
+
+        await reporter.reportIfNeeded()
+
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationPermission(.disabled), frequency: .daily)])
+    }
+
     func testScreenShownRecordsOncePerAppearance() {
         let model = DeviceActivityViewModel.make(syncService: sync,
                                                 pixelFiring: pixels)

@@ -69,6 +69,7 @@ enum SyncAuditLogPixel: PixelKit.Event {
         case enabled
         case disabled
         case provisional
+        case notDetermined = "not_determined"
     }
 
     var name: String {

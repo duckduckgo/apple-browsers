@@ -1758,7 +1758,6 @@ extension MainViewController: UnifiedToggleInputDelegate {
         startDuckAIVoiceMode(from: .addressBar, entrySource: isPad ? .ipadTogglePrompt : .addressBarPrompt, staysInCurrentTab: true)
     }
 
-    /// Same tab, same chat: the page hides the input itself once voice starts.
     func unifiedToggleInputDidRequestAIVoiceChatInCurrentChat() {
         pixelFiring?.fire(Pixel.Event.voiceEntryPointTapped,
                           options: .parameters([PixelParameters.source: VoiceEntryPointSource.duckAIChat.rawValue]))

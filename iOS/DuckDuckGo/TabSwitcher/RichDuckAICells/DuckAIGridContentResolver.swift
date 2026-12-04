@@ -33,8 +33,6 @@ protocol DuckAIGridItemProviding: AnyObject {
     /// and must render the live voice card regardless of any persisted classification.
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem?
 
-    /// Whether cards show their Chat/Transcript/Voice chip. Off once voice can continue any chat: the type no longer
-    /// says how the user can carry on. The live voice card still shows "Listening…" without its chip.
     var showsTypeChips: Bool { get }
 }
 

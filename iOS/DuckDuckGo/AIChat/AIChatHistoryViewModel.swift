@@ -174,8 +174,6 @@ final class AIChatHistoryViewModel: ObservableObject {
         chat(at: indexPath)?.title
     }
 
-    /// Unpinned rows show no icon once voice can continue any chat: the chat type no longer says how the user can
-    /// carry on. Pinned rows keep the pin.
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
         guard let chat = chat(at: indexPath),
               chat.pinned || !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat) else { return nil }

@@ -68,7 +68,6 @@ final class DuckAIGridCardView: UIView {
 
     /// Apply the supplied grid item to the view.
     /// Callers pass `nil` when they want the screenshot fallback
-    /// - Parameter showsTypeChip: `false` hides the chip on every card, the live voice card included.
     func configure(with item: DuckAIGridItem, showsTypeChip: Bool = true) {
         resetAppearance() // the `.voice` arm overrides for the dark card
         configureSnippet(for: item)
@@ -151,7 +150,6 @@ final class DuckAIGridCardView: UIView {
     
     private func configureChip(for item: DuckAIGridItem, showsTypeChip: Bool) {
         guard showsTypeChip, let kind = item.chipKind else {
-            // Collapse the chip row so the snippet or thumbnail takes its space.
             chipView.isHidden = true
             chipHeight.constant = 0
             return

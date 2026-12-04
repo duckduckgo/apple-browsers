@@ -55,7 +55,6 @@ final class AIChatHistoryCell: UITableViewCell {
     private var titleLeadingToIcon: NSLayoutConstraint!
     private var titleLeadingToContent: NSLayoutConstraint!
 
-    /// Sets the row icon; `nil` drops the icon column so the title starts at the row's leading inset.
     func setIcon(_ image: UIImage?) {
         iconImageView.image = image
         let hasIcon = image != nil
@@ -63,7 +62,6 @@ final class AIChatHistoryCell: UITableViewCell {
         titleLeadingToContent.isActive = !hasIcon
         titleLeadingToIcon.isActive = hasIcon
         if sidebarRowIsCurrentChat == nil {
-            // Separator starts where the text starts.
             separatorInset = UIEdgeInsets(top: 0, left: hasIcon ? 48 : 16, bottom: 0, right: 0)
         }
     }

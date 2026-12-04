@@ -60,7 +60,6 @@ final class UTIFooterController {
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
-    /// Hides a shown voice reason on its own, like web's tooltip once the pointer leaves the button.
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
@@ -214,8 +213,6 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
-    /// Keeps a shown reason in step with the voice button: replaced when web's reason changes, gone once voice
-    /// isn't greyed out. Shows nothing that a tap didn't.
     func syncVoiceUnavailable(_ reason: String?) {
         guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
         voiceUnavailableReason = reason

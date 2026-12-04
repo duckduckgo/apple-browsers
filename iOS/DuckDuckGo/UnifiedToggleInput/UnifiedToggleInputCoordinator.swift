@@ -174,7 +174,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
     }
 
-    /// The bound page's last word on continuing this chat by voice, kept per tab in `TabInputState`.
     var voiceInChatAvailability: AIChatVoiceInChatAvailability? {
         didSet {
             guard oldValue != voiceInChatAvailability else { return }
@@ -601,7 +600,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             onTextChanged: { [weak self] in
                 self?.promptLengthGate?.refresh()
                 self?.refreshNewChatState()
-                // Typing turns the voice button into send, so its reason no longer applies.
                 self?.footerController?.syncVoiceUnavailable(nil)
             }
         ))
@@ -1007,7 +1005,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             toolsController.clearSelection()
         }
         footerController?.clearModelSwitchNotice()
-        // A shown voice reason answered a tap in the previous tab's chat.
         footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
@@ -2350,7 +2347,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         fetchModels()
     }
 
-    /// Asks the bound page to continue its chat by voice, only while it last said it can.
     func startVoiceSessionInCurrentChat() {
         guard hasSubmittedPrompt, toolbarVoiceButton == .available, let boundUserScript else { return }
         boundUserScript.submitStartVoiceSessionInCurrentChat()
@@ -3394,7 +3390,6 @@ private extension UnifiedToggleInputCoordinator {
 
     // MARK: Toolbar
 
-    /// Continuing a chat by voice belongs to the Duck.ai tab's own input, not the contextual sheet.
     private var continuesChatsByVoice: Bool {
         host == .omnibar && featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
     }
@@ -3593,7 +3588,6 @@ private extension UnifiedToggleInputCoordinator {
     func subscribeToTextInputFocus() {
         viewController.handler.textInputFocusChangedPublisher
             .sink { [weak self] isFocused in
-                // Dismissing the keyboard closes the input, and a shown voice reason with it.
                 if !isFocused { self?.footerController?.syncVoiceUnavailable(nil) }
                 self?.didChangeInputFocus.send(isFocused)
             }
@@ -3626,8 +3620,6 @@ private extension UnifiedToggleInputCoordinator {
             .store(in: &cancellables)
     }
 
-    /// A chat with messages continues by voice when the page allows it; anything else starts a new voice chat as before.
-    /// A tap while unavailable shows the page's reason under the input, as web's tooltip does on hover.
     private func handleAIVoiceChatTap() {
         switch (hasSubmittedPrompt, toolbarVoiceButton) {
         case (true, .unavailable(let message)):
@@ -3766,9 +3758,6 @@ extension UnifiedToggleInputCoordinator {
 
 extension UnifiedToggleInputVoiceButton {
 
-    /// A new chat always offers voice. A chat with messages follows the page: available, unavailable
-    /// with the page's reason for the reasons web explains, and hidden otherwise, until it says, or
-    /// while Create Image is picked.
     init(isDuckAIMode: Bool,
          hasSubmittedPrompt: Bool,
          continuesChatsByVoice: Bool,
@@ -3791,7 +3780,6 @@ extension UnifiedToggleInputVoiceButton {
 
 extension AIChatVoiceInChatAvailability.Reason {
 
-    /// The app's own text for why voice can't continue the chat; `nil` hides the button instead.
     var unavailableVoiceMessage: String? {
         switch self {
         case .files: return UserText.aiChatVoiceUnavailableFiles

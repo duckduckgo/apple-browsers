@@ -45,6 +45,7 @@ final class MainViewController: NSViewController {
     let aiChatSummarizer: AIChatSummarizer
     let aiChatTranslator: AIChatTranslator
     let aiChatSelectionContextAttacher: AIChatSelectionContextAttaching
+    let selectionSkillExecutor: SelectionSkillExecutor
     private(set) lazy var aiChatLinkContextAttacher: AIChatLinkContextAttaching = AIChatLinkContextAttacher(
         aiChatMenuConfig: aiChatMenuConfig,
         aiChatCoordinator: aiChatCoordinator,
@@ -307,6 +308,20 @@ final class MainViewController: NSViewController {
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
             }
+        )
+
+        selectionSkillExecutor = SelectionSkillExecutor(
+            summarizer: aiChatSummarizer,
+            translator: aiChatTranslator,
+            selectionContextAttacher: aiChatSelectionContextAttacher,
+            skillRunner: AIChatSelectionSkillRunner(
+                aiChatMenuConfig: aiChatMenuConfig,
+                aiChatCoordinator: aiChatCoordinator,
+                currentPageContextProvider: { [weak tabCollectionViewModel] in
+                    tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+                }
+            ),
+            tld: Application.appDelegate.tld
         )
 
         navigationBarViewController = NavigationBarViewController.create(tabCollectionViewModel: tabCollectionViewModel,

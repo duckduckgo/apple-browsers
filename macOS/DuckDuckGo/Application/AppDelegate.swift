@@ -362,6 +362,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The bonus offer bridge handler and message log, shared by every Duck.ai tab.
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    let selectionSkillActions: SelectionSkillActions
+    let selectionToolsConfigs: SelectionToolsConfigs
     let aiChatSessionStore: AIChatSessionStoring
 
     let aiChatBrowserToolsService: AIChatBrowserToolsService
@@ -880,6 +882,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             featureFlagger: featureFlagger
         )
+        selectionSkillActions = SelectionSkillActions(aiChatMenuConfiguration: aiChatMenuConfiguration)
+        selectionToolsConfigs = SelectionToolsConfigs(
+            featureFlagger: featureFlagger,
+            aiChatMenuConfiguration: aiChatMenuConfiguration,
+            preferences: DefaultAIChatPreferencesStorage(),
+            privacyConfigurationManager: privacyConfigurationManager,
+            skillActions: selectionSkillActions
+        )
 
         appearancePreferences = AppearancePreferences(
             keyValueStore: keyValueStore,
@@ -1255,7 +1265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
                 installDateProvider: { AppDelegate.firstLaunchDate },
-                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+                selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1293,7 +1304,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
-            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+            selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,

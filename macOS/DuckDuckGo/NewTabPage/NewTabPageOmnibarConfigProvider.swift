@@ -148,11 +148,14 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          newChatDefaults: AIChatNewChatDefaultSource = AIChatNewChatDefaultSource(),
          isTrialEligibleProvider: @escaping () -> Bool = { false },
          allowsSubscriptionUpsellProvider: @escaping () -> Bool = { true },
+         promptSuggestionsProvider: AIChatPromptSuggestionsProvider? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
-        promptSuggestionsProvider = AIChatPromptSuggestionsProvider(keyValueStore: keyValueStore,
-                                                                    featureFlagger: featureFlagger,
-                                                                    chatsObserver: duckAiStorageHandlerProvider(.regular) as? DuckAiNativeChatsObserving)
+        self.promptSuggestionsProvider = promptSuggestionsProvider ?? AIChatPromptSuggestionsProvider(
+            keyValueStore: keyValueStore,
+            featureFlagger: featureFlagger,
+            chatsObserver: duckAiStorageHandlerProvider(.regular) as? DuckAiNativeChatsObserving
+        )
         self.aiChatShortcutSettingProvider = aiChatShortcutSettingProvider
         self.featureFlagger = featureFlagger
         self.remoteSettings = remoteSettings

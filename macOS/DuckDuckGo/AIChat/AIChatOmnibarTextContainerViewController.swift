@@ -327,6 +327,16 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
         }
         .store(in: &cancellables)
 
+        omnibarController.promptFills
+            .sink { [weak self] selection in
+                guard let self else { return }
+                // Synchronously, so the async `$currentText` sink finds the text in place and keeps the selection.
+                self.syncTextViewToCurrentText()
+                self.focusTextView()
+                self.textView.selectedRange = selection
+            }
+            .store(in: &cancellables)
+
         omnibarController.$isInputBlockedByUsageLimit
             .receive(on: DispatchQueue.main)
             .sink { [weak self] blocked in

@@ -116,10 +116,17 @@ extension IOSLaunchSettings {
         let defaultBrowserOptions: [Bool?] = [nil, false, true]
         return [
             LaunchSetting("debug.atRiskSegments.installAgeDays",
-                          summary: "At-risk segments use this install age instead of the real one.",
-                          validate: { (days: Int) in
-                guard days >= 0 else { throw LaunchSettingInvalidValue("use 0 or more days.") }
-            }, write: { storage.installAgeDays = $0 }),
+                          summary: "At-risk segments use this install age instead of the real one, or \"actual\".",
+                          validate: { (value: AtRiskSegmentInstallAgeLaunchValue) in
+                if case .days(let days) = value, days < 0 {
+                    throw LaunchSettingInvalidValue("use 0 or more days.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.installAgeDays = nil
+                case .days(let days): storage.installAgeDays = days
+                }
+            }),
             .choice("debug.atRiskSegments.defaultBrowser",
                     summary: "At-risk segments use this default-browser answer instead of asking the system.",
                     options: defaultBrowserOptions,
@@ -143,6 +150,22 @@ extension IOSLaunchSettings {
                 }
             })
         ]
+    }
+
+    enum AtRiskSegmentInstallAgeLaunchValue: Decodable {
+        case actual
+        case days(Int)
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode(Int.self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or 0 or more days.")
+            }
+        }
     }
 
     enum AtRiskSegmentActiveDaysLaunchValue: Decodable {

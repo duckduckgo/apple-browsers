@@ -158,6 +158,7 @@ final class AtRiskSegmentsDebugViewModel: ObservableObject {
     }
 
     func applySearchCounts() {
+        guard canWriteSearchCounts else { return }
         let counts = (0..<SearchCountStore.numberOfDays).map { index -> Int in
             let offset = SearchCountStore.numberOfDays - 1 - index
             if AtRiskSegmentWindow.recent.contains(offset) { return recentSearchesPerDay }
@@ -331,6 +332,7 @@ struct AtRiskSegmentsDebugView: View {
             } label: {
                 Text(verbatim: "Apply")
             }
+            .disabled(!model.canWriteSearchCounts)
             Button(role: .destructive) {
                 model.clearSearchCounts()
             } label: {

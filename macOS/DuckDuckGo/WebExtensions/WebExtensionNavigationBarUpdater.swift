@@ -257,7 +257,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
     /// Dims the icon and marks it with a warning badge. The extension has no action while it is unloaded.
     private func applyUpdateDisabledAppearance(of webExtension: WKWebExtension, to button: ExtensionButton) {
-        let icon = webExtension.actionIcon(for: Constants.iconSize) ?? webExtension.icon(for: Constants.iconSize)
+        let screenScale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let icon = webExtension.disabledToolbarIcon(for: Constants.iconSize, screenScale: screenScale)
+
         button.image = icon?.withAlpha(Constants.updateDisabledIconOpacity)
         button.toolTip = webExtension.displayActionLabel ?? webExtension.displayName
         button.isEnabled = true

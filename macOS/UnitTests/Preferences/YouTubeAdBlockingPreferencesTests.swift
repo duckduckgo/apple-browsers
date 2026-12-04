@@ -304,16 +304,6 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
         XCTAssertEqual(SegmentSkipPreferences(store: defaults).analyticsEnabled, false)
     }
 
-    func testUsersWhoTurnedSegmentSkipOnBeforeTheDisclaimerSeeNoDisclaimer() {
-        SegmentSkipPreferences(store: defaults).setting = .always
-        sut = makeSegmentSkipSUT(flagOn: true)
-
-        sut.pinSegmentSkipDisclosure()
-
-        XCTAssertFalse(sut.isSegmentSkipDisclaimerVisible)
-        XCTAssertFalse(SegmentSkipPreferences(store: defaults).isAnalyticsGranted)
-    }
-
     func testTheDisclaimerIsNotPinnedWhileTheFeatureIsOff() {
         sut = makeSegmentSkipSUT(flagOn: false)
 

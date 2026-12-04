@@ -4111,39 +4111,6 @@
         }
       }
     },
-    "aichat.character-count" : {
-      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%#@characters@"
-          },
-          "substitutions" : {
-            "characters" : {
-              "argNum" : 1,
-              "formatSpecifier" : "d",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg character"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg characters"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "aichat.chrome.hide-ask-duckai-button" : {
       "comment" : "Context menu item to hide the Ask Duck.ai menu button in the tab bar",
       "extractionState" : "extracted_with_value",
@@ -7084,6 +7051,158 @@
         }
       }
     },
+    "aichat.pasted-text-attachment.accessibility-format" : {
+      "comment" : "Accessibility label for a long paste added as an attachment in the AI chat omnibar — %@ is replaced with the first line of the pasted text",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit pasted text, %@"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.remove" : {
+      "comment" : "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove pasted text"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.title" : {
+      "comment" : "Title of the card shown in the AI chat omnibar when a long paste is added as an attachment instead of inline text",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pasted text"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-attachment.tooltip" : {
+      "comment" : "Tooltip for the card shown in the AI chat omnibar for a long paste added as an attachment",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View/edit pasted text"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.over-limit" : {
+      "comment" : "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@ over the limit"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.save" : {
+      "comment" : "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save Changes"
+          }
+        }
+      }
+    },
+    "aichat.pasted-text-editor.subtitle" : {
+      "comment" : "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Formatting may be inconsistent from source."
+          }
+        }
+      }
+    },
+    "aichat.character-count" : {
+      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@). The second argument is the count as display text, such as '16.8K'; the first is the real count used to pick the plural form",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%#@characters@"
+          },
+          "substitutions" : {
+            "characters" : {
+              "argNum" : 1,
+              "formatSpecifier" : "d",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%2$@ character"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%2$@ characters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "aichat.prompt.over-limit-error" : {
+      "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%#@characters@ over the limit, including pasted text and files."
+          },
+          "substitutions" : {
+            "characters" : {
+              "argNum" : 1,
+              "formatSpecifier" : "d",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg character"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "new",
+                      "value" : "%arg characters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "aichat.file-attachment.accessibility-format" : {
       "comment" : "Accessibility label for a file added to the AI chat omnibar — %@ is replaced with the filename",
       "extractionState" : "extracted_with_value",
@@ -8220,123 +8339,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Задавайте любые вопросы, сохраняя конфиденциальность"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-attachment.accessibility-format" : {
-      "comment" : "Accessibility label for a long paste added as an attachment in the AI chat omnibar — %@ is replaced with the first line of the pasted text",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Edit pasted text, %@"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-attachment.remove" : {
-      "comment" : "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove pasted text"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-attachment.title" : {
-      "comment" : "Title of the card shown in the AI chat omnibar when a long paste is added as an attachment instead of inline text",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pasted text"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-attachment.tooltip" : {
-      "comment" : "Tooltip for the card shown in the AI chat omnibar for a long paste added as an attachment",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "View/edit pasted text"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-editor.over-limit" : {
-      "comment" : "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ — %2$@ over the limit"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-editor.save" : {
-      "comment" : "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Save Changes"
-          }
-        }
-      }
-    },
-    "aichat.pasted-text-editor.subtitle" : {
-      "comment" : "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Formatting may be inconsistent from source."
-          }
-        }
-      }
-    },
-    "aichat.prompt.over-limit-error" : {
-      "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%#@characters@ over the limit, including pasted text and files."
-          },
-          "substitutions" : {
-            "characters" : {
-              "argNum" : 1,
-              "formatSpecifier" : "d",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg character"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "new",
-                      "value" : "%arg characters"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }

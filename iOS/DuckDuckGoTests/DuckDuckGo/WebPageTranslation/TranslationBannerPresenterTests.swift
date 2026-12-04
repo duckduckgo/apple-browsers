@@ -121,6 +121,27 @@ final class TranslationBannerPresenterTests: XCTestCase {
         XCTAssertNil(TranslationBannerState.finished(.idle))
     }
 
+    func testTuckedBannerEdgeGoesBehindTheAddressBar() {
+        let banner = CGRect(x: 0, y: 100, width: 300, height: 60)
+        let tuckedBelowBar = tuckedFrame(banner, isBarAtBottom: false)
+        let tuckedAboveBar = tuckedFrame(banner, isBarAtBottom: true)
+
+        // 8 pt up to the bar's edge, then 8 pt behind it.
+        XCTAssertEqual(tuckedBelowBar.minY, banner.minY - 16, accuracy: 0.001)
+        XCTAssertEqual(tuckedAboveBar.maxY, banner.maxY + 16, accuracy: 0.001)
+        XCTAssertLessThan(tuckedBelowBar.height, banner.height)
+        XCTAssertLessThan(tuckedBelowBar.width, banner.width)
+    }
+
+    /// Where a view's frame ends up under the tucked transform, which applies around the view's centre.
+    private func tuckedFrame(_ frame: CGRect, isBarAtBottom: Bool) -> CGRect {
+        let transform = TranslationBannerPresenter.tuckedTransform(height: frame.height, isBarAtBottom: isBarAtBottom)
+        let aroundCentre = CGAffineTransform(translationX: -frame.midX, y: -frame.midY)
+            .concatenating(transform)
+            .concatenating(CGAffineTransform(translationX: frame.midX, y: frame.midY))
+        return frame.applying(aroundCentre)
+    }
+
     private func makePresenter(autoDismissDelay: TimeInterval = 5,
                                translatedDismissDelay: TimeInterval = 1,
                                isVoiceOverRunning: Bool = false) -> TranslationBannerPresenter {

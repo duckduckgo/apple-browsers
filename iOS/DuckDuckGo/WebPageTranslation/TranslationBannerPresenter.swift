@@ -166,16 +166,106 @@ final class TranslationBannerPresenter {
         followAddressBar()
         updateClearOfChromeConstraint()
 
-        controller.view.alpha = 0
-        UIView.animate(withDuration: 0.3) { controller.view.alpha = 1 }
+        appear(controller.view, model: model)
         scheduleAutoDismiss()
+    }
+
+    /// The empty card comes out of the address bar and settles with a little bounce, then its content fades in,
+    /// so the banner reads as the browser's rather than the page's. Reduce Motion fades it in instead.
+    private func appear(_ bannerView: UIView, model: BannerModel) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            bannerView.alpha = 0
+            UIView.animate(withDuration: Animation.reducedMotionFadeInDuration) { bannerView.alpha = 1 }
+            return
+        }
+        bannerView.superview?.layoutIfNeeded()
+        model.showsContent = false
+        bannerView.transform = Self.tuckedTransform(height: bannerView.bounds.height, isBarAtBottom: isBarAtBottom)
+        bannerView.alpha = 0
+        swellAddressBar(Animation.appearSwell)
+        UIView.animate(withDuration: Animation.fadeDuration) { bannerView.alpha = 1 }
+        UIView.animate(withDuration: Animation.springDuration, delay: 0,
+                       usingSpringWithDamping: Animation.springDamping, initialSpringVelocity: 0) {
+            bannerView.transform = .identity
+        }
+        withAnimation(.easeOut(duration: Animation.contentFadeInDuration).delay(Animation.contentFadeInDelay)) {
+            model.showsContent = true
+        }
+    }
+
+    /// The reverse of `appear`: the content fades out, then the empty card goes back into the address bar.
+    private func disappear(_ bannerView: UIView, model: BannerModel?, completion: @escaping () -> Void) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            UIView.animate(withDuration: Animation.reducedMotionFadeOutDuration, animations: { bannerView.alpha = 0 }, completion: { _ in completion() })
+            return
+        }
+        withAnimation(.easeIn(duration: Animation.contentFadeOutDuration)) {
+            model?.showsContent = false
+        }
+        swellAddressBar(Animation.disappearSwell)
+        let tucked = Self.tuckedTransform(height: bannerView.bounds.height, isBarAtBottom: isBarAtBottom)
+        UIView.animate(withDuration: Animation.tuckDuration, delay: Animation.tuckDelay, options: .curveEaseIn,
+                       animations: {
+                           bannerView.transform = tucked
+                           bannerView.alpha = 0
+                       }, completion: { _ in completion() })
+    }
+
+    /// The address bar swells a little and settles as the card comes out of it or goes back in. Added on top of the
+    /// bar's own transform, which the chrome uses to hide and shrink it, and never changes it.
+    private func swellAddressBar(_ swell: Animation.Swell) {
+        guard let layer = addressBar?.layer else { return }
+        let animation = CAKeyframeAnimation(keyPath: "transform.scale")
+        animation.isAdditive = true
+        animation.values = [0, swell.scale - 1, 0]
+        animation.keyTimes = [0, NSNumber(value: swell.peak / swell.duration), 1]
+        animation.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        animation.duration = swell.duration
+        layer.add(animation, forKey: "translationBannerSwell")
+    }
+
+    /// Shrunk toward the address bar, with its bar-side edge tucked behind the bar.
+    static func tuckedTransform(height: CGFloat, isBarAtBottom: Bool) -> CGAffineTransform {
+        // Scaling keeps the centre; moving by the height lost puts the bar-side edge back, then past it under the bar.
+        let shift = (1 - Animation.tuckedScale.height) * height / 2 + Constants.verticalMargin + Animation.tuckDepth
+        return CGAffineTransform(scaleX: Animation.tuckedScale.width, y: Animation.tuckedScale.height)
+            .concatenating(CGAffineTransform(translationX: 0, y: isBarAtBottom ? shift : -shift))
+    }
+
+    /// Timed from the design's animation.
+    private enum Animation {
+        static let tuckedScale = CGSize(width: 0.92, height: 0.5)
+        /// How far the tucked card's edge goes behind the bar.
+        static let tuckDepth: CGFloat = 8
+        static let fadeDuration: TimeInterval = 0.1
+        static let springDuration: TimeInterval = 0.5
+        /// Under 1, so the card overshoots a little before it settles.
+        static let springDamping: CGFloat = 0.75
+        static let contentFadeInDelay: TimeInterval = 0.2
+        static let contentFadeInDuration: TimeInterval = 0.3
+        static let contentFadeOutDuration: TimeInterval = 0.12
+        /// Starts shrinking while the content is still fading out.
+        static let tuckDelay: TimeInterval = 0.08
+        static let tuckDuration: TimeInterval = 0.15
+        static let reducedMotionFadeInDuration: TimeInterval = 0.3
+        static let reducedMotionFadeOutDuration: TimeInterval = 0.2
+
+        struct Swell {
+            let scale: CGFloat
+            /// When the bar is largest, from the start.
+            let peak: TimeInterval
+            let duration: TimeInterval
+        }
+        static let appearSwell = Swell(scale: 1.023, peak: 0.08, duration: 0.32)
+        static let disappearSwell = Swell(scale: 1.018, peak: 0.28, duration: 0.44)
     }
 
     func dismiss(animated: Bool) {
         autoDismissTask?.cancel()
         guard let controller = hostingController else { return }
+        let model = self.model
         hostingController = nil
-        model = nil
+        self.model = nil
         nextToBarConstraint = nil
         clearOfChromeConstraint = nil
 
@@ -185,11 +275,7 @@ final class TranslationBannerPresenter {
             controller.removeFromParent()
         }
         if animated {
-            UIView.animate(withDuration: 0.2, animations: {
-                controller.view.alpha = 0
-            }, completion: { _ in
-                remove()
-            })
+            disappear(controller.view, model: model, completion: remove)
         } else {
             remove()
         }
@@ -233,6 +319,8 @@ final class TranslationBannerPresenter {
 /// What the presented banner shows, so the presenter can change it in place.
 private final class BannerModel: ObservableObject {
     @Published var state: TranslationBannerState
+    /// False while the empty card comes out of or goes back into the address bar.
+    @Published var showsContent = true
 
     init(state: TranslationBannerState) {
         self.state = state
@@ -259,7 +347,7 @@ private struct SwipeableTranslationBanner: View {
     @State private var isLeaving = false
 
     var body: some View {
-        TranslationBannerView(offer: offer, state: model.state, onTranslate: onTranslate)
+        TranslationBannerView(offer: offer, state: model.state, showsContent: model.showsContent, onTranslate: onTranslate)
             .offset(y: dragOffset)
             .opacity(isLeaving ? 0 : 1)
             .gesture(

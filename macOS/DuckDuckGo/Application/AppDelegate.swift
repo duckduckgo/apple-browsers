@@ -559,6 +559,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                             pixelHandler: DataBrokerProtectionMacOSPixelsHandler())
     }()
 
+    /// The fake subscription state set from the debug menu, which replaces the real one in Settings for internal users.
+    lazy var subscriptionStateSimulator: SubscriptionStateSimulating = SubscriptionStateSimulator(
+        keyValueStore: keyValueStore,
+        isAllowed: { [internalUserDecider] in internalUserDecider.isInternalUser }
+    )
+
     // MARK: - Win-back Campaign
     lazy var winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = {
         let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging

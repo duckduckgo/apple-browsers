@@ -67,6 +67,10 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     var keyValueStore: ThrowingKeyValueStoring?
 
+    private var subscriptionStateSimulator: SubscriptionStateSimulating? {
+        keyValueStore.map { SubscriptionStateSimulator(keyValueStore: $0, isAllowed: { true }) }
+    }
+
     private var subscriptionManager: SubscriptionManager {
         AppDependencyProvider.shared.subscriptionManager
     }
@@ -91,6 +95,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     private let titles = [
         Sections.authorization: "Authentication",
+        Sections.simulateSubscriptionState: "Simulate Subscription State",
         Sections.backgroundTokenRefresh: "Background Token Refresh",
         Sections.api: "Make API Call",
         Sections.appstore: "App Store",
@@ -109,6 +114,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     enum Sections: Int, CaseIterable {
         case authorization
+        case simulateSubscriptionState
         case backgroundTokenRefresh
         case api
         case appstore
@@ -225,6 +231,11 @@ final class SubscriptionDebugViewController: UITableViewController {
         return titles[section]
     }
 
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        guard Sections(rawValue: section) == .simulateSubscriptionState else { return nil }
+        return "Replaces the subscription state shown in Settings. The account, tokens and features keep their real state."
+    }
+
     var serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment {
         return subscriptionManager.currentEnvironment.serviceEnvironment
     }
@@ -250,6 +261,9 @@ final class SubscriptionDebugViewController: UITableViewController {
             case .none:
                 break
             }
+
+        case .simulateSubscriptionState:
+            configureSimulateSubscriptionStateCell(cell, row: indexPath.row)
 
         case .backgroundTokenRefresh:
             switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
@@ -439,6 +453,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Sections(rawValue: section) {
         case .authorization: return AuthorizationRows.allCases.count
+        case .simulateSubscriptionState: return SimulatedSubscriptionState.allCases.count + 1
         case .backgroundTokenRefresh: return BackgroundTokenRefreshRows.allCases.count
         case .api: return SubscriptionRows.allCases.count
         case .appstore: return AppStoreRows.allCases.count
@@ -466,6 +481,8 @@ final class SubscriptionDebugViewController: UITableViewController {
             case .showAccountDetails: showAccountDetails()
             default: break
             }
+        case .simulateSubscriptionState:
+            didSelectSimulateSubscriptionStateRow(indexPath.row)
         case .backgroundTokenRefresh:
             switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
             case .configure: showBackgroundTokenRefreshDebug()
@@ -521,6 +538,30 @@ final class SubscriptionDebugViewController: UITableViewController {
             break
         }
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    // MARK: Simulate Subscription State
+
+    private func configureSimulateSubscriptionStateCell(_ cell: UITableViewCell, row: Int) {
+        let states = SimulatedSubscriptionState.allCases
+        guard row < states.count else {
+            cell.textLabel?.text = "Remove All Simulated States"
+            cell.textLabel?.textColor = subscriptionStateSimulator?.simulatedState == nil ? .secondaryLabel : .systemRed
+            return
+        }
+        let state = states[row]
+        cell.textLabel?.text = state.title
+        cell.accessoryType = subscriptionStateSimulator?.simulatedState == state ? .checkmark : .none
+    }
+
+    private func didSelectSimulateSubscriptionStateRow(_ row: Int) {
+        guard let subscriptionStateSimulator else {
+            showAlert(title: "Unavailable", message: "No key-value store was provided to this screen.")
+            return
+        }
+        let states = SimulatedSubscriptionState.allCases
+        subscriptionStateSimulator.simulatedState = row < states.count ? states[row] : nil
+        tableView.reloadSections(IndexSet(integer: Sections.simulateSubscriptionState.rawValue), with: .none)
     }
 
     private func showBackgroundTokenRefreshDebug() {

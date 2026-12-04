@@ -33,6 +33,8 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
     private var purchasePlatformItem: NSMenuItem?
     private var regionOverrideItem: NSMenuItem?
+    private var simulateSubscriptionStateItem: NSMenuItem?
+    private let subscriptionStateSimulator: SubscriptionStateSimulating?
 
     var currentViewController: () -> NSViewController?
     let subscriptionManager: any SubscriptionManager
@@ -55,7 +57,9 @@ public final class SubscriptionDebugMenu: NSMenuItem {
                 subscriptionUserDefaults: UserDefaults,
                 wideEvent: WideEventManaging,
                 subscriptionSelectionHandler: SubscriptionSelectionHandler? = nil,
-                makeTokensDebugModel: (@MainActor () -> SubscriptionTokensDebugViewModel)? = nil) {
+                makeTokensDebugModel: (@MainActor () -> SubscriptionTokensDebugViewModel)? = nil,
+                subscriptionStateSimulator: SubscriptionStateSimulating? = nil) {
+        self.subscriptionStateSimulator = subscriptionStateSimulator
         self.currentEnvironment = currentEnvironment
         self.updateServiceEnvironment = updateServiceEnvironment
         self.updatePurchasingPlatform = updatePurchasingPlatform
@@ -77,6 +81,11 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         menu.addItem(NSMenuItem(title: "I Have a Subscription", action: #selector(activateSubscription), target: self))
         menu.addItem(NSMenuItem(title: "Remove Subscription From This Device", action: #selector(signOut), target: self))
         menu.addItem(NSMenuItem(title: "Show Account Details", action: #selector(showAccountDetails), target: self))
+        if subscriptionStateSimulator != nil {
+            let simulateSubscriptionStateItem = NSMenuItem(title: "Simulate Subscription State", action: nil, target: nil)
+            menu.addItem(simulateSubscriptionStateItem)
+            self.simulateSubscriptionStateItem = simulateSubscriptionStateItem
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Validate Token", action: #selector(validateToken), target: self))
         if makeTokensDebugModel != nil {
@@ -228,6 +237,40 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         menu.addItem(noProductsItem)
 
         return menu
+    }
+
+    private func makeSimulateSubscriptionStateSubmenu() -> NSMenu {
+        let menu = NSMenu(title: "")
+        let currentState = subscriptionStateSimulator?.simulatedState
+
+        for state in SimulatedSubscriptionState.allCases {
+            let item = NSMenuItem(title: state.title, action: #selector(simulateSubscriptionState(_:)), target: self)
+            item.representedObject = state.rawValue
+            item.state = currentState == state ? .on : .off
+            menu.addItem(item)
+        }
+
+        menu.addItem(.separator())
+        let removeItem = NSMenuItem(title: "Remove All Simulated States",
+                                    action: currentState == nil ? nil : #selector(removeSimulatedSubscriptionStates),
+                                    target: self)
+        menu.addItem(removeItem)
+
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "⚠️ Replaces the subscription state shown in Settings only", action: nil, target: nil))
+
+        return menu
+    }
+
+    @objc
+    func simulateSubscriptionState(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String else { return }
+        subscriptionStateSimulator?.simulatedState = SimulatedSubscriptionState(rawValue: rawValue)
+    }
+
+    @objc
+    func removeSimulatedSubscriptionStates() {
+        subscriptionStateSimulator?.simulatedState = nil
     }
 
     private func refreshSubmenu() {
@@ -544,6 +587,7 @@ extension SubscriptionDebugMenu: NSMenuDelegate {
     public func menuWillOpen(_ menu: NSMenu) {
         purchasePlatformItem?.submenu = makePurchasePlatformSubmenu()
         regionOverrideItem?.submenu = makeRegionOverrideItemSubmenu()
+        simulateSubscriptionStateItem?.submenu = makeSimulateSubscriptionStateSubmenu()
     }
 }
 

@@ -34,55 +34,91 @@ final class DuckAiDefaultModelNudgeStoreTests {
         DuckAiDefaultModelNudgeStore(keyValueStore: defaults)
     }
 
+    private let mistral = "mistral-small"
+    private let claude = "claude-haiku"
+
     @available(iOS 16, macOS 13, *)
-    @Test("A fresh device is not due", .timeLimit(.minutes(1)))
+    @Test("A fresh device is not due for any model", .timeLimit(.minutes(1)))
     func freshDeviceIsNotDue() {
-        #expect(makeStore().state == DuckAiDefaultModelNudgeState(nonDefaultPicks: 0, shown: false))
-        #expect(!makeStore().state.isDue)
+        #expect(makeStore().state == DuckAiDefaultModelNudgeState())
+        #expect(!makeStore().state.isDue(for: mistral))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("One non-default pick is not enough", .timeLimit(.minutes(1)))
-    func notDueAfterOnePick() {
+    @Test("The first nudge is due when the model of one sent chat is picked again", .timeLimit(.minutes(1)))
+    func firstNudgeAfterOneChat() {
         let store = makeStore()
-        store.recordNonDefaultPick()
+        store.recordSentChat(nonDefaultModelId: mistral)
 
-        #expect(!store.state.isDue)
+        #expect(store.state.isDue(for: mistral))
+        #expect(!store.state.isDue(for: claude))
+        #expect(!store.state.isDue(for: nil))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Due after the second non-default pick", .timeLimit(.minutes(1)))
-    func dueAfterTwoPicks() {
+    @Test("Another model or the default model restarts the streak", .timeLimit(.minutes(1)))
+    func streakRestarts() {
         let store = makeStore()
-        store.recordNonDefaultPick()
-        store.recordNonDefaultPick()
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordSentChat(nonDefaultModelId: nil)
+        #expect(!store.state.isDue(for: mistral))
 
-        #expect(store.state.isDue)
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordSentChat(nonDefaultModelId: claude)
+        #expect(!store.state.isDue(for: mistral))
+        #expect(store.state.isDue(for: claude))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Never due again once shown, however many picks follow", .timeLimit(.minutes(1)))
-    func notDueOnceShown() {
+    @Test("Once shown, the nudge comes back after two more chats on the same model", .timeLimit(.minutes(1)))
+    func recurringNudgeAfterTwoChats() {
         let store = makeStore()
-        store.recordNonDefaultPick()
-        store.recordNonDefaultPick()
-        store.markShown()
-        store.recordNonDefaultPick()
-        store.recordNonDefaultPick()
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordNudgeShown()
+        #expect(!store.state.isDue(for: mistral))
 
-        #expect(store.state.shown)
-        #expect(!store.state.isDue)
+        store.recordSentChat(nonDefaultModelId: mistral)
+        #expect(!store.state.isDue(for: mistral))
+
+        store.recordSentChat(nonDefaultModelId: mistral)
+        #expect(store.state.isDue(for: mistral))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("One close keeps the nudge coming, a second retires it", .timeLimit(.minutes(1)))
+    func twoDismissalsRetire() {
+        let store = makeStore()
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordNudgeShown()
+        store.recordDismissal()
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordSentChat(nonDefaultModelId: mistral)
+        #expect(store.state.isDue(for: mistral))
+
+        store.recordDismissal()
+        #expect(store.state.isRetired)
+        #expect(!store.state.isDue(for: mistral))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Following the Settings link retires the nudge", .timeLimit(.minutes(1)))
+    func settingsRetires() {
+        let store = makeStore()
+        store.recordSentChat(nonDefaultModelId: mistral)
+        store.recordSettingsOpened()
+
+        #expect(store.state.isRetired)
+        #expect(!store.state.isDue(for: mistral))
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("State survives a new store on the same defaults", .timeLimit(.minutes(1)))
     func persistsAcrossInstances() {
-        makeStore().recordNonDefaultPick()
-        makeStore().recordNonDefaultPick()
-        #expect(makeStore().state.isDue)
+        makeStore().recordSentChat(nonDefaultModelId: mistral)
+        makeStore().recordSentChat(nonDefaultModelId: mistral)
+        makeStore().recordDismissal()
 
-        makeStore().markShown()
-        #expect(makeStore().state == DuckAiDefaultModelNudgeState(nonDefaultPicks: 2, shown: true))
+        #expect(makeStore().state == DuckAiDefaultModelNudgeState(streakModelId: mistral, streakChats: 2, dismissals: 1))
     }
 }
 

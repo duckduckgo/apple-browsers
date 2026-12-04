@@ -334,15 +334,18 @@ public extension NewTabPageDataModel {
         case image, file, createImage
     }
 
-    /// The chip the sent text came from, even when the user edited it afterwards.
+    /// The chip the sent text came from, even when the user edited it afterwards. `set` stays a string so an
+    /// unknown value can't fail decoding of the chat that carries it.
     struct OmnibarPromptSuggestionRef: Codable, Equatable {
-        public let set: OmnibarPromptSuggestionSet
+        public let set: String
         public let id: String
 
-        public init(set: OmnibarPromptSuggestionSet, id: String) {
+        public init(set: String, id: String) {
             self.set = set
             self.id = id
         }
+
+        var chipSet: OmnibarPromptSuggestionSet? { OmnibarPromptSuggestionSet(rawValue: set) }
     }
 
     /// Params of `omnibar_promptSuggestionsShown`.

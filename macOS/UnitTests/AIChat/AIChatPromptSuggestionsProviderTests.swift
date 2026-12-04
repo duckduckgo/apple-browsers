@@ -374,7 +374,7 @@ struct AIChatPromptSuggestionsProviderTests {
             .appendingPathComponent("PixelDefinitions/pixels/definitions/aichat_prompt_suggestions_pixels.json5"), encoding: .utf8)
         let sets = AIChatPromptSuggestionsProvider.chipSets
         for chip in sets.image + sets.file + sets.createImage {
-            #expect(definitions.contains("\"\(chip.id)\""), "\(chip.id) is missing from the pixel definition")
+            #expect(definitions.components(separatedBy: "\"\(chip.id)\"").count - 1 >= 2, "\(chip.id) must be in both the clicked and sent definitions")
         }
     }
 }

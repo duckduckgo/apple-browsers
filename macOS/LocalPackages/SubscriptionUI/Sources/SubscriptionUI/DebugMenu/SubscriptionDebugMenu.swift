@@ -33,7 +33,7 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
     private var purchasePlatformItem: NSMenuItem?
     private var regionOverrideItem: NSMenuItem?
-    private var simulateSubscriptionStateItem: NSMenuItem?
+    private var simulateSubscriptionStateMenu: NSMenu?
     private let subscriptionStateSimulator: SubscriptionStateSimulating?
 
     var currentViewController: () -> NSViewController?
@@ -83,8 +83,12 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         menu.addItem(NSMenuItem(title: "Show Account Details", action: #selector(showAccountDetails), target: self))
         if subscriptionStateSimulator != nil {
             let simulateSubscriptionStateItem = NSMenuItem(title: "Simulate Subscription State", action: nil, target: nil)
+            let simulateSubscriptionStateMenu = NSMenu(title: "Simulate Subscription State")
+            populateSimulateSubscriptionStateMenu(simulateSubscriptionStateMenu)
+            simulateSubscriptionStateMenu.delegate = self
+            self.simulateSubscriptionStateMenu = simulateSubscriptionStateMenu
+            simulateSubscriptionStateItem.submenu = simulateSubscriptionStateMenu
             menu.addItem(simulateSubscriptionStateItem)
-            self.simulateSubscriptionStateItem = simulateSubscriptionStateItem
         }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Validate Token", action: #selector(validateToken), target: self))
@@ -239,8 +243,8 @@ public final class SubscriptionDebugMenu: NSMenuItem {
         return menu
     }
 
-    private func makeSimulateSubscriptionStateSubmenu() -> NSMenu {
-        let menu = NSMenu(title: "")
+    private func populateSimulateSubscriptionStateMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
         let currentState = subscriptionStateSimulator?.simulatedState
 
         for state in SimulatedSubscriptionState.allCases {
@@ -258,8 +262,6 @@ public final class SubscriptionDebugMenu: NSMenuItem {
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "⚠️ Replaces the subscription state shown in Settings only", action: nil, target: nil))
-
-        return menu
     }
 
     @objc
@@ -587,7 +589,11 @@ extension SubscriptionDebugMenu: NSMenuDelegate {
     public func menuWillOpen(_ menu: NSMenu) {
         purchasePlatformItem?.submenu = makePurchasePlatformSubmenu()
         regionOverrideItem?.submenu = makeRegionOverrideItemSubmenu()
-        simulateSubscriptionStateItem?.submenu = makeSimulateSubscriptionStateSubmenu()
+    }
+
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === simulateSubscriptionStateMenu else { return }
+        populateSimulateSubscriptionStateMenu(menu)
     }
 }
 

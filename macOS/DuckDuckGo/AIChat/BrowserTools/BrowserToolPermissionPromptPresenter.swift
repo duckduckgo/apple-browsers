@@ -20,6 +20,7 @@ import AIChat
 import AppKit
 import Combine
 import DesignResourcesKitIcons
+import PixelKit
 import SwiftUI
 import WebKit
 
@@ -43,6 +44,7 @@ final class BrowserToolPermissionPromptPresenter {
     private struct TranslatablePage {
         let languageCode: String
         var isDotCleared = false
+        var isDotShownReported = false
     }
 
     private struct Shown {
@@ -66,9 +68,11 @@ final class BrowserToolPermissionPromptPresenter {
     private var collectionChanges: [ObjectIdentifier: AnyCancellable] = [:]
     private var translatablePages: [TabIdentifier: TranslatablePage] = [:]
     private weak var localModelPromptWindow: NSWindow?
+    private let pixelFiring: PixelFiring?
 
-    init(windowControllersManager: WindowControllersManagerProtocol, respond: @escaping Respond) {
+    init(windowControllersManager: WindowControllersManagerProtocol, pixelFiring: PixelFiring? = PixelKit.shared, respond: @escaping Respond) {
         self.windowControllersManager = windowControllersManager
+        self.pixelFiring = pixelFiring
         self.respond = respond
     }
 
@@ -194,8 +198,16 @@ final class BrowserToolPermissionPromptPresenter {
             && !promptHoldsDuckAIButton(of: collection, for: tabID)
     }
 
+    /// The tab bar drew the dot for `tabID`. Reported once per page.
+    func translateDotDidShow(for tabID: TabIdentifier) {
+        guard translatablePages[tabID]?.isDotShownReported == false else { return }
+        translatablePages[tabID]?.isDotShownReported = true
+        pixelFiring?.fire(TranslateOfferPixel.dotShown, frequency: .dailyAndCount)
+    }
+
     func translate(tabID: TabIdentifier, in collection: TabCollectionViewModel) {
         guard showsTranslateItem(for: tabID, in: collection), collection.selectedTabViewModel?.tab.uuid == tabID else { return }
+        pixelFiring?.fire(TranslateOfferPixel.menuTranslateTapped, frequency: .dailyAndCount)
         translatablePages[tabID]?.isDotCleared = true
         refreshTranslateDots()
         let translator = windowController(for: collection)?.mainViewController.aiChatTranslator

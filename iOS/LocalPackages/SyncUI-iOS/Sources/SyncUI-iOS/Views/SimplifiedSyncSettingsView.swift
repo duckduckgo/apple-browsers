@@ -45,6 +45,7 @@ public struct SimplifiedSyncSettingsView: View {
         List {
             syncWarningBanners
             headerSection
+            newDevicesCardSection
 
             if model.isSyncEnabled {
                 syncEnabledSections
@@ -107,6 +108,24 @@ extension SimplifiedSyncSettingsView {
                 SyncWarningMessageView(title: UserText.syncUnavailableTitle, message: UserText.syncUnavailableMessageUpgradeRequired)
             } else {
                 SyncWarningMessageView(title: UserText.syncUnavailableTitle, message: UserText.syncUnavailableMessage)
+            }
+        }
+    }
+
+    @ViewBuilder
+    var newDevicesCardSection: some View {
+        if #available(iOS 18.0, *), model.isNewDevicesCardVisible {
+            // Capture the displayed IDs so dismissal cannot also remove events that arrive before the next render.
+            let eventIDs = Set(model.pendingLoginEvents.map(\.id))
+            Section {
+                SyncSettingsTipView(
+                    tip: SyncSettingsTip(kind: .newDevices(eventIDs),
+                                         titleText: model.newDevicesCardTitle,
+                                         messageText: model.newDevicesCardMessage,
+                                         actionText: UserText.newDevicesCardReview),
+                    action: model.showDeviceActivity,
+                    dismiss: { model.dismissPendingLoginEvents(withIDs: eventIDs) }
+                )
             }
         }
     }
@@ -600,7 +619,8 @@ extension SimplifiedSyncSettingsView {
         if model.canShowDeviceActivity,
            let deviceActivityViewModel = model.deviceActivityViewModel {
             // Keep programmatic navigation mounted even when the entry-point row is below the fold.
-            NavigationLink(destination: DeviceActivityView(model: deviceActivityViewModel), isActive: $model.isDeviceActivityPresented) {
+            NavigationLink(destination: DeviceActivityView(model: deviceActivityViewModel)
+                .onAppear(perform: model.deviceActivityDidOpen), isActive: $model.isDeviceActivityPresented) {
                 EmptyView()
             }
             .accessibilityHidden(true)

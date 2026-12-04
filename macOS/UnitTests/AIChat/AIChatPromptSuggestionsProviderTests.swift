@@ -27,6 +27,8 @@ import NewTabPage
 import PrivacyConfig
 import Testing
 
+@_spi(Testing) import PixelKit
+
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -324,5 +326,55 @@ struct AIChatPromptSuggestionsProviderTests {
         #expect(chipIDs(provider, [image]).isEmpty)
         #expect(chipIDs(provider, [file]).isEmpty)
         #expect(chipIDs(provider, [], createImage: true).isEmpty)
+    }
+
+    // MARK: - Pixels
+
+    private func makePixelProvider() -> (AIChatPromptSuggestionsProvider, PixelKitMock) {
+        let pixels = PixelKitMock()
+        let provider = AIChatPromptSuggestionsProvider(keyValueStore: store, featureFlagger: featureFlagger, chatsObserver: storage, pixelFiring: pixels)
+        return (provider, pixels)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Shown, clicked and sent each fire once with set, chip id and surface", .timeLimit(.minutes(1)))
+    func pixelsCarryTheirParameters() {
+        let (provider, pixels) = makePixelProvider()
+
+        provider.reportShown(set: .createImage, surface: .promptBar)
+        provider.reportClicked(set: .createImage, id: "sticker", surface: .promptBar)
+        provider.reportPromptSent(set: .createImage, id: "sticker", surface: .promptBar)
+
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == [
+            "aichat_prompt_suggestions_shown_macos",
+            "aichat_prompt_suggestion_clicked_macos",
+            "aichat_prompt_suggestion_prompt_sent_macos"
+        ])
+        #expect(pixels.actualFireCalls[0].pixel.parameters == ["set": "create", "surface": "prompt_bar"])
+        #expect(pixels.actualFireCalls[1].pixel.parameters == ["set": "create", "chip_id": "sticker", "surface": "prompt_bar"])
+        #expect(pixels.actualFireCalls[2].pixel.parameters == ["set": "create", "chip_id": "sticker", "surface": "prompt_bar"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A chip id that isn't in the set is not reported", .timeLimit(.minutes(1)))
+    func unknownChipIdIsDropped() {
+        let (provider, pixels) = makePixelProvider()
+
+        provider.reportClicked(set: .image, id: "summarize", surface: .newTabPage)
+        provider.reportPromptSent(set: .file, id: "<script>", surface: .newTabPage)
+
+        #expect(pixels.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Every chip id has a pixel definition value", .timeLimit(.minutes(1)))
+    func chipIdsMatchDefinition() throws {
+        let definitions = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PixelDefinitions/pixels/definitions/aichat_prompt_suggestions_pixels.json5"), encoding: .utf8)
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+        for chip in sets.image + sets.file + sets.createImage {
+            #expect(definitions.components(separatedBy: "\"\(chip.id)\"").count - 1 >= 2, "\(chip.id) must be in both the clicked and sent definitions")
+        }
     }
 }

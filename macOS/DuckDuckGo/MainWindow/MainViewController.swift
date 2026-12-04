@@ -547,6 +547,7 @@ final class MainViewController: NSViewController {
         if visible {
             // Re-expanding from unfocused-in-duck.ai keeps the container on screen; fully reactivate suggestions.
             aiChatOmnibarContainerViewController.setSuggestionsCollapsedByUnfocus(false)
+            aiChatOmnibarContainerViewController.refreshPromptSuggestions()
 
             let desiredHeight = aiChatOmnibarTextContainerViewController.calculateDesiredPanelHeight()
             let suggestionsHeight = aiChatOmnibarContainerViewController.suggestionsHeight
@@ -566,6 +567,11 @@ final class MainViewController: NSViewController {
         }
 
         mainView.isAIChatOmnibarContainerShown = visible
+
+        if visible {
+            // The row only counts as shown once the panel is on screen.
+            aiChatOmnibarContainerViewController.refreshPromptSuggestions()
+        }
 
         navigationBarViewController.addressBarViewController?.setAIChatOmnibarVisible(visible, shouldKeepSelection: shouldKeepSelection)
 
@@ -603,6 +609,7 @@ final class MainViewController: NSViewController {
         aiChatOmnibarContainerViewController.omnibarController.inputOutcomeMeasurement.inputClosed()
         mainView.updateAIChatOmnibarContainerHeight(0, animated: true)
         mainView.isAIChatOmnibarContainerShown = false
+        aiChatOmnibarContainerViewController.promptSuggestionsPanelDidHide()
         aiChatOmnibarTextContainerViewController.stopEventMonitoring()
     }
 

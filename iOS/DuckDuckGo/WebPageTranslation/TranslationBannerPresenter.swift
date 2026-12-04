@@ -55,6 +55,8 @@ final class TranslationBannerPresenter {
     private var hostingController: UIViewController?
     private var model: BannerModel?
     private var autoDismissTask: Task<Void, Never>?
+    /// Called when an offer closes without translating, by the user or by timing out; not when code dismisses it.
+    var onOfferDismissed: ((WebPageTranslationPixel.DismissReason) -> Void)?
 
     init(appSettings: AppSettings,
          autoDismissDelay: TimeInterval = 5,
@@ -110,8 +112,9 @@ final class TranslationBannerPresenter {
         let banner = SwipeableTranslationBanner(offer: offer,
                                                 model: model,
                                                 onTranslate: onTranslate,
-                                                onDismiss: { [weak self] animated in
-                                                    self?.dismiss(animated: animated)
+                                                onDismiss: { [weak self] reason in
+                                                    // A swipe has already carried the banner off.
+                                                    self?.dismissOffer(reason, animated: reason != .swipe)
                                                 },
                                                 onDraggingChanged: { [weak self] isDragging in
                                                     // Never time out under the user's finger.
@@ -195,6 +198,13 @@ final class TranslationBannerPresenter {
         }
     }
 
+    private func dismissOffer(_ reason: WebPageTranslationPixel.DismissReason, animated: Bool) {
+        if model?.state == .offer {
+            onOfferDismissed?(reason)
+        }
+        dismiss(animated: animated)
+    }
+
     /// Moves the banner with the address bar as the bar shows, hides or shrinks.
     func followAddressBar() {
         guard let constraint = nextToBarConstraint, let addressBar, let hostView = hostingController?.view.superview else { return }
@@ -225,7 +235,7 @@ final class TranslationBannerPresenter {
         autoDismissTask = Task { [weak self] in
             try? await Task.sleep(interval: delay)
             guard let self, !Task.isCancelled, !(staysForVoiceOver && self.isVoiceOverRunning()) else { return }
-            self.dismiss(animated: true)
+            self.dismissOffer(.timeout, animated: true)
         }
     }
 }
@@ -251,7 +261,7 @@ private struct SwipeableTranslationBanner: View {
     let offer: TranslationOffer
     @ObservedObject var model: BannerModel
     let onTranslate: () -> Void
-    let onDismiss: (_ animated: Bool) -> Void
+    let onDismiss: (_ reason: WebPageTranslationPixel.DismissReason) -> Void
     let onDraggingChanged: (_ isDragging: Bool) -> Void
 
     @State private var dragOffset: CGFloat = 0
@@ -285,9 +295,9 @@ private struct SwipeableTranslationBanner: View {
                             dragOffset = direction * max(abs(predicted), Constants.minimumExitDistance)
                             isLeaving = true
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + Constants.exitDuration) { onDismiss(false) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Constants.exitDuration) { onDismiss(.swipe) }
                     }
             )
-            .accessibilityAction(.escape) { onDismiss(true) }
+            .accessibilityAction(.escape) { onDismiss(.accessibility) }
     }
 }

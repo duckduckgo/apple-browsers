@@ -294,5 +294,99 @@
                 "enum": ["0", "90", "100"]
             }
         ]
+    },
+    "page-translation_offer_banner-dismissed": {
+        "description": "The translation offer banner closes without the user translating: swiped away, closed with the accessibility escape gesture, or timed out after 5 seconds. Not sent when the app closes it, such as on navigation.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "description": "swipe, accessibility (the escape gesture) or timeout.",
+                "type": "string",
+                "enum": ["swipe", "timeout", "accessibility"]
+            }
+        ]
+    },
+    "page-translation_settings_pack-deleted": {
+        "description": "A language pack is deleted in Settings > Translations, once its Undo toast closes and the files are removed.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_settings_pack-delete-undone": {
+        "description": "The user taps Undo on the toast after deleting a language pack in Settings > Translations.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_translated_u": {
+        "description": "The first page translated on this install: sent once, when any part of a page is first translated.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "page-translation_model_loaded": {
+        "description": "A translation model is loaded into memory before its first batch, as a timing sample. Sent once per load; switching pairs or a pack deleted since loads it again.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration_ms",
+                "description": "Load time as the bucket's lower bound in milliseconds: 0 is under 250 ms, 2000 is 2 s or more.",
+                "type": "string",
+                "enum": ["0", "250", "500", "1000", "2000"]
+            }
+        ]
+    },
+    "page-translation_model-delete_failed": {
+        "description": "Deleting a language pack fails: one the manifest no longer lists, or one the user deleted in Settings > Translations.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "description": "manifest (a pack the server no longer lists) or settings (deleted by the user).",
+                "type": "string",
+                "enum": ["manifest", "settings"]
+            },
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
+        ]
     }
 }

@@ -91,6 +91,48 @@ final class TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func deleteReportsWhenItCompletes() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: [try pack("es-en", fileSizes: [1])]), instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        #expect(instrumentation.names.isEmpty)
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_settings_pack-deleted"])
+        #expect(instrumentation.pixels.first?.parameters == ["pair": "es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func undoReportsTheUndoNotTheDelete() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: [try pack("es-en", fileSizes: [1])]), instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        toasts.undo()
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_settings_pack-delete-undone"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func failedDeleteReportsItsSource() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        store.failsToDelete = true
+        let viewModel = makeViewModel(store, instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_model-delete_failed"])
+        #expect(instrumentation.pixels.first?.parameters == ["source": "settings", "pair": "es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func toggleReportsItsNewValue() {
         let instrumentation = WebPageTranslationInstrumentationSpy()
         let viewModel = makeViewModel(FakePacksStore(packs: []), instrumentation: instrumentation)

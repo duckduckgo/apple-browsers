@@ -1,0 +1,111 @@
+{
+    "page-translation_offer_banner-shown": {
+        "description": "The translation banner appears on a page detected in a language the user doesn't read, offering to translate it on the device.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, source then target language code, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_offer_not-offered": {
+        "description": "A loaded page gets no translation offer, in the banner or the menu, because there's no language pair for its language or its language couldn't be detected reliably. Pages in the user's first language aren't counted.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["page_load"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "description": "missing-language: no pair from the page's language to one of the user's languages. unreliable: the language couldn't be detected reliably.",
+                "type": "string",
+                "enum": ["missing-language", "unreliable"]
+            },
+            {
+                "key": "source_language",
+                "description": "The page's detected language code, such as pl. Only with reason missing-language.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_translate_started": {
+        "description": "A page translation starts, from the banner, the browsing menu or the Retry button on the download-failed toast.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "entry",
+                "description": "Where the user started it.",
+                "type": "string",
+                "enum": ["banner", "menu", "retry"]
+            },
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "downloaded",
+                "description": "Whether the language pack downloads first.",
+                "type": "string",
+                "enum": ["yes", "no"]
+            }
+        ]
+    },
+    "page-translation_download-sheet_shown": {
+        "description": "The Download Language Pack sheet appears after the user asks to translate a page whose language pack isn't installed. Sheet dismissals are this minus page-translation_download-sheet_confirmed.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_download-sheet_confirmed": {
+        "description": "The user taps Download and Translate on the Download Language Pack sheet.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_show-original": {
+        "description": "The user taps Show Original Page in the browsing menu to revert a translated page.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "page-translation_settings_ask-toggled": {
+        "description": "The user turns Ask to Translate Pages on or off in Settings > Translations.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "enabled",
+                "description": "The setting's new value.",
+                "type": "boolean"
+            }
+        ]
+    }
+}

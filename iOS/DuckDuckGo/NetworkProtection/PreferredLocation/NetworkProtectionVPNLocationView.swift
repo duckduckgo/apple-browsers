@@ -19,6 +19,7 @@
 
 import Foundation
 import SwiftUI
+import DesignResourcesKitIcons
 
 struct NetworkProtectionVPNLocationView: View {
     @StateObject var model = NetworkProtectionVPNLocationViewModel()
@@ -130,10 +131,9 @@ private struct CountryItem: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .resizable()
+                        Image(uiImage: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal)
                             .frame(width: 22, height: 22)
-                            .tint(.init(designSystemColor: .textSecondary))
+                            .foregroundStyle(Color(designSystemColor: .textSecondary))
                     }
                 }
             }

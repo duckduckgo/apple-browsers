@@ -36,13 +36,13 @@ final class UTIDefaultModelNudgeTests {
 
     private var isFeatureOn = true
     private var isFireMode = false
+    private var isPad = false
     private var surface: UnifiedToggleInputPixelSurface = .duckAI
     private var defaultOrigin: AIChatNewChatSelection.Origin = .server
     private var selectedModelId: String? = defaultModel
     private var isNewChat = true
     private var hasLivePage = true
 
-    private var scheduled: [DispatchWorkItem] = []
     private var openedSettings = 0
     private var source: UTIFooterDefaultModelNudgeSource!
     private var controller: UTIFooterController!
@@ -53,6 +53,7 @@ final class UTIDefaultModelNudgeTests {
         source = UTIFooterDefaultModelNudgeSource(store: store, context: { [unowned self] in
             UTIDefaultModelNudgeContext(isFeatureOn: isFeatureOn,
                                         isFireMode: isFireMode,
+                                        isPad: isPad,
                                         surface: surface,
                                         newChatDefault: AIChatNewChatSelection(modelId: Self.defaultModel,
                                                                                reasoningEffort: nil,
@@ -60,7 +61,7 @@ final class UTIDefaultModelNudgeTests {
                                         selectedModelId: selectedModelId,
                                         isNewChat: isNewChat,
                                         hasLivePage: hasLivePage)
-        }, schedule: { [unowned self] _, work in scheduled.append(work) })
+        })
         controller = UTIFooterController(viewModel: nil, defaultModelNudge: source,
                                          createImagePixelFiring: MockCreateImagePixelFiring(), animator: { $0() })
         controller.onOpenDefaultModelSettings = { [unowned self] in openedSettings += 1 }
@@ -76,6 +77,11 @@ final class UTIDefaultModelNudgeTests {
         controller.currentMessages.contains { $0.id == .defaultModelNudge }
     }
 
+    /// The footer reports what it put on screen, as the view does after each layout.
+    private func reportVisible() {
+        controller.footerVisibilityChanged(visible: controller.currentMessages.map(\.id))
+    }
+
     private func pick(_ modelId: String) {
         let previous = selectedModelId
         selectedModelId = modelId
@@ -83,232 +89,264 @@ final class UTIDefaultModelNudgeTests {
         reportVisible()
     }
 
-    private func reportVisible() {
-        controller.footerVisibilityChanged(visible: controller.currentMessages.map(\.id))
-    }
-
-    /// Runs the "seen for a second" timer, as the main queue would.
-    private func elapseSeenDelay() {
-        let pending = scheduled
-        scheduled = []
-        pending.filter { !$0.isCancelled }.forEach { $0.perform() }
-    }
-
-    private func submitPrompt() {
+    /// As the coordinator does: the footer hears the prompt before the chat counts as started.
+    private func send() {
         controller.recordPromptSubmitted()
         isNewChat = false
-        controller.refreshDefaultModelNudge()
-    }
-
-    private func startNewChat(on modelId: String) {
-        selectedModelId = modelId
-        isNewChat = true
         controller.refreshDefaultModelNudge()
         reportVisible()
     }
 
-    // MARK: - Counting
+    private func leaveChat() {
+        controller.defaultModelNudgeLeftChat()
+        reportVisible()
+    }
+
+    /// New Chat keeps the model already selected unless `modelId` says what it starts on.
+    private func startNewChat(on modelId: String? = nil) {
+        controller.defaultModelNudgeLeftChat()
+        isNewChat = true
+        if let modelId { selectedModelId = modelId }
+        controller.refreshDefaultModelNudge()
+        reportVisible()
+    }
+
+    /// A whole new chat started on `modelId` and sent.
+    private func sendNewChat(on modelId: String) {
+        startNewChat(on: modelId)
+        send()
+    }
+
+    /// Chat 1 on the other model, then chat 2 picks it again, which brings the first nudge up.
+    private func showFirstNudge() {
+        sendNewChat(on: Self.otherModel)
+        startNewChat()
+        pick(Self.otherModel)
+    }
+
+    // MARK: - Streak
 
     @available(iOS 16, macOS 13, *)
-    @Test("Shows on the second pick of a non-default model, not the first", .timeLimit(.minutes(1)))
-    func showsOnSecondNonDefaultPick() {
+    @Test("First nudge: picking the same non-default model in the second new chat", .timeLimit(.minutes(1)))
+    func firstNudgeOnSecondChat() {
+        startNewChat()
         pick(Self.otherModel)
+        #expect(!isNudgeShown, "nothing sent on it yet")
+        send()
         #expect(!isNudgeShown)
 
-        pick(Self.thirdModel)
-        #expect(isNudgeShown)
+        startNewChat()
+        #expect(isNudgeShown, "the new chat starts on the model the last one used")
         #expect(controller.currentMessage?.title == "You can change your default model for all new chats in Settings.")
         #expect(controller.currentMessage?.link?.text == "Settings")
         #expect(controller.currentMessage?.isDismissible == true)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Picking the default model does not count", .timeLimit(.minutes(1)))
-    func defaultPicksDoNotCount() {
+    @Test("After a nudge, it comes back once two more new chats were sent on that model", .timeLimit(.minutes(1)))
+    func recurringNudgeAfterTwoMoreChats() {
+        showFirstNudge()
+        #expect(isNudgeShown)
+        controller.dismiss(.defaultModelNudge)
+
+        sendNewChat(on: Self.otherModel)
+        startNewChat()
+        #expect(!isNudgeShown, "one chat since the nudge is not enough")
         pick(Self.otherModel)
-        pick(Self.defaultModel)
-        pick(Self.defaultModel)
+        send()
 
-        #expect(store.state.nonDefaultPicks == 1)
-        #expect(!isNudgeShown)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Never counted or shown on the address bar, in Fire mode, with a user default, or with the flag off",
-          .timeLimit(.minutes(1)),
-          arguments: ["addressBar", "fire", "userDefault", "userDefaultUnavailable", "flagOff"])
-    func ineligibleInputsNeitherCountNorShow(_ condition: String) {
-        switch condition {
-        case "addressBar": surface = .addressBar
-        case "fire": isFireMode = true
-        case "userDefault": defaultOrigin = .user
-        case "userDefaultUnavailable": defaultOrigin = .userDefaultUnavailable
-        default: isFeatureOn = false
-        }
-
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-
-        #expect(store.state.nonDefaultPicks == 0)
-        #expect(!isNudgeShown)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Shows on the contextual sheet too", .timeLimit(.minutes(1)))
-    func showsOnContextualSheet() {
-        surface = .contextualChat
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-
+        startNewChat()
         #expect(isNudgeShown)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A due nudge hides once the input leaves eligibility, such as on the address bar", .timeLimit(.minutes(1)))
-    func dueNudgeHidesWhenIneligible() {
-        pick(Self.otherModel)
+    @Test("Sending on another model starts the streak over", .timeLimit(.minutes(1)))
+    func modelChangeRestartsStreak() {
+        sendNewChat(on: Self.otherModel)
+        sendNewChat(on: Self.thirdModel)
+
+        startNewChat(on: Self.otherModel)
+        #expect(!isNudgeShown)
+
         pick(Self.thirdModel)
         #expect(isNudgeShown)
+    }
 
-        surface = .addressBar
+    @available(iOS 16, macOS 13, *)
+    @Test("Sending on the default model ends the streak", .timeLimit(.minutes(1)))
+    func defaultModelEndsStreak() {
+        sendNewChat(on: Self.otherModel)
+        sendNewChat(on: Self.defaultModel)
+
+        startNewChat()
+        pick(Self.otherModel)
+
+        #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Picks without sending don't count", .timeLimit(.minutes(1)))
+    func picksWithoutSendDoNotCount() {
+        pick(Self.otherModel)
+        pick(Self.thirdModel)
+        pick(Self.otherModel)
+        startNewChat()
+        pick(Self.otherModel)
+
+        #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A chat that showed the nudge doesn't count toward the next one", .timeLimit(.minutes(1)))
+    func nudgedChatDoesNotCount() {
+        showFirstNudge()
+        send()
+        leaveChat()
+
+        sendNewChat(on: Self.otherModel)
+        startNewChat()
+
+        #expect(!isNudgeShown, "only one counted chat since the nudge")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A due nudge kept off screen leaves the streak running", .timeLimit(.minutes(1)))
+    func dueButNotDisplayedKeepsStreak() {
+        sendNewChat(on: Self.otherModel)
+        controller.setSuppressed(true)
+        startNewChat()
+        send()
+        controller.setSuppressed(false)
+
+        startNewChat()
+
+        #expect(isNudgeShown)
+    }
+
+    // MARK: - In its chat
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Stays in its chat after the send, and goes when the input leaves the chat", .timeLimit(.minutes(1)))
+    func staysInItsChatUntilLeaving() {
+        showFirstNudge()
+
+        send()
+        #expect(isNudgeShown)
+        send()
+        #expect(isNudgeShown)
+
+        leaveChat()
+        #expect(!isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Does not follow the input to another tab or a new chat", .timeLimit(.minutes(1)))
+    func doesNotFollowToAnotherChat() {
+        showFirstNudge()
+
+        leaveChat()
+        isNewChat = true
         controller.refreshDefaultModelNudge()
+        #expect(!isNudgeShown, "another tab on a new chat")
 
+        startNewChat()
         #expect(!isNudgeShown)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Without a Duck.ai page to open settings in, picks neither count nor show it", .timeLimit(.minutes(1)))
-    func noLivePageNeitherCountsNorShows() {
-        surface = .contextualChat
+    @Test("Hides when the input leaves eligibility, such as losing its page", .timeLimit(.minutes(1)))
+    func hidesWhenIneligible() {
+        showFirstNudge()
+
         hasLivePage = false
+        controller.refreshDefaultModelNudge()
 
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
+        #expect(!isNudgeShown)
+    }
 
-        #expect(store.state.nonDefaultPicks == 0)
+    // MARK: - Close and Settings
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Closing hides it; closing a second nudge retires it", .timeLimit(.minutes(1)))
+    func twoClosesRetire() {
+        showFirstNudge()
+        controller.dismiss(.defaultModelNudge)
+        #expect(!isNudgeShown)
+        #expect(openedSettings == 0)
+
+        sendNewChat(on: Self.otherModel)
+        sendNewChat(on: Self.otherModel)
+        startNewChat()
+        #expect(isNudgeShown)
+        controller.dismiss(.defaultModelNudge)
+
+        for _ in 0..<3 { sendNewChat(on: Self.otherModel) }
+        startNewChat()
         #expect(!isNudgeShown)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A due nudge hides while the page is gone and shows again once one binds", .timeLimit(.minutes(1)))
-    func dueNudgeFollowsLivePage() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-        #expect(isNudgeShown)
+    @Test("Settings hides it for good and asks to open settings once", .timeLimit(.minutes(1)))
+    func settingsRetiresAndOpensOnce() {
+        showFirstNudge()
 
-        hasLivePage = false
-        controller.refreshDefaultModelNudge()
-        reportVisible()
+        controller.openDefaultModelSettings()
         #expect(!isNudgeShown)
-        elapseSeenDelay()
-        #expect(!store.state.shown)
+        #expect(openedSettings == 1)
 
-        hasLivePage = true
-        controller.refreshDefaultModelNudge()
-        #expect(isNudgeShown)
+        controller.openDefaultModelSettings()
+        #expect(openedSettings == 1, "a hidden nudge has no link to tap")
+
+        for _ in 0..<3 { sendNewChat(on: Self.otherModel) }
+        startNewChat()
+        #expect(!isNudgeShown)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("A Settings tap that lands after the page went away neither retires it nor opens anything",
           .timeLimit(.minutes(1)))
     func settingsTapWithoutLivePageDoesNothing() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
+        showFirstNudge()
 
         hasLivePage = false
         controller.openDefaultModelSettings()
-
-        #expect(!store.state.shown)
         #expect(openedSettings == 0)
-    }
 
-    // MARK: - Seen, submit, retire
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Marked shown only after it stays visible for the seen delay", .timeLimit(.minutes(1)))
-    func markedShownAfterSeenDelay() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-        #expect(!store.state.shown)
-
-        elapseSeenDelay()
-
-        #expect(store.state.shown)
-        #expect(isNudgeShown, "stays up for the rest of this prompt")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Gone for good after the next prompt once it has been seen", .timeLimit(.minutes(1)))
-    func goneAfterSubmitOnceSeen() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-        elapseSeenDelay()
-
-        submitPrompt()
-        #expect(!isNudgeShown)
-
-        startNewChat(on: Self.otherModel)
-        pick(Self.thirdModel)
-        #expect(!isNudgeShown)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Once seen, it stays in its chat but does not follow the input to another chat",
-          .timeLimit(.minutes(1)))
-    func seenNudgeStaysInItsChat() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-        elapseSeenDelay()
-        #expect(isNudgeShown)
-
-        controller.defaultModelNudgeLeftChat()
-        startNewChat(on: Self.otherModel)
-
-        #expect(!isNudgeShown)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A flash shorter than the seen delay does not use it up", .timeLimit(.minutes(1)))
-    func flashDoesNotCountAsShown() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-
-        submitPrompt()
-        elapseSeenDelay()
-        #expect(!store.state.shown)
-        #expect(!isNudgeShown)
-
-        startNewChat(on: Self.otherModel)
+        hasLivePage = true
+        controller.refreshDefaultModelNudge()
         #expect(isNudgeShown)
     }
 
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing it marks it shown and hides it", .timeLimit(.minutes(1)))
-    func closeRetires() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
-
-        controller.dismiss(.defaultModelNudge)
-
-        #expect(store.state.shown)
-        #expect(!isNudgeShown)
-        #expect(openedSettings == 0)
-    }
+    // MARK: - Eligibility
 
     @available(iOS 16, macOS 13, *)
-    @Test("The Settings link marks it shown, hides it and asks to open settings once", .timeLimit(.minutes(1)))
-    func settingsLinkRetiresAndOpens() {
-        pick(Self.otherModel)
-        pick(Self.thirdModel)
+    @Test("Never counted or shown on the address bar, in Fire mode, on iPad, without a page, with a user default, or with the flag off",
+          .timeLimit(.minutes(1)),
+          arguments: ["addressBar", "fire", "iPad", "noLivePage", "userDefault", "userDefaultUnavailable", "flagOff"])
+    func ineligibleInputsNeitherCountNorShow(_ condition: String) {
+        switch condition {
+        case "addressBar": surface = .addressBar
+        case "fire": isFireMode = true
+        case "iPad": isPad = true
+        case "noLivePage": hasLivePage = false
+        case "userDefault": defaultOrigin = .user
+        case "userDefaultUnavailable": defaultOrigin = .userDefaultUnavailable
+        default: isFeatureOn = false
+        }
 
-        controller.openDefaultModelSettings()
-
-        #expect(store.state.shown)
+        sendNewChat(on: Self.otherModel)
+        sendNewChat(on: Self.otherModel)
+        startNewChat()
         #expect(!isNudgeShown)
-        #expect(openedSettings == 1)
 
-        controller.openDefaultModelSettings()
-        #expect(openedSettings == 1, "a hidden nudge has no link to tap")
+        surface = .duckAI
+        isFireMode = false
+        isPad = false
+        hasLivePage = true
+        defaultOrigin = .server
+        isFeatureOn = true
+        controller.refreshDefaultModelNudge()
+        #expect(!isNudgeShown, "none of those chats counted")
     }
 
     @available(iOS 16, macOS 13, *)

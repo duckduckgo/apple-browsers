@@ -1600,6 +1600,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             guard let self, !isApplyingState else { return nil }
             return UTIDefaultModelNudgeContext(isFeatureOn: featureFlagger.isFeatureOn(.aiChatDefaultModelNudge),
                                                isFireMode: viewController.handler.isFireTab,
+                                               isPad: UIDevice.current.userInterfaceIdiom == .pad,
                                                surface: pixelSurface,
                                                newChatDefault: modelStore.newChatDefaultSelection,
                                                selectedModelId: persistedModelId,

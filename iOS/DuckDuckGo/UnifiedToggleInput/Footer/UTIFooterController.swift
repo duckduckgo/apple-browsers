@@ -38,7 +38,7 @@ final class UTIFooterController {
     var onTermsOfServiceVisibilityChanged: ((Bool) -> Void)?
     var onAttachmentPrivacyEvent: ((AttachmentPrivacyPixel.Action, UTIAttachmentPrivacyKind) -> Void)?
     var onMessagesChanged: (() -> Void)?
-    /// The nudge's Settings link, already retired by the time this runs.
+    /// The nudge's Settings link, already recorded and closed by the time this runs.
     var onOpenDefaultModelSettings: (() -> Void)?
 
     private let termsOfServiceStore: DuckAiTermsOfServiceStore?
@@ -125,7 +125,7 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    /// The input moved to another tab, page or new chat, so a nudge seen in the previous one stays there.
+    /// The input moved to another tab, page or new chat, so a nudge shown in the previous one stays there.
     func defaultModelNudgeLeftChat() {
         guard let defaultModelNudge else { return }
         defaultModelNudge.leaveChat()
@@ -217,7 +217,7 @@ final class UTIFooterController {
         case .multiTabPromotion:
             multiTabPromotion?.dismiss()
         case .defaultModelNudge:
-            defaultModelNudge?.retire()
+            defaultModelNudge?.dismiss()
         case .highUsage:
             highUsageMeasurement.warningDismissed()
             highUsageNotice?.dismissCurrent()
@@ -233,9 +233,7 @@ final class UTIFooterController {
             multiTabPromotion?.recordDisplay()
         }
         if entered.contains(.defaultModelNudge) {
-            defaultModelNudge?.displayBegan()
-        } else if !next.contains(.defaultModelNudge) {
-            defaultModelNudge?.displayEnded()
+            defaultModelNudge?.recordDisplay()
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -279,18 +277,17 @@ final class UTIFooterController {
         measurement.modelSwitched()
         highUsageMeasurement.modelSwitched()
         viewModel?.userSwitchedModel(from: previousModelId, to: modelId)
-        defaultModelNudge?.recordPick(of: modelId)
         highUsageNotice?.refresh()
         applyCurrentState()
     }
 
 
-    /// Re-checks the nudge, so a tap that lands after the page went away neither retires it nor opens anything.
+    /// Re-checks the nudge, so a tap that lands after the page went away neither records it nor opens anything.
     func openDefaultModelSettings() {
         guard visibleIDs.contains(.defaultModelNudge), defaultModelNudge?.isPresented == true else { return }
         beginDismissal()
         defer { finishDismissal() }
-        defaultModelNudge?.retire()
+        defaultModelNudge?.recordSettingsOpened()
         onOpenDefaultModelSettings?()
     }
 
@@ -358,9 +355,6 @@ final class UTIFooterController {
         applicableWarning = warning
         let eligible = retainedMessageIDs.map { retained in applicable.filter { retained.contains($0.id) } } ?? applicable
         let messages = isSuppressed ? [] : UTIFooterItem.visible(from: eligible, isEditing: isEditing)
-        if !messages.contains(where: { $0.id == .defaultModelNudge }) {
-            defaultModelNudge?.displayEnded()
-        }
         guard messages != currentMessages else { return }
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))

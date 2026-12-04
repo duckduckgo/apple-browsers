@@ -24,11 +24,13 @@ import Foundation
 struct UTIDefaultModelNudgeContext: Equatable {
     let isFeatureOn: Bool
     let isFireMode: Bool
+    /// Footer links don't open anything on iPad yet, so the nudge stays on iPhone.
+    let isPad: Bool
     let surface: UnifiedToggleInputPixelSurface
     /// What new chats start on; `nil` while new chats don't start on a default.
     let newChatDefault: AIChatNewChatSelection?
     let selectedModelId: String?
-    /// No prompt sent in this chat yet. The nudge is about new chats, so it only shows before the first one.
+    /// No prompt sent in this chat yet. Only new chats count toward the streak or start a nudge.
     let isNewChat: Bool
     /// A Duck.ai page is bound to the input and can open its settings. The contextual sheet binds its
     /// page only once the first prompt is sent, so until then it has nowhere to open them.
@@ -37,85 +39,75 @@ struct UTIDefaultModelNudgeContext: Equatable {
     /// Settings open inside the Duck.ai page, which the address bar has none of. A user who already
     /// set a default has nothing to learn from the nudge, and Fire mode keeps no history to nudge from.
     var isEligible: Bool {
-        guard isFeatureOn, !isFireMode, surface != .addressBar, hasLivePage, let newChatDefault else { return false }
+        guard isFeatureOn, !isFireMode, !isPad, surface != .addressBar, hasLivePage, let newChatDefault else { return false }
         return newChatDefault.origin != .user && newChatDefault.origin != .userDefaultUnavailable
     }
 
-    func isNonDefault(_ modelId: String?) -> Bool {
-        guard let modelId, let newChatDefault else { return false }
-        return modelId != newChatDefault.modelId
+    /// The selected model when it differs from what new chats start on; `nil` on the default.
+    var nonDefaultModelId: String? {
+        guard let selectedModelId, selectedModelId != newChatDefault?.modelId else { return nil }
+        return selectedModelId
     }
 }
 
-/// Points users who keep picking a model other than the default to the default model setting.
-/// The per-device store decides when it is due; this source keeps it up for the prompt in which it
-/// was seen, since being seen is what marks it shown for good.
+/// Points users who keep starting new chats on the same model other than the default to the default
+/// model setting, as web and Android do. The per-device store counts the streak and decides when the
+/// nudge is due; this source keeps a nudge that reached the screen in the chat it appeared in.
 @MainActor
 final class UTIFooterDefaultModelNudgeSource {
-    typealias Scheduler = (_ delay: TimeInterval, _ work: DispatchWorkItem) -> Void
 
-    /// A nudge that flashes into the slot, such as when a send clears the attachment notice a moment
-    /// before the prompt counts, has not been read, so it only counts as shown after this long.
-    static let seenDelay: TimeInterval = 1
+    /// The chat on this input that showed the nudge. It never counts toward the streak, and the nudge
+    /// stays up there, sends included, until it is closed or the input moves to another chat.
+    private enum NudgeChat {
+        case open
+        case closed
+    }
 
     private let store: DuckAiDefaultModelNudgeStore
     private let context: () -> UTIDefaultModelNudgeContext?
-    private let schedule: Scheduler
-    private var pendingSeen: DispatchWorkItem?
-    /// The store already says shown, but the nudge stays until this prompt is sent or the input
-    /// moves to another chat. The input is shared across tabs, so only the chat it was seen in keeps it.
-    private var isSeenThisPrompt = false
+    private var nudgeChat: NudgeChat?
 
     init(store: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore(),
-         context: @escaping () -> UTIDefaultModelNudgeContext?,
-         schedule: @escaping Scheduler = { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) }) {
+         context: @escaping () -> UTIDefaultModelNudgeContext?) {
         self.store = store
         self.context = context
-        self.schedule = schedule
     }
 
     var isPresented: Bool {
-        guard let context = context(), context.isEligible, context.isNewChat,
-              context.isNonDefault(context.selectedModelId) else { return false }
-        return isSeenThisPrompt || store.state.isDue
+        guard let context = context(), context.isEligible else { return false }
+        switch nudgeChat {
+        case .open: return true
+        case .closed: return false
+        case nil: return context.isNewChat && store.state.isDue(for: context.nonDefaultModelId)
+        }
     }
 
-    func recordPick(of modelId: String) {
-        guard let context = context(), context.isEligible, context.isNonDefault(modelId) else { return }
-        store.recordNonDefaultPick()
+    /// The footer put the nudge on screen, not merely found it due behind a higher message.
+    func recordDisplay() {
+        guard nudgeChat == nil, isPresented else { return }
+        nudgeChat = .open
+        store.recordNudgeShown()
     }
 
-    func displayBegan() {
-        guard pendingSeen == nil, !isSeenThisPrompt, isPresented else { return }
-        let work = DispatchWorkItem { [weak self] in self?.markSeen() }
-        pendingSeen = work
-        schedule(Self.seenDelay, work)
-    }
-
-    func displayEnded() {
-        pendingSeen?.cancel()
-        pendingSeen = nil
-    }
-
+    /// Call before the send marks the chat as started, so a first prompt still reads as a new chat.
     func recordPromptSubmitted() {
-        leaveChat()
+        guard nudgeChat == nil, let context = context(), context.isEligible, context.isNewChat,
+              context.selectedModelId != nil else { return }
+        store.recordSentChat(nonDefaultModelId: context.nonDefaultModelId)
     }
 
-    /// Another tab, page or new chat: the nudge seen in the previous one does not follow.
+    /// Another tab, page or new chat: the nudge in the previous one does not follow.
     func leaveChat() {
-        displayEnded()
-        isSeenThisPrompt = false
+        nudgeChat = nil
     }
 
-    /// The close button and the Settings link both retire it for good.
-    func retire() {
-        leaveChat()
-        store.markShown()
+    func dismiss() {
+        nudgeChat = .closed
+        store.recordDismissal()
     }
 
-    private func markSeen() {
-        pendingSeen = nil
-        isSeenThisPrompt = true
-        store.markShown()
+    func recordSettingsOpened() {
+        nudgeChat = .closed
+        store.recordSettingsOpened()
     }
 }

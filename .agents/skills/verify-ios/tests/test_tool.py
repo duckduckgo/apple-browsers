@@ -235,6 +235,15 @@ class SimulatorLifecycleTests(unittest.TestCase):
             device.Device("iphone-duo").setup()
         self.assertFalse(any(c[2] == "create" for c in self.calls))
 
+    def test_screenshot_selects_the_duo_primary_display(self):
+        for target, options in (("iphone-duo", ["--display=primary"]), ("iphone", [])):
+            with self.subTest(target=target):
+                d = device.Device(target)
+                d._udid = "UDID"
+                path = os.path.join(tempfile.mkdtemp(dir=TMP), "screen.png")
+                d.screenshot(path)
+                self.assertEqual(self.calls[-1], ["xcrun", "simctl", "io", "UDID", "screenshot", *options, path])
+
     def test_a_deleted_simulator_is_recreated_for_the_next_build(self):
         d = device.Device("iphone")
         with self.assertRaises(env.Failed) as cm:
@@ -799,7 +808,7 @@ class FakeVideo:
     FILE = harness.Video.FILE
     fail_start, stop_problem, made = False, None, []
 
-    def __init__(self, udid, path):
+    def __init__(self, udid, path, display=None):
         self.path, self.ok, self.stopped = path, False, False
         FakeVideo.made.append(self)
 
@@ -860,6 +869,13 @@ class VideoTests(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("failed to finish", problems[0])
         self.assertFalse(v.ok)
+
+    def test_recording_passes_the_screen_selector_to_simctl(self):
+        v = self.recorder(FakeRecorder(), said="Recording started")
+        v.display = "primary"
+        v.start()
+        self.assertIn("--display=primary", video.subprocess.Popen.call_args.args[0])
+        v.stop()
 
     def test_interrupted_start_stops_the_recorder(self):
         proc = FakeRecorder()

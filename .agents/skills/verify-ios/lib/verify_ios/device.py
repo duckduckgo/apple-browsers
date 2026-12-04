@@ -396,7 +396,9 @@ class Device:
         return dict(runtime=self.runtime["identifier"], deviceType=self.profile.type_id,
                     appearance=self.ui("appearance"), textSize=self.ui("content_size"),
                     orientation=o if o and o != "unknown" else "portrait",
-                    statusBar="fixed (9:41)" if "9:41" in overrides else "live", **(self.language or {}))
+                    statusBar="fixed (9:41)" if "9:41" in overrides else "live",
+                    **({"display": self.profile.capture_display} if self.profile.capture_display else {}),
+                    **(self.language or {}))
 
     def foreground(self):
         """True if the app is running in the foreground (not crashed, not backgrounded)."""
@@ -550,9 +552,11 @@ class Device:
     # evidence ------------------------------------------------------------------
     def screenshot(self, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        p = run(["xcrun", "simctl", "io", self.udid, "screenshot", path])
+        display = self.profile.capture_display
+        options = [f"--display={display}"] if display else []
+        p = run(["xcrun", "simctl", "io", self.udid, "screenshot", *options, path])
         if p.returncode:
-            raise Failed("screenshot failed", stderr=p.stderr.strip())
+            raise Failed(f"screenshot failed: {p.stderr.strip()}")
         return path
 
     APP_LOG_LIMIT = 5_000_000   # characters, about 5 minutes of a proof; past it the end is kept, where a failure shows

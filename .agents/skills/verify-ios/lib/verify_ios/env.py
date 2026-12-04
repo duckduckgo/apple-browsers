@@ -16,6 +16,7 @@ class Target:
     type_name: str
     ios_major: Optional[int]
     port_offset: int
+    capture_display: Optional[str] = None
 
     @property
     def type_id(self):
@@ -28,7 +29,7 @@ TARGETS = {
     "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 2),
     "iphone-ios18": Target("iphone", "iPhone-16-Pro", "iPhone 16 Pro", 18, 8000),
     "ipad-ios18": Target("ipad", "iPad-Pro-11-inch-M4-8GB", "iPad Pro 11-inch (M4)", 18, 8002),
-    "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004),
+    "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004, capture_display="primary"),
 }
 FIXTURE_OFFSET = 4
 EXIT_BUSY = 75

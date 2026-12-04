@@ -58,7 +58,8 @@ new checkout, or after an Xcode update.
 | `iphone-duo` | iPhone Duo | An iOS runtime that lists iPhone Duo support |
 
 Each target uses the newest installed, available runtime that matches its row. Install the runtimes you need in
-Xcode. A missing runtime produces a setup error for that target. Pass a comma-separated list to
+Xcode. A missing runtime produces a setup error for that target. iPhone Duo screenshots and recordings use
+the primary display. Pass a comma-separated list to
 `prove --devices` or `selftest --devices` to run a subset. For an exploration command or a build, use
 `--device <target>` before the command.
 

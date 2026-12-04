@@ -684,7 +684,8 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
             ios.launch()
             if video:   # a recording that fails is an evidence problem, never a proof failure
                 try:
-                    recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}").start()
+                    recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}",
+                                      display=env.TARGETS[device].capture_display).start()
                 except Exception as e:
                     problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
             ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it

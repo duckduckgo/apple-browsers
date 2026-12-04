@@ -50,3 +50,15 @@ enum RedesignedFavoriteTileMetrics {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 }
+
+private struct FavoriteTileSizeKey: EnvironmentKey {
+    static let defaultValue = RedesignedFavoriteTileMetrics.tileSize
+}
+
+extension EnvironmentValues {
+    /// Favorite tile side length, smaller than `RedesignedFavoriteTileMetrics.tileSize` when grid columns are narrower.
+    var favoriteTileSize: CGFloat {
+        get { self[FavoriteTileSizeKey.self] }
+        set { self[FavoriteTileSizeKey.self] = newValue }
+    }
+}

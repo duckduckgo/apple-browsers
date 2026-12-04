@@ -166,7 +166,7 @@ def proof_page(mod, m, results, attempt):
                + (" (uncommitted changes)" if m["dirty"] else " (clean)"),
                f"App build <code>{_e((built.get('sha256') or '?')[:16])}…</code>, built from this source; running "
                "binary per device: " + ", ".join(f"{_e(d)} <code>{_e((s or '?')[:16])}…</code>" for d, s in m["launched"].items()),
-               "Devices: " + ", ".join(f"{_e(d)} ({_e(s['type'])}, {_e(s['runtime'].rsplit('.', 1)[-1])})"
+               "Devices: " + ", ".join(f"{_e(d)} ({_e(s['type'])}, {_e((s['runtime'] or 'runtime not recorded').rsplit('.', 1)[-1])})"
                                        for d, s in m["simulators"].items()),
                f"Evidence: {_e(m['evidenceKind'])}",
                "Pinned flags: " + (", ".join(f"<code>{_e(k)}={_e(v)}</code>" for k, v in m["flags"].items()) or "(none)")]

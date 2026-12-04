@@ -62,7 +62,7 @@ final class AuditLogNotificationTests: XCTestCase {
                        info: Bool = false, date: TimeInterval = 100) -> AuditLogEntryDecodingResult {
         .decoded(AuditLogEvent(id: id, type: type, occurredAt: Date(timeIntervalSince1970: date),
                               device: RegisteredDevice(id: deviceID, name: name, type: "phone", credentialId: "ddg"),
-                              actor: nil, hasDeviceInfo: info))
+                              actor: nil, hasDeviceInfo: info, snapshotDecryptionFailure: nil))
     }
 
     private func pages(_ values: [AuditLogPage]) {

@@ -93,6 +93,7 @@ public class DDGSync: DDGSyncing {
     public convenience init(dataProvidersSource: DataProvidersSource,
                             errorEvents: EventMapping<SyncError>,
                             unifiedDeviceListEvents: EventMapping<UnifiedDeviceListEvent>? = nil,
+                            auditLogEvents: EventMapping<SyncAuditLogReadEvent>? = nil,
                             privacyConfigurationManager: PrivacyConfigurationManaging,
                             keyValueStore: ThrowingKeyValueStoring,
                             environment: ServerEnvironment = .production,
@@ -104,6 +105,7 @@ public class DDGSync: DDGSyncing {
             keyValueStore: keyValueStore,
             errorEvents: errorEvents,
             unifiedDeviceListEvents: unifiedDeviceListEvents,
+            auditLogEvents: auditLogEvents,
             syncFeatureFlags: syncFeatureFlags,
             shouldPreserveAccountWhenSyncDisabled: shouldPreserveAccountWhenSyncDisabled
         )

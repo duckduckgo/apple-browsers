@@ -189,9 +189,9 @@ final class DDGSyncTests: XCTestCase {
         let device = RegisteredDevice(id: "device-id", name: "iPhone", type: "phone")
         accountManager.fetchAuditLogStub = AuditLogPage(entries: [
             .decoded(AuditLogEvent(id: "login-id", type: .login, occurredAt: Date(timeIntervalSince1970: 10),
-                                   device: device, actor: nil, hasDeviceInfo: false)),
+                                   device: device, actor: nil, hasDeviceInfo: false, snapshotDecryptionFailure: nil)),
             .decoded(AuditLogEvent(id: "logout-id", type: .logout, occurredAt: Date(timeIntervalSince1970: 20),
-                                   device: device, actor: nil, hasDeviceInfo: false)),
+                                   device: device, actor: nil, hasDeviceInfo: false, snapshotDecryptionFailure: nil)),
             .unknownType(id: "ignored-id", type: "future")
         ], after: "head-cursor", before: "older-cursor")
         let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
@@ -418,7 +418,7 @@ final class DDGSyncTests: XCTestCase {
                                name: String = "Legacy", deviceID: String = "device", hasInfo: Bool = false) -> AuditLogEntryDecodingResult {
         .decoded(AuditLogEvent(id: id, type: type, occurredAt: Date(timeIntervalSince1970: time),
                               device: RegisteredDevice(id: deviceID, name: name, type: "phone", credentialId: "3party"),
-                              actor: nil, hasDeviceInfo: hasInfo))
+                              actor: nil, hasDeviceInfo: hasInfo, snapshotDecryptionFailure: nil))
     }
 
     func testRecoveryCodeWhenScopedAccessCredentialsAndPairingV2CodeAreEnabledReturnsV2Code() throws {

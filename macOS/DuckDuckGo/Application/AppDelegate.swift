@@ -2622,6 +2622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,

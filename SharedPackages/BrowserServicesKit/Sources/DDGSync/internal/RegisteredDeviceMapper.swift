@@ -29,11 +29,18 @@ enum UnifiedDeviceListReadObservation: Equatable {
     case ownRowMissingDeviceInfo(MissingDeviceInfoFallback)
 }
 
+enum AuditLogSnapshotDecryptionFailure: Equatable, Sendable {
+    case keyUnavailable
+    case deviceInfo
+    case legacyNameOrType
+}
+
 struct RegisteredDeviceMappingResult {
     let devices: [RegisteredDevice]
     let needsCurrentDeviceInfoRepair: Bool
     let deviceInfoDeviceIDs: Set<String>
     let unifiedReadObservations: [UnifiedDeviceListReadObservation]
+    let auditLogDecryptionFailure: AuditLogSnapshotDecryptionFailure?
     // Diagnostics for the Sync debug UI only; not used to drive device-list behaviour.
     let debugDevices: [RegisteredDeviceDebugInfo]
 
@@ -41,12 +48,14 @@ struct RegisteredDeviceMappingResult {
          needsCurrentDeviceInfoRepair: Bool,
          deviceInfoDeviceIDs: Set<String> = [],
          unifiedReadObservations: [UnifiedDeviceListReadObservation] = [],
-         debugDevices: [RegisteredDeviceDebugInfo] = []) {
+         debugDevices: [RegisteredDeviceDebugInfo] = [],
+         auditLogDecryptionFailure: AuditLogSnapshotDecryptionFailure? = nil) {
         self.devices = devices
         self.needsCurrentDeviceInfoRepair = needsCurrentDeviceInfoRepair
         self.deviceInfoDeviceIDs = deviceInfoDeviceIDs
         self.unifiedReadObservations = unifiedReadObservations
         self.debugDevices = debugDevices
+        self.auditLogDecryptionFailure = auditLogDecryptionFailure
     }
 }
 
@@ -269,18 +278,36 @@ struct RegisteredDeviceMapper: RegisteredDeviceMapping {
                 && entries[$0].name != nil
                 && entries[$0].type != nil
         }
-        if !fallbackIndices.isEmpty,
-           let mainKey = try await auditLogThirdPartyMainKey(for: fallbackIndices.map { entries[$0] },
-                                                            account: account,
-                                                            recoveryCache: thirdPartyPasswordRecoveryCache) {
+        let thirdPartyMainKey: Data? = if fallbackIndices.isEmpty {
+            nil
+        } else {
+            try await auditLogThirdPartyMainKey(for: fallbackIndices.map { entries[$0] },
+                                                account: account,
+                                                recoveryCache: thirdPartyPasswordRecoveryCache)
+        }
+        if let thirdPartyMainKey {
             for index in fallbackIndices {
                 mappings[index] = registeredDevice(from: entries[index], account: account, accountInfoKey: accountInfoKey,
-                                                    thirdPartyMainKey: mainKey, isUnifiedReadEnabled: true)
+                                                    thirdPartyMainKey: thirdPartyMainKey, isUnifiedReadEnabled: true)
             }
         }
+        let firstDecryptionFailure: AuditLogSnapshotDecryptionFailure? = zip(entries, mappings).lazy.compactMap { entry, mapping in
+            switch mapping.unifiedDeviceInfoFailure {
+            case .some(.corrupt), .some(.staleKey): return .deviceInfo
+            case .some(.keyUnavailable): return .keyUnavailable
+            case .some(.missing), .none:
+                guard mapping.source == .placeholder, entry.name != nil, entry.type != nil else { return nil }
+                switch entry.credentialId {
+                case SyncCredentialID.defaultCredential, nil: return .legacyNameOrType
+                case SyncCredentialID.thirdParty: return thirdPartyMainKey == nil ? nil : .legacyNameOrType
+                default: return nil
+                }
+            }
+        }.first
         return RegisteredDeviceMappingResult(devices: mappings.map(\.device),
                                              needsCurrentDeviceInfoRepair: false,
-                                             deviceInfoDeviceIDs: Set(mappings.filter { $0.source == .deviceInfo }.map { $0.device.id }))
+                                             deviceInfoDeviceIDs: Set(mappings.filter { $0.source == .deviceInfo }.map { $0.device.id }),
+                                             auditLogDecryptionFailure: firstDecryptionFailure)
     }
 
     private func auditLogThirdPartyMainKey(for entries: [RegisteredDeviceEntry],

@@ -31,6 +31,7 @@ struct AuditLogEvent: Sendable {
     let device: RegisteredDevice
     let actor: RegisteredDevice?
     let hasDeviceInfo: Bool
+    let snapshotDecryptionFailure: AuditLogSnapshotDecryptionFailure?
 }
 
 enum AuditLogUnreadableReason {
@@ -46,6 +47,21 @@ enum AuditLogEntryDecodingResult {
     case unsupportedVersion(id: String, version: String)
     case unknownType(id: String, type: String)
     case unreadable(id: String, reason: AuditLogUnreadableReason)
+
+    var decryptionFailure: SyncAuditLogReadEvent.DecryptionFailure? {
+        switch self {
+        case .decoded(let event):
+            switch event.snapshotDecryptionFailure {
+            case .keyUnavailable: return .keyNotFound
+            case .deviceInfo: return .deviceInfoDecryptError
+            case .legacyNameOrType: return .legacyNameTypeDecryptError
+            case nil: return nil
+            }
+        case .unreadable(_, .keyUnavailable), .unreadable(_, .keyIDMismatch): return .keyNotFound
+        case .unreadable(_, .decryptionFailed), .unreadable(_, .missingKeyID): return .payloadDecryptError
+        case .unreadable(_, .invalidPayload), .unsupportedVersion, .unknownType: return nil
+        }
+    }
 
     var id: String {
         switch self {
@@ -141,7 +157,8 @@ struct AuditLogEntryDecoder {
                                       occurredAt: occurredAt,
                                       device: device,
                                       actor: actor,
-                                      hasDeviceInfo: mapping.deviceInfoDeviceIDs.contains(device.id)))
+                                      hasDeviceInfo: mapping.deviceInfoDeviceIDs.contains(device.id),
+                                      snapshotDecryptionFailure: mapping.auditLogDecryptionFailure))
     }
 
     private func decryptPayload(for entry: AuditLogEntry) -> PayloadDecryptionResult {

@@ -18,12 +18,14 @@
 //
 
 import DDGSync
+import PixelKit
 import SyncUI_iOS
 import os.log
 
 extension DeviceActivityViewModel {
     /// Connects Device Activity to Sync without adding a DDGSync dependency to SyncUI-iOS
-    static func make(syncService: DDGSyncing) -> DeviceActivityViewModel {
+    static func make(syncService: DDGSyncing,
+                     pixelFiring: (any PixelKitFiring)? = PixelKit.shared) -> DeviceActivityViewModel {
         DeviceActivityViewModel(
             // Resolve the account on demand so account changes invalidate pending loads and review timers.
             accountIdentifier: { try syncService.auditLogAccountIdentifier() },
@@ -64,7 +66,8 @@ extension DeviceActivityViewModel {
                 } catch {
                     Logger.sync.error("Failed to save Device Activity review state: \(String(reflecting: error), privacy: .private)")
                 }
-            }
+            },
+            onScreenShown: { pixelFiring?.fire(SyncAuditLogPixel.screenShown) }
         )
     }
 }

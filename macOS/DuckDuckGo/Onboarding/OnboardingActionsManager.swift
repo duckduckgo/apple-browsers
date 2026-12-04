@@ -88,6 +88,10 @@ protocol OnboardingActionsManaging {
     /// At user input set the Duck.ai toggle visibility in the address bar
     func setDuckAiInAddressBar(enabled: Bool)
 
+    /// Changes one of the personalization settings the segmented onboarding offers.
+    @MainActor
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool)
+
     /// At user input installs the Chrome browser extension
     func installChromeExtension()
 
@@ -481,6 +485,19 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         guard featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg) else { return }
         aiChatPreferencesStorage.showShortcutOnNewTabPage = enabled
         homepageSearchModeSeedPersistor.pendingShowSearchModeToggle = enabled
+    }
+
+    @MainActor
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
+        switch setting {
+        case .searchAssist: personalizationManager.setSearchAssist(enabled)
+        case .hideAIImages: personalizationManager.setAIGeneratedImagesHidden(enabled)
+        case .duckAI: personalizationManager.setDuckAIEnabled(enabled)
+        case .newTabOpensDuckAI: personalizationManager.setNewTabOpensWithAIChat(enabled)
+        case .youTubeAdBlocking: personalizationManager.setYouTubeAdBlocking(enabled)
+        case .cookiePopUpProtection: personalizationManager.setCookiePopUpProtection(enabled)
+        case .acceptSomeCookies: personalizationManager.setPopUpsWithoutOptOuts(enabled)
+        }
     }
 
     func installChromeExtension() {

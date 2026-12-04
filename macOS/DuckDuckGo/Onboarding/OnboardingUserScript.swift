@@ -43,6 +43,13 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setSessionRestore
         case setShowHomeButton
         case setDuckAiInAddressBar
+        case setSearchAssist
+        case setHideAIImages
+        case setDuckAiEnabled
+        case setNewTabOpensDuckAi
+        case setAdBlocking
+        case setCookiePopUpProtection
+        case setAcceptSomeCookies
         case requestAddToDock
         case requestImport
         case requestChromeExtensionInstall
@@ -75,6 +82,13 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setSessionRestore: setSessionRestore,
             .setShowHomeButton: setShowHome,
             .setDuckAiInAddressBar: setDuckAiInAddressBar,
+            .setSearchAssist: setPersonalization(.searchAssist),
+            .setHideAIImages: setPersonalization(.hideAIImages),
+            .setDuckAiEnabled: setPersonalization(.duckAI),
+            .setNewTabOpensDuckAi: setPersonalization(.newTabOpensDuckAI),
+            .setAdBlocking: setPersonalization(.youTubeAdBlocking),
+            .setCookiePopUpProtection: setPersonalization(.cookiePopUpProtection),
+            .setAcceptSomeCookies: setPersonalization(.acceptSomeCookies),
             .stepCompleted: stepCompleted,
             .reportInitException: reportException,
             .reportPageException: reportException,
@@ -223,6 +237,15 @@ extension OnboardingUserScript {
         let pixel: AIChatPixel = enabled ? .aiChatOnboardingTogglePreferenceOn : .aiChatOnboardingTogglePreferenceOff
         PixelKit.fire(pixel, frequency: .dailyAndCount, includeAppVersionParameter: true)
         return nil
+    }
+
+    /// One handler per setting message, all with `{ "enabled": Bool }`.
+    private func setPersonalization(_ setting: OnboardingPersonalizationSetting) -> Handler {
+        return { [weak self] params, _ in
+            guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
+            await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
+            return nil
+        }
     }
 
     private func stepCompleted(params: Any, original: WKScriptMessage) async throws -> Encodable? {

@@ -98,6 +98,12 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         homeButtonVisible = enabled
     }
 
+    private(set) var personalizationChanges: [(setting: OnboardingPersonalizationSetting, enabled: Bool)] = []
+
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
+        personalizationChanges.append((setting, enabled))
+    }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         setDuckAiInAddressBarCalled = true
         duckAiInAddressBarEnabled = enabled

@@ -113,6 +113,41 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testPersonalizationMessages_ChangeTheMatchingSetting() async throws {
+        let messages: [String: OnboardingPersonalizationSetting] = [
+            "setSearchAssist": .searchAssist,
+            "setHideAIImages": .hideAIImages,
+            "setDuckAiEnabled": .duckAI,
+            "setNewTabOpensDuckAi": .newTabOpensDuckAI,
+            "setAdBlocking": .youTubeAdBlocking,
+            "setCookiePopUpProtection": .cookiePopUpProtection,
+            "setAcceptSomeCookies": .acceptSomeCookies
+        ]
+        XCTAssertEqual(Set(messages.values), Set(OnboardingPersonalizationSetting.allCases))
+
+        for (message, setting) in messages {
+            for enabled in [true, false] {
+                let handler = try XCTUnwrap(script.handler(forMethodNamed: message), message)
+
+                let result = try await handler(["enabled": enabled], WKScriptMessage.mock())
+
+                XCTAssertNil(result)
+                XCTAssertEqual(mockManager.personalizationChanges.last?.setting, setting, message)
+                XCTAssertEqual(mockManager.personalizationChanges.last?.enabled, enabled, message)
+            }
+        }
+    }
+
+    @MainActor
+    func testPersonalizationMessage_WithoutEnabled_ChangesNothing() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setSearchAssist"))
+
+        _ = try await handler(["enabled": "yes"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockManager.personalizationChanges.isEmpty)
+    }
+
+    @MainActor
     func testSetBookmarksBar_CallsSetBookmarkBar() async throws {
         let randomBool = Bool.random()
         let params = ["enabled": randomBool]

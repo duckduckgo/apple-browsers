@@ -415,7 +415,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
                   presenter.canPresent(relativeTo: button),
                   manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
 
-            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .automatic)
         }
     }
 
@@ -427,14 +427,19 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             guard presentedIdentifier != identifier else { return }
         }
 
-        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .toolbarClick)
     }
 
-    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
+    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension,
+                                              identifier: String,
+                                              relativeTo button: NSButton,
+                                              source: WebExtensionUpdatePermissionsPromptSource) {
         guard let presenter = updatePermissionsPromptPresenter,
-              let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
+              let manager = webExtensionManagerProvider(),
+              let request = manager.updatePermissionRequest(for: identifier) else {
             return
         }
+        let pixelExtension = manager.pixelExtension(identifier: identifier)
 
         presenter.present(
             extensionName: Self.displayName(of: webExtension),
@@ -442,28 +447,32 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             identifier: identifier,
             relativeTo: button,
             onRemove: { [weak self] in
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsRemoveClicked(extension: pixelExtension), frequency: .dailyAndCount)
                 self?.updatePermissionsPromptPresenter?.dismiss()
                 self?.confirmRemoval(ofExtensionWithIdentifier: identifier)
             },
             onAccept: { [weak self] in
                 self?.updatePermissionsPromptPresenter?.dismiss()
-                self?.acceptUpdatePermissions(request, identifier: identifier)
+                self?.acceptUpdatePermissions(request, identifier: identifier, pixelExtension: pixelExtension)
             })
+        pixelFiring?.fire(WebExtensionPixel.updatePermissionsPromptShown(extension: pixelExtension, source: source), frequency: .dailyAndCount)
     }
 
     /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.
     /// Turning the extension back on restores its normal button through the manager's change notification.
-    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) {
+    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String, pixelExtension: WebExtensionPixelExtension) {
         Task { @MainActor [weak self] in
             do {
                 try await self?.webExtensionManagerProvider()?.acceptUpdatePermissions(request, identifier: identifier)
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsAccepted(extension: pixelExtension), frequency: .dailyAndCount)
             } catch WebExtensionError.updatePermissionsChanged {
                 Logger.webExtensions.debug("🧩 Update permissions of \(identifier, privacy: .public) changed since they were shown, asking again")
                 guard let self, let webExtension = self.webExtensionManagerProvider()?.updateDisabledExtensions[identifier],
                       let button = self.buttons.first(where: { $0.identifier?.rawValue == identifier }), !button.isHidden else { return }
-                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .permissionsChanged)
             } catch {
                 Logger.webExtensions.error("❌ Failed to accept update permissions for \(identifier, privacy: .public): \(error.localizedDescription)")
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsAcceptFailed(extension: pixelExtension, error: error), frequency: .dailyAndCount)
             }
         }
     }

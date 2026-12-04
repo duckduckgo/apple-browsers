@@ -120,6 +120,30 @@ struct WebPageTranslationPixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func extraPixels() {
+        let error = NSError(domain: "test", code: 7)
+        let dismissed = WebPageTranslationPixel.offerBannerDismissed(reason: .swipe)
+        #expect(dismissed.name == "page-translation_offer_banner-dismissed")
+        #expect(dismissed.parameters == ["reason": "swipe"])
+        #expect(WebPageTranslationPixel.packDeleted(pair: "es-en").name == "page-translation_settings_pack-deleted")
+        #expect(WebPageTranslationPixel.packDeleteUndone(pair: "es-en").parameters == ["pair": "es-en"])
+        #expect(WebPageTranslationPixel.translated.name == "page-translation_translated_u")
+        #expect(WebPageTranslationPixel.translated.frequency == .uniqueByName)
+
+        let loaded = WebPageTranslationPixel(.modelLoaded(pairID: "es-en", duration: 0.3))
+        #expect(loaded.name == "page-translation_model_loaded")
+        #expect(loaded.parameters == ["pair": "es-en", "duration_ms": "250"])
+        #expect(loaded.frequency == .standard)
+
+        let manifestDelete = WebPageTranslationPixel(.modelDeleteFailed(pairID: "es-en", error: error))
+        #expect(manifestDelete.name == "page-translation_model-delete_failed")
+        #expect(manifestDelete.parameters == ["source": "manifest", "pair": "es-en"])
+        #expect(WebPageTranslationPixel.modelDeleteFailed(source: .settings, pair: "es-en", error: error).parameters
+                == ["source": "settings", "pair": "es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func reportFiresTheEventsPixel() {
         let firing = PixelKitMock()
         let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { firing })

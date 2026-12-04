@@ -759,7 +759,7 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         if let firstTabFrame = frameOfTab(at: 0), location.y < firstTabFrame.minY {
             return 0
         }
-        // Anywhere else without a proposed row (e.g. the gap between two tabs) the tab stays where it was.
+        // Anywhere else without a proposed row the tab stays where it was.
         guard let proposedRow else { return sourceRow }
         return min(max(proposedRow, 0), lastRow)
     }

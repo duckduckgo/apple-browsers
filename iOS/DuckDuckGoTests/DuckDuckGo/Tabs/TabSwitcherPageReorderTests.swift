@@ -131,7 +131,7 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertEqual(page.currentSelection, 3)
     }
 
-    func testWhenTabIsDroppedInGapBetweenTabsThenItStaysAndSamePositionPixelFires() throws {
+    func testWhenTabIsDroppedWithoutProposedRowThenItStaysAndSamePositionPixelFires() throws {
         let order = model.tabs
         let firstTabFrame = try frameOfTab(at: 0)
         let secondTabFrame = try frameOfTab(at: 1)

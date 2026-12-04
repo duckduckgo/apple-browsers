@@ -681,6 +681,7 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
               let tab = item.dragItem.localObject as? Tab,
               let sourceRow = tabsModel.indexOf(tab: tab),
               let destinationRow = reorderDestinationRow(proposedRow: coordinator.destinationIndexPath?.row,
+                                                         sourceRow: sourceRow,
                                                          location: coordinator.session.location(in: collectionView))
         else {
             unchangedReorderOutcome = .failed
@@ -690,18 +691,22 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         let source = IndexPath(row: sourceRow, section: 0)
         let destination = IndexPath(row: destinationRow, section: 0)
 
+        // The view can lag behind the model (updates are applied asynchronously); animating or reloading
+        // rows that no longer match the model would show the wrong order or crash, so reload all instead.
+        let isViewInSync = item.sourceIndexPath == source && collectionView.numberOfItems(inSection: 0) == tabsModel.count
+
         guard sourceRow != destinationRow else {
             unchangedReorderOutcome = .samePosition
             // The selection can go stale while the switcher is open (e.g. a popup closes); every drop refreshes it.
             currentSelection = tabsModel.currentIndex
-            collectionView.reloadItems(at: [IndexPath(row: currentSelection ?? 0, section: 0)])
+            if isViewInSync {
+                collectionView.reloadItems(at: [IndexPath(row: currentSelection ?? 0, section: 0)])
+            } else {
+                reloadData()
+            }
             coordinator.drop(item.dragItem, toItemAt: destination)
             return
         }
-
-        // The view can lag behind the model (updates are applied asynchronously); animating
-        // rows that no longer match the model would show the wrong order, so reload instead.
-        let isViewInSync = item.sourceIndexPath == source && collectionView.numberOfItems(inSection: 0) == tabsModel.count
 
         let applyMove = {
             self.tabsModel.move(tab: tab, to: destinationRow)
@@ -740,7 +745,7 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
     /// Row a dropped tab moves to. Past the last tab (e.g. the empty slot next to it) it goes to the end, and
     /// above the first tab (e.g. over the tracker count header) to the start: there UIKit proposes a row next
     /// to the edge tab, or none, and either used to leave the tab short of where it was dropped.
-    private func reorderDestinationRow(proposedRow: Int?, location: CGPoint) -> Int? {
+    private func reorderDestinationRow(proposedRow: Int?, sourceRow: Int, location: CGPoint) -> Int? {
         let tabCount = tabsModel.count
         guard tabCount > 0 else { return nil }
         let lastRow = tabCount - 1
@@ -754,7 +759,8 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         if let firstTabFrame = frameOfTab(at: 0), location.y < firstTabFrame.minY {
             return 0
         }
-        guard let proposedRow else { return lastRow }
+        // Anywhere else without a proposed row (e.g. the gap between two tabs) the tab stays where it was.
+        guard let proposedRow else { return sourceRow }
         return min(max(proposedRow, 0), lastRow)
     }
 

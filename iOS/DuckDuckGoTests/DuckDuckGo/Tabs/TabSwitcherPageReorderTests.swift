@@ -131,6 +131,27 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertEqual(page.currentSelection, 3)
     }
 
+    func testWhenTabIsDroppedInGapBetweenTabsThenItStaysAndSamePositionPixelFires() throws {
+        let order = model.tabs
+        let firstTabFrame = try frameOfTab(at: 0)
+        let secondTabFrame = try frameOfTab(at: 1)
+
+        drag(from: 3, droppingAt: nil, location: CGPoint(x: (firstTabFrame.maxX + secondTabFrame.minX) / 2, y: firstTabFrame.midY))
+
+        XCTAssertEqual(model.tabs, order)
+        XCTAssertEqual(firedOutcomes(), ["same_position"])
+    }
+
+    func testWhenTabIsDroppedInItsOwnSlotWhileViewLagsBehindModelThenViewReloads() throws {
+        // The tabs publisher reloads the view asynchronously, so it still shows 5 tabs here.
+        model.insert(tab: Tab(desktop: false, fireTab: false), placement: .atEnd, selectNewTab: true)
+
+        drag(from: 2, droppingAt: 2, location: try frameOfTab(at: 2).center)
+
+        XCTAssertEqual(page.currentSelection, 5)
+        XCTAssertEqual(page.collectionView.numberOfItems(inSection: 0), 6)
+    }
+
     func testWhenDragEndsWithoutDropThenCancelledPixelFires() throws {
         let order = model.tabs
 

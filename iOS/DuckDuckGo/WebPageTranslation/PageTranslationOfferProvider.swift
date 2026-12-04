@@ -42,19 +42,23 @@ final class PageTranslationOfferProvider {
     private let settings: WebPageTranslationSettings
     private let deviceLanguages: () -> [String]
     private let asksToTranslate: () -> Bool
+    /// Shared with the tabs, which report what the user does with an offer.
+    let instrumentation: WebPageTranslationInstrumenting
 
     init(detector: PageLanguageDetector,
          manifest: @escaping () -> TranslationManifest?,
          capability: WebPageTranslationCapable,
          settings: WebPageTranslationSettings,
          deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
-         asksToTranslate: @escaping () -> Bool = { true }) {
+         asksToTranslate: @escaping () -> Bool = { true },
+         instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentation()) {
         self.detector = detector
         self.manifest = manifest
         self.capability = capability
         self.settings = settings
         self.deviceLanguages = deviceLanguages
         self.asksToTranslate = asksToTranslate
+        self.instrumentation = instrumentation
     }
 
     /// Read live, so turning the flag off remotely stops detection on the next page load.
@@ -111,6 +115,14 @@ final class PageTranslationOfferProvider {
         let language = await detector.detectLanguage(of: sample)
         let decision = manifest.offerDecision(detectedLanguage: language, deviceLanguages: deviceLanguages())
         Logger.webPageTranslation.info("Translation offer: \(String(describing: decision), privacy: .public)")
+        switch decision {
+        case .noOffer(.missingLanguage):
+            instrumentation.notOffered(reason: .missingLanguage, sourceLanguage: language)
+        case .noOffer(.unreliable):
+            instrumentation.notOffered(reason: .unreliable, sourceLanguage: nil)
+        case .banner, .menuOnly, .noOffer(.firstDeviceLanguage):
+            break
+        }
         return decision
     }
 }

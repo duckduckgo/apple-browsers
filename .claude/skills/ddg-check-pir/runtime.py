@@ -420,12 +420,15 @@ class Runtime:
         except ValueError as error:
             raise RuntimeError("Simulator launch did not report the app PID") from error
 
+    def _alive(self):
+        return _process(self.identity["pid"]) == self.identity
+
     def _ready(self):
         deadline = time.monotonic() + 180
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         check_id = str(uuid.uuid4())
         while time.monotonic() < deadline:
-            if _process(self.identity["pid"]) != self.identity:
+            if not self._alive():
                 raise RuntimeError("The owned app process exited before the PIR runner was ready")
             request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/debug/prerequisites?checkID={check_id}",
                                              headers={"X-PIR-Debug-Instance": self.instance})

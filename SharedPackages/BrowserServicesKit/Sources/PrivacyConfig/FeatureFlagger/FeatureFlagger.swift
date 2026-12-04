@@ -377,7 +377,8 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         /// here to allow feature flag overriding in other situations (e.g. for UI testing).
         allowOverrides: (() -> Bool)? = nil,
         experimentManager: ExperimentCohortsManaging?,
-        for: Flag.Type
+        for: Flag.Type,
+        clearOverridesForNonInternalUser: Bool
     ) {
  #if DEBUG
         let allowDefaultFeatureFlaggerInTests = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"] == "1"
@@ -394,7 +395,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         localOverrides.featureFlagger = self
 
         // Clear all overrides if not an internal user
-        if !internalUserDecider.isInternalUser {
+        if clearOverridesForNonInternalUser && !internalUserDecider.isInternalUser {
             localOverrides.clearAllOverrides(for: Flag.self)
         }
 

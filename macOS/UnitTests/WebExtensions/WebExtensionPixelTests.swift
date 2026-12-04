@@ -43,6 +43,10 @@ final class WebExtensionPixelTests: XCTestCase {
             (.detailsOpened(extension: .catalog(.bitwarden)), "web_extension_details_opened_macos"),
             (.publisherLinkClicked(extension: .catalog(.bitwarden)), "web_extension_publisher_link_clicked_macos"),
             (.toolbarClicked(extension: .catalog(.bitwarden)), "web_extension_toolbar_clicked_macos"),
+            (.updatePermissionsAccepted(extension: .catalog(.bitwarden)), "web_extension_update_permissions_accepted_macos"),
+            (.updatePermissionsRemoveClicked(extension: .catalog(.bitwarden)), "web_extension_update_permissions_remove_clicked_macos"),
+            (.updatePermissionsAcceptFailed(extension: .catalog(.bitwarden), error: URLError(.badURL)),
+             "web_extension_update_permissions_accept_failed_macos"),
             (.nativeMessagingBlocked(extension: .catalog(.bitwarden)), "web_extension_native_messaging_blocked_macos"),
             (.nativeMessagingAlertLearnMoreClicked(extension: .catalog(.bitwarden)), "web_extension_native_messaging_alert_learn_more_clicked_macos")
         ]
@@ -60,6 +64,21 @@ final class WebExtensionPixelTests: XCTestCase {
         XCTAssertEqual(pixel.name, "web_extension_native_messaging_alert_shown_macos")
         XCTAssertEqual(pixel.parameters, ["extension": "bitwarden", "source": "toolbar_click"])
         XCTAssertEqual(pixel.namePrefix, .none)
+    }
+
+    func testUpdatePermissionsPromptShownPixelSendsItsSource() {
+        let sources: [(WebExtensionUpdatePermissionsPromptSource, String)] = [
+            (.automatic, "automatic"),
+            (.toolbarClick, "toolbar_click"),
+            (.permissionsChanged, "permissions_changed")
+        ]
+
+        for (source, value) in sources {
+            let pixel = WebExtensionPixel.updatePermissionsPromptShown(extension: .catalog(.bitwarden), source: source)
+            XCTAssertEqual(pixel.name, "web_extension_update_permissions_prompt_shown_macos")
+            XCTAssertEqual(pixel.parameters, ["extension": "bitwarden", "source": value])
+            XCTAssertEqual(pixel.namePrefix, .none)
+        }
     }
 
     func testLearnMorePixels() {

@@ -60,6 +60,7 @@ final class IOSLaunchSettingsTests {
             isPad: false,
             appSettings: appSettings,
             keyValueStore: { [keyValueStore] in keyValueStore },
+            syncNotificationSettings: SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter()),
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
@@ -159,6 +160,21 @@ final class IOSLaunchSettingsTests {
 
         #expect(outcome == .rejected([LaunchProfileProblem(key: "tabs",
                                                            message: #""tabs" is invalid: use http or https URLs, like https://example.com."#)]))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func syncNotificationPreferencesCanBePresetIndependently() throws {
+        let settings = SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter())
+        let optedOut = try apply(#"{"settings.syncNotifications.enabled": false}"#)
+        #expect(optedOut.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(!settings.isPermissionCardDismissed)
+
+        let dismissed = try apply(#"{"settings.syncNotifications.permissionCardDismissed": true}"#)
+        #expect(dismissed.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(settings.isPermissionCardDismissed)
     }
 
     @available(iOS 16, macOS 13, *)

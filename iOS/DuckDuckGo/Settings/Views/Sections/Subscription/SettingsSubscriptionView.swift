@@ -270,7 +270,7 @@ struct SettingsSubscriptionView: View {
                 label: UserText.settingsPProManageSubscription,
                 subtitle: UserText.settingsPProSubscriptionExpiredTitle,
                 image: Image(uiImage: DesignSystemImages.Color.Size24.subscription),
-                accessory: .image(Image(uiImage: DesignSystemImages.Color.Size16.exclamationHigh))
+                accessory: .image(Image(uiImage: DesignSystemImages.Glyphs.Size24.exclamationRecolorable))
             )
         }
     }

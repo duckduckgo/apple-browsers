@@ -76,8 +76,9 @@ final class AIChatHistoryCell: UITableViewCell {
         iconImageView.image = image
         let hasIcon = image != nil
         iconImageView.isHidden = !hasIcon
-        titleLeadingToContent.isActive = !hasIcon
-        titleLeadingToIcon.isActive = hasIcon
+        let (off, on) = hasIcon ? (titleLeadingToContent, titleLeadingToIcon) : (titleLeadingToIcon, titleLeadingToContent)
+        off?.isActive = false
+        on?.isActive = true
         if sidebarRowIsCurrentChat == nil {
             separatorInset = UIEdgeInsets(top: 0, left: hasIcon ? 48 : 16, bottom: 0, right: 0)
         }

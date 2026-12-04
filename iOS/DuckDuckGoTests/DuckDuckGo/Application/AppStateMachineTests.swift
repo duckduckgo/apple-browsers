@@ -37,16 +37,12 @@ private final class TestStartupFailureInstrumentation: StartupFailureInstrumenta
 final class MockInitializing: InitializingHandling {
 
     var shouldThrowOnLaunching = false
-    var errorToThrow: Error?
     var receivedStartupFailureInstrumentation: (any StartupFailureInstrumentation)?
 
     init() {}
 
     func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling {
         receivedStartupFailureInstrumentation = startupFailureInstrumentation
-        if let errorToThrow {
-            throw errorToThrow
-        }
         if shouldThrowOnLaunching {
             let underlying = NSError(domain: "com.example", code: 13, userInfo: nil)
 
@@ -195,8 +191,7 @@ final class MockTerminatingStateFactory: TerminatingStateFactory {
 
     var onMakeTerminatingState: (() -> Void)?
 
-    func makeTerminatingState(error: Error, onFailure: (_ requiresAlert: Bool) -> Void) -> any TerminatingHandling {
-        onFailure(false)
+    func makeTerminatingState(error: Error) -> any TerminatingHandling {
         onMakeTerminatingState?()
         return MockTerminating(error: error)
     }
@@ -218,67 +213,29 @@ struct StartupFailureInstrumentationInjectionTests {
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
         #expect((initializing.receivedStartupFailureInstrumentation as? TestStartupFailureInstrumentation) === instrumentation)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A foreground startup error records return before failure and termination", .timeLimit(.minutes(1)),
-          arguments: [UIApplication.State.active, .inactive])
-    func recordsReturnBeforeForegroundStartupFailure(applicationState: UIApplication.State) {
-        let initializing = MockInitializing()
-        initializing.shouldThrowOnLaunching = true
-        let instrumentation = TestStartupFailureInstrumentation()
-        let terminatingStateFactory = MockTerminatingStateFactory()
-        terminatingStateFactory.onMakeTerminatingState = {
-            #expect(instrumentation.events == ["returned", "failure"])
-        }
-        let stateMachine = AppStateMachine(initialState: .initializing(initializing),
-                                          terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
-                                          startupFailureInstrumentation: instrumentation,
-                                          applicationStateProvider: { applicationState })
-
-        stateMachine.handle(.didFinishLaunching(isTesting: false))
-
-        #expect(instrumentation.events == ["returned", "failure"])
-        #expect(stateMachine.currentState.name == "terminating")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A background startup error without an alert records neither return nor failure", .timeLimit(.minutes(1)))
-    func skipsBackgroundStartupFailure() {
-        let initializing = MockInitializing()
-        initializing.shouldThrowOnLaunching = true
-        let instrumentation = TestStartupFailureInstrumentation()
-        let terminatingStateFactory = MockTerminatingStateFactory()
-        terminatingStateFactory.onMakeTerminatingState = {
-            #expect(instrumentation.events.isEmpty)
-        }
-        let stateMachine = AppStateMachine(initialState: .initializing(initializing),
-                                          terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
-                                          startupFailureInstrumentation: instrumentation,
-                                          applicationStateProvider: { .background })
-
-        stateMachine.handle(.didFinishLaunching(isTesting: false))
-
         #expect(instrumentation.events.isEmpty)
-        #expect(stateMachine.currentState.name == "terminating")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A startup failure requiring an alert is measured before window connection", .timeLimit(.minutes(1)),
-          arguments: [UIApplication.State.active, .inactive, .background])
-    func recordsStartupFailureThatRequiresAnAlert(applicationState: UIApplication.State) {
+    @Test("A startup error is recorded before constructing the terminating state", .timeLimit(.minutes(1)))
+    func recordsStartupFailureBeforeTermination() {
         let initializing = MockInitializing()
-        initializing.errorToThrow = TerminationError.historyDatabase(NSError(domain: "StartupFailureTest", code: 1))
+        initializing.shouldThrowOnLaunching = true
         let instrumentation = TestStartupFailureInstrumentation()
-        let stateMachine = AppStateMachine(initialState: .initializing(initializing), launchBreadcrumb: .testing,
-                                          startupFailureInstrumentation: instrumentation,
-                                          applicationStateProvider: { applicationState })
+        let terminatingStateFactory = MockTerminatingStateFactory()
+        terminatingStateFactory.onMakeTerminatingState = {
+            #expect(instrumentation.events == ["failure"])
+        }
+        let stateMachine = AppStateMachine(initialState: .initializing(initializing),
+                                          terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
+                                          startupFailureInstrumentation: instrumentation)
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
-        #expect(instrumentation.events == ["returned", "failure"])
+        #expect(instrumentation.events == ["failure"])
         #expect(stateMachine.currentState.name == "terminating")
     }
+
 }
 
 extension LaunchBreadcrumb {

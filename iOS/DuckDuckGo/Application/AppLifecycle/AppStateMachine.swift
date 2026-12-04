@@ -148,7 +148,7 @@ protocol TerminatingHandling {
 @MainActor
 protocol TerminatingStateFactory {
 
-    func makeTerminatingState(error: Error, onFailure: (_ requiresAlert: Bool) -> Void) -> any TerminatingHandling
+    func makeTerminatingState(error: Error) -> any TerminatingHandling
 
 }
 
@@ -158,8 +158,8 @@ struct DefaultTerminatingStateFactory: TerminatingStateFactory {
     // swiftlint:disable:next unneeded_synthesized_initializer
     nonisolated init() {}
 
-    func makeTerminatingState(error: Error, onFailure: (_ requiresAlert: Bool) -> Void) -> any TerminatingHandling {
-        Terminating(error: error, pixelFiring: PixelKit.shared, onFailure: onFailure)
+    func makeTerminatingState(error: Error) -> any TerminatingHandling {
+        Terminating(error: error)
     }
 
 }
@@ -192,18 +192,15 @@ final class AppStateMachine {
     private let terminatingStateFactory: TerminatingStateFactory
     private let launchBreadcrumb: LaunchBreadcrumb
     private let startupFailureInstrumentation: any StartupFailureInstrumentation
-    private let applicationStateProvider: @MainActor () -> UIApplication.State
 
     init(initialState: AppState,
          terminatingStateFactory: TerminatingStateFactory = DefaultTerminatingStateFactory(),
          launchBreadcrumb: LaunchBreadcrumb = LaunchBreadcrumb(),
-         startupFailureInstrumentation: any StartupFailureInstrumentation = StartupFailureMetrics(),
-         applicationStateProvider: @escaping @MainActor () -> UIApplication.State = { UIApplication.shared.applicationState }) {
+         startupFailureInstrumentation: any StartupFailureInstrumentation = StartupFailureMetrics()) {
         self.currentState = initialState
         self.terminatingStateFactory = terminatingStateFactory
         self.launchBreadcrumb = launchBreadcrumb
         self.startupFailureInstrumentation = startupFailureInstrumentation
-        self.applicationStateProvider = applicationStateProvider
     }
 
     func handle(_ event: AppEvent) {
@@ -249,12 +246,8 @@ final class AppStateMachine {
                 currentState = .launching(launching)
             } catch {
                 launchBreadcrumb.mark(.terminating)
-                currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error) { requiresAlert in
-                    if requiresAlert || applicationStateProvider() != .background {
-                        startupFailureInstrumentation.recordUserReturnedToApp()
-                        startupFailureInstrumentation.recordFailure()
-                    }
-                })
+                startupFailureInstrumentation.recordFailure()
+                currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error))
             }
         }
     }

@@ -130,7 +130,6 @@ struct Foreground: ForegroundHandling {
     /// This ensures that each service manages its own async execution without unnecessary indirection.
     func onTransition() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
-        appDependencies.startupFailureInstrumentation.recordUserReturnedToApp()
 
         // Close the previous session before foreground work can report another prompt.
         appDependencies.mainCoordinator.promptExposureReporter.appDidEnterForeground()

@@ -120,7 +120,7 @@ public final class StartupFailureMetrics: StartupFailureInstrumentation {
         pixelFiring?.fire(StartupFailurePixel.failure, frequency: .standard, options: .withRetry)
     }
 
-    /// Reports the first observed return after a recorded failure.
+    /// Reports the first startup attempt after a recorded failure, including automatic launches.
     /// This does not rearm failure reporting: only a successful startup closes the episode.
     public func recordUserReturnedToApp() {
         guard defaults.bool(forKey: Self.enabledKey) else { return }

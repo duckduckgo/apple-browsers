@@ -79,11 +79,6 @@ enum WebPageTranslationPixel: PixelKit.Event {
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
-    /// The label of the first bound `value` is under, else `otherwise`. Bounds go from lowest to highest.
-    static func bucket(_ value: Double, below bounds: [(Double, String)], otherwise: String) -> String {
-        bounds.first { value < $0.0 }?.1 ?? otherwise
-    }
-
     private enum Parameter {
         static let pair = "pair"
         static let reason = "reason"

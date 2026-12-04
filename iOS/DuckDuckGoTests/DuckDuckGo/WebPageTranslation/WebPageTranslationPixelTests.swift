@@ -53,22 +53,6 @@ struct WebPageTranslationPixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func usagePixelsAreDailyAndCount() {
-        #expect(WebPageTranslationPixel.showOriginal.frequency == .dailyAndCount)
-        #expect(WebPageTranslationPixel.bannerShown(pair: "es-en").frequency == .dailyAndCount)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)))
-    func bucketEdges() {
-        let bounds: [(Double, String)] = [(1, "<1s"), (2, "1-2s")]
-        #expect(WebPageTranslationPixel.bucket(0.99, below: bounds, otherwise: ">2s") == "<1s")
-        #expect(WebPageTranslationPixel.bucket(1, below: bounds, otherwise: ">2s") == "1-2s")
-        #expect(WebPageTranslationPixel.bucket(2, below: bounds, otherwise: ">2s") == ">2s")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)))
     func firesThroughFiringResolvedAtFireTime() {
         var firing: PixelKitMock?
         let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { firing })

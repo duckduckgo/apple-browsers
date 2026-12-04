@@ -41,9 +41,9 @@ final class UTIDefaultModelNudgeTests {
     private var defaultOrigin: AIChatNewChatSelection.Origin = .server
     private var selectedModelId: String? = defaultModel
     private var isNewChat = true
-    private var hasLivePage = true
+    private var settingsRoute: UTIDefaultModelNudgeSettingsRoute? = .boundPage
 
-    private var openedSettings = 0
+    private var openedSettings: [UTIDefaultModelNudgeSettingsRoute] = []
     private var source: UTIFooterDefaultModelNudgeSource!
     private var controller: UTIFooterController!
 
@@ -60,11 +60,11 @@ final class UTIDefaultModelNudgeTests {
                                                                                origin: defaultOrigin),
                                         selectedModelId: selectedModelId,
                                         isNewChat: isNewChat,
-                                        hasLivePage: hasLivePage)
+                                        settingsRoute: settingsRoute)
         })
         controller = UTIFooterController(viewModel: nil, defaultModelNudge: source,
                                          createImagePixelFiring: MockCreateImagePixelFiring(), animator: { $0() })
-        controller.onOpenDefaultModelSettings = { [unowned self] in openedSettings += 1 }
+        controller.onOpenDefaultModelSettings = { [unowned self] in openedSettings.append($0) }
     }
 
     deinit {
@@ -259,7 +259,7 @@ final class UTIDefaultModelNudgeTests {
     func hidesWhenIneligible() {
         showFirstNudge()
 
-        hasLivePage = false
+        settingsRoute = nil
         controller.refreshDefaultModelNudge()
 
         #expect(!isNudgeShown)
@@ -273,7 +273,7 @@ final class UTIDefaultModelNudgeTests {
         showFirstNudge()
         controller.dismiss(.defaultModelNudge)
         #expect(!isNudgeShown)
-        #expect(openedSettings == 0)
+        #expect(openedSettings.isEmpty)
 
         sendNewChat(on: Self.otherModel)
         sendNewChat(on: Self.otherModel)
@@ -293,10 +293,10 @@ final class UTIDefaultModelNudgeTests {
 
         controller.openDefaultModelSettings()
         #expect(!isNudgeShown)
-        #expect(openedSettings == 1)
+        #expect(openedSettings == [.boundPage])
 
         controller.openDefaultModelSettings()
-        #expect(openedSettings == 1, "a hidden nudge has no link to tap")
+        #expect(openedSettings == [.boundPage], "a hidden nudge has no link to tap")
 
         for _ in 0..<3 { sendNewChat(on: Self.otherModel) }
         startNewChat()
@@ -309,27 +309,65 @@ final class UTIDefaultModelNudgeTests {
     func settingsTapWithoutLivePageDoesNothing() {
         showFirstNudge()
 
-        hasLivePage = false
+        settingsRoute = nil
         controller.openDefaultModelSettings()
-        #expect(openedSettings == 0)
+        #expect(openedSettings.isEmpty)
 
-        hasLivePage = true
+        settingsRoute = .boundPage
         controller.refreshDefaultModelNudge()
         #expect(isNudgeShown)
+    }
+
+    // MARK: - Contextual sheet
+
+    /// The sheet before its first prompt: no page bound, so settings open in a new Duck.ai tab.
+    private func useContextualSheet() {
+        surface = .contextualChat
+        settingsRoute = .newTab
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("On the contextual sheet, chats sent count and the nudge shows in the next new chat", .timeLimit(.minutes(1)))
+    func contextualSheetCountsAndShows() {
+        useContextualSheet()
+
+        startNewChat()
+        pick(Self.otherModel)
+        #expect(!isNudgeShown, "nothing sent on it yet")
+        send()
+        #expect(!isNudgeShown, "the chat just counted is no longer new")
+
+        startNewChat()
+        #expect(isNudgeShown)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Settings on the contextual sheet asks for a new tab once and retires the nudge", .timeLimit(.minutes(1)))
+    func contextualSheetSettingsOpensNewTab() {
+        useContextualSheet()
+        showFirstNudge()
+
+        controller.openDefaultModelSettings()
+        #expect(!isNudgeShown)
+        #expect(openedSettings == [.newTab])
+
+        for _ in 0..<3 { sendNewChat(on: Self.otherModel) }
+        startNewChat()
+        #expect(!isNudgeShown)
     }
 
     // MARK: - Eligibility
 
     @available(iOS 16, macOS 13, *)
-    @Test("Never counted or shown on the address bar, in Fire mode, on iPad, without a page, with a user default, or with the flag off",
+    @Test("Never counted or shown on the address bar, in Fire mode, on iPad, with nowhere to open settings, with a user default, or with the flag off",
           .timeLimit(.minutes(1)),
-          arguments: ["addressBar", "fire", "iPad", "noLivePage", "userDefault", "userDefaultUnavailable", "flagOff"])
+          arguments: ["addressBar", "fire", "iPad", "noSettingsRoute", "userDefault", "userDefaultUnavailable", "flagOff"])
     func ineligibleInputsNeitherCountNorShow(_ condition: String) {
         switch condition {
         case "addressBar": surface = .addressBar
         case "fire": isFireMode = true
         case "iPad": isPad = true
-        case "noLivePage": hasLivePage = false
+        case "noSettingsRoute": settingsRoute = nil
         case "userDefault": defaultOrigin = .user
         case "userDefaultUnavailable": defaultOrigin = .userDefaultUnavailable
         default: isFeatureOn = false
@@ -343,7 +381,7 @@ final class UTIDefaultModelNudgeTests {
         surface = .duckAI
         isFireMode = false
         isPad = false
-        hasLivePage = true
+        settingsRoute = .boundPage
         defaultOrigin = .server
         isFeatureOn = true
         controller.refreshDefaultModelNudge()

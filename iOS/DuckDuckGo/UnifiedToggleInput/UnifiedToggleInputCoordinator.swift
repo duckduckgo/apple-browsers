@@ -1567,12 +1567,21 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         footerController?.onAttachmentPrivacyEvent = { [weak self] action, kind in
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
         }
-        footerController?.onOpenDefaultModelSettings = { [weak self] in
-            guard let self, let boundUserScript else { return }
-            pixelReporter.reportDefaultModelNudgeSettingsTapped()
-            // Settings open as a sheet over the page, which the expanded input and keyboard would cover.
-            setAside()
-            boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
+        footerController?.onOpenDefaultModelSettings = { [weak self] route in
+            guard let self else { return }
+            switch route {
+            case .boundPage:
+                guard let boundUserScript else { return }
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // Settings open as a sheet over the page, which the expanded input and keyboard would cover.
+                setAside()
+                boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
+            case .newTab:
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // The sheet closes as the tab opens, as for any footer link there.
+                let settingsURL = AIChatURLParameters.settingsOpenURL(from: aiChatSettings.aiChatURL)
+                delegate?.unifiedToggleInputDidRequestOpenInNewTab(settingsURL)
+            }
         }
         footerController?.presenter = viewController
         // The "type @" tip hides the new chat hints while it shows.
@@ -1607,8 +1616,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                                newChatDefault: modelStore.newChatDefaultSelection,
                                                selectedModelId: persistedModelId,
                                                isNewChat: !hasSubmittedPrompt,
-                                               hasLivePage: boundUserScript != nil)
+                                               settingsRoute: defaultModelNudgeSettingsRoute)
         })
+    }
+
+    /// The contextual sheet always leaves for a Duck.ai tab: before its first prompt it has no page bound.
+    private var defaultModelNudgeSettingsRoute: UTIDefaultModelNudgeSettingsRoute? {
+        if host == .contextualChat { return .newTab }
+        return boundUserScript == nil ? nil : .boundPage
     }
 
     /// Stops the cheaper-model CTA suggesting something that can't handle the current draft.
@@ -3168,7 +3183,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didTapFooterLink url: URL, messageID: UTIFooterItem.ID) {
-        // The nudge only shows on inputs over a Duck.ai page, so its settings open in that page.
+        // The nudge's settings open where the input can reach them, not at the link's URL.
         if messageID == .defaultModelNudge {
             footerController?.openDefaultModelSettings()
             return

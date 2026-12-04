@@ -747,7 +747,7 @@
         "parameters": ["appVersion", "unified_input_surface"]
     },
     "aichat_unified_input_default_model_nudge_settings_tapped": {
-        "description": "Fires when the user taps the Settings link on the default model nudge in the Unified Toggle Input footer, which opens Duck.ai settings at the default model picker. The nudge shows only in a new chat on the Duck.ai tab on iPhone, once the user keeps starting new chats on the same model other than the new-chat default. It never shows on the contextual chat sheet, which binds its Duck.ai page only after the first prompt.",
+        "description": "Fires when the user taps the Settings link on the default model nudge in the Unified Toggle Input footer. The nudge shows only in a new chat on iPhone, on the Duck.ai tab or the contextual chat sheet, once the user keeps starting new chats on the same model other than the new-chat default. On the Duck.ai tab the link opens Duck.ai settings at the default model picker; on the contextual chat sheet it closes the sheet and opens Duck.ai settings in a new tab.",
         "owners": ["malmstein"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],

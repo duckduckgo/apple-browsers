@@ -20,6 +20,15 @@
 import AIChat
 import Foundation
 
+/// Where the nudge's Settings link opens Duck.ai settings.
+enum UTIDefaultModelNudgeSettingsRoute: Equatable {
+    /// Inside the Duck.ai page bound to the input, at the default model picker.
+    case boundPage
+    /// A new Duck.ai tab on its settings, leaving the contextual sheet. The sheet binds its page only once
+    /// the first prompt is sent, and the settings URL can't ask for the default model picker.
+    case newTab
+}
+
 /// The input's state as the default model nudge sees it, read fresh on every refresh.
 struct UTIDefaultModelNudgeContext: Equatable {
     let isFeatureOn: Bool
@@ -32,14 +41,14 @@ struct UTIDefaultModelNudgeContext: Equatable {
     let selectedModelId: String?
     /// No prompt sent in this chat yet. Only new chats count toward the streak or start a nudge.
     let isNewChat: Bool
-    /// A Duck.ai page is bound to the input and can open its settings. The contextual sheet binds its
-    /// page only once the first prompt is sent, so until then it has nowhere to open them.
-    let hasLivePage: Bool
+    /// `nil` while the input has nowhere to open Duck.ai settings from.
+    let settingsRoute: UTIDefaultModelNudgeSettingsRoute?
 
-    /// Settings open inside the Duck.ai page, which the address bar has none of. A user who already
-    /// set a default has nothing to learn from the nudge, and Fire mode keeps no history to nudge from.
+    /// The address bar is left out: its user isn't in a Duck.ai chat. A user who already set a default
+    /// has nothing to learn from the nudge, and Fire mode keeps no history to nudge from.
     var isEligible: Bool {
-        guard isFeatureOn, !isFireMode, !isPad, surface != .addressBar, hasLivePage, let newChatDefault else { return false }
+        guard isFeatureOn, !isFireMode, !isPad, surface != .addressBar, settingsRoute != nil,
+              let newChatDefault else { return false }
         return newChatDefault.origin != .user && newChatDefault.origin != .userDefaultUnavailable
     }
 
@@ -74,6 +83,10 @@ final class UTIFooterDefaultModelNudgeSource {
          context: @escaping () -> UTIDefaultModelNudgeContext?) {
         self.store = store
         self.context = context
+    }
+
+    var settingsRoute: UTIDefaultModelNudgeSettingsRoute? {
+        context()?.settingsRoute
     }
 
     var isPresented: Bool {

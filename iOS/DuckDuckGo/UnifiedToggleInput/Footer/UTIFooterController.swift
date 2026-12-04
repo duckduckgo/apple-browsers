@@ -39,7 +39,7 @@ final class UTIFooterController {
     var onAttachmentPrivacyEvent: ((AttachmentPrivacyPixel.Action, UTIAttachmentPrivacyKind) -> Void)?
     var onMessagesChanged: (() -> Void)?
     /// The nudge's Settings link, already recorded and closed by the time this runs.
-    var onOpenDefaultModelSettings: (() -> Void)?
+    var onOpenDefaultModelSettings: ((UTIDefaultModelNudgeSettingsRoute) -> Void)?
 
     private let termsOfServiceStore: DuckAiTermsOfServiceStore?
     private let viewModel: DuckAiUsageWarningViewModel?
@@ -284,11 +284,12 @@ final class UTIFooterController {
 
     /// Re-checks the nudge, so a tap that lands after the page went away neither records it nor opens anything.
     func openDefaultModelSettings() {
-        guard visibleIDs.contains(.defaultModelNudge), defaultModelNudge?.isPresented == true else { return }
+        guard visibleIDs.contains(.defaultModelNudge), let defaultModelNudge, defaultModelNudge.isPresented,
+              let route = defaultModelNudge.settingsRoute else { return }
         beginDismissal()
         defer { finishDismissal() }
-        defaultModelNudge?.recordSettingsOpened()
-        onOpenDefaultModelSettings?()
+        defaultModelNudge.recordSettingsOpened()
+        onOpenDefaultModelSettings?(route)
     }
 
     func performPrimaryAction(_ id: UTIFooterItem.ID) {

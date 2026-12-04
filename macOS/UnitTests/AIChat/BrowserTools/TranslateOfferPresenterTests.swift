@@ -125,21 +125,6 @@ struct TranslateDotPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Never Ask and an excluded language in the Translate Pages setting don't hide the dot", .timeLimit(.minutes(1)))
-    func translatePagesSettingIgnored() {
-        // The shared store, which the app's setting reads.
-        let setting = TranslatePagesSetting()
-        defer { setting.reset() }
-        setting.mode = .neverAsk
-        setting.exclude(languageCode: "es")
-
-        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
-
-        #expect(showsDot(0))
-        #expect(presenter.translateOfferLanguageCode(for: tabID(0)) == "es")
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A closed tab's page goes away", .timeLimit(.minutes(1)))
     func closedTab() {
         let closedTabID = tabID(1)

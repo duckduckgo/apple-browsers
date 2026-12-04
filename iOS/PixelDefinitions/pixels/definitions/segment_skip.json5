@@ -39,7 +39,7 @@
                 "key": "reason",
                 "type": "string",
                 "description": "Why validation failed",
-                "enum": ["decode_error", "checksum_mismatch", "unknown"]
+                "enum": ["decode_error", "checksum_mismatch"]
             }
         ]
     },

@@ -41418,6 +41418,18 @@
         }
       }
     },
+    "duckai.menu.translate-and-summarize" : {
+      "comment" : "Duck.ai menu item shown on a page in another language. It opens the sidebar with the page attached and asks Duck.ai to translate and summarize it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate and Summarize"
+          }
+        }
+      }
+    },
     "duckai.menu.view-all-chats" : {
       "comment" : "Duck.ai menu item shown when there are more chats than displayed, opens Duck.ai to view all chats",
       "extractionState" : "extracted_with_value",

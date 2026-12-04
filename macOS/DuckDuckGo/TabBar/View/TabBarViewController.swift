@@ -46,6 +46,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         static let duckAISidebarCloseImageName = NSImage.Name("Sidebar-Close-16")
         static let duckAISidebarDetachedImageName = NSImage.Name("Sidebar-Detached-16")
         static let duckAIControlSpacingBeforeFireButton: CGFloat = 5
+        static let translateDotSize: CGFloat = 6
         static let browserToolPermissionSlideDuration: TimeInterval = 0.2
         static let browserToolUsePulseDuration: TimeInterval = 0.5
         static let browserToolUsePulseScale: CGFloat = 1.3
@@ -211,6 +212,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
     private var duckAIChromeTitleButton: MouseOverButton?
+    private var translateDot: CALayer?
+    private var translateDotLayout: AnyCancellable?
     private var duckAIChromeSidebarButton: MouseOverButton?
     private var duckAIChromeDivider: ColorView?
     private var browserToolPermissionButton: MouseOverButton?
@@ -781,6 +784,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .sink { [weak self] selectedTabViewModel in
                 self?.subscribeToTabContent(selectedTabViewModel: selectedTabViewModel)
                 self?.updateDuckAIChromeSegmentedControlState()
+                self?.updateTranslateDot()
             }
     }
 
@@ -930,6 +934,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeControlContainer = container
         duckAIChromeTitleButton = titleButton
         duckAIChromeSidebarButton = sidebarButton
+        titleButton.postsFrameChangedNotifications = true
+        translateDotLayout = NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: titleButton)
+            .sink { [weak self] _ in self?.layoutTranslateDot() }
         duckAIChromeDivider = divider
 
         aiChatButtonHoverCancellable = Publishers.Merge4(
@@ -948,6 +955,39 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlState()
     }
 
+    // MARK: - Translate dot
+
+    func updateTranslateDot() {
+        guard let button = duckAIChromeTitleButton, let layer = button.layer else { return }
+        let isVisible = isMenuButtonLayout && tabCollectionViewModel.selectedTabViewModel.map {
+            NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.showsTranslateDot(for: $0.tab.uuid, in: tabCollectionViewModel)
+        } == true
+        if translateDot == nil, isVisible {
+            let dot = CALayer()
+            // Above MouseOverButton's hover background.
+            dot.zPosition = 1
+            layer.addSublayer(dot)
+            translateDot = dot
+        }
+        translateDot?.isHidden = !isVisible
+        layoutTranslateDot()
+    }
+
+    private func layoutTranslateDot() {
+        guard let translateDot, !translateDot.isHidden, let button = duckAIChromeTitleButton,
+              let imageRect = button.cell?.imageRect(forBounds: button.bounds) else { return }
+        let size = Constants.translateDotSize
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        translateDot.frame = CGRect(x: imageRect.minX - size / 2, y: imageRect.minY - size / 2, width: size, height: size)
+        translateDot.cornerRadius = size / 2
+        // Plain `cgColor` may resolve the other appearance's shade.
+        NSAppearance.withAppAppearance {
+            translateDot.backgroundColor = theme.colorsProvider.accentPrimaryColor.cgColor
+        }
+        CATransaction.commit()
+    }
+
     // MARK: - Duck.ai browser tool permission
 
     func showBrowserToolPermissionButton(icon: NSImage, title: String, action: @escaping (NSView) -> Void, shown: @escaping (NSView) -> Void) {
@@ -958,20 +998,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         revealBrowserToolButton(icon: icon, hoverIcon: browserToolPermissionCloseIcon, title: title) { [weak self] button in
             self?.styleBrowserToolPermissionButton(button, filled: true)
             shown(button)
-        }
-    }
-
-    /// A button that runs `action` on click, with no popover; unfilled, since nothing waits on the user.
-    func showBrowserToolShortcut(icon: NSImage, title: String, action: @escaping () -> Void, shown: @escaping () -> Void) {
-        dismissBrowserToolPermissionsPanel()
-        cancelBrowserToolUseSlideOut()
-        isShowingBrowserToolUse = false
-        browserToolPermissionAction = { _ in action() }
-        revealBrowserToolButton(icon: icon, hoverIcon: nil, title: title) { [weak self] button in
-            self?.styleBrowserToolPermissionButton(button, filled: false)
-            // A minimized or covered window never showed the icon.
-            guard button.window?.occlusionState.contains(.visible) == true else { return }
-            shown()
         }
     }
 
@@ -1344,6 +1370,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeSidebarButton.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
         applyDuckAIChromeButtonVisibility()
         updateDuckAIChromeDividerState()
+        updateTranslateDot()
     }
 
     private func updateDuckAIChromeDividerState() {
@@ -1379,6 +1406,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         disableDuckAIChromeContextMenuOnTabBar()
         self.duckAIChromeControlContainer = nil
         self.duckAIChromeTitleButton = nil
+        translateDot = nil
+        translateDotLayout = nil
         self.duckAIChromeSidebarButton = nil
         self.duckAIChromeDivider = nil
         browserToolPermissionButton = nil
@@ -1678,6 +1707,15 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         sidebarItem.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(sidebarItem)
 
+        let browserTools = NSApp.delegateTyped.aiChatBrowserToolsService
+        if let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid,
+           browserTools.permissionPrompts.translateOfferLanguageCode(for: tabID) != nil {
+            let translateItem = NSMenuItem(title: UserText.aiChatMenuTranslateAndSummarize, action: #selector(duckAIMenuTranslateAction), keyEquivalent: "")
+            translateItem.target = self
+            translateItem.withImage(DesignSystemImages.Glyphs.Size16.translateAi, visibleOnMacOS27: true)
+            menu.addItem(translateItem)
+        }
+
         if featureFlagger.isFeatureOn(.aiChatChromeMenuChats) {
             menu.addItem(.separator())
 
@@ -1693,7 +1731,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
 
         // Only once a browser tool has left its default.
-        let browserTools = NSApp.delegateTyped.aiChatBrowserToolsService
         let enabledToolNames = Set(browserTools.catalog.enabledTools.map(\.name))
         if browserTools.permissions.storedDecisions.keys.contains(where: enabledToolNames.contains) {
             menu.addItem(.separator())
@@ -1764,6 +1801,12 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             return
         }
         mainViewController.openNewDuckAIChatTab()
+    }
+
+    @objc private func duckAIMenuTranslateAction() {
+        duckAIMenuContext = nil
+        guard let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid else { return }
+        NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.translate(tabID: tabID, in: tabCollectionViewModel)
     }
 
     @objc private func duckAIMenuBrowserPermissionsAction() {

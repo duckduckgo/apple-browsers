@@ -146,7 +146,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
-        window.contentView = makeContentView(loadFavicon: loadFavicon)
+        window.contentView = makeContentView()
         observeSession()
     }
 
@@ -176,15 +176,14 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         }
     }
 
-    private func makeContentView(loadFavicon: @escaping @MainActor (AssistedOptOut.DataBroker) async -> Data?) -> NSView {
+    private func makeContentView() -> NSView {
         let content = AssistedOptOutBackgroundView()
         pageView.wantsLayer = true
         pageView.layer?.backgroundColor = NSColor.black.cgColor
         let panel = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutStepsPanel(
             session: session,
             close: { [weak self] in self?.window?.performClose(nil) },
-            stop: { [weak self] in self?.confirmStopping() },
-            loadFavicon: loadFavicon
+            stop: { [weak self] in self?.confirmStopping() }
         )))
         // A separator's orientation comes from its initial frame. A zero frame makes it horizontal, and its height then collapses the window.
         let divider = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 100))

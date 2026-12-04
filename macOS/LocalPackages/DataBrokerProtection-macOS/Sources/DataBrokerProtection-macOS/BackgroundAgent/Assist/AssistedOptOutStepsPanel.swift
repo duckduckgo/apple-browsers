@@ -57,7 +57,6 @@ struct AssistedOptOutStepsPanel: View {
     @ObservedObject var session: AssistedOptOutSession
     let close: () -> Void
     let stop: () -> Void
-    let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -81,7 +80,7 @@ struct AssistedOptOutStepsPanel: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(designSystemColor: .surfaceTertiary, palette: palette))
+        .background(Color(designSystemColor: .surfacePrimary, palette: palette))
     }
 
     private var header: some View {
@@ -90,8 +89,6 @@ struct AssistedOptOutStepsPanel: View {
                 AssistedOptOutRecordMarker(state: .done)
                     .frame(width: 32, height: 32)
                     .accessibilityHidden(true)
-            } else {
-                AssistedOptOutBrokerLogo(broker: session.broker, size: 28, loadFavicon: loadFavicon)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -163,7 +160,8 @@ struct AssistedOptOutStepsPanel: View {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
     }
 
     @ViewBuilder
@@ -256,7 +254,8 @@ private struct AssistedOptOutRecordCard: View {
         .padding(.leading, 8)
         .padding(.trailing, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .controlsFillPrimary, palette: palette)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
     }
 
     private func stepLine(_ stepTitle: String) -> String {

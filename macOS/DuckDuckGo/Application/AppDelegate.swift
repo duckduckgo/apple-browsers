@@ -426,6 +426,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let defaultBrowserAndDockPromptService: DefaultBrowserAndDockPromptService
     let eventHubIntegration: MacOSEventHubIntegration
     private lazy var webNotificationClickHandler = WebNotificationClickHandler(tabFinder: windowControllersManager)
+    @MainActor private lazy var syncLoginNotificationClickHandler = SyncLoginNotificationClickHandler(
+        featureFlagger: featureFlagger,
+        syncService: { [weak self] in self?.syncService },
+        windowControllers: windowControllersManager
+    )
     let userChurnService: UserChurnService
     let userChurnScheduler: UserChurnBackgroundActivityScheduler
     let defaultBrowserWinBackConfirmationMonitor: DefaultBrowserConfirmationMonitor
@@ -2661,6 +2666,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         syncService.setCustomOperations([AIChatDeleteOperation(cleaner: aiChatSyncCleaner)])
 
+        let notificationSettings = SyncNotificationSettings(featureFlagger: featureFlagger, authorizationService: notificationService)
+        let syncLoginNotifications = SyncLoginNotificationService(settings: notificationSettings)
+        syncService.loginNotificationHandler = { [weak syncService] notification in
+            guard let syncService else { return }
+            await syncLoginNotifications.deliver(notification, using: syncService)
+        }
         syncService.initializeIfNeeded()
         syncDataProviders.setUpDatabaseCleaners(syncService: syncService)
 
@@ -3027,18 +3038,27 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            return [.banner, .list, .sound]
+        }
         return .banner
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+        let content = response.notification.request.content
+        if content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            await syncLoginNotificationClickHandler.handle(response)
+            return
+        }
+
         if let notificationIdentifier = DefaultBrowserAndDockPromptNotificationIdentifier(rawValue: response.notification.request.identifier) {
             await defaultBrowserAndDockPromptService.handleNotificationResponse(notificationIdentifier)
             return
         }
 
         // Handle web notification clicks
-        let userInfo = response.notification.request.content.userInfo
+        let userInfo = content.userInfo
         if let tabUUID = userInfo[WebNotificationsHandler.UserInfoKey.tabUUID] as? String,
            let notificationId = userInfo[WebNotificationsHandler.UserInfoKey.notificationId] as? String {
             await webNotificationClickHandler.handleClick(tabUUID: tabUUID, notificationId: notificationId)

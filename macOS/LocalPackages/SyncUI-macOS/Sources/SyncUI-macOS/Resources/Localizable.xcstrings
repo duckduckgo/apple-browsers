@@ -9419,6 +9419,90 @@
         }
       }
     },
+    "sync.notifications.card-title" : {
+      "comment" : "Title of the Sync notification permission card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notify on New Connections"
+          }
+        }
+      }
+    },
+    "sync.notifications.toggle" : {
+      "comment" : "Checkbox label for Sync notifications",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notify on new connections"
+          }
+        }
+      }
+    },
+    "sync.notifications.description" : {
+      "comment" : "Description of Sync notifications",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Get notified whenever a new device is added to Sync & Backup."
+          }
+        }
+      }
+    },
+    "sync.notifications.denied-description.monterey" : {
+      "comment" : "Description of Sync notifications when system permission is denied on macOS 12",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in System Preferences > Notifications & Focus."
+          }
+        }
+      }
+    },
+    "sync.notifications.denied-description" : {
+      "comment" : "Description of Sync notifications when system permission is denied",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in System Settings > Notifications > DuckDuckGo."
+          }
+        }
+      }
+    },
+    "sync.notifications.enable" : {
+      "comment" : "Button that requests permission for Sync notifications",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enable Notifications"
+          }
+        }
+      }
+    },
+    "sync.notifications.dismiss" : {
+      "comment" : "Accessibility label for dismissing the Sync notification permission card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
     "sync.new-synced-device.title" : {
       "comment" : "Title of the new device card for one device",
       "extractionState" : "extracted_with_value",

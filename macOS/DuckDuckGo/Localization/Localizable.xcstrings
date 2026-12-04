@@ -120332,6 +120332,42 @@
         }
       }
     },
+    "sync.login-notification.body" : {
+      "comment" : "Notification for one new Sync login",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new device has been added to Sync & Backup."
+          }
+        }
+      }
+    },
+    "sync.login-notification.plural-body" : {
+      "comment" : "Notification for multiple new Sync logins in one poll",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New devices have been added to Sync & Backup."
+          }
+        }
+      }
+    },
+    "sync.login-notification.title" : {
+      "comment" : "Title of the local notification for new Sync logins",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync & Backup Activity"
+          }
+        }
+      }
+    },
     "sync.pairing-v2.confirmation.action" : {
       "comment" : "Caption for a button to confirm sync setup with another device",
       "extractionState" : "extracted_with_value",

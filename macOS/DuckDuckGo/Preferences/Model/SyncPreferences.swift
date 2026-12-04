@@ -219,6 +219,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     @Published var isAIChatSyncEnabled: Bool = false
     @Published var isImprovedPairingFlowEnabled: Bool = false
     @Published private(set) var deviceActivityAccountID: String?
+    @Published private(set) var deviceActivityNavigationRequest: UUID?
     @Published private var pendingLoginActivity: [PendingDeviceActivity] = []
 
     var pendingDeviceActivity: [PendingDeviceActivity] {
@@ -227,6 +228,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
 
     private let syncPausedStateManager: any SyncPausedStateManaging
     let syncSettingsHandler: SyncSettingsViewHandling
+    let notificationSettings: SyncNotificationSettingsViewModel
     private let pixelFiring: PixelFiring?
     private let source: SyncSettingsLaunch?
 
@@ -258,6 +260,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         appearancePreferences: AppearancePreferences = NSApp.delegateTyped.appearancePreferences,
         userAuthenticator: UserAuthenticating = DeviceAuthenticator.shared,
         syncPausedStateManager: any SyncPausedStateManaging,
+        notificationSettings: SyncNotificationSettingsViewModel,
         connectionControllerFactory: ((DDGSyncing, SyncConnectionControllerDelegate) -> SyncConnectionControlling)? = nil,
         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
         pixelFiring: PixelFiring? = PixelKit.shared,
@@ -271,6 +274,7 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         self.appearancePreferences = appearancePreferences
         self.syncFeatureFlags = syncService.featureFlags
         self.syncPausedStateManager = syncPausedStateManager
+        self.notificationSettings = notificationSettings
         self.featureFlagger = featureFlagger
         self.pixelFiring = pixelFiring
         self.source = source
@@ -461,13 +465,27 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     @MainActor
     func settingsScreenDidAppear() {
         refreshDeviceActivityAccount(authState: syncService.authState)
-        fireSettingsScreenShown(source: source?.consumeSource())
+        handleSettingsLaunch(source, screenDidAppear: true)
     }
 
     @MainActor
     func settingsLaunchDidChange(to launch: SyncSettingsLaunch?) {
-        guard let source = launch?.consumeSource() else { return }
-        fireSettingsScreenShown(source: source)
+        handleSettingsLaunch(launch, screenDidAppear: false)
+    }
+
+    private func handleSettingsLaunch(_ launch: SyncSettingsLaunch?, screenDidAppear: Bool) {
+        let reason = launch?.consume()
+        if case .touchpoint(let source) = reason {
+            fireSettingsScreenShown(source: source)
+        } else if screenDidAppear {
+            fireSettingsScreenShown(source: nil)
+        }
+
+        guard case .deviceActivity(let accountID) = reason,
+              SyncLoginNotificationClickHandler.canOpenActivity(for: accountID, syncService: syncService, featureFlagger: featureFlagger) else { return }
+        refreshDeviceActivityAccount(authState: syncService.authState)
+        guard deviceActivityAccountID == accountID else { return }
+        deviceActivityNavigationRequest = UUID()
     }
 
     private func fireSettingsScreenShown(source: SyncDeviceButtonTouchpoint?) {

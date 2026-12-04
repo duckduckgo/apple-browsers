@@ -237,7 +237,7 @@ struct AtRiskSegmentsDebugView: View {
 
     private var launchEvaluationSection: some View {
         Section(header: Text(verbatim: "Launch evaluation"),
-                footer: Text(verbatim: "The app evaluates the segments once a day when it comes to the foreground, using the overrides below, and logs the result in Debug builds. Clear the date to evaluate again the next time the app opens.")) {
+                footer: Text(verbatim: "The app evaluates the segments once a day when it comes to the foreground, using the overrides below. Clear the date to evaluate again the next time the app opens.")) {
             row("Last evaluation", model.lastEvaluationDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never")
             Button {
                 model.evaluateOnNextLaunch()

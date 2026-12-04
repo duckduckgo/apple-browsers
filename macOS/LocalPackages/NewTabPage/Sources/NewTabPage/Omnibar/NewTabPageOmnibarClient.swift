@@ -57,6 +57,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         case selectLauncherPromoCta = "omnibar_selectLauncherPromoCta"
         case dismissLauncherPromo = "omnibar_dismissLauncherPromo"
         case captureScreenshot = "omnibar_captureScreenshot"
+        case promptSuggestionsShown = "omnibar_promptSuggestionsShown"
+        case promptSuggestionClicked = "omnibar_promptSuggestionClicked"
     }
 
     private let configProvider: NewTabPageOmnibarConfigProviding
@@ -175,7 +177,9 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             MessageName.launcherPromoShown.rawValue: { [weak self] in try await self?.launcherPromoShown(params: $0, original: $1) },
             MessageName.selectLauncherPromoCta.rawValue: { [weak self] in try await self?.selectLauncherPromoCta(params: $0, original: $1) },
             MessageName.dismissLauncherPromo.rawValue: { [weak self] in try await self?.dismissLauncherPromo(params: $0, original: $1) },
-            MessageName.captureScreenshot.rawValue: { [weak self] in try await self?.captureScreenshot(params: $0, original: $1) }
+            MessageName.captureScreenshot.rawValue: { [weak self] in try await self?.captureScreenshot(params: $0, original: $1) },
+            MessageName.promptSuggestionsShown.rawValue: { [weak self] in try await self?.promptSuggestionsShown(params: $0, original: $1) },
+            MessageName.promptSuggestionClicked.rawValue: { [weak self] in try await self?.promptSuggestionClicked(params: $0, original: $1) }
         ])
     }
 
@@ -437,6 +441,27 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         if action.launcherPromoVisible == true {
             configProvider.launcherPromoIgnored()
         }
+        if let promptSuggestion = action.promptSuggestion {
+            configProvider.promptSuggestionSent(set: promptSuggestion.set, id: promptSuggestion.id)
+        }
+        return nil
+    }
+
+    @MainActor
+    private func promptSuggestionsShown(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let action: NewTabPageDataModel.OmnibarPromptSuggestionsShownAction = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        configProvider.promptSuggestionsShown(set: action.set)
+        return nil
+    }
+
+    @MainActor
+    private func promptSuggestionClicked(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let ref: NewTabPageDataModel.OmnibarPromptSuggestionRef = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        configProvider.promptSuggestionClicked(set: ref.set, id: ref.id)
         return nil
     }
 

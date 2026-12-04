@@ -64,6 +64,11 @@ enum AIChatToolMode: Equatable {
     }
 }
 
+struct PromptSuggestionRef: Equatable {
+    let set: AIChatPromptSuggestionsProvider.ChipSet
+    let id: String
+}
+
 /// Controller that manages the state and actions for the AI Chat omnibar.
 /// This controller is shared between AIChatOmnibarContainerViewController and AIChatOmnibarTextContainerViewController
 /// to coordinate text input and submission.
@@ -1070,6 +1075,7 @@ final class AIChatOmnibarController {
     /// - Parameter text: The new text value
     func updateText(_ text: String) {
         currentText = text
+        if text.isEmpty { filledPromptSuggestion = nil }
         if !isUpdatingFromSharedState {
             draftStore?.updateText(text, markInteraction: true)
         }
@@ -1081,8 +1087,21 @@ final class AIChatOmnibarController {
     /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
     let promptFills = PassthroughSubject<NSRange, Never>()
 
-    func fillPrompt(_ text: String, selecting selection: NSRange) {
+    /// The chip that filled the input. Outlives edits to the text, so a prompt sent after one still counts.
+    private(set) var filledPromptSuggestion: PromptSuggestionRef?
+
+    /// Fires when a prompt is sent while `filledPromptSuggestion` is set.
+    var onPromptSubmittedFromSuggestion: ((PromptSuggestionRef) -> Void)?
+
+    private func reportFilledPromptSuggestion() {
+        guard let suggestion = filledPromptSuggestion else { return }
+        onPromptSubmittedFromSuggestion?(suggestion)
+        filledPromptSuggestion = nil
+    }
+
+    func fillPrompt(_ text: String, selecting selection: NSRange, from suggestion: PromptSuggestionRef? = nil) {
         updateText(text)
+        filledPromptSuggestion = suggestion
         promptFills.send(selection)
     }
 
@@ -1385,6 +1404,7 @@ final class AIChatOmnibarController {
         isCleaningUp = true
         defer { isCleaningUp = false }
         currentText = ""
+        filledPromptSuggestion = nil
         activeToolMode = nil
         hasImageAttachments = false
         hasBeenActivated = false
@@ -1629,6 +1649,7 @@ final class AIChatOmnibarController {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)
         }
         onPromptSubmitted?()
+        reportFilledPromptSuggestion()
         isSubmitting = true
 
         // Snapshot everything that could change between now and when the async submit Task

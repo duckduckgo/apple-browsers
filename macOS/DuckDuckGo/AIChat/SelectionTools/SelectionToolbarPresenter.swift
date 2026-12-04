@@ -54,6 +54,7 @@ final class SelectionToolbarPresenter {
     private let hostWindow: () -> NSWindow?
     private let schedule: SelectionToolbarViewModel.Schedule
     private let clickGuard: SelectionToolbarClickGuard
+    private let pixels: SelectionToolsInstrumentation
 
     private weak var selectionTools: SelectionToolsTabExtensionProtocol?
     private weak var webView: WebView?
@@ -83,7 +84,8 @@ final class SelectionToolbarPresenter {
          openSettings: @escaping () -> Void,
          hostWindow: @escaping () -> NSWindow?,
          clickGuard: SelectionToolbarClickGuard = SelectionToolbarClickGuard(),
-         schedule: @escaping SelectionToolbarViewModel.Schedule = SelectionToolbarViewModel.scheduleOnMain) {
+         schedule: @escaping SelectionToolbarViewModel.Schedule = SelectionToolbarViewModel.scheduleOnMain,
+         pixels: SelectionToolsInstrumentation = SelectionToolsPixels()) {
         self.makeHost = makeHost
         self.config = config
         self.skillActions = skillActions
@@ -93,6 +95,7 @@ final class SelectionToolbarPresenter {
         self.hostWindow = hostWindow
         self.clickGuard = clickGuard
         self.schedule = schedule
+        self.pixels = pixels
     }
 
     /// Follows the tab whose web view the window shows, or none. The tab that loses it keeps its toolbar's state, so
@@ -246,6 +249,19 @@ final class SelectionToolbarPresenter {
         clickGuard.restart()
         resetPlacement()
         reposition()
+        countShown(reported, collapsed: collapsed)
+    }
+
+    /// Once per selection: not again when the page reports it again, or when the toolbar comes back for it after the
+    /// context menu or a tab switch.
+    private func countShown(_ reported: SelectionToolbarSelection, collapsed: Bool) {
+        guard let selectionTools else { return }
+        if let counted = selectionTools.countedSelection, counted.offersSame(as: reported) {
+            return
+        }
+        selectionTools.countedSelection = reported
+        pixels.toolbarShown(inTab: ObjectIdentifier(selectionTools), collapsed: collapsed, selectionType: reported.selectionType,
+                            editable: reported.editable)
     }
 
     /// A selection the user just made is in view and uncovered, and gets its side afresh.
@@ -286,6 +302,7 @@ final class SelectionToolbarPresenter {
         selection = nil
         resetPlacement()
         selectionTools?.toolbarHiddenForTab = nil
+        selectionTools?.countedSelection = nil
         createdHost?.hide()
     }
 
@@ -309,17 +326,32 @@ final class SelectionToolbarPresenter {
         guard let request = skillActions.request(for: actionID, parameter: parameter, text: reported.text, sourceLanguage: reported.sourceLanguage) else {
             return
         }
+        let surface = toolbarSurface(of: actionID)
         perform(request, reported.text, reported.pageURL, pageTitle())
+        if let surface {
+            pixels.actionPicked(actionID, parameter: parameter, surface: surface, selectionType: reported.selectionType, editable: reported.editable)
+        }
+    }
+
+    /// Read before the action runs: the toolbar collapses behind it. `nil` with no toolbar shown.
+    private func toolbarSurface(of actionID: String) -> SelectionToolsActionSurface? {
+        guard case .shown(let model) = phase else { return nil }
+        return .toolbar(reachedFromChip: model.reachedFromChip, inOverflow: model.isInOverflow(actionID))
     }
 
     /// The AI Settings toggle itself, so the tools stay off everywhere until turned back on there.
     private func hideTools() {
         hideToolsEverywhere()
         clear()
+        pixels.overflowItemPicked(.hide)
+        // A setting change too, so that pixel counts every turn-off, not just those in Settings. The toolbar only shows
+        // while the setting is on, so this is always a change.
+        pixels.settingChanged(.show, enabled: false)
     }
 
     private func openAISettings() {
         clear()
         openSettings()
+        pixels.overflowItemPicked(.settings)
     }
 }

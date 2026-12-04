@@ -63,6 +63,7 @@ struct SelectionMenuActionsReport: Equatable, Sendable {
     let sourceLanguage: String?
     let actions: [SelectionAction]
     let selectionType: SelectionType?
+    let editable: Bool
     /// The `SelectedTextKey` of the browser's own text for the selection, which the menu pairs the report with.
     let selectedTextKey: String?
 }

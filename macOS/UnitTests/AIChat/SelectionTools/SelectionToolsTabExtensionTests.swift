@@ -70,10 +70,10 @@ final class SelectionToolsTabExtensionTests {
         _ = try await handler(params, WKScriptMessage.mock(name: message, body: params))
     }
 
+    private nonisolated static let someTextReport = #"{ "text": "Some text", "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }"#
+
     private func selectText() async throws {
-        try await send("selectionChanged", """
-            { "text": "Some text", "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }
-            """)
+        try await send("selectionChanged", Self.someTextReport)
     }
 
     /// Lets main-queue deliveries queued so far run.
@@ -199,6 +199,52 @@ final class SelectionToolsTabExtensionTests {
         }
 
         #expect(tabExtension.toolbarHiddenForTab == nil)
+    }
+
+    // Selecting the same text again is a new showing for the pixel.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func forgetsTheCountedSelection_WhenTheSelectionGoes(byNavigating: Bool) async throws {
+        try await selectText()
+        tabExtension.countedSelection = tabExtension.selection
+        #expect(tabExtension.countedSelection != nil)
+
+        if byNavigating {
+            tabExtension.didCommit(Self.navigation(committed: true))
+        } else {
+            try await send("selectionCleared", "{}")
+        }
+
+        #expect(tabExtension.countedSelection == nil)
+    }
+
+    // A right-click makes the page clear the selection just before the context menu reports it again.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheCountedSelection_WhenTheContextMenuReportsItRightAfterAClear() async throws {
+        try await selectText()
+        tabExtension.countedSelection = tabExtension.selection
+
+        try await send("selectionCleared", "{}")
+        try await send("contextMenuOpened", Self.someTextReport)
+
+        #expect(tabExtension.countedSelection?.text == "Some text")
+    }
+
+    // Selecting the same text again after a real clear, or right-clicking other text, is a new showing.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        ("selectionChanged", SelectionToolsTabExtensionTests.someTextReport),
+        ("contextMenuOpened", #"{ "text": "Other text", "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }"#),
+    ])
+    func forgetsTheCountedSelection_WhenTheReportAfterAClearIsntTheContextMenusForIt(message: String, report: String) async throws {
+        try await selectText()
+        tabExtension.countedSelection = tabExtension.selection
+
+        try await send("selectionCleared", "{}")
+        try await send(message, report)
+
+        #expect(tabExtension.countedSelection == nil)
     }
 
     // A download, a 204 or a stopped load leaves the page, and the selection on it, where they were.

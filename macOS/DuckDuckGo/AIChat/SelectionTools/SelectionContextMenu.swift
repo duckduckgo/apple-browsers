@@ -24,10 +24,14 @@ struct SelectionContextMenu: Equatable {
     /// What the actions run on: the page's text when it reported the selection, else the browser's.
     let text: String
     let sourceLanguage: String?
+    /// As the page classified the selection; `nil` without a report.
+    let selectionType: SelectionType?
+    /// Whether the selection is in text being edited, as the page reported it; `nil` without a report.
+    let editable: Bool?
     /// Ask first. Empty: no submenu.
     let items: [SelectionActionItem]
 
-    static let nothing = SelectionContextMenu(text: "", sourceLanguage: nil, items: [])
+    static let nothing = SelectionContextMenu(text: "", sourceLanguage: nil, selectionType: nil, editable: nil, items: [])
 }
 
 extension SelectionSkillActions {
@@ -52,7 +56,8 @@ extension SelectionSkillActions {
         let items = actions
             .filter { isAvailable($0.id) }
             .compactMap { $0.id == SelectionAction.askID ? Self.askItem : item(for: $0) }
-        return SelectionContextMenu(text: text, sourceLanguage: report?.sourceLanguage, items: items)
+        return SelectionContextMenu(text: text, sourceLanguage: report?.sourceLanguage, selectionType: report?.selectionType,
+                                    editable: report?.editable, items: items)
     }
 
     /// Named as on the toolbar, which offers the same actions.

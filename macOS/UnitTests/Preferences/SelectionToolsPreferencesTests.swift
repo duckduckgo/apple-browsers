@@ -19,7 +19,9 @@
 import AIChat
 import FeatureFlags_macOS
 import Foundation
+@_spi(Testing) import PixelKit
 import PrivacyConfig
+import SwiftUI
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -30,12 +32,14 @@ final class SelectionToolsPreferencesTests {
     private let storage = MockAIChatPreferencesStorage()
     private let config = MockAIChatConfig()
     private let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatSelectionTools.rawValue: true])
+    private let pixelKit = PixelKitMock()
 
     private func makePreferences() -> AIChatPreferences {
         AIChatPreferences(storage: storage,
                           aiChatMenuConfiguration: config,
                           windowControllersManager: WindowControllersManagerMock(),
-                          featureFlagger: featureFlagger)
+                          featureFlagger: featureFlagger,
+                          selectionToolsPixels: SelectionToolsPixels(pixelFiring: pixelKit))
     }
 
     @available(macOS 13, *)
@@ -78,5 +82,38 @@ final class SelectionToolsPreferencesTests {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         #expect(!preferences.showSelectionTools)
+        // The toolbar already sent the change.
+        #expect(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    // MARK: - Pixels
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: ["show", "expanded"])
+    func sendsTheChange_WhenTheUserTurnsAToggleOffAndOn(_ setting: String) {
+        let toggle = toggle(setting, of: makePreferences())
+
+        toggle.wrappedValue = false
+        #expect(!toggle.wrappedValue)
+        toggle.wrappedValue = true
+
+        #expect(pixelKit.actualFireCalls.map(\.pixel.name) == Array(repeating: "aichat_selection-tools_setting_changed_macos", count: 2))
+        #expect(pixelKit.actualFireCalls.map(\.pixel.parameters) == [["setting": setting, "enabled": "false"], ["setting": setting, "enabled": "true"]])
+        #expect(pixelKit.actualFireCalls.map(\.frequency) == [.standard, .standard])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: ["show", "expanded"])
+    func sendsNothing_ForTheValueAToggleAlreadyHas(_ setting: String) {
+        let toggle = toggle(setting, of: makePreferences())
+        #expect(toggle.wrappedValue)
+
+        toggle.wrappedValue = true
+
+        #expect(pixelKit.actualFireCalls.isEmpty)
+    }
+
+    private func toggle(_ setting: String, of preferences: AIChatPreferences) -> Binding<Bool> {
+        setting == "show" ? preferences.showSelectionToolsBinding : preferences.showSelectionToolsExpandedBinding
     }
 }

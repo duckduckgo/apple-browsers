@@ -34,7 +34,8 @@ final class UserContentControllerTests: XCTestCase {
     }
     class MockScriptProvider: UserScriptsProvider {
         var userScripts: [UserScript] { [] }
-        var essentialSubframeUserScripts: [UserScript] { [] }
+        var essentialProtections: [UserScript] { [] }
+        func userScript(for wkUserScript: WKUserScript) -> UserScript? { nil }
         var loadScripts: (() async -> [WKUserScript])?
         func loadWKUserScripts() async -> [WKUserScript] {
             await loadScripts?() ?? []
@@ -44,14 +45,25 @@ final class UserContentControllerTests: XCTestCase {
     final class FixedScriptProvider: MockScriptProvider {
         private let scripts: [UserScript]
         private let essentialScripts: [UserScript]
-        init(scripts: [UserScript], essentialScripts: [UserScript] = []) {
+        private let preparesInReverse: Bool
+        private var scriptsByPrepared: [ObjectIdentifier: UserScript] = [:]
+        init(scripts: [UserScript], essentialScripts: [UserScript] = [], preparesInReverse: Bool = false) {
             self.scripts = scripts
             self.essentialScripts = essentialScripts
+            self.preparesInReverse = preparesInReverse
         }
         override var userScripts: [UserScript] { scripts }
-        override var essentialSubframeUserScripts: [UserScript] { essentialScripts }
+        override var essentialProtections: [UserScript] { essentialScripts }
         override func loadWKUserScripts() async -> [WKUserScript] {
-            scripts.map { $0.makeWKUserScriptSync() }
+            let prepared = scripts.map { ($0, $0.makeWKUserScriptSync()) }
+            for (script, wkUserScript) in prepared {
+                scriptsByPrepared[ObjectIdentifier(wkUserScript)] = script
+            }
+            let wkUserScripts = prepared.map { $0.1 }
+            return preparesInReverse ? wkUserScripts.reversed() : wkUserScripts
+        }
+        override func userScript(for wkUserScript: WKUserScript) -> UserScript? {
+            scriptsByPrepared[ObjectIdentifier(wkUserScript)]
         }
     }
 
@@ -258,6 +270,24 @@ final class UserContentControllerTests: XCTestCase {
         XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true, true])
         XCTAssertTrue(ucc.userScripts[0].source.contains("EssentialScript"))
         XCTAssertTrue(ucc.userScripts[2].source.contains("NonEssentialScript"))
+    }
+
+    @MainActor
+    func testWhenPreparedScriptsComeInAnotherOrderThenEachKeepsItsOwnFrameScope() async throws {
+        let essential = MockUserScript(messageNames: [])
+        essential.source = "EssentialScript"
+        let nonEssential = MockUserScript(messageNames: [])
+        nonEssential.source = "NonEssentialScript"
+        let scripts = FixedScriptProvider(scripts: [essential, nonEssential], essentialScripts: [essential], preparesInReverse: true)
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+
+        XCTAssertTrue(ucc.userScripts[0].source.contains("NonEssentialScript"))
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, false])
     }
 
     @MainActor

@@ -308,8 +308,15 @@ final class UserScripts: UserScriptsProvider {
     /// Kept in subframes during a reduced termination reload: the content scope script with our privacy protections.
     /// Every other script, including autofill, autoconsent, site permissions, find in page and the isolated
     /// content scope script with its detectors, runs in the main frame only. Element hiding already skips subframes.
-    var essentialSubframeUserScripts: [UserScript] {
+    var essentialProtections: [UserScript] {
         [contentScopeUserScript]
+    }
+
+    /// Filled by `loadWKUserScripts()`.
+    private var userScriptsByPreparedScript: [ObjectIdentifier: UserScript] = [:]
+
+    func userScript(for wkUserScript: WKUserScript) -> UserScript? {
+        userScriptsByPreparedScript[ObjectIdentifier(wkUserScript)]
     }
 
     // Initialize DuckPlayer scripts
@@ -341,10 +348,16 @@ final class UserScripts: UserScriptsProvider {
             for await result in group {
                 indexedScripts.append(result)
             }
+            let userScripts = userScripts
+            userScriptsByPreparedScript = Dictionary(uniqueKeysWithValues: indexedScripts.map {
+                (ObjectIdentifier($0.1.wkUserScript), userScripts[$0.0])
+            })
 
+            guard geolocationUserScript != nil else {
+                return indexedScripts.map { $0.1.wkUserScript }
+            }
             // Keep concurrent preparation, then restore this small list's installation order:
-            // geolocation policy must precede its page adapter, which registers its frame immediately,
-            // and `UserContentController` pairs these scripts with `userScripts` by index.
+            // geolocation policy must precede its page adapter, which registers its frame immediately.
             return indexedScripts.sorted { $0.0 < $1.0 }.map { $0.1.wkUserScript }
         }
     }

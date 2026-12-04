@@ -27,13 +27,21 @@ public protocol UserScriptsProvider: AnyObject {
 
     /// Scripts from `userScripts` that keep running in subframes when the user content controller's frame scope
     /// is `essentialInSubframes`. The others then run in the main frame only.
-    /// A limited frame scope pairs `userScripts` with `loadWKUserScripts()` by index, so that must keep their order.
-    var essentialSubframeUserScripts: [UserScript] { get }
+    /// `UserContentController` lives in BrowserServicesKit and sees only this protocol, not the app's script
+    /// properties, so the app names these scripts here.
+    var essentialProtections: [UserScript] { get }
+
+    /// The script from `userScripts` that `loadWKUserScripts()` made `wkUserScript` from. A limited frame scope copies
+    /// `wkUserScript` into that script's content world, which `WKUserScript` doesn't expose. Without it the script
+    /// keeps its frame scope.
+    func userScript(for wkUserScript: WKUserScript) -> UserScript?
 
 }
 
 public extension UserScriptsProvider {
 
-    var essentialSubframeUserScripts: [UserScript] { [] }
+    var essentialProtections: [UserScript] { [] }
+
+    func userScript(for wkUserScript: WKUserScript) -> UserScript? { nil }
 
 }

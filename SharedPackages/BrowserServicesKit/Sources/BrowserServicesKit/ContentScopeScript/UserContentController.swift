@@ -110,7 +110,7 @@ final public class UserContentController: WKUserContentController {
     public enum UserScriptFrameScope: Equatable {
         /// Every script runs in the frames it declares.
         case allFrames
-        /// Only the provider's `essentialSubframeUserScripts` run in subframes; every other script runs in the main frame only.
+        /// Only the provider's `essentialProtections` run in subframes; every other script runs in the main frame only.
         case essentialInSubframes
         /// Every script runs in the main frame only.
         case mainFrameOnly
@@ -137,13 +137,10 @@ final public class UserContentController: WKUserContentController {
         let provider = contentBlockingAssets.userScripts
         let prepared = contentBlockingAssets.wkUserScripts
         guard userScriptFrameScope != .allFrames else { return prepared }
-        guard prepared.count == provider.userScripts.count else {
-            assertionFailure("loadWKUserScripts() must return one script per userScripts entry, in the same order")
-            return prepared
-        }
-        let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialSubframeUserScripts : []
+        let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialProtections : []
         let inSubframes = Set(subframeScripts.map { ObjectIdentifier($0) })
-        return zip(provider.userScripts, prepared).map { userScript, wkUserScript in
+        return prepared.map { wkUserScript in
+            guard let userScript = provider.userScript(for: wkUserScript) else { return wkUserScript }
             let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !inSubframes.contains(ObjectIdentifier(userScript))
             return WKUserScript(source: wkUserScript.source,
                                 injectionTime: wkUserScript.injectionTime,

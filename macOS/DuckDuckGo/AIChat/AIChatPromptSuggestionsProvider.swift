@@ -23,27 +23,32 @@ import Foundation
 import NewTabPage
 import os.log
 import Persistence
+import PixelKit
 import PrivacyConfig
 
 /// Owns the prompt-suggestion chip sets and who may see them: the flag is on and the user has fewer than
 /// `chatLimit` saved chats. Reaching the limit is persisted, so burning chats doesn't bring the chips back.
 final class AIChatPromptSuggestionsProvider {
     typealias Chip = NewTabPageDataModel.OmnibarPromptSuggestion
+    typealias ChipSet = NewTabPageDataModel.OmnibarPromptSuggestionSet
 
     static let chatLimit = 5
     private static let latchKey = "aiChatPromptSuggestionsHidden"
 
     private let keyValueStore: ThrowingKeyValueStoring
     private let featureFlagger: FeatureFlagger
+    private let pixelFiring: PixelFiring?
     private let changedSubject = PassthroughSubject<Void, Never>()
     private var chatCountCancellable: AnyCancellable?
     /// Holds the latch when persisting it failed, so the chips still stay hidden for this launch.
     private var isLatchedInMemory = false
 
     @MainActor
-    init(keyValueStore: ThrowingKeyValueStoring, featureFlagger: FeatureFlagger, chatsObserver: DuckAiNativeChatsObserving?) {
+    init(keyValueStore: ThrowingKeyValueStoring, featureFlagger: FeatureFlagger, chatsObserver: DuckAiNativeChatsObserving?,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.keyValueStore = keyValueStore
         self.featureFlagger = featureFlagger
+        self.pixelFiring = pixelFiring
 
         // Observed only while the flag is on, since the chats table is written to on every streamed response chunk.
         chatCountCancellable = featureFlagger.updatesPublisher
@@ -68,19 +73,47 @@ final class AIChatPromptSuggestionsProvider {
     }
 
     /// The chips for an omnibar input: the one set whose trigger applies alone, while the input is empty.
-    func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> [Chip] {
-        guard text.isEmpty, let sets = promptSuggestions else { return [] }
+    func suggestions(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> (set: ChipSet, chips: [Chip])? {
+        guard text.isEmpty, let sets = promptSuggestions else { return nil }
+        let set: ChipSet
         if isCreateImageOn {
-            return attachments.isEmpty ? sets.createImage : []
+            guard attachments.isEmpty else { return nil }
+            set = .createImage
+        } else if attachments.isEmpty {
+            return nil
+        } else if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
+            set = .image
+        } else if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
+            set = .file
+        } else {
+            return nil
         }
-        guard !attachments.isEmpty else { return [] }
-        if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
-            return sets.image
-        }
-        if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
-            return sets.file
-        }
-        return []
+        return (set, sets.chips(for: set))
+    }
+
+    func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> [Chip] {
+        suggestions(attachments: attachments, isCreateImageOn: isCreateImageOn, text: text)?.chips ?? []
+    }
+
+    // MARK: - Pixels
+
+    func reportShown(set: ChipSet, surface: AIChatPromptSuggestionsPixelSurface) {
+        pixelFiring?.fire(AIChatPromptSuggestionsPixel.shown(set: set, surface: surface), frequency: .standard)
+    }
+
+    func reportClicked(set: ChipSet, id: String, surface: AIChatPromptSuggestionsPixelSurface) {
+        guard isKnown(id: id, in: set) else { return }
+        pixelFiring?.fire(AIChatPromptSuggestionsPixel.clicked(set: set, chipId: id, surface: surface), frequency: .standard)
+    }
+
+    func reportPromptSent(set: ChipSet, id: String, surface: AIChatPromptSuggestionsPixelSurface) {
+        guard isKnown(id: id, in: set) else { return }
+        pixelFiring?.fire(AIChatPromptSuggestionsPixel.promptSent(set: set, chipId: id, surface: surface), frequency: .standard)
+    }
+
+    /// The NTP page sends the id, so it is checked against the sets before it becomes a pixel parameter.
+    private func isKnown(id: String, in set: ChipSet) -> Bool {
+        Self.chipSets.chips(for: set).contains { $0.id == id }
     }
 
     /// Fires when `promptSuggestions` may have changed.

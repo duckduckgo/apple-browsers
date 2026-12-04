@@ -122,6 +122,15 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo?
 
     @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet)
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
     func launcherPromoShown()
 
     @MainActor

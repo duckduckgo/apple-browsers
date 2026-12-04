@@ -368,6 +368,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func attachmentPrivacyDisclaimerShown(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind) {}
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     @MainActor func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo? { nil }
+    @MainActor func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {}
+    @MainActor func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
+    @MainActor func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
     @MainActor func launcherPromoShown() {}
     @MainActor func selectLauncherPromoCta() {}
     @MainActor func dismissLauncherPromo() {}

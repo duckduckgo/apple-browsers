@@ -1759,3 +1759,98 @@ private final class NewChatDefaultModelsService: AIChatModelsProviding {
 
     func fetchModels() async throws -> AIChatModelsResponse { try result.get() }
 }
+
+// MARK: - Default model nudge
+
+extension NewTabPageOmnibarConfigProviderTests {
+
+    private func makeNudgeProvider(nudgeKeyValueStore: MockKeyValueStore,
+                                   tabOpener: MockAIChatTabOpener) throws -> NewTabPageOmnibarConfigProvider {
+        let flagger = flaggerWithReasoningOn()
+        flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        flagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        let models = [makeModel(id: "luna", supportedReasoningEffort: [.none]),
+                      makeModel(id: "terra", supportedReasoningEffort: [.none])]
+        let newChatDefaults = AIChatNewChatDefaultSource()
+        newChatDefaults.userTier = .free
+        newChatDefaults.update(models: models, serverDefault: .model(id: "terra", reasoningEffort: AIChatReasoningEffort.none))
+        let storage = DuckAiNativeMemoryStorageHandler()
+        return NewTabPageOmnibarConfigProvider(
+            keyValueStore: try makeStore(),
+            aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(),
+            featureFlagger: flagger,
+            aiChatPreferencesPersistor: MockAIChatPreferencesPersisting(),
+            searchPreferences: makeSearchPreferences(),
+            windowControllersManager: WindowControllersManagerMock(),
+            duckAiStorageHandlerProvider: { _ in storage },
+            availableModelsProvider: { models },
+            newChatDefaults: newChatDefaults,
+            defaultModelNudgeStore: DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore),
+            aiChatTabOpener: tabOpener,
+            firePixel: { _ in }
+        )
+    }
+
+    /// Sends chats on `modelId` from the page until the nudge is due for it.
+    private func sendChatsUntilNudgeIsDue(on modelId: String, with provider: NewTabPageOmnibarConfigProvider, store: MockKeyValueStore) {
+        while !DuckAiDefaultModelNudgeStore(keyValueStore: store).state.isDue(for: modelId) {
+            provider.defaultModelNudgeInputShown(requestingWebView: nil)
+            provider.modelPicked(modelId: modelId, previousModelId: nil)
+            provider.defaultModelNudgeChatSubmitted(modelId: modelId)
+            provider.defaultModelNudgeInputLeft()
+        }
+    }
+
+    func testWhenNudgeIsDueAndModelIsPickedAgain_ThenUsageLimitsCarryTheNudge() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        XCTAssertNil(provider.usageLimits(), "Nothing picked yet, so the page is on the default")
+
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.nudgesShown, 1)
+    }
+
+    func testWhenNudgeIsClosed_ThenItIsRecordedAndGone() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+
+        provider.dismissUsageLimits()
+
+        XCTAssertNil(provider.usageLimits())
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.dismissals, 1)
+    }
+
+    func testWhenNudgeButtonIsClicked_ThenDefaultModelSettingsOpen() throws {
+        let store = MockKeyValueStore()
+        let tabOpener = MockAIChatTabOpener()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: tabOpener)
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+
+        XCTAssertEqual(provider.selectUsageLimitsCta(modelId: nil), .handled)
+
+        XCTAssertTrue(tabOpener.openAIChatTabCalled)
+        XCTAssertTrue(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.settingsOpened)
+        XCTAssertNil(provider.usageLimits())
+    }
+
+    func testWhenPageLeavesDuckAiMode_ThenNudgeDoesNotShow() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+
+        XCTAssertNil(provider.usageLimits())
+    }
+}

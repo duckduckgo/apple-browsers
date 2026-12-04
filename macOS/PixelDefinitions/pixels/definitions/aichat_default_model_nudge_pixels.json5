@@ -1,4 +1,4 @@
-// Duck.ai default model nudge pixel - the card under the Duck.ai omnibar and Prompt Bar that points a
+// Duck.ai default model nudge pixel - the card under the Duck.ai omnibar, Prompt Bar and New Tab Page that points a
 // user who picked a model other than the default twice to the default model setting, gated by the
 // `aiChatDefaultModelNudge` feature flag. Shown once per device, never in Fire Windows, and never to a
 // user who already set their own default.
@@ -15,7 +15,7 @@
                 "key": "surface",
                 "description": "Which native input showed the nudge.",
                 "type": "string",
-                "enum": ["address_bar", "prompt_bar"]
+                "enum": ["address_bar", "prompt_bar", "new_tab_page"]
             }
         ]
     }

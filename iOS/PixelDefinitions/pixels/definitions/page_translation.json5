@@ -54,8 +54,7 @@
             {
                 "key": "downloaded",
                 "description": "Whether the language pack downloads first.",
-                "type": "string",
-                "enum": ["yes", "no"]
+                "type": "boolean"
             }
         ]
     },

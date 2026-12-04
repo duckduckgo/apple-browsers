@@ -20,6 +20,7 @@
 import Foundation
 @_spi(Testing) import PixelKit
 import Testing
+import WebPageTranslation
 @testable import DuckDuckGo
 
 @Suite
@@ -53,22 +54,62 @@ struct WebPageTranslationPixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func firesThroughFiringResolvedAtFireTime() {
-        var firing: PixelKitMock?
+    func errorPixelsFromEvents() {
+        let error = NSError(domain: "test", code: 7)
+        let failed = WebPageTranslationPixel(.translationFailed(stage: .apply, partial: true, pairID: "es-en", error: error))
+        #expect(failed.name == "page-translation_translation_failed")
+        #expect(failed.parameters == ["stage": "apply", "partial": "true", "pair": "es-en"])
+        #expect(failed.error == error)
+
+        let download = WebPageTranslationPixel(.downloadFailed(pairID: "es-en", reason: .offline, error: error))
+        #expect(download.name == "page-translation_download_failed")
+        #expect(download.parameters == ["reason": "offline", "pair": "es-en"])
+
+        let setup = WebPageTranslationPixel(.setupFailed(.modelStore, error: error))
+        #expect(setup.name == "page-translation_setup_failed")
+        #expect(setup.parameters == ["component": "model-store"])
+
+        let detection = WebPageTranslationPixel(.languageDetectionFailed(error: error))
+        #expect(detection.name == "page-translation_language-detection_failed")
+        #expect(detection.parameters == nil)
+
+        let manifest = WebPageTranslationPixel(.manifestUnavailable(.fetch, error: nil))
+        #expect(manifest.name == "page-translation_manifest_unavailable")
+        #expect(manifest.parameters == ["reason": "fetch"])
+        #expect(manifest.error == nil)
+        #expect(manifest.frequency == .daily)
+        #expect(failed.frequency == .dailyAndCount)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func reportFiresTheEventsPixel() {
+        let firing = PixelKitMock()
         let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { firing })
-        firing = PixelKitMock()
+        instrumentation.report(.languageDetectionFailed(error: NSError(domain: "test", code: 1)))
+        #expect(firing.actualFireCalls.map(\.pixel.name) == ["page-translation_language-detection_failed"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func firesThroughFiringResolvedAtFireTime() {
+        final class Box: @unchecked Sendable { var firing: PixelKitMock? }
+        let box = Box()
+        let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { box.firing })
+        box.firing = PixelKitMock()
         instrumentation.fire(.showOriginal)
-        #expect(firing?.actualFireCalls.map(\.pixel.name) == ["page-translation_show-original"])
-        #expect(firing?.actualFireCalls.map(\.frequency) == [.dailyAndCount])
+        #expect(box.firing?.actualFireCalls.map(\.pixel.name) == ["page-translation_show-original"])
+        #expect(box.firing?.actualFireCalls.map(\.frequency) == [.dailyAndCount])
     }
 }
 
 /// Records what translation measured, as the pixel it would fire.
-final class WebPageTranslationInstrumentationSpy: WebPageTranslationInstrumenting {
+final class WebPageTranslationInstrumentationSpy: WebPageTranslationInstrumenting, @unchecked Sendable {
 
     private(set) var pixels: [WebPageTranslationPixel] = []
 
     var names: [String] { pixels.map(\.name) }
 
     func fire(_ pixel: WebPageTranslationPixel) { pixels.append(pixel) }
+    func report(_ event: PageTranslationEvent) { pixels.append(WebPageTranslationPixel(event)) }
 }

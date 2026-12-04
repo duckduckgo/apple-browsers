@@ -61,13 +61,16 @@ public final class TranslationModels: TranslationModelsProviding, @unchecked Sen
     private let store: ModelStore
     private let manifestStore: TranslationManifestStore
     private let downloads = SharedDownloads()
+    private let report: PageTranslationEventReporter
 
     /// `directory` holds one folder per installed pair.
     public init(directory: URL,
                 keyValueStore: ThrowingKeyValueStoring,
-                session: URLSession = .localModels()) throws {
+                session: URLSession = .localModels(),
+                report: @escaping PageTranslationEventReporter = { _ in }) throws {
         store = try ModelStore(root: directory, session: session)
-        manifestStore = TranslationManifestStore(keyValueStore: keyValueStore, session: session)
+        manifestStore = TranslationManifestStore(keyValueStore: keyValueStore, session: session, report: report)
+        self.report = report
     }
 
     /// The newest manifest fetched since launch, else the saved one. When there's neither, fetches one in the background.

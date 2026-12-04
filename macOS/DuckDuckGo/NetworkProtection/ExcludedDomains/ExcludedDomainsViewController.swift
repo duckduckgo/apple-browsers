@@ -26,9 +26,12 @@ final class ExcludedDomainsViewController: NSViewController {
         static let preferredContentSize = CGSize(width: 475, height: 307)
         static let horizontalInset: CGFloat = 20
         static let searchFieldWidth: CGFloat = 155
-        static let scrollViewMinSize = CGSize(width: 435, height: 195)
+        static let scrollViewMinSize = CGSize(width: 435, height: 145)
         static let rowHeight: CGFloat = 24
         static let faviconSize: CGFloat = 16
+        static let titleBottomSpacing: CGFloat = 16
+        static let reconnectNoticeSpacing: CGFloat = 8
+        static let reconnectNoticeFontSize: CGFloat = 11
         static let cellIdentifier = NSUserInterfaceItemIdentifier(rawValue: "ExcludedDomainCell")
     }
 
@@ -43,6 +46,7 @@ final class ExcludedDomainsViewController: NSViewController {
     private(set) var excludedDomainsLabel: NSTextField!
     private(set) var searchField: NSSearchField!
     private(set) var scrollView: NSScrollView!
+    private(set) var reconnectNoticeLabel: NSTextField!
 
     private let faviconManagement: FaviconManagement
     private var faviconURLsByDomain = [String: URL]()
@@ -127,6 +131,19 @@ final class ExcludedDomainsViewController: NSViewController {
         clipView.autoresizingMask = [.width, .height]
         scrollView.contentView = clipView
 
+        reconnectNoticeLabel = NSTextField(wrappingLabelWithString: UserText.vpnExcludedDomainsReconnectNotice)
+        reconnectNoticeLabel.translatesAutoresizingMaskIntoConstraints = false
+        reconnectNoticeLabel.font = .systemFont(ofSize: Constants.reconnectNoticeFontSize)
+        reconnectNoticeLabel.textColor = .secondaryLabelColor
+        reconnectNoticeLabel.isHidden = true
+
+        let domainsStackView = NSStackView(views: [scrollView, reconnectNoticeLabel])
+        domainsStackView.translatesAutoresizingMaskIntoConstraints = false
+        domainsStackView.orientation = .vertical
+        domainsStackView.alignment = .leading
+        domainsStackView.distribution = .fill
+        domainsStackView.spacing = Constants.reconnectNoticeSpacing
+
         addDomainButton = makeToolbarButton(title: UserText.vpnExcludedDomainsAddDomain, action: #selector(addDomain(_:) as (NSButton) -> Void))
         removeDomainButton = makeToolbarButton(title: UserText.remove, action: #selector(removeSelectedDomain(_:)))
         removeDomainButton.isEnabled = false
@@ -135,7 +152,7 @@ final class ExcludedDomainsViewController: NSViewController {
 
         view.addSubview(excludedDomainsLabel)
         view.addSubview(searchField)
-        view.addSubview(scrollView)
+        view.addSubview(domainsStackView)
         view.addSubview(addDomainButton)
         view.addSubview(removeDomainButton)
         view.addSubview(doneButton)
@@ -148,13 +165,15 @@ final class ExcludedDomainsViewController: NSViewController {
             searchField.centerYAnchor.constraint(equalTo: excludedDomainsLabel.centerYAnchor),
             view.trailingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: Constants.horizontalInset),
 
-            scrollView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: 16),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
-            view.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: Constants.horizontalInset),
+            domainsStackView.topAnchor.constraint(equalTo: excludedDomainsLabel.bottomAnchor, constant: Constants.titleBottomSpacing),
+            domainsStackView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
+            view.trailingAnchor.constraint(equalTo: domainsStackView.trailingAnchor, constant: Constants.horizontalInset),
+            scrollView.widthAnchor.constraint(equalTo: domainsStackView.widthAnchor),
             scrollView.widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.scrollViewMinSize.width),
             scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: Constants.scrollViewMinSize.height),
+            reconnectNoticeLabel.widthAnchor.constraint(equalTo: domainsStackView.widthAnchor),
 
-            addDomainButton.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: Constants.horizontalInset),
+            addDomainButton.topAnchor.constraint(equalTo: domainsStackView.bottomAnchor, constant: Constants.horizontalInset),
             addDomainButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Constants.horizontalInset),
             view.bottomAnchor.constraint(equalTo: addDomainButton.bottomAnchor, constant: Constants.horizontalInset),
 
@@ -174,6 +193,10 @@ final class ExcludedDomainsViewController: NSViewController {
 
         applyModalWindowStyleIfNeeded()
         subscribeToFaviconUpdates()
+        model.needsReconnectToApplyChangesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.reconnectNoticeLabel.isHidden = !$0 }
+            .store(in: &cancellables)
 
         // Esc closes the sheet. Handled as a key equivalent rather than a button
         // `keyEquivalent` so it also works while the search field has focus.
@@ -191,6 +214,7 @@ final class ExcludedDomainsViewController: NSViewController {
         removeDomainButton.title = UserText.remove
         doneButton.title = UserText.done
         excludedDomainsLabel.stringValue = UserText.vpnExcludedDomainsTitle
+        reconnectNoticeLabel.stringValue = UserText.vpnExcludedDomainsReconnectNotice
     }
 
     private func updateRemoveButtonState() {
@@ -224,6 +248,7 @@ final class ExcludedDomainsViewController: NSViewController {
             }
         }
         guard !rowsToReload.isEmpty else { return }
+        // Row-level reload: `reloadData()` silently clears the selection, breaking Remove.
         tableView.reloadData(forRowIndexes: rowsToReload, columnIndexes: IndexSet(integer: 0))
     }
 
@@ -337,7 +362,6 @@ extension ExcludedDomainsViewController: NSTableViewDataSource, NSTableViewDeleg
             ?? makeDomainCellView()
 
         let domain = visibleDomains[row]
-
         if cell.textField?.stringValue != domain {
             cell.imageView?.image = NSImage(resource: .web)
         }

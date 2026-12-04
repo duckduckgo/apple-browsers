@@ -74,6 +74,8 @@ public struct UserText {
     public static let scopedFireConfirmationSignOutWarning = NSLocalizedString("scoped.fire.confirmation.sign.out.warning", value: "Deleting site data can sign you out of accounts.", comment: "Warning message explaining that deleting site data may sign users out of accounts")
     public static let scopedFireConfirmationDeleteThisChatDescription = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.description", value: "\"Delete All\" will not delete your Duck.ai chat history.", comment: "Description explaining what that Delete All action does not delete chats.")
     public static let scopedFireConfirmationDownloadsWarning = NSLocalizedString("scoped.fire.confirmation.downloads.warning", value: "This will cancel downloads in progress.", comment: "Warning message that deleting will cancel any active downloads")
+    public static let scopedFireConfirmationChatsNotDeletedHint = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint", value: "Duck.ai chats won’t be deleted. Tap %@ to change.", comment: "Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings")
+    public static let scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint.accessibility", value: "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.", comment: "VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings")
     public static let scopedFireConfirmationNewTabsInfo = NSLocalizedString("scoped.fire.confirmation.new.tabs.info", value: "New tabs you created can also be deleted individually.", comment: "Informational message explaining that new tabs can also be deleted individually")
 
     public static let contextualChatDeleteConfirmationTitle = NSLocalizedString("contextual.chat.delete.confirmation.title", value: "Delete this chat?", comment: "Title for the confirmation dialog when deleting a contextual AI chat")
@@ -164,6 +166,7 @@ public struct UserText {
         let format = Bundle.main.localizedString(forKey: "aiChat.history.download.complete.message", value: nil, table: nil)
         return String.localizedStringWithFormat(format, count)
     }
+    public static let aiChatHistoryAllChatsDeletedMessage = NSLocalizedString("aiChat.history.allChatsDeleted.message", value: "All chats deleted", comment: "Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat.")
     public static let aiChatHistoryDownloadFailedMessage = NSLocalizedString("aiChat.history.download.failed.message", value: "Couldn't download. Please try again.", comment: "Error toast shown when a Duck.ai chat download fails and nothing was saved.")
     public static let actionAIChatSettings = NSLocalizedString("action.title.aiChat.settings", value: "Duck.ai Settings", comment: "Open AI Chat settings action in the menu list")
     public static let aiChatTabSwitcherCardChipChat = NSLocalizedString("aiChat.tabSwitcher.card.chip.chat", value: "Chat", comment: "Label of the type chip on the bottom-leading of the Duck.ai tab grid card identifying the chat as a regular text conversation.")
@@ -2987,7 +2990,7 @@ public struct UserText {
 
         public enum SubscriptionReminder {
             public static let title = NotLocalizedString("onboarding.subscriptionReminder.title", value: "If you change your mind", comment: "Title of the onboarding screen shown to users who chose VPN as their download reason but didn't subscribe.")
-            public static let message = NotLocalizedString("onboarding.subscriptionReminder.message", value: "Add the subscription anytime in **Settings > DuckDuckGo Subscription**.", comment: "Message of the onboarding screen telling users where to subscribe later. The text between ** is shown in bold.")
+            public static let message = NotLocalizedString("onboarding.subscriptionReminder.message", value: "Add the subscription anytime in\n**Settings > DuckDuckGo Subscription**.", comment: "Message of the onboarding screen telling users where to subscribe later. The text between ** is shown in bold. The line break puts the text before it and the bold path on separate lines.")
             public static let cta = NotLocalizedString("onboarding.subscriptionReminder.cta", value: "Next", comment: "Button to continue to the next onboarding screen.")
         }
 
@@ -3580,31 +3583,21 @@ public struct UserText {
     public static let translationBannerTitle = NSLocalizedString("translation.banner.title", value: "Translate this page?", comment: "Title of the banner offering to translate a web page that is in another language")
     public static let translationBannerTranslateButton = NSLocalizedString("translation.banner.translate", value: "Translate", comment: "Button in the translation banner that translates the current web page")
 
-    public static func translationBannerSubtitle(source: String, target: String) -> String {
-        String(format: NSLocalizedString("translation.banner.subtitle", value: "%1$@ to %2$@", comment: "Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to"), source, target)
-    }
-
     public static let translationBannerTranslatingTitle = NSLocalizedString("translation.banner.translating.title", value: "Translating page…", comment: "Title of the translation banner while the current web page is being translated")
     public static let translationBannerTranslatedTitle = NSLocalizedString("translation.banner.translated.title", value: "Page translated", comment: "Title of the translation banner once the whole web page has been translated")
+    public static let translationBannerDownloadingTitle = NSLocalizedString("translation.banner.downloading-language-pack.title", value: "Downloading Language Pack…", comment: "Title of the translation banner while the language pack needed to translate the page downloads")
 
-    public static func translationBannerDownloadingTitle(language: String) -> String {
-        let message = NSLocalizedString("translation.banner.downloading.title", value: "Downloading %@…", comment: "Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language")
-        return message.format(arguments: language)
+    public static func translationBannerDownloadingSubtitle(languages: String, size: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading-language-pack.subtitle", value: "%1$@, %2$@", comment: "Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size")
+        return message.format(arguments: languages, size)
     }
 
-    public static func translationBannerDownloadingSubtitle(size: String) -> String {
-        let message = NSLocalizedString("translation.banner.downloading.subtitle", value: "Language pack, %@", comment: "Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB")
-        return message.format(arguments: size)
-    }
+    public static let translationDownloadSheetTitle = NSLocalizedString("translation.download-sheet.title.language-pack", value: "Download Language Pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device")
+    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.this-language", value: "This one-time download lets you translate pages in this language privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
 
-    public static func translationDownloadSheetTitle(language: String) -> String {
-        let message = NSLocalizedString("translation.download-sheet.title", value: "Download %@ language pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language")
-        return message.format(arguments: language)
-    }
-
-    public static func translationDownloadSheetMessage(language: String) -> String {
-        let message = NSLocalizedString("translation.download-sheet.message", value: "This one-time download lets you translate %@ pages privately on your device.", comment: "Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish")
-        return message.format(arguments: language)
+    public static func translationDownloadSheetLanguage(_ languages: String) -> String {
+        let message = NSLocalizedString("translation.download-sheet.language", value: "Language: %@", comment: "Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English")
+        return message.format(arguments: languages)
     }
 
     public static func translationDownloadSheetSize(_ size: String) -> String {
@@ -3618,10 +3611,11 @@ public struct UserText {
     public static let translationErrorNotEnoughStorage = NSLocalizedString("translation.error.not-enough-storage", value: "Not enough storage. Free up space and try again.", comment: "Toast when a language pack couldn't be downloaded because there's no disk space left")
     public static let translationErrorDownloadFailed = NSLocalizedString("translation.error.download-failed", value: "Language pack couldn’t be downloaded", comment: "Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry")
     public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
-    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Couldn’t translate this page", comment: "Toast when translating a web page failed before any of it was translated")
+    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
 
     public static func translationMenuTranslate(language: String) -> String {
-        String(format: NSLocalizedString("translation.menu.translate", value: "Translate Page to %@", comment: "Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to"), language)
+        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
+        return message.format(arguments: language)
     }
 
     public static let translationMenuTranslating = NSLocalizedString("translation.menu.translating", value: "Translating…", comment: "Browsing menu item shown, disabled, while the current web page is being translated")

@@ -17,6 +17,7 @@
 //
 
 import AppKit
+import Combine
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import XCTest
@@ -147,6 +148,9 @@ final class ExcludedDomainsViewControllerTests: XCTestCase {
 
 private final class ExcludedDomainsModelStub: ExcludedDomainsViewModel {
     var domains: [String]
+    var needsReconnectToApplyChangesPublisher: AnyPublisher<Bool, Never> {
+        Just(false).eraseToAnyPublisher()
+    }
 
     init(domains: [String]) {
         self.domains = domains

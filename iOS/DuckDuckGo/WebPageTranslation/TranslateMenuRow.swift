@@ -33,8 +33,9 @@ enum TranslateMenuRow {
     static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
         switch state {
         case .idle:
-            let language = locale.localizedString(forLanguageCode: offer.target) ?? offer.target
-            return Content(name: UserText.translationMenuTranslate(language: language), isEnabled: true, showsDot: false)
+            return Content(name: UserText.translationMenuTranslate(language: locale.translationLanguageName(offer.target)),
+                           isEnabled: true,
+                           showsDot: false)
         case .translating:
             return Content(name: UserText.translationMenuTranslating, isEnabled: false, showsDot: false)
         case .partiallyTranslated, .fullyTranslated:

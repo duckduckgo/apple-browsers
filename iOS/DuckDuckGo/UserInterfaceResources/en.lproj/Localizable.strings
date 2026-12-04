@@ -394,6 +394,9 @@
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Upgrade";
 
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "All chats deleted";
+
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Couldn't download. Please try again.";
 
@@ -4627,6 +4630,12 @@ https://duckduckgo.com/mac";
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Delete tabs, site data, and chats?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai chats won’t be deleted. Tap %@ to change.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Delete All";
 
@@ -6034,14 +6043,11 @@ Take back control of your personal information with the browser designed for dat
 /* Confirmation of an action - populated with a domain name */
 "toast.protection.enabled" = "Privacy Protection enabled for %@";
 
-/* Subtitle of the translation banner while the language pack downloads. %@ is a formatted file size, e.g. 23 MB */
-"translation.banner.downloading.subtitle" = "Language pack, %@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
 
-/* Title of the translation banner while the language pack needed to translate the page downloads, e.g. Downloading Spanish…. %@ is the page's language */
-"translation.banner.downloading.title" = "Downloading %@…";
-
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ to %2$@";
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Downloading Language Pack…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Translate this page?";
@@ -6061,14 +6067,17 @@ Take back control of your personal information with the browser designed for dat
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Download and Translate";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "This one-time download lets you translate %@ pages privately on your device.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Language: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.this-language" = "This one-time download lets you translate pages in this language privately on your device.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Download size: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Download %@ language pack?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Download Language Pack?";
 
 /* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
 "translation.error.download-failed" = "Language pack couldn’t be downloaded";
@@ -6083,13 +6092,13 @@ Take back control of your personal information with the browser designed for dat
 "translation.error.retry" = "Retry";
 
 /* Toast when translating a web page failed before any of it was translated */
-"translation.error.translation-failed" = "Couldn’t translate this page";
+"translation.error.translation-failed" = "Page couldn’t be translated";
 
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Show Original Page";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page to English. %@ is the language it will be translated to */
-"translation.menu.translate" = "Translate Page to %@";
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Translate Page (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Translating…";

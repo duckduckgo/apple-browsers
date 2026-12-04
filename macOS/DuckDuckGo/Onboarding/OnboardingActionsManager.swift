@@ -631,6 +631,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         if !isStepActive(.searchOrChat) {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

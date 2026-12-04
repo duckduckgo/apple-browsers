@@ -17,10 +17,20 @@
 //
 
 import XCTest
+import Common
 @testable import Networking
 @testable import DDGSync
 
 final class AuditLogRequestTests: XCTestCase {
+    private var recordedEvents: [SyncAuditLogReadEvent] = []
+
+    private func eventMapping() -> EventMapping<SyncAuditLogReadEvent> {
+        EventMapping { [weak self] event, _, _, complete in
+            self?.recordedEvents.append(event)
+            complete(nil)
+        }
+    }
+
     func testErrorBodyIsReadAndRequestRetainsAuthenticationAndCursor() async throws {
         let endpoints = Endpoints(baseURL: URL(string: "https://example.com")!)
         let body = Data(#"{"error":"invalid_cursor"}"#.utf8)
@@ -28,12 +38,15 @@ final class AuditLogRequestTests: XCTestCase {
         let api = RemoteAPIRequestCreatingMock()
         api.request = HTTPRequestingMock(result: HTTPResult(data: body, response: response))
         let manager = AccountManager(endpoints: endpoints, api: api,
-                                     crypter: CryptingMock(), isScopedAccessCredentialsEnabled: { true })
+                                     crypter: CryptingMock(),
+                                     auditLogEvents: eventMapping(),
+                                     isScopedAccessCredentialsEnabled: { true })
 
         await assertThrowsError(AuditLogError.invalidCursor) {
             _ = try await manager.fetchAuditLog(for: .mock, cursor: .after("cursor +/=?"), limit: 100)
         }
 
+        XCTAssertEqual(recordedEvents, [.fetchError(statusCode: 400)])
         let args = try XCTUnwrap(api.createRequestCallArgs.last)
         XCTAssertEqual(args.requirements, [.allowHTTPNotModified, .allowHTTPErrorResponse])
         let createdRequest = RemoteAPIRequestCreator().createRequest(url: args.url, method: args.method,
@@ -57,11 +70,126 @@ final class AuditLogRequestTests: XCTestCase {
         let api = RemoteAPIRequestCreatingMock()
         api.request = HTTPRequestingMock(result: HTTPResult(data: Data(), response: response))
         let manager = AccountManager(endpoints: endpoints, api: api,
-                                     crypter: CryptingMock(), isScopedAccessCredentialsEnabled: { true })
+                                     crypter: CryptingMock(),
+                                     auditLogEvents: eventMapping(),
+                                     isScopedAccessCredentialsEnabled: { true })
 
         await assertThrowsError(SyncError.unexpectedStatusCode(418)) {
             _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
         }
+        XCTAssertEqual(recordedEvents, [.fetchError(statusCode: 418)])
+    }
+
+    func testWrappedAuditLogRequestTimeoutOmitsHTTPStatusAndCancellationIsSilent() async {
+        let request = HTTPRequestingMock()
+        let api = RemoteAPIRequestCreatingMock()
+        api.request = request
+        let manager = AccountManager(endpoints: Endpoints(baseURL: URL(string: "https://example.com")!),
+                                     api: api,
+                                     crypter: CryptingMock(),
+                                     auditLogEvents: eventMapping(),
+                                     isScopedAccessCredentialsEnabled: { true })
+
+        for code in [URLError.timedOut, .cancelled] {
+            recordedEvents.removeAll()
+            request.error = APIRequest.Error.urlSession(URLError(code))
+
+            do {
+                _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+                XCTFail("Expected the audit log request to fail")
+            } catch APIRequest.Error.urlSession(let error) {
+                XCTAssertEqual((error as? URLError)?.code, code)
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+
+            XCTAssertEqual(recordedEvents, code == .cancelled ? [] : [.fetchError(statusCode: nil)])
+        }
+    }
+
+    func testUnsupportedVersionWithStringPayloadIsSkippedAndRecordsUnknownVersion() async throws {
+        let endpoints = Endpoints(baseURL: URL(string: "https://example.com")!)
+        let body = Data(#"{"audit_log":{"entries":[{"id":"future","version":"2","payload":"encrypted-payload"}],"after":"cursor"}}"#.utf8)
+        let response = HTTPURLResponse(url: endpoints.auditLog, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        let api = RemoteAPIRequestCreatingMock()
+        api.request = HTTPRequestingMock(result: HTTPResult(data: body, response: response))
+        let manager = AccountManager(endpoints: endpoints, api: api,
+                                     crypter: CryptingMock(),
+                                     auditLogEvents: eventMapping(),
+                                     isScopedAccessCredentialsEnabled: { true })
+
+        let page = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+
+        guard case .unsupportedVersion("future", "2") = page.entries.first else {
+            return XCTFail("Expected unsupported version")
+        }
+        var processor = AuditLogEventProcessor()
+        XCTAssertTrue(processor.process(page.entries).isEmpty)
+        XCTAssertEqual(page.after, "cursor")
+        XCTAssertEqual(recordedEvents, [.unknownVersion])
+    }
+
+    func testMissingKeyReportsOnlyUndecryptable() async {
+        let manager = makeManagerForPage(keyError: AccountInfoKeyManagerError.missingProtectedKey)
+
+        await assertThrowsError(AccountInfoKeyManagerError.missingProtectedKey) {
+            _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+        }
+
+        XCTAssertEqual(recordedEvents, [.undecryptable(.keyNotFound)])
+    }
+
+    func testKeyRequestHTTPFailureKeepsItsStatus() async {
+        let manager = makeManagerForPage(keyError: SyncError.unexpectedStatusCode(503))
+
+        await assertThrowsError(SyncError.unexpectedStatusCode(503)) {
+            _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+        }
+
+        XCTAssertEqual(recordedEvents, [.fetchError(statusCode: 503)])
+    }
+
+    func testWrappedKeyRequestTimeoutOmitsHTTPStatusAndCancellationIsSilent() async {
+        for code in [URLError.timedOut, .cancelled] {
+            recordedEvents.removeAll()
+            let manager = makeManagerForPage(keyError: APIRequest.Error.urlSession(URLError(code)))
+
+            do {
+                _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+                XCTFail("Expected the key request to fail")
+            } catch APIRequest.Error.urlSession(let error) {
+                XCTAssertEqual((error as? URLError)?.code, code)
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+
+            XCTAssertEqual(recordedEvents, code == .cancelled ? [] : [.fetchError(statusCode: nil)])
+        }
+    }
+
+    func testMalformedResponseDoesNotRecordFetchError() async {
+        let manager = makeManagerForPage(body: Data("invalid JSON".utf8))
+
+        await assertThrowsError(AuditLogError.responseDecodingFailed) {
+            _ = try await manager.fetchAuditLog(for: .mock, cursor: nil)
+        }
+
+        XCTAssertTrue(recordedEvents.isEmpty)
+    }
+
+    private func makeManagerForPage(
+        body: Data = Data(#"{"audit_log":{"entries":[{"id":"e","version":"1","payload":"encrypted-payload"}],"after":"c"}}"#.utf8),
+        keyError: Error? = nil
+    ) -> AccountManager {
+        let endpoints = Endpoints(baseURL: URL(string: "https://example.com")!)
+        let response = HTTPURLResponse(url: endpoints.auditLog, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        let api = RemoteAPIRequestCreatingMock()
+        api.request = HTTPRequestingMock(result: HTTPResult(data: body, response: response))
+        let keyManager = AccountInfoKeyManagingMock()
+        keyManager.loadKeyError = keyError
+        return AccountManager(endpoints: endpoints, api: api,
+                              crypter: CryptingMock(), accountInfoKeys: keyManager,
+                              auditLogEvents: eventMapping(), isScopedAccessCredentialsEnabled: { true })
     }
 
     func testOtherSyncRequestsDoNotOptIntoHTTPErrorResponses() throws {

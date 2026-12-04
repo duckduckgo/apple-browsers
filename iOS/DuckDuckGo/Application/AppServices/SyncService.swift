@@ -86,6 +86,7 @@ final class SyncService {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,
@@ -129,7 +130,8 @@ final class SyncService {
         })
         sync.setCustomOperations([
             AIChatDeleteOperation(cleaner: aiChatSyncCleaner),
-            AIChatUpdateOperation(cleaner: aiChatSyncCleaner)
+            AIChatUpdateOperation(cleaner: aiChatSyncCleaner),
+            SyncNotificationPermissionReporter(featureFlagger: featureFlagger)
         ])
 
         isSyncInProgressCancellable = sync.isSyncInProgressPublisher

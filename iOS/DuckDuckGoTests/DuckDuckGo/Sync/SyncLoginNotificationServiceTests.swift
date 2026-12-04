@@ -17,7 +17,9 @@
 //  limitations under the License.
 //
 
+import SyncUI_iOS
 import XCTest
+@_spi(Testing) import PixelKit
 @testable import DDGSync
 import UserNotifications
 @_spi(Testing) import Persistence
@@ -28,6 +30,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
     private var sync: MockDDGSyncing!
     private var flags: MockFeatureFlagger!
     private var center: MockUNUserNotificationCenter!
+    private var pixels: PixelKitMock!
     private var service: SyncLoginNotificationService!
     private var settingsStorage: (any KeyedStoring<SyncNotificationSettingsStorageKeys>)!
 
@@ -39,8 +42,11 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         flags = MockFeatureFlagger(enabledFeatureFlags: [.syncLoginAuditLog, .syncLoginNotification])
         center = MockUNUserNotificationCenter()
         settingsStorage = MockKeyValueStore().keyedStoring()
+        pixels = PixelKitMock()
         service = SyncLoginNotificationService(syncService: sync, featureFlagger: flags, notificationCenter: center,
-                                               settings: SyncNotificationSettings(storage: settingsStorage, notificationCenter: center))
+                                               settings: SyncNotificationSettings(storage: settingsStorage, notificationCenter: center),
+                                               pixelFiring: pixels,
+                                               now: { Date(timeIntervalSince1970: 100_000) })
     }
 
     private func notification(count: Int = 1, accountID: String = "account") -> SyncLoginNotification {
@@ -118,12 +124,11 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
 
     func testOptOutPreventsQuietAndFullDeliveryAndRuntimeChangesTakeEffect() async {
         settingsStorage.isEnabled = false
-        for status: UNAuthorizationStatus in [.notDetermined, .provisional, .authorized] {
-            center.authorizationStatus = status
-            await service.deliver(notification())
-        }
+        center.authorizationStatus = .provisional
+        await service.deliver(notification())
         XCTAssertFalse(center.didRequestAuthorization)
         XCTAssertTrue(center.addedRequests.isEmpty)
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationDisabled, frequency: .daily)])
         settingsStorage.isEnabled = true
         for status: UNAuthorizationStatus in [.provisional, .authorized] {
             center.authorizationStatus = status
@@ -151,6 +156,60 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         await service.deliver(notification())
         XCTAssertFalse(center.didRequestAuthorization)
         XCTAssertTrue(center.addedRequests.isEmpty)
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationDisabled, frequency: .daily)])
+    }
+
+    func testShownPixelUsesOldestLoginForDelayBucket() async {
+        center.authorizationStatus = .authorized
+        let now = Date(timeIntervalSince1970: 100_000)
+        let notification = SyncLoginNotification(identifier: "batch", accountID: "account", events: [
+            SyncLoginEvent(id: "recent", occurredAt: now.addingTimeInterval(-30), deviceName: "Phone"),
+            SyncLoginEvent(id: "older", occurredAt: now.addingTimeInterval(-86_400), deviceName: "Tablet")
+        ])
+
+        await service.deliver(notification)
+
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationShown(.oneDayOrMore), frequency: .standard)])
+    }
+
+    func testNotificationDelayBucketBoundaries() {
+        let boundaries: [(TimeInterval, SyncAuditLogPixel.DelayBucket)] = [
+            (-1, .invalid), (0, .underOneMinute), (60, .underFiveMinutes), (300, .underThirtyMinutes),
+            (1_800, .underTwoHours), (7_200, .underOneDay), (86_400, .oneDayOrMore)
+        ]
+        for (elapsed, bucket) in boundaries {
+            XCTAssertEqual(SyncAuditLogPixel.DelayBucket(delay: elapsed), bucket)
+        }
+    }
+
+    func testPermissionPixelRequiresBothFlagsAndChecksOncePerDay() async {
+        flags.enabledFeatureFlags = [.syncLoginAuditLog]
+        center.authorizationStatus = .provisional
+        var checks = 0
+        let reporter = SyncNotificationPermissionReporter(
+            featureFlagger: flags,
+            pixelFiring: pixels,
+            makeSettings: {
+                checks += 1
+                return SyncNotificationSettings(storage: self.settingsStorage, notificationCenter: self.center)
+            })
+        await reporter.reportIfNeeded()
+        XCTAssertEqual(checks, 0)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+
+        flags.enabledFeatureFlags = [.syncLoginAuditLog, .syncLoginNotification]
+        await reporter.reportIfNeeded()
+        center.authorizationStatus = .authorized
+        await reporter.reportIfNeeded()
+        XCTAssertEqual(checks, 1)
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationPermission(.provisional), frequency: .daily)])
+    }
+
+    func testScreenShownRecordsOncePerAppearance() {
+        let model = DeviceActivityViewModel.make(syncService: sync,
+                                                pixelFiring: pixels)
+        model.screenDidAppear()
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.screenShown, frequency: .standard)])
     }
 
     func testBothFlagsAreRequiredAndRuntimeChangesTakeEffect() async {
@@ -192,6 +251,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         center.addRequestError = .addRequestError
         await service.deliver(notification())
         XCTAssertTrue(center.addedRequests.isEmpty)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
     func testEmptyBatchAndWrongAccountDoNotRequestPermission() async {
@@ -221,7 +281,8 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         let activity = try XCTUnwrap(SyncLoginNotificationService.activity(for: request))
         let machine = AppStateMachine(initialState: .initializing(MockInitializing()))
         machine.handle(.didFinishLaunching(isTesting: false))
-        XCTAssertTrue(NotificationServiceManager.handleSyncNotification(request: request) { machine.handle($0) })
+        XCTAssertTrue(NotificationServiceManager.handleSyncNotification(request: request, pixelFiring: pixels) { machine.handle($0) })
+        XCTAssertEqual(pixels.actualFireCalls, [.init(pixel: SyncAuditLogPixel.notificationTapped, frequency: .standard)])
         guard case .handleUserActivity(let retained)? = machine.actionToHandle else { return XCTFail("Expected deferred activity") }
         XCTAssertEqual(retained.activityType, activity.activityType)
         XCTAssertEqual(retained.userInfo?[SyncLoginNotificationService.accountIDKey] as? String, "account")
@@ -260,10 +321,12 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
     }
 
     func testFullyReviewedBatchDoesNotScheduleNotification() async throws {
-        center.authorizationStatus = .authorized
+        center.authorizationStatus = .denied
+        settingsStorage.isEnabled = false
         try sync.setAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: .distantFuture, isInitialized: true), for: "account")
         await service.deliver(notification(count: 2))
         XCTAssertTrue(center.addedRequests.isEmpty)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
 }

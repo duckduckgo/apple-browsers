@@ -102,6 +102,7 @@ struct DeviceActivityView: View {
         .navigationTitle(UserText.deviceActivityTitle)
         .navigationBarTitleDisplayMode(.inline)
         .applyListStyle()
+        .onAppear(perform: model.screenDidAppear)
         .task { await model.loadIfNeeded() }
         .task(id: model.entries.isEmpty) { await model.markAsReviewedAfterDelay() }
         .onDisappear { model.cancelAndClear() }

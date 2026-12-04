@@ -209,6 +209,8 @@ struct AuditLogEntryDecoderTests {
         #expect(event.device.name == "K1 device")
         #expect(event.device.type == "desktop")
         #expect(event.actor?.name == "Unknown")
+        #expect(event.snapshotDecryptionFailure == .deviceInfo)
+        #expect(page.entries.first?.decryptionFailure == .deviceInfoDecryptError)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -309,6 +311,7 @@ struct AuditLogEntryDecoderTests {
 
         let result = try await decoder.decode(AuditLogEntry(id: "malformed", version: "1", payload: "not-a-jwe"), for: account)
 
+        #expect(result.decryptionFailure == .payloadDecryptError)
         guard case .unreadable(id: "malformed", reason: .decryptionFailed) = result else {
             Issue.record("Expected malformed JWE to remain a decryption failure")
             return
@@ -365,6 +368,7 @@ struct AuditLogEntryDecoderTests {
             Issue.record("Expected unreadable device details to retain the audit event")
             return
         }
+        #expect(result.decryptionFailure == nil)
         #expect(event.device.id == "lost-device")
         #expect(event.device.name == "Unknown")
         #expect(event.device.type == "unknown")
@@ -382,6 +386,9 @@ struct AuditLogEntryDecoderTests {
         let malformedJSON = try await decoder.decode(try fixture.entry(payload: Data("not-json".utf8)), for: account)
         let malformedTimestamp = try await decoder.decode(try fixture.entry(payload: Data(#"{"type":"login","occurred_at":"tomorrow","device":{"id":"device"}}"#.utf8)), for: account)
 
+        #expect(malformedJWE.decryptionFailure == .payloadDecryptError)
+        #expect(malformedJSON.decryptionFailure == nil)
+        #expect(malformedTimestamp.decryptionFailure == nil)
         guard case .unreadable(id: "bad-jwe", reason: .decryptionFailed) = malformedJWE,
               case .unreadable(id: "audit-entry", reason: .invalidPayload) = malformedJSON,
               case .unreadable(id: "audit-entry", reason: .invalidPayload) = malformedTimestamp else {
@@ -459,8 +466,30 @@ struct AuditLogEntryDecoderTests {
         #expect(result.devices.map(\.name) == (includesReadableSnapshot ? ["Readable browser", "Browser"] : ["Browser"]))
         #expect(result.devices.map(\.type) == (includesReadableSnapshot ? ["desktop", "unknown"] : ["unknown"]))
         #expect(result.devices.allSatisfy { $0.credentialId == SyncCredentialID.thirdParty })
+        #expect(result.auditLogDecryptionFailure == nil)
         #expect(scopedAccess.fetchAccessCredentialsCalls.isEmpty)
         #expect(passwordReads == (includesReadableSnapshot ? 1 : 0))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Legacy failure requires a usable key and an attempted decryption", .timeLimit(.minutes(1)), arguments: [false, true])
+    func testAuditLogLegacyFailureRequiresUsableKey(hasScopedPassword: Bool) async throws {
+        let fixture = try makeFixture()
+        let password = Data(repeating: 4, count: 32)
+        let mainKey = ScopedAccessKeyDerivation.mainKey(from: password, userID: account.userId)
+        let encryptedType = try JWECompactCodec().encryptDirect(payload: Data("desktop".utf8),
+                                                                contentEncryptionKey: mainKey,
+                                                                kid: SyncCredentialID.thirdParty)
+        let entry = RegisteredDeviceEntry(id: "browser", name: "invalid-jwe", type: encryptedType,
+                                          info: nil, credentialId: SyncCredentialID.thirdParty)
+        let mapper = makeMapper(scopedAccess: ScopedAccessCredentialManagingMock(), accountInfoKeys: fixture.keyManager,
+                                cachedScopedPassword: { hasScopedPassword ? password : nil })
+
+        let result = try await mapper.registeredAuditLogDevices(from: [entry], account: account, accountInfoKey: fixture.key,
+                                                                thirdPartyPasswordRecoveryCache: nil)
+
+        #expect(result.devices.first?.name == "Browser")
+        #expect(result.auditLogDecryptionFailure == (hasScopedPassword ? .legacyNameOrType : nil))
     }
 
     @available(iOS 16, macOS 13, *)

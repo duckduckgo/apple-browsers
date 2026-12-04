@@ -30,6 +30,7 @@ import UIComponents
 
 struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
     @EnvironmentObject var model: ViewModel
+    let openDeviceActivity: () -> Void
 
     var body: some View {
         // Errors
@@ -73,6 +74,11 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                 .environmentObject(model)
 
             SyncUIViews.LeadingSecondaryBody(text: UserText.myDevicesFooter)
+
+            if model.deviceActivityAccountID != nil {
+                Button(UserText.deviceActivityButtonTitle, action: openDeviceActivity)
+                .accessibilityIdentifier("SyncSettings.deviceActivity")
+            }
         }
 
         // Bookmarks
@@ -307,7 +313,7 @@ struct SyncEnabledView_Previews: PreviewProvider {
             ScrollView {
                 PreferencePane {
                     StatusIndicatorView(status: .on, isLarge: true)
-                    SyncEnabledView<PreviewManagementViewModel>()
+                    SyncEnabledView<PreviewManagementViewModel>(openDeviceActivity: {})
                         .environmentObject(model)
                 }
                 .padding()

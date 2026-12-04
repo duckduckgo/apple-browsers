@@ -36,6 +36,7 @@ enum Const {
 
 public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewModel {
     @ObservedObject public var model: ViewModel
+    @State private var activityVisit: DeviceActivityViewModel?
 
     private var syncStatus: StatusIndicator {
         model.isSyncEnabled ? .on : .off
@@ -52,6 +53,10 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
 
             syncContent
         }
+        .sheet(item: $activityVisit) { visit in
+            DeviceActivityView(model: visit, isSingleDevice: model.isOnlyCurrentDevice)
+        }
+        .onChange(of: model.deviceActivityAccountID) { _ in activityVisit = nil }
         .onAppear {
             model.settingsScreenDidAppear()
         }
@@ -62,8 +67,10 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
         StatusIndicatorView(status: syncStatus, isLarge: true)
 
         if model.isSyncEnabled {
-            SyncEnabledView<ViewModel>()
-                .environmentObject(model)
+            SyncEnabledView<ViewModel> {
+                activityVisit = DeviceActivityViewModel(makePageFetcher: model.makeDeviceActivityPageFetcher)
+            }
+            .environmentObject(model)
         } else {
             SyncSetupView<ViewModel>()
                 .environmentObject(model)

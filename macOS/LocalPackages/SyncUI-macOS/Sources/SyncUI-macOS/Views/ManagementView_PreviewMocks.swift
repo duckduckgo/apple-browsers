@@ -28,6 +28,7 @@ final class PreviewManagementViewModel: ManagementViewModel {
     let isAppVersionNotSupported: Bool
     let isAIChatSyncEnabled = true
     let isImprovedPairingFlowEnabled: Bool
+    let deviceActivityAccountID: String? = nil
 
     let isSyncEnabled: Bool
     let isSyncPaused: Bool
@@ -94,6 +95,9 @@ final class PreviewManagementViewModel: ManagementViewModel {
     func presentDeleteAccount() async {}
     func presentDeviceDetails(_ device: SyncDevice) async {}
     func presentRemoveDevice(_ device: SyncDevice) {}
+    func makeDeviceActivityPageFetcher() throws -> DeviceActivityPage.Fetch {
+        { DeviceActivityPage(entries: [], hasMore: false) }
+    }
     func saveRecoveryPDF() {}
     func refreshDevices() {}
     func manageBookmarks() {}

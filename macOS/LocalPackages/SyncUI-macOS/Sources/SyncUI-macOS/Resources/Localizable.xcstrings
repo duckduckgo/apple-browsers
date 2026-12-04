@@ -9419,6 +9419,114 @@
         }
       }
     },
+    "sync.device.activity.button" : {
+      "comment" : "Button to open the Device Activity sheet",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device Activity…"
+          }
+        }
+      }
+    },
+    "sync.device.activity.empty" : {
+      "comment" : "Empty state when there is no device activity",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You have no recent activity"
+          }
+        }
+      }
+    },
+    "sync.device.activity.intro" : {
+      "comment" : "Description above the device activity history",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Most recently synced or removed devices:"
+          }
+        }
+      }
+    },
+    "sync.device.activity.just.now" : {
+      "comment" : "Activity timestamp for events less than a minute old",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Just now"
+          }
+        }
+      }
+    },
+    "sync.device.activity.load.error" : {
+      "comment" : "Error shown when device activity could not be loaded",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device activity is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "sync.device.activity.removed" : {
+      "comment" : "Activity label for a removed device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removed"
+          }
+        }
+      }
+    },
+    "sync.device.activity.single-device" : {
+      "comment" : "Empty state for a single-device Sync account",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only this device is synced"
+          }
+        }
+      }
+    },
+    "sync.device.activity.synced" : {
+      "comment" : "Activity label for a device that synced",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Synced"
+          }
+        }
+      }
+    },
+    "sync.device.activity.title" : {
+      "comment" : "Title of the Sync device activity section and sheet",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device Activity"
+          }
+        }
+      }
+    },
     "sync.warning.data-syncing-disabled-upgrade-required" : {
       "comment" : "Data syncing unavailable warning message",
       "extractionState" : "extracted_with_value",

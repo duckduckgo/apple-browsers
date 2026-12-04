@@ -246,6 +246,12 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
 
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    let promptSuggestionsSubject = PassthroughSubject<Void, Never>()
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> {
+        promptSuggestionsSubject.eraseToAnyPublisher()
+    }
+
     let suggestedPromptsSubject = PassthroughSubject<Void, Never>()
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {
         suggestedPromptsSubject.eraseToAnyPublisher()

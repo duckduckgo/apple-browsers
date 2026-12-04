@@ -11,8 +11,6 @@ on:
       - 'SharedPackages/**'
       - 'iOS/**'
       - 'scripts/check-swift-concurrency-warnings.py'
-      - 'scripts/validate-vpn-embeds.sh'
-      - 'scripts/tests/test_validate_vpn_embeds.py'
       - 'scripts/translation-pr-checks/**'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request
@@ -69,8 +67,6 @@ jobs:
         SharedPackages/**
         iOS/**
         scripts/check-swift-concurrency-warnings.py
-        scripts/validate-vpn-embeds.sh
-        scripts/tests/test_validate_vpn_embeds.py
         scripts/translation-pr-checks/**
 
   shellcheck:

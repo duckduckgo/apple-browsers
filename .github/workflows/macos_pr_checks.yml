@@ -11,8 +11,6 @@ on:
       - 'SharedPackages/**'
       - 'macOS/**'
       - 'scripts/check-swift-concurrency-warnings.py'
-      - 'scripts/validate-vpn-embeds.sh'
-      - 'scripts/tests/test_validate_vpn_embeds.py'
       - 'scripts/translation-pr-checks/**'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request
@@ -74,8 +72,6 @@ jobs:
         SharedPackages/**
         macOS/**
         scripts/check-swift-concurrency-warnings.py
-        scripts/validate-vpn-embeds.sh
-        scripts/tests/test_validate_vpn_embeds.py
         scripts/translation-pr-checks/**
 
   shellcheck:
@@ -204,9 +200,6 @@ jobs:
 
     - name: Print macOS version
       run: sw_vers
-
-    - name: Test VPN embed validation
-      run: python3 -m unittest discover -s ../scripts/tests -p test_validate_vpn_embeds.py
 
     - name: Start measuring duration
       id: start-duration-tests

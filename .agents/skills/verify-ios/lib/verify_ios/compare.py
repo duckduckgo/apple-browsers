@@ -72,7 +72,7 @@ def verdict(before, after, rows, capture_differs=()):
 
 
 def capture_differs(before, after):
-    """Capture conditions (appearance, text size, orientation, status bar, language) that differ between two runs."""
+    """Capture conditions that differ between two runs, including the device type and runtime."""
     b, a = before or {}, after or {}
     return sorted(k for k in set(b) | set(a) if b.get(k) != a.get(k))
 
@@ -92,7 +92,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     mod, problems = harness.load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = harness.check_devices(devices or getattr(mod, "DEVICES", list(env.PORT_OFFSET)))
+    devices = harness.check_devices(devices or getattr(mod, "DEVICES", list(env.TARGETS)))
     try:   # before a base build that can take 20 minutes, so a stale build here fails fast
         Device.check_build_current()
     except Failed as e:
@@ -177,7 +177,7 @@ def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problem
     os.makedirs(os.path.dirname(worktree), exist_ok=True)
     if _step(["git", "-C", ROOT, "worktree", "add", "--detach", worktree, sha], ROOT, log)[0]:
         return None, "could not add the base worktree (see base-run.log)"
-    code = _step([sys.executable, VERIFY_IOS, "build"], worktree, log)[0]
+    code = _step([sys.executable, VERIFY_IOS, "--device", devices[0], "build"], worktree, log)[0]
     if code:
         return None, f"the base build failed (exit {code}; see base-run.log)"
     code, out = _step([sys.executable, VERIFY_IOS, "--json", "prove", proof, "--devices", ",".join(devices),

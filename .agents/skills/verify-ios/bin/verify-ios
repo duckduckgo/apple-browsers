@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Command-line front end over the verify-ios library, for setup and for exploring the app by hand.
 
-usage: verify-ios [--device iphone|ipad] [--json] [--evidence DIR] <command> [args...]
+usage: verify-ios [--device TARGET] [--json] [--evidence DIR] <command> [args...]
 exit:  0 ok · 1 a check failed or an element wasn't found · 2 error (setup, driver, a proof rejected by check,
        or a pass with cleanup/evidence problems) · 3 not supported · 75 device busy · 130 cancelled
 """
-import argparse, json, os, shutil, sys, time
+import argparse, contextlib, json, os, shutil, sys, time
 
 sys.dont_write_bytecode = True   # keep __pycache__ out of the repo's skill directory
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
@@ -16,8 +16,8 @@ from verify_ios.env import Busy, Failed, Unsupported  # noqa: E402
 # Commands that drive or change one device: they hold its lock, so they're refused (exit 75) while a proof runs.
 DRIVING = {"setup", "launch", "reset", "terminate", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
            "scroll-to", "alert", "web"}
-# Commands that change what both devices use (the app build): they hold both locks.
-LOCK_BOTH = {"build"}
+# Commands that change shared build products hold every target lock.
+LOCK_ALL = {"build"}
 
 
 def add_evidence_options(a):
@@ -28,20 +28,20 @@ def add_evidence_options(a):
 
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--device", default="iphone", choices=list(env.PORT_OFFSET))
+    p.add_argument("--device", default="iphone", choices=list(env.TARGETS))
     p.add_argument("--json", action="store_true", help="print one JSON object")
     p.add_argument("--evidence", help="directory for artifacts and transcript.jsonl")
     sp = p.add_subparsers(dest="cmd", required=True)
     sp.add_parser("info", help="worktree key, state dir, sims, ports")
     a = sp.add_parser("selftest", help="check verify-ios works here: setup, build if needed, tests, trust checks, one proof")
-    a.add_argument("--devices", default="iphone,ipad", help="iphone,ipad (default: both)")
+    a.add_argument("--devices", default=",".join(env.TARGETS), help="comma-separated targets (default: all)")
     a.add_argument("--evidence-dir", help="a directory outside the checkout for the proofs' attempt folders")
     a = sp.add_parser("new-proof", help="create a fresh evidence folder with a proof template; prints its path")
     a.add_argument("name")
     add_evidence_options(a)
     a = sp.add_parser("prove", help="check, run on each device, write evidence, always clean up")
     a.add_argument("proofs", nargs="+")
-    a.add_argument("--devices", help="iphone,ipad (default: the proof's DEVICES)")
+    a.add_argument("--devices", help="comma-separated targets (default: the proof's DEVICES, or all)")
     a.add_argument("--keep", action="store_true", help="leave the simulator, runner and app running afterwards (to explore or debug a failure)")
     a.add_argument("--no-video", action="store_true", help="don't record each device's screen to <device>/recording.mp4")
     a.add_argument("--base", metavar="REF", help="also prove on REF (built in its own worktree) and judge each check against both runs")
@@ -58,7 +58,7 @@ def build_parser():
     for c in ("doctor", "reset", "terminate"):
         sp.add_parser(c)
     a = sp.add_parser("cleanup", help="stop what this worktree started, by recorded process identity")
-    a.add_argument("--all", action="store_true", help="both devices and the fixture server")
+    a.add_argument("--all", action="store_true", help="all targets and the fixture server")
     a.add_argument("--fixture", action="store_true", help="also stop the fixture server")
     a.add_argument("--shutdown", action="store_true", help="also shut the simulator down")
     a.add_argument("--delete-sims", action="store_true", help="also delete this worktree's simulator(s): run it when you are done exploring")
@@ -149,27 +149,24 @@ def dispatch(args):
             raise ProveExit(code, out)
         return out
     # Everything else that changes a device holds that device's lock for the whole command, so it can't overlap a
-    # proof. The fixture server, builds and cleanup --all touch both devices, so they hold both locks.
-    both = list(env.PORT_OFFSET)
-    if args.cmd in LOCK_BOTH or (args.cmd == "fixture" and args.sub == "stop") or \
+    # proof. Builds and commands that stop the shared fixture server hold every target lock.
+    if args.cmd in LOCK_ALL or (args.cmd == "fixture" and args.sub == "stop") or \
             (args.cmd == "cleanup" and (args.all or args.fixture or args.builds)):
-        held = both
+        held = env.TARGETS
     elif args.cmd in DRIVING:
         held = [args.device]
     else:
         held = []
-    locks = [env.DeviceLock(dev).acquire(f"verify-ios {args.cmd}") for dev in held]
-    try:
+    with contextlib.ExitStack() as locks:
+        for dev in held:
+            locks.enter_context(env.DeviceLock(dev).acquire(f"verify-ios {args.cmd}"))
         return run_command(args)
-    finally:
-        for lock in locks:
-            lock.release()
 
 
 def run_command(args):
     if args.cmd == "fixture":
         return fixture(stop=args.sub == "stop", user=None if args.sub == "stop" else "cli")
-    devices = list(env.PORT_OFFSET) if getattr(args, "all", False) else [args.device]
+    devices = list(env.TARGETS) if getattr(args, "all", False) else [args.device]
     d = Device(args.device)
     ev = args.evidence or f"{env.EVIDENCE}/adhoc"
     stamp = int(time.time() * 1000)
@@ -244,7 +241,7 @@ class ProveExit(Exception):
 
 def spared(args):
     """This worktree's simulators the command is about to use, which the reaper leaves alone even when idle."""
-    devices = list(env.PORT_OFFSET) if args.cmd in ("prove", "selftest") or getattr(args, "all", False) else [args.device]
+    devices = list(env.TARGETS) if args.cmd in ("prove", "selftest") or getattr(args, "all", False) else [args.device]
     return {(env.KEY, d) for d in devices}
 
 

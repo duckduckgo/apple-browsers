@@ -24,7 +24,7 @@ from .video import Video
 TEMPLATE = '''"""What this proves, in one sentence (the user-visible behavior, not the code path)."""
 from verify_ios import steps
 
-DEVICES = ["iphone", "ipad"]
+# DEVICES = ["iphone", "ipad"]  # omit to run every target
 LIVE = []    # live services this proof depends on, e.g. ["duck.ai"]; empty means local fixture / app only
 FLAGS = {}   # remote feature flags to pin for this proof, e.g. {"someFlag": True}
 PROFILE = {} # app state for steps.fresh_start, as launch profile keys, e.g. {"settings": {"theme": "dark"}}
@@ -53,8 +53,9 @@ class Ios:
     """The handle a proof receives: user actions, reads, waiting assertions, telemetry and evidence for one device."""
 
     def __init__(self, device, evidence, flags=None, device_obj=None, language=None, as_base=False, profile=None):
-        self.device = device                     # "iphone" | "ipad"
-        self.form_factor = "phone" if device == "iphone" else "tablet"   # pixel names end in _ios_<form_factor>
+        self.target = device
+        self.device = env.TARGETS[device].family  # "iphone" | "ipad"
+        self.form_factor = "phone" if self.device == "iphone" else "tablet"   # pixel names end in _ios_<form_factor>
         self.d = device_obj or Device(device)
         self.evidence = evidence
         self.flags = dict(flags or {})
@@ -76,7 +77,7 @@ class Ios:
     # transcript ------------------------------------------------------------------
     def _log(self, action, args, fn):
         t0 = time.time()
-        entry = dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), device=self.device, action=action, args=args)
+        entry = dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), device=self.target, action=action, args=args)
         try:
             out = fn()
             entry.update(ok=True, result=_trim(out))
@@ -495,9 +496,9 @@ def load(path):
         problems.append("must define run(ios) taking exactly one argument")
     elif inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn) or inspect.isasyncgenfunction(fn):
         problems.append("run(ios) must be a plain function: an async or generator run() would return without running")
-    devices = getattr(mod, "DEVICES", list(env.PORT_OFFSET))
-    if not isinstance(devices, list) or not devices or any(d not in env.PORT_OFFSET for d in devices) or len(set(devices)) != len(devices):
-        problems.append(f"DEVICES must be a non-empty list of distinct {list(env.PORT_OFFSET)}")
+    devices = getattr(mod, "DEVICES", list(env.TARGETS))
+    if not isinstance(devices, list) or not devices or any(not isinstance(d, str) or d not in env.TARGETS for d in devices) or len(set(devices)) != len(devices):
+        problems.append(f"DEVICES must be a non-empty list of distinct {list(env.TARGETS)}")
     live = getattr(mod, "LIVE", [])
     if not isinstance(live, list) or not all(isinstance(s, str) for s in live):
         problems.append("LIVE must be a list of service names")
@@ -519,8 +520,8 @@ def load(path):
 
 
 def check_devices(devices):
-    if not devices or any(d not in env.PORT_OFFSET for d in devices) or len(set(devices)) != len(devices):
-        raise Failed(f"devices must be distinct names from {list(env.PORT_OFFSET)}, got {devices}")
+    if not devices or any(not isinstance(d, str) or d not in env.TARGETS for d in devices) or len(set(devices)) != len(devices):
+        raise Failed(f"devices must be distinct names from {list(env.TARGETS)}, got {devices}")
     return devices
 
 
@@ -628,7 +629,7 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
     mod, problems = load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = check_devices(devices or getattr(mod, "DEVICES", list(env.PORT_OFFSET)))
+    devices = check_devices(devices or getattr(mod, "DEVICES", list(env.TARGETS)))
     attempt, proof_path = attempt_dir(path, evidence_root(decision_log, evidence_dir))
     live, flags, language = getattr(mod, "LIVE", []), getattr(mod, "FLAGS", {}), getattr(mod, "LANGUAGE", env.LANGUAGE)
     profile = getattr(mod, "PROFILE", {})
@@ -653,7 +654,7 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
     try:
         add_problems(gallery.problems(gallery.compose(gallery.proof_jobs(attempt, results)), attempt, results))
         manifest = _manifest(proof_path, attempt, devices, live, flags, build, results, started, decision_log,
-                             evidence_dir, video, as_base, profile)
+                             evidence_dir, video, as_base, profile, keep=keep)
         write_index(attempt, results, lambda: page.proof_page(mod, manifest, results, attempt))
         manifest["results"] = _manifest_results(results)   # with any problem writing the page
         with open(f"{attempt}/manifest.json", "w") as f:
@@ -829,7 +830,7 @@ def _skill_hash():
 
 
 def _manifest(proof_path, attempt, devices, live, flags, build, results, started, decision_log=None, evidence_dir=None,
-              video=True, as_base=False, profile=None):
+              video=True, as_base=False, profile=None, keep=False):
     xcode = run(["xcodebuild", "-version"]).stdout.split()
     hosts = sorted({h for r in results for h in r.get("liveHostsSeen", [])})
     return dict(
@@ -845,8 +846,9 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
         capture={r["device"]: r.get("capture") for r in results if r.get("device") != "-"},
         appLogs={r["device"]: f"{r['device']}/app.log" if r.get("appLog") else None for r in results if r.get("device") != "-"},
         skillSha256=_skill_hash(), xcode=" ".join(xcode[:4]),
-        simulators={r["device"]: dict(udid=(r.get("launched") or {}).get("udid"), type=env.DEVICE_TYPES[r["device"]], runtime=env.RUNTIME)
-                    for r in results if r.get("device") in env.DEVICE_TYPES},
+        simulators={d: dict(udid=(r.get("launched") or {}).get("udid"), type=env.TARGETS[d].type_name,
+                            runtime=(r.get("launched") or {}).get("runtime"))
+                    for r in results if (d := r.get("device")) in env.TARGETS},
         live=live or [], liveHostsSeen=hosts,
         evidenceKind="live services: " + ", ".join(live) if live else "local fixture and app only",
         # the checkout comes from the working directory, so the rerun names it (a before/after run proves another one)
@@ -854,6 +856,7 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
                                                           "--devices", ",".join(devices)]
                                                          + evidence_args(decision_log, evidence_dir)
                                                          + ([] if video else ["--no-video"])
+                                                         + (["--keep"] if keep else [])
                                                          + (["--as-base"] if as_base else [])),
         role="base" if as_base else "this checkout",
         decisionLog=os.path.realpath(decision_log) if decision_log else None,
@@ -925,7 +928,7 @@ def _report(mod, m, results, attempt):
               f"- Revision: `{m['revision'][:12]}` on `{m['branch']}`{' (uncommitted changes)' if m['dirty'] else ' (clean)'}",
               f"- App build: `{(built.get('sha256') or '?')[:16]}…`, built from this source (checked before running); "
               f"running binary per device: " + ", ".join(f"{d} `{(s or '?')[:16]}…`" for d, s in m["launched"].items()),
-              "- Devices: " + ", ".join(f"{d} ({s['type']}, {s['runtime'].rsplit('.', 1)[-1]})" for d, s in m["simulators"].items()),
+              "- Devices: " + ", ".join(f"{d} ({s['type']}, {(s['runtime'] or 'runtime not recorded').rsplit('.', 1)[-1]})" for d, s in m["simulators"].items()),
               f"- Evidence: {m['evidenceKind']}" + (f". **Undeclared live hosts seen: {', '.join(undeclared)}**" if undeclared else ""),
               f"- Pinned flags: {', '.join(f'{k}={v}' for k, v in m['flags'].items()) or '(none)'}"]
     if m.get("profile"):
@@ -975,7 +978,7 @@ def check_only(paths):
     for p in paths:
         mod, problems = load(p)
         out.append(dict(proof=p, ok=not problems, problems=problems,
-                        devices=getattr(mod, "DEVICES", list(env.PORT_OFFSET)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
+                        devices=getattr(mod, "DEVICES", list(env.TARGETS)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
     return out
 
 

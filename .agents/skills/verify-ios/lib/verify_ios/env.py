@@ -3,13 +3,33 @@
 Everything is keyed to the git worktree the caller runs from, so two worktrees never share simulators, ports,
 build products, recorded pids or evidence. Build products live inside the worktree; the rest lives under HOME.
 """
-import contextlib, fcntl, hashlib, json, os, secrets, socket, subprocess, time
+import contextlib, fcntl, hashlib, hmac, json, os, secrets, socket, subprocess, time
+from dataclasses import dataclass
+from typing import Optional
 
 SKILL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 BUNDLE = "com.duckduckgo.mobile.ios"
-RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
-DEVICE_TYPES = {"iphone": "iPhone 17 Pro", "ipad": "iPad Pro 11-inch (M5)"}
-PORT_OFFSET = {"iphone": (0, 1), "ipad": (2, 3)}   # (AutomationServer, runner) offsets from the worktree's base port
+@dataclass(frozen=True)
+class Target:
+    family: str
+    device_type: str
+    type_name: str
+    ios_major: Optional[int]
+    port_offset: int
+
+    @property
+    def type_id(self):
+        return f"com.apple.CoreSimulator.SimDeviceType.{self.device_type}"
+
+
+# The second port range keeps the original iPhone, iPad and fixture ports stable across worktrees.
+TARGETS = {
+    "iphone": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", 26, 0),
+    "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 2),
+    "iphone-ios18": Target("iphone", "iPhone-16-Pro", "iPhone 16 Pro", 18, 8000),
+    "ipad-ios18": Target("ipad", "iPad-Pro-11-inch-M4-8GB", "iPad Pro 11-inch (M4)", 18, 8002),
+    "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004),
+}
 FIXTURE_OFFSET = 4
 EXIT_BUSY = 75
 # Remote feature flags pinned on every launch (through LaunchOptionsHandler's `-ff.<flag> true|false` arguments), so
@@ -77,8 +97,8 @@ BASE_PORT = 20000 + int(hashlib.sha1(ROOT.encode()).hexdigest(), 16) % 1000 * 8
 
 
 def ports(device):
-    web, runner = PORT_OFFSET[device]
-    return BASE_PORT + web, BASE_PORT + runner
+    web = BASE_PORT + TARGETS[device].port_offset
+    return web, web + 1
 
 
 def fixture_port():
@@ -109,7 +129,7 @@ def load_state(home=None):
 
 
 def update_state(change, home=None):
-    """Read-modify-write under a lock: iPhone and iPad commands may update state at the same moment."""
+    """Read-modify-write under a lock: commands for different targets may update state at the same time."""
     home = home or HOME
     with _state_lock(home):
         st = load_state(home)
@@ -201,6 +221,10 @@ def token():
     if st.get("token"):
         return st["token"]
     return update_state(lambda s: s.setdefault("token", secrets.token_hex(16)))
+
+
+def device_token(worktree_token, udid):
+    return hmac.digest(worktree_token.encode(), udid.encode(), "sha256").hex()
 
 
 # ---------------------------------------------------------------- device lock

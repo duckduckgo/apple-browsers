@@ -963,7 +963,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         guard let button = duckAIChromeTitleButton, let layer = button.layer else { return }
         let prompts = NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts
         let selectedTabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
-        let isVisible = isMenuButtonLayout && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
+        let isVisible = isMenuButtonLayout && !button.isHiddenOrHasHiddenAncestor && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
         if isVisible, let selectedTabID {
             prompts.translateDotDidShow(for: selectedTabID)
         }

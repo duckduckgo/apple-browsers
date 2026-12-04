@@ -3094,8 +3094,7 @@ class MainViewController: UIViewController {
 
         func showFireConfirmation() {
             let presenter = FireConfirmationPresenter()
-            let tabsBarFireButton = viewCoordinator.tabBarContainer.isHidden ? nil : tabsBarController?.fireButton
-            let source: UIView = tabsBarFireButton ?? findFireButton() ?? viewCoordinator.toolbar
+            let source = fireConfirmationSource()
             presenter.presentFireConfirmation(
                 on: self,
                 attachPopoverTo: source,
@@ -3156,6 +3155,12 @@ class MainViewController: UIViewController {
         showFireConfirmation()
 
         performCancel()
+    }
+
+    /// The visible Fire button to anchor the confirmation popover to: the tab bar's on iPad, otherwise the toolbar's.
+    func fireConfirmationSource() -> UIView {
+        let tabsBarFireButton = viewCoordinator.tabBarContainer.isHidden ? nil : tabsBarController?.fireButton
+        return tabsBarFireButton ?? findFireButton() ?? viewCoordinator.toolbar
     }
 
     @objc func onPasswordsPressed() {

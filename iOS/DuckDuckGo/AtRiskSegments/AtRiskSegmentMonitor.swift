@@ -92,12 +92,12 @@ final class AtRiskSegmentMonitor {
             return
         }
 
-        scheduleEvaluation { [matchingSegments, storage, pixelFiring] in
+        scheduleEvaluation { [self] in
             guard let segments = matchingSegments() else {
                 try? storage.set(lastEvaluationDate, for: \.lastEvaluationDate)
                 return
             }
-            Self.report(segments, pixelFiring: pixelFiring)
+            report(segments)
         }
     }
 
@@ -109,11 +109,7 @@ final class AtRiskSegmentMonitor {
         try? storage.set(atbOffset, for: \.atbOffset)
     }
 
-    private static func report(_ segments: Set<AtRiskSegment>, pixelFiring: PixelFiring?) {
-#if DEBUG
-        let result = segments.isEmpty ? "none" : segments.map(\.rawValue).sorted().joined(separator: ",")
-        Logger.lifecycle.info("At-risk segments: \(result, privacy: .public)")
-#endif
+    private func report(_ segments: Set<AtRiskSegment>) {
         guard !segments.isEmpty else { return }
         pixelFiring?.fire(AtRiskSegmentPixel.firstEntered(segments), frequency: .uniqueByName)
         for segment in segments.sorted(by: { $0.pixelValue < $1.pixelValue }) {

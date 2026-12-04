@@ -18,8 +18,10 @@
 //
 
 import BrowserServicesKit
+import Core
 import FeatureFlags_iOS
 import Foundation
+@_spi(Testing) import Persistence
 import SetDefaultBrowserCore
 import Testing
 @testable import DuckDuckGo
@@ -99,7 +101,7 @@ struct AtRiskSegmentEvaluatorTests {
         arrangeHighVolumeUser()
         featureFlagger.enabledFeatureFlags = []
 
-        #expect(makeEvaluator().matchingSegments().isEmpty)
+        #expect(makeEvaluator().matchingSegments() == [])
         #expect(defaultBrowser.callCount == 0)
     }
 
@@ -112,7 +114,7 @@ struct AtRiskSegmentEvaluatorTests {
 
         featureFlagger.enabledFeatureFlags = []
 
-        #expect(evaluator.matchingSegments().isEmpty)
+        #expect(evaluator.matchingSegments() == [])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -120,27 +122,27 @@ struct AtRiskSegmentEvaluatorTests {
     func installAgeThreshold() {
         arrangeHighVolumeUser()
 
-        #expect(makeEvaluator(installedDaysAgo: 27).matchingSegments().isEmpty)
+        #expect(makeEvaluator(installedDaysAgo: 27).matchingSegments() == [])
         #expect(defaultBrowser.callCount == 0)
         #expect(makeEvaluator(installedDaysAgo: 28).matchingSegments() == [.highVolume])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A missing install date returns no segments", .timeLimit(.minutes(1)))
-    func missingInstallDateReturnsEmpty() {
+    @Test("A missing install date is unknown", .timeLimit(.minutes(1)))
+    func missingInstallDateIsUnknown() {
         arrangeHighVolumeUser()
 
-        #expect(makeEvaluator(installedDaysAgo: nil).matchingSegments().isEmpty)
+        #expect(makeEvaluator(installedDaysAgo: nil).matchingSegments() == nil)
         #expect(defaultBrowser.callCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Missing activity history returns no segments", .timeLimit(.minutes(1)))
-    func missingActiveDaysReturnsEmpty() {
+    @Test("Missing activity history is unknown", .timeLimit(.minutes(1)))
+    func missingActiveDaysIsUnknown() {
         arrangeHighVolumeUser()
         activeDays.offsets = nil
 
-        #expect(makeEvaluator().matchingSegments().isEmpty)
+        #expect(makeEvaluator().matchingSegments() == nil)
         #expect(defaultBrowser.callCount == 0)
     }
 
@@ -158,7 +160,7 @@ struct AtRiskSegmentEvaluatorTests {
         arrangeHighVolumeUser()
         defaultBrowser.isDefault = nil
 
-        #expect(makeEvaluator().matchingSegments().isEmpty)
+        #expect(makeEvaluator().matchingSegments() == [])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -167,7 +169,7 @@ struct AtRiskSegmentEvaluatorTests {
         arrangeHighVolumeUser()
         defaultBrowser.isDefault = true
 
-        #expect(makeEvaluator().matchingSegments().isEmpty)
+        #expect(makeEvaluator().matchingSegments() == [])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -179,7 +181,7 @@ struct AtRiskSegmentEvaluatorTests {
 
         settings.values = ["highVolumeEarlierMinSearchesPerDay": 8]
 
-        #expect(evaluator.matchingSegments().isEmpty)
+        #expect(evaluator.matchingSegments() == [])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -288,16 +290,24 @@ struct ActiveDaysProviderTests {
         installDate.addingTimeInterval(TimeInterval(days * 24 * 60 * 60))
     }
 
-    private func makeProvider(appUseDayIndexes: [Int], installDate: Date?) -> ActiveDaysProvider {
-        let storage = UsageSegmentationStorage(keyValueStore: userDefaults)
-        storage.appUseAtbs = appUseDayIndexes.map(atb(dayIndex:))
-        return ActiveDaysProvider(installDateProvider: { installDate }, usageSegmentationStorage: storage)
+    private func makeProvider(appUseAtbs: [Atb], hasAtbOffset: Bool = true) -> ActiveDaysProvider {
+        let usageStorage = UsageSegmentationStorage(keyValueStore: userDefaults)
+        usageStorage.appUseAtbs = appUseAtbs
+        let storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = InMemoryThrowingKeyValueStore().throwingKeyedStoring()
+        if hasAtbOffset {
+            try? storage.set(AtRiskSegmentCalendar.atbOffset(atb: atb(dayIndex: 0), receivedAt: installDate), for: \.atbOffset)
+        }
+        return ActiveDaysProvider(storage: storage, usageSegmentationStorage: usageStorage)
+    }
+
+    private func makeProvider(appUseDayIndexes: [Int], hasAtbOffset: Bool = true) -> ActiveDaysProvider {
+        makeProvider(appUseAtbs: appUseDayIndexes.map(atb(dayIndex:)), hasAtbOffset: hasAtbOffset)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Active days are counted back from today", .timeLimit(.minutes(1)))
     func offsetsFromToday() {
-        let provider = makeProvider(appUseDayIndexes: [0, 30, 38, 39, 40], installDate: installDate)
+        let provider = makeProvider(appUseDayIndexes: [0, 30, 38, 39, 40])
 
         #expect(provider.activeDayOffsets(now: date(daysAfterInstall: 40)) == [0, 1, 2, 10])
     }
@@ -305,7 +315,7 @@ struct ActiveDaysProviderTests {
     @available(iOS 16, macOS 13, *)
     @Test("Today counts as active even before today's record is stored", .timeLimit(.minutes(1)))
     func todayAlwaysActive() {
-        let provider = makeProvider(appUseDayIndexes: [0, 35], installDate: installDate)
+        let provider = makeProvider(appUseDayIndexes: [0, 35])
 
         #expect(provider.activeDayOffsets(now: date(daysAfterInstall: 40)) == [0, 5])
     }
@@ -313,15 +323,43 @@ struct ActiveDaysProviderTests {
     @available(iOS 16, macOS 13, *)
     @Test("Days older than 27 days are dropped", .timeLimit(.minutes(1)))
     func dropsOldDays() {
-        let provider = makeProvider(appUseDayIndexes: [0, 12, 13], installDate: installDate)
+        let provider = makeProvider(appUseDayIndexes: [0, 12, 13])
 
         #expect(provider.activeDayOffsets(now: date(daysAfterInstall: 40)) == [0, 27])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("No install date or no activity history means unknown", .timeLimit(.minutes(1)))
+    @Test("The ATB offset is the same whichever day it's learned", .timeLimit(.minutes(1)))
+    func atbOffsetIsTheSameEveryDay() {
+        let learnedOnInstall = AtRiskSegmentCalendar.atbOffset(atb: atb(dayIndex: 0), receivedAt: installDate)
+
+        for day in [1, 37, 400] {
+            #expect(AtRiskSegmentCalendar.atbOffset(atb: atb(dayIndex: day), receivedAt: date(daysAfterInstall: day)) == learnedOnInstall)
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A generalised first ATB doesn't shift the active days", .timeLimit(.minutes(1)))
+    func generalisedFirstAtb() {
+        // Installed on day 3 of week 400, generalised by the server to day 1 of that week.
+        let generalised = Atb(version: "v400-1", updateVersion: nil)
+        let provider = makeProvider(appUseAtbs: [generalised] + [32, 38, 39, 40].map(atb(dayIndex:)))
+
+        #expect(provider.activeDayOffsets(now: date(daysAfterInstall: 40)) == [0, 1, 2, 8])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No ATB offset or no activity history means unknown", .timeLimit(.minutes(1)))
     func missingDataIsUnknown() {
-        #expect(makeProvider(appUseDayIndexes: [0, 10], installDate: nil).activeDayOffsets(now: date(daysAfterInstall: 40)) == nil)
-        #expect(makeProvider(appUseDayIndexes: [], installDate: installDate).activeDayOffsets(now: date(daysAfterInstall: 40)) == nil)
+        #expect(makeProvider(appUseDayIndexes: [0, 10], hasAtbOffset: false).activeDayOffsets(now: date(daysAfterInstall: 40)) == nil)
+        #expect(makeProvider(appUseDayIndexes: []).activeDayOffsets(now: date(daysAfterInstall: 40)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A latest ATB after today means unknown", .timeLimit(.minutes(1)))
+    func latestAtbAfterTodayIsUnknown() {
+        let provider = makeProvider(appUseDayIndexes: [0, 39, 40])
+
+        #expect(provider.activeDayOffsets(now: date(daysAfterInstall: 39)) == nil)
     }
 }

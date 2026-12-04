@@ -21,6 +21,7 @@ import BrowserServicesKit
 import Core
 import FeatureFlags_iOS
 import Foundation
+import Persistence
 import PrivacyConfig
 import SetDefaultBrowserCore
 import UIKit
@@ -34,6 +35,23 @@ enum AtRiskSegmentCalendar {
 
     static func days(from start: Date, to end: Date) -> Int {
         eastern.dateComponents([.day], from: eastern.startOfDay(for: start), to: eastern.startOfDay(for: end)).day ?? 0
+    }
+
+    private static let referenceDate = Date(timeIntervalSince1970: 0)
+    private static let referenceAtb = Atb(version: "v100-1", updateVersion: nil)
+
+    /// Converts between calendar days and ATB days, so today's ATB day is known before today's ATB arrives
+    /// and active days can be counted back from today.
+    static func atbOffset(atb: Atb, receivedAt date: Date) -> Int {
+        days(from: referenceDate, to: date) - atbDay(atb)
+    }
+
+    static func atbDay(_ atb: Atb) -> Int {
+        atb - referenceAtb
+    }
+
+    static func atbDay(of date: Date, atbOffset: Int) -> Int {
+        days(from: referenceDate, to: date) - atbOffset
     }
 }
 
@@ -52,18 +70,22 @@ protocol ActiveDaysProviding {
 }
 
 struct ActiveDaysProvider: ActiveDaysProviding {
-    let installDateProvider: () -> Date?
+    let storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>
     let usageSegmentationStorage: UsageSegmentationStoring
 
     func activeDayOffsets(now: Date) -> Set<Int>? {
         let atbs = usageSegmentationStorage.appUseAtbs
-        guard let installDate = installDateProvider(), let installAtb = atbs.first else {
+        guard let latestAtb = atbs.last, let atbOffset = try? storage.value(for: \.atbOffset) else {
             return nil
         }
-        let today = AtRiskSegmentCalendar.days(from: installDate, to: now)
+        let today = AtRiskSegmentCalendar.atbDay(of: now, atbOffset: atbOffset)
+        // The latest ATB is after today, e.g. the device clock was moved back.
+        guard today >= AtRiskSegmentCalendar.atbDay(latestAtb) else {
+            return nil
+        }
         var offsets: Set<Int> = [0]
         for atb in atbs {
-            let offset = today - (atb - installAtb)
+            let offset = today - AtRiskSegmentCalendar.atbDay(atb)
             if AtRiskSegmentWindow.all.contains(offset) {
                 offsets.insert(offset)
             }
@@ -102,14 +124,14 @@ struct AtRiskSegmentAppInputs {
     let activeDays: ActiveDaysProviding
     let defaultBrowser: DefaultBrowserStatusProviding
 
-    init() {
+    init(storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>) {
         let installDate = { StatisticsUserDefaults().installDate }
         let defaultBrowserInfoStore = DefaultBrowserInfoStore()
         let defaultBrowserManager = DefaultBrowserManager(defaultBrowserInfoStore: defaultBrowserInfoStore,
                                                           defaultBrowserEventMapper: DefaultBrowserPromptManagerDebugPixelHandler(),
                                                           defaultBrowserChecker: SystemCheckDefaultBrowserService(application: UIApplication.shared))
         self.installDate = installDate
-        self.activeDays = ActiveDaysProvider(installDateProvider: installDate,
+        self.activeDays = ActiveDaysProvider(storage: storage,
                                              usageSegmentationStorage: UsageSegmentationStorage())
         self.defaultBrowser = DefaultBrowserStatusProvider(manager: defaultBrowserManager,
                                                            storage: defaultBrowserInfoStore)

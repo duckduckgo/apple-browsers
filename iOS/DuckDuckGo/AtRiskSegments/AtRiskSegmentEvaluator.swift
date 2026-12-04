@@ -56,7 +56,7 @@ final class AtRiskSegmentEvaluator {
                      privacyConfigurationManager: PrivacyConfigurationManaging,
                      searchCounts: DailySearchCountsProviding,
                      featureUsage: FeatureUsageProviding,
-                     inputs: AtRiskSegmentAppInputs = AtRiskSegmentAppInputs()) {
+                     inputs: AtRiskSegmentAppInputs) {
         self.init(featureFlagger: featureFlagger,
                   thresholds: { AtRiskSegmentThresholds(privacyConfigurationManager: privacyConfigurationManager) },
                   installDateProvider: inputs.installDate,
@@ -66,15 +66,14 @@ final class AtRiskSegmentEvaluator {
                   defaultBrowser: inputs.defaultBrowser)
     }
 
-    func matchingSegments() -> Set<AtRiskSegment> {
+    /// `nil` when the inputs aren't known yet, so the caller can try again later.
+    func matchingSegments() -> Set<AtRiskSegment>? {
         guard featureFlagger.isFeatureOn(.atRiskSegments) else { return [] }
 
         let now = dateProvider()
-        guard let installAge = installDateProvider().map({ AtRiskSegmentCalendar.days(from: $0, to: now) }),
-              installAge >= Self.minDaysSinceInstall,
-              let activeDayOffsets = activeDays.activeDayOffsets(now: now) else {
-            return []
-        }
+        guard let installDate = installDateProvider() else { return nil }
+        guard AtRiskSegmentCalendar.days(from: installDate, to: now) >= Self.minDaysSinceInstall else { return [] }
+        guard let activeDayOffsets = activeDays.activeDayOffsets(now: now) else { return nil }
 
         let input = AtRiskSegmentInput(activeDayOffsets: activeDayOffsets,
                                        searchCountsByDaysAgo: searchCounts.dailySearchCounts(daysBefore: now),

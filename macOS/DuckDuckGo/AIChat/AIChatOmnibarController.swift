@@ -1100,7 +1100,6 @@ final class AIChatOmnibarController {
     /// - Parameter text: The new text value
     func updateText(_ text: String) {
         currentText = text
-        if text.isEmpty { filledPromptSuggestion = nil }
         if !isUpdatingFromSharedState {
             draftStore?.updateText(text, markInteraction: true)
         }
@@ -1113,7 +1112,8 @@ final class AIChatOmnibarController {
     let promptFills = PassthroughSubject<NSRange, Never>()
 
     /// The chip that filled the input. Outlives edits to the text, so a prompt sent after one still counts.
-    private(set) var filledPromptSuggestion: PromptSuggestionRef?
+    /// Lives in the draft store so a tab switch or Search toggle that restores the text keeps it.
+    var filledPromptSuggestion: PromptSuggestionRef? { draftStore?.filledPromptSuggestion }
 
     /// Fires when a prompt is sent while `filledPromptSuggestion` is set.
     var onPromptSubmittedFromSuggestion: ((PromptSuggestionRef) -> Void)?
@@ -1121,12 +1121,12 @@ final class AIChatOmnibarController {
     private func reportFilledPromptSuggestion() {
         guard let suggestion = filledPromptSuggestion else { return }
         onPromptSubmittedFromSuggestion?(suggestion)
-        filledPromptSuggestion = nil
+        draftStore?.filledPromptSuggestion = nil
     }
 
     func fillPrompt(_ text: String, selecting selection: NSRange, from suggestion: PromptSuggestionRef? = nil) {
         updateText(text)
-        filledPromptSuggestion = suggestion
+        draftStore?.filledPromptSuggestion = suggestion
         promptFills.send(selection)
     }
 
@@ -1436,7 +1436,6 @@ final class AIChatOmnibarController {
         isCleaningUp = true
         defer { isCleaningUp = false }
         currentText = ""
-        filledPromptSuggestion = nil
         activeToolMode = nil
         hasImageAttachments = false
         hasBeenActivated = false
@@ -1510,7 +1509,6 @@ final class AIChatOmnibarController {
                 self.draftStore = store
                 // The window's one input moved to another tab, which has not seen the nudge.
                 self.defaultModelNudge.inputLeft()
-                self.filledPromptSuggestion = nil
                 self.clearPastedTextsIfDisabled()
                 self.notifySelectedModelChangedIfNeeded(since: previousSelection)
                 self.subscribeToDraftStoreText(store)

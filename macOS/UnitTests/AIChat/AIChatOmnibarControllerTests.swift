@@ -179,6 +179,23 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertNil(controller.filledPromptSuggestion)
     }
 
+    func testWhenTabSwitchesAwayAndBackOrCleanupRuns_ThenChipAttributionStaysWithTheDraft() {
+        let ref = PromptSuggestionRef(set: .file, id: "summarize")
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: ref)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertNil(controller.filledPromptSuggestion, "Tab 2's draft was not filled by a chip")
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.cleanup()
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.updateText("Summarize this file")
+
+        XCTAssertEqual(controller.filledPromptSuggestion, ref)
+        controller.submit()
+        XCTAssertEqual(reported, [ref])
+    }
+
     func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
         let controller = makeController(isBurner: false)
         var reported: [PromptSuggestionRef] = []

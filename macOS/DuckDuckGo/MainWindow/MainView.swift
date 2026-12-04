@@ -531,6 +531,7 @@ final class TabSidebarBackdropView: NSView {
     private let materialView = NSVisualEffectView()
     private let tintView = ColorView(frame: .zero)
     private let tintOpacity: (light: CGFloat, dark: CGFloat)
+    private var accessibilityObserver: NSObjectProtocol?
 
     /// The theme's backdrop colour, laid over the material.
     var tint: NSColor = .clear {
@@ -556,10 +557,19 @@ final class TabSidebarBackdropView: NSView {
                 subview.bottomAnchor.constraint(equalTo: bottomAnchor),
             ])
         }
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeMainThread { self?.updateTint() }
+        }
     }
 
     required init?(coder: NSCoder) {
         fatalError("TabSidebarBackdropView: Bad initializer")
+    }
+
+    deinit {
+        accessibilityObserver.map(NSWorkspace.shared.notificationCenter.removeObserver)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -567,9 +577,11 @@ final class TabSidebarBackdropView: NSView {
         updateTint()
     }
 
+    /// Reduce Transparency turns the material solid grey, so the tint goes opaque and the theme colour holds.
     private func updateTint() {
         let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        tintView.backgroundColor = tint.withAlphaComponent(isDark ? tintOpacity.dark : tintOpacity.light)
+        let opacity = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : (isDark ? tintOpacity.dark : tintOpacity.light)
+        tintView.backgroundColor = tint.withAlphaComponent(opacity)
     }
 }
 

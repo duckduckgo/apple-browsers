@@ -67,9 +67,17 @@ final class TabSidebarContentAdapter {
             guard let index = tabIndex(of: id) else { return }
             closeTab(index)
         case .move(let id, let toIndex):
-            guard case .unpinned(let fromIndex) = tabIndex(of: id),
-                  tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
-            tabCollectionViewModel.moveTab(at: .unpinned(fromIndex), to: .unpinned(toIndex))
+            // `toIndex` counts within the tab's own section.
+            switch tabIndex(of: id) {
+            case .unpinned(let fromIndex):
+                guard tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
+                tabCollectionViewModel.moveTab(at: .unpinned(fromIndex), to: .unpinned(toIndex))
+            case .pinned(let fromIndex):
+                guard tabCollectionViewModel.pinnedTabsCollection?.tabs.indices.contains(toIndex) == true else { return }
+                tabCollectionViewModel.moveTab(at: .pinned(fromIndex), to: .pinned(toIndex))
+            case nil:
+                return
+            }
         case .newTab:
             tabCollectionViewModel.insertOrAppendNewTab()
         case .toggleMute(let id):

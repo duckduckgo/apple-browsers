@@ -498,6 +498,13 @@ extension TabSwitcherPageViewController: UICollectionViewDataSource {
 
 extension TabSwitcherPageViewController: UICollectionViewDelegate {
 
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        // A cell kept off screen misses border refreshes, e.g. a keyboard selection followed by a drop.
+        guard let cell = cell as? TabViewCell, let tab = cell.tab else { return }
+        cell.isCurrent = isCurrent(tab: tab)
+        cell.updateCurrentTabBorder()
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if pageDelegate?.isEditing == true {
             PixelKit.fire(Pixel.Event.tabSwitcherTabSelected)

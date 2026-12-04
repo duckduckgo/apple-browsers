@@ -142,6 +142,18 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertEqual(previews.previewRequestCount, requestsBeforeDrop)
     }
 
+    func testWhenCellComesOnScreenThenItShowsWhetherItsTabIsCurrent() throws {
+        // A cell kept off screen misses border refreshes, e.g. after a keyboard selection and a drop.
+        let collectionView = page.collectionView!
+        let indexPath = IndexPath(row: 0, section: 0)
+        let cell = try XCTUnwrap(collectionView.cellForItem(at: indexPath) as? TabViewCell)
+        cell.isCurrent = false
+
+        page.collectionView(collectionView, willDisplay: cell, forItemAt: indexPath)
+
+        XCTAssertTrue(cell.isCurrent)
+    }
+
     func testWhenTabIsDroppedInItsOwnSlotThenSamePositionPixelFires() throws {
         let order = model.tabs
 

@@ -91,6 +91,18 @@ final class TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func toggleReportsItsNewValue() {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: []), instrumentation: instrumentation)
+        #expect(instrumentation.names.isEmpty)
+
+        viewModel.askToTranslatePages = false
+        #expect(instrumentation.pixels.map(\.parameters) == [["enabled": "false"]])
+        #expect(instrumentation.names == ["page-translation_settings_ask-toggled"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func toggleReadsAndWritesTheSetting() {
         let appSettings = AppSettingsMock()
         appSettings.askToTranslatePages = false
@@ -250,13 +262,15 @@ final class TranslationSettingsViewModelTests {
 
     private func makeViewModel(_ store: FakePacksStore,
                                appSettings: AppSettings = AppSettingsMock(),
-                               locale: Locale = Locale(identifier: "en")) -> TranslationSettingsViewModel {
+                               locale: Locale = Locale(identifier: "en"),
+                               instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentationSpy()) -> TranslationSettingsViewModel {
         let toasts = toasts
         let viewModel = TranslationSettingsViewModel(store: store,
                                                      appSettings: appSettings,
                                                      locale: locale,
                                                      presentToast: { toasts.present(undo: $0, didDismiss: $1) },
-                                                     presentDeleteFailedToast: { toasts.presentDeleteFailed() })
+                                                     presentDeleteFailedToast: { toasts.presentDeleteFailed() },
+                                                     instrumentation: instrumentation)
         viewModel.reload()
         return viewModel
     }

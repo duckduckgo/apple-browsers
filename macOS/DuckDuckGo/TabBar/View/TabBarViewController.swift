@@ -961,9 +961,12 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     func updateTranslateDot() {
         guard let button = duckAIChromeTitleButton, let layer = button.layer else { return }
-        let isVisible = isMenuButtonLayout && tabCollectionViewModel.selectedTabViewModel.map {
-            NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.showsTranslateDot(for: $0.tab.uuid, in: tabCollectionViewModel)
-        } == true
+        let prompts = NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts
+        let selectedTabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
+        let isVisible = isMenuButtonLayout && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
+        if isVisible, let selectedTabID {
+            prompts.translateDotDidShow(for: selectedTabID)
+        }
         if translateDot == nil, isVisible {
             let dot = CALayer()
             // Above MouseOverButton's hover background.

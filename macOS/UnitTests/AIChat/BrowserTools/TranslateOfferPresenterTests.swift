@@ -20,6 +20,7 @@ import AIChat
 import Combine
 import FeatureFlags_macOS
 import Foundation
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -33,10 +34,11 @@ struct TranslateDotPresenterTests {
 
     private let collection: TabCollectionViewModel
     private let presenter: BrowserToolPermissionPromptPresenter
+    private let pixels = PixelKitMock()
 
     init() {
         collection = Self.collection(urls: ["https://a.example", "https://b.example"])
-        presenter = Self.presenter(collections: [collection])
+        presenter = Self.presenter(collections: [collection], pixelFiring: pixels)
     }
 
     private static func collection(urls: [String], burnerMode: BurnerMode = .regular) -> TabCollectionViewModel {
@@ -44,10 +46,10 @@ struct TranslateDotPresenterTests {
         return TabCollectionViewModel(tabCollection: TabCollection(tabs: tabs), pinnedTabsManagerProvider: nil, burnerMode: burnerMode)
     }
 
-    private static func presenter(collections: [TabCollectionViewModel]) -> BrowserToolPermissionPromptPresenter {
+    private static func presenter(collections: [TabCollectionViewModel], pixelFiring: PixelFiring? = nil) -> BrowserToolPermissionPromptPresenter {
         let manager = WindowControllersManagerMock()
         manager.customAllTabCollectionViewModels = collections
-        return BrowserToolPermissionPromptPresenter(windowControllersManager: manager) { _, _, _ in }
+        return BrowserToolPermissionPromptPresenter(windowControllersManager: manager, pixelFiring: pixelFiring) { _, _, _ in }
     }
 
     private func tabID(_ index: Int) -> TabIdentifier { collection.tabCollection.tabs[index].uuid }
@@ -86,6 +88,36 @@ struct TranslateDotPresenterTests {
 
         presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
         #expect(!showsDot(0))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The dot pixel fires once per page and again for the next page", .timeLimit(.minutes(1)))
+    func dotShownPixel() {
+        presenter.translateDotDidShow(for: tabID(0))
+        #expect(pixels.actualFireCalls.isEmpty)
+
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.translateDotDidShow(for: tabID(0))
+        presenter.translateDotDidShow(for: tabID(0))
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == ["aichat_translate_dot_shown_macos"])
+        #expect(pixels.actualFireCalls.map(\.frequency) == [.dailyAndCount])
+
+        presenter.offerTranslation(languageCode: nil, tabID: tabID(0))
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.translateDotDidShow(for: tabID(0))
+        #expect(pixels.actualFireCalls.count == 2)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The menu pixel fires when Translate runs, not when it is refused", .timeLimit(.minutes(1)))
+    func menuTappedPixel() {
+        presenter.translate(tabID: tabID(0), in: collection)
+        #expect(pixels.actualFireCalls.isEmpty)
+
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.translate(tabID: tabID(0), in: collection)
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == ["aichat_translate_menu_tapped_macos"])
+        #expect(pixels.actualFireCalls.map(\.frequency) == [.dailyAndCount])
     }
 
     @available(iOS 16, macOS 13, *)

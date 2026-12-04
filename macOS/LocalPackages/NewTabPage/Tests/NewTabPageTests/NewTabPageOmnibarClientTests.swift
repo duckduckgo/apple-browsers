@@ -1584,16 +1584,19 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
-    func testSubmitChatWithUnknownPromptSuggestionSetStillSends() async throws {
+    func testSubmitChatWithMalformedPromptSuggestionStillSends() async throws {
         let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
         let sent = expectation(description: "chat sent")
+        sent.expectedFulfillmentCount = 4
         mock.submitChatHandler = { chat, _, _, _, _, _, _, _, _ in
             XCTAssertEqual(chat, "Hello")
             sent.fulfill()
         }
 
-        let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": ["set": "video", "id": "x"]]
-        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+        for suggestion: Any in [["set": "video", "id": "x"], ["set": "file"], ["set": 3, "id": 4], "file"] {
+            let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": suggestion]
+            try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+        }
 
         await fulfillment(of: [sent], timeout: 1)
         XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)

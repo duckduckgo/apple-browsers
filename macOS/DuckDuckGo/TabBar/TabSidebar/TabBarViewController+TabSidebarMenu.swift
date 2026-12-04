@@ -35,11 +35,11 @@ extension TabBarViewController {
             })
             items.append(.divider)
         }
-        items += closeItems(for: index, action: action)
-        items.append(.divider)
         items.append(.toggle(UserText.showTabsVertically, isOn: true) {
             NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false
         })
+        items.append(.divider)
+        items += closeItems(for: index, action: action)
         return items
     }
 

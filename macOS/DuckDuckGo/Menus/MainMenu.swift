@@ -1247,7 +1247,8 @@ final class MainMenu: NSMenu {
                                                                                   { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
                                                                               },
                                                                               vpnSystemExtensionBundleID: vpnSystemExtensionBundleID)
-                                  })
+                                  },
+                                  subscriptionStateSimulator: Application.appDelegate.subscriptionStateSimulator)
 
             NSMenuItem(title: "TipKit") {
                 NSMenuItem(title: "Reset", action: #selector(AppDelegate.resetTipKit))

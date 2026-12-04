@@ -27,6 +27,7 @@ import Foundation
 import LaunchProfile
 import Onboarding
 import Persistence
+import Subscription
 
 /// Debug menu options, written through the same stores the Debug menu writes. They persist like a Debug menu change.
 extension IOSLaunchSettings {
@@ -45,6 +46,7 @@ extension IOSLaunchSettings {
          daysSinceInstall(statistics)]
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
+        + [subscriptionSimulatedState(appKeyValueStore)]
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -122,6 +124,23 @@ extension IOSLaunchSettings {
                        write: { (seconds: Int) in
             SubscriptionTokenRefreshDebugSettings(keyValueStore: try store()).retryIntervalOverride = TimeInterval(seconds)
         })]
+    }
+
+    /// Only internal users see the simulated state; see `SubscriptionStateSimulator`.
+    static func subscriptionSimulatedState(_ store: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {
+        let names = SimulatedSubscriptionState.allCases.map(\.rawValue) + ["none"]
+        return LaunchSetting("debug.subscription.simulatedState",
+                             summary: "Shows this fake subscription state in Settings instead of the real one. One of: \(names.joined(separator: ", ")).",
+                             requires: requiresInternalUser,
+                             parse: { (name: String) -> SimulatedSubscriptionState? in
+            guard name != "none" else { return nil }
+            guard let state = SimulatedSubscriptionState(rawValue: name) else {
+                throw LaunchSettingInvalidValue("use one of \(names.joined(separator: ", ")).")
+            }
+            return state
+        }, write: { state in
+            SubscriptionStateSimulator(keyValueStore: try store(), isAllowed: { true }).simulatedState = state
+        })
     }
 
     private static func requirePositiveSeconds(_ seconds: Int) throws {

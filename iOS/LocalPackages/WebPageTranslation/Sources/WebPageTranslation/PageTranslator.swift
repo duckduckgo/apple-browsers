@@ -102,6 +102,12 @@ public final class PageTranslator: @unchecked Sendable {
         modelsProvider.installedPair(pairID) != nil
     }
 
+    public func isLoaded(_ pairID: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: self.loaded?.pairID == pairID) }
+        }
+    }
+
     /// Whether translating would start a new download: the pair isn't installed and no one is downloading it.
     public func needsDownload(_ pairID: String) async -> Bool {
         guard !isInstalled(pairID) else { return false }

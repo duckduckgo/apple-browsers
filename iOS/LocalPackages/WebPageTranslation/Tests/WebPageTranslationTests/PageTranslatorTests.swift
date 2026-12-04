@@ -146,6 +146,19 @@ struct PageTranslatorTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("a pair is loaded only after it's translated, and until another pair is", .timeLimit(.minutes(1)))
+    func reportsWhichPairIsLoaded() async throws {
+        let translator = makeTranslator()
+        #expect(await !translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        #expect(await translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(2, "Danke")], pairID: "de-en")
+        #expect(await !translator.isLoaded("fr-en"))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("the loaded model is reused for the same pair and replaced for another", .timeLimit(.minutes(1)))
     func reusesLoadedEngineForSamePair() async throws {
         let translator = makeTranslator()

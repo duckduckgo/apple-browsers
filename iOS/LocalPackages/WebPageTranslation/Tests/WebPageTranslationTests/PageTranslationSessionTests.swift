@@ -96,6 +96,11 @@ struct PageTranslationSessionTests {
         private(set) var stoppedListening = false
         private(set) var isDownloadHeld = false
 
+        /// Whether the pair's model is already in memory when a translation starts.
+        var isModelLoaded = true
+
+        func isLoaded(_ pairID: String) async -> Bool { isModelLoaded }
+
         func needsDownload(_ pairID: String) async -> Bool {
             !downloadProgress.isEmpty || downloadError != nil || holdsDownload
         }
@@ -162,6 +167,61 @@ struct PageTranslationSessionTests {
             default: return nil
             }
         }
+    }
+
+    /// The timing events reported, as `name pairID detail`, durations left out.
+    private var reportedTimings: [String] {
+        recorder.events.compactMap {
+            switch $0 {
+            case .downloadCompleted(let pairID, let duration, let bytes):
+                return duration >= 0 ? "download \(pairID) \(bytes)" : nil
+            case .viewportTranslated(let pairID, let duration, let coldEngine, let units):
+                return duration >= 0 ? "viewport \(pairID) cold:\(coldEngine) units:\(units)" : nil
+            case .pageTranslated(let pairID, let duration, let coldEngine, let units, let written):
+                return duration >= 0 ? "page \(pairID) cold:\(coldEngine) units:\(units) written:\(written)" : nil
+            default: return nil
+            }
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a download reports its completion with the offer's size", .timeLimit(.minutes(1)))
+    func downloadReportsCompletedWithOfferBytes() async {
+        bridge.units = units(visible: [1])
+        translator.downloadProgress = [0.5, 1]
+        let session = PageTranslationSession(bridge: bridge, translator: translator, batchCharacterLimit: { 2000 }, progress: progress,
+                                             report: recorder.report)
+
+        session.start(TranslationOffer(source: "fr", target: "en", pairID: "fr-en-base", downloadBytes: 42))
+        await waitUntilDone(session)
+
+        #expect(reportedTimings.first == "download fr-en-base 42")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("the viewport is reported once, when its units are written, then the whole page; cold when the model wasn't loaded",
+          .timeLimit(.minutes(1)), arguments: [true, false])
+    func viewportReportedOnceWhenVisiblePartDone(modelLoaded: Bool) async {
+        bridge.units = units(visible: [1, 2, 3])
+        translator.isModelLoaded = modelLoaded
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        let cold = !modelLoaded
+        #expect(reportedTimings == ["viewport fr-en-base cold:\(cold) units:5", "page fr-en-base cold:\(cold) units:5 written:5"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a page with no units reports no timing", .timeLimit(.minutes(1)))
+    func emptyPageReportsNoTiming() async {
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(reportedTimings.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)

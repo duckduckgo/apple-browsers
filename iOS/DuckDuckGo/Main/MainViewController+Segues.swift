@@ -426,7 +426,7 @@ extension MainViewController {
         }
     }
 
-    func segueToBrowserAccessSettings(from ownerTabID: String) -> Bool {
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool {
         guard let tab = currentTab, tab.tabModel.uid == ownerTabID else { return true }
 
         let presenter = topMostPresentedViewController(startingFrom: self)

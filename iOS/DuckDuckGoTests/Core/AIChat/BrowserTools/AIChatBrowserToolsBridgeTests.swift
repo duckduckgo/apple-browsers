@@ -606,20 +606,18 @@ final class AIChatBrowserToolsBridgeTests: XCTestCase {
             _ = try await openSettings(["section": "browserPermissions"], message)
 
             XCTAssertEqual(browserAccessTabIDs, fire ? [] : [fixture.owner.uid])
-            XCTAssertEqual(observer.messages, fire ? [] : [.openAIChatSettings])
+            XCTAssertEqual(observer.messages, [.openAIChatSettings])
 
             fixture.script.detachBrowserTools()
             _ = try await openSettings(["section": "browserPermissions"], message)
-            let expectedMessages: [AIChatUserScriptMessages] = fire
-                ? [.openAIChatSettings]
-                : [.openAIChatSettings, .openAIChatSettings]
+            let expectedMessages: [AIChatUserScriptMessages] = [.openAIChatSettings, .openAIChatSettings]
             XCTAssertEqual(observer.messages, expectedMessages)
 
             fixture.script.browserToolsService = fixture.service
             _ = try await openSettings(["section": "browserPermissions"], message)
 
             XCTAssertEqual(browserAccessTabIDs, fire ? [] : [fixture.owner.uid])
-            XCTAssertEqual(observer.messages, expectedMessages)
+            XCTAssertEqual(observer.messages, expectedMessages + [.openAIChatSettings])
         }
     }
 

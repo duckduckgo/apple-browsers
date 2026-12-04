@@ -197,7 +197,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore,
         openBrowserAccessSettings: { [weak self] ownerTabID in
-            (self?.delegate as? MainViewController)?.segueToBrowserAccessSettings(from: ownerTabID) ?? true
+            self?.delegate?.tabDidRequestSettingsToBrowserAccess(from: ownerTabID) ?? true
         }
     )
 

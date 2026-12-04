@@ -243,7 +243,7 @@ extension AIChatBrowserToolsService {
 extension AIChatBrowserToolsService {
     /// Returns false only when the caller should fall back to standard AI Features settings.
     func requestBrowserAccessSettings(from source: AIChatUserScript) -> Bool {
-        guard let binding = binding(for: source), !binding.isBurner else { return true }
+        guard let binding = binding(for: source), !binding.isBurner else { return false }
         return openBrowserAccessSettings(binding.ownerTabID)
     }
 

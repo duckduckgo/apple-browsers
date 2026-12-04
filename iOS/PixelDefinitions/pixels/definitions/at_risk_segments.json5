@@ -1,0 +1,31 @@
+{
+    "at-risk-segments_first-entered_u": {
+        "description": "Sent once per install, the first time it qualifies for any at-risk segment (evaluated on foreground, at most once a day). Counts the installs the at-risk experiment could enroll.",
+        "owners": ["rachelmcr"],
+        "triggers": ["startup"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "segments",
+                "description": "Comma-separated, alphabetically sorted segments the install qualifies for at that moment, from daily, high_volume, single_use, weekly.",
+                "type": "string"
+            }
+        ]
+    },
+    "at-risk-segments_entered": {
+        "description": "Sent once per install per segment, the first time it qualifies for that segment (evaluated on foreground, at most once a day). Sizes each segment on its own.",
+        "owners": ["rachelmcr"],
+        "triggers": ["startup"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "segment",
+                "description": "The segment the install qualifies for.",
+                "type": "string",
+                "enum": ["daily", "weekly", "high_volume", "single_use"]
+            }
+        ]
+    }
+}

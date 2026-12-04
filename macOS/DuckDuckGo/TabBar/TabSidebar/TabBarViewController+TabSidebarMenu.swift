@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKit
 import UIComponents
 
 extension TabBarViewController {
@@ -35,6 +36,10 @@ extension TabBarViewController {
             items.append(.divider)
         }
         items += closeItems(for: index, action: action)
+        items.append(.divider)
+        items.append(.toggle(UserText.showTabsVertically, isOn: true) {
+            NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false
+        })
         return items
     }
 

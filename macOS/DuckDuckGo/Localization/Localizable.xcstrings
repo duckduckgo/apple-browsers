@@ -102074,14 +102074,14 @@
         }
       }
     },
-    "preferences.appearance.show-tabs-in-sidebar" : {
+    "preferences.appearance.show-tabs-vertically" : {
       "comment" : "Appearance setting that replaces the horizontal tab bar with a vertical list of tabs at the side of the window",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Show tabs in sidebar"
+            "value" : "Show tabs vertically"
           }
         }
       }

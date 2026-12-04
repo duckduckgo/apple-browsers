@@ -1192,6 +1192,7 @@ extension TabBarViewItem: NSMenuDelegate {
         }
 
         addSuspendResumeMenuItem(to: menu)
+        addShowTabsVerticallyMenuItem(to: menu)
 
         if tabViewModel?.canKillWebContentProcess == true {
             menu.addItem(.separator())
@@ -1200,6 +1201,20 @@ extension TabBarViewItem: NSMenuDelegate {
         }
 
         menu.alignItemTextWithIconsRecursively()
+    }
+
+    /// The tab bar only shows while vertical tabs are off, so the item is unchecked and turns them on.
+    private func addShowTabsVerticallyMenuItem(to menu: NSMenu) {
+        guard NSApp.delegateTyped.appearancePreferences.isTabSidebarAvailable else { return }
+        menu.addItem(.separator())
+        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsVerticallyAction(_:)), keyEquivalent: "")
+        item.target = self
+        item.state = .off
+        menu.addItem(item)
+    }
+
+    @objc private func showTabsVerticallyAction(_ sender: NSMenuItem) {
+        NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = true
     }
 
     private func addCrashMenuItem(to menu: NSMenu) {

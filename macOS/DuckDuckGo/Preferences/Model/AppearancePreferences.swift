@@ -53,7 +53,6 @@ protocol AppearancePreferencesPersistor {
     var showTabsInSidebar: Bool { get set }
     var isTabSidebarCompact: Bool { get set }
     var tabSidebarWidth: Double? { get set }
-    var tabSidebarExpandsOnHover: Bool { get set }
 }
 
 struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersistor {
@@ -67,7 +66,6 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         /// Before the icon rail, a hidden sidebar; it becomes the rail.
         case legacyIsTabSidebarHidden = "tabs.sidebar.is-hidden"
         case tabSidebarWidth = "tabs.sidebar.width"
-        case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
     }
 
     var showTabsInSidebar: Bool {
@@ -90,11 +88,6 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
     var tabSidebarWidth: Double? {
         get { try? keyValueStore.object(forKey: Key.tabSidebarWidth.rawValue) as? Double }
         set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarWidth.rawValue) }
-    }
-
-    var tabSidebarExpandsOnHover: Bool {
-        get { (try? keyValueStore.object(forKey: Key.tabSidebarExpandsOnHover.rawValue) as? Bool) ?? false }
-        set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarExpandsOnHover.rawValue) }
     }
 
     var didChangeAnyNewTabPageCustomizationSetting: Bool {
@@ -503,12 +496,6 @@ final class AppearancePreferences: ObservableObject {
     var tabSidebarWidth: CGFloat? {
         get { persistor.tabSidebarWidth.map { CGFloat($0) } }
         set { persistor.tabSidebarWidth = newValue.map { Double($0) } }
-    }
-
-    /// The rail opens over the page while the pointer rests on it.
-    var tabSidebarExpandsOnHover: Bool {
-        get { persistor.tabSidebarExpandsOnHover }
-        set { persistor.tabSidebarExpandsOnHover = newValue }
     }
 
     var darkReaderFeatureSettings: DarkReaderFeatureSettings?

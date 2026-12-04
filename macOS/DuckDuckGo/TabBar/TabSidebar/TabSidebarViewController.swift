@@ -19,6 +19,7 @@
 import AppKit
 import Combine
 import DesignResourcesKit
+import DesignResourcesKitIcons
 import SwiftUI
 import UIComponents
 
@@ -31,11 +32,11 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         static let defaultWidth: CGFloat = 256
         static let widthRange: ClosedRange<CGFloat> = 200...400
         static let resizeHandleWidth: CGFloat = 6
-        /// Expand on Hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
+        /// The rail opens on hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
         static let peekOpenDelay: TimeInterval = 0.08
         static let peekCloseDelay: TimeInterval = 0.1
-        static let peekOpenDuration: TimeInterval = 0.15
-        static let peekCloseDuration: TimeInterval = 0.1
+        /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the pin).
+        static let toolbarButtonInset: CGFloat = 10
     }
 
     let themeManager: ThemeManaging
@@ -53,14 +54,24 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private let adapter: TabSidebarContentAdapter
     private let appearancePreferences: AppearancePreferences
     private weak var mainView: MainView?
+    private weak var navigationBar: NavigationBarViewController?
 
     /// The traffic-light row above the tabs, which drags the window. The window material shows through: see `MainView.tabSidebarBackdropView`.
     private let titlebarDraggingView = WindowDraggingView()
+    /// Sits in the toolbar row just past the rail, at the same spot in every presentation: in the navigation bar
+    /// beside the rail, on the sidebar once it opens. Lives in `MainView`, above both.
+    private let toggleButton = MouseOverButton(frame: .zero)
+    private var toggleLeadingConstraint: NSLayoutConstraint?
+    /// Sidebar options, at the open sidebar's trailing edge; fades with the titles.
+    private let pinButton = MouseOverButton(frame: .zero)
+    private lazy var toolbarButtonSizeConstraints = [toggleButton, pinButton].flatMap {
+        [$0.widthAnchor.constraint(equalToConstant: 28), $0.heightAnchor.constraint(equalToConstant: 28)]
+    }
     private lazy var hostingView = NSHostingView(rootView: makeRootView())
     private let resizeHandle = TabSidebarResizeHandle()
     /// The panel's own material while the rail opens over the page.
     private let peekBackdropView = TabSidebarBackdropView(blendingMode: .withinWindow)
-    /// The rail is open over the page (Expand on Hover). The presentation stays compact throughout.
+    /// The rail is open over the page (the pointer rests on it, unpinned). The presentation stays compact throughout.
     private var isPeeking = false
     private var pendingHover: DispatchWorkItem?
     /// The list keeps its width while the sidebar's clip animates, so SwiftUI doesn't lay out every frame.
@@ -103,7 +114,13 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         view.onHover = { [weak self] isInside in self?.pointerDidHover(isInside) }
         peekBackdropView.alphaValue = 0
 
-        for subview in [peekBackdropView, titlebarDraggingView, hostingView] {
+        configureToolbarButton(toggleButton, action: #selector(toggleButtonClicked))
+        configureToolbarButton(pinButton, action: #selector(toggleButtonClicked))
+        pinButton.image = DesignSystemImages.Glyphs.Size16.pin
+        pinButton.setAccessibilityIdentifier("TabSidebar.PinButton")
+        toggleButton.setAccessibilityIdentifier("TabSidebar.ToggleButton")
+
+        for subview in [peekBackdropView, titlebarDraggingView, hostingView, pinButton] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -122,7 +139,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             hostingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             hostingWidthConstraint,
             hostingView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+
+            // On the list's trailing edge, which holds still while the sidebar's clip animates.
+            pinButton.trailingAnchor.constraint(equalTo: hostingView.trailingAnchor, constant: -Constants.toolbarButtonInset),
+        ] + toolbarButtonSizeConstraints)
         self.view = view
     }
 
@@ -139,30 +159,91 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
                            railWidth: railWidth,
                            expandedListPadding: expandedListPadding,
                            palette: themeManager.theme.name.designColorPalette,
-                           loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary,
-                           toolbar: toolbar)
-    }
-
-    /// Sits under the traffic lights, which hold the corner Windows gives it.
-    private var toolbar: TabSidebarToolbar {
-        let isDocked = presentation == .expanded
-        return TabSidebarToolbar(toggleLabel: isDocked ? UserText.collapseTabSidebar : UserText.expandTabSidebar,
-                                 isDocked: isDocked,
-                                 toggle: { [weak self] in self?.handle(.toggle, animated: true) },
-                                 menuLabel: UserText.tabSidebarOptions,
-                                 menu: { [weak self] in self?.optionsMenu ?? [] })
-    }
-
-    private var optionsMenu: [TabSidebarMenuItem] {
-        [.toggle(UserText.tabSidebarExpandOnHover, isOn: appearancePreferences.tabSidebarExpandsOnHover) { [weak self] in
-            guard let self else { return }
-            appearancePreferences.tabSidebarExpandsOnHover.toggle()
-            updateRootView()
-        }]
+                           loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary)
     }
 
     private func updateRootView() {
         hostingView.rootView = makeRootView()
+        updateToggleButton()
+        updatePinButton()
+    }
+
+    // MARK: - Toolbar row
+
+    private func configureToolbarButton(_ button: MouseOverButton, action: Selector) {
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.setButtonType(.momentaryPushIn)
+        button.isBordered = false
+        button.bezelStyle = .shadowlessSquare
+        button.imagePosition = .imageOnly
+        button.title = ""
+        button.wantsLayer = true
+        button.target = self
+        button.action = action
+    }
+
+    /// Navigation bar buttons' size, radius and colours, so the toggle reads as one of them beside the rail.
+    private func styleToolbarButtons(theme: ThemeStyleProviding) {
+        for button in [toggleButton, pinButton] {
+            button.normalTintColor = theme.colorsProvider.iconsColor
+            button.mouseOverColor = theme.colorsProvider.buttonMouseOverColor
+            button.mouseDownColor = theme.colorsProvider.buttonMouseDownColor
+            button.setCornerRadius(theme.toolbarButtonsCornerRadius)
+        }
+        let side = theme.addressBarStyleProvider.addressBarButtonSize
+        toolbarButtonSizeConstraints.forEach { $0.constant = side }
+        updatePinButton()
+    }
+
+    /// Pinned is docked open and stays filled, as toolbar buttons do while their popover is open.
+    /// Unpinned is the hover panel: a click docks it, and unpinning returns to the rail.
+    private func updatePinButton() {
+        let isPinned = presentation == .expanded && !isPeeking
+        pinButton.backgroundColor = isPinned ? themeManager.theme.colorsProvider.buttonMouseDownColor : nil
+        let title = isPinned ? UserText.unpinTabSidebar : UserText.pinTabSidebar
+        pinButton.toolTip = title
+        pinButton.setAccessibilityTitle(title)
+    }
+
+    /// Each glyph shows what a click does: the open sidebar closes; a rail or the hover panel docks open.
+    private func updateToggleButton() {
+        let isDocked = presentation == .expanded
+        let image = TabSidebarMacIcon.sidebar(opens: !isDocked).copy() as? NSImage
+        image?.isTemplate = true
+        toggleButton.image = image
+        let title = isDocked ? UserText.collapseTabSidebar : UserText.expandTabSidebar
+        toggleButton.toolTip = title
+        toggleButton.setAccessibilityTitle(title)
+        toggleButton.isHidden = presentation == .hiddenInFullScreen
+    }
+
+    @objc private func toggleButtonClicked(_ sender: Any?) {
+        handle(.toggle, animated: true)
+    }
+
+    /// The toggle's trailing edge in the navigation bar, beside the rail; `nil` while the sidebar is open or hidden.
+    private var navigationBarToggleSlot: CGFloat? {
+        guard presentation == .compact else { return nil }
+        return Constants.toolbarButtonInset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
+    }
+
+    /// Fades the pin with the titles.
+    private func setPinButtonShown(_ isShown: Bool, animated: Bool) {
+        pinButton.isEnabled = isShown
+        let alpha: CGFloat = isShown ? 1 : 0
+        guard animated, pinButton.alphaValue != alpha, let layer = pinButton.layer else {
+            pinButton.alphaValue = alpha
+            return
+        }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
+        fade.toValue = Float(alpha)
+        // The titles' timing: in with the morph's curve, out a little ahead of it.
+        let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
+        fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
+        fade.timingFunction = isShown ? CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y) : CAMediaTimingFunction(name: .easeOut)
+        pinButton.alphaValue = alpha
+        layer.add(fade, forKey: "unfurlFade")
     }
 
     private static var strings: TabSidebarStrings {
@@ -181,20 +262,29 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         mainView?.pageCardView.color = theme.palette.shadowPrimary
         mainView?.tabSidebarPeekCardView.color = theme.palette.shadowSecondary
         peekBackdropView.tint = theme.palette.surfaceBackdrop
+        styleToolbarButtons(theme: theme)
         updateRootView()
     }
 
     // MARK: - Install
 
-    func install(in mainView: MainView, parent: NSViewController) {
+    func install(in mainView: MainView, parent: NSViewController, navigationBar: NavigationBarViewController) {
         self.mainView = mainView
+        self.navigationBar = navigationBar
         parent.addAndLayoutChild(self, into: mainView.tabSidebarContainerView)
         mainView.tabSidebarContainerView.wantsLayer = true
         mainView.tabSidebarContainerView.layer?.masksToBounds = true
 
         resizeHandle.translatesAutoresizingMaskIntoConstraints = false
         mainView.addSubview(resizeHandle, positioned: .above, relativeTo: mainView.tabSidebarContainerView)
+        mainView.addSubview(toggleButton)
+        let toggleLeading = toggleButton.leadingAnchor.constraint(equalTo: mainView.leadingAnchor)
+        toggleLeadingConstraint = toggleLeading
         NSLayoutConstraint.activate([
+            toggleLeading,
+            toggleButton.centerYAnchor.constraint(equalTo: navigationBar.goBackButton.centerYAnchor),
+            pinButton.centerYAnchor.constraint(equalTo: navigationBar.goBackButton.centerYAnchor),
+
             // The tabs start below the navigation bar's row, which the traffic lights share.
             hostingView.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
 
@@ -207,6 +297,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         resizeHandle.onResize = { [weak self] width, isFinished in self?.resize(to: width, isFinished: isFinished) }
 
         mainView.isTabSidebarLayout = true
+        updateToggleLeading()
         applyThemeStyle()
         apply(animated: false)
     }
@@ -217,16 +308,23 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         guard newWidth > 0, newWidth != railWidth || padding != expandedListPadding else { return }
         railWidth = newWidth
         expandedListPadding = padding
+        updateToggleLeading()
         updateRootView()
+        navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: false)
         guard mainView != nil else { return }
         hostingWidthConstraint.constant = width
         mainView?.layoutTabSidebar(width: width, isHidden: presentation == .hiddenInFullScreen, animated: false)
+    }
+
+    private func updateToggleLeading() {
+        toggleLeadingConstraint?.constant = railWidth + Constants.toolbarButtonInset
     }
 
     func uninstall() {
         pendingHover?.cancel()
         endPeek()
         resizeHandle.removeFromSuperview()
+        toggleButton.removeFromSuperview()
         mainView?.isTabSidebarLayout = false
         removeCompletely()
     }
@@ -256,8 +354,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let shouldAnimate = animated && mainView.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Expanding widens the list first; collapsing keeps it wide until the clip has closed over it.
         hostingWidthConstraint.constant = shouldAnimate ? max(width, hostingWidthConstraint.constant) : width
+        setPinButtonShown(presentation == .expanded, animated: shouldAnimate)
         guard shouldAnimate else {
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: false)
+            navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: false)
             return
         }
         NSAnimationContext.runAnimationGroup({ context in
@@ -265,6 +365,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
             context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: true)
+            navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: true)
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread {
                 guard let self, self.animationGeneration == generation else { return }
@@ -273,11 +374,11 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         })
     }
 
-    // MARK: - Expand on Hover
+    // MARK: - Hover panel
 
     private func pointerDidHover(_ isInside: Bool) {
         pendingHover?.cancel()
-        guard appearancePreferences.tabSidebarExpandsOnHover, presentation == .compact else { return }
+        guard presentation == .compact else { return }
         guard isInside != isPeeking else { return }
         let work = DispatchWorkItem { [weak self] in self?.setPeeking(isInside) }
         pendingHover = work
@@ -287,7 +388,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Opens the rail over the page at the expanded width, or closes it again; the page doesn't move.
     private func setPeeking(_ isPeeking: Bool) {
         guard let mainView, isPeeking != self.isPeeking else { return }
-        // A context menu or the options menu takes the pointer away; keep the panel until it closes.
+        // A context menu takes the pointer away; keep the panel until it closes.
         if !isPeeking, RunLoop.current.currentMode == .eventTracking {
             pointerDidHover(false)
             return
@@ -302,8 +403,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         }
         hostingWidthConstraint.constant = max(displayedWidth, hostingWidthConstraint.constant)
         let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        setPinButtonShown(isPeeking, animated: shouldAnimate)
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = shouldAnimate ? (isPeeking ? Constants.peekOpenDuration : Constants.peekCloseDuration) : 0
+            // The same morph as docking, so the panel's clip and contents move together.
+            context.duration = shouldAnimate ? TabSidebarMetrics.unfurlDuration : 0
             let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
             context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
             mainView.layoutTabSidebar(width: displayedWidth, contentLeading: railWidth, isHidden: false, animated: shouldAnimate)
@@ -324,6 +427,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         guard isPeeking else { return }
         isPeeking = false
         peekBackdropView.alphaValue = 0
+        setPinButtonShown(presentation == .expanded, animated: false)
         mainView?.setTabSidebarPeeking(false)
         resizeHandle.isHidden = presentation == .hiddenInFullScreen
     }
@@ -360,7 +464,6 @@ private struct TabSidebarRootView: View {
     let expandedListPadding: CGFloat?
     let palette: ColorPalette
     let loadingColor: DesignSystemColor
-    let toolbar: TabSidebarToolbar
 
     var body: some View {
         TabSidebarView(model: model,
@@ -368,8 +471,7 @@ private struct TabSidebarRootView: View {
                        layout: layout,
                        compactWidth: railWidth,
                        expandedListPadding: expandedListPadding,
-                       loadingColor: loadingColor,
-                       toolbar: toolbar)
+                       loadingColor: loadingColor)
             .environment(\.designSystemPalette, palette)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(UserText.tabSidebarAccessibilityLabel)

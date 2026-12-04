@@ -35,17 +35,8 @@ enum TranslateOfferPixel: PixelKit.Event {
     /// Event Trigger: The user closed the offer. `dontAskAgain` is the checkbox, whatever the answer.
     case answered(TranslateOfferAnswer, dontAskAgain: Bool)
 
-    /// Event Trigger: The Translate Pages mode changed in Settings, including a reset.
-    case settingChanged(TranslatePagesMode, via: SettingChangeSource)
-
     /// Event Trigger: A prompt that has priority kept the offer from showing, or closed it. Once per page.
     case suppressed(by: TranslateOfferSuppressor)
-
-    enum SettingChangeSource: String {
-        case dropdown
-        case reset
-        case resetAll = "reset_all"
-    }
 
     var name: String {
         switch self {
@@ -53,7 +44,6 @@ enum TranslateOfferPixel: PixelKit.Event {
         case .iconShown: "aichat_translate_offer_icon_shown_macos"
         case .iconClicked: "aichat_translate_offer_icon_clicked_macos"
         case .answered: "aichat_translate_offer_answered"
-        case .settingChanged: "aichat_translate_pages_setting_changed"
         case .suppressed: "aichat_translate_offer_suppressed"
         }
     }
@@ -72,8 +62,6 @@ enum TranslateOfferPixel: PixelKit.Event {
             return nil
         case .answered(let answer, let dontAskAgain):
             return ["answer": answer.rawValue, "dont_ask_again": String(dontAskAgain)]
-        case .settingChanged(let mode, let source):
-            return ["value": mode == .neverAsk ? "never_ask" : "always_ask", "via": source.rawValue]
         case .suppressed(let suppressor):
             return ["by": suppressor.rawValue]
         }

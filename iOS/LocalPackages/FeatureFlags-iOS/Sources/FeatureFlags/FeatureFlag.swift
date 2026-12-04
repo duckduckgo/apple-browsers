@@ -1327,7 +1327,7 @@ extension FeatureFlag: FeatureFlagDescribing {
                    source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameOptimizations),
                    cohortType: BlankFrameOptimizationsCohort.self)
         case .gpcApiMigration:
-            Config(defaultValue: .disabled, source: .remoteReleasable(GPCSubfeature.gpcApiMigration))
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(GPCSubfeature.gpcApiMigration))
         }
     }
 

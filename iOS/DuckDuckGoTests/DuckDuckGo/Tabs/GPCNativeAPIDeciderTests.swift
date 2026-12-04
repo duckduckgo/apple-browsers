@@ -57,8 +57,8 @@ struct GPCNativeAPIDeciderTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The flag uses the GPC subfeature and is off by default", .timeLimit(.minutes(1)))
-    func flagIsRemoteReleasableFromTheGPCFeatureAndOffByDefault() throws {
+    @Test("The flag uses the GPC subfeature and defaults to internal users only", .timeLimit(.minutes(1)))
+    func flagIsRemoteReleasableFromTheGPCFeatureAndDefaultsToInternalUsersOnly() {
         let flag = FeatureFlag.gpcApiMigration
         guard case let .remoteReleasable(subfeature) = flag.source else {
             Issue.record("Expected remote-releasable source")
@@ -66,8 +66,8 @@ struct GPCNativeAPIDeciderTests {
         }
         #expect(subfeature as? GPCSubfeature == .gpcApiMigration)
         #expect(subfeature.parent == .gpc)
-        guard case .disabled = flag.defaultValue else {
-            Issue.record("Expected disabled default")
+        guard case .internalOnly = flag.defaultValue else {
+            Issue.record("Expected internal-only default")
             return
         }
         #expect(flag.supportsLocalOverriding)

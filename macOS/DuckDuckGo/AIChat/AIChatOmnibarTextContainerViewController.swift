@@ -619,7 +619,7 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
             containerVC.makeModelPickerButtonFirstResponder()
             return true
         }
-        return false
+        return containerVC.focusFirstPromptSuggestion()
     }
 
     private func wireTabCycle() {

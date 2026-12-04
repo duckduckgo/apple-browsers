@@ -20,7 +20,7 @@ import AppKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
 
-/// The prompt-suggestion chips under the Duck.ai input, below a divider, in one row.
+/// The prompt-suggestion chips under the Duck.ai input, below a divider, in one row that scrolls sideways when it's too narrow.
 final class AIChatPromptSuggestionsRowView: NSView {
     typealias Chip = AIChatPromptSuggestionsProvider.Chip
 
@@ -35,8 +35,8 @@ final class AIChatPromptSuggestionsRowView: NSView {
     static let height = Constants.separatorHeight + Constants.verticalPadding * 2 + Constants.chipHeight
 
     private let separatorView = ColorView(frame: .zero)
+    private let scrollView = HorizontalScrollView()
     private let stackView = NSStackView()
-    private let leadingInset: CGFloat
 
     private(set) var chips: [Chip] = []
     var onChipClicked: ((Chip) -> Void)?
@@ -48,7 +48,6 @@ final class AIChatPromptSuggestionsRowView: NSView {
     }
 
     init(leadingInset: CGFloat) {
-        self.leadingInset = leadingInset
         super.init(frame: .zero)
         separatorView.translatesAutoresizingMaskIntoConstraints = false
         separatorView.backgroundColor = separatorColor
@@ -57,7 +56,16 @@ final class AIChatPromptSuggestionsRowView: NSView {
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.orientation = .horizontal
         stackView.spacing = Constants.chipSpacing
-        addSubview(stackView)
+        stackView.edgeInsets = NSEdgeInsets(top: 0, left: leadingInset, bottom: 0, right: leadingInset)
+
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.drawsBackground = false
+        // No scrollers: a legacy scroller would cover the chips. Trackpads, mouse wheels and Tab still scroll.
+        scrollView.hasHorizontalScroller = false
+        scrollView.hasVerticalScroller = false
+        scrollView.verticalScrollElasticity = .none
+        scrollView.documentView = stackView
+        addSubview(scrollView)
 
         NSLayoutConstraint.activate([
             separatorView.topAnchor.constraint(equalTo: topAnchor),
@@ -65,10 +73,14 @@ final class AIChatPromptSuggestionsRowView: NSView {
             separatorView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.separatorHorizontalInset),
             separatorView.heightAnchor.constraint(equalToConstant: Constants.separatorHeight),
 
-            stackView.topAnchor.constraint(equalTo: separatorView.bottomAnchor, constant: Constants.verticalPadding),
-            stackView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: leadingInset),
-            stackView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -leadingInset),
-            stackView.heightAnchor.constraint(equalToConstant: Constants.chipHeight)
+            scrollView.topAnchor.constraint(equalTo: separatorView.bottomAnchor, constant: Constants.verticalPadding),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.heightAnchor.constraint(equalToConstant: Constants.chipHeight),
+
+            stackView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
+            stackView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
+            stackView.bottomAnchor.constraint(equalTo: scrollView.contentView.bottomAnchor)
         ])
     }
 
@@ -97,47 +109,35 @@ final class AIChatPromptSuggestionsRowView: NSView {
             stackView.addArrangedSubview(button)
         }
         applyThemeStyle()
-        needsLayout = true
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    /// Chips that don't fit the row's width drop from the end instead of shrinking.
-    override func layout() {
-        var remaining = bounds.width - leadingInset * 2
-        var fits = true
-        for case let button as AIChatOmnibarToolButton in stackView.arrangedSubviews {
-            let width = button.intrinsicContentSize.width + (button === stackView.arrangedSubviews.first ? 0 : Constants.chipSpacing)
-            fits = fits && width <= remaining
-            remaining -= width
-            if button.isHidden == fits {
-                button.isHidden = !fits
-            }
-        }
-        super.layout()
-    }
-
-    /// The chips the row's width fits, in order.
+    /// The chip buttons in order, or none while the row is hidden.
     var shownChipButtons: [AIChatOmnibarToolButton] {
         guard !isHidden else { return [] }
-        return stackView.arrangedSubviews.compactMap { view in
-            guard let button = view as? AIChatOmnibarToolButton, !button.isHidden else { return nil }
-            return button
-        }
+        return stackView.arrangedSubviews.compactMap { $0 as? AIChatOmnibarToolButton }
     }
 
     /// Returns whether a chip took focus.
     func focusFirstChip() -> Bool {
         guard let first = shownChipButtons.first else { return false }
-        first.takeKeyboardFocus()
+        focus(first)
         return true
     }
 
     private func focusChip(after button: AIChatOmnibarToolButton) {
         let buttons = shownChipButtons
         if let index = buttons.firstIndex(of: button), buttons.indices.contains(index + 1) {
-            buttons[index + 1].takeKeyboardFocus()
+            focus(buttons[index + 1])
         } else {
             onTabPressedOnLastChip?()
         }
+    }
+
+    private func focus(_ button: AIChatOmnibarToolButton) {
+        button.takeKeyboardFocus()
+        button.scrollToVisible(button.bounds)
     }
 
     func applyThemeStyle() {
@@ -153,5 +153,19 @@ final class AIChatPromptSuggestionsRowView: NSView {
     @objc private func chipClicked(_ sender: AIChatOmnibarToolButton) {
         guard let index = stackView.arrangedSubviews.firstIndex(of: sender), chips.indices.contains(index) else { return }
         onChipClicked?(chips[index])
+    }
+}
+
+/// Scrolls sideways on a mouse wheel's vertical turn too, since the row has no vertical extent to scroll.
+private final class HorizontalScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        let overflow = (documentView?.frame.width ?? 0) - contentView.bounds.width
+        guard overflow > 0, event.scrollingDeltaX == 0, event.scrollingDeltaY != 0 else {
+            super.scrollWheel(with: event)
+            return
+        }
+        let x = min(max(contentView.bounds.origin.x - event.scrollingDeltaY, 0), overflow)
+        contentView.scroll(to: NSPoint(x: x, y: contentView.bounds.origin.y))
+        reflectScrolledClipView(contentView)
     }
 }

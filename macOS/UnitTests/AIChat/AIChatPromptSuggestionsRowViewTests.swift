@@ -35,6 +35,19 @@ struct AIChatPromptSuggestionsRowViewTests {
         return row
     }
 
+    private func makeRowInWindow(width: CGFloat) -> (NSWindow, AIChatPromptSuggestionsRowView) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 100), styleMask: [], backing: .buffered, defer: true)
+        let row = makeRow(width: width)
+        window.contentView?.addSubview(row)
+        row.layoutSubtreeIfNeeded()
+        return (window, row)
+    }
+
+    private func tabEvent() throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                                      context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("A wide row shows every chip at its full width", .timeLimit(.minutes(1)))
     func wideRowShowsAll() {
@@ -45,15 +58,24 @@ struct AIChatPromptSuggestionsRowViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A narrow row drops trailing chips instead of shrinking them", .timeLimit(.minutes(1)))
-    func narrowRowDropsTrailingChips() {
-        let row = makeRow(width: 500)
-        let shown = row.shownChipButtons
+    @Test("A narrow row keeps every chip at full width and scrolls Tab's chip into view", .timeLimit(.minutes(1)))
+    func narrowRowScrollsToFocusedChip() throws {
+        let (window, row) = makeRowInWindow(width: 500)
+        let last = try #require(row.shownChipButtons.last)
+        let clipView = try #require(last.enclosingScrollView?.contentView)
+        func isInView() -> Bool { clipView.bounds.contains(clipView.convert(last.bounds, from: last)) }
 
-        #expect(!shown.isEmpty)
-        #expect(shown.count < imageChips.count)
-        #expect(shown.map(\.label) == imageChips.prefix(shown.count).map(\.label))
-        #expect(shown.allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width && $0.frame.maxX <= 500 })
+        #expect(row.shownChipButtons.map(\.label) == imageChips.map(\.label))
+        #expect(row.shownChipButtons.allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width })
+        #expect(!isInView(), "\(clipView.bounds) \(clipView.convert(last.bounds, from: last))")
+
+        #expect(row.focusFirstChip())
+        for _ in imageChips.dropFirst() {
+            (window.firstResponder as? AIChatOmnibarToolButton)?.keyDown(with: try tabEvent())
+        }
+
+        #expect(window.firstResponder === last)
+        #expect(isInView(), "\(clipView.bounds) \(clipView.convert(last.bounds, from: last))")
     }
 
     @available(iOS 16, macOS 13, *)
@@ -74,20 +96,16 @@ struct AIChatPromptSuggestionsRowViewTests {
     @available(iOS 16, macOS 13, *)
     @Test("Tab moves through the shown chips, then leaves the row", .timeLimit(.minutes(1)))
     func tabCycle() throws {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 100), styleMask: [], backing: .buffered, defer: true)
-        let row = makeRow(width: 1000)
-        window.contentView?.addSubview(row)
+        let (window, row) = makeRowInWindow(width: 1000)
         var leftRow = false
         row.onTabPressedOnLastChip = { leftRow = true }
-        let tab = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                                context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
 
         #expect(row.focusFirstChip())
         var visited: [String?] = []
         for _ in imageChips {
             let focused = window.firstResponder as? AIChatOmnibarToolButton
             visited.append(focused?.label)
-            focused?.keyDown(with: tab)
+            focused?.keyDown(with: try tabEvent())
         }
 
         #expect(visited == imageChips.map(\.label))

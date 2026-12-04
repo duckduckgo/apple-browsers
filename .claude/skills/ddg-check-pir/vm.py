@@ -168,9 +168,6 @@ class VMRuntime(Runtime):
         if result.returncode:
             raise RuntimeError(f"No VM reserved: {(result.stdout + result.stderr).strip().splitlines()[-1:]}")
         self.host = (self.harness_dir / "vm").read_text().strip()
-        # The reservation is exclusive, so any agent left in ~/verify/pir-* or registered with launchd by a seed is from
-        # an attempt that died.
-        self._ssh(BOOTOUT_SH + '; pkill -f "/verify/pir-[0-9a-f]*/" || true', BUNDLES["macos"])
 
     def _copy(self, product):
         browser = Path(product["browserPath"])

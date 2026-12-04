@@ -1436,6 +1436,8 @@ final class MockOnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPro
         shouldDisplayValue
     }
 
+    var isDuckAIPromotion = false
+
     func redirectURLComponents(featurePage: DuckDuckGo.OnboardingSubscriptionPromotionPage?) -> URLComponents? {
         return nil
     }

@@ -48,6 +48,10 @@ protocol OnboardingSubscriptionPromotionHelping {
     /// Indicates whether the Subscription promotion should be displayed to the user during onboarding.
     var shouldDisplay: Bool { get }
 
+    /// `true` when the user started an AI chat at the onboarding Search/Duck.ai step.
+    /// The promotion then shows the Duck.ai copy and opens the Duck.ai page of the purchase flow.
+    var isDuckAIPromotion: Bool { get }
+
     /// Provides the URL components for redirecting as part of the onboarding promotion experiment.
     ///
     /// - Parameter featurePage: Optional landing-page hint appended to the purchase URL as the
@@ -87,6 +91,9 @@ struct OnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHel
     /// The reason the user gave on the onboarding Download Screen, if any.
     private let downloadReasonProvider: () -> OnboardingDownloadReason?
 
+    /// Whether the user started an AI chat at the onboarding Search/Duck.ai step.
+    private let didStartAIChatDuringOnboarding: () -> Bool
+
     /// Initializes a new instance of the OnboardingSubscriptionPromotionHelper.
     ///
     /// - Parameters:
@@ -95,16 +102,19 @@ struct OnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHel
     ///   - pixelFiring: The pixel firing service. Defaults to PixelKit.shared.
     ///   - statisticsStore: The statistics store. Defaults to StatisticsUserDefaults.
     ///   - downloadReasonProvider: The onboarding download reason. Defaults to the persisted tutorial setting.
+    ///   - didStartAIChatDuringOnboarding: Whether the user started an AI chat during onboarding. Defaults to the persisted value.
     init(featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          statisticsStore: StatisticsStore = StatisticsUserDefaults(),
-         downloadReasonProvider: @escaping () -> OnboardingDownloadReason? = { DefaultTutorialSettings().onboardingDownloadReason }) {
+         downloadReasonProvider: @escaping () -> OnboardingDownloadReason? = { DefaultTutorialSettings().onboardingDownloadReason },
+         didStartAIChatDuringOnboarding: @escaping () -> Bool = { OnboardingSearchExperience().didStartAIChatDuringOnboarding }) {
         self.featureFlagger = featureFlagger
         self.subscriptionManager = subscriptionManager
         self.pixelFiring = pixelFiring
         self.statisticsStore = statisticsStore
         self.downloadReasonProvider = downloadReasonProvider
+        self.didStartAIChatDuringOnboarding = didStartAIChatDuringOnboarding
     }
     
     /// Text to display on the promotion proceed button
@@ -121,6 +131,10 @@ struct OnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHel
     var shouldDisplay: Bool {
         guard downloadReasonProvider() != .vpn else { return false }
         return featureFlagger.isFeatureOn(for: FeatureFlag.privacyProOnboardingPromotion, allowOverride: true) && subscriptionManager.hasAppStoreProductsAvailable
+    }
+
+    var isDuckAIPromotion: Bool {
+        didStartAIChatDuringOnboarding()
     }
 
     /// Provides the URL components for redirecting as part of the onboarding promotion experiment.

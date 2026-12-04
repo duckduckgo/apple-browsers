@@ -270,3 +270,48 @@ struct OnboardingSubscriptionPromotionDownloadReasonTests {
         )
     }
 }
+
+@Suite("Onboarding subscription promotion - Duck.ai promotion")
+struct OnboardingSubscriptionPromotionDuckAITests {
+
+    @Test(
+        "The promotion is the Duck.ai one when the user started an AI chat during onboarding, for every download reason",
+        arguments: [nil, .browserPrivately, .privateAIChat, .noAI, .blockAds] as [OnboardingDownloadReason?]
+    )
+    func duckAIPromotionWhenUserStartedAIChat(downloadReason: OnboardingDownloadReason?) {
+        // GIVEN
+        let sut = makeSUT(downloadReason: downloadReason, didStartAIChat: true)
+
+        // WHEN
+        let result = sut.isDuckAIPromotion
+
+        // THEN
+        #expect(result)
+    }
+
+    @Test(
+        "The promotion is the standard one when the user didn't start an AI chat during onboarding, for every download reason",
+        arguments: [nil, .browserPrivately, .privateAIChat, .noAI, .blockAds] as [OnboardingDownloadReason?]
+    )
+    func standardPromotionWhenUserDidNotStartAIChat(downloadReason: OnboardingDownloadReason?) {
+        // GIVEN
+        let sut = makeSUT(downloadReason: downloadReason, didStartAIChat: false)
+
+        // WHEN
+        let result = sut.isDuckAIPromotion
+
+        // THEN
+        #expect(!result)
+    }
+
+    private func makeSUT(downloadReason: OnboardingDownloadReason?, didStartAIChat: Bool) -> OnboardingSubscriptionPromotionHelper {
+        OnboardingSubscriptionPromotionHelper(
+            featureFlagger: MockFeatureFlagger(),
+            subscriptionManager: SubscriptionManagerMock(),
+            pixelFiring: nil,
+            statisticsStore: MockStatisticsStore(),
+            downloadReasonProvider: { downloadReason },
+            didStartAIChatDuringOnboarding: { didStartAIChat }
+        )
+    }
+}

@@ -48,7 +48,9 @@ class AutofillLoginDetailsViewController: UIViewController {
 
     private lazy var saveBarButtonItem: UIBarButtonItem = {
         let barButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(save))
-        barButtonItem.tintColor = ThemeManager.shared.currentTheme.buttonTintColor
+        if #available(iOS 26.0, *) {
+            barButtonItem.tintColor = ThemeManager.shared.currentTheme.buttonTintColor
+        }
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: [.normal])
         barButtonItem.setTitleTextAttributes(attributes, for: [.disabled])

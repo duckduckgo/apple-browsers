@@ -329,7 +329,7 @@ final class BrowserToolPermissionPromptPresenter {
             .sink { [weak self] sidebarTabID in
                 Task { @MainActor in
                     if let sidebarTabID {
-                        self?.translatablePages[sidebarTabID] = nil
+                        self?.translatablePages[sidebarTabID]?.isDotCleared = true
                     }
                     self?.refresh()
                 }

@@ -236,12 +236,17 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         }
         set {
             firePixel(NewTabPagePixel.omnibarModeChanged(mode: newValue == .search ? .search : .duckAI))
-            do {
-                try keyValueStore.set(newValue.rawValue, forKey: Key.newTabPageOmnibarMode.rawValue)
-            } catch {
-                Logger.newTabPageOmnibar.error("Failed to set omnibar mode in keyValueStore: \(error.localizedDescription)")
-            }
+            Self.storeMode(newValue, in: keyValueStore)
             modeSubject.send(newValue)
+        }
+    }
+
+    /// Static so it can be written without building a provider, e.g. from onboarding.
+    static func storeMode(_ mode: NewTabPageDataModel.OmnibarMode, in keyValueStore: ThrowingKeyValueStoring) {
+        do {
+            try keyValueStore.set(mode.rawValue, forKey: Key.newTabPageOmnibarMode.rawValue)
+        } catch {
+            Logger.newTabPageOmnibar.error("Failed to set omnibar mode in keyValueStore: \(error.localizedDescription)")
         }
     }
 

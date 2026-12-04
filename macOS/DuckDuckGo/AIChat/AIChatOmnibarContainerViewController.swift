@@ -1814,8 +1814,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     func refreshPromptSuggestions() {
-        guard (visiblePromptSuggestions?.chips ?? []) != promptSuggestionsRowView.chips else { return }
-        suggestionsHeight = -1
+        if (visiblePromptSuggestions?.chips ?? []) != promptSuggestionsRowView.chips {
+            suggestionsHeight = -1
+        }
         updateSuggestionsHeight(lastKnownSuggestionsHeight)
     }
 
@@ -1827,7 +1828,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         let suggestions = visiblePromptSuggestions
         let chips = suggestions?.chips ?? []
-        if suggestions?.set != shownPromptSuggestionSet {
+        // A row nobody can see is not an appearance: the host refreshes again once the panel is shown.
+        if !view.isHiddenOrHasHiddenAncestor, suggestions?.set != shownPromptSuggestionSet {
             shownPromptSuggestionSet = suggestions?.set
             if let set = suggestions?.set {
                 promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface)

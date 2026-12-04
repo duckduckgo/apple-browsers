@@ -66,7 +66,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.currentText, "")
 
         sut.modelStore.models = [makeModel(id: "vision", images: true)]
-        sut.handleModelsUpdated()
+        sut.modelStore.onModelsUpdated?()
 
         XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
         XCTAssertEqual(sut.currentText, "Later")
@@ -81,7 +81,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
 
         sut.activateForTab(tab)
-        sut.handleModelsUpdated()
+        sut.modelStore.onModelsUpdated?()
 
         XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
         XCTAssertEqual(sut.currentText, "Mine")

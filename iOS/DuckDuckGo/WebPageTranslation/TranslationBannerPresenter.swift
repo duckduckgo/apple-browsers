@@ -109,6 +109,7 @@ final class TranslationBannerPresenter {
         let model = BannerModel(state: state)
         let banner = SwipeableTranslationBanner(offer: offer,
                                                 model: model,
+                                                isBarAtBottom: isBarAtBottom,
                                                 onTranslate: onTranslate,
                                                 onDismiss: { [weak self] animated in
                                                     self?.dismiss(animated: animated)
@@ -327,7 +328,8 @@ private final class BannerModel: ObservableObject {
     }
 }
 
-/// The banner follows a vertical drag either way; a long or quick enough drag carries it off and dismisses it.
+/// The banner follows a vertical drag either way; a long or quick enough drag dismisses it. Toward the address bar it
+/// goes back into the bar, as when it times out; away from the bar it carries on off the screen.
 private struct SwipeableTranslationBanner: View {
 
     private enum Constants {
@@ -338,6 +340,7 @@ private struct SwipeableTranslationBanner: View {
 
     let offer: TranslationOffer
     @ObservedObject var model: BannerModel
+    let isBarAtBottom: Bool
     let onTranslate: () -> Void
     let onDismiss: (_ animated: Bool) -> Void
     let onDraggingChanged: (_ isDragging: Bool) -> Void
@@ -367,8 +370,13 @@ private struct SwipeableTranslationBanner: View {
                             onDraggingChanged(false)
                             return
                         }
-                        // Carry on in the flick's direction, then remove without a second fade.
                         let direction: CGFloat = predicted == 0 ? (dragOffset < 0 ? -1 : 1) : (predicted < 0 ? -1 : 1)
+                        // Toward the bar: back into it, starting from where the finger left it.
+                        guard direction != (isBarAtBottom ? 1 : -1) else {
+                            onDismiss(true)
+                            return
+                        }
+                        // Carry on in the flick's direction, then remove without a second fade.
                         withAnimation(.easeOut(duration: Constants.exitDuration)) {
                             dragOffset = direction * max(abs(predicted), Constants.minimumExitDistance)
                             isLeaving = true

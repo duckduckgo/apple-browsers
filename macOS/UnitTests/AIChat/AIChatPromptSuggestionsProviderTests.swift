@@ -128,8 +128,11 @@ struct AIChatPromptSuggestionsProviderTests {
 
         await setChatCount(5)
         await setChatCount(0)
-
         #expect(provider.promptSuggestions == nil)
+
+        store.throwOnSet = nil
+        await setChatCount(1)
+        #expect(makeProvider().promptSuggestions == nil, "The write is retried once the store recovers")
     }
 
     @available(iOS 16, macOS 13, *)

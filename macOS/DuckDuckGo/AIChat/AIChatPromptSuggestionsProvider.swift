@@ -79,19 +79,28 @@ final class AIChatPromptSuggestionsProvider {
             .eraseToAnyPublisher()
     }
 
-    private var isLatched: Bool {
-        isLatchedInMemory || ((try? keyValueStore.object(forKey: Self.latchKey) as? Bool) ?? false)
+    private var isPersisted: Bool {
+        (try? keyValueStore.object(forKey: Self.latchKey) as? Bool) ?? false
     }
 
+    private var isLatched: Bool {
+        isLatchedInMemory || isPersisted
+    }
+
+    /// While the write keeps failing, each later count retries it.
     private func latchIfReached(_ count: Int) {
-        guard !isLatched, count >= Self.chatLimit else { return }
-        isLatchedInMemory = true
+        let wasLatched = isLatched
+        if count >= Self.chatLimit { isLatchedInMemory = true }
+        guard isLatchedInMemory, !isPersisted else {
+            if !wasLatched && isLatched { changedSubject.send(()) }
+            return
+        }
         do {
             try keyValueStore.set(true, forKey: Self.latchKey)
         } catch {
             Logger.newTabPageOmnibar.error("Failed to latch prompt suggestions in keyValueStore: \(error.localizedDescription)")
         }
-        changedSubject.send(())
+        if !wasLatched { changedSubject.send(()) }
     }
 
     // MARK: - Chip sets

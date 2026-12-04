@@ -233,6 +233,20 @@ final class PairingV2MessageCryptoTests: XCTestCase {
         XCTAssertEqual(payload.publicKey, "public-key")
     }
 
+    func testWhenPairingURLRepeatsCode2ThenDecodesFirstValue() throws {
+        let firstPayload = Base64URL.encode(try JSONEncoder.snakeCaseKeys.encode(PairingV2QRCodePayload(channelId: "channel-1",
+                                                                                                         publicKey: "public-key-1")))
+        let secondPayload = Base64URL.encode(try JSONEncoder.snakeCaseKeys.encode(PairingV2QRCodePayload(channelId: "channel-2",
+                                                                                                          publicKey: "public-key-2")))
+        let url = try XCTUnwrap(URL(string: "https://duckduckgo.com/sync/pairing/#&code2=\(firstPayload)&code2=\(secondPayload)"))
+
+        let payload = try XCTUnwrap(PairingV2QRCodePayload(url: url))
+
+        XCTAssertEqual(payload.channelId, "channel-1")
+        XCTAssertEqual(payload.publicKey, "public-key-1")
+        XCTAssertNil(PairingV2QRCodePayload.unsupportedMajorVersion(in: url))
+    }
+
     func testWhenDecodingPairingURLWithNewMinorVersionThenReturnsQRCodePayload() throws {
         let encodedPayload = Base64URL.encode(try JSONEncoder.snakeCaseKeys.encode(PairingV2QRCodePayload(version: "2.1",
                                                                                                            channelId: "channel-1",

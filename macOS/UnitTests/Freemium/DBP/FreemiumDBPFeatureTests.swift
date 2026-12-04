@@ -18,9 +18,8 @@
 
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-import Subscription
+@_spi(Testing) import Subscription
 import BrowserServicesKit
-import SubscriptionTestingUtilities
 import Freemium
 import Combine
 @_spi(Testing) import Networking

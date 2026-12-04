@@ -902,7 +902,13 @@ final class AIChatContextualSheetCoordinator {
             return
         }
         guard sheetViewController.parent != nil, let sidebarHost else {
-            sheetViewController.dismiss(animated: animated, completion: completion)
+            if sheetViewController.presentedViewController != nil,
+               let presentingViewController = sheetViewController.presentingViewController,
+               presentingViewController.presentedViewController === sheetViewController {
+                presentingViewController.dismiss(animated: animated, completion: completion)
+            } else {
+                sheetViewController.dismiss(animated: animated, completion: completion)
+            }
             return
         }
         sidebarHost.dismissContextualSidebar(sheetViewController, animated: animated) { [weak self] in

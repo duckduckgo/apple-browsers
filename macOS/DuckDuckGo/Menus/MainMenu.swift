@@ -1004,6 +1004,12 @@ final class MainMenu: NSMenu {
             }
             NSMenuItem(title: "Content Scope Experiments")
                 .submenu(ContentScopeExperimentsMenu())
+            NSMenuItem(title: "Segment Skip") {
+                NSMenuItem(title: "Prefix List Status")
+                    .submenu(SegmentSkipPrefixListStatusMenu())
+                NSMenuItem(title: "Force Refresh Prefix List", action: #selector(AppDelegate.forceRefreshSegmentSkipPrefixList))
+                NSMenuItem(title: "Clear Stored Prefix List", action: #selector(AppDelegate.clearSegmentSkipPrefixList))
+            }
             NSMenuItem(title: "Reset Data") {
                 NSMenuItem(title: "Reset Default Grammar Checks", action: #selector(AppDelegate.resetDefaultGrammarChecks))
                 NSMenuItem(title: "Reset Autofill Data", action: #selector(AppDelegate.resetSecureVaultData)).withAccessibilityIdentifier("MainMenu.resetSecureVaultData")

@@ -4,7 +4,7 @@
         "owners": ["dus7"],
         "meta": {
             "type": "ios-new-tab-page-session",
-            "version": "1.0"
+            "version": "2.0"
         },
         "feature": {
             "name": "new-tab-page-session",
@@ -29,6 +29,10 @@
                     "toggle_enabled": {
                         "type": "boolean",
                         "description": "True if the user has the Search / Duck.ai input toggle enabled in settings ('Toggle between Search and Duck.ai' rather than 'Search only')"
+                    },
+                    "redesign_enabled": {
+                        "type": "boolean",
+                        "description": "Whether the redesigned New Tab Page was active for the user when the visit started. Always false on iPad."
                     },
                     "terminal_action": {
                         "type": "string",

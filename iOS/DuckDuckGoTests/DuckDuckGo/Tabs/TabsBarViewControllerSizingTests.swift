@@ -84,6 +84,34 @@ final class TabsBarViewControllerSizingTests: XCTestCase {
         }
     }
 
+    // MARK: - Fire button during onboarding
+
+    @MainActor
+    func testWhenOnboardingHandlesFireThenTabBarDoesNotStartItsOwnFireFlow() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        let delegate = TabsBarFireDelegate(handlesFireForOnboarding: true)
+        controller.delegate = delegate
+
+        controller.fireButton.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(delegate.fireForOnboardingRequestCount, 1)
+        XCTAssertEqual(delegate.fireEducationRequestCount, 0)
+    }
+
+    @MainActor
+    func testWhenOnboardingDoesNotHandleFireThenTabBarStartsItsOwnFireFlow() {
+        let controller = TabsBarViewController.create()
+        controller.loadViewIfNeeded()
+        let delegate = TabsBarFireDelegate(handlesFireForOnboarding: false)
+        controller.delegate = delegate
+
+        controller.fireButton.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(delegate.fireForOnboardingRequestCount, 1)
+        XCTAssertEqual(delegate.fireEducationRequestCount, 1)
+    }
+
     // MARK: - Duck.ai chrome controls
 
     @MainActor
@@ -521,7 +549,43 @@ private final class TabsBarSelectionDelegate: NSObject, TabsBarDelegate {
     func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController) {}
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool { true }
     func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool { false }
+    func tabsBarDidRequestFireForOnboarding(_ controller: TabsBarViewController) -> Bool { false }
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) { completion() }
+}
+
+/// Records Fire requests. Never calls the dismiss completion, so the tab bar's own Fire sheet isn't presented.
+private final class TabsBarFireDelegate: NSObject, TabsBarDelegate {
+    let handlesFireForOnboarding: Bool
+    private(set) var fireForOnboardingRequestCount = 0
+    private(set) var fireEducationRequestCount = 0
+
+    init(handlesFireForOnboarding: Bool) {
+        self.handlesFireForOnboarding = handlesFireForOnboarding
+    }
+
+    func tabsBarDidRequestFireForOnboarding(_ controller: TabsBarViewController) -> Bool {
+        fireForOnboardingRequestCount += 1
+        return handlesFireForOnboarding
+    }
+    func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) { fireEducationRequestCount += 1 }
+    func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) {}
+
+    func tabsBar(_ controller: TabsBarViewController, didSelectTabAtIndex index: Int) {}
+    func tabsBar(_ controller: TabsBarViewController, didRemoveTabAtIndex index: Int) {}
+    func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int) {}
+    func tabsBarDidRequestNewTab(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestForgetAll(_ controller: TabsBarViewController, fireRequest: FireRequest) {}
+    func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestNewFireTab(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestNewNormalTab(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestNewChat(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestAIChat(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestToggleAIChatContextualSheet(_ controller: TabsBarViewController) {}
+    func tabsBarDidPressAIChatMenuButton(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestOpenAISettings(_ controller: TabsBarViewController) {}
+    func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController) {}
+    func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool { true }
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool { false }
 }
 
 @MainActor

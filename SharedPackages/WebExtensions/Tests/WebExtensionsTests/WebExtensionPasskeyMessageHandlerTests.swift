@@ -140,6 +140,21 @@ final class WebExtensionPasskeyMessageHandlerTests: XCTestCase {
                                                                          prfFirstSalt: Data([0x11, 0x22])))
     }
 
+    /// WebKit can replace the wrapper of `navigator.credentials`, which drops a property set on it, so the
+    /// replacement must be on the prototype.
+    func testPasskeyRoutingIsInstalledOnThePrototype() async throws {
+        let result = try await background.callAsyncJavaScript("""
+            return {
+                prototype: CredentialsContainer.prototype.get.name,
+                own: Object.getOwnPropertyNames(navigator.credentials)
+            };
+            """, contentWorld: .page)
+        let values = try XCTUnwrap(result as? [String: Any])
+
+        XCTAssertEqual(values["prototype"] as? String, "routedGet")
+        XCTAssertEqual(values["own"] as? [String], [])
+    }
+
     func testRelyingPartyOutsideTheExtensionsServiceIsRefused() async throws {
         let result = try await requestPasskey(rpId: "example.com")
 

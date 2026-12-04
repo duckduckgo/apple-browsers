@@ -184,7 +184,7 @@ public final class AssistedOptOutQueue {
                 break
             case .failed, .timedOut:
                 // Keep the window open on the error, so the user can try again from there.
-                session.markFailed()
+                session.markFailed(timedOut: outcome == .timedOut)
                 self.presenter?.userTurnStarted(in: session)
             case .cancelled:
                 self.session = nil

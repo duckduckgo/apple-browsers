@@ -99,6 +99,24 @@ enum AssistedOptOutText {
                                                  value: "We couldn't finish this request.",
                                                  comment: "Panel subtitle after an assisted removal stopped on an error.")
 
+    static let timedOutSubtitle = NSLocalizedString("pir.assisted.failed.timed-out.subtitle", bundle: .module,
+                                                    value: "This took too long, so we stopped.",
+                                                    comment: "Panel subtitle after an assisted removal ran past its time limit and stopped.")
+
+    static func unconfirmedSubtitle(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.failed.unconfirmed.subtitle", bundle: .module,
+                                      value: "%@ didn't confirm it received your request, so we stopped.",
+                                      comment: "Panel subtitle after an assisted removal stopped because the data broker's page never confirmed the request. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
+
+    static func privateEmailNote(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.private-email.note", bundle: .module,
+                                      value: "Using a private email so your real email is hidden from %@.",
+                                      comment: "Shown under the record once the removal form gets the private email address generated for it. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
+
     static func stoppedAt(_ stepTitle: String) -> String {
         let format = NSLocalizedString("pir.assisted.record.stopped-at", bundle: .module,
                                       value: "Stopped at: %@",

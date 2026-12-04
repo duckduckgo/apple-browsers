@@ -4,8 +4,20 @@
         "owners": ["brindy"],
         "triggers": ["exception"],
         "suffixes": ["platform", "form_factor", "daily_count"],
-        "parameters": ["appVersion"],
-        "expires": "2026-11-01"
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reduced_reload",
+                "description": "Whether the tabTerminationReducedReload subfeature is on. When on, the error page comes after the reduced reload, so comparing the error page rate between true and false shows how many error pages the reduced reload prevents",
+                "type": "boolean"
+            },
+            {
+                "key": "blank_frame_optimizations",
+                "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
+                "enum": ["control", "treatment", "none"]
+            }
+        ],
+        "expires": "2027-06-01"
     },
     "tab-termination_error-page_reload": {
         "description": "Fires when the user reloads from the tab termination error page.",
@@ -14,6 +26,14 @@
         "suffixes": ["platform", "form_factor", "daily_count"],
         "parameters": ["appVersion"],
         "expires": "2026-11-01"
+    },
+    "tab-termination_error-page_reload-without-protections": {
+        "description": "Fires when the user reloads the page with user scripts in the main frame only from the tab termination error page.",
+        "owners": ["brindy"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor", "daily_count"],
+        "parameters": ["appVersion"],
+        "expires": "2027-06-01"
     },
     "tab-termination_error-page_send-feedback": {
         "description": "Fires when the user sends feedback from the tab termination error page.",

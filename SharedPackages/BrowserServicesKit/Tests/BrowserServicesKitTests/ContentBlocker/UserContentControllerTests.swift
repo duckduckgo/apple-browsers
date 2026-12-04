@@ -34,9 +34,27 @@ final class UserContentControllerTests: XCTestCase {
     }
     class MockScriptProvider: UserScriptsProvider {
         var userScripts: [UserScript] { [] }
+        var essentialProtections: [UserScript] { [] }
         var loadScripts: (() async -> [WKUserScript])?
         func loadWKUserScripts() async -> [WKUserScript] {
             await loadScripts?() ?? []
+        }
+    }
+
+    final class FixedScriptProvider: MockScriptProvider {
+        private let scripts: [UserScript]
+        private let essentialScripts: [UserScript]
+        private let preparesInReverse: Bool
+        init(scripts: [UserScript], essentialScripts: [UserScript] = [], preparesInReverse: Bool = false) {
+            self.scripts = scripts
+            self.essentialScripts = essentialScripts
+            self.preparesInReverse = preparesInReverse
+        }
+        override var userScripts: [UserScript] { scripts }
+        override var essentialProtections: [UserScript] { essentialScripts }
+        override func loadWKUserScripts() async -> [WKUserScript] {
+            let wkUserScripts = scripts.map { $0.makeWKUserScriptSync() }
+            return preparesInReverse ? wkUserScripts.reversed() : wkUserScripts
         }
     }
 
@@ -142,6 +160,141 @@ final class UserContentControllerTests: XCTestCase {
             XCTAssertEqual(replyCount, 1)
             withExtendedLifetime(script) {}
         }
+    }
+
+    @MainActor
+    func testWhenSubframeUserScriptsAreReducedThenNonEssentialScriptsAreMainFrameOnlyUntilTheReductionIsLifted() async throws {
+        let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: []), MockUserScript(messageNames: [])])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, false])
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        XCTAssertEqual(ucc.userScriptFrameScope, .essentialInSubframes)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, true])
+
+        ucc.setUserScriptFrameScope(.allFrames)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, false])
+    }
+
+    @MainActor
+    func testWhenAssetsArriveWhileSubframeUserScriptsAreReducedThenNewNonEssentialScriptsAreMainFrameOnly() async throws {
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: [])])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true])
+    }
+
+    @MainActor
+    func testWhenSubframeUserScriptsAreReducedThenTheScriptsAreCopiesOfTheInstalledOnes() async throws {
+        let script = MockUserScript(messageNames: [])
+        let scripts = FixedScriptProvider(scripts: [script])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+        let installed = ucc.userScripts.map(\.source)
+
+        script.source = "ChangedAfterInstalling"
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+
+        XCTAssertEqual(ucc.userScripts.map(\.source), installed)
+        XCTAssertEqual(ucc.userScripts.map(\.injectionTime), [.atDocumentEnd])
+    }
+
+    @MainActor
+    func testWhenControllerIsCleanedUpThenReducingInstallsNoScripts() async throws {
+        let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: [])])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.cleanUpBeforeClosing()
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+
+        XCTAssertTrue(ucc.userScripts.isEmpty)
+    }
+
+    @MainActor
+    func testWhenTheReductionChangesThenMessageHandlersAndScriptsAreNotDuplicated() async throws {
+        let messageName = "reducedScriptsMessage"
+        let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: [messageName])])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+        let handlerCount = { self.ucc.registeredScriptHandlerNames.filter { $0 == messageName }.count }
+        XCTAssertEqual(handlerCount(), 1)
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        ucc.setUserScriptFrameScope(.allFrames)
+
+        XCTAssertEqual(handlerCount(), 1)
+        XCTAssertEqual(ucc.userScripts.count, 1)
+    }
+
+    @MainActor
+    func testWhenSubframeUserScriptsAreReducedThenEssentialScriptsKeepTheirFrameScope() async throws {
+        let essential = MockUserScript(messageNames: [])
+        essential.source = "EssentialScript"
+        let declaredMainFrameOnly = MockUserScript(messageNames: [])
+        declaredMainFrameOnly.source = "DeclaredMainFrameOnlyScript"
+        declaredMainFrameOnly.forMainFrameOnly = true
+        let nonEssential = MockUserScript(messageNames: [])
+        nonEssential.source = "NonEssentialScript"
+        let scripts = FixedScriptProvider(scripts: [essential, declaredMainFrameOnly, nonEssential],
+                                          essentialScripts: [essential, declaredMainFrameOnly])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true, true])
+        XCTAssertTrue(ucc.userScripts[0].source.contains("EssentialScript"))
+        XCTAssertTrue(ucc.userScripts[2].source.contains("NonEssentialScript"))
+    }
+
+    @MainActor
+    func testWhenPreparedScriptsComeInAnotherOrderThenEachKeepsItsOwnFrameScope() async throws {
+        let essential = MockUserScript(messageNames: [])
+        essential.source = "EssentialScript"
+        let nonEssential = MockUserScript(messageNames: [])
+        nonEssential.source = "NonEssentialScript"
+        let scripts = FixedScriptProvider(scripts: [essential, nonEssential], essentialScripts: [essential], preparesInReverse: true)
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+
+        XCTAssertTrue(ucc.userScripts[0].source.contains("NonEssentialScript"))
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, false])
+    }
+
+    @MainActor
+    func testWhenUserScriptsAreMainFrameOnlyThenEssentialScriptsLeaveSubframesToo() async throws {
+        let essential = MockUserScript(messageNames: [])
+        let scripts = FixedScriptProvider(scripts: [essential, MockUserScript(messageNames: [])], essentialScripts: [essential])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+
+        ucc.setUserScriptFrameScope(.mainFrameOnly)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, true])
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true])
     }
 
     @MainActor

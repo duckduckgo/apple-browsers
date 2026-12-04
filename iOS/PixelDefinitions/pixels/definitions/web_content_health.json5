@@ -1,6 +1,6 @@
 {
     "web-content_termination-reload-result": {
-        "description": "Fires at most once per reload of the current tab after its web content process terminated (m_d_wktct): on the next navigation in that tab that finishes or fails (cancellations ignored), or on another termination before either. Navigations are not matched to the reload, so if the reload never starts, hangs or is cancelled, the next navigation the user makes in that tab is reported as its result. m_d_wktct minus this pixel therefore only counts reloads with no later navigation or termination in the tab, and is a lower bound on reloads that never completed. Use recovery to check that tabs killed in the background are still reloaded when the app becomes active.",
+        "description": "Fires at most once per reload of the current tab after its web content process terminated (m_d_wktct): on the next navigation in that tab that finishes or fails (cancellations ignored), or on another termination before either. Navigations are not matched to the reload, so if the reload never starts, hangs or is cancelled, the next navigation the user makes in that tab is reported as its result. m_d_wktct minus this pixel therefore only counts reloads with no later navigation or termination in the tab, and is a lower bound on reloads that never completed. Use recovery to check that tabs killed in the background are still reloaded when the app becomes active. Also fires for the reload without protections from the tab termination error page (mode main_frame_only).",
         "owners": ["hassaanelgarem"],
         "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -13,8 +13,23 @@
             },
             {
                 "key": "recovery",
-                "description": "immediate: reloaded when the termination was reported. deferred: the termination was reported in the background and the reload ran when the app became active",
+                "description": "immediate: reloaded when the termination was reported. deferred: the termination was reported in the background and the reload ran when the app became active. For the reload without protections from the error page: how the termination that showed the error page was reported",
                 "enum": ["immediate", "deferred"]
+            },
+            {
+                "key": "mode",
+                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on). main_frame_only: the user chose Reload Without Protections on the error page, so user scripts run in the main frame only; termination reloads of that page afterwards keep it",
+                "enum": ["normal", "reduced", "main_frame_only"]
+            },
+            {
+                "key": "termination",
+                "description": "Which termination of the tab this reload follows, counted within the tab termination error page's time window. Below terminationCount the reload is normal. The termination at terminationCount gets a reduced reload when the subfeature is on, otherwise the error page, so 3-plus appears only when terminationCount is 3 or more, or on a form factor the error page doesn't support, where every termination reloads normally. For the reload without protections: the termination that showed the error page",
+                "enum": ["1", "2", "3-plus"]
+            },
+            {
+                "key": "blank_frame_optimizations",
+                "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
+                "enum": ["control", "treatment", "none"]
             }
         ]
     },

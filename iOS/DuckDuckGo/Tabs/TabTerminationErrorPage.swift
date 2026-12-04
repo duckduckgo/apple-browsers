@@ -21,11 +21,13 @@ import Foundation
 import PixelKit
 import PrivacyConfig
 import UIKit
+import WebKit
 import FeatureFlags_iOS
 
 protocol TabTerminationErrorPageInstrumenting {
-    func errorPageShown()
+    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
     func reloadSelected()
+    func reloadWithoutProtectionsSelected()
     func sendFeedbackSelected()
 }
 
@@ -37,12 +39,17 @@ final class DefaultTabTerminationErrorPageInstrumentation: TabTerminationErrorPa
         self.pixelFiring = pixelFiring
     }
 
-    func errorPageShown() {
-        pixelFiring?.fire(TabTerminationErrorPagePixel.shown, frequency: .dailyAndCount)
+    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort) {
+        let pixel = TabTerminationErrorPagePixel.shown(reducedReload: reducedReload, blankFrameOptimizations: blankFrameOptimizations)
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
     func reloadSelected() {
         pixelFiring?.fire(TabTerminationErrorPagePixel.reload, frequency: .dailyAndCount)
+    }
+
+    func reloadWithoutProtectionsSelected() {
+        pixelFiring?.fire(TabTerminationErrorPagePixel.reloadWithoutProtections, frequency: .dailyAndCount)
     }
 
     func sendFeedbackSelected() {
@@ -54,8 +61,9 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature to a legacy, and incorrect, suffix ordering.
     var platformSuffixPolicy: PixelKitPlatformSuffixPolicy { .legacyBeforeFrequencySuffix }
 
-    case shown
+    case shown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
     case reload
+    case reloadWithoutProtections
     case sendFeedback
 
     var name: String {
@@ -64,16 +72,39 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
             return "tab-termination_error-page_shown"
         case .reload:
             return "tab-termination_error-page_reload"
+        case .reloadWithoutProtections:
+            return "tab-termination_error-page_reload-without-protections"
         case .sendFeedback:
             return "tab-termination_error-page_send-feedback"
         }
     }
 
-    var parameters: [String: String]? { nil }
+    var parameters: [String: String]? {
+        switch self {
+        case .shown(let reducedReload, let blankFrameOptimizations):
+            return ["reduced_reload": String(reducedReload), "blank_frame_optimizations": blankFrameOptimizations.rawValue]
+        case .reload, .reloadWithoutProtections, .sendFeedback:
+            return nil
+        }
+    }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
     var namePrefix: PixelKitNamePrefix { .none }
+}
+
+/// The device's cohort in the `blankFrameOptimizations` experiment, sent with the tab termination pixels so their data
+/// can be split by it. Includes a local override and the internal users' default cohort; reading it never enrolls.
+enum BlankFrameOptimizationsCohort: String {
+    case control
+    case treatment
+    case notEnrolled = "none"
+
+    init(featureFlagger: FeatureFlagger) {
+        let cohort = featureFlagger.assignedCohort(for: FeatureFlag.blankFrameOptimizations, allowOverride: true)
+        let rawValue = (cohort as? FeatureFlag.BlankFrameOptimizationsCohort)?.rawValue
+        self = rawValue.flatMap(Self.init(rawValue:)) ?? .notEnrolled
+    }
 }
 
 protocol TabTerminationErrorPageSettingsProviding {
@@ -146,53 +177,127 @@ struct TabTerminationErrorPageSettings: TabTerminationErrorPageSettingsProviding
     }
 }
 
+/// What to do with the current tab after its web content process terminated.
+enum TabTerminationRecoveryAction: Equatable {
+    /// Reload as usual.
+    case reload
+    /// Reload with only essential user scripts in subframes.
+    case reducedReload
+    /// Show the tab termination error page instead of reloading.
+    case errorPage
+}
+
 @MainActor
 protocol TabTerminationErrorPageDetecting {
-    func shouldShowErrorPage(forTabID tabID: String) -> Bool
+    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction
+    /// Terminations counted for the tab within the time window, including the last one passed to `recoveryAction`.
+    func terminationCount(forTabID tabID: String) -> Int
     func removeHistory(forTabID tabID: String)
 }
 
+/// Counts web content terminations per tab within the time window. The error page shows at `terminationCount`.
+/// When `isReducedReloadEnabled` returns true, the termination that reaches `terminationCount` first gets one reduced
+/// reload, and the next one shows the error page. Once the window empties, the tab can get a reduced reload again.
 @MainActor
 final class TabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
 
     private let settings: any TabTerminationErrorPageSettingsProviding
     private let formFactor: TabTerminationErrorPageSettings.FormFactor
     private let date: () -> Date
+    private let isReducedReloadEnabled: () -> Bool
     private var terminationDatesByTabID: [String: [Date]] = [:]
+    private var reducedReloadTabIDs: Set<String> = []
 
     convenience init(privacyConfigurationManager: PrivacyConfigurationManaging,
+                     isReducedReloadEnabled: @escaping () -> Bool,
                      date: @escaping () -> Date = Date.init) {
         let formFactor: TabTerminationErrorPageSettings.FormFactor = UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone
         self.init(
             settings: TabTerminationErrorPageSettings(privacyConfigurationManager: privacyConfigurationManager),
             formFactor: formFactor,
+            isReducedReloadEnabled: isReducedReloadEnabled,
             date: date)
     }
 
     init(settings: any TabTerminationErrorPageSettingsProviding,
          formFactor: TabTerminationErrorPageSettings.FormFactor,
+         isReducedReloadEnabled: @escaping () -> Bool,
          date: @escaping () -> Date = Date.init) {
         self.settings = settings
         self.formFactor = formFactor
+        self.isReducedReloadEnabled = isReducedReloadEnabled
         self.date = date
     }
 
-    func shouldShowErrorPage(forTabID tabID: String) -> Bool {
-        guard settings.supportedFormFactors.contains(formFactor) else {
-            terminationDatesByTabID[tabID] = nil
-            return false
+    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction {
+        let count = recordTermination(forTabID: tabID)
+        if count == 1 {
+            reducedReloadTabIDs.remove(tabID)
         }
+        guard settings.supportedFormFactors.contains(formFactor) else { return .reload }
+        guard count >= settings.terminationCount else { return .reload }
+        guard !reducedReloadTabIDs.contains(tabID), isReducedReloadEnabled() else { return .errorPage }
+        reducedReloadTabIDs.insert(tabID)
+        return .reducedReload
+    }
 
+    func terminationCount(forTabID tabID: String) -> Int {
+        terminationDatesByTabID[tabID]?.count ?? 0
+    }
+
+    /// Counts terminations on every form factor, so the reload pixel reports which one it follows.
+    private func recordTermination(forTabID tabID: String) -> Int {
         let terminationDate = date()
         let timeWindow = settings.timeWindow
         var terminationDates = terminationDatesByTabID[tabID, default: []]
         terminationDates.removeAll { terminationDate.timeIntervalSince($0) > timeWindow }
         terminationDates.append(terminationDate)
         terminationDatesByTabID[tabID] = terminationDates
-        return terminationDates.count >= settings.terminationCount
+        return terminationDates.count
     }
 
     func removeHistory(forTabID tabID: String) {
         terminationDatesByTabID[tabID] = nil
+        reducedReloadTabIDs.remove(tabID)
     }
+}
+
+/// The site a reduced termination reload applies to, and which main-frame navigations end it.
+struct ReducedTerminationReloadScope {
+
+    /// Registrable domain of the page that was reloaded.
+    let site: String?
+    /// URL of the page that was reloaded, without the fragment.
+    let page: String?
+
+    init(site: String?, url: URL?) {
+        self.site = site
+        self.page = Self.page(for: url)
+    }
+
+    /// Same-document navigations and reloads keep the page. WebKit reloads a page whose web content process
+    /// terminated as a back/forward navigation to the current item, so back/forward to the same page keeps it too.
+    /// Redirects and script navigations arrive as `.other` and keep it while they stay on the same site.
+    /// Other navigations (links, forms, back/forward to another page) leave it.
+    func endsOnNavigation(type: WKNavigationType, isSameDocument: Bool, targetURL: URL?, targetSite: String?) -> Bool {
+        guard !isSameDocument else { return false }
+        switch type {
+        case .reload:
+            return false
+        case .backForward:
+            return Self.page(for: targetURL) != page
+        case .other:
+            return targetSite != site
+        default:
+            return true
+        }
+    }
+
+    private static func page(for url: URL?) -> String? {
+        guard let url else { return nil }
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url.absoluteString }
+        components.fragment = nil
+        return components.string ?? url.absoluteString
+    }
+
 }

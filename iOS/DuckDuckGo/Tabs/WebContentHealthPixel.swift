@@ -78,7 +78,9 @@ enum WebContentHealthPixel: PixelKit.Event {
         }
     }
 
-    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome, recovery: TerminationReloadMonitor.Recovery)
+    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome,
+                                 attempt: TerminationReloadMonitor.Attempt,
+                                 blankFrameOptimizations: BlankFrameOptimizationsCohort)
     case unresponsive(context: PageContext, appState: String)
     case unresponsiveResult(outcome: WebContentFreezeMonitor.Outcome,
                             duration: WebContentFreezeMonitor.DurationBucket,
@@ -99,8 +101,12 @@ enum WebContentHealthPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .terminationReloadResult(let outcome, let recovery):
-            return ["outcome": outcome.rawValue, "recovery": recovery.rawValue]
+        case .terminationReloadResult(let outcome, let attempt, let blankFrameOptimizations):
+            return ["outcome": outcome.rawValue,
+                    "recovery": attempt.recovery.rawValue,
+                    "mode": attempt.mode.rawValue,
+                    "termination": attempt.termination.rawValue,
+                    "blank_frame_optimizations": blankFrameOptimizations.rawValue]
         case .unresponsive(let context, let appState):
             return context.parameters.merging(["app_state": appState]) { $1 }
         case .unresponsiveResult(let outcome, let duration, let attempts, let appState, let leftTab, let context):
@@ -120,7 +126,8 @@ enum WebContentHealthPixel: PixelKit.Event {
 }
 
 /// Reports how the reload after a web content process termination ended: the first navigation that finishes or
-/// fails after `begin`, or another termination before either.
+/// fails after `begin`, or another termination before either. The reload without protections from the tab termination
+/// error page is reported the same way.
 struct TerminationReloadMonitor {
 
     enum Recovery: String {
@@ -136,15 +143,49 @@ struct TerminationReloadMonitor {
         case terminated
     }
 
-    private(set) var pendingRecovery: Recovery?
-    private let pixelFiring: (any PixelKitFiring)?
-
-    init(pixelFiring: (any PixelKitFiring)?) {
-        self.pixelFiring = pixelFiring
+    enum Mode: String {
+        /// Reloaded with all user scripts.
+        case normal
+        /// Reloaded with only essential user scripts in subframes.
+        case reduced
+        /// Reloaded with user scripts in the main frame only: the reload without protections from the error page, and
+        /// termination reloads of the page after it.
+        case mainFrameOnly = "main_frame_only"
     }
 
-    mutating func begin(_ recovery: Recovery) {
-        pendingRecovery = recovery
+    /// Which termination of the tab this reload follows, counted within the error page's time window.
+    enum Termination: String {
+        case first = "1"
+        case second = "2"
+        case thirdOrLater = "3-plus"
+
+        init(count: Int) {
+            switch count {
+            case ...1: self = .first
+            case 2: self = .second
+            default: self = .thirdOrLater
+            }
+        }
+    }
+
+    /// What the reload was, reported with its result.
+    struct Attempt: Equatable {
+        let recovery: Recovery
+        let mode: Mode
+        let termination: Termination
+    }
+
+    private(set) var pendingAttempt: Attempt?
+    private let pixelFiring: (any PixelKitFiring)?
+    private let blankFrameOptimizations: () -> BlankFrameOptimizationsCohort
+
+    init(pixelFiring: (any PixelKitFiring)?, blankFrameOptimizations: @escaping () -> BlankFrameOptimizationsCohort) {
+        self.pixelFiring = pixelFiring
+        self.blankFrameOptimizations = blankFrameOptimizations
+    }
+
+    mutating func begin(_ attempt: Attempt) {
+        pendingAttempt = attempt
     }
 
     mutating func didFinish() {
@@ -166,9 +207,12 @@ struct TerminationReloadMonitor {
     }
 
     private mutating func end(_ outcome: Outcome) {
-        guard let recovery = pendingRecovery else { return }
-        pendingRecovery = nil
-        pixelFiring?.fire(WebContentHealthPixel.terminationReloadResult(outcome: outcome, recovery: recovery), frequency: .dailyAndCount)
+        guard let attempt = pendingAttempt else { return }
+        pendingAttempt = nil
+        let pixel = WebContentHealthPixel.terminationReloadResult(outcome: outcome,
+                                                                  attempt: attempt,
+                                                                  blankFrameOptimizations: blankFrameOptimizations())
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
 }

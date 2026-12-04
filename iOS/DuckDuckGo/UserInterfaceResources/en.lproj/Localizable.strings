@@ -4606,6 +4606,9 @@ https://duckduckgo.com/mac";
 /* Error page message shown after repeated tab terminations */
 "prompt.tab-termination-error-page.message" = "This page stopped loading multiple times. Try reloading or send us feedback.";
 
+/* Error page message shown after repeated tab terminations: its Reload button reloads the page without our protection scripts in embedded content */
+"prompt.tab-termination-error-page.message-reload-without-protections" = "Tap Reload to load it without our protection scripts in embedded content. Tracker blocking stays on.";
+
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
 
@@ -4614,6 +4617,9 @@ https://duckduckgo.com/mac";
 
 /* Error page title shown after repeated tab terminations */
 "prompt.tab-termination-error-page.title" = "We couldn’t load this page";
+
+/* Error page title shown after repeated tab terminations, when its Reload button reloads the page without protections in embedded content */
+"prompt.tab-termination-error-page.title-keeps-crashing" = "This page keeps crashing";
 
 /* Default native error page message */
 "prompt.web-page-load-error.message" = "This website has an invalid security certificate and might not be safe to visit.";

@@ -57,7 +57,7 @@ final class TranslationSettingsViewModel: ObservableObject {
     @Published var askToTranslatePages: Bool {
         didSet {
             appSettings.askToTranslatePages = askToTranslatePages
-            instrumentation.askToggled(enabled: askToTranslatePages)
+            instrumentation.fire(.askToggled(enabled: askToTranslatePages))
         }
     }
 

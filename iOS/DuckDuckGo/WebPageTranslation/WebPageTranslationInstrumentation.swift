@@ -20,15 +20,9 @@
 import Foundation
 import PixelKit
 
-/// What web page translation measures. One instance is shared by every tab and the settings page.
+/// Sends web page translation's pixels. Holds no state, so any number of instances can send them.
 protocol WebPageTranslationInstrumenting {
-    func bannerShown(pair: String)
-    func notOffered(reason: WebPageTranslationPixel.NotOfferedReason, sourceLanguage: String?)
-    func translateStarted(entry: WebPageTranslationPixel.Entry, pair: String, downloaded: Bool)
-    func downloadSheetShown(pair: String)
-    func downloadSheetConfirmed(pair: String)
-    func showOriginal()
-    func askToggled(enabled: Bool)
+    func fire(_ pixel: WebPageTranslationPixel)
 }
 
 final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting {
@@ -41,35 +35,7 @@ final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting {
         self.pixelFiring = pixelFiring
     }
 
-    func bannerShown(pair: String) {
-        fire(.bannerShown(pair: pair))
-    }
-
-    func notOffered(reason: WebPageTranslationPixel.NotOfferedReason, sourceLanguage: String?) {
-        fire(.notOffered(reason: reason, sourceLanguage: sourceLanguage))
-    }
-
-    func translateStarted(entry: WebPageTranslationPixel.Entry, pair: String, downloaded: Bool) {
-        fire(.translateStarted(entry: entry, pair: pair, downloaded: downloaded))
-    }
-
-    func downloadSheetShown(pair: String) {
-        fire(.downloadSheetShown(pair: pair))
-    }
-
-    func downloadSheetConfirmed(pair: String) {
-        fire(.downloadSheetConfirmed(pair: pair))
-    }
-
-    func showOriginal() {
-        fire(.showOriginal)
-    }
-
-    func askToggled(enabled: Bool) {
-        fire(.askToggled(enabled: enabled))
-    }
-
-    private func fire(_ pixel: WebPageTranslationPixel) {
+    func fire(_ pixel: WebPageTranslationPixel) {
         pixelFiring()?.fire(pixel, frequency: pixel.frequency)
     }
 }

@@ -57,7 +57,7 @@ struct WebPageTranslationPixelTests {
         var firing: PixelKitMock?
         let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { firing })
         firing = PixelKitMock()
-        instrumentation.showOriginal()
+        instrumentation.fire(.showOriginal)
         #expect(firing?.actualFireCalls.map(\.pixel.name) == ["page-translation_show-original"])
         #expect(firing?.actualFireCalls.map(\.frequency) == [.dailyAndCount])
     }
@@ -70,15 +70,5 @@ final class WebPageTranslationInstrumentationSpy: WebPageTranslationInstrumentin
 
     var names: [String] { pixels.map(\.name) }
 
-    func bannerShown(pair: String) { pixels.append(.bannerShown(pair: pair)) }
-    func notOffered(reason: WebPageTranslationPixel.NotOfferedReason, sourceLanguage: String?) {
-        pixels.append(.notOffered(reason: reason, sourceLanguage: sourceLanguage))
-    }
-    func translateStarted(entry: WebPageTranslationPixel.Entry, pair: String, downloaded: Bool) {
-        pixels.append(.translateStarted(entry: entry, pair: pair, downloaded: downloaded))
-    }
-    func downloadSheetShown(pair: String) { pixels.append(.downloadSheetShown(pair: pair)) }
-    func downloadSheetConfirmed(pair: String) { pixels.append(.downloadSheetConfirmed(pair: pair)) }
-    func showOriginal() { pixels.append(.showOriginal) }
-    func askToggled(enabled: Bool) { pixels.append(.askToggled(enabled: enabled)) }
+    func fire(_ pixel: WebPageTranslationPixel) { pixels.append(pixel) }
 }

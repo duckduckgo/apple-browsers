@@ -117,9 +117,9 @@ final class PageTranslationOfferProvider {
         Logger.webPageTranslation.info("Translation offer: \(String(describing: decision), privacy: .public)")
         switch decision {
         case .noOffer(.missingLanguage):
-            instrumentation.notOffered(reason: .missingLanguage, sourceLanguage: language)
+            instrumentation.fire(.notOffered(reason: .missingLanguage, sourceLanguage: language))
         case .noOffer(.unreliable):
-            instrumentation.notOffered(reason: .unreliable, sourceLanguage: nil)
+            instrumentation.fire(.notOffered(reason: .unreliable, sourceLanguage: nil))
         case .banner, .menuOnly, .noOffer(.firstDeviceLanguage):
             break
         }

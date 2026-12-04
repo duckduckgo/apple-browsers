@@ -1704,6 +1704,7 @@
 				7E0AAAEEF41C0645F3FC4C39 /* Embed llama.cpp */,
 				7BC3E4672D6E03BA009787CD /* Make /Applications symlink, remove app on Clean build */,
 				4BBA2D272B6AC09D00F6A470 /* Embed Login Items */,
+				4972996DA53ED4625F15D464 /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -2361,6 +2362,7 @@
 				614CBCD846D239004675247E /* Embed llama.cpp */,
 				B6F2C8722A7A4C7D000498CF /* Make /Applications symlink, remove app on Clean build */,
 				4B2D065D2A11D2AE00DE1F49 /* Embed Login Items */,
+				97397D4CA6A4618C7456D62F /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -2910,6 +2912,22 @@
 			shellPath = /bin/sh;
 			shellScript = "if [[ \"${CONFIGURATION}\" == \"Release\" && \"${PRODUCT_NAME}\" != \"DuckDuckGo\" ]]; then\n    echo \"PRODUCT_NAME must be equal to \\\"DuckDuckGo\\\" (is \\\"${PRODUCT_NAME}\\\")\"\n    echo \"See ManualAppStoreRelease.xcconfig for instructions.\"\n    exit 1\nfi\n";
 		};
+		4972996DA53ED4625F15D464 /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos-app-store\n";
+		};
 		4A0A6182E9C227CDD795E808 /* Set system extension bundle version */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -3117,6 +3135,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/scripts/embed_llama_framework.sh\"\n";
+		};
+		97397D4CA6A4618C7456D62F /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos\n";
 		};
 		9936E0FDA887B234AAC2C2F5 /* Set system extension bundle version */ = {
 			isa = PBXShellScriptBuildPhase;

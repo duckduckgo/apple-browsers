@@ -69,24 +69,35 @@ struct UpdateScheduleTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Starting a scheduled check clears a pending retry and keeps the failure count", .timeLimit(.minutes(1)))
+    @Test("Starting a scheduled check clears a pending retry and starts a fresh backoff", .timeLimit(.minutes(1)))
     func scheduledCheckClearsRetry() {
         var schedule = UpdateSchedule()
         schedule.scheduleNextCheck(after: start, jitter: 0)
         schedule.checkFailed(at: start)
+        schedule.checkFailed(at: start + minute)
         schedule.scheduleNextCheck(after: start + 3600, jitter: 0)
         #expect(schedule.nextRetry == nil)
-        #expect(schedule.failedAttempts == 1)
+        #expect(schedule.failedAttempts == 0)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Backoff is capped at 5 hours", .timeLimit(.minutes(1)))
-    func backoffCap() {
+    @Test("In an outage, every hourly check retries at 1, 2, 4, 8 and 16 minutes, then waits for the next hour", .timeLimit(.minutes(1)))
+    func outageBackoffPerHour() {
         var schedule = UpdateSchedule()
-        for _ in 0..<50 {
-            schedule.checkFailed(at: start)
+        for hour in 0..<3 {
+            let hourStart = start + Double(hour) * 3600
+            schedule.scheduleNextCheck(after: hourStart, jitter: 0)
+            var now = hourStart
+            for delay in [1.0, 2, 4, 8, 16] {
+                schedule.checkFailed(at: now)
+                #expect(schedule.nextRetry == now + delay * minute)
+                now += delay * minute
+            }
+            // The 32 min retry would land at 63 min, after the next hourly check.
+            schedule.checkFailed(at: now)
+            #expect(schedule.nextRetry == nil)
+            #expect(schedule.nextFireDate == hourStart + 3600)
         }
-        #expect(schedule.nextRetry == start + 5 * 3600)
     }
 
     @available(iOS 16, macOS 13, *)

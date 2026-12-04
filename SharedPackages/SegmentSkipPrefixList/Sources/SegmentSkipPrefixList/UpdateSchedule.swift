@@ -20,12 +20,12 @@ import Foundation
 
 /// When the next update check runs: hourly (plus jitter) from the last scheduled check, and retries with exponential backoff in between.
 ///
-/// A retry never moves the hourly schedule, and a retry that would land after the next hourly check is dropped.
+/// Each scheduled check starts its own backoff. A retry never moves the hourly schedule, and a retry that would land
+/// after the next hourly check is dropped, so in an outage every hour retries at 1, 2, 4, 8 and 16 minutes, then waits.
 struct UpdateSchedule: Equatable {
     static let interval: TimeInterval = 60 * 60
     static let jitterRange: ClosedRange<TimeInterval> = 0.001...(5 * 60)
     static let firstRetryDelay: TimeInterval = 60
-    static let maxRetryDelay: TimeInterval = 5 * 60 * 60
 
     private(set) var nextScheduledCheck: Date?
     private(set) var nextRetry: Date?
@@ -47,10 +47,11 @@ struct UpdateSchedule: Equatable {
         nextRetry.map { $0 <= now } ?? false
     }
 
-    /// A scheduled, catch-up or user-triggered check started at `attempt`: the hourly schedule restarts from it.
+    /// A scheduled, catch-up or user-triggered check started at `attempt`: the hourly schedule and the backoff restart from it.
     mutating func scheduleNextCheck(after attempt: Date, jitter: TimeInterval) {
         nextScheduledCheck = attempt + Self.interval + jitter
         nextRetry = nil
+        failedAttempts = 0
     }
 
     mutating func checkSucceeded() {
@@ -59,8 +60,9 @@ struct UpdateSchedule: Equatable {
     }
 
     mutating func checkFailed(at now: Date) {
-        // Capping the exponent keeps the Double finite; 2^9 minutes is already past the 5 h cap.
-        let delay = min(Self.firstRetryDelay * pow(2, Double(min(failedAttempts, 9))), Self.maxRetryDelay)
+        // The next hourly check is the effective cap (later retries are dropped below);
+        // clamping the exponent only keeps the Double finite if failures ever pile up without one.
+        let delay = Self.firstRetryDelay * pow(2, Double(min(failedAttempts, 9)))
         failedAttempts += 1
         let retry = now + delay
         if let nextScheduledCheck, retry >= nextScheduledCheck {

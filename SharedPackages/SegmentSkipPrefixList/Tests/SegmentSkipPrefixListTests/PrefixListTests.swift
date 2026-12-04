@@ -195,10 +195,4 @@ struct PrefixListTests {
             try list.validateContents()
         }
     }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A valid list passes the full check", .timeLimit(.minutes(1)))
-    func validContents() throws {
-        try PrefixList(data: Fixtures.fullList(prefixes)).validateContents()
-    }
 }

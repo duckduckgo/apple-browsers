@@ -25,14 +25,14 @@ import UIKit
 final class OverlayWindowPresenterTests {
 
     @available(iOS 16.0, *)
-    @Test("Revealing a blank snapshot does not change the key window", .timeLimit(.minutes(1)))
-    func revealBlankSnapshotWindow() {
+    @Test("Revealing a passive overlay does not change the key window", .timeLimit(.minutes(1)))
+    func revealPassiveWindow() {
         let mainWindow = WindowSpy()
         mainWindow.isHidden = false
         let overlayWindow = WindowSpy()
         let presenter = OverlayWindowPresenter(mainWindow: mainWindow)
 
-        presenter.revealBlankSnapshotWindow(overlayWindow)
+        presenter.revealPassiveWindow(overlayWindow)
 
         #expect(!overlayWindow.isHidden)
         #expect(overlayWindow.makeKeyAndVisibleCallCount == 0)
@@ -115,7 +115,7 @@ final class OverlayWindowPresenterTests {
         presenter.revealInteractiveWindow(lockWindow)
         presenter.removeWindow(lockWindow)
 
-        presenter.revealBlankSnapshotWindow(snapshotWindow)
+        presenter.revealPassiveWindow(snapshotWindow)
 
         #expect(lockWindow.isHidden)
         #expect(!snapshotWindow.isHidden)

@@ -20,9 +20,10 @@
 import UIKit
 import DesignResourcesKit
 
+@MainActor
 protocol AuthenticationViewControllerDelegate: AnyObject {
 
-    func authenticationViewController(authenticationViewController: AuthenticationViewController, didTapWithSender sender: Any)
+    func authenticationViewControllerDidRequestUnlock(_ cover: AuthenticationViewController)
 
 }
 
@@ -31,7 +32,6 @@ class AuthenticationViewController: UIViewController {
     private enum Constants {
         static let unlockInstructionsNumberOfLines = 0
         static let unlockInstructionsFontSize: CGFloat = 18
-        static let logoTopPadding: CGFloat = 48
         static let unlockInstructionsHeight: CGFloat = 135
         static let unlockInstructionsBottomOffset: CGFloat = -59
         static let unlockImageSize: CGFloat = 56
@@ -40,38 +40,30 @@ class AuthenticationViewController: UIViewController {
         static let unlockInstructionsLabelBottomOffset: CGFloat = -20
     }
 
-    override var preferredStatusBarStyle: UIStatusBarStyle {
-        return ThemeManager.shared.currentTheme.statusBarStyle
-    }
-
-    private let logo: UIImageView = {
-        let imageView = UIImageView(image: UIImage(resource: .logoText))
-        imageView.contentMode = .scaleAspectFit
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        return imageView
+    private let unlockInstructions: UIView = {
+        let view = UIView()
+        view.isHidden = true
+        return view
     }()
 
-    private let unlockInstructions = UIView()
+    var isShowingUnlockInstructions: Bool { !unlockInstructions.isHidden }
 
     weak var delegate: AuthenticationViewControllerDelegate?
 
     override func loadView() {
         view = UIView()
+        view.backgroundColor = UIColor(named: "LaunchScreenBackground") ?? .systemBackground
+        attachLaunchScreen()
         setupView()
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        hideUnlockInstructions()
-        decorate()
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         return .portrait
     }
 
-    @objc func onTap(_ sender: Any) {
-        delegate?.authenticationViewController(authenticationViewController: self, didTapWithSender: sender)
+    @objc private func onTap() {
+        guard isShowingUnlockInstructions else { return }
+        delegate?.authenticationViewControllerDidRequestUnlock(self)
     }
     
     func hideUnlockInstructions() {
@@ -85,11 +77,28 @@ class AuthenticationViewController: UIViewController {
 
 extension AuthenticationViewController {
 
-    private func setupView() {
-        let tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(onTap(_:)))
-        view.addGestureRecognizer(tapGestureRecognizer)
+    private func attachLaunchScreen() {
+        guard let launchScreen = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController() else {
+            assertionFailure("Unable to instantiate LaunchScreen storyboard")
+            return
+        }
 
-        view.addSubview(logo)
+        addChild(launchScreen)
+        let launchView = launchScreen.view!
+        launchView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(launchView)
+        NSLayoutConstraint.activate([
+            launchView.topAnchor.constraint(equalTo: view.topAnchor),
+            launchView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            launchView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            launchView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        launchScreen.didMove(toParent: self)
+    }
+
+    private func setupView() {
+        let tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(onTap))
+        view.addGestureRecognizer(tapGestureRecognizer)
 
         unlockInstructions.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(unlockInstructions)
@@ -108,9 +117,6 @@ extension AuthenticationViewController {
         unlockInstructions.addSubview(unlockInstructionsLabel)
 
         NSLayoutConstraint.activate([
-            logo.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            logo.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: Constants.logoTopPadding),
-
             unlockInstructions.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             unlockInstructions.widthAnchor.constraint(equalTo: view.widthAnchor),
             unlockInstructions.heightAnchor.constraint(equalToConstant: Constants.unlockInstructionsHeight),
@@ -128,8 +134,4 @@ extension AuthenticationViewController {
         ])
     }
 
-    private func decorate() {
-        let theme = ThemeManager.shared.currentTheme
-        view.backgroundColor = theme.backgroundColor
-    }
 }

@@ -33,6 +33,7 @@ final class MockAuthenticator: Authenticating {
     var authenticateCalled = false
     var isAuthenticationAvailable = true
     var authenticationSucceeds = true
+    var onAuthenticate: (@MainActor () -> Void)?
 
     func canAuthenticate() -> Bool {
         isAuthenticationAvailable
@@ -40,11 +41,13 @@ final class MockAuthenticator: Authenticating {
     
     func authenticate(reason: String) async -> Bool {
         authenticateCalled = true
+        await onAuthenticate?()
         return authenticationSucceeds
     }
 
 }
 
+@MainActor
 final class AuthenticationServiceTests {
 
     var authenticationService: AuthenticationService!
@@ -61,57 +64,65 @@ final class AuthenticationServiceTests {
                                                       privacyStore: mockPrivacyStore)
     }
 
-    @Test("authenticate() when authentication enabled removes overlay and displays AuthenticationScreen")
-    func authenticate() async {
-        // Given
-        mockPrivacyStore.authenticationEnabled = true
-        mockAuthenticator.isAuthenticationAvailable = true
+    @available(iOS 16, macOS 13, *)
+    @Test("App Lock keeps the same cover from backgrounding through failed authentication", .timeLimit(.minutes(1)))
+    func retainsCoverUntilUnlock() async throws {
+        authenticationService.suspend()
+        let cover = try #require(mockOverlayWindowManager.authenticationCover)
+        #expect(!mockOverlayWindowManager.isAuthenticationCoverInteractive)
+        #expect(!cover.isShowingUnlockInstructions)
 
-        // When
+        mockAuthenticator.authenticationSucceeds = false
         await authenticationService.authenticate()
 
-        // Then
-        #expect(mockOverlayWindowManager.removeOverlayCalled)
-        #expect(mockOverlayWindowManager.displayOverlayCalled)
         #expect(mockAuthenticator.authenticateCalled)
-        #expect(mockOverlayWindowManager.lastDisplayedViewController is AuthenticationViewController)
+        #expect(mockOverlayWindowManager.authenticationCover === cover)
+        #expect(mockOverlayWindowManager.isAuthenticationCoverInteractive)
+        #expect(cover.isShowingUnlockInstructions)
+
+        authenticationService.suspend()
+        #expect(mockOverlayWindowManager.authenticationCover === cover)
+        #expect(!cover.isShowingUnlockInstructions)
+
+        mockAuthenticator.authenticationSucceeds = true
+        await authenticationService.authenticate()
+        #expect(mockOverlayWindowManager.authenticationCover == nil)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("authenticate() when authentication disabled releases its blank snapshot", .timeLimit(.minutes(1)))
+    @Test("Disabling App Lock releases the authentication cover", .timeLimit(.minutes(1)))
     func authenticateWithAuthenticationDisabled() async {
         // Given
+        authenticationService.suspend()
         mockPrivacyStore.authenticationEnabled = false
-        mockAuthenticator.isAuthenticationAvailable = true
 
         // When
         await authenticationService.authenticate()
 
         // Then
-        #expect(mockOverlayWindowManager.removeNonAuthenticationOverlayCalled)
-        #expect(!mockOverlayWindowManager.removeOverlayCalled)
-        #expect(!mockOverlayWindowManager.displayOverlayCalled)
+        #expect(mockOverlayWindowManager.removeAuthenticationCoverCalled)
+        #expect(mockOverlayWindowManager.authenticationCover == nil)
+        #expect(!mockOverlayWindowManager.removeBlankSnapshotWindowCalled)
         #expect(!mockAuthenticator.authenticateCalled)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("authenticate() when authentication not available releases its blank snapshot", .timeLimit(.minutes(1)))
+    @Test("Unavailable authentication releases the authentication cover", .timeLimit(.minutes(1)))
     func authenticateWithAuthenticationNotAvailable() async {
         // Given
-        mockPrivacyStore.authenticationEnabled = true
+        authenticationService.suspend()
         mockAuthenticator.isAuthenticationAvailable = false
 
         // When
         await authenticationService.authenticate()
 
         // Then
-        #expect(mockOverlayWindowManager.removeNonAuthenticationOverlayCalled)
-        #expect(!mockOverlayWindowManager.removeOverlayCalled)
-        #expect(!mockOverlayWindowManager.displayOverlayCalled)
+        #expect(mockOverlayWindowManager.removeAuthenticationCoverCalled)
+        #expect(mockOverlayWindowManager.authenticationCover == nil)
+        #expect(!mockOverlayWindowManager.removeBlankSnapshotWindowCalled)
         #expect(!mockAuthenticator.authenticateCalled)
     }
 
-    @MainActor
     @available(iOS 16, macOS 13, *)
     @Test("Only a successful or unneeded unlock completes authentication", .timeLimit(.minutes(1)),
           arguments: [(true, true, true), (true, false, false), (false, false, true)])
@@ -125,7 +136,6 @@ final class AuthenticationServiceTests {
         #expect(authenticationService.hasCompletedAuthentication == expectedCompletion)
     }
 
-    @MainActor
     @available(iOS 16, macOS 13, *)
     @Test("Locking clears isUnlocked until the next unlock, while hasCompletedAuthentication stays set", .timeLimit(.minutes(1)))
     func lockingClearsIsUnlocked() async {
@@ -144,7 +154,6 @@ final class AuthenticationServiceTests {
         #expect(authenticationService.isUnlocked)
     }
 
-    @MainActor
     @available(iOS 16, macOS 13, *)
     @Test("Without App Lock, suspending keeps the app unlocked", .timeLimit(.minutes(1)))
     func suspendWithoutAppLockKeepsUnlocked() async {
@@ -156,19 +165,66 @@ final class AuthenticationServiceTests {
         #expect(authenticationService.isUnlocked)
     }
 
-    @Test("suspend() when authentication enabled should display blank snapshot window")
-    func suspend() {
-        // Given
-        mockPrivacyStore.authenticationEnabled = true
-
-        // When
+    @available(iOS 16, macOS 13, *)
+    @Test("A successful result from before backgrounding cannot unlock the app", .timeLimit(.minutes(1)))
+    func ignoresAuthenticationResultAfterBackgrounding() async throws {
         authenticationService.suspend()
+        let cover = try #require(mockOverlayWindowManager.authenticationCover)
+        mockAuthenticator.onAuthenticate = { [authenticationService] in
+            authenticationService?.suspend()
+        }
 
-        // Then
-        #expect(mockOverlayWindowManager.displayBlankSnapshotWindowCalled)
+        await authenticationService.authenticate()
+
+        #expect(mockAuthenticator.authenticateCalled)
+        #expect(!authenticationService.isUnlocked)
+        #expect(mockOverlayWindowManager.authenticationCover === cover)
+        #expect(!cover.isShowingUnlockInstructions)
     }
 
-    @Test("suspend() when authentication disabled does nothing")
+    @available(iOS 16, macOS 13, *)
+    @Test("The app switcher cover becomes the lock cover only after backgrounding", .timeLimit(.minutes(1)), arguments: [false, true])
+    func appSwitcherCover(didEnterBackground: Bool) async throws {
+        await authenticationService.authenticate()
+        mockAuthenticator.authenticateCalled = false
+
+        authenticationService.showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: false)
+        let cover = try #require(mockOverlayWindowManager.authenticationCover)
+        #expect(authenticationService.isUnlocked)
+        #expect(!mockOverlayWindowManager.isAuthenticationCoverInteractive)
+
+        if didEnterBackground {
+            authenticationService.suspend()
+        }
+        authenticationService.removeCoverAfterInterruption()
+
+        #expect(authenticationService.isUnlocked == !didEnterBackground)
+        #expect(!mockAuthenticator.authenticateCalled)
+        if didEnterBackground {
+            #expect(mockOverlayWindowManager.authenticationCover === cover)
+        } else {
+            #expect(mockOverlayWindowManager.authenticationCover == nil)
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In-app authentication skips the early cover and still locks on backgrounding", .timeLimit(.minutes(1)))
+    func inAppAuthenticationDoesNotShowCoverUntilBackgrounding() async {
+        await authenticationService.authenticate()
+
+        authenticationService.showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: true)
+
+        #expect(authenticationService.isUnlocked)
+        #expect(mockOverlayWindowManager.authenticationCover == nil)
+
+        authenticationService.suspend()
+
+        #expect(!authenticationService.isUnlocked)
+        #expect(mockOverlayWindowManager.authenticationCover != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Without App Lock, backgrounding leaves the authentication cover hidden", .timeLimit(.minutes(1)))
     func suspendWithAuthenticationDisabled() {
         // Given
         mockPrivacyStore.authenticationEnabled = false
@@ -177,7 +233,7 @@ final class AuthenticationServiceTests {
         authenticationService.suspend()
 
         // Then
-        #expect(!mockOverlayWindowManager.displayBlankSnapshotWindowCalled)
+        #expect(mockOverlayWindowManager.authenticationCover == nil)
     }
 
 }

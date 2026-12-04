@@ -60,7 +60,9 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionWithdrawalConfirmClick,
                 .subscriptionWithdrawalKeepClick,
                 .subscriptionWithdrawalFailure,
-                .subscriptionWithdrawalEligibilityFailure:
+                .subscriptionWithdrawalEligibilityFailure,
+                .subscriptionStripePurchaseSuccess,
+                .subscriptionStripePlanChangeSuccess:
             return .standard
         default:
             return .legacyOmitted
@@ -111,6 +113,9 @@ enum SubscriptionPixel: PixelKit.Event {
     case subscriptionWithdrawalKeepClick
     case subscriptionWithdrawalFailure(Error)
     case subscriptionWithdrawalEligibilityFailure(Error)
+    // Stripe
+    case subscriptionStripePurchaseSuccess
+    case subscriptionStripePlanChangeSuccess
 
     var name: String {
         switch self {
@@ -156,6 +161,9 @@ enum SubscriptionPixel: PixelKit.Event {
         case .subscriptionWithdrawalKeepClick: return "subscription_withdrawal_keep_click"
         case .subscriptionWithdrawalFailure: return "subscription_withdrawal_failure"
         case .subscriptionWithdrawalEligibilityFailure: return "subscription_withdrawal_eligibility_failure"
+            // Stripe
+        case .subscriptionStripePurchaseSuccess: return "subscription_stripe-purchase_success"
+        case .subscriptionStripePlanChangeSuccess: return "subscription_stripe-plan-change_success"
         }
     }
 
@@ -252,7 +260,9 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionWithdrawalConfirmClick,
                 .subscriptionWithdrawalKeepClick,
                 .subscriptionWithdrawalFailure,
-                .subscriptionWithdrawalEligibilityFailure:
+                .subscriptionWithdrawalEligibilityFailure,
+                .subscriptionStripePurchaseSuccess,
+                .subscriptionStripePlanChangeSuccess:
             return [.pixelSource]
         }
     }

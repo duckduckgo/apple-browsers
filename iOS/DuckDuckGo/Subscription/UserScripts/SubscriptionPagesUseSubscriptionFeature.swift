@@ -184,6 +184,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private let expirationReminderScheduler: SubscriptionExpirationReminderScheduling?
     private let isExpirationReminderFeatureEnabled: () -> Bool
     private let subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding
+    private let pixelFiring: PixelFiring?
 
     init(subscriptionManager: SubscriptionManager,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
@@ -206,7 +207,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
          userNotificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current(),
          expirationReminderScheduler: SubscriptionExpirationReminderScheduling? = nil,
          isExpirationReminderFeatureEnabled: @escaping () -> Bool = { false },
-         subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding) {
+         subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.subscriptionManager = subscriptionManager
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
         self.appStorePurchaseFlow = appStorePurchaseFlow
@@ -225,6 +227,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         self.expirationReminderScheduler = expirationReminderScheduler
         self.isExpirationReminderFeatureEnabled = isExpirationReminderFeatureEnabled
         self.subscriptionExperimentAttributionProvider = subscriptionExperimentAttributionProvider
+        self.pixelFiring = pixelFiring
     }
 
     // Transaction Status and errors are observed from ViewModels to handle errors in the UI
@@ -806,6 +809,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         subscriptionManager.clearSubscriptionCache()
         _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
+        let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
+        pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
 
         if let data = planChangeWideEventData {
             data.confirmationDuration?.complete()

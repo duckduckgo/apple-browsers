@@ -23,10 +23,9 @@ import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// The nudge in the card under the Duck.ai omnibar: the last message in line, closable, and its link
 /// opening Duck.ai Settings.

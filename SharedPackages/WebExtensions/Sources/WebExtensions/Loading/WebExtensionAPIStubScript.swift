@@ -313,17 +313,19 @@ public enum WebExtensionAPIStubScript {
         // which makes it only for the RP IDs it allows the extension. The answer is shaped like a
         // `PublicKeyCredential` and passes `instanceof`. A conditional (autofill) request, or one without
         // an RP ID, goes to WebKit as before. An abort signal doesn't cancel a request already sent.
+        // The method is replaced on `CredentialsContainer.prototype`: WebKit can discard the wrapper of
+        // `navigator.credentials` and make a new one, which loses a property set on the old one.
         function routePasskeyRequestsToApp() {
-            var credentials = globalThis.navigator && globalThis.navigator.credentials;
+            var container = globalThis.CredentialsContainer && globalThis.CredentialsContainer.prototype;
             var handlers = globalThis.webkit && globalThis.webkit.messageHandlers;
             var handler = handlers && handlers["\(Self.passkeyMessageHandlerName)"];
-            if (!credentials || typeof credentials.get !== "function" || !handler
+            if (!container || typeof container.get !== "function" || !handler
                 || typeof globalThis.PublicKeyCredential !== "function"
                 || typeof globalThis.AuthenticatorAssertionResponse !== "function"
                 || typeof globalThis.btoa !== "function" || typeof globalThis.atob !== "function") {
                 return;
             }
-            var originalGet = credentials.get;
+            var originalGet = container.get;
 
             function bytesOf(source) {
                 if (source instanceof ArrayBuffer) {
@@ -383,7 +385,7 @@ public enum WebExtensionAPIStubScript {
             function routedGet(options) {
                 var publicKey = options && options.publicKey;
                 if (!publicKey || typeof publicKey.rpId !== "string" || options.mediation === "conditional") {
-                    return originalGet.apply(credentials, arguments);
+                    return originalGet.apply(this, arguments);
                 }
                 var request;
                 var requestsPRF = false;
@@ -417,7 +419,7 @@ public enum WebExtensionAPIStubScript {
                 });
             }
 
-            Object.defineProperty(credentials, "get", {
+            Object.defineProperty(container, "get", {
                 value: routedGet, writable: true, enumerable: true, configurable: true
             });
         }

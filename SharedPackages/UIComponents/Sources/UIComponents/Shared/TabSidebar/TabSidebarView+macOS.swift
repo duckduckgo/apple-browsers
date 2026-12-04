@@ -35,13 +35,18 @@ struct TabSidebarMacRow: View {
     let railRowWidth: CGFloat
     let model: TabSidebarModel
     let strings: TabSidebarStrings
+    /// Pinned rows rest on a fill and have no close button, as pinned tabs in the tab bar.
+    var isPinned = false
 
     @Environment(\.designSystemPalette) private var palette
     @State private var isHovered = false
 
     private var title: String { item.title.isEmpty ? strings.untitled : item.title }
     /// In the rail only the selected tab closes, and only while hovered, in place of its favicon.
-    private var showsClose: Bool { isCompact ? isSelected && isHovered : isHovered || isSelected }
+    private var showsClose: Bool {
+        guard !isPinned else { return false }
+        return isCompact ? isSelected && isHovered : isHovered || isSelected
+    }
     private var showsAudio: Bool { !isCompact && item.audio != nil }
     private var accessoryWidth: CGFloat {
         guard !isCompact else { return 0 }
@@ -95,7 +100,8 @@ struct TabSidebarMacRow: View {
     private var fill: Color {
         let surface = Color(designSystemColor: .surfacePrimary, palette: palette)
         if isSelected { return surface }
-        return isHovered ? surface.opacity(TabSidebarMetrics.hoverOpacity) : .clear
+        if isHovered { return surface.opacity(TabSidebarMetrics.hoverOpacity) }
+        return isPinned ? Color(designSystemColor: .controlsFillPrimary, palette: palette) : .clear
     }
 
     private var accessories: some View {
@@ -155,119 +161,6 @@ struct TabSidebarFadingTitle: View {
                 .onAppear { update(geometry.size.width) }
                 .onChange(of: geometry.size.width) { update($0) }
         }
-    }
-}
-
-// MARK: - Pinned tiles
-
-/// Tiles share each row equally down to a minimum width, then wrap; a lone last tile spans its row. One per row in the rail.
-struct TabSidebarMacPinnedGrid: View {
-    let items: [TabSidebarItem]
-    let selectedID: TabSidebarItem.ID?
-    let isCompact: Bool
-    let availableWidth: CGFloat
-    let model: TabSidebarModel
-    let strings: TabSidebarStrings
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var columnCount: Int {
-        guard !isCompact else { return 1 }
-        let spacing = TabSidebarMetrics.pinnedSpacing
-        return max(1, Int((availableWidth + spacing) / (TabSidebarMetrics.pinnedTileMinWidth + spacing)))
-    }
-
-    var body: some View {
-        if #available(macOS 13, *) {
-            // One layout keyed by tab, so tiles glide to their new slots when the column count changes.
-            TabSidebarPinnedLayout(columns: columnCount, spacing: TabSidebarMetrics.pinnedSpacing) {
-                ForEach(items) { tile($0) }
-            }
-            .animation(reduceMotion ? nil : TabSidebarMetrics.reflowAnimation, value: columnCount)
-        } else {
-            VStack(spacing: TabSidebarMetrics.pinnedSpacing) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: TabSidebarMetrics.pinnedSpacing) {
-                        ForEach(row) { tile($0) }
-                    }
-                }
-            }
-        }
-    }
-
-    private var rows: [[TabSidebarItem]] {
-        stride(from: 0, to: items.count, by: columnCount).map { Array(items[$0..<min($0 + columnCount, items.count)]) }
-    }
-
-    private func tile(_ item: TabSidebarItem) -> some View {
-        TabSidebarMacPinnedTile(item: item, isSelected: item.id == selectedID, model: model, strings: strings)
-    }
-}
-
-/// Rows of `columns` tiles that share the row's width; a shorter last row shares it among fewer.
-@available(macOS 13, *)
-private struct TabSidebarPinnedLayout: Layout {
-    let columns: Int
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rowCount = (subviews.count + columns - 1) / columns
-        let height = CGFloat(rowCount) * TabSidebarMetrics.rowHeight + CGFloat(max(0, rowCount - 1)) * spacing
-        return CGSize(width: proposal.width ?? 0, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (index, subview) in subviews.enumerated() {
-            let row = index / columns
-            let inRow = min(columns, subviews.count - row * columns)
-            let width = (bounds.width - CGFloat(inRow - 1) * spacing) / CGFloat(inRow)
-            let x = bounds.minX + CGFloat(index % columns) * (width + spacing)
-            let y = bounds.minY + CGFloat(row) * (TabSidebarMetrics.rowHeight + spacing)
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: TabSidebarMetrics.rowHeight))
-        }
-    }
-}
-
-private struct TabSidebarMacPinnedTile: View {
-    let item: TabSidebarItem
-    let isSelected: Bool
-    let model: TabSidebarModel
-    let strings: TabSidebarStrings
-
-    @Environment(\.designSystemPalette) private var palette
-    @State private var isHovered = false
-
-    private var title: String { item.title.isEmpty ? strings.untitled : item.title }
-    private var muteLabel: String { item.audio == .muted ? strings.unmuteTab : strings.muteTab }
-
-    var body: some View {
-        Button {
-            model.send(.select(item.id))
-        } label: {
-            TabSidebarLoadingFavicon(item: item)
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: TabSidebarMetrics.rowHeight, maxHeight: TabSidebarMetrics.rowHeight)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        // The same actions as a row; the tab menu stays one VoiceOver command away.
-        .accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
-        .accessibilityAction(named: strings.moveUp) { model.moveUp(item.id) }
-        .accessibilityAction(named: strings.moveDown) { model.moveDown(item.id) }
-        .if(item.audio != nil) { view in
-            view.accessibilityAction(named: muteLabel) { model.send(.toggleMute(item.id)) }
-        }
-        .onHover { isHovered = $0 }
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
-        .help(title)
-    }
-
-    private var fill: Color {
-        let surface = Color(designSystemColor: .surfacePrimary, palette: palette)
-        if isSelected { return surface }
-        if isHovered { return surface.opacity(TabSidebarMetrics.hoverOpacity) }
-        return Color(designSystemColor: .controlsFillPrimary, palette: palette)
     }
 }
 

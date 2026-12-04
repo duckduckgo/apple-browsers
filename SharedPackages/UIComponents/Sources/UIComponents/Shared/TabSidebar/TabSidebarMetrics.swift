@@ -33,9 +33,9 @@ public enum TabSidebarMetrics {
     public static let rowContentSpacing: CGFloat = 12
     static let titleFont: Font = .system(size: 14)
     public static let rowSpacing: CGFloat = 2
+    /// Pinned rows sit a little further apart than tabs.
+    static let pinnedRowSpacing: CGFloat = 8
     public static let pinnedSpacing: CGFloat = 4
-    /// Pinned tiles share a row down to this width, then wrap.
-    static let pinnedTileMinWidth: CGFloat = 36
     public static let shape = RoundedRectangle(cornerRadius: 12, style: .circular)
     static let accessoryShape = RoundedRectangle(cornerRadius: 6, style: .circular)
     /// Inset of the line under pinned tabs, from the sidebar's edges.

@@ -153,12 +153,18 @@ public struct TabSidebarView: View {
 
     private var macPinnedSection: some View {
         VStack(spacing: 0) {
-            TabSidebarMacPinnedGrid(items: model.content.pinned,
-                                    selectedID: model.content.selectedID,
-                                    isCompact: isCompact,
-                                    availableWidth: width - 2 * listHorizontalPadding,
-                                    model: model,
-                                    strings: strings)
+            LazyVStack(spacing: TabSidebarMetrics.pinnedRowSpacing) {
+                ForEach(model.content.pinned) { item in
+                    TabSidebarMacRow(item: item,
+                                     isSelected: item.id == model.content.selectedID,
+                                     isCompact: isCompact,
+                                     railRowWidth: compactWidth - 2 * TabSidebarMetrics.railListPadding,
+                                     model: model,
+                                     strings: strings,
+                                     isPinned: true)
+                    .id(item.id)
+                }
+            }
                 .padding(.horizontal, listHorizontalPadding)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(strings.pinnedTabs)

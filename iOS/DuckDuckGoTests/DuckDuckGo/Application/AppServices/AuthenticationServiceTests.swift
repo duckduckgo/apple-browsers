@@ -183,6 +183,31 @@ final class AuthenticationServiceTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The app switcher cover becomes the lock cover only after backgrounding", .timeLimit(.minutes(1)), arguments: [false, true])
+    func appSwitcherCover(didEnterBackground: Bool) async throws {
+        await authenticationService.authenticate()
+        mockAuthenticator.authenticateCalled = false
+
+        authenticationService.showCoverBeforeBackgrounding()
+        let cover = try #require(mockOverlayWindowManager.authenticationCover)
+        #expect(authenticationService.isUnlocked)
+        #expect(!mockOverlayWindowManager.isAuthenticationCoverInteractive)
+
+        if didEnterBackground {
+            authenticationService.suspend()
+        }
+        authenticationService.removeCoverAfterInterruption()
+
+        #expect(authenticationService.isUnlocked == !didEnterBackground)
+        #expect(!mockAuthenticator.authenticateCalled)
+        if didEnterBackground {
+            #expect(mockOverlayWindowManager.authenticationCover === cover)
+        } else {
+            #expect(mockOverlayWindowManager.authenticationCover == nil)
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Without App Lock, backgrounding leaves the authentication cover hidden", .timeLimit(.minutes(1)))
     func suspendWithAuthenticationDisabled() {
         // Given

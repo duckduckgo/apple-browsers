@@ -48,10 +48,28 @@ final class AuthenticationService {
     // MARK: - Suspend
 
     @MainActor
+    func showCoverBeforeBackgrounding() {
+        guard isUnlocked, privacyStore.authenticationEnabled else { return }
+        showPassiveCover()
+    }
+
+    @MainActor
+    func removeCoverAfterInterruption() {
+        guard isUnlocked, cover != nil else { return }
+        cover = nil
+        overlayWindowManager.removeAuthenticationCover()
+    }
+
+    @MainActor
     func suspend() {
         authenticationAttempt = nil
         guard privacyStore.authenticationEnabled else { return }
         isUnlocked = false
+        showPassiveCover()
+    }
+
+    @MainActor
+    private func showPassiveCover() {
         let cover = authenticationCover()
         cover.hideUnlockInstructions()
         overlayWindowManager.showAuthenticationCover(cover, isInteractive: false)

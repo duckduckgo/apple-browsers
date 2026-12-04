@@ -73,7 +73,8 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
                 actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
             ),
             experimentManager: nil,
-            for: FeatureFlag.self
+            for: FeatureFlag.self,
+            clearOverridesForNonInternalUser: false
         )
         self.featureFlagger = featureFlagger
     }

@@ -88,10 +88,13 @@ public final class PageTranslationSession {
     private let bridge: PageTranslationBridging
     private let translator: PageTranslating
     private let batchCharacterLimit: () -> Int
+    private let report: PageTranslationEventReporter
     private weak var progress: PageTranslationProgress?
     private var task: Task<Void, Never>?
     /// How many translations the page has written, across batches.
     private var written = 0
+    /// Where a translation is, so a failure says which step failed.
+    private var stage = PageTranslationEvent.Stage.extract
 
     public enum State: Equatable {
         case idle
@@ -118,11 +121,13 @@ public final class PageTranslationSession {
     public init(bridge: PageTranslationBridging,
                 translator: PageTranslating,
                 batchCharacterLimit: @escaping () -> Int,
-                progress: PageTranslationProgress) {
+                progress: PageTranslationProgress,
+                report: @escaping PageTranslationEventReporter = { _ in }) {
         self.bridge = bridge
         self.translator = translator
         self.batchCharacterLimit = batchCharacterLimit
         self.progress = progress
+        self.report = report
     }
 
     /// Ignored while a translation is running.
@@ -146,6 +151,7 @@ public final class PageTranslationSession {
         var translatedAll = false
         var isPreparing = true
         var failure = PageTranslationFailure.translationFailed
+        stage = .extract
         do {
             let downloaded = try await prepare(offer.pairID)
             isPreparing = false
@@ -175,6 +181,9 @@ public final class PageTranslationSession {
             logFailure(error)
             if isPreparing {
                 failure = PageTranslationFailure(downloadError: error)
+                report(.downloadFailed(pairID: offer.pairID, reason: .init(error), error: error))
+            } else {
+                report(.translationFailed(stage: stage, partial: written > 0, pairID: offer.pairID, error: error))
             }
         }
         if written == 0 || Task.isCancelled {
@@ -208,8 +217,10 @@ public final class PageTranslationSession {
     /// - Returns: how many of the batch's translations the page wrote.
     private func translateAndApply(_ batch: [PageTranslationUnit], offer: TranslationOffer, in documentID: UUID) async throws -> Int {
         try Task.checkCancellation()
+        stage = .translate
         let updates = try await translator.translate(batch, pairID: offer.pairID)
         try Task.checkCancellation()
+        stage = .apply
         return try await bridge.apply(updates, from: offer.source, to: offer.target, in: documentID)
     }
 

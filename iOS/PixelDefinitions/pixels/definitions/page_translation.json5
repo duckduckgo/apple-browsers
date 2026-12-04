@@ -106,5 +106,103 @@
                 "type": "boolean"
             }
         ]
+    },
+    "page-translation_translation_failed": {
+        "description": "A page translation fails after its language pack is ready: reading the page, translating a batch or writing it back. With partial=true some of the page was already translated and stays that way; otherwise the user sees an error. Bridge timeouts are errorDomain com.duckduckgo.pageTranslationBridge errorCode 1.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "stage",
+                "description": "The step that failed.",
+                "type": "string",
+                "enum": ["extract", "translate", "apply"]
+            },
+            {
+                "key": "partial",
+                "description": "Whether some of the page was translated before the error.",
+                "type": "boolean"
+            },
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
+        ]
+    },
+    "page-translation_download_failed": {
+        "description": "Downloading or installing a language pack for a page translation fails. The user sees an error toast, with Retry unless offline or out of storage.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "description": "offline: no connection. storage: the disk is full. http: the server answered with an error status. size or hash: a file, downloaded or decompressed, didn't match the manifest. other: anything else.",
+                "type": "string",
+                "enum": ["offline", "storage", "http", "size", "hash", "other"]
+            },
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
+        ]
+    },
+    "page-translation_setup_failed": {
+        "description": "Translation can't start on this device: the translation engine for language detection or for translating couldn't be set up, or the language pack store couldn't be created at launch. Setup isn't retried until the next launch.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "component",
+                "description": "What failed to set up.",
+                "type": "string",
+                "enum": ["detector", "translator", "model-store"]
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
+        ]
+    },
+    "page-translation_language-detection_failed": {
+        "description": "Detecting a loaded page's language throws an error, so no translation is offered for that page.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
+    },
+    "page-translation_manifest_unavailable": {
+        "description": "The list of language packs isn't available, so no page gets a translation offer. Sent when fetching it fails and there's no saved copy, or when saving a fetched list fails. Sent at most once a day per device.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "description": "fetch: fetching failed with no saved copy. save: saving a fetched list failed.",
+                "type": "string",
+                "enum": ["fetch", "save"]
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
+        ]
     }
 }

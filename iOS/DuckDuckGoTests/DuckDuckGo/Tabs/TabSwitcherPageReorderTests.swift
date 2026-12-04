@@ -164,11 +164,14 @@ final class TabSwitcherPageReorderTests: XCTestCase {
     }
 
     func testWhenTabIsDroppedInItsOwnSlotThenSelectionFollowsTheModel() throws {
-        model.select(tab: try XCTUnwrap(model.get(tabAt: 3)))
+        let current = try XCTUnwrap(model.get(tabAt: 3))
+        model.select(tab: current)
 
         drag(from: 2, droppingAt: 2, location: try frameOfTab(at: 2).center)
+        page.collectionView.layoutIfNeeded()
 
         XCTAssertEqual(page.currentSelection, 3)
+        XCTAssertEqual(currentCells().map(\.tab), [current])
     }
 
     func testWhenTabIsDroppedWithoutProposedRowThenItStaysAndSamePositionPixelFires() throws {

@@ -1,0 +1,55 @@
+{
+    "sync_device_activity_screen_shown_macos": {
+        "description": "Fires each time the Device Activity screen opens.",
+        "owners": ["amddg44"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": ["appVersion", "channel"]
+    },
+    "sync_device_login_notification_shown_macos": {
+        "description": "A local notification for new Sync logins was accepted for delivery.",
+        "owners": ["amddg44"],
+        "triggers": ["impression"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "delay_bucket",
+                "type": "string",
+                "description": "Elapsed time since the oldest login included in the notification, bucketed on the device.",
+                "enum": ["0-1m", "1-5m", "5-30m", "30m-2h", "2-24h", "24h+", "invalid"]
+            }
+        ]
+    },
+    "sync_device_login_notification_disabled_macos": {
+        "description": "New Sync logins could not be announced because Sync notifications or system notification permission were off.",
+        "owners": ["amddg44"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "sync_device_login_notification_tapped_macos": {
+        "description": "The user opened a new Sync login notification.",
+        "owners": ["amddg44"],
+        "triggers": ["user_interaction"],
+        "suffixes": [],
+        "parameters": ["appVersion", "channel"]
+    },
+    "sync_device_login_notification_permission_macos": {
+        "description": "Effective Sync notification permission after a successful Sync operation.",
+        "owners": ["amddg44"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "state",
+                "type": "string",
+                "description": "Effective state of the Sync notification preference and system permission.",
+                "enum": ["enabled", "disabled"]
+            }
+        ]
+    }
+}

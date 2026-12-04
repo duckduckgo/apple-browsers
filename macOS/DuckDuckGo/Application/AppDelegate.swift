@@ -2667,9 +2667,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger),
             httpRequestErrorHandler: syncErrorHandler.handleAiChatsError
         )
-        syncService.setCustomOperations([AIChatDeleteOperation(cleaner: aiChatSyncCleaner)])
-
         let notificationSettings = SyncNotificationSettings(featureFlagger: featureFlagger, authorizationService: notificationService)
+        let notificationPermissionReporter = SyncNotificationPermissionReporter(settings: notificationSettings) { [weak syncService] in
+            guard let syncService, syncService.authState == .active || syncService.authState == .addingNewDevice else { return nil }
+            return syncService.account?.userId
+        }
+        syncService.setCustomOperations([
+            AIChatDeleteOperation(cleaner: aiChatSyncCleaner),
+            notificationPermissionReporter
+        ])
+
         let syncLoginNotifications = SyncLoginNotificationService(settings: notificationSettings)
         syncService.loginNotificationHandler = { [weak syncService] notification in
             guard let syncService else { return }

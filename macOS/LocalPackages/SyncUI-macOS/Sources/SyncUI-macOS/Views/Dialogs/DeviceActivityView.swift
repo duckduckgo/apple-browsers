@@ -103,6 +103,7 @@ struct DeviceActivityView: View {
         .onChange(of: model.phase) { phase in
             if phase == .accountChanged { dismiss() }
         }
+        .onAppear { model.screenDidAppear() }
         .task(id: loadPageAfter) {
             await model.loadNextPage()
         }

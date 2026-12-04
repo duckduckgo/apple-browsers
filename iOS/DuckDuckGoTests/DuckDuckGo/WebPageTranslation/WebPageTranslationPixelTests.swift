@@ -58,7 +58,7 @@ struct WebPageTranslationPixelTests {
         let error = NSError(domain: "test", code: 7)
         let failed = try #require(WebPageTranslationPixel(.translationFailed(stage: .apply, partial: true, pairID: "es-en", error: error)))
         #expect(failed.name == "page-translation_translation_failed")
-        #expect(failed.parameters == ["stage": "apply", "partial": "yes", "pair": "es-en"])
+        #expect(failed.parameters == ["stage": "apply", "partial": "true", "pair": "es-en"])
         #expect(failed.error == error)
 
         let download = try #require(WebPageTranslationPixel(.downloadFailed(pairID: "es-en", reason: .offline, error: error)))

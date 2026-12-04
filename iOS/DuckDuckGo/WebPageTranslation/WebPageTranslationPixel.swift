@@ -106,7 +106,7 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case .askToggled(let enabled):
             return [Parameter.enabled: String(enabled)]
         case .translationFailed(let stage, let partial, let pair, _):
-            return [Parameter.stage: stage.rawValue, Parameter.partial: partial ? "yes" : "no", Parameter.pair: pair]
+            return [Parameter.stage: stage.rawValue, Parameter.partial: String(partial), Parameter.pair: pair]
         case .downloadFailed(let reason, let pair, _):
             return [Parameter.reason: reason.rawValue, Parameter.pair: pair]
         case .setupFailed(let component, _):

@@ -1075,6 +1075,14 @@ final class AIChatOmnibarController {
         }
     }
 
+    /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
+    let promptFills = PassthroughSubject<NSRange, Never>()
+
+    func fillPrompt(_ text: String, selecting selection: NSRange) {
+        updateText(text)
+        promptFills.send(selection)
+    }
+
     /// Persists the prompt text view's cursor position / selection to the current tab's shared state so it
     /// can be restored when the panel is re-activated (tab switch, refocus).
     func updateSelection(_ range: NSRange) {

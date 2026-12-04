@@ -73,10 +73,11 @@ final class AIChatPromptSuggestionsProvider {
         if isCreateImageOn {
             return attachments.isEmpty ? sets.createImage : []
         }
-        if !attachments.isEmpty, attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
+        guard !attachments.isEmpty else { return [] }
+        if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
             return sets.image
         }
-        if !attachments.isEmpty, attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
+        if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
             return sets.file
         }
         return []

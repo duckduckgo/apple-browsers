@@ -1075,6 +1075,9 @@ final class AIChatOmnibarController {
         }
     }
 
+    /// From a submit until its attachments are cleared: the input is already empty, but the draft is being sent.
+    private(set) var isSubmitting = false
+
     /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
     let promptFills = PassthroughSubject<NSRange, Never>()
 
@@ -1626,6 +1629,7 @@ final class AIChatOmnibarController {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)
         }
         onPromptSubmitted?()
+        isSubmitting = true
 
         // Snapshot everything that could change between now and when the async submit Task
         // resumes. `await waitForAttachmentsReady?()` can take seconds for large images, and
@@ -1758,6 +1762,7 @@ final class AIChatOmnibarController {
                 snapshotDraftStore.setAIChatPastedTexts(snapshotDraftStore.aiChatPastedTexts.filter { !snapshotPastedTexts.contains($0) })
             }
             self.clearModelPick(in: snapshotDraftStore)
+            self.isSubmitting = false
             delegate?.aiChatOmnibarControllerDidSubmit(self)
         }
 

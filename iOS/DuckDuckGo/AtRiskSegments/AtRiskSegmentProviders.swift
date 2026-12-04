@@ -80,12 +80,9 @@ protocol DefaultBrowserStatusProviding {
 struct DefaultBrowserStatusProvider: DefaultBrowserStatusProviding {
     let manager: DefaultBrowserManaging
     let storage: DefaultBrowserContextStorage
-    let dateProvider: () -> Date
 
     func isDefaultBrowser() -> Bool? {
-        if let saved = storage.defaultBrowserContext,
-           let nextRetry = saved.nextRetryAvailableDate,
-           Date(timeIntervalSince1970: nextRetry) > dateProvider() {
+        if let saved = storage.defaultBrowserContext {
             return saved.isDefaultBrowser
         }
         switch manager.defaultBrowserInfo() {
@@ -115,7 +112,6 @@ struct AtRiskSegmentAppInputs {
         self.activeDays = ActiveDaysProvider(installDateProvider: installDate,
                                              usageSegmentationStorage: UsageSegmentationStorage())
         self.defaultBrowser = DefaultBrowserStatusProvider(manager: defaultBrowserManager,
-                                                           storage: defaultBrowserInfoStore,
-                                                           dateProvider: Date.init)
+                                                           storage: defaultBrowserInfoStore)
     }
 }

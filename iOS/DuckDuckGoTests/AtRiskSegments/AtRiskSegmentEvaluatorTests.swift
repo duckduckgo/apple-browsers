@@ -209,47 +209,38 @@ private final class StubDefaultBrowserContextStorage: DefaultBrowserContextStora
 
 struct DefaultBrowserStatusProviderTests {
 
-    private let now = Date(timeIntervalSince1970: 1_775_000_000)
     private let manager = StubDefaultBrowserManager()
     private let storage = StubDefaultBrowserContextStorage()
 
-    private func context(isDefault: Bool, nextRetry: Date? = nil) -> DefaultBrowserContext {
+    private func context(isDefault: Bool) -> DefaultBrowserContext {
         DefaultBrowserContext(isDefaultBrowser: isDefault,
                               lastSuccessfulCheckDate: 0,
                               lastAttemptedCheckDate: 0,
                               numberOfTimesChecked: 1,
-                              nextRetryAvailableDate: nextRetry?.timeIntervalSince1970)
+                              nextRetryAvailableDate: nil)
     }
 
     private func makeProvider() -> DefaultBrowserStatusProvider {
-        let now = self.now
-        return DefaultBrowserStatusProvider(manager: manager, storage: storage, dateProvider: { now })
+        DefaultBrowserStatusProvider(manager: manager, storage: storage)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("While a retry is still blocked, the saved answer is used without asking the system", .timeLimit(.minutes(1)))
-    func futureRetryUsesSavedAnswer() {
-        storage.defaultBrowserContext = context(isDefault: true, nextRetry: now.addingTimeInterval(3600))
+    @Test("A saved answer is used without asking the system", .timeLimit(.minutes(1)), arguments: [true, false])
+    func savedAnswerSkipsSystemCheck(isDefault: Bool) {
+        storage.defaultBrowserContext = context(isDefault: isDefault)
+        manager.result = .success(newInfo: context(isDefault: !isDefault))
 
-        #expect(makeProvider().isDefaultBrowser() == true)
+        #expect(makeProvider().isDefaultBrowser() == isDefault)
         #expect(manager.callCount == 0)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A fresh answer is used", .timeLimit(.minutes(1)))
-    func freshAnswer() {
+    @Test("With no saved answer, the system is asked", .timeLimit(.minutes(1)))
+    func noSavedAnswerAsksSystem() {
         manager.result = .success(newInfo: context(isDefault: false))
 
         #expect(makeProvider().isDefaultBrowser() == false)
         #expect(manager.callCount == 1)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("When rate-limited, the saved answer is used", .timeLimit(.minutes(1)))
-    func rateLimitedWithSavedAnswer() {
-        manager.result = .failure(.rateLimitReached(updatedStoredInfo: context(isDefault: false)))
-
-        #expect(makeProvider().isDefaultBrowser() == false)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -67,12 +67,10 @@ final class SubscriptionTokenRefreshDebugViewModel: ObservableObject {
     }
     @Published private(set) var lastRun: SubscriptionTokenRefreshRun?
     @Published private(set) var pendingTask: PendingTask = .loading
-    @Published private(set) var isFeatureEnabled = false
     @Published private(set) var isInternalUser = false
 
     private let settings: SubscriptionTokenRefreshDebugStoring
     private let notificationCenter: NotificationCenter
-    private let readFeatureEnabled: () -> Bool
     private let readInternalUser: () -> Bool
     private let pendingRequests: () async -> [BGTaskRequest]
     private var didRunObserver: AnyCancellable?
@@ -80,17 +78,14 @@ final class SubscriptionTokenRefreshDebugViewModel: ObservableObject {
     /// - Parameters:
     ///   - settings: Where the overrides are stored and the last run is read.
     ///   - notificationCenter: Where run requests are posted and finished runs are observed.
-    ///   - isFeatureEnabled: Whether the `authBackgroundTokenRefresh` flag is on.
     ///   - isInternalUser: Whether the overrides apply.
     ///   - pendingRequests: The background task requests waiting to run.
     init(settings: SubscriptionTokenRefreshDebugStoring,
          notificationCenter: NotificationCenter = .default,
-         isFeatureEnabled: @escaping () -> Bool,
          isInternalUser: @escaping () -> Bool,
          pendingRequests: @escaping () async -> [BGTaskRequest] = { await BGTaskScheduler.shared.pendingTaskRequests() }) {
         self.settings = settings
         self.notificationCenter = notificationCenter
-        self.readFeatureEnabled = isFeatureEnabled
         self.readInternalUser = isInternalUser
         self.pendingRequests = pendingRequests
         maxRefreshTokenAge = settings.maxRefreshTokenAgeOverride
@@ -102,9 +97,8 @@ final class SubscriptionTokenRefreshDebugViewModel: ObservableObject {
             }
     }
 
-    /// Reads the flag, the last run and the pending background task again.
+    /// Reads the last run and the pending background task again.
     func reload() async {
-        isFeatureEnabled = readFeatureEnabled()
         isInternalUser = readInternalUser()
         lastRun = settings.lastRun
         let request = await pendingRequests().first { $0.identifier == SubscriptionTokenRefreshTask.taskIdentifier }
@@ -133,13 +127,10 @@ struct SubscriptionTokenRefreshDebugView: View {
     var body: some View {
         Form {
             Section {
-                row("Feature flag", viewModel.isFeatureEnabled ? "On" : "Off")
                 row("Overrides apply", viewModel.isInternalUser ? "Yes (internal user)" : "No (not an internal user)")
                 row("Pending background task", pendingTaskText)
             } header: {
                 Text(verbatim: "Status")
-            } footer: {
-                Text(verbatim: "The flag is authBackgroundTokenRefresh. While it is off, a run does nothing and cancels the background task.")
             }
 
             Section {

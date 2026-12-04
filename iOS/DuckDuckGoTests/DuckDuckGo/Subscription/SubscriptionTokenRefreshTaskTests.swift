@@ -36,7 +36,6 @@ struct SubscriptionTokenRefreshTaskTests {
     }
 
     private struct Fixture {
-        let flag: FlagState
         let provider: FakeTokenProvider
         let scheduler: RecordingScheduler
         let notificationCenter: NotificationCenter
@@ -47,8 +46,7 @@ struct SubscriptionTokenRefreshTaskTests {
     }
 
     /// Builds the task the way `SubscriptionService` does, with debug overrides that apply while `internalUser` is on.
-    private func makeFixture(flagOn: Bool, token: TokenContainer?, now: Date, internalUser: Bool = true) -> Fixture {
-        let flag = FlagState(isOn: flagOn)
+    private func makeFixture(token: TokenContainer?, now: Date, internalUser: Bool = true) -> Fixture {
         let internalUserState = FlagState(isOn: internalUser)
         let provider = FakeTokenProvider(token: token)
         let scheduler = RecordingScheduler()
@@ -57,7 +55,6 @@ struct SubscriptionTokenRefreshTaskTests {
         let intervals = SubscriptionTokenRefreshIntervals(debugSettings: debugSettings, isInternalUser: { internalUserState.isOn })
         let pixels = PixelKitMock()
         let keepAlive = SubscriptionTokenKeepAlive(tokenProvider: provider,
-                                                   isEnabled: { flag.isOn },
                                                    maxRefreshTokenAge: intervals.maxRefreshTokenAge,
                                                    retryInterval: intervals.retryInterval,
                                                    now: { now })
@@ -68,7 +65,7 @@ struct SubscriptionTokenRefreshTaskTests {
                                                        pixelFiring: pixels,
                                                        notificationCenter: notificationCenter,
                                                        now: { now })
-        return Fixture(flag: flag, provider: provider, scheduler: scheduler, notificationCenter: notificationCenter,
+        return Fixture(provider: provider, scheduler: scheduler, notificationCenter: notificationCenter,
                        debugSettings: debugSettings, internalUser: internalUserState, pixels: pixels, refreshTask: refreshTask)
     }
 
@@ -77,7 +74,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("Registers the launch handler for its identifier once", .timeLimit(.minutes(1)))
     func registersHandler() {
-        let fixture = makeFixture(flagOn: true, token: nil, now: issuedAt)
+        let fixture = makeFixture(token: nil, now: issuedAt)
 
         fixture.refreshTask.register()
 
@@ -87,7 +84,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("The registered launch handler runs the keep-alive and completes the task", .timeLimit(.minutes(1)))
     func launchHandlerCompletesTask() async throws {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
         let task = FakeBGTask(identifier: identifier)
 
@@ -100,9 +97,9 @@ struct SubscriptionTokenRefreshTaskTests {
     // MARK: - Foreground
 
     @available(iOS 16, macOS 13, *)
-    @Test("On with a young token: schedules a network-requiring task for when the refresh token turns 15 days old", .timeLimit(.minutes(1)))
+    @Test("A young token: schedules a network-requiring task for when the refresh token turns 15 days old", .timeLimit(.minutes(1)))
     func schedulesForRefreshDate() async {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
 
         await fixture.refreshTask.refreshAndSchedule().value
 
@@ -114,53 +111,13 @@ struct SubscriptionTokenRefreshTaskTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Off from the start: cancels any scheduled task and reads nothing", .timeLimit(.minutes(1)))
-    func offCancels() async {
-        let fixture = makeFixture(flagOn: false, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(20)))
-
-        await fixture.refreshTask.refreshAndSchedule().value
-
-        #expect(fixture.scheduler.events == [.cancel])
-        #expect(fixture.provider.requestedPolicies.isEmpty)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("No token: cancels any scheduled task", .timeLimit(.minutes(1)))
     func noTokenCancels() async {
-        let fixture = makeFixture(flagOn: true, token: nil, now: issuedAt)
+        let fixture = makeFixture(token: nil, now: issuedAt)
 
         await fixture.refreshTask.refreshAndSchedule().value
 
         #expect(fixture.scheduler.events == [.cancel])
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("on > off > on: schedules, cancels, then schedules again", .timeLimit(.minutes(1)))
-    func onOffOn() async {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
-        let refreshDate = issuedAt.addingTimeInterval(.days(15))
-
-        await fixture.refreshTask.refreshAndSchedule().value
-        fixture.flag.isOn = false
-        await fixture.refreshTask.refreshAndSchedule().value
-        fixture.flag.isOn = true
-        await fixture.refreshTask.refreshAndSchedule().value
-
-        #expect(fixture.scheduler.events == [.submit(refreshDate), .cancel, .submit(refreshDate)])
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("off > on > off: cancels, schedules, then cancels again", .timeLimit(.minutes(1)))
-    func offOnOff() async {
-        let fixture = makeFixture(flagOn: false, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
-
-        await fixture.refreshTask.refreshAndSchedule().value
-        fixture.flag.isOn = true
-        await fixture.refreshTask.refreshAndSchedule().value
-        fixture.flag.isOn = false
-        await fixture.refreshTask.refreshAndSchedule().value
-
-        #expect(fixture.scheduler.events == [.cancel, .submit(issuedAt.addingTimeInterval(.days(15))), .cancel])
     }
 
     // MARK: - Background task
@@ -169,7 +126,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Launched with a due token: refreshes, schedules the next check and completes successfully", .timeLimit(.minutes(1)))
     func backgroundRefresh() async {
         let now = issuedAt.addingTimeInterval(.days(15))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let task = FakeBGTask(identifier: identifier)
 
@@ -181,23 +138,10 @@ struct SubscriptionTokenRefreshTaskTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Launched while off: completes, cancels and doesn't reschedule", .timeLimit(.minutes(1)))
-    func backgroundWhileOff() async {
-        let fixture = makeFixture(flagOn: false, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(20)))
-        let task = FakeBGTask(identifier: identifier)
-
-        await fixture.refreshTask.handle(task).value
-
-        #expect(fixture.provider.requestedPolicies.isEmpty)
-        #expect(fixture.scheduler.events == [.cancel])
-        #expect(task.completions == [true])
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A failed background refresh is retried after 6 hours and completes unsuccessfully", .timeLimit(.minutes(1)))
     func backgroundFailure() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshError = URLError(.notConnectedToInternet)
         let task = FakeBGTask(identifier: identifier)
 
@@ -211,7 +155,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A background run that can't read the token keeps the task scheduled, 6 hours later", .timeLimit(.minutes(1)))
     func backgroundUnreadableToken() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.stateOverride = .readError
         let task = FakeBGTask(identifier: identifier)
 
@@ -232,7 +176,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Expiring during the refresh: completes once, unsuccessfully, and reschedules after 6 hours", .timeLimit(.minutes(1)))
     func backgroundExpiration() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let gate = Gate()
         fixture.provider.beforeForceRefresh = { await gate.wait() }
@@ -252,7 +196,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A background refresh completes the task only after the backup renewal it started has finished", .timeLimit(.minutes(1)))
     func backgroundWaitsForBackupRenewal() async {
         let now = issuedAt.addingTimeInterval(.days(15))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let gate = Gate()
         fixture.provider.backupRenewal = { await gate.wait() }
@@ -273,7 +217,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Expiring after the run claimed the task changes nothing: one schedule, one pixel, one completion", .timeLimit(.minutes(1)))
     func expirationAfterRunClaimed() async {
         let now = issuedAt.addingTimeInterval(.days(15))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let task = FakeBGTask(identifier: identifier)
 
@@ -290,7 +234,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A run finishing after the task expired is discarded: no second schedule, record, pixel or completion", .timeLimit(.minutes(1)))
     func runAfterExpirationDiscarded() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let gate = Gate()
         fixture.provider.backupRenewal = { await gate.wait() }
@@ -311,19 +255,17 @@ struct SubscriptionTokenRefreshTaskTests {
     // MARK: - Session changes
 
     @available(iOS 16, macOS 13, *)
-    @Test("Sign-out cancels the scheduled task, also while off", .timeLimit(.minutes(1)))
+    @Test("Sign-out cancels the scheduled task", .timeLimit(.minutes(1)))
     func signOutCancels() async {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
         await fixture.refreshTask.refreshAndSchedule().value
 
-        fixture.flag.isOn = false
         fixture.provider.token = nil
         fixture.notificationCenter.post(name: .accountDidSignOut, object: nil)
 
         #expect(fixture.scheduler.events == [.submit(issuedAt.addingTimeInterval(.days(15))), .cancel])
 
-        fixture.flag.isOn = true
         await fixture.refreshTask.refreshAndSchedule().value
         #expect(fixture.scheduler.events.last == .cancel)
         #expect(!fixture.provider.requestedPolicies.contains(.localForceRefresh))
@@ -333,7 +275,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("No token schedules nothing; a sign-in afterwards schedules the task for the new session", .timeLimit(.minutes(1)))
     func signInSchedules() async throws {
         let now = issuedAt.addingTimeInterval(.hours(1))
-        let fixture = makeFixture(flagOn: true, token: nil, now: now)
+        let fixture = makeFixture(token: nil, now: now)
         fixture.refreshTask.register()
 
         await fixture.refreshTask.refreshAndSchedule().value
@@ -354,7 +296,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Each run records its trigger, outcome and next check, and posts didRun", .timeLimit(.minutes(1)))
     func recordsRuns() async throws {
         let now = issuedAt.addingTimeInterval(.days(15))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         var didRunCount = 0
         let observer = fixture.notificationCenter.addObserver(forName: .subscriptionTokenRefreshDidRun, object: nil, queue: nil) { _ in
@@ -376,7 +318,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("Sign-out records nothing: the next run after it records no token and a cancelled task", .timeLimit(.minutes(1)))
     func signOutThenRunRecordsNoToken() async {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
         await fixture.refreshTask.refreshAndSchedule().value
 
@@ -393,7 +335,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("A debug run request runs the keep-alive and records the debug trigger", .timeLimit(.minutes(1)))
     func debugRunRequest() async throws {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
 
         fixture.notificationCenter.post(name: .subscriptionTokenRefreshDebugRunRequested, object: nil)
@@ -404,24 +346,10 @@ struct SubscriptionTokenRefreshTaskTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A debug run request while off records disabled and cancels the task", .timeLimit(.minutes(1)))
-    func debugRunRequestWhileOff() async throws {
-        let fixture = makeFixture(flagOn: false, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(20)))
-        fixture.refreshTask.register()
-
-        fixture.notificationCenter.post(name: .subscriptionTokenRefreshDebugRunRequested, object: nil)
-
-        try await waitUntil { fixture.debugSettings.lastRun?.trigger == .debugMenu }
-        #expect(fixture.debugSettings.lastRun?.outcome == "disabled")
-        #expect(fixture.scheduler.events == [.cancel])
-        #expect(fixture.provider.requestedPolicies.isEmpty)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A shorter refresh token age set in the debug menu refreshes and schedules with it from the next run", .timeLimit(.minutes(1)))
     func debugMaxAgeOverride() async {
         let now = issuedAt.addingTimeInterval(.minutes(3))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
 
         await fixture.refreshTask.refreshAndSchedule().value
@@ -438,7 +366,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Debug overrides are ignored for a user who isn't internal, and apply again once they are", .timeLimit(.minutes(1)))
     func debugOverrideNotInternal() async {
         let now = issuedAt.addingTimeInterval(.minutes(3))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now, internalUser: false)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now, internalUser: false)
         fixture.debugSettings.maxRefreshTokenAgeOverride = .minutes(2)
         fixture.provider.refreshedToken = token(issuedAt: now)
 
@@ -455,7 +383,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Expiring during the refresh reschedules after the retry interval set in the debug menu", .timeLimit(.minutes(1)))
     func expirationUsesRetryOverride() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.debugSettings.retryIntervalOverride = 30
         fixture.provider.refreshedToken = token(issuedAt: now)
         let gate = Gate()
@@ -481,7 +409,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A foreground refresh fires the pixel with its trigger and result", .timeLimit(.minutes(1)))
     func pixelForegroundRefresh() async {
         let now = issuedAt.addingTimeInterval(.days(15))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
 
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value
@@ -495,7 +423,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("Foreground and sign-in runs with nothing to refresh fire nothing", .timeLimit(.minutes(1)))
     func pixelQuietForegroundRuns() async throws {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(1)))
         fixture.refreshTask.register()
 
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value
@@ -510,7 +438,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @available(iOS 16, macOS 13, *)
     @Test("A failed foreground refresh fires the pixel", .timeLimit(.minutes(1)))
     func pixelForegroundFailure() async {
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(16)))
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: issuedAt.addingTimeInterval(.days(16)))
         fixture.provider.refreshError = URLError(.notConnectedToInternet)
 
         await fixture.refreshTask.refreshAndSchedule(trigger: .foreground).value
@@ -522,7 +450,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("Every background run fires the pixel, including the ones with nothing to refresh", .timeLimit(.minutes(1)))
     func pixelBackgroundRuns() async {
         let now = issuedAt.addingTimeInterval(.days(1))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
 
         await fixture.refreshTask.handle(FakeBGTask(identifier: identifier)).value
         fixture.provider.stateOverride = .readError
@@ -540,7 +468,7 @@ struct SubscriptionTokenRefreshTaskTests {
     @Test("A background task that expires mid-refresh fires expired once and nothing for the discarded run", .timeLimit(.minutes(1)))
     func pixelBackgroundExpiration() async {
         let now = issuedAt.addingTimeInterval(.days(16))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
+        let fixture = makeFixture(token: token(issuedAt: issuedAt), now: now)
         fixture.provider.refreshedToken = token(issuedAt: now)
         let gate = Gate()
         fixture.provider.beforeForceRefresh = { await gate.wait() }
@@ -553,22 +481,6 @@ struct SubscriptionTokenRefreshTaskTests {
         await work.value
 
         #expect(fixture.pixels.actualFireCalls == [pixel(.backgroundTask, .expired)])
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("on > off > on: no pixel while off, pixels again once back on", .timeLimit(.minutes(1)))
-    func pixelFlagTransitions() async {
-        let now = issuedAt.addingTimeInterval(.days(1))
-        let fixture = makeFixture(flagOn: true, token: token(issuedAt: issuedAt), now: now)
-
-        await fixture.refreshTask.handle(FakeBGTask(identifier: identifier)).value
-        fixture.flag.isOn = false
-        await fixture.refreshTask.handle(FakeBGTask(identifier: identifier)).value
-        await fixture.refreshTask.refreshAndSchedule(trigger: .debugMenu).value
-        fixture.flag.isOn = true
-        await fixture.refreshTask.handle(FakeBGTask(identifier: identifier)).value
-
-        #expect(fixture.pixels.actualFireCalls == [pixel(.backgroundTask, .notDue), pixel(.backgroundTask, .notDue)])
     }
 
     private func waitUntil(_ condition: @escaping () -> Bool) async throws {

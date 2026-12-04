@@ -190,7 +190,7 @@
     },
     // Background token refresh
     "subscription_auth-background-refresh_run": {
-        "description": "Fired when a run of the background token refresh finishes, which refreshes the token once its refresh token is 15 days old so an unused app keeps its session. Sent for every background task run, for every run that tried to refresh, whatever started it, and when iOS expires the background task first. Not sent while the authBackgroundTokenRefresh flag is off, or for foreground and sign-in runs that found nothing to refresh",
+        "description": "Fired when a run of the background token refresh finishes, which refreshes the token once its refresh token is 15 days old so an unused app keeps its session. Sent for every background task run, for every run that tried to refresh, whatever started it, and when iOS expires the background task first. Not sent for foreground and sign-in runs that found nothing to refresh",
         "owners": ["federicocappelli"],
         "triggers": ["scheduled", "feature_lifecycle", "user_interaction"],
         "suffixes": ["platform", "form_factor"],

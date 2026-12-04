@@ -41,15 +41,14 @@ enum SubscriptionTokenRefreshPixel: PixelKit.Event {
     case run(trigger: SubscriptionTokenRefreshRun.Trigger, result: Result)
 
     /// The pixel for a finished run, or nil when the run isn't reported.
-    /// Every background task run and every refresh attempt is reported. A disabled run, and a foreground, sign-in or debug run that
-    /// found nothing to refresh, are not.
+    /// Every background task run and every refresh attempt is reported. A foreground, sign-in or debug run that
+    /// found nothing to refresh is not.
     /// - Parameters:
     ///   - trigger: What started the run.
     ///   - outcome: The keep-alive outcome.
     static func run(trigger: SubscriptionTokenRefreshRun.Trigger, outcome: SubscriptionTokenKeepAlive.Outcome) -> Self? {
         let result: Result
         switch outcome {
-        case .disabled: return nil
         case .refreshed: result = .refreshed
         case .failed: result = .failed
         case .notDue: result = .notDue

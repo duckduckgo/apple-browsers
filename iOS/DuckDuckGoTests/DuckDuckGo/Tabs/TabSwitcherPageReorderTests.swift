@@ -138,6 +138,16 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertIdentical(page.collectionView.cellForItem(at: IndexPath(row: 0, section: 0)), currentCell)
     }
 
+    func testWhenTabIsMovedThenItsCellMovesWithIt() throws {
+        // Deleting the cell and inserting a new one fades the old cell out in its slot, over the tab that took it.
+        let draggedCell = try XCTUnwrap(page.collectionView.cellForItem(at: IndexPath(row: 1, section: 0)))
+
+        drag(from: 1, droppingAt: 3, location: try frameOfTab(at: 3).center)
+        waitForBatchUpdates()
+
+        XCTAssertIdentical(page.collectionView.cellForItem(at: IndexPath(row: 3, section: 0)), draggedCell)
+    }
+
     func testWhenTabIsDroppedInItsOwnSlotThenSamePositionPixelFires() throws {
         let order = model.tabs
 

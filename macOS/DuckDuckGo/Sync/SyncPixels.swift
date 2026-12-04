@@ -18,6 +18,7 @@
 
 import PixelKit
 import DDGSync
+import Foundation
 
 enum SyncFeatureUsagePixels: PixelKit.Event {
     private enum ParameterKeys {
@@ -552,5 +553,85 @@ extension PairingV2DeviceKind {
 
     var syncSetupPeerKind: String {
         rawValue
+    }
+}
+
+enum SyncDeviceActivityPixel: PixelKit.Event {
+    case screenShown
+    case notificationShown(DelayBucket)
+    case notificationDisabled
+    case notificationTapped
+    case notificationPermission(PermissionState)
+
+    enum DelayBucket: String {
+        case underOneMinute = "0-1m"
+        case underFiveMinutes = "1-5m"
+        case underThirtyMinutes = "5-30m"
+        case underTwoHours = "30m-2h"
+        case underOneDay = "2-24h"
+        case oneDayOrMore = "24h+"
+        case invalid
+
+        init(delay: TimeInterval) {
+            switch delay {
+            case 0..<60: self = .underOneMinute
+            case 60..<300: self = .underFiveMinutes
+            case 300..<1_800: self = .underThirtyMinutes
+            case 1_800..<7_200: self = .underTwoHours
+            case 7_200..<86_400: self = .underOneDay
+            case 86_400...: self = .oneDayOrMore
+            default: self = .invalid
+            }
+        }
+    }
+
+    enum PermissionState: String {
+        case enabled
+        case disabled
+    }
+
+    var name: String {
+        switch self {
+        case .screenShown: "sync_device_activity_screen_shown_macos"
+        case .notificationShown: "sync_device_login_notification_shown_macos"
+        case .notificationDisabled: "sync_device_login_notification_disabled_macos"
+        case .notificationTapped: "sync_device_login_notification_tapped_macos"
+        case .notificationPermission: "sync_device_login_notification_permission_macos"
+        }
+    }
+
+    var namePrefix: PixelKitNamePrefix { .none }
+
+    var frequency: PixelKit.Frequency {
+        switch self {
+        case .notificationDisabled, .notificationPermission: .daily
+        case .screenShown, .notificationShown, .notificationTapped: .standard
+        }
+    }
+
+    var standardParameters: [PixelKitStandardParameter]? { nil }
+
+    var parameters: [String: String]? {
+        switch self {
+        case .notificationShown(let delay): ["delay_bucket": delay.rawValue]
+        case .notificationPermission(let state): ["state": state.rawValue]
+        default: nil
+        }
+    }
+}
+
+protocol SyncDeviceActivityInstrumentation {
+    func record(_ event: SyncDeviceActivityPixel)
+}
+
+struct DefaultSyncDeviceActivityInstrumentation: SyncDeviceActivityInstrumentation {
+    private let pixelFiring: (any PixelKitFiring)?
+
+    init(pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
+        self.pixelFiring = pixelFiring
+    }
+
+    func record(_ event: SyncDeviceActivityPixel) {
+        pixelFiring?.fire(event, frequency: event.frequency)
     }
 }

@@ -27,19 +27,24 @@ final class SyncLoginNotificationClickHandler {
     private let featureFlagger: FeatureFlagger
     private let syncService: () -> DDGSyncing?
     private let windowControllers: WindowControllersManagerProtocol
+    private let instrumentation: any SyncDeviceActivityInstrumentation
     private var sheetObserver: AnyCancellable?
 
     init(featureFlagger: FeatureFlagger,
          syncService: @escaping () -> DDGSyncing?,
-         windowControllers: WindowControllersManagerProtocol) {
+         windowControllers: WindowControllersManagerProtocol,
+         instrumentation: any SyncDeviceActivityInstrumentation = DefaultSyncDeviceActivityInstrumentation()) {
         self.featureFlagger = featureFlagger
         self.syncService = syncService
         self.windowControllers = windowControllers
+        self.instrumentation = instrumentation
     }
 
     func handle(_ response: UNNotificationResponse) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let accountID = response.notification.request.content.userInfo[SyncLoginNotificationService.accountIDKey] as? String else { return }
+
+        instrumentation.record(.notificationTapped)
 
         let target = windowControllers.mainWindowController ?? windowControllers.lastKeyMainWindowController
         if let target, let window = target.window {

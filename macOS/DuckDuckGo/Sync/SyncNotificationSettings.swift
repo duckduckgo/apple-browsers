@@ -98,3 +98,46 @@ final class SyncNotificationSettings: SyncNotificationSettingsProviding, SyncNot
         openSettings(.systemNotificationSettings(for: bundleIdentifier))
     }
 }
+
+final class SyncNotificationPermissionReporter: SyncCustomOperation {
+    // Match PixelKit's daily deduplication boundary.
+    private static let dailyCalendar: Calendar = {
+        var calendar = Calendar.current
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }()
+
+    private let settings: any SyncNotificationSettingsReading
+    private let instrumentation: any SyncDeviceActivityInstrumentation
+    private let activeAccountID: @MainActor () -> String?
+    @MainActor private var lastCheck: Date?
+
+    init(settings: any SyncNotificationSettingsReading,
+         instrumentation: any SyncDeviceActivityInstrumentation = DefaultSyncDeviceActivityInstrumentation(),
+         activeAccountID: @escaping @MainActor () -> String?) {
+        self.settings = settings
+        self.instrumentation = instrumentation
+        self.activeAccountID = activeAccountID
+    }
+
+    func run() async {
+        Task { @MainActor in
+            await reportIfNeeded()
+        }
+    }
+
+    @MainActor
+    func reportIfNeeded(now: Date = Date()) async {
+        guard settings.isAvailable, let accountID = activeAccountID() else { return }
+        if let lastCheck, Self.dailyCalendar.isDate(lastCheck, inSameDayAs: now) { return }
+        lastCheck = now
+        let status = await settings.authorizationStatus()
+        guard lastCheck == now else { return }
+        guard settings.isAvailable, activeAccountID() == accountID else {
+            lastCheck = nil
+            return
+        }
+        let state: SyncDeviceActivityPixel.PermissionState = settings.isEnabled && status == .authorized ? .enabled : .disabled
+        instrumentation.record(.notificationPermission(state))
+    }
+}

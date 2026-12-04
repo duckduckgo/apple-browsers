@@ -513,6 +513,9 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
             saveReview: { [weak self] date in
                 guard let self else { throw CancellationError() }
                 try self.saveDeviceActivityReview(through: date, for: accountID)
+            },
+            onScreenShown: { [instrumentation = DefaultSyncDeviceActivityInstrumentation(pixelFiring: pixelFiring)] in
+                instrumentation.record(.screenShown)
             }
         )
         dismissPendingDeviceActivity(withIDs: ids, for: accountID)

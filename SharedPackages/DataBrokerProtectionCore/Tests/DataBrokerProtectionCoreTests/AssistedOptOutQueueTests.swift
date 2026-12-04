@@ -456,6 +456,28 @@ struct AssistedOptOutQueueTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func userTurnEndsWhenThePageReportsTheUserStepDone() {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        var now = Date(timeIntervalSince1970: 100)
+        let session = AssistedOptOutSession(id: fixture.id, broker: .init(name: "Broker", url: "broker.com"),
+                                            steps: .init(titles: []), instrumentation: metrics, now: { now })
+        session.begin()
+        session.attemptNeedsUser(actionID: "a")
+        now.addTimeInterval(4)
+        session.attemptUserTurnEnded(actionID: "b")
+        #expect(session.phase == .userTurn)
+        session.attemptUserTurnEnded(actionID: "a")
+        #expect(session.phase == .agentInControl)
+        now.addTimeInterval(3)
+        session.attemptWillRun(ClickAction(id: "c", actionType: .click))
+        session.markSubmitted()
+        session.finish(outcome: .submitted)
+        #expect(metrics.userTurnDurations == [4])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func slotsAreTheLowestRecordIDsUpToTheLimit() {
         let ids = [5, 2, 4, 1, 3].map { AssistedOptOutID(brokerId: $0 % 2, profileQueryId: 1, extractedProfileId: Int64($0)) }
         #expect(AssistedOptOutQueue.assistedSlots(among: ids, limit: 3).map(\.extractedProfileId) == [1, 2, 3])

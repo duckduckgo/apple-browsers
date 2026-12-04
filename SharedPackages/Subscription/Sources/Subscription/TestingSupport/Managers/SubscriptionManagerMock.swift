@@ -151,6 +151,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public private(set) var getTokenContainerPolicies: [Networking.AuthTokensCachePolicy] = []
     /// When set, `getTokenContainer(policy:)` returns or throws its result instead of using `resultTokenContainer`.
     public var getTokenContainerHandler: ((Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer)?
+    @_spi(SubscriptionDebug)
     public func getTokenContainer(policy: Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer {
         getTokenContainerCallCount += 1
         getTokenContainerPolicies.append(policy)

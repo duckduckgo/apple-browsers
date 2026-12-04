@@ -34,7 +34,7 @@ import OSLog
 import Persistence
 import PixelKit
 import PrivacyConfig
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 import SubscriptionUI
 import SwiftUI
 import Utilities

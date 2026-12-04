@@ -23,7 +23,7 @@ public enum SubscriptionPixelType: Equatable {
     case invalidRefreshToken
     case subscriptionIsActive
     case osDistributionActiveSubscription
-    case getTokensError(AuthTokensCachePolicy, Error)
+    case getTokensError(SubscriptionTokenCachePolicy, Error)
     case automaticSignOut(SubscriptionAutomaticSignOutPixelData, Error)
     case invalidRefreshTokenSignedOut
     /// The invalid current token was recovered, by the method of the strategy that recovered it.

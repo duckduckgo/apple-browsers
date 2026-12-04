@@ -207,6 +207,34 @@ final class ExperimentCohortsManagerTests: XCTestCase {
         // THEN
         XCTAssertEqual(result, experimentData3.cohortID)
     }
+
+    func testEnrollReplacesTheEnrollmentKeepsOthersAndFiresEnrollmentPixel() {
+        mockStore.experiments = [subfeatureName1: experimentData1, subfeatureName2: experimentData2]
+        let backdatedEnrollment = ExperimentData(parentID: "TestParent", cohortID: cohort3.name, enrollmentDate: Date().addingTimeInterval(-5 * 86400))
+
+        experimentCohortsManager.enroll(in: subfeatureName1, experiment: backdatedEnrollment)
+
+        XCTAssertEqual(mockStore.experiments, [subfeatureName1: backdatedEnrollment, subfeatureName2: experimentData2])
+        XCTAssertEqual(firedSubfeatureID, subfeatureName1)
+        XCTAssertEqual(firedExperimentData, backdatedEnrollment)
+        XCTAssertEqual(resolveWithoutAssignment(subfeatureName1, cohorts: [cohort1, cohort3]), cohort3.name)
+    }
+
+    func testRemoveEnrollmentRemovesOnlyThatExperimentWithoutFiringPixel() {
+        mockStore.experiments = [subfeatureName1: experimentData1, subfeatureName2: experimentData2]
+
+        experimentCohortsManager.removeEnrollment(from: subfeatureName1)
+
+        XCTAssertEqual(mockStore.experiments, [subfeatureName2: experimentData2])
+        XCTAssertNil(firedSubfeatureID)
+    }
+
+    private func resolveWithoutAssignment(_ subfeatureID: SubfeatureID, cohorts: [PrivacyConfigurationData.Cohort]) -> CohortID? {
+        experimentCohortsManager.resolveCohort(
+            for: ExperimentSubfeature(parentID: "TestParent", subfeatureID: subfeatureID, cohorts: cohorts),
+            allowCohortAssignment: false
+        )
+    }
 }
 
 class MockExperimentDataStore: ExperimentsDataStoring {

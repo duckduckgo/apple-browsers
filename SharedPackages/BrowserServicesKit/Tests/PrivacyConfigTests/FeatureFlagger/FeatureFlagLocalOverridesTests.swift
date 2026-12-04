@@ -39,12 +39,27 @@ final class CapturingFeatureFlagLocalOverridesHandler: FeatureFlagLocalOverrides
     }
 }
 
+final class CapturingExperimentEnrollment: ExperimentCohortsDebugging {
+    var enrollments: Experiments = [:]
+
+    func enroll(in subfeatureID: SubfeatureID, experiment: ExperimentData) {
+        enrollments[subfeatureID] = experiment
+    }
+
+    func removeEnrollment(from subfeatureID: SubfeatureID) {
+        enrollments[subfeatureID] = nil
+    }
+}
+
 final class FeatureFlagLocalOverridesTests: XCTestCase {
     var internalUserDeciderStore: MockInternalUserStoring!
     var keyValueStore: MockKeyValueStore!
     var actionHandler: CapturingFeatureFlagLocalOverridesHandler!
+    var experimentEnrollment: CapturingExperimentEnrollment!
     var overrides: FeatureFlagLocalOverrides!
     var featureFlagger: FeatureFlagger!
+    private let experimentFlag = TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault
+    private let experimentSubfeature = MacOSBrowserConfigSubfeature.intentionallyLocalOnlySubfeatureForTests
 
     override func setUp() {
         super.setUp()
@@ -61,9 +76,11 @@ final class FeatureFlagLocalOverridesTests: XCTestCase {
 
         keyValueStore = MockKeyValueStore()
         actionHandler = CapturingFeatureFlagLocalOverridesHandler()
+        experimentEnrollment = CapturingExperimentEnrollment()
         overrides = FeatureFlagLocalOverrides(
             persistor: FeatureFlagLocalOverridesUserDefaultsPersistor(keyValueStore: keyValueStore),
-            actionHandler: actionHandler
+            actionHandler: actionHandler,
+            experimentEnrollment: experimentEnrollment
         )
         overrides.featureFlagger = featureFlagger
     }
@@ -181,5 +198,24 @@ final class FeatureFlagLocalOverridesTests: XCTestCase {
                 .init(rawValue: TestFeatureFlag.overridableFlagInternalByDefault.rawValue, isEnabled: true, cohort: nil)
             ]
         )
+    }
+
+    func testWhenCohortOverrideIsSwitchedThenUserIsEnrolledInTheNewCohortToday() throws {
+        overrides.setExperimentCohortOverride(for: experimentFlag, cohort: TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+
+        overrides.setExperimentCohortOverride(for: experimentFlag, cohort: TestFeatureFlag.FakeExperimentCohort.cohortB.rawValue)
+
+        let enrollment = try XCTUnwrap(experimentEnrollment.enrollments[experimentSubfeature.rawValue])
+        XCTAssertEqual(enrollment.cohortID, TestFeatureFlag.FakeExperimentCohort.cohortB.rawValue)
+        XCTAssertEqual(enrollment.parentID, experimentSubfeature.parent.rawValue)
+        XCTAssertTrue(Calendar.current.isDateInToday(enrollment.enrollmentDate))
+    }
+
+    func testWhenCohortOverrideIsClearedThenEnrollmentIsRemoved() {
+        overrides.setExperimentCohortOverride(for: experimentFlag, cohort: TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue)
+
+        overrides.clearOverride(for: experimentFlag)
+
+        XCTAssertNil(experimentEnrollment.enrollments[experimentSubfeature.rawValue])
     }
 }

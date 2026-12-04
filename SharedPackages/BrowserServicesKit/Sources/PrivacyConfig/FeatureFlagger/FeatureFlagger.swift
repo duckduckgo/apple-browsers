@@ -295,6 +295,9 @@ public protocol FeatureFlagger: AnyObject {
     ///      - Validates its assigned cohort using `resolveCohort` in the `ExperimentManager`.
     ///   3. If the experiment passes validation, it is added to the result dictionary.
     ///
+    /// When overrides are allowed, an enrollment whose cohort matches the experiment's local cohort override
+    /// is active whatever the privacy configuration says, so internal users get pixels for the cohort they picked.
+    ///
     var allActiveExperiments: Experiments { get }
 }
 
@@ -338,6 +341,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     public let privacyConfigManager: PrivacyConfigurationManaging
     private let experimentManager: ExperimentCohortsManaging?
     public let localOverrides: FeatureFlagLocalOverriding?
+    private let overriddenCohort: (SubfeatureID) -> CohortID?
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
     private var cancellables = Set<AnyCancellable>()
@@ -363,6 +367,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         self.experimentManager = experimentManager
         self.localOverrides = nil
         self.allowOverrides = { false }
+        self.overriddenCohort = { _ in nil }
 
         setupPublishers()
     }
@@ -391,6 +396,14 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         self.localOverrides = localOverrides
         self.allowOverrides = allowOverrides ?? { internalUserDecider.isInternalUser }
         self.experimentManager = experimentManager
+        self.overriddenCohort = { subfeatureID in
+            Flag.allCases.lazy.compactMap { flag -> CohortID? in
+                guard flag.cohortType != nil,
+                      case .remoteReleasable(let subfeature) = flag.source,
+                      subfeature.rawValue == subfeatureID else { return nil }
+                return localOverrides.experimentOverride(for: flag)
+            }.first
+        }
         localOverrides.featureFlagger = self
 
         // Clear all overrides if not an internal user
@@ -439,6 +452,10 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         let config = privacyConfigManager.privacyConfig
 
         for (subfeatureID, experimentData) in enrolledExperiments {
+            if allowOverrides(), overriddenCohort(subfeatureID) == experimentData.cohortID {
+                activeExperiments[subfeatureID] = experimentData
+                continue
+            }
             let state = config.stateFor(subfeatureID: subfeatureID, parentFeatureID: experimentData.parentID)
             guard state == .enabled || state == .disabled(.targetDoesNotMatch) else { continue }
             let cohorts = config.cohorts(subfeatureID: subfeatureID, parentFeatureID: experimentData.parentID) ?? []

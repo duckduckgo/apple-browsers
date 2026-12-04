@@ -217,23 +217,30 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
     public var actionHandler: FeatureFlagLocalOverridesHandling
     public weak var featureFlagger: FeatureFlagger?
     private let persistor: FeatureFlagLocalOverridesPersisting
+    private let experimentEnrollment: ExperimentCohortsDebugging?
 
+    /// - Parameter experimentEnrollment: when set, a cohort override also enrolls the user in that cohort,
+    ///   so the experiment's pixels fire for the overridden cohort.
     public convenience init(
         keyValueStore: KeyValueStoring,
-        actionHandler: FeatureFlagLocalOverridesHandling
+        actionHandler: FeatureFlagLocalOverridesHandling,
+        experimentEnrollment: ExperimentCohortsDebugging? = nil
     ) {
         self.init(
             persistor: FeatureFlagLocalOverridesUserDefaultsPersistor(keyValueStore: keyValueStore),
-            actionHandler: actionHandler
+            actionHandler: actionHandler,
+            experimentEnrollment: experimentEnrollment
         )
     }
 
     public init(
         persistor: FeatureFlagLocalOverridesPersisting,
-        actionHandler: FeatureFlagLocalOverridesHandling
+        actionHandler: FeatureFlagLocalOverridesHandling,
+        experimentEnrollment: ExperimentCohortsDebugging? = nil
     ) {
         self.persistor = persistor
         self.actionHandler = actionHandler
+        self.experimentEnrollment = experimentEnrollment
     }
 
     public func override<Flag: FeatureFlagDescribing>(for featureFlag: Flag) -> Bool? {
@@ -266,6 +273,10 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
         }
         let newValue = cohort
         persistor.setExperiment(newValue, for: featureFlag)
+        if case .remoteReleasable(let subfeature) = featureFlag.source {
+            let enrollment = ExperimentData(parentID: subfeature.parent.rawValue, cohortID: cohort, enrollmentDate: Date())
+            experimentEnrollment?.enroll(in: subfeature.rawValue, experiment: enrollment)
+        }
         actionHandler.experimentFlagDidChange(featureFlag, cohort: cohort)
     }
 
@@ -281,6 +292,9 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
         // Clear the experiment cohort override
         if let experimentOverride = experimentOverride(for: featureFlag) {
             persistor.setExperiment(nil, for: featureFlag)
+            if case .remoteReleasable(let subfeature) = featureFlag.source {
+                experimentEnrollment?.removeEnrollment(from: subfeature.rawValue)
+            }
             if let defaultValue = currentExperimentCohort(for: featureFlag)?.rawValue, defaultValue != experimentOverride {
                 actionHandler.experimentFlagDidChange(featureFlag, cohort: defaultValue)
             }

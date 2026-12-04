@@ -825,9 +825,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.contentScopeExperimentsManager = MockContentScopeExperimentManager()
 
         } else {
+            let experimentCohortsManager = ExperimentCohortsManager(
+                store: ExperimentsDataStore(),
+                fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
+            )
             let featureFlagOverrides = FeatureFlagLocalOverrides(
                 keyValueStore: UserDefaults.appConfiguration,
-                actionHandler: featureFlagOverridesPublishingHandler
+                actionHandler: featureFlagOverridesPublishingHandler,
+                experimentEnrollment: experimentCohortsManager
             )
             let defaultFeatureFlagger = DefaultFeatureFlagger(
                 internalUserDecider: internalUserDecider,
@@ -836,10 +841,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 allowOverrides: { [internalUserDecider, isRunningUITests=[.uiTests, .uiTestsOnboarding].contains(AppVersion.runType)] in
                     internalUserDecider.isInternalUser || isRunningUITests
                 },
-                experimentManager: ExperimentCohortsManager(
-                    store: ExperimentsDataStore(),
-                    fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
-                ),
+                experimentManager: experimentCohortsManager,
                 for: FeatureFlag.self
             )
             featureFlagger = defaultFeatureFlagger

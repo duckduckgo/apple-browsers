@@ -183,10 +183,12 @@ final class AppDependencyProvider: DependencyProvider {
         ).run()
 
         let featureFlagOverrideStore = UserDefaults(suiteName: FeatureFlag.localOverrideStoreName)!
-        let featureFlaggerOverrides = FeatureFlagLocalOverrides(keyValueStore: featureFlagOverrideStore,
-                                                                actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
-        )
         let experimentManager = ExperimentCohortsManager(store: ExperimentsDataStore(), fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:))
+        let featureFlaggerOverrides = FeatureFlagLocalOverrides(
+            keyValueStore: featureFlagOverrideStore,
+            actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>(),
+            experimentEnrollment: experimentManager
+        )
 
         let launchOptionsHandler = LaunchOptionsHandler()
         let isUITesting = launchOptionsHandler.isUITesting

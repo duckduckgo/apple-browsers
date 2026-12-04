@@ -48,7 +48,8 @@ final class ExcludedDomainsViewController: NSViewController {
     private(set) var scrollView: NSScrollView!
     private(set) var reconnectNoticeLabel: NSTextField!
 
-    private let faviconManagement: FaviconManagement = NSApp.delegateTyped.faviconManager
+    private let faviconManagement: FaviconManagement
+    private var faviconURLsByDomain = [String: URL]()
 
     private var allDomains = [String]()
     private var filteredDomains: [String]?
@@ -61,8 +62,9 @@ final class ExcludedDomainsViewController: NSViewController {
 
     private var cancellables = Set<AnyCancellable>()
 
-    init(model: Model) {
+    init(model: Model, faviconManagement: FaviconManagement = NSApp.delegateTyped.faviconManager) {
         self.model = model
+        self.faviconManagement = faviconManagement
 
         super.init(nibName: nil, bundle: nil)
     }
@@ -229,18 +231,25 @@ final class ExcludedDomainsViewController: NSViewController {
     }
 
     private func refreshFavicons(for update: FaviconsCacheUpdate?) {
-        // No payload: refresh defensively. Otherwise only reload when an updated
-        // host matches a displayed domain or any of its subdomains (mirroring the
-        // `forDomainOrAnySubdomain:` lookup used to populate the cells).
-        if let update, !update.hosts.contains(where: { host in
-            visibleDomains.contains { domain in
+        var rowsToReload = IndexSet()
+        for (row, domain) in visibleDomains.enumerated() {
+            if let update, !update.hosts.contains(where: { host in
                 host == domain || host.hasSuffix(".\(domain)")
+            }) {
+                continue
             }
-        }) {
-            return
+
+            guard let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? NSTableCellView else { continue }
+            if let faviconURL = faviconURLsByDomain[domain], let image = update?.imagesByURL[faviconURL] {
+                cell.imageView?.image = image
+            } else {
+                // Resolve new references and legacy updates through the existing lookup path.
+                rowsToReload.insert(row)
+            }
         }
+        guard !rowsToReload.isEmpty else { return }
         // Row-level reload: `reloadData()` silently clears the selection, breaking Remove.
-        tableView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<visibleDomains.count), columnIndexes: [0])
+        tableView.reloadData(forRowIndexes: rowsToReload, columnIndexes: IndexSet(integer: 0))
     }
 
     /// Builds a reusable `ExcludedDomainCell` row: favicon plus domain.
@@ -353,14 +362,16 @@ extension ExcludedDomainsViewController: NSTableViewDataSource, NSTableViewDeleg
             ?? makeDomainCellView()
 
         let domain = visibleDomains[row]
-        let image = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)?.image
-
-        // Keep this domain's current icon while its image decodes, so it doesn't blink.
-        if image != nil || cell.textField?.stringValue != domain {
-            cell.imageView?.image = image
+        if cell.textField?.stringValue != domain {
+            cell.imageView?.image = NSImage(resource: .web)
         }
         cell.textField?.stringValue = domain
         cell.toolTip = domain
+        let favicon = faviconManagement.getCachedFavicon(forDomainOrAnySubdomain: domain, sizeCategory: .small)
+        faviconURLsByDomain[domain] = favicon?.url
+        if let image = favicon?.image {
+            cell.imageView?.image = image
+        }
 
         return cell
     }

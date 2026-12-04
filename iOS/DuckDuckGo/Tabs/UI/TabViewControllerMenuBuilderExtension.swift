@@ -259,10 +259,13 @@ extension TabViewController {
 
     private func buildDownloadsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let downloadManager = AppDependencyProvider.shared.downloadManager
+        let unseenDownloadsCount = featureFlagger.isFeatureOn(.downloadsCountBadge) ? downloadManager.unseenDownloadsCount : 0
 
         return .regular(name: UserText.actionDownloads,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
                         showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
+                        detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
+                        accessibilityIdentifier: "Browser.Menu.Downloads",
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })

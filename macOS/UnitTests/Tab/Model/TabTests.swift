@@ -297,6 +297,20 @@ final class TabTests: XCTestCase {
 
     @available(macOS 15.4, *)
     @MainActor
+    func testWhenExtensionPageClicksADownloadLinkThenTheLinkIsDownloadedRatherThanOpened() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView)
+        let url = URL(string: "blob:webkit-extension://example/0D6A3D0E-6E0B-4E9B-9C8D-1F2A3B4C5D6E")!
+        let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame, shouldPerformDownload: true)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .download)
+        XCTAssertEqual(tab.content, .none)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
     func testWhenExtensionPageNavigatesInternallyThenNavigationIsAllowed() async {
         tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
         let frame = WKFrameInfo.mock(for: tab.webView)

@@ -21,6 +21,7 @@ import AIChat
 import DDGSync
 import Persistence
 import PrivacyConfig
+import SegmentSkipPrefixList
 import Core
 import SwiftUI
 import UIKit
@@ -66,6 +67,7 @@ enum DebugScreen: Identifiable {
         let atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport?
         let daxGreetingDebugging: DaxGreetingDebugging
         var aiChatLocalModel: AIChatLocalModelDependencies?
+        let segmentSkipPrefixList: SegmentSkipPrefixListManager
 
     }
 

@@ -186,6 +186,8 @@ struct Launching: LaunchingHandling {
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -194,6 +196,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
@@ -519,6 +522,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,

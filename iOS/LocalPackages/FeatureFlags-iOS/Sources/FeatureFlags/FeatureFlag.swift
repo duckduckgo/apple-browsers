@@ -663,6 +663,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1206488453854252/task/1220098815607998
     case aiChatSwipeUpNewChat
 
+    /// The voice button in a Duck.ai chat with messages continues that chat by voice in the same tab.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220965132955273
+    case aiChatVoiceInExistingChat
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case aiChatSwipeChromeRefinements
 
@@ -752,6 +756,14 @@ public enum FeatureFlag: String {
     /// Enables hardware keyboard monitoring for telemetry at startup.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874250279358
     case hardwareKeyboardMonitoring
+
+    /// Killswitch for the tighter spacing of the bottom floating address bar.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
+    case compactBottomAddressBarSpacing
+
+    /// Shows the number of new downloads on the Downloads row of the browsing menu sheet.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221121092766271
+    case downloadsCountBadge
 
     /// On-device web page translation. Gated by the top-level `pageTranslation` feature, which also gates
     /// the C-S-S `pageTranslation` script, so one config entry controls both.
@@ -1248,6 +1260,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabHomeButton))
         case .aiChatSwipeUpNewChat:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeUpNewChat))
+        case .aiChatVoiceInExistingChat:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.voiceInExistingChat))
         case .aiChatSwipeChromeRefinements:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeChromeRefinements))
         case .syncScopedAccessCredentials:
@@ -1296,6 +1310,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.launchBackgroundTask))
         case .hardwareKeyboardMonitoring:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hardwareKeyboardMonitoring))
+        case .compactBottomAddressBarSpacing:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.compactBottomAddressBarSpacing))
+        case .downloadsCountBadge:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.downloadsCountBadge))
         case .pageTranslation:
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:

@@ -46,6 +46,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
+    case onboardingSegmentedExperiment
+
     /// Simplified Fire dialog
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
@@ -759,6 +762,12 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
+    /// Cohorts for the segmented onboarding experiment: only treatment gets the download reason screen
+    public enum OnboardingSegmentedCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     private struct Config {
         let defaultValue: FeatureFlagDefaultValue
         let source: FeatureFlagSource
@@ -802,6 +811,12 @@ extension FeatureFlag: FeatureFlagDescribing {
                 defaultValue: .disabled,
                 source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
                 cohortType: OnboardingFavoritesStepCohort.self
+            )
+        case .onboardingSegmentedExperiment:
+            Config(
+                defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSegmentedExperiment),
+                cohortType: OnboardingSegmentedCohort.self
             )
         case .fireDialogSimplified:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fireDialogSimplified))

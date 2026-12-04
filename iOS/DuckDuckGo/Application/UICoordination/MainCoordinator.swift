@@ -179,6 +179,7 @@ final class MainCoordinator {
         self.voiceSessionStateManager = VoiceSessionStateManager()
         FireModeCapability.resolve(using: featureFlagger)
         UnifiedToggleInputFeature.resolve(using: featureFlagger)
+        BrowserToolbarView.usesCompactBottomSpacing = featureFlagger.isFeatureOn(.compactBottomAddressBarSpacing)
         let fireModeCapability = FireModeCapability.create()
         let homePageConfiguration = HomePageConfiguration(variantManager: AppDependencyProvider.shared.variantManager,
                                                           remoteMessagingStore: remoteMessagingService.remoteMessagingClient.store,

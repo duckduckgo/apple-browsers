@@ -568,6 +568,11 @@ final class MainViewController: NSViewController {
 
         mainView.isAIChatOmnibarContainerShown = visible
 
+        if visible {
+            // The row only counts as shown once the panel is on screen.
+            aiChatOmnibarContainerViewController.refreshPromptSuggestions()
+        }
+
         navigationBarViewController.addressBarViewController?.setAIChatOmnibarVisible(visible, shouldKeepSelection: shouldKeepSelection)
 
         if visible {

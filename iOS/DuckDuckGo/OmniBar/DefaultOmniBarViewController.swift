@@ -333,6 +333,18 @@ final class DefaultOmniBarViewController: OmniBarViewController {
 
     // MARK: - Editing Lifecycle Overrides
 
+    override func beginEditing(animated: Bool, forTextEntryMode textEntryMode: TextEntryMode?) {
+        super.beginEditing(animated: animated, forTextEntryMode: textEntryMode)
+
+        // iPhone: the Unified Toggle Input applies the requested mode.
+        // iPad: switch the address bar's own Search/Duck.ai toggle, the same as a tap on it.
+        guard let textEntryMode,
+              dependencies.aiChatAddressBarExperience.shouldShowModeToggle,
+              omniBarView.textField.isFirstResponder else { return }
+
+        setSelectedTextEntryMode(textEntryMode)
+    }
+
     func beginEditingAutomatically(isRequestValid: @escaping () -> Bool = { true }, completion: @escaping (Bool) -> Void) {
         guard isRequestValid() else {
             completion(false)

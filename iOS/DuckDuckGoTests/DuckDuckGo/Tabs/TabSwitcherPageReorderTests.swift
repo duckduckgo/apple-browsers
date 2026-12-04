@@ -27,6 +27,7 @@ final class TabSwitcherPageReorderTests: XCTestCase {
 
     private var model: TabsModel!
     private var pixels: PixelKitMock!
+    private var previews: MockTabPreviewsSource!
     private var page: TabSwitcherPageViewController!
     private var window: UIWindow!
 
@@ -35,9 +36,10 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         let tabs = (0..<5).map { _ in Tab(desktop: false, fireTab: false) }
         model = TabsModel(tabs: tabs, currentIndex: 0, desktop: false)
         pixels = PixelKitMock()
+        previews = MockTabPreviewsSource()
         page = TabSwitcherPageViewController(browsingMode: .normal,
                                              tabsModel: model,
-                                             previewsSource: MockTabPreviewsSource(),
+                                             previewsSource: previews,
                                              tabSwitcherSettings: ReorderTestTabSwitcherSettings(),
                                              trackerCountViewModel: nil,
                                              isFireModeEnabled: false,
@@ -56,6 +58,7 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         window = nil
         page = nil
         pixels = nil
+        previews = nil
         model = nil
         super.tearDown()
     }
@@ -128,24 +131,15 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         XCTAssertEqual(currentCells().map(\.tab), [current])
     }
 
-    func testWhenTabIsMovedThenCurrentTabCellIsNotReloaded() throws {
-        // Reloading the cell crossfades it from a stale snapshot, which flashes the dragged tab.
-        let currentCell = try XCTUnwrap(page.collectionView.cellForItem(at: IndexPath(row: 0, section: 0)))
-
-        drag(from: 2, droppingAt: 4, location: try frameOfTab(at: 4).center)
-        waitForBatchUpdates()
-
-        XCTAssertIdentical(page.collectionView.cellForItem(at: IndexPath(row: 0, section: 0)), currentCell)
-    }
-
-    func testWhenTabIsMovedThenItsCellMovesWithIt() throws {
-        // Deleting the cell and inserting a new one fades the old cell out in its slot, over the tab that took it.
-        let draggedCell = try XCTUnwrap(page.collectionView.cellForItem(at: IndexPath(row: 1, section: 0)))
+    func testWhenTabIsMovedThenNoTabIsReconfigured() throws {
+        // Reconfiguring a cell during the drop shows up as a flash: a reloaded cell crossfades from its old
+        // snapshot, and a deleted cell fades out over the tab that took its slot.
+        let requestsBeforeDrop = previews.previewRequestCount
 
         drag(from: 1, droppingAt: 3, location: try frameOfTab(at: 3).center)
         waitForBatchUpdates()
 
-        XCTAssertIdentical(page.collectionView.cellForItem(at: IndexPath(row: 3, section: 0)), draggedCell)
+        XCTAssertEqual(previews.previewRequestCount, requestsBeforeDrop)
     }
 
     func testWhenTabIsDroppedInItsOwnSlotThenSamePositionPixelFires() throws {
@@ -213,9 +207,11 @@ final class TabSwitcherPageReorderTests: XCTestCase {
         page.collectionView(collectionView, dragSessionDidEnd: session)
     }
 
-    /// The move's batch update finishes, and the border refresh runs, on a later run loop pass.
+    /// The move's batch update and the border refresh finish on later run loop passes.
+    /// The layout pass is what the screen would do next; it builds any cells a reload discarded.
     private func waitForBatchUpdates() {
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        page.collectionView.layoutIfNeeded()
     }
 
     private func currentCells() -> [TabViewCell] {

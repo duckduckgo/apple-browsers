@@ -55,7 +55,10 @@ final class TranslationSettingsViewModel: ObservableObject {
     }
     @Published var isEditing = false
     @Published var askToTranslatePages: Bool {
-        didSet { appSettings.askToTranslatePages = askToTranslatePages }
+        didSet {
+            appSettings.askToTranslatePages = askToTranslatePages
+            instrumentation.fire(.askToggled(enabled: askToTranslatePages))
+        }
     }
 
     private let store: TranslationPacksStoring
@@ -63,6 +66,7 @@ final class TranslationSettingsViewModel: ObservableObject {
     private let locale: Locale
     private let presentToast: PackDeletedToastPresenter
     private let presentDeleteFailedToast: @MainActor () -> Void
+    private let instrumentation: WebPageTranslationInstrumenting
     /// Packs hidden from the list while their Undo toast is on screen.
     private var pendingDeletes: Set<String> = []
 
@@ -70,12 +74,14 @@ final class TranslationSettingsViewModel: ObservableObject {
          appSettings: AppSettings,
          locale: Locale = .current,
          presentToast: @escaping PackDeletedToastPresenter = TranslationSettingsViewModel.presentToastDefault,
-         presentDeleteFailedToast: @escaping @MainActor () -> Void = TranslationSettingsViewModel.presentDeleteFailedToastDefault) {
+         presentDeleteFailedToast: @escaping @MainActor () -> Void = TranslationSettingsViewModel.presentDeleteFailedToastDefault,
+         instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentation()) {
         self.store = store
         self.appSettings = appSettings
         self.locale = locale
         self.presentToast = presentToast
         self.presentDeleteFailedToast = presentDeleteFailedToast
+        self.instrumentation = instrumentation
         self.askToTranslatePages = appSettings.askToTranslatePages
     }
 

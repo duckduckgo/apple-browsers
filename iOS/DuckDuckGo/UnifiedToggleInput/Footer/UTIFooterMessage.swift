@@ -38,6 +38,7 @@ struct UTIFooterItem: Equatable, Identifiable {
         case outOfUsage
         case attachmentPrivacy
         case promptTooLong
+        case voiceUnavailable
         case modelSwitch
         case usageWarning
         case highUsage
@@ -48,6 +49,7 @@ struct UTIFooterItem: Equatable, Identifiable {
             case .termsConsent, .attachmentPrivacy: return .required(blocksSend: false)
             case .outOfUsage: return .required(blocksSend: true)
             case .promptTooLong: return .error(.persistent)
+            case .voiceUnavailable: return .error(.temporary)
             case .modelSwitch: return .action
             case .usageWarning, .highUsage, .multiTabPromotion: return .informational
             }

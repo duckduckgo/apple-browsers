@@ -59,6 +59,10 @@ final class UTIFooterController {
     private var termsOfServiceSendButton: DuckAiTermsOfServiceSendButton = .ask
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
+    private var voiceUnavailableReason: String?
+    static let voiceUnavailableDisplayDuration: TimeInterval = 4
+    private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
+    private var voiceUnavailableHide: DispatchWorkItem?
     private var visibleIDs: Set<UTIFooterItem.ID> = []
     private var reportedTermsOfServiceState = (isVisible: false, isInEffect: false)
     private var retainedMessageIDs: Set<UTIFooterItem.ID>?
@@ -89,7 +93,11 @@ final class UTIFooterController {
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          createImagePixelFiring: CreateImagePixelFiring,
          allowsSubscriptionUpsell: @escaping () -> Bool = { true },
-         animator: Animator? = nil) {
+         animator: Animator? = nil,
+         scheduleVoiceUnavailableHide: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
+             DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+         }) {
+        self.scheduleVoiceUnavailableHide = scheduleVoiceUnavailableHide
         self.termsOfServiceStore = termsOfServiceStore
         self.viewModel = viewModel
         self.highUsageNotice = highUsageNotice
@@ -121,6 +129,9 @@ final class UTIFooterController {
         viewModel?.clear()
         highUsageNotice?.clear()
         attachmentPrivacyNotice?.clear()
+        voiceUnavailableReason = nil
+        voiceUnavailableHide?.cancel()
+        voiceUnavailableHide = nil
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -183,13 +194,42 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// A tap on greyed-out voice shows why it can't continue the chat for a few seconds. Another tap while it shows
+    /// keeps it up for the full time again. Footer cards aren't announced on their own, and this one answers a tap,
+    /// so VoiceOver reads it once when it appears.
+    func showVoiceUnavailable(_ reason: String) {
+        restartVoiceUnavailableHide()
+        guard voiceUnavailableReason != reason else { return }
+        releaseWaitingMessages()
+        voiceUnavailableReason = reason
+        applyCurrentState()
+        UIAccessibility.post(notification: .announcement, argument: reason)
+    }
+
+    private func restartVoiceUnavailableHide() {
+        voiceUnavailableHide?.cancel()
+        let hide = DispatchWorkItem { [weak self] in self?.syncVoiceUnavailable(nil) }
+        voiceUnavailableHide = hide
+        scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
+    }
+
+    func syncVoiceUnavailable(_ reason: String?) {
+        guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
+        voiceUnavailableReason = reason
+        if reason == nil {
+            voiceUnavailableHide?.cancel()
+            voiceUnavailableHide = nil
+        }
+        applyCurrentState()
+    }
+
     func dismiss(_ id: UTIFooterItem.ID) {
         guard visibleIDs.contains(id), currentMessages.first(where: { $0.id == id })?.message.isDismissible == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable: return
         case .modelSwitch:
             modelSwitchNotice = nil
             createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -359,6 +399,9 @@ final class UTIFooterController {
         if let promptOverLimit {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
+        }
+        if let voiceUnavailableReason {
+            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
         }
         if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
         if let warning = viewModel?.warning {

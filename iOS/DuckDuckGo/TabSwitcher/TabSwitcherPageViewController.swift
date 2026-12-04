@@ -417,6 +417,7 @@ class TabSwitcherPageViewController: UIViewController {
                     preview: previewsSource?.preview(for: tab),
                     isFireModeEnabled: isFireModeEnabled,
                     duckAIGridItem: duckAIGridItem(for: tab),
+                    showsTypeChip: duckAIGridContentProvider?.showsTypeChips ?? true,
                     thumbnailLoader: duckAIGridContentProvider)
     }
 

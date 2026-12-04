@@ -59,6 +59,8 @@ import Foundation
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
 /// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
 /// one, carries its Chrome identifier instead of WebKit's, so Proton's server turns on biometric unlock.
+/// Bitwarden's passkey requests go to the app through `passkeyMessageHandlerName`, so "Log in with passkey"
+/// works from its popup.
 ///
 /// Chrome's enum-like constants WebKit lacks (`scripting.ExecutionWorld`, `tabs.TAB_ID_NONE`,
 /// `windows.WINDOW_ID_*`) are defined with Chrome's values. `Symbol.dispose` and `Symbol.asyncDispose`
@@ -76,6 +78,10 @@ public enum WebExtensionAPIStubScript {
     public static let idleMessageHandlerName = "ddgWebExtensionIdle"
 
     public static let clipboardReadMessageHandlerName = "ddgWebExtensionClipboardRead"
+
+    /// Name of the script message handler Bitwarden's passkey requests go through, since WebKit refuses
+    /// them in extension pages (see `WebExtensionPasskeyMessageHandler`).
+    public static let passkeyMessageHandlerName = "ddgWebExtensionPasskey"
     public static let downloadMessageHandlerName = "ddgWebExtensionDownload"
 
     /// Name of the script message handler `chrome.privacy.services` settings go through. It is
@@ -253,12 +259,16 @@ public enum WebExtensionAPIStubScript {
             {
                 // Bitwarden's inline menu only loads its field button from `chrome-extension:`,
                 // `moz-extension:` or `safari-web-extension:` URLs, so on `webkit-extension:` pages the
-                // button never shows.
+                // button never shows. Its "Log in with passkey" asks for its server's passkey from the
+                // popup, which WebKit refuses in an extension page.
                 name: "Bitwarden",
                 matches: function(manifest) {
                     return manifest.homepage_url === "https://bitwarden.com";
                 },
-                apply: reportChromeExtensionProtocol
+                apply: function() {
+                    reportChromeExtensionProtocol();
+                    routePasskeyRequestsToApp();
+                }
             },
             {
                 // Proton's server turns on desktop features such as biometric unlock (`PassDesktopUnlock`)
@@ -295,6 +305,120 @@ public enum WebExtensionAPIStubScript {
                 },
                 enumerable: urlProtocol.enumerable,
                 configurable: true
+            });
+        }
+
+        // WebKit refuses a passkey request from an extension page, because a `webkit-extension:` origin
+        // matches no RP ID. `navigator.credentials.get` sends a request that names an RP ID to the app,
+        // which makes it only for the RP IDs it allows the extension. The answer is shaped like a
+        // `PublicKeyCredential` and passes `instanceof`. A conditional (autofill) request, or one without
+        // an RP ID, goes to WebKit as before. An abort signal doesn't cancel a request already sent.
+        function routePasskeyRequestsToApp() {
+            var credentials = globalThis.navigator && globalThis.navigator.credentials;
+            var handlers = globalThis.webkit && globalThis.webkit.messageHandlers;
+            var handler = handlers && handlers["\(Self.passkeyMessageHandlerName)"];
+            if (!credentials || typeof credentials.get !== "function" || !handler
+                || typeof globalThis.PublicKeyCredential !== "function"
+                || typeof globalThis.AuthenticatorAssertionResponse !== "function"
+                || typeof globalThis.btoa !== "function" || typeof globalThis.atob !== "function") {
+                return;
+            }
+            var originalGet = credentials.get;
+
+            function bytesOf(source) {
+                if (source instanceof ArrayBuffer) {
+                    return new Uint8Array(source);
+                }
+                if (ArrayBuffer.isView(source)) {
+                    return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+                }
+                throw new TypeError("Expected an ArrayBuffer or a view of one");
+            }
+
+            function toBase64URL(source) {
+                var bytes = bytesOf(source);
+                var binary = "";
+                for (var index = 0; index < bytes.length; index++) {
+                    binary += String.fromCharCode(bytes[index]);
+                }
+                return globalThis.btoa(binary).split("+").join("-").split("/").join("_").split("=").join("");
+            }
+
+            function fromBase64URL(string) {
+                var binary = globalThis.atob(string.split("-").join("+").split("_").join("/"));
+                var bytes = new Uint8Array(binary.length);
+                for (var index = 0; index < binary.length; index++) {
+                    bytes[index] = binary.charCodeAt(index);
+                }
+                return bytes.buffer;
+            }
+
+            function setValue(object, name, value) {
+                Object.defineProperty(object, name, { value: value, enumerable: true, configurable: true });
+            }
+
+            function makeCredential(reply, requestsPRF) {
+                var response = Object.create(globalThis.AuthenticatorAssertionResponse.prototype);
+                setValue(response, "clientDataJSON", fromBase64URL(reply.clientDataJSON));
+                setValue(response, "authenticatorData", fromBase64URL(reply.authenticatorData));
+                setValue(response, "signature", fromBase64URL(reply.signature));
+                setValue(response, "userHandle", typeof reply.userHandle === "string" ? fromBase64URL(reply.userHandle) : null);
+
+                var extensionResults = {};
+                if (requestsPRF) {
+                    extensionResults.prf = typeof reply.prfFirst === "string"
+                        ? { results: { first: fromBase64URL(reply.prfFirst) } } : {};
+                }
+
+                var credential = Object.create(globalThis.PublicKeyCredential.prototype);
+                setValue(credential, "id", reply.id);
+                setValue(credential, "rawId", fromBase64URL(reply.id));
+                setValue(credential, "type", "public-key");
+                setValue(credential, "authenticatorAttachment", reply.attachment);
+                setValue(credential, "response", response);
+                setValue(credential, "getClientExtensionResults", function() { return extensionResults; });
+                return credential;
+            }
+
+            function routedGet(options) {
+                var publicKey = options && options.publicKey;
+                if (!publicKey || typeof publicKey.rpId !== "string" || options.mediation === "conditional") {
+                    return originalGet.apply(credentials, arguments);
+                }
+                var request;
+                var requestsPRF = false;
+                try {
+                    request = { rpId: publicKey.rpId, challenge: toBase64URL(publicKey.challenge) };
+                    if (Array.isArray(publicKey.allowCredentials)) {
+                        request.allowCredentials = publicKey.allowCredentials.map(function(descriptor) {
+                            return toBase64URL(descriptor.id);
+                        });
+                    }
+                    if (typeof publicKey.userVerification === "string") {
+                        request.userVerification = publicKey.userVerification;
+                    }
+                    var prf = publicKey.extensions && publicKey.extensions.prf;
+                    if (prf) {
+                        requestsPRF = true;
+                        if (prf.eval && prf.eval.first) {
+                            request.prfFirst = toBase64URL(prf.eval.first);
+                        }
+                    }
+                } catch (error) {
+                    return Promise.reject(error);
+                }
+                return handler.postMessage(request).then(function(reply) {
+                    return makeCredential(reply, requestsPRF);
+                }, function(error) {
+                    if (error && error.message === "TypeError") {
+                        throw new TypeError("The passkey request is malformed.");
+                    }
+                    throw new DOMException("The operation either timed out or was not allowed.", "NotAllowedError");
+                });
+            }
+
+            Object.defineProperty(credentials, "get", {
+                value: routedGet, writable: true, enumerable: true, configurable: true
             });
         }
 

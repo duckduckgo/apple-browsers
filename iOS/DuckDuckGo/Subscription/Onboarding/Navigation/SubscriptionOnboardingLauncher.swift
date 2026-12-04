@@ -67,7 +67,7 @@ extension SubscriptionOnboardingFlowViewModel {
     /// An existing PIR profile marks `.pir` complete. 
     static func postCheckout<PIRScreen: View>(persistor: SubscriptionOnboardingProgressPersisting,
                                               isPIRAvailable: Bool,
-                                              subscriptionManager: any SubscriptionManager,
+                                              subscriptionManager: any SubscriptionStatusProviding,
                                               onFinish: @escaping () -> Void,
                                               onRequestDuckAIChat: ((String?) -> Bool)? = nil,
                                               profileStateManager: DBPProfileStateManaging = DefaultDBPProfileStateManager(keyValueStore: UserDefaults.dbp),
@@ -94,7 +94,7 @@ extension SubscriptionOnboardingFlowViewModel {
     /// Resumes at the first unfinished section, and closes on the summary. Backfills the same as `postCheckout`.
     static func subscriptionSettings<PIRScreen: View>(persistor: SubscriptionOnboardingProgressPersisting,
                                                       isPIRAvailable: Bool,
-                                                      subscriptionManager: any SubscriptionManager,
+                                                      subscriptionManager: any SubscriptionStatusProviding,
                                                       onFinish: @escaping () -> Void,
                                                       onRequestDuckAIChat: ((String?) -> Bool)? = nil,
                                                       profileStateManager: DBPProfileStateManaging = DefaultDBPProfileStateManager(keyValueStore: UserDefaults.dbp),
@@ -119,7 +119,7 @@ extension SubscriptionOnboardingFlowViewModel {
     /// shared body of both entry points above.
     private static func makeProgress(persistor: SubscriptionOnboardingProgressPersisting,
                                      isPIRAvailable: Bool,
-                                     subscriptionManager: any SubscriptionManager,
+                                     subscriptionManager: any SubscriptionStatusProviding,
                                      profileStateManager: DBPProfileStateManaging,
                                      freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
                                      duckAIChatStatus: SubscriptionOnboardingDuckAIChatStatus) async -> SubscriptionOnboardingProgress {

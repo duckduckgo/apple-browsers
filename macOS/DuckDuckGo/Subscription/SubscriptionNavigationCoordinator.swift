@@ -41,10 +41,10 @@ extension WindowControllersManager: SubscriptionTabsShowing {}
 final class SubscriptionNavigationCoordinator {
 
     private let tabShower: SubscriptionTabsShowing
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding
 
     init(tabShower: SubscriptionTabsShowing,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionURLProviding) {
         self.tabShower = tabShower
         self.subscriptionManager = subscriptionManager
     }

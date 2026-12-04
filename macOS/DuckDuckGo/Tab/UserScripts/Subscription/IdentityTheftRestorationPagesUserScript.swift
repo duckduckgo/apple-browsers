@@ -77,7 +77,7 @@ final class IdentityTheftRestorationPagesFeature: Subfeature {
     }
 
     weak var broker: UserScriptMessageBroker?
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding & SubscriptionAccessTokenProviding
     private let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
 
     let featureName = "useIdentityTheftRestoration"
@@ -85,7 +85,7 @@ final class IdentityTheftRestorationPagesFeature: Subfeature {
         HostnameMatchingRule.makeExactRule(for: subscriptionManager.url(for: .baseURL)) ?? .exact(hostname: OriginDomains.duckduckgo)
     ])
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionURLProviding & SubscriptionAccessTokenProviding,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability = DefaultSubscriptionFeatureAvailability()) {
         self.subscriptionManager = subscriptionManager
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability

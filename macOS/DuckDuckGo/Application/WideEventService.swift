@@ -25,12 +25,12 @@ import VPN
 
 actor WideEventService {
     private let wideEvent: WideEventManaging
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let isSyncSetupWideEventEnabled: () -> Bool
 
     private var isProcessing = false
 
-    init(wideEvent: WideEventManaging, subscriptionManager: SubscriptionManager, isSyncSetupWideEventEnabled: @escaping () -> Bool) {
+    init(wideEvent: WideEventManaging, subscriptionManager: any SubscriptionStatusProviding, isSyncSetupWideEventEnabled: @escaping () -> Bool) {
         self.wideEvent = wideEvent
         self.subscriptionManager = subscriptionManager
         self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled

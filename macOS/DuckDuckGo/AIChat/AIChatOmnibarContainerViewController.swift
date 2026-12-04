@@ -443,6 +443,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if submitButtonMode == .voice && submitButton.isEnabled {
             view.window?.makeFirstResponder(submitButton)
         } else {
+            advanceFocusToChipsOrText()
+        }
+    }
+
+    /// The chips sit below every control, so they come last before focus returns to the text.
+    private func advanceFocusToChipsOrText() {
+        if !promptSuggestionsRowView.focusFirstChip() {
             onToolButtonTabPressed?()
         }
     }
@@ -1030,7 +1037,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         submitButton.action = #selector(submitButtonClicked)
         // Tab from the (voice-mode) submit button hands focus back to the textarea — same callback
         // the model picker uses, so the loop closes consistently regardless of which button is last.
-        submitButton.onTabPressed = { [weak self] in self?.onToolButtonTabPressed?() }
+        submitButton.onTabPressed = { [weak self] in self?.advanceFocusToChipsOrText() }
 
         // Conservative initial state — arrow icon. `updateSubmitButtonState(for:)` fires
         // immediately on subscribe and swaps to voice mode if the flag is on and input is empty.
@@ -1314,6 +1321,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             promptSuggestionsRowView.leadingAnchor.constraint(equalTo: suggestionsView.leadingAnchor),
             promptSuggestionsRowView.trailingAnchor.constraint(equalTo: suggestionsView.trailingAnchor)
         ])
+        promptSuggestionsRowView.onTabPressedOnLastChip = { [weak self] in self?.onToolButtonTabPressed?() }
         promptSuggestionsRowView.onChipClicked = { [weak self] chip in
             let selection = chip.selection.map { NSRange(location: $0.start, length: $0.length) }
                 ?? NSRange(location: (chip.text as NSString).length, length: 0)
@@ -1769,7 +1777,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private var visiblePromptSuggestions: [AIChatPromptSuggestionsRowView.Chip] {
-        guard let promptSuggestionsProvider, !isInputBlockedByUsageLimit, !isSuggestionsCollapsedByUnfocus else { return [] }
+        guard let promptSuggestionsProvider,
+              !isInputBlockedByUsageLimit,
+              !isSuggestionsCollapsedByUnfocus,
+              !omnibarController.isSubmitting else { return [] }
         return promptSuggestionsProvider.chips(attachments: attachmentsCarouselView.attachments,
                                                isCreateImageOn: omnibarController.isImageGenerationMode,
                                                text: omnibarController.currentText)

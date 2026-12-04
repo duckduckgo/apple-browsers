@@ -36,15 +36,19 @@ final class AIChatPromptSuggestionsRowView: NSView {
 
     private let separatorView = ColorView(frame: .zero)
     private let stackView = NSStackView()
+    private let leadingInset: CGFloat
 
     private(set) var chips: [Chip] = []
     var onChipClicked: ((Chip) -> Void)?
+    /// Tab on the last shown chip.
+    var onTabPressedOnLastChip: (() -> Void)?
 
     var separatorColor: NSColor = NSColor(designSystemColor: .surfaceDecorationPrimary) {
         didSet { separatorView.backgroundColor = separatorColor }
     }
 
     init(leadingInset: CGFloat) {
+        self.leadingInset = leadingInset
         super.init(frame: .zero)
         separatorView.translatesAutoresizingMaskIntoConstraints = false
         separatorView.backgroundColor = separatorColor
@@ -76,7 +80,7 @@ final class AIChatPromptSuggestionsRowView: NSView {
         guard newChips != chips else { return }
         chips = newChips
         stackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (index, chip) in newChips.enumerated() {
+        for chip in newChips {
             let button = AIChatOmnibarToolButton()
             button.image = DesignSystemImages.Glyphs.Size16.idea
             button.label = chip.label
@@ -85,12 +89,55 @@ final class AIChatPromptSuggestionsRowView: NSView {
             button.setAccessibilityLabel(chip.label)
             button.target = self
             button.action = #selector(chipClicked(_:))
+            button.onTabPressed = { [weak self, weak button] in
+                guard let self, let button else { return }
+                self.focusChip(after: button)
+            }
             button.heightAnchor.constraint(equalToConstant: Constants.chipHeight).isActive = true
             stackView.addArrangedSubview(button)
-            // Chips that don't fit the row's width drop from the end instead of clipping.
-            stackView.setVisibilityPriority(NSStackView.VisibilityPriority(rawValue: Float(1000 - index - 1)), for: button)
         }
         applyThemeStyle()
+        needsLayout = true
+    }
+
+    /// Chips that don't fit the row's width drop from the end instead of shrinking.
+    override func layout() {
+        var remaining = bounds.width - leadingInset * 2
+        var fits = true
+        for case let button as AIChatOmnibarToolButton in stackView.arrangedSubviews {
+            let width = button.intrinsicContentSize.width + (button === stackView.arrangedSubviews.first ? 0 : Constants.chipSpacing)
+            fits = fits && width <= remaining
+            remaining -= width
+            if button.isHidden == fits {
+                button.isHidden = !fits
+            }
+        }
+        super.layout()
+    }
+
+    /// The chips the row's width fits, in order.
+    var shownChipButtons: [AIChatOmnibarToolButton] {
+        guard !isHidden else { return [] }
+        return stackView.arrangedSubviews.compactMap { view in
+            guard let button = view as? AIChatOmnibarToolButton, !button.isHidden else { return nil }
+            return button
+        }
+    }
+
+    /// Returns whether a chip took focus.
+    func focusFirstChip() -> Bool {
+        guard let first = shownChipButtons.first else { return false }
+        first.takeKeyboardFocus()
+        return true
+    }
+
+    private func focusChip(after button: AIChatOmnibarToolButton) {
+        let buttons = shownChipButtons
+        if let index = buttons.firstIndex(of: button), buttons.indices.contains(index + 1) {
+            buttons[index + 1].takeKeyboardFocus()
+        } else {
+            onTabPressedOnLastChip?()
+        }
     }
 
     func applyThemeStyle() {

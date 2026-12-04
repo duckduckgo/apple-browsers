@@ -1415,6 +1415,30 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
     }
 
+    func testWhileASubmitWaitsForAttachments_ThenTheEmptyInputIsMarkedAsSubmitting() async {
+        controller.updateText("hello there")
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+
+        XCTAssertEqual(controller.currentText, "")
+        XCTAssertTrue(controller.isSubmitting)
+
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertFalse(controller.isSubmitting)
+    }
+
     // MARK: - Prompt length limit
 
     func testWhenTypedAndPastedTextReachExactlyTheLimit_ThenThePromptIsSent() async {

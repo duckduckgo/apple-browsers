@@ -200,13 +200,12 @@ extension MainViewController {
         guard animated && !UIAccessibility.isReduceMotionEnabled else {
             // The page modules only come back through the return steps, so a close without travel runs them too.
             coordinator.beginReturnToNewTabPage(inputMode: restingMode)
-            // Resigning first: reparenting a focused text field into the slot makes UIKit refocus it, which re-opens the session.
-            coordinator.viewController.deactivateInput()
             UIView.performWithoutAnimation {
                 coordinator.applyRenderStateForReturnTravel()
                 resizeNewTabPageInputSlotForReturn()
                 transitionSource?.setFocusedPose(nil)
             }
+            coordinator.viewController.deactivateInput()
             viewCoordinator.finishUnifiedToggleInputOmnibarDismiss()
             finish()
             return

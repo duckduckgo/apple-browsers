@@ -2957,7 +2957,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Wróć do karty %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Wróć do…";
+"escapeHatch.returnTo.label" = "Wróć do";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Wróć do karty %1$@, %2$@";

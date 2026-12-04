@@ -2852,7 +2852,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Return to %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Return to…";
+"escapeHatch.returnTo.label" = "Return to";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Return to %1$@, %2$@";

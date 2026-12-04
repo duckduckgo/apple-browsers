@@ -2957,7 +2957,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Înapoi la %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Înapoi la…";
+"escapeHatch.returnTo.label" = "Înapoi la";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Înapoi la %1$@, %2$@";

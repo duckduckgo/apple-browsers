@@ -164,6 +164,45 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(mockDelegate.lastNavigationURL?.host, "github.com")
     }
 
+    // MARK: - Prompt suggestion pixels
+
+    func testWhenPromptIsSentAfterChipFilledInput_ThenSuggestionIsReportedEvenIfTextWasEdited() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("Summarize this file in French")
+        controller.submit()
+
+        XCTAssertEqual(reported, [PromptSuggestionRef(set: .file, id: "summarize")])
+        XCTAssertNil(controller.filledPromptSuggestion)
+    }
+
+    func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("")
+        controller.updateText("something else")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testWhenPromptIsTyped_ThenNoSuggestionIsReported() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.updateText("what is privacy")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
     // MARK: - Terms of Service
 
     func testWhenSubmittedWithAskWhileDisclaimerIsShown_ThenTermsAreAcceptedAndPromptCarriesIt() async {

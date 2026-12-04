@@ -330,10 +330,38 @@ public extension NewTabPageDataModel {
         var promptSuggestions: OmnibarPromptSuggestions?
     }
 
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable {
+        case image, file, createImage
+    }
+
+    /// The chip the sent text came from, even when the user edited it afterwards.
+    struct OmnibarPromptSuggestionRef: Codable, Equatable {
+        public let set: OmnibarPromptSuggestionSet
+        public let id: String
+
+        public init(set: OmnibarPromptSuggestionSet, id: String) {
+            self.set = set
+            self.id = id
+        }
+    }
+
+    /// Params of `omnibar_promptSuggestionsShown`.
+    struct OmnibarPromptSuggestionsShownAction: Codable, Equatable {
+        let set: OmnibarPromptSuggestionSet
+    }
+
     struct OmnibarPromptSuggestions: Codable, Equatable {
         public let image: [OmnibarPromptSuggestion]
         public let file: [OmnibarPromptSuggestion]
         public let createImage: [OmnibarPromptSuggestion]
+
+        public func chips(for set: OmnibarPromptSuggestionSet) -> [OmnibarPromptSuggestion] {
+            switch set {
+            case .image: image
+            case .file: file
+            case .createImage: createImage
+            }
+        }
 
         public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
             self.image = image
@@ -674,6 +702,8 @@ public extension NewTabPageDataModel {
         var suggestedPromptId: String?
         /// Long pastes the page turned into attachments. Omitted when there are none.
         var textPasted: [OmnibarPromptPastedText]?
+        /// Set when the sent text came from a prompt suggestion chip.
+        var promptSuggestion: OmnibarPromptSuggestionRef?
     }
 
     // MARK: - omnibar_getOpenTabs / omnibar_getTabContent (attach tabs)

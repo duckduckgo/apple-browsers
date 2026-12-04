@@ -205,6 +205,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private let promptSuggestionsRowView = AIChatPromptSuggestionsRowView(leadingInset: Constants.toolButtonLeadingInset + Constants.contentLeadingInset)
     private let promptSuggestionsProvider: AIChatPromptSuggestionsProvider?
     private var promptSuggestionsCancellable: AnyCancellable?
+    /// The set the row is showing, so each appearance is reported once.
+    private var shownPromptSuggestionSet: AIChatPromptSuggestionsProvider.ChipSet?
 
     /// Marks the panel's bottom edge. Only needed where the host paints the surface, since
     /// elsewhere the panel's own border already draws it.
@@ -1330,7 +1332,17 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         promptSuggestionsRowView.onChipClicked = { [weak self] chip in
             let selection = chip.selection.map { NSRange(location: $0.start, length: $0.length) }
                 ?? NSRange(location: (chip.text as NSString).length, length: 0)
-            self?.omnibarController.fillPrompt(chip.text, selecting: selection)
+            guard let self else { return }
+            var suggestion: PromptSuggestionRef?
+            if let set = shownPromptSuggestionSet {
+                suggestion = PromptSuggestionRef(set: set, id: chip.id)
+                promptSuggestionsProvider?.reportClicked(set: set, id: chip.id, surface: pixelSurface)
+            }
+            omnibarController.fillPrompt(chip.text, selecting: selection, from: suggestion)
+        }
+        omnibarController.onPromptSubmittedFromSuggestion = { [weak self] suggestion in
+            guard let self else { return }
+            promptSuggestionsProvider?.reportPromptSent(set: suggestion.set, id: suggestion.id, surface: pixelSurface)
         }
         promptSuggestionsCancellable = promptSuggestionsProvider?.changesPublisher
             .receive(on: DispatchQueue.main)
@@ -1781,18 +1793,22 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         onPassthroughHeightNeedsUpdate?()
     }
 
-    private var visiblePromptSuggestions: [AIChatPromptSuggestionsRowView.Chip] {
+    private var pixelSurface: AIChatPromptSuggestionsPixelSurface {
+        AIChatPromptSuggestionsPixelSurface(omnibarController.surface)
+    }
+
+    private var visiblePromptSuggestions: (set: AIChatPromptSuggestionsProvider.ChipSet, chips: [AIChatPromptSuggestionsRowView.Chip])? {
         guard let promptSuggestionsProvider,
               !isInputBlockedByUsageLimit,
               !isSuggestionsCollapsedByUnfocus,
-              !omnibarController.isSubmitting else { return [] }
-        return promptSuggestionsProvider.chips(attachments: attachmentsCarouselView.attachments,
-                                               isCreateImageOn: omnibarController.isImageGenerationMode,
-                                               text: omnibarController.currentText)
+              !omnibarController.isSubmitting else { return nil }
+        return promptSuggestionsProvider.suggestions(attachments: attachmentsCarouselView.attachments,
+                                                     isCreateImageOn: omnibarController.isImageGenerationMode,
+                                                     text: omnibarController.currentText)
     }
 
     private func refreshPromptSuggestions() {
-        guard visiblePromptSuggestions != promptSuggestionsRowView.chips else { return }
+        guard (visiblePromptSuggestions?.chips ?? []) != promptSuggestionsRowView.chips else { return }
         suggestionsHeight = -1
         updateSuggestionsHeight(lastKnownSuggestionsHeight)
     }
@@ -1803,7 +1819,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             lastKnownSuggestionsHeight = newHeight
         }
 
-        let chips = visiblePromptSuggestions
+        let suggestions = visiblePromptSuggestions
+        let chips = suggestions?.chips ?? []
+        if suggestions?.set != shownPromptSuggestionSet {
+            shownPromptSuggestionSet = suggestions?.set
+            if let set = suggestions?.set {
+                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface)
+            }
+        }
         promptSuggestionsRowView.setChips(chips)
         promptSuggestionsRowView.isHidden = chips.isEmpty
 
@@ -1875,6 +1898,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsHeightConstraint?.constant = 0
         promptSuggestionsRowView.setChips([])
         promptSuggestionsRowView.isHidden = true
+        shownPromptSuggestionSet = nil
         // The reservation has to come off too, or the next open sizes the panel as if it were up.
         highUsageNoticeSource?.clear()
         isShowingLauncherPromo = false

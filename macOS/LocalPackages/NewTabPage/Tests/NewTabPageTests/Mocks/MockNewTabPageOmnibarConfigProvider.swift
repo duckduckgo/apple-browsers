@@ -177,6 +177,25 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         launcherPromoResult
     }
 
+    private(set) var promptSuggestionsShownSets: [NewTabPageDataModel.OmnibarPromptSuggestionSet] = []
+    private(set) var promptSuggestionClickedRefs: [NewTabPageDataModel.OmnibarPromptSuggestionRef] = []
+    private(set) var promptSuggestionSentRefs: [NewTabPageDataModel.OmnibarPromptSuggestionRef] = []
+
+    @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {
+        promptSuggestionsShownSets.append(set)
+    }
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionClickedRefs.append(.init(set: set, id: id))
+    }
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionSentRefs.append(.init(set: set, id: id))
+    }
+
     private(set) var launcherPromoShownCallCount = 0
     @MainActor
     func launcherPromoShown() {

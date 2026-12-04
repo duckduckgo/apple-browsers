@@ -719,6 +719,21 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {
+        promptSuggestionsProvider.reportShown(set: set, surface: .newTabPage)
+    }
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionsProvider.reportClicked(set: set, id: id, surface: .newTabPage)
+    }
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionsProvider.reportPromptSent(set: set, id: id, surface: .newTabPage)
+    }
+
+    @MainActor
     func launcherPromoShown() {
         duckAiLauncherPromo?.shown(on: .newTab)
     }

@@ -31,6 +31,8 @@ public class StatisticsLoader {
 
     public typealias Completion =  (() -> Void)
 
+    public static let atbUserInfoKey = "atb"
+
     public static let shared = StatisticsLoader()
 
     private let statisticsStore: StatisticsStore
@@ -211,6 +213,9 @@ public class StatisticsLoader {
                 self.statisticsStore.appRetentionAtb = atb.version
                 self.storeUpdateVersionIfPresent(atb)
                 self.updateUsageSegmentationWithAtb(atb, activityType: .appUse)
+                NotificationCenter.default.post(name: .appUseDAU,
+                                                object: nil,
+                                                userInfo: [StatisticsLoader.atbUserInfoKey: atb.version])
             }
             completion()
         }
@@ -326,4 +331,8 @@ extension UsageSegmentation {
             PixelKit.fire(Pixel.Event.usageSegments, options: .parameters(params))
         }
     }
+}
+
+public extension Notification.Name {
+    static let appUseDAU = Notification.Name("com.duckduckgo.ios.statistics.appUseDAU")
 }

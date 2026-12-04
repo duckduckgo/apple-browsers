@@ -18,8 +18,10 @@
 //
 
 import BrowserServicesKit
+import Core
 import FeatureFlags_iOS
 import Foundation
+@_spi(Testing) import Persistence
 import Testing
 @testable import DuckDuckGo
 
@@ -95,14 +97,16 @@ struct AtRiskSegmentScenarioTests {
     private func evaluate(featureUsage: FeatureUsageProviding = StubFeatureUsage(bookmarksCount: 1),
                           now: Date? = nil,
                           installDate: Date? = nil,
-                          defaults: UserDefaults? = nil) -> Set<AtRiskSegment> {
+                          defaults: UserDefaults? = nil) -> Set<AtRiskSegment>? {
         let installDate = installDate ?? self.installDate
         let now = now ?? self.now
         let userDefaults = defaults ?? self.userDefaults
+        let storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = InMemoryThrowingKeyValueStore().throwingKeyedStoring()
+        try? storage.set(AtRiskSegmentCalendar.atbOffset(atb: atb(day: 0), receivedAt: self.installDate), for: \.atbOffset)
         return AtRiskSegmentEvaluator(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.atRiskSegments]),
                                       thresholds: { AtRiskSegmentThresholds(settings: [:]) },
                                       installDateProvider: { installDate },
-                                      activeDays: ActiveDaysProvider(installDateProvider: { installDate },
+                                      activeDays: ActiveDaysProvider(storage: storage,
                                                                      usageSegmentationStorage: UsageSegmentationStorage(keyValueStore: userDefaults)),
                                       searchCounts: SearchCountStore(userDefaults: userDefaults),
                                       featureUsage: featureUsage,
@@ -151,7 +155,7 @@ struct AtRiskSegmentScenarioTests {
         recordSearches(16, daysBeforeToday: 14...19)
         recordSearches(1, daysBeforeToday: AtRiskSegmentWindow.recent)
 
-        #expect(evaluate().contains(.highVolume) == false)
+        #expect(evaluate()?.contains(.highVolume) == false)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -163,7 +167,7 @@ struct AtRiskSegmentScenarioTests {
 
         // Back to every day: no segment.
         recordAppUse(days: Array(43...56))
-        #expect(evaluate(now: date(day: 56)).isEmpty)
+        #expect(evaluate(now: date(day: 56)) == [])
 
         // Still every day, but searches drop from a high volume to a low one: high volume only.
         recordAppUse(days: Array(57...84))
@@ -181,6 +185,6 @@ struct AtRiskSegmentScenarioTests {
         let reinstalled = UserDefaults(suiteName: UUID().uuidString)!
         UsageSegmentationStorage(keyValueStore: reinstalled).appUseAtbs = [atb(day: 37), atb(day: 38), atb(day: 39)]
 
-        #expect(evaluate(installDate: date(day: 37), defaults: reinstalled).isEmpty)
+        #expect(evaluate(installDate: date(day: 37), defaults: reinstalled) == [])
     }
 }

@@ -295,12 +295,14 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
         let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
                                                             searchCounts: searchCountStore,
-                                                            featureUsage: featureUsageProvider)
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: AtRiskSegmentAppInputs(storage: atRiskSegmentStorage))
         let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
-                                                        storage: appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring(),
+                                                        storage: atRiskSegmentStorage,
                                                         matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,

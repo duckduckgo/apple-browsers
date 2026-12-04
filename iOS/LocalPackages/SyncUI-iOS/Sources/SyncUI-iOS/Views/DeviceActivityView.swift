@@ -25,6 +25,7 @@ import SwiftUI
 struct DeviceActivityView: View {
 
     @ObservedObject var model: DeviceActivityViewModel
+    var isOnlyThisDeviceSynced = false
     private static let relativeDateFormatter = RelativeDateTimeFormatter()
 
     private enum RelativeTime {
@@ -36,6 +37,14 @@ struct DeviceActivityView: View {
     }
 
     var body: some View {
+        if #available(iOS 17.0, *) {
+            activityList.listSectionSpacing(16)
+        } else {
+            activityList
+        }
+    }
+
+    private var activityList: some View {
         List {
             if model.isLoading && model.entries.isEmpty {
                 Section {
@@ -46,7 +55,9 @@ struct DeviceActivityView: View {
                 }
             } else if model.entries.isEmpty && model.hasLoaded && model.error == nil {
                 Section {
-                    Text(UserText.deviceActivityEmpty)
+                    Text(isOnlyThisDeviceSynced ? UserText.deviceActivityOnlyThisDevice : UserText.deviceActivityEmpty)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                         .daxBodyRegular()
                         .foregroundColor(Color(designSystemColor: .textPrimary))
                         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
@@ -151,19 +162,20 @@ struct DeviceActivityView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
+                Text(UserText.deviceActivityRowTitle(
+                    action: entry.action == .synced ? UserText.deviceActivitySynced : UserText.deviceActivityRemoved,
+                    deviceName: entry.deviceName
+                ))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .daxBodyRegular()
+                .foregroundColor(Color(designSystemColor: .textPrimary))
                 Text(Self.relativeDateString(for: entry.date, relativeTo: Date()))
-                    .daxBodyRegular()
-                    .foregroundColor(Color(designSystemColor: .textPrimary))
-                Text(entry.deviceName)
                     .daxFootnoteRegular()
                     .foregroundColor(Color(designSystemColor: .textSecondary))
             }
-            Spacer(minLength: 8)
-            Text(entry.action == .synced ? UserText.deviceActivitySynced : UserText.deviceActivityRemoved)
-                .daxFootnoteRegular()
-                .foregroundColor(Color(designSystemColor: .textSecondary))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 4)
         .listRowBackground(
             backgroundColor
                 .animation(.easeInOut(duration: 1.0), value: isNewActivity)

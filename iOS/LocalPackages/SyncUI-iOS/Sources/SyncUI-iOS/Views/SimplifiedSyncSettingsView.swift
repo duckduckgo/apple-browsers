@@ -331,10 +331,10 @@ extension SimplifiedSyncSettingsView {
     @ViewBuilder
     var syncEnabledSections: some View {
         syncedDevicesSection
+        deviceActivitySection
         getDesktopBrowserSection(source: .activated)
         bookmarksSection
         recoverySection
-        deviceActivitySection
         deleteSection
     }
 
@@ -624,7 +624,7 @@ extension SimplifiedSyncSettingsView {
         if model.canShowDeviceActivity,
            let deviceActivityViewModel = model.deviceActivityViewModel {
             // Keep programmatic navigation mounted even when the entry-point row is below the fold.
-            NavigationLink(destination: DeviceActivityView(model: deviceActivityViewModel)
+            NavigationLink(destination: DeviceActivityView(model: deviceActivityViewModel, isOnlyThisDeviceSynced: model.isOnlyThisDeviceSynced)
                 .onAppear(perform: model.deviceActivityDidOpen), isActive: $model.isDeviceActivityPresented) {
                 EmptyView()
             }

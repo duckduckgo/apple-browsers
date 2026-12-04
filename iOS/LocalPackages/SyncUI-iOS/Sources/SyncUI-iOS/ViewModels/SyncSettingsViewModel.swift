@@ -685,6 +685,10 @@ public class SyncSettingsViewModel: ObservableObject {
         devices.first(where: { $0.isThisDevice })?.name
     }
 
+    var isOnlyThisDeviceSynced: Bool {
+        devices.count == 1 && devices.first?.isThisDevice == true
+    }
+
     var isDeleteServerDataSelectedByDefault: Bool {
         devices.count == 1
     }

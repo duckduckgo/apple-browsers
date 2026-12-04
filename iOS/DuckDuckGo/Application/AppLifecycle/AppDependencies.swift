@@ -66,7 +66,7 @@ struct AppServices {
     let applicationShortcutItemsService: ApplicationShortcutItemsService
     let eventHubService: EventHubService
     let searchCountMonitor: SearchCountMonitor
-    let atRiskSegmentEvaluator: AtRiskSegmentEvaluator
+    let atRiskSegmentMonitor: AtRiskSegmentMonitor
 
 }
 

@@ -29,7 +29,7 @@ final class TokenRefresherTests: XCTestCase {
 
     override func setUp() async throws {
         mockOAuthService = MockOAuthService()
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         eventCapture = OAuthEventCapture()
         refresher = DefaultTokenRefresher(authService: mockOAuthService,
                                           clientID: "client",

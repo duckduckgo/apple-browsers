@@ -30,7 +30,7 @@ let package = Package(
         .library(name: "Subscription", targets: ["Subscription"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/vapor/jwt-kit.git", exact: "4.13.5"),
+        .package(url: "https://github.com/federicocappelli/jwt-kit.git", branch: "lower-macos-12"),
         .package(path: "../WideEvent"),
         .package(path: "../DDGError"),
         .package(path: "../Common"),

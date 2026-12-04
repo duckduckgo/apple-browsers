@@ -66,7 +66,7 @@ public struct EnvironmentResolvingOAuthService: OAuthService {
         try await current.logout(accessToken: accessToken)
     }
 
-    public func getJWTSigners() async throws -> JWTSigners {
-        try await current.getJWTSigners()
+    public func getJWTKeys() async throws -> JWTKeyCollection {
+        try await current.getJWTKeys()
     }
 }

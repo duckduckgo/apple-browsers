@@ -29,31 +29,37 @@ final class TokenContainerTests: XCTestCase {
     }
 
     // Test invalid scope in access token
-    func testAccessTokenInvalidScope() {
+    func testAccessTokenInvalidScope() async {
         let token = OAuthTokensFactory.makeAccessToken(scope: "invalid-scope")
-        XCTAssertThrowsError(try token.verify(using: .hs256(key: "secret"))) { error in
+        do {
+            try await token.verify(using: UnusedAlgorithm())
+            XCTFail("Expected invalidTokenScope error.")
+        } catch {
             XCTAssertEqual(error as? TokenPayloadError, .invalidTokenScope, "Expected invalidTokenScope error.")
         }
     }
 
     // Test invalid scope in refresh token
-    func testRefreshTokenInvalidScope() {
+    func testRefreshTokenInvalidScope() async {
         let token = OAuthTokensFactory.makeRefreshToken(scope: "invalid-scope")
-        XCTAssertThrowsError(try token.verify(using: .hs256(key: "secret"))) { error in
+        do {
+            try await token.verify(using: UnusedAlgorithm())
+            XCTFail("Expected invalidTokenScope error.")
+        } catch {
             XCTAssertEqual(error as? TokenPayloadError, .invalidTokenScope, "Expected invalidTokenScope error.")
         }
     }
 
     // Test valid scope in access token
-    func testAccessTokenValidScope() {
+    func testAccessTokenValidScope() async throws {
         let token = OAuthTokensFactory.makeAccessToken(scope: "privacypro")
-        XCTAssertNoThrow(try token.verify(using: .hs256(key: "secret")), "Expected no error for valid scope.")
+        try await token.verify(using: UnusedAlgorithm())
     }
 
     // Test valid scope in refresh token
-    func testRefreshTokenValidScope() {
+    func testRefreshTokenValidScope() async throws {
         let token = OAuthTokensFactory.makeRefreshToken(scope: "refresh")
-        XCTAssertNoThrow(try token.verify(using: .hs256(key: "secret")), "Expected no error for valid scope.")
+        try await token.verify(using: UnusedAlgorithm())
     }
 
     // Test entitlements with multiple types, including unsupported
@@ -134,5 +140,18 @@ final class TokenContainerTests: XCTestCase {
         XCTAssertEqual(container.refreshToken, tokenContainer.refreshToken)
         XCTAssertEqual(container.decodedAccessToken, tokenContainer.decodedAccessToken)
         XCTAssertEqual(container.decodedRefreshToken, tokenContainer.decodedRefreshToken)
+    }
+}
+
+/// Algorithm passed to `JWTPayload.verify(using:)`, which checks claims only and never signs.
+private struct UnusedAlgorithm: JWTAlgorithm {
+    let name = "unused"
+
+    func sign(_ plaintext: some DataProtocol) throws -> [UInt8] {
+        []
+    }
+
+    func verify(_ signature: some DataProtocol, signs plaintext: some DataProtocol) throws -> Bool {
+        false
     }
 }

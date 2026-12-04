@@ -385,7 +385,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localValid_expiredToken_refreshesAndStoresTheNewToken() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .success( OAuthTokensFactory.makeValidOAuthTokenResponse())
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
         let refreshed = OAuthTokensFactory.makeValidTokenContainer()
@@ -401,7 +401,7 @@ final class OAuthClientTests: XCTestCase {
 
     /// A token that expires within the expiry buffer is treated as expired and refreshed.
     func testGetTokens_localValid_tokenExpiringSoon_refreshesIt() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeTokenContainer(thatExpiresIn: .seconds(25)))
         mockOAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         await tokenRefresher.setTestingDecodedTokenContainers([OAuthTokensFactory.makeValidTokenContainer()])
@@ -414,7 +414,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localValid_refreshFails_throwsAndKeepsTheStoredToken() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .failure(OAuthServiceError.invalidResponseCode(HTTPStatusCode.gatewayTimeout))
         let stored = OAuthTokensFactory.makeExpiredTokenContainer()
         try tokenStorage.saveTokenContainer(stored)
@@ -501,7 +501,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localForceRefresh_expiredToken_refreshesAndStoresTheNewToken() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .success( OAuthTokensFactory.makeValidOAuthTokenResponse())
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
         let refreshed = TokenContainer(accessToken: "accessToken",
@@ -532,7 +532,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localForceRefresh_refreshFails_throwsAndKeepsTheStoredToken() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .failure(OAuthServiceError.invalidResponseCode(HTTPStatusCode.gatewayTimeout))
         let stored = OAuthTokensFactory.makeExpiredTokenContainer()
         try tokenStorage.saveTokenContainer(stored)
@@ -551,7 +551,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localForceRefresh_refreshUnknownAccount_throwsUnknownAccount() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .failure(makeAuthAPIError(.unknownAccount))
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
 
@@ -584,7 +584,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testGetTokens_localForceRefresh_concurrentCalls_refreshOnce() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         mockOAuthService.setRefreshAccessTokenDelay(100_000_000) // 0.1 seconds
 
@@ -937,7 +937,7 @@ final class OAuthClientTests: XCTestCase {
     // MARK: - Event Mapping
 
     func testEventMapping_successfulRefresh() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
 
@@ -948,7 +948,7 @@ final class OAuthClientTests: XCTestCase {
     }
 
     func testEventMapping_failedRefresh() async throws {
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .failure(OAuthServiceError.invalidResponseCode(HTTPStatusCode.gatewayTimeout))
         try tokenStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
 

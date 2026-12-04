@@ -117,7 +117,7 @@ final class AtRiskSegmentMonitor {
         guard !segments.isEmpty else { return }
         pixelFiring?.fire(AtRiskSegmentPixel.firstEntered(segments), frequency: .uniqueByName)
         for segment in segments.sorted(by: { $0.pixelValue < $1.pixelValue }) {
-            pixelFiring?.fire(AtRiskSegmentPixel.entered(segment), frequency: .uniqueByNameAndParameters)
+            pixelFiring?.fire(AtRiskSegmentPixel.entered(segment), frequency: .uniqueByNameAndParameters, options: .withoutAppVersion)
         }
     }
 }

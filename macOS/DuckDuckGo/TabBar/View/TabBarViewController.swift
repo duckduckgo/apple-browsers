@@ -1495,6 +1495,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateDuckAIChromeSegmentedControlState()
+                self?.updateTranslateDot()
             }
         aiChatFloatingStateCancellable = aiChatCoordinator?.chatFloatingStateDidChangePublisher
             .receive(on: DispatchQueue.main)
@@ -1711,7 +1712,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
         let browserTools = NSApp.delegateTyped.aiChatBrowserToolsService
         if let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid,
-           browserTools.permissionPrompts.translateOfferLanguageCode(for: tabID) != nil {
+           browserTools.permissionPrompts.showsTranslateItem(for: tabID, in: tabCollectionViewModel) {
             let translateItem = NSMenuItem(title: UserText.aiChatMenuTranslateAndSummarize, action: #selector(duckAIMenuTranslateAction), keyEquivalent: "")
             translateItem.target = self
             // The tab the menu was built for, even if a tool prompt selects another one while it is open.

@@ -183,12 +183,19 @@ final class BrowserToolPermissionPromptPresenter {
         translatablePages[tabID]?.languageCode
     }
 
+    /// Whether the Duck.ai menu offers Translate and Summarize for `tabID` in `collection`.
+    func showsTranslateItem(for tabID: TabIdentifier, in collection: TabCollectionViewModel) -> Bool {
+        // Read now: a tab moved to another window can have its sidebar opened there, which no observer reports.
+        translatablePages[tabID] != nil && windowController(for: collection)?.mainViewController.aiChatCoordinator.isSidebarOpen(for: tabID) != true
+    }
+
     func showsTranslateDot(for tabID: TabIdentifier, in collection: TabCollectionViewModel) -> Bool {
-        translatablePages[tabID]?.isDotCleared == false && !promptHoldsDuckAIButton(of: collection, for: tabID)
+        showsTranslateItem(for: tabID, in: collection) && translatablePages[tabID]?.isDotCleared == false
+            && !promptHoldsDuckAIButton(of: collection, for: tabID)
     }
 
     func translate(tabID: TabIdentifier, in collection: TabCollectionViewModel) {
-        guard translatablePages[tabID] != nil else { return }
+        guard showsTranslateItem(for: tabID, in: collection), collection.selectedTabViewModel?.tab.uuid == tabID else { return }
         translatablePages[tabID]?.isDotCleared = true
         refreshTranslateDots()
         let translator = windowController(for: collection)?.mainViewController.aiChatTranslator

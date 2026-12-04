@@ -125,6 +125,17 @@ struct TranslateDotPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Translating a tab that is no longer selected keeps its dot", .timeLimit(.minutes(1)))
+    func translateUnselectedTab() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(1))
+        collection.select(at: .unpinned(0))
+
+        presenter.translate(tabID: tabID(1), in: collection)
+
+        #expect(showsDot(1))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A closed tab's page goes away", .timeLimit(.minutes(1)))
     func closedTab() {
         let closedTabID = tabID(1)

@@ -128,7 +128,7 @@ struct Foreground: ForegroundHandling {
     /// **Important note**
     /// If your service needs to perform async work, handle it **within the service** instead of spawning `Task {}` blocks here.
     /// This ensures that each service manages its own async execution without unnecessary indirection.
-    func onTransition() {
+    func onTransition(onAppReadyForInteractions: @escaping @MainActor () -> Void) {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
 
         // Close the previous session before foreground work can report another prompt.
@@ -153,7 +153,7 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
-                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
+                onAppReadyForInteractions()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()

@@ -21,13 +21,20 @@ import UIKit
 import Testing
 import BrowserServicesKit
 import PrivacyConfig
+import FeatureFlags_iOS
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 
 private final class TestStartupFailureInstrumentation: StartupFailureInstrumentation {
     var events = [String]()
+    var configuredFeatureFlagger: (any FeatureFlagger)?
+    var configuredFeature: (any FeatureFlagDescribing)?
 
-    func configure(featureFlagger: any FeatureFlagger, feature: any FeatureFlagDescribing) {}
+    func configure(featureFlagger: any FeatureFlagger, feature: any FeatureFlagDescribing) {
+        configuredFeatureFlagger = featureFlagger
+        configuredFeature = feature
+        events.append("configure")
+    }
     func recordFailure() { events.append("failure") }
     func recordUserReturnedToApp() { events.append("returned") }
     func recordSuccessfulStartup() { events.append("recovered") }
@@ -37,12 +44,14 @@ private final class TestStartupFailureInstrumentation: StartupFailureInstrumenta
 final class MockInitializing: InitializingHandling {
 
     var shouldThrowOnLaunching = false
-    var receivedStartupFailureInstrumentation: (any StartupFailureInstrumentation)?
+    let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.startupFailureMetrics])
+    var onLaunchWork: (() -> Void)?
 
     init() {}
 
-    func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling {
-        receivedStartupFailureInstrumentation = startupFailureInstrumentation
+    func makeLaunchingState(onFeatureFlaggerReady: @MainActor (any FeatureFlagger) -> Void) throws -> any LaunchingHandling {
+        onFeatureFlaggerReady(featureFlagger)
+        onLaunchWork?()
         if shouldThrowOnLaunching {
             let underlying = NSError(domain: "com.example", code: 13, userInfo: nil)
 
@@ -121,8 +130,12 @@ final class MockForeground: ForegroundHandling {
     var willLeaveCalled: Bool { eventLog.contains("willLeave") }
     var didReturnCalled: Bool { eventLog.contains("didReturn") }
     var handleActionCalled: Bool { eventLog.contains("handleAction") }
+    var onAppReadyForInteractions: (@MainActor () -> Void)?
 
-    func onTransition() { eventLog.append("onTransition") }
+    func onTransition(onAppReadyForInteractions: @escaping @MainActor () -> Void) {
+        eventLog.append("onTransition")
+        self.onAppReadyForInteractions = onAppReadyForInteractions
+    }
     func willLeave() { eventLog.append("willLeave") }
     func didReturn() { eventLog.append("didReturn") }
     func handle(_ action: AppAction) { eventLog.append("handleAction") }
@@ -199,32 +212,37 @@ final class MockTerminatingStateFactory: TerminatingStateFactory {
 }
 
 @MainActor
-@Suite("Startup failure instrumentation injection tests")
-struct StartupFailureInstrumentationInjectionTests {
+@Suite("Startup failure instrumentation coordination tests")
+struct StartupFailureInstrumentationTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("The state machine passes its tracker to startup", .timeLimit(.minutes(1)))
-    func forwardsOwnedTracker() {
+    @Test("Feature-flag readiness configures metrics and records the attempt before launch work", .timeLimit(.minutes(1)))
+    func recordsAttemptBeforeLaunchWork() {
         let initializing = MockInitializing()
         let instrumentation = TestStartupFailureInstrumentation()
+        initializing.onLaunchWork = {
+            #expect(instrumentation.events == ["configure", "returned"])
+        }
         let stateMachine = AppStateMachine(initialState: .initializing(initializing), launchBreadcrumb: .testing,
                                           startupFailureInstrumentation: instrumentation)
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
-        #expect((initializing.receivedStartupFailureInstrumentation as? TestStartupFailureInstrumentation) === instrumentation)
-        #expect(instrumentation.events.isEmpty)
+        #expect((instrumentation.configuredFeatureFlagger as? MockFeatureFlagger) === initializing.featureFlagger)
+        #expect((instrumentation.configuredFeature as? FeatureFlag) == .startupFailureMetrics)
+        #expect(instrumentation.events == ["configure", "returned"])
+        #expect(stateMachine.currentState.name == "launching")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A startup error is recorded before constructing the terminating state", .timeLimit(.minutes(1)))
+    @Test("A failed attempt is recorded before constructing the terminating state", .timeLimit(.minutes(1)))
     func recordsStartupFailureBeforeTermination() {
         let initializing = MockInitializing()
         initializing.shouldThrowOnLaunching = true
         let instrumentation = TestStartupFailureInstrumentation()
         let terminatingStateFactory = MockTerminatingStateFactory()
         terminatingStateFactory.onMakeTerminatingState = {
-            #expect(instrumentation.events == ["failure"])
+            #expect(instrumentation.events == ["configure", "returned", "failure"])
         }
         let stateMachine = AppStateMachine(initialState: .initializing(initializing),
                                           terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
@@ -232,8 +250,38 @@ struct StartupFailureInstrumentationInjectionTests {
 
         stateMachine.handle(.didFinishLaunching(isTesting: false))
 
-        #expect(instrumentation.events == ["failure"])
+        #expect(instrumentation.events == ["configure", "returned", "failure"])
         #expect(stateMachine.currentState.name == "terminating")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Recovery waits for app readiness on cold and warm foreground transitions", .timeLimit(.minutes(1)),
+          arguments: [false, true], [false, true])
+    func recordsRecoveryOnlyWhenReady(fromBackground: Bool, returnsToBackgroundBeforeReady: Bool) throws {
+        let initialState: AppState = fromBackground
+            ? .background(MockBackground())
+            : .connected(MockConnected(actionToHandle: nil, window: UIWindow()))
+        let instrumentation = TestStartupFailureInstrumentation()
+        let stateMachine = AppStateMachine(initialState: initialState, launchBreadcrumb: .testing,
+                                          startupFailureInstrumentation: instrumentation)
+
+        stateMachine.handle(.didBecomeActive)
+
+        #expect(instrumentation.events.isEmpty)
+        guard case .foreground(let foreground) = stateMachine.currentState else {
+            Issue.record("Expected the foreground state")
+            return
+        }
+        let foregroundMock = try #require(foreground as? MockForeground)
+        let ready = try #require(foregroundMock.onAppReadyForInteractions)
+        if returnsToBackgroundBeforeReady {
+            stateMachine.handle(.didEnterBackground)
+            #expect(instrumentation.events.isEmpty)
+        }
+
+        ready()
+
+        #expect(instrumentation.events == ["recovered"])
     }
 
 }

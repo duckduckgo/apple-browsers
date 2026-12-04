@@ -21,6 +21,8 @@ import UIKit
 import BrowserServicesKit
 import Core
 import PixelKit
+import PrivacyConfig
+import FeatureFlags_iOS
 
 enum AppEvent {
 
@@ -90,7 +92,7 @@ protocol InitializingHandling {
 
     init()
 
-    func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling
+    func makeLaunchingState(onFeatureFlaggerReady: @MainActor (any FeatureFlagger) -> Void) throws -> any LaunchingHandling
 
 }
 
@@ -115,7 +117,7 @@ protocol ConnectedHandling {
 @MainActor
 protocol ForegroundHandling {
 
-    func onTransition()
+    func onTransition(onAppReadyForInteractions: @escaping @MainActor () -> Void)
     func willLeave()
     func didReturn()
     func handle(_ action: AppAction)
@@ -241,7 +243,10 @@ final class AppStateMachine {
         } else {
             launchBreadcrumb.startLaunch()
             do {
-                let launching = try initializing.makeLaunchingState(startupFailureInstrumentation: startupFailureInstrumentation)
+                let launching = try initializing.makeLaunchingState { featureFlagger in
+                    startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+                    startupFailureInstrumentation.recordUserReturnedToApp()
+                }
                 launchBreadcrumb.mark(.launched)
                 currentState = .launching(launching)
             } catch {
@@ -269,11 +274,7 @@ final class AppStateMachine {
         switch event {
         case .didBecomeActive:
             let connected = connected.loadInitialViewIfPending(actionToHandle: actionToHandle)
-            let foreground = connected.makeForegroundState(actionToHandle: actionToHandle)
-            foreground.onTransition()
-            foreground.didReturn()
-            actionToHandle = nil
-            currentState = .foreground(foreground)
+            transitionToForeground(connected.makeForegroundState(actionToHandle: actionToHandle))
         case .didEnterBackground:
             let background = connected.makeBackgroundState()
             background.onTransition()
@@ -316,11 +317,7 @@ final class AppStateMachine {
     private func respond(to event: AppEvent, in background: BackgroundHandling) {
         switch event {
         case .didBecomeActive:
-            let foreground = background.makeForegroundState(actionToHandle: actionToHandle)
-            foreground.onTransition()
-            foreground.didReturn()
-            actionToHandle = nil
-            currentState = .foreground(foreground)
+            transitionToForeground(background.makeForegroundState(actionToHandle: actionToHandle))
         case .didEnterBackground:
             background.didReturn()
             actionToHandle = nil
@@ -332,6 +329,15 @@ final class AppStateMachine {
         default:
             handleUnexpectedEvent(event, for: .background(background))
         }
+    }
+
+    private func transitionToForeground(_ foreground: ForegroundHandling) {
+        foreground.onTransition { [weak self] in
+            self?.startupFailureInstrumentation.recordSuccessfulStartup()
+        }
+        foreground.didReturn()
+        actionToHandle = nil
+        currentState = .foreground(foreground)
     }
 
     private func respond(to event: AppEvent, in simulated: Simulated) {

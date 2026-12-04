@@ -59,7 +59,6 @@ struct Launching: LaunchingHandling {
     private let didFinishLaunchingStartTime = CFAbsoluteTimeGetCurrent()
 
     private let configuration: AppConfiguration
-    private let startupFailureInstrumentation: any StartupFailureInstrumentation
     private let services: AppServices
     private let mainCoordinator: MainCoordinator
     private let launchTaskManager = LaunchTaskManager()
@@ -69,10 +68,8 @@ struct Launching: LaunchingHandling {
 
     // MARK: - Handle application(_:didFinishLaunchingWithOptions:) logic here
 
-    init(startupFailureInstrumentation: any StartupFailureInstrumentation) throws {
-        self.startupFailureInstrumentation = startupFailureInstrumentation
-        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
-        startupFailureInstrumentation.recordUserReturnedToApp()
+    init(onFeatureFlaggerReady: @MainActor (any FeatureFlagger) -> Void) throws {
+        onFeatureFlaggerReady(featureFlagger)
         let launchBackgroundTask = LaunchBackgroundTask(featureFlagger: featureFlagger)
         defer { launchBackgroundTask.end() }
 
@@ -670,7 +667,6 @@ struct Launching: LaunchingHandling {
 
     private var appDependencies: AppDependencies {
         .init(
-            startupFailureInstrumentation: startupFailureInstrumentation,
             mainCoordinator: mainCoordinator,
             services: services,
             launchTaskManager: launchTaskManager,

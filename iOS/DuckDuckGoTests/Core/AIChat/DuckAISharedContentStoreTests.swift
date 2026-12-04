@@ -51,7 +51,7 @@ final class DuckAISharedContentStoreTests {
         let loaded = try store.load(contentID: id)
         #expect(loaded == content)
         let data = try Data(contentsOf: try store.fileURL(for: file, contentID: id))
-        #expect(String(decoding: data, as: UTF8.self) == "jpeg")
+        #expect(String(bytes: data, encoding: .utf8) == "jpeg")
     }
 
     @available(iOS 16, macOS 13, *)

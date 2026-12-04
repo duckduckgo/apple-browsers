@@ -39,6 +39,20 @@ struct FireRequest {
     let trigger: Trigger
     let scope: Scope
     let source: Source
+    let confirmationUI: ConfirmationUI?
+
+    init(options: Options, trigger: Trigger, scope: Scope, source: Source, confirmationUI: ConfirmationUI? = nil) {
+        self.options = options
+        self.trigger = trigger
+        self.scope = scope
+        self.source = source
+        self.confirmationUI = confirmationUI
+    }
+
+    enum ConfirmationUI {
+        case legacy
+        case slide
+    }
     
     struct Options: OptionSet {
         
@@ -77,7 +91,6 @@ struct FireRequest {
         case escapeHatch
         case tabSwitcher
         case settings
-        case quickFire
         case deeplink
         case autoClear
         case chatSuggestions
@@ -285,11 +298,11 @@ class FireExecutor: FireExecuting {
         }
 
         burnInProgress = true
-        let browserToolsToken = beginBrowserToolsClearing(browserToolsTarget(for: request.scope))
+        let browserToolsToken = browserToolsTarget(for: request.scope).flatMap { tabManager.browserToolsService.beginFireClearing($0) }
         defer {
             if let browserToolsToken { tabManager.browserToolsService.endClearing(browserToolsToken) }
         }
-        pixelsReporter.burnDidStart()
+        pixelsReporter.burnDidStart(request: request)
         // Leaving the app mid-Fire would otherwise suspend it with the burn half done.
         backgroundTask.begin()
         defer {

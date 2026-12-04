@@ -101,6 +101,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     if resolved.returncode:
         return 2, dict(proof=path, ok=False, code="BAD_BASE", message=f"--base {ref!r} is not a commit")
     sha = resolved.stdout.strip()
+    # The base build uses VERIFY_IOS_PACKAGES with resolution off, and that dir only has this checkout's versions
+    if env.PACKAGES and run(["git", "-C", ROOT, "diff", "--quiet", sha, "--", env.RESOLVED]).returncode:
+        return 2, dict(proof=path, ok=False, code="BASE_PACKAGES_DIFFER",
+                       message=f"--base {ref!r} pins different Swift packages than this checkout, and VERIFY_IOS_PACKAGES "
+                               "only has this checkout's: compare against a base with the same Package.resolved")
     attempt = harness._new_attempt(f"{os.path.splitext(os.path.basename(path))[0]}-vs-base",
                                    harness.evidence_root(decision_log, evidence_dir))
     proof = shutil.copy2(path, f"{attempt}/proof.py")
@@ -108,12 +113,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     worktree = os.path.join(env.HOME, "base", sha[:12])   # outside the checkout; its basename keys its simulators
     before = after = None
     skipped, missing = dict(status="cancelled", reason="cancelled"), "error"
-    old = {s: signal.signal(s, harness._on_signal) for s in (signal.SIGINT, signal.SIGTERM)}
+    old = harness._catch(harness._on_signal)
     try:
         before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems)
         if before:
-            signal.signal(signal.SIGINT, old[signal.SIGINT])   # harness.prove handles its own signals
-            signal.signal(signal.SIGTERM, old[signal.SIGTERM])
+            harness._restore(old)   # harness.prove handles its own signals
             code, out = harness.prove(proof, devices, evidence_dir=f"{attempt}/after", video=video)
             after, missing = out.get("evidence"), "cancelled" if code == 130 else "error"
         else:
@@ -186,13 +190,13 @@ def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problem
 
 def _step(cmd, cwd, log, interruptible=True):
     """Run `cmd` in `cwd`, appending its command line and output to `log`; returns (exit code, stdout). The child is
-    always waited for, so it can clean up its simulators: SIGTERM is passed on to it (Ctrl-C from the terminal reaches it
+    always waited for, so it can clean up its simulators: SIGTERM and SIGHUP are passed on to it (Ctrl-C from the terminal reaches it
     directly), and a signal raises harness._Stop once it has exited. Not `interruptible`: the child runs in its own
     session, out of reach of the terminal's Ctrl-C, and signals are ignored."""
     stopped = []
 
     def on_signal(signum, _frame):
-        if signum == signal.SIGTERM and not stopped:   # Ctrl-C reaches the child from the terminal by itself
+        if signum != signal.SIGINT and not stopped:   # Ctrl-C reaches the child from the terminal by itself
             p.send_signal(signum)
         stopped.append(signum)
     with open(log, "a") as f:
@@ -200,8 +204,7 @@ def _step(cmd, cwd, log, interruptible=True):
         f.flush()
         p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=f, text=True,
                              start_new_session=not interruptible)
-        handler = on_signal if interruptible else signal.SIG_IGN
-        old = {s: signal.signal(s, handler) for s in (signal.SIGINT, signal.SIGTERM)}
+        old = harness._catch(on_signal) if interruptible else harness._ignore_signals()
         try:
             out, _ = p.communicate()
         finally:

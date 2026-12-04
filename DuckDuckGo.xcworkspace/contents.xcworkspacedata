@@ -35,12 +35,18 @@
          location = "group:DDGError">
       </FileRef>
       <FileRef
+         location = "group:DuckWireGuard">
+      </FileRef>
+      <FileRef
          location = "group:EventHub">
       </FileRef>
       <FileSystemSynchronizedGroup
          location = "group:Infrastructure"
          name = "Infrastructure">
       </FileSystemSynchronizedGroup>
+      <FileRef
+         location = "group:LlamaRuntime">
+      </FileRef>
       <FileRef
          location = "group:LocalModels">
       </FileRef>
@@ -63,6 +69,9 @@
          location = "group:ScreenTimeDataCleaner">
       </FileRef>
       <FileRef
+         location = "group:SecureStorage">
+      </FileRef>
+      <FileRef
          location = "group:SERPInstallOrigin">
       </FileRef>
       <FileRef
@@ -72,7 +81,13 @@
          location = "group:SnapshotTestingSupport">
       </FileRef>
       <FileRef
+         location = "group:Subscription">
+      </FileRef>
+      <FileRef
          location = "group:UITestingSupport">
+      </FileRef>
+      <FileRef
+         location = "group:UserScript">
       </FileRef>
       <FileRef
          location = "group:UIComponents">

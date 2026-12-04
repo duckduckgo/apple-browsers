@@ -31,8 +31,10 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let properties: ContentScopeProperties
     private let surrogateTrackerData: TrackerData?
+    private let disableScriptSurrogateInjection: Bool
     private let contentScopeExcludedFeatures: [String]
     private let contentScopeIsolatedExcludedFeatures: [String]
+    private let isBlankFrameOptimized: Bool
     private let onFailure: FailureHandler
 
     private let lock = NSLock()
@@ -41,26 +43,33 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
 
     /// - Parameters:
     ///   - contentScopeExcludedFeatures: Features left out of the page-world script's configuration.
+    ///   - disableScriptSurrogateInjection: Whether the page-world script leaves surrogate injection to the embedded web extension.
     ///   - contentScopeIsolatedExcludedFeatures: Features left out of the isolated script's configuration.
+    ///   - isBlankFrameOptimized: Whether the isolated script uses its blank-frame-optimized bundle.
     ///   - onFailure: Called when a bundle can't be loaded, which leaves the browser without protections.
     public init(privacyConfigurationManager: PrivacyConfigurationManaging,
                 properties: ContentScopeProperties,
                 surrogateTrackerData: TrackerData?,
+                disableScriptSurrogateInjection: Bool = false,
                 contentScopeExcludedFeatures: [String],
                 contentScopeIsolatedExcludedFeatures: [String] = ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures,
+                isBlankFrameOptimized: Bool = false,
                 onFailure: @escaping FailureHandler) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.properties = properties
         self.surrogateTrackerData = surrogateTrackerData
+        self.disableScriptSurrogateInjection = disableScriptSurrogateInjection
         self.contentScopeExcludedFeatures = contentScopeExcludedFeatures
         self.contentScopeIsolatedExcludedFeatures = contentScopeIsolatedExcludedFeatures
+        self.isBlankFrameOptimized = isBlankFrameOptimized
         self.onFailure = onFailure
     }
 
     public var contentScope: ContentScopeScriptSource {
         lock.withLock {
             if let builtContentScope { return builtContentScope }
-            let source = makeSource(scriptContext: .contentScope(surrogateTrackerData: surrogateTrackerData),
+            let source = makeSource(scriptContext: .contentScope(surrogateTrackerData: surrogateTrackerData,
+                                                                 disableScriptSurrogateInjection: disableScriptSurrogateInjection),
                                     excludedFeatures: contentScopeExcludedFeatures)
             builtContentScope = source
             return source
@@ -70,7 +79,9 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     public var contentScopeIsolated: ContentScopeScriptSource {
         lock.withLock {
             if let builtContentScopeIsolated { return builtContentScopeIsolated }
-            let source = makeSource(scriptContext: .contentScopeIsolated, excludedFeatures: contentScopeIsolatedExcludedFeatures)
+            let source = makeSource(scriptContext: .contentScopeIsolated,
+                                    excludedFeatures: contentScopeIsolatedExcludedFeatures,
+                                    isBlankFrameOptimized: isBlankFrameOptimized)
             builtContentScopeIsolated = source
             return source
         }
@@ -82,14 +93,17 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
         contentScopeIsolated.prepareForInjection()
     }
 
-    private func makeSource(scriptContext: ContentScopeScriptContext, excludedFeatures: [String]) -> ContentScopeScriptSource {
+    private func makeSource(scriptContext: ContentScopeScriptContext,
+                            excludedFeatures: [String],
+                            isBlankFrameOptimized: Bool = false) -> ContentScopeScriptSource {
         do {
             let generator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: privacyConfigurationManager,
                                                                           excludedFeatures: excludedFeatures)
             return try ContentScopeScriptSource(privacyConfigurationManager: privacyConfigurationManager,
                                                 properties: properties,
                                                 scriptContext: scriptContext,
-                                                privacyConfigurationJSONGenerator: generator)
+                                                privacyConfigurationJSONGenerator: generator,
+                                                isBlankFrameOptimized: isBlankFrameOptimized)
         } catch {
             onFailure(error)
         }

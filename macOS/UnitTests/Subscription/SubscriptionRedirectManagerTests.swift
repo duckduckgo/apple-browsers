@@ -19,10 +19,9 @@
 import Common
 import FoundationExtensions
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 final class SubscriptionRedirectManagerTests: XCTestCase {
 

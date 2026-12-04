@@ -45,6 +45,14 @@ final class MainViewController: NSViewController {
     let aiChatSummarizer: AIChatSummarizer
     let aiChatTranslator: AIChatTranslator
     let aiChatSelectionContextAttacher: AIChatSelectionContextAttaching
+    private(set) lazy var aiChatLinkContextAttacher: AIChatLinkContextAttaching = AIChatLinkContextAttacher(
+        aiChatMenuConfig: aiChatMenuConfig,
+        aiChatCoordinator: aiChatCoordinator,
+        pixelFiring: PixelKit.shared,
+        currentPageContextProvider: { [weak tabCollectionViewModel] in
+            tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+        }
+    )
 
     private(set) lazy var findInPageViewController: FindInPageViewController = {
         let vc = FindInPageViewController.create()
@@ -283,6 +291,12 @@ final class MainViewController: NSViewController {
             pixelFiring: pixelFiring,
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+            },
+            currentTabProvider: { [weak tabCollectionViewModel] in
+                tabCollectionViewModel?.selectedTabViewModel?.tab
+            },
+            pageContentExtractor: { tab in
+                await AIChatUserScriptHandler.extractPageContext(from: tab)
             }
         )
 
@@ -352,7 +366,8 @@ final class MainViewController: NSViewController {
             // from the regular session can't be opened here, so suppress them.
             isBurner: tabCollectionViewModel.isBurner,
             preferences: NSApp.delegateTyped.aiChatPreferencesPersistor,
-            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler)
+            usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: duckAiNativeStorageHandler),
+            userDefaultModelStorage: duckAiNativeStorageHandler
         )
 
         aiChatOmnibarContainerViewController = AIChatOmnibarContainerViewController(
@@ -1241,11 +1256,11 @@ extension MainViewController {
 
         switch event.button {
         case .back:
-            guard selectedTabViewModel.canGoBack else { return nil }
+            guard allowsUserInteraction, selectedTabViewModel.canGoBack else { return nil }
             selectedTabViewModel.tab.goBack()
             return nil
         case .forward:
-            guard selectedTabViewModel.canGoForward else { return nil }
+            guard allowsUserInteraction, selectedTabViewModel.canGoForward else { return nil }
             selectedTabViewModel.tab.goForward()
             return nil
         default:
@@ -1266,12 +1281,14 @@ extension MainViewController {
 
 extension MainViewController {
 
-    func userInteraction(prevented: Bool) {
+    func userInteraction(lock: UserInteractionLock) {
+        let prevented = lock.isLocked
         allowsUserInteraction = !prevented
         tabCollectionViewModel.changesEnabled = !prevented
         tabCollectionViewModel.selectedTabViewModel?.tab.contentChangeEnabled = !prevented
+        tabCollectionViewModel.selectedTabViewModel?.tab.webView.allowsBackForwardNavigationGestures = !prevented
 
-        tabBarViewController.fireButton.isEnabled = !prevented
+        tabBarViewController.fireButton.isEnabled = lock.allows(.fire)
         tabBarViewController.isInteractionPrevented = prevented
 
         navigationBarViewController.userInteraction(prevented: prevented)
@@ -1402,6 +1419,7 @@ extension MainViewController: AIChatOmnibarControllerDelegate {
         /// Explicit exit: prompt classified as URL and user is navigating. Clear the current tab's duck.ai flag.
         tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.setDuckAIMode(false)
         updateAIChatOmnibarContainerVisibility(visible: false, shouldKeepSelection: false)
+        guard !DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: url.absoluteString, isSuggestionSelected: false) else { return }
         browserTabViewController.loadURLInCurrentTab(url)
     }
 

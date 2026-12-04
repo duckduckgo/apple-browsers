@@ -1,4 +1,30 @@
 {
+    "m_ios_dbp_parent-child-broker-matches": {
+        "description": "Fired once per parent/child broker pair and profile query when an immediate scan run ends, comparing the match counts of each broker's latest scan. Sent at most once a day per device.",
+        "owners": ["quanganhdo"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "parent",
+                "type": "string",
+                "description": "Name of the parent data broker"
+            },
+            {
+                "key": "child",
+                "type": "string",
+                "description": "Name of the child data broker"
+            },
+            {
+                "key": "value",
+                "type": "string",
+                "description": "0 if the parent's latest scan found more matches, 1 if the child's did, 2 if both found the same number",
+                "enum": ["0", "1", "2"]
+            }
+        ]
+    },
     "m_ios_dbp_secure-vault_deferred-init-succeeded": {
         "description": "Fired daily and count when deferred secure vault initialization completes successfully.",
         "owners": ["quanganhdo"],
@@ -571,14 +597,6 @@
         "owners": ["quanganhdo", "jozsef-vesza"],
         "triggers": ["other"],
         "parameters": ["appVersion", "pixelSource"]
-    },
-    "m_ios_dbp_freemium_pir_maintenance_scan_skipped": {
-        "description": "Temporary telemetry fired when PIR skips at least one maintenance scan job for an unauthenticated freemium user.",
-        "owners": ["jozsef-vesza"],
-        "triggers": ["other"],
-        "suffixes": ["daily_count"],
-        "parameters": ["appVersion", "pixelSource"],
-        "expires": "2026-08-31"
     },
     "m_ios_dbp_weekly_child-broker_orphaned-optouts": {
         "description": "Fired weekly with metrics about orphaned opt-outs for child brokers",

@@ -48,9 +48,13 @@ let package = Package(
         .package(path: "../Common"),
         .package(path: "../Persistence"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../Subscription"),
+        .package(path: "../SecureStorage"),
+        .package(path: "../UserScript"),
         .package(path: "../Networking"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../DebugServer"),
+        .package(path: "../LlamaRuntime"),
         .package(url: "https://github.com/duckduckgo/sync_crypto", exact: "0.7.0")
     ],
     targets: [
@@ -67,13 +71,15 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "DDGSync", package: "BrowserServicesKit"),
+                .product(name: "History", package: "BrowserServicesKit"),
                 .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
-                .product(name: "SecureStorage", package: "BrowserServicesKit"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "SecureStorage", package: "SecureStorage"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "DuckAiDataStore", package: "BrowserServicesKit"),
                 .product(name: "WKAbstractions", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
-                .product(name: "DDGSyncCrypto", package: "sync_crypto")
+                .product(name: "Subscription", package: "Subscription"),
+                .product(name: "DDGSyncCrypto", package: "sync_crypto"),
+                .product(name: "LlamaRuntime", package: "LlamaRuntime")
             ],
             resources: [
                 .process("Resources")
@@ -83,7 +89,8 @@ let package = Package(
             name: "AIChatTestingUtilities",
             dependencies: [
                 "AIChat"
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
             name: "AIChatDebugServer",
@@ -102,9 +109,10 @@ let package = Package(
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
-                .product(name: "SecureStorage", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
-                .product(name: "WKAbstractions", package: "BrowserServicesKit")
+                .product(name: "SecureStorage", package: "SecureStorage"),
+                .product(name: "Subscription", package: "Subscription"),
+                .product(name: "WKAbstractions", package: "BrowserServicesKit"),
+                .product(name: "LlamaRuntime", package: "LlamaRuntime")
             ]
         )
     ]

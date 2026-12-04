@@ -23,8 +23,7 @@ import Core
 import VPN
 import NetworkExtension
 import VPNTestUtils
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
  final class NetworkProtectionStatusViewModelTests: XCTestCase {
@@ -68,6 +67,36 @@ import Subscription
         let error = PacketTunnelProvider.TunnelError.reconnectBlocked as NSError
 
         XCTAssertEqual(VPNConnectionError(nsError: error), .connectionFailed)
+    }
+
+    func testControllerBannerAppendsUnderlyingStartupErrorToConnectionFailureMessage() {
+        let cause = NSError(domain: "com.duckduckgo.networking.OAuthClientError", code: 11003)
+        let provider = PacketTunnelProvider.TunnelError.otherTunnelStartError(internalError: cause)
+        let startupError = VPNStartupMonitor.StartupError.startTunnelDisconnectedSilently(underlyingError: provider)
+        let failure = NetworkProtectionTunnelController.StartError.startVPNFailed(startupError)
+
+        XCTAssertEqual(NetworkProtectionTunnelController.userFacingControllerErrorMessage(for: failure),
+                       "\(UserText.vpnErrorConnectionFailed) (com.duckduckgo.networking.OAuthClientError: 11003)")
+    }
+
+    func testControllerBannerAppendsSystemDisconnectReasonToUnknownErrorMessage() {
+        let cause = NSError(domain: "NEVPNConnectionErrorDomain", code: 14)
+        let startupError = VPNStartupMonitor.StartupError.startTunnelDisconnectedSilently(underlyingError: cause)
+        let failure = NetworkProtectionTunnelController.StartError.startVPNFailed(startupError)
+
+        XCTAssertEqual(NetworkProtectionTunnelController.userFacingControllerErrorMessage(for: failure),
+                       "\(UserText.vpnErrorUnknown) (NEVPNConnectionErrorDomain: 14)")
+    }
+
+    func testControllerDefersToSessionForSubscriptionExpiryCancellationAndMissingReason() {
+        let causes: [Error?] = [PacketTunnelProvider.TunnelError.vpnAccessRevokedDetectedByMonitorCheck,
+                                PacketTunnelProvider.TunnelError.appRequestedCancellation, nil]
+        for cause in causes {
+            let startupError = VPNStartupMonitor.StartupError.startTunnelDisconnectedSilently(underlyingError: cause)
+            let failure = NetworkProtectionTunnelController.StartError.startVPNFailed(startupError)
+
+            XCTAssertNil(NetworkProtectionTunnelController.userFacingControllerErrorMessage(for: failure))
+        }
     }
 
     func testStatusUpdate_notConnected_setsIsNetPEnabledToFalse() async throws {

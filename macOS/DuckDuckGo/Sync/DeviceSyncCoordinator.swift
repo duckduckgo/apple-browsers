@@ -177,4 +177,22 @@ extension DeviceSyncCoordinator {
         }
         self.init(syncService: syncService, syncPausedStateManager: errorHandler)
     }
+
+    @MainActor
+    static func openPairingFromAddressBarIfNeeded(for query: String, isSuggestionSelected: Bool, beforeOpeningPairing: () -> Void = {}) -> Bool {
+        guard let syncService = NSApp.delegateTyped.syncService,
+              let destination = SyncPairingURL(addressBarQuery: query,
+                             isSuggestionSelected: isSuggestionSelected,
+                             syncService: syncService,
+                             featureFlagger: Application.appDelegate.featureFlagger),
+              let coordinator = DeviceSyncCoordinator() else { return false }
+
+        beforeOpeningPairing()
+        let source: SyncDeviceButtonTouchpoint = destination == .duckCom ? .typedURLDuckCom : .typedURLDuckAI
+        Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: source)))
+        Task { @MainActor in
+            await coordinator.syncWithAnotherDevicePressed(source: source)
+        }
+        return true
+    }
 }

@@ -76,6 +76,10 @@ public struct BookmarkUtils {
     }
 
     public static func fetchOrphanedEntities(_ context: NSManagedObjectContext) -> [BookmarkEntity] {
+        (try? fetchOrphanedEntities(in: context)) ?? []
+    }
+
+    public static func fetchOrphanedEntities(in context: NSManagedObjectContext) throws -> [BookmarkEntity] {
         let request = BookmarkEntity.fetchRequest()
         request.predicate = NSPredicate(
             format: "NOT %K IN %@ AND %K == NO AND (%K == NO OR %K == nil) AND %K == nil",
@@ -88,7 +92,7 @@ public struct BookmarkUtils {
         request.sortDescriptors = [NSSortDescriptor(key: #keyPath(BookmarkEntity.uuid), ascending: true)]
         request.returnsObjectsAsFaults = false
 
-        return (try? context.fetch(request)) ?? []
+        return try context.fetch(request)
     }
 
     public static func fetchStubbedEntities(_ context: NSManagedObjectContext) -> [BookmarkEntity] {

@@ -29,8 +29,27 @@ enum DataClearingPixels {
     /// User performed action before data clearing completed
     case userActionBeforeCompletion
 
+    case burnStarted(confirmationUI: FireRequest.ConfirmationUI)
+
     /// A burn request arrived while another burn was still running, so `FireExecutor.burn` dropped it.
     case burnDropped(trigger: String, scope: String, elapsed: ElapsedBucket)
+
+    /// The user tapped the settings button on the Fire Button's confirmation sheet.
+    case confirmationSettingsTapped(source: String)
+
+    /// The user turned the Duck.ai chats toggle in Data Clearing settings on or off.
+    case aiChatsToggled(enabled: Bool, source: SettingsSource)
+
+    /// The user opened Fireproof Sites from Data Clearing settings.
+    case fireproofSitesOpened(source: SettingsSource)
+
+    /// How the user reached Data Clearing settings.
+    enum SettingsSource: String {
+        /// From the Settings menu.
+        case settings
+        /// Settings opened straight to Data Clearing, e.g. from a Fire sheet.
+        case deepLink
+    }
 }
 
 // MARK: - Elapsed Bucket
@@ -73,6 +92,8 @@ extension DataClearingPixels: PixelKit.Event {
         static let trigger = "trigger"
         static let scope = "scope"
         static let elapsed = "elapsed"
+        static let source = "source"
+        static let enabled = "enabled"
     }
 
     var name: String {
@@ -81,14 +102,24 @@ extension DataClearingPixels: PixelKit.Event {
             return "m_fire_retrigger_in_20s"
         case .userActionBeforeCompletion:
             return "m_fire_user_action_before_completion"
+        case .burnStarted(.legacy):
+            return "data-clearing-started-by-legacy-ui"
+        case .burnStarted(.slide):
+            return "data-clearing-started-by-slide-ui"
         case .burnDropped:
             return "fire_burn-dropped"
+        case .confirmationSettingsTapped:
+            return "fire_confirmation-settings-tapped"
+        case .aiChatsToggled:
+            return "data_clearing_settings-duckai_chats_toggled"
+        case .fireproofSitesOpened:
+            return "data_clearing_settings-fireproof_sites_opened"
         }
     }
 
     var parameters: [String: String]? {
         switch self {
-        case .retriggerIn20s, .userActionBeforeCompletion:
+        case .retriggerIn20s, .userActionBeforeCompletion, .burnStarted:
             return nil
         case .burnDropped(let trigger, let scope, let elapsed):
             return [
@@ -96,6 +127,12 @@ extension DataClearingPixels: PixelKit.Event {
                 ParameterNames.scope: scope,
                 ParameterNames.elapsed: elapsed.rawValue
             ]
+        case .confirmationSettingsTapped(let source):
+            return [ParameterNames.source: source]
+        case .aiChatsToggled(let enabled, let source):
+            return [ParameterNames.enabled: String(enabled), ParameterNames.source: source.rawValue]
+        case .fireproofSitesOpened(let source):
+            return [ParameterNames.source: source.rawValue]
         }
     }
 
@@ -104,6 +141,7 @@ extension DataClearingPixels: PixelKit.Event {
     }
 
     var standardParameters: [PixelKitStandardParameter]? {
+        if case .burnStarted = self { return nil }
         return [.pixelSource]
     }
 }

@@ -24,6 +24,7 @@ import PrivacyConfig
 import UserScript
 import WebKit
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -83,9 +84,17 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertNil(result, "Expected result to be nil")
     }
 
+    @MainActor func testCaptureScreenshotMessageRoutesToHandler() async throws {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.captureScreenshot.rawValue))
+        _ = try await handler(["mode": "dragToSelect"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockHandler.didCaptureScreenshot, "captureScreenshot should be called")
+    }
+
     @MainActor func testNativeConfigDispatcherAddsEnabledClientToolsAndPreservesOtherValues() async throws {
         let service = makeBrowserToolsService()
-        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service)
+        let pixels = PixelKitMock()
+        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service, pixelFiring: pixels)
         var baseConfig = AIChatNativeConfigValues.defaultValues
         baseConfig.supportsResponseStateReporting = true
         mockHandler.configResponse = baseConfig
@@ -98,16 +107,21 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertEqual(clientTools.protocolVersion, 1)
         XCTAssertEqual(clientTools.capabilities.map(\.name), ["listOpenTabs"])
         XCTAssertEqual(clientTools.capabilities.map(\.version), [1])
+        XCTAssertTrue(config.supportsBrowserToolsAnswerMetrics)
         var remainingConfig = config
         remainingConfig.clientTools = nil
+        remainingConfig.supportsBrowserToolsAnswerMetrics = false
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         XCTAssertEqual(try encoder.encode(remainingConfig), try encoder.encode(baseConfig))
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.name), ["aichat_tools_enabled_macos"])
+        XCTAssertEqual(pixels.actualFireCalls.map(\.frequency), [.daily])
     }
 
     @MainActor func testNativeConfigOmitsClientToolsInFireAndOutsideChat() async throws {
         let service = makeBrowserToolsService()
-        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service)
+        let pixels = PixelKitMock()
+        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service, pixelFiring: pixels)
         var baseConfig = AIChatNativeConfigValues.defaultValues
         baseConfig.clientTools = try ClientToolsConfiguration(capabilities: [.listOpenTabs])
         mockHandler.configResponse = baseConfig
@@ -117,15 +131,18 @@ final class AIChatUserScriptTests: XCTestCase {
 
         let fireConfig = try await nativeConfig(from: webView)
         XCTAssertNil(fireConfig.clientTools)
+        XCTAssertFalse(fireConfig.supportsBrowserToolsAnswerMetrics)
 
         mockHandler.isFireWindowProvider = { false }
         webView.documentURL = URL(string: "https://example.com")
         let unrelatedPageConfig = try await nativeConfig(from: webView)
         XCTAssertNil(unrelatedPageConfig.clientTools)
+        XCTAssertFalse(unrelatedPageConfig.supportsBrowserToolsAnswerMetrics)
 
         webView.documentURL = nil
         let missingURLConfig = try await nativeConfig(from: webView)
         XCTAssertNil(missingURLConfig.clientTools)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
     @MainActor func testLocalModelIsOfferedOnlyToPagesThatGetItsPushes() async throws {
@@ -165,6 +182,59 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertEqual(service.startedRequestIds, ["r1"])
     }
 
+    /// Content-blocking updates replace the script while the page stays open.
+    @MainActor func testReplacingTheScriptKeepsThePagesRunGoing() async throws {
+        let service = RecordingLocalModelService()
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = URL(string: "https://duck.ai/chat")
+        var script: AIChatUserScript? = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: nil, localModelService: service)
+        script?.webView = webView
+        let handler = try XCTUnwrap(script?.handler(forMethodNamed: AIChatUserScriptMessages.startAIChatLocalRun.rawValue))
+        let params: [String: Any] = ["requestId": "r1", "task": "summarize", "instruction": "Summarize", "content": "Page text"]
+        _ = try await handler(params, WKScriptMessage.mock(webView: webView))
+
+        script = nil
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        XCTAssertEqual(service.cancelledOwnerIDs, [])
+    }
+
+    @MainActor func testClosingThePageEndsItsRuns() async throws {
+        let service = RecordingLocalModelService()
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = URL(string: "https://duck.ai/chat")
+        var script: AIChatUserScript? = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: nil, localModelService: service)
+        script?.webView = webView
+        let handler = try XCTUnwrap(script?.handler(forMethodNamed: AIChatUserScriptMessages.startAIChatLocalRun.rawValue))
+        let params: [String: Any] = ["requestId": "r1", "task": "summarize", "instruction": "Summarize", "content": "Page text"]
+        _ = try await handler(params, WKScriptMessage.mock(webView: webView))
+
+        // The web view goes first when its tab closes.
+        script?.webView = nil
+        script = nil
+        for _ in 0..<50 where service.cancelledOwnerIDs.isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertEqual(service.cancelledOwnerIDs, [ObjectIdentifier(webView)])
+    }
+
+    /// The run may have been started by the script this one replaced.
+    @MainActor func testClosingThePageEndsItsRunsThroughTheScriptThatServesItNow() async throws {
+        let service = RecordingLocalModelService()
+        let webView = ClientToolsDocumentWebView()
+        var script: AIChatUserScript? = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: nil, localModelService: service)
+        script?.webView = webView
+
+        script?.webView = nil
+        script = nil
+        for _ in 0..<50 where service.cancelledOwnerIDs.isEmpty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertEqual(service.cancelledOwnerIDs, [ObjectIdentifier(webView)])
+    }
+
     @MainActor func testLocalModelAccessIsAskedOnlyOnPagesThatGetItsPushes() async throws {
         let prompt = StubLocalModelAccessPrompt(answer: .allowed)
         userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: nil,
@@ -179,12 +249,12 @@ final class AIChatUserScriptTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? AIChatLocalModelRequestError, .unavailable)
         }
-        XCTAssertEqual(prompt.askedModelNames, [])
+        XCTAssertEqual(prompt.askedRequests, [])
 
         webView.documentURL = URL(string: "https://duck.ai/chat")
         let reply = try await handler([String: String](), WKScriptMessage.mock(webView: webView)) as? AIChatLocalModelAccessReply
         XCTAssertEqual(reply, AIChatLocalModelAccessReply(result: .allowed))
-        XCTAssertEqual(prompt.askedModelNames, ["M"])
+        XCTAssertEqual(prompt.askedRequests, [.connect(AIChatLocalModelInfo(id: "m", name: "M"))])
     }
 
     @MainActor func testNativeConfigIncludesClientToolsForCustomChatHost() async throws {
@@ -353,13 +423,13 @@ final class AIChatUserScriptTests: XCTestCase {
         let tool = try XCTUnwrap(service.catalog.tool(named: "listOpenTabs"))
         service.permissions.setState(.allow, forToolNamed: tool.name)
         let control = await service.clientToolPermissions.authorize(callID: "control", tool: tool, prompter: userScript)
-        guard case .granted(let confirmControl) = control else {
+        guard case .granted(_, let confirmControl) = control else {
             return XCTFail("Stored permission should authorize script source")
         }
         let controlResult = await confirmControl { .success(.null) }
         XCTAssertNotNil(controlResult)
         let authorization = await service.clientToolPermissions.authorize(callID: "cancelled", tool: tool, prompter: userScript)
-        guard case .granted(let confirmExecution) = authorization else {
+        guard case .granted(_, let confirmExecution) = authorization else {
             return XCTFail("Stored permission should authorize script source")
         }
         let additionalSource = ClientToolCancellationSpy()
@@ -487,6 +557,14 @@ final class AIChatUserScriptTests: XCTestCase {
         let result = try await handler([""], WKScriptMessage.mock())
 
         XCTAssertTrue(mockHandler.didGetAIChatPageContext, "getAIChatPageContext should be called")
+        XCTAssertNil(result, "Expected result to be nil")
+    }
+
+    @MainActor func testAskAboutPage() async throws {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.askAboutPage.rawValue))
+        let result = try await handler(["url": "https://example.com/"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockHandler.didAskAboutPage, "askAboutPage should be called")
         XCTAssertNil(result, "Expected result to be nil")
     }
 
@@ -730,7 +808,7 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
     var didSubmitAIChatSelectionContext = false
     var didTogglePageContextTelemetry = false
     var didReceiveResponse = false
-    var pageContextSubject = PassthroughSubject<AIChatPageContextData?, Never>()
+    var pageContextSubject = PassthroughSubject<PageContextResponse, Never>()
     var selectionContextSubject = PassthroughSubject<AIChatSelectionContextData, Never>()
     var pageContextRequestedSubject = PassthroughSubject<Void, Never>()
     var chatRestorationDataSubject = PassthroughSubject<AIChatRestorationData?, Never>()
@@ -772,6 +850,14 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
     @MainActor
     func attachmentPrivacyShouldDisplay(params: Any, message: UserScriptMessage) async -> (any Encodable)? {
         nil
+    }
+
+    var didCaptureScreenshot = false
+
+    @MainActor
+    func captureScreenshot(params: Any, message: UserScriptMessage) async -> (any Encodable)? {
+        didCaptureScreenshot = true
+        return nil
     }
 
     func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) -> (any Encodable)? {
@@ -847,7 +933,7 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
         return nil
     }
 
-    var pageContextPublisher: AnyPublisher<AIChatPageContextData?, Never> {
+    var pageContextPublisher: AnyPublisher<PageContextResponse, Never> {
         pageContextSubject.eraseToAnyPublisher()
     }
 
@@ -901,7 +987,7 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
         syncStatusSubject.eraseToAnyPublisher()
     }
 
-    func submitAIChatPageContext(_ pageContext: AIChatPageContextData?) {
+    func submitAIChatPageContext(_ response: PageContextResponse) {
         didSubmitAIChatPageContext = true
     }
 
@@ -1007,6 +1093,12 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
         return nil
     }
 
+    var didAskAboutPage = false
+    func askAboutPage(params: Any, message: any UserScriptMessage) async -> (any Encodable)? {
+        didAskAboutPage = true
+        return nil
+    }
+
     var bonusRecordPayloadPublisher: AnyPublisher<AIChatBonusRecordPayload, Never> {
         bonusRecordPayloadSubject.eraseToAnyPublisher()
     }
@@ -1107,26 +1199,30 @@ private final class RecordingLocalModelService: AIChatLocalModelServing {
         return AIChatLocalRunStartReply(model: AIChatLocalModelInfo(id: "m", name: "M"))
     }
 
-    func cancelRun(requestId: String, for pusher: AIChatLocalModelPushing) {}
-    func moveRuns(from pusher: AIChatLocalModelPushing, to replacement: AIChatLocalModelPushing) {}
-    func cancelRuns(ownerID: ObjectIdentifier) {}
+    private(set) var cancelledOwnerIDs: [ObjectIdentifier] = []
 
-    func requestAccess(ask: @MainActor () async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result {
-        await ask()
+    func cancelRun(requestId: String, for pusher: AIChatLocalModelPushing) {}
+
+    func cancelRuns(ownerID: ObjectIdentifier) {
+        cancelledOwnerIDs.append(ownerID)
+    }
+
+    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result {
+        await ask(.connect(model))
     }
 }
 
 @MainActor
 private final class StubLocalModelAccessPrompt: LocalModelAccessAsking {
     let answer: AIChatLocalModelAccessReply.Result
-    private(set) var askedModelNames: [String] = []
+    private(set) var askedRequests: [AIChatLocalModelAccessRequest] = []
 
     init(answer: AIChatLocalModelAccessReply.Result) {
         self.answer = answer
     }
 
-    func ask(from webView: WKWebView?, modelName: String) async -> AIChatLocalModelAccessReply.Result {
-        askedModelNames.append(modelName)
+    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+        askedRequests.append(request)
         return answer
     }
 }

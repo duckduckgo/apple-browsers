@@ -231,6 +231,7 @@ struct BrowsingMenuSheetView: View {
                     MenuRowButton(entryData: item, isHighlighted: isHighlighted) {
                         select(item)
                     }
+                    .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
                 }
             }
@@ -256,6 +257,7 @@ extension BrowsingMenuModel {
         let action: () -> Void
         let tag: Tag?
         let accessibilityIdentifier: String?
+        var isEnabled: Bool = true
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(id)
@@ -307,6 +309,7 @@ extension BrowsingMenuModel.Entry {
             detailBadge,
             entryTag,
             identifier,
+            isEnabled,
             action):
             let detail: Detail? = if let detailBadge {
                 .badge(detailBadge)
@@ -325,6 +328,7 @@ extension BrowsingMenuModel.Entry {
                 action: action,
                 tag: tag ?? entryTag,
                 accessibilityIdentifier: identifier,
+                isEnabled: isEnabled,
             )
         }
     }
@@ -462,7 +466,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(MenuCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 
@@ -514,6 +518,26 @@ private struct BrowsingMenuHeaderView: View {
                     .foregroundStyle(Color(designSystemColor: .textSecondary))
                     .lineLimit(1)
             }
+        }
+    }
+}
+
+/// Matches the system close-sheet button: a Liquid Glass circle on iOS 26 and later.
+/// Earlier versions, and Reduce Transparency, keep the filled circle from `CloseButtonStyle`.
+private struct MenuCloseButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if #available(iOS 26, *), !reduceTransparency {
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .icons))
+                .padding(CloseButtonStyle.Constant.padding)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .padding(CloseButtonStyle.Constant.padding)
+                .contentShape(Circle())
+        } else {
+            CloseButtonStyle().makeBody(configuration: configuration)
         }
     }
 }

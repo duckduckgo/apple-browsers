@@ -58,6 +58,40 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
         }
     }
 
+    /// The errors an extension sees, with Chrome's exact messages. Extensions tell failures apart by
+    /// these texts: Proton Pass says its desktop app is not installed only for a message that contains
+    /// "not found", and "Unknown error" for any other. Our own errors keep their details for the logs.
+    enum ExtensionFacingError: String, LocalizedError {
+        case notFound = "Specified native messaging host not found."
+        case invalidName = "Invalid native messaging host name specified."
+        case forbidden = "Access to the specified native messaging host is forbidden."
+        case failedToStart = "Failed to start native messaging host."
+        case hostExited = "Native host has exited."
+        case communicationFailed = "Error when communicating with the native messaging host."
+
+        var errorDescription: String? { rawValue }
+
+        init(_ error: Error) {
+            switch error {
+            case let error as ExtensionFacingError:
+                self = error
+            case HandlerError.hostUnavailable(_, NativeMessagingHostManifestLocator.LocatorError.invalidName),
+                 HandlerError.containingApplicationRoute:
+                self = .invalidName
+            case HandlerError.hostUnavailable:
+                self = .notFound
+            case HandlerError.permissionMissing, HandlerError.originNotAllowed, HandlerError.originMismatch:
+                self = .forbidden
+            case NativeMessagingHostSession.SessionError.launchFailed:
+                self = .failedToStart
+            case NativeMessagingHostSession.SessionError.hostEnded:
+                self = .hostExited
+            default:
+                self = .communicationFailed
+            }
+        }
+    }
+
     /// One reply is enough for `sendNativeMessage`, so the wait has a bound.
     static let defaultSingleMessageTimeout: TimeInterval = 10
 
@@ -66,10 +100,15 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
     /// Where an extension came from, which gives the Chrome identifier of a Web Store install.
     private let installationStore: InstalledWebExtensionStoring?
 
+    /// - Parameter hostsDirectories: Our own host manifest directories, which the handler creates if they do not exist.
     init(installationStore: InstalledWebExtensionStoring? = nil,
-         singleMessageTimeout: TimeInterval = NativeMessagingHandler.defaultSingleMessageTimeout) {
+         singleMessageTimeout: TimeInterval = NativeMessagingHandler.defaultSingleMessageTimeout,
+         hostsDirectories: [URL] = NativeMessagingHostManifestLocator.ownHostsDirectories) {
         self.installationStore = installationStore
         self.singleMessageTimeout = singleMessageTimeout
+        for directory in hostsDirectories {
+            NativeMessagingHostManifestLocator.createHostsDirectoryIfNeeded(at: directory)
+        }
     }
 
     /// Sessions of open ports, keyed by the port that owns each one.
@@ -84,6 +123,26 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
         [NativeMessaging] connect-request extension=\(context.uniqueIdentifier, privacy: .public) \
         host=\(applicationIdentifier ?? "containing-app", privacy: .public)
         """)
+        do {
+            try startSession(bridging: port, applicationIdentifier: applicationIdentifier, for: context)
+        } catch {
+            throw Self.extensionFacingError(error, request: "connect-failed")
+        }
+    }
+
+    /// Logs the detailed error, since the extension and the caller get only Chrome's message.
+    private static func extensionFacingError(_ error: Error, request: String) -> ExtensionFacingError {
+        let facingError = ExtensionFacingError(error)
+        Logger.webExtensions.error("""
+        [NativeMessaging] \(request, privacy: .public) reason=\(error.localizedDescription, privacy: .public) \
+        extensionMessage=\(facingError.rawValue, privacy: .public)
+        """)
+        return facingError
+    }
+
+    private func startSession(bridging port: WKWebExtension.MessagePort,
+                              applicationIdentifier: String?,
+                              for context: WKWebExtensionContext) throws {
         let hostName = try hostName(from: applicationIdentifier, for: context)
         let session = try makeSession(hostName: hostName, for: context)
         let identifier = session.diagnosticIdentifier
@@ -115,7 +174,7 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
             [NativeMessaging] disconnect-extension session=\(identifier, privacy: .public) failed=\(error != nil)
             """)
             if let error {
-                port?.disconnect(throwing: error)
+                port?.disconnect(throwing: ExtensionFacingError(error))
             } else {
                 port?.disconnect()
             }
@@ -160,6 +219,15 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
         Logger.webExtensions.debug("🔗 Port bridged to \(hostName, privacy: .public)")
     }
 
+    func validateConnection(applicationIdentifier: String?, for context: WKWebExtensionContext) throws {
+        do {
+            let hostName = try hostName(from: applicationIdentifier, for: context)
+            _ = try locateHost(named: hostName, for: context)
+        } catch {
+            throw Self.extensionFacingError(error, request: "connect-refused")
+        }
+    }
+
     func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
         sessions.values.contains { $0.extensionIdentifier == context.uniqueIdentifier }
     }
@@ -171,10 +239,14 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
         [NativeMessaging] single-message-request extension=\(context.uniqueIdentifier, privacy: .public) \
         host=\(applicationIdentifier ?? "containing-app", privacy: .public)
         """)
-        let hostName = try hostName(from: applicationIdentifier, for: context)
-        let session = try makeSession(hostName: hostName, for: context)
+        do {
+            let hostName = try hostName(from: applicationIdentifier, for: context)
+            let session = try makeSession(hostName: hostName, for: context)
 
-        return try await Self.exchange(message, with: session, hostName: hostName, timeout: singleMessageTimeout)
+            return try await Self.exchange(message, with: session, hostName: hostName, timeout: singleMessageTimeout)
+        } catch {
+            throw Self.extensionFacingError(error, request: "single-message-failed")
+        }
     }
 
     /// Sends one message and returns the first reply.
@@ -251,24 +323,31 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
 
     private func makeSession(hostName: String,
                              for context: WKWebExtensionContext) throws -> NativeMessagingHostSession {
+        let host = try locateHost(named: hostName, for: context)
+        let session = NativeMessagingHostSession(hostName: hostName,
+                                                 extensionIdentifier: context.uniqueIdentifier,
+                                                 executable: host.executable,
+                                                 callerOrigin: host.callerOrigin)
+        Logger.webExtensions.info("""
+        [NativeMessaging] prepared session=\(session.diagnosticIdentifier, privacy: .public) \
+        extension=\(context.uniqueIdentifier, privacy: .public) host=\(hostName, privacy: .public) \
+        callerOrigin=\(host.callerOrigin, privacy: .public) executable=\(host.executable.lastPathComponent, privacy: .public)
+        """)
+        return session
+    }
+
+    /// The host's executable, and the origin the extension connects to it with, when the host is
+    /// installed and lets the extension connect.
+    private func locateHost(named hostName: String,
+                            for context: WKWebExtensionContext) throws -> (executable: URL, callerOrigin: String) {
         let located: (manifest: NativeMessagingHostManifest, executable: URL)
         do {
             located = try NativeMessagingHostManifestLocator.locate(name: hostName)
         } catch {
             throw HandlerError.hostUnavailable(host: hostName, underlying: error)
         }
-
         let origin = try callerOrigin(for: context, hostName: hostName, manifest: located.manifest)
-        let session = NativeMessagingHostSession(hostName: hostName,
-                                                 extensionIdentifier: context.uniqueIdentifier,
-                                                 executable: located.executable,
-                                                 callerOrigin: origin)
-        Logger.webExtensions.info("""
-        [NativeMessaging] prepared session=\(session.diagnosticIdentifier, privacy: .public) \
-        extension=\(context.uniqueIdentifier, privacy: .public) host=\(hostName, privacy: .public) \
-        callerOrigin=\(origin, privacy: .public) executable=\(located.executable.lastPathComponent, privacy: .public)
-        """)
-        return session
+        return (located.executable, origin)
     }
 
     /// Picks the origin to hand the host as its first argument.

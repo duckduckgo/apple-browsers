@@ -97,7 +97,8 @@ protocol ScriptSourceProviding {
         webExtensionAvailability: Application.appDelegate.webExtensionAvailability,
         dockCustomization: Application.appDelegate.dockCustomization,
         reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: Application.appDelegate.keyValueStore),
-        installDateProvider: { AppDelegate.firstLaunchDate }
+        installDateProvider: { AppDelegate.firstLaunchDate },
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: Application.appDelegate.faviconManager)
     )
 }
 
@@ -165,7 +166,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
          webExtensionAvailability: WebExtensionAvailabilityProviding?,
          dockCustomization: DockCustomization,
          reinstallUserDetection: ReinstallingUserDetecting,
-         installDateProvider: @escaping () -> Date
+         installDateProvider: @escaping () -> Date,
+         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) {
 
         self.configStorage = configStorage
@@ -210,7 +212,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
                                                featureToggles: ContentScopeFeatureToggles.supportedFeaturesOnMacOS(privacyConfigurationManager.privacyConfig),
                                                currentCohorts: currentCohorts,
                                                themeVariant: appearancePreferences.themeName.rawValue),
-            surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData
+            surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
+            disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
         )
         self.autofillSourceProvider = buildAutofillSource()
         self.onboardingActionsManager = buildOnboardingActionsManager(
@@ -219,7 +222,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
             appearancePreferences,
             startupPreferences,
             reinstallUserDetection,
-            installDateProvider
+            installDateProvider,
+            topSitesPickerFaviconSeeder
         )
         self.historyViewActionsManager = HistoryViewActionsManager(
             historyCoordinator: historyCoordinator,
@@ -239,7 +243,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
 
     private static func makeContentScopeSources(privacyConfigurationManager: PrivacyConfigurationManaging,
                                                 properties: ContentScopeProperties,
-                                                surrogateTrackerData: TrackerData?) -> ContentScopeScriptSources {
+                                                surrogateTrackerData: TrackerData?,
+                                                disableScriptSurrogateInjection: Bool) -> ContentScopeScriptSources {
         // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
         // Windows found injecting it broke the aiChat message bridge, which is shared code.
         let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
@@ -247,6 +252,7 @@ struct ScriptSourceProvider: ScriptSourceProviding {
             privacyConfigurationManager: privacyConfigurationManager,
             properties: properties,
             surrogateTrackerData: surrogateTrackerData,
+            disableScriptSurrogateInjection: disableScriptSurrogateInjection,
             contentScopeExcludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures,
             contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures,
             onFailure: { error in
@@ -289,7 +295,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
         _ appearancePreferences: AppearancePreferences,
         _ startupPreferences: StartupPreferences,
         _ reinstallUserDetection: ReinstallingUserDetecting,
-        _ installDateProvider: @escaping () -> Date
+        _ installDateProvider: @escaping () -> Date,
+        _ topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) -> OnboardingActionsManaging {
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
@@ -302,7 +309,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
             pinningManager: pinningManager,
             featureFlagger: featureFlagger,
             reinstallUserDetection: reinstallUserDetection,
-            installDateProvider: installDateProvider
+            installDateProvider: installDateProvider,
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder
         )
     }
 

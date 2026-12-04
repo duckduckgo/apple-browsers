@@ -45,7 +45,7 @@ struct PromptBarPixelHandler: DuckAIPromptPixelFiring {
     /// interactive here either, so gated-row clicks aren't reported.
     static func promptBarPixel(for event: DuckAIPromptPixelEvent) -> PromptBarPixel? {
         switch event {
-        case .promptSubmitted: .submitPrompt
+        case .promptSubmitted(let newChatModel): .submitPrompt(newChatModel: newChatModel)
         case .urlSubmitted: .submitURL
         case .imageGenerationSubmitted: .imageGenerationSubmitted
         case .webSearchSubmitted: .webSearchSubmitted
@@ -62,6 +62,11 @@ struct PromptBarPixelHandler: DuckAIPromptPixelFiring {
         case .screenshotFailed(let reason): .screenshotFailed(reason: reason)
         case .fileAttached: .fileAttached
         case .fileRemoved: .fileRemoved
+        case .pastedTextAttached: .pastedTextAttached
+        case .pastedTextRemoved: .pastedTextRemoved
+        case .pastedTextEdited: .pastedTextEdited
+        case .pastedTextDialogOpened: .pastedTextDialogOpened
+        case .submittedWithPastedText(let count): .submitWithPastedText(pastedTextCount: count)
         case .fileValidationFailed(let reason): .fileValidationFailed(reason: reason)
         case .modelSelected: .modelSelected
         case .reasoningEffortSelected: .reasoningEffortSelected

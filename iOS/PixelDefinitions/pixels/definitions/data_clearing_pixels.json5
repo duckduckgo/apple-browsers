@@ -1,4 +1,20 @@
 {
+    "data-clearing-started-by-legacy-ui": {
+        "description": "Fires when an accepted manual burn starts from the standard Fire confirmation without the Slide To Delete All control.",
+        "owners": ["brindy"],
+        "expires": "2027-01-15",
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "data-clearing-started-by-slide-ui": {
+        "description": "Fires when an accepted manual burn starts from the standard Fire confirmation with the Slide To Delete All control. Includes Delete This Tab from the same confirmation.",
+        "owners": ["brindy"],
+        "expires": "2027-01-15",
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "fire_animation-completed": {
         "description": "Fires when an animation finishes naturally for an accepted manual burn, whether clearing finished before it or is still running. Excludes disabled or unavailable animations, interrupted playback and dropped burns. The count leg is the denominator for the fraction of burns outlasting their animation; the daily leg counts devices with an animated burn. Daily parameters describe the first occurrence that day, so use count events for parameter breakdowns.",
         "owners": ["brindy"],
@@ -93,6 +109,62 @@
                 "description": "Bucketed seconds the in-progress burn had been running when this request was dropped",
                 "type": "string",
                 "enum": ["1", "5", "10", "30", "60", "120", "300", "more"]
+            }
+        ]
+    },
+
+    "fire_confirmation-settings-tapped": {
+        "description": "Fires when the user taps the settings button on a Fire confirmation sheet, which opens Data Clearing settings.",
+        "owners": ["bkunat"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "source",
+                "description": "Where the Fire button that opened the sheet is: the browser, the tab switcher, the Duck.ai chats list (or its Delete All Chats menu command), or the contextual Duck.ai sheet",
+                "type": "string",
+                "enum": ["browsing", "tabSwitcher", "chatHistory", "contextualChat"]
+            }
+        ]
+    },
+
+    "data_clearing_settings-duckai_chats_toggled": {
+        "description": "Fires when the user turns the Duck.ai chats toggle in Data Clearing settings on or off.",
+        "owners": ["bkunat"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "enabled",
+                "description": "Whether the toggle was turned on",
+                "type": "boolean"
+            },
+            {
+                "key": "source",
+                "description": "How the user reached Data Clearing settings: from the Settings menu, or with Settings opened straight to Data Clearing (for example from a Fire sheet)",
+                "type": "string",
+                "enum": ["settings", "deepLink"]
+            }
+        ]
+    },
+
+    "data_clearing_settings-fireproof_sites_opened": {
+        "description": "Fires when the user opens Fireproof Sites from Data Clearing settings.",
+        "owners": ["bkunat"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "source",
+                "description": "How the user reached Data Clearing settings: from the Settings menu, or with Settings opened straight to Data Clearing (for example from a Fire sheet)",
+                "type": "string",
+                "enum": ["settings", "deepLink"]
             }
         ]
     },

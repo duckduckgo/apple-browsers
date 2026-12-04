@@ -841,6 +841,13 @@ extension AppDelegate {
         }
     }
 
+    /// Deletes the favorited bookmarks, so picking the same sites again creates new favorites.
+    @MainActor
+    @objc func resetFavorites(_ sender: Any?) {
+        let favoriteIDs = bookmarkManager.list?.favoriteBookmarks.map(\.id) ?? []
+        bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
+    }
+
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {
         duckPlayer.preferences.youtubeOverlayAnyButtonPressed = false
         duckPlayer.preferences.youtubeOverlayInteracted = false
@@ -848,6 +855,13 @@ extension AppDelegate {
 
     @objc func resetOnboarding(_ sender: Any?) {
         UserDefaults.standard.set(false, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
+        Application.appDelegate.onboardingContextualDialogsManager.state = .notStarted
+        // Clears the AI Chat step's choice, the address bar toggle tip and the pixels' search or chat choice, as on a first run.
+        ["aichat.showSearchAndDuckAIToggle",
+         "aichat.showAIChatShortcutOnNewTabPage",
+         "aichat.userDidSeeToggleOnboarding",
+         "aichat.hasInteractedWithSearchDuckAIToggle",
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {
@@ -1974,6 +1988,11 @@ extension MainViewController {
 
 extension MainViewController: NSMenuItemValidation {
 
+    private static let menuActionsAllowedWhileLocked: Set<Selector?> = [
+        #selector(findInPage), #selector(findInPageNext), #selector(findInPagePrevious), #selector(findInPageDone),
+        #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(actualSize(_:))
+    ]
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard !isWindowClosingAndBurning else {
             return false
@@ -1981,6 +2000,10 @@ extension MainViewController: NSMenuItemValidation {
 
         guard fireViewController.fireViewModel.fire.burningData == nil else {
             return true
+        }
+        // While onboarding locks the window, only Find and Zoom stay available. Fire's actions are handled by AppDelegate.
+        guard allowsUserInteraction || Self.menuActionsAllowedWhileLocked.contains(menuItem.action) else {
+            return false
         }
         switch menuItem.action {
         // Back/Forward
@@ -2141,16 +2164,22 @@ extension AppDelegate: NSMenuItemValidation {
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),
             #selector(AppDelegate.showManageBookmarks(_:)),
-            #selector(AppDelegate.openImportBrowserDataWindow(_:)):
+            #selector(AppDelegate.openImportBrowserDataWindow(_:)),
+            #selector(AppDelegate.openImportBookmarksWindow(_:)),
+            #selector(AppDelegate.openImportPasswordsWindow(_:)),
+            #selector(AppDelegate.recentlyClosedAction(_:)),
+            #selector(AppDelegate.openHistoryEntryVisit(_:)),
+            #selector(AppDelegate.showReleaseNotes(_:)),
+            #selector(AppDelegate.showWhatIsNew(_:)):
             return isUserInteractionAllowed
 
         // Reopen Last Removed Tab
         case #selector(AppDelegate.reopenLastClosedTab(_:)):
-            return recentlyClosedCoordinator.canReopenRecentlyClosedTab
+            return isUserInteractionAllowed && recentlyClosedCoordinator.canReopenRecentlyClosedTab
 
         // Reopen All Windows and Tabs From Last Session
         case #selector(AppDelegate.reopenAllWindowsFromLastSession(_:)):
-            return stateRestorationManager.canRestoreLastSessionState
+            return isUserInteractionAllowed && stateRestorationManager.canRestoreLastSessionState
 
         // Enables and disables export bookmarks items
         case #selector(AppDelegate.openExportBookmarks(_:)):
@@ -2175,7 +2204,7 @@ extension AppDelegate: NSMenuItemValidation {
 
     @MainActor
     private var isUserInteractionAllowed: Bool {
-        OnboardingActionsManager.isOnboardingFinished
+        !windowControllersManager.userInteractionLock.isLocked
     }
 
     private var areTherePasswords: Bool {

@@ -34,13 +34,15 @@ final class DataBrokerUserContentController: WKUserContentController {
          delegate: CCFCommunicationDelegate,
          executionConfig: BrokerJobExecutionConfig,
          shouldContinueActionHandler: @escaping () -> Bool,
-         contentBlocking: DBPWebViewContentBlocking?) {
+         contentBlocking: DBPWebViewContentBlocking?,
+         rejectsStaleReplies: Bool = false) {
         super.init()
 
         dataBrokerUserScripts = DataBrokerUserScript(sources: sources,
                                                      delegate: delegate,
                                                      executionConfig: executionConfig,
-                                                     shouldContinueActionHandler: shouldContinueActionHandler)
+                                                     shouldContinueActionHandler: shouldContinueActionHandler,
+                                                     rejectsStaleReplies: rejectsStaleReplies)
         dataBrokerUserScripts?.userScripts.forEach {
             let userScript = $0.makeWKUserScriptSync()
             self.installUserScripts([userScript], handlers: [$0])
@@ -90,8 +92,9 @@ struct DataBrokerUserScriptSources {
     static func make(privacyConfig: PrivacyConfigurationManaging,
                      prefs: ContentScopeProperties,
                      surrogateTrackerData: TrackerData?,
-                     includesTrackerProtection: Bool) async throws -> DataBrokerUserScriptSources {
-        let brokerProtection = try await ContentScopeScriptSource.make(privacyConfigurationManager: privacyConfig.withDataBrokerProtectionFeatureOverride,
+                     includesTrackerProtection: Bool,
+                     visualizeActions: Bool = false) async throws -> DataBrokerUserScriptSources {
+        let brokerProtection = try await ContentScopeScriptSource.make(privacyConfigurationManager: privacyConfig.withDataBrokerProtectionFeatureOverride(visualizeActions: visualizeActions),
                                                                        properties: prefs,
                                                                        scriptContext: .brokerProtection,
                                                                        privacyConfigurationJSONGenerator: nil)
@@ -123,9 +126,13 @@ final class DataBrokerUserScript: UserScriptsProvider {
     init(sources: DataBrokerUserScriptSources,
          delegate: CCFCommunicationDelegate,
          executionConfig: BrokerJobExecutionConfig,
-         shouldContinueActionHandler: @escaping () -> Bool) {
+         shouldContinueActionHandler: @escaping () -> Bool,
+         rejectsStaleReplies: Bool = false) {
         contentScopeUserScriptIsolated = ContentScopeUserScript(source: sources.brokerProtection)
-        dataBrokerFeature = DataBrokerProtectionFeature(delegate: delegate, executionConfig: executionConfig, shouldContinueActionHandler: shouldContinueActionHandler)
+        dataBrokerFeature = DataBrokerProtectionFeature(delegate: delegate,
+                                                        executionConfig: executionConfig,
+                                                        shouldContinueActionHandler: shouldContinueActionHandler,
+                                                        rejectsStaleReplies: rejectsStaleReplies)
         dataBrokerFeature.broker = contentScopeUserScriptIsolated.broker
         contentScopeUserScriptIsolated.registerSubfeature(delegate: dataBrokerFeature)
 
@@ -190,14 +197,16 @@ extension WKWebViewConfiguration {
                                       delegate: CCFCommunicationDelegate,
                                       executionConfig: BrokerJobExecutionConfig,
                                       shouldContinueActionHandler: @escaping () -> Bool,
-                                      contentBlocking: DBPWebViewContentBlocking?) {
+                                      contentBlocking: DBPWebViewContentBlocking?,
+                                      rejectsStaleReplies: Bool) {
         setURLSchemeHandler(WebViewSchemeHandler(), forURLScheme: WebViewSchemeHandler.dataBrokerProtectionScheme)
         preferences.isFraudulentWebsiteWarningEnabled = false
         let userContentController = DataBrokerUserContentController(with: sources,
                                                                     delegate: delegate,
                                                                     executionConfig: executionConfig,
                                                                     shouldContinueActionHandler: shouldContinueActionHandler,
-                                                                    contentBlocking: contentBlocking)
+                                                                    contentBlocking: contentBlocking,
+                                                                    rejectsStaleReplies: rejectsStaleReplies)
         self.userContentController = userContentController
     }
 }
@@ -218,16 +227,19 @@ public extension WKWebView {
 /// The override is necessary because we only want to inject the DBP feature into detached webViews.
 /// These detached webviews are the ones that run the DBP code inside, and we don't want to enable this feature in standard webViews inside the browser.
 private extension PrivacyConfigurationManaging {
-    var withDataBrokerProtectionFeatureOverride: PrivacyConfigurationManaging {
-        return PrivacyConfigurationDataBrokerProtectionConfigOverride(manager: self)
+    func withDataBrokerProtectionFeatureOverride(visualizeActions: Bool) -> PrivacyConfigurationManaging {
+        return PrivacyConfigurationDataBrokerProtectionConfigOverride(manager: self, visualizeActions: visualizeActions)
     }
 }
 
 private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyConfigurationManaging {
     var base: Data
     var updatesPublisher: AnyPublisher<(), Never>
+    var userUnprotectedDomainsPublisher: AnyPublisher<Void, Never>
     var privacyConfig: PrivacyConfiguration
     var internalUserDecider: InternalUserDecider
+    /// Has the page script show each action on the page, so a user watching an assisted opt-out can follow along.
+    private let visualizeActions: Bool
 
     var currentConfig: Data {
         return updateConfigWithBrokerProtection()
@@ -237,9 +249,11 @@ private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyCon
         fatalError("reload(etag:data:) has not been implemented")
     }
 
-    init(manager: PrivacyConfigurationManaging) {
+    init(manager: PrivacyConfigurationManaging, visualizeActions: Bool) {
+        self.visualizeActions = visualizeActions
         base = manager.currentConfig
         updatesPublisher = manager.updatesPublisher
+        userUnprotectedDomainsPublisher = manager.userUnprotectedDomainsPublisher
         privacyConfig = manager.privacyConfig
         internalUserDecider = manager.internalUserDecider
     }
@@ -261,11 +275,12 @@ private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyCon
     }
 
     private func getJsonOverride() -> Data {
+        let settings = visualizeActions ? #"{ "visualizeActions": "enabled" }"# : "{}"
         return """
         {
           "exceptions": [],
           "state": "enabled",
-          "settings": {}
+          "settings": \(settings)
         }
         """.data(using: .utf8)!
     }

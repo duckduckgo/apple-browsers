@@ -188,6 +188,7 @@ final class SettingsViewModel: ObservableObject {
     var onRequestOnboardingDuckAIChat: ((String?) -> Bool)?
     var onRequestPresentFireConfirmation: ((_ sourceRect: CGRect, _ onConfirm: @escaping (FireRequest) -> Void, _ onCancel: @escaping () -> Void) -> Void)?
     let isSitePermissionsEnabled: Bool
+    @MainActor var browserToolsService: AIChatBrowserToolsService?
     @MainActor private var sitePermissionsStore: SitePermissionsStore?
     @MainActor private var sitePermissionsFavicons: SitePermissionsFaviconStore?
     @MainActor private var sitePermissionsEventHandler: (SitePermissionsEvent) -> Void = { _ in }
@@ -199,6 +200,11 @@ final class SettingsViewModel: ObservableObject {
         favicons: sitePermissionsFavicons,
         callbacks: makeSitePermissionsCallbacks()
     )
+
+    @MainActor
+    private(set) lazy var translationSettingsViewModel: TranslationSettingsViewModel? = legacyViewProvider.translationModels.map {
+        TranslationSettingsViewModel(store: $0, appSettings: appSettings)
+    }
 
     @MainActor
     private(set) lazy var localModelAccessSettingsViewModel: LocalModelAccessSettingsViewModel? = {
@@ -225,11 +231,6 @@ final class SettingsViewModel: ObservableObject {
     // When true, indicates the AI Features settings was opened from the SERP settings button
     // This affects UI: shows Done button and hides Search Assist link
     var openedFromSERPSettingsButton: Bool = false
-
-    // Indicates if the Paid AI Chat feature flag is enabled for the current user/session.
-    var isPaidAIChatEnabled: Bool {
-        featureFlagger.isFeatureOn(.paidAIChat)
-    }
 
     var isPIREnabled: Bool {
         featureFlagger.isFeatureOn(.personalInformationRemoval)
@@ -332,6 +333,8 @@ final class SettingsViewModel: ObservableObject {
     // Used to automatically navigate to a specific section
     // immediately after loading the Settings View
     @Published private(set) var deepLinkTarget: SettingsDeepLinkSection?
+    /// `deepLinkTarget` is cleared after navigating, so keep whether Settings opened straight to Data Clearing.
+    private let opensAtDataClearing: Bool
 
     var afterInactivityOption: AfterInactivityOption {
         afterInactivityOptionAdapter.afterInactivityOption
@@ -391,6 +394,8 @@ final class SettingsViewModel: ObservableObject {
             appSettings: appSettings,
             aiChatSettings: aiChatSettings,
             fireproofing: legacyViewProvider.fireproofing,
+            featureFlagger: featureFlagger,
+            source: opensAtDataClearing ? .deepLink : .settings,
             delegate: self
         )
     }()
@@ -841,28 +846,18 @@ final class SettingsViewModel: ObservableObject {
     // MARK: - YouTube Sponsor Skipping (internal MVP)
 
     /// Same file-backed store as the tabs' instance, so writes here reach open YouTube tabs through its change notification.
-    lazy var sponsorBlockPreferences = SponsorBlockPreferences(store: keyValueStore)
+    lazy var segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
 
-    var isSponsorBlockAvailable: Bool {
-        featureFlagger.isFeatureOn(.sponsorBlock)
+    var isSegmentSkipAvailable: Bool {
+        featureFlagger.isFeatureOn(.segmentSkip)
     }
 
-    var sponsorBlockEnabled: Binding<Bool> {
-        Binding<Bool>(
-            get: { self.sponsorBlockPreferences.isEnabled },
+    var segmentSkipSetting: Binding<SegmentSkipSetting> {
+        Binding<SegmentSkipSetting>(
+            get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.sponsorBlockPreferences.isEnabled = $0
-            }
-        )
-    }
-
-    var sponsorBlockSkipMode: Binding<SponsorBlockSkipMode> {
-        Binding<SponsorBlockSkipMode>(
-            get: { self.sponsorBlockPreferences.skipMode },
-            set: {
-                self.objectWillChange.send()
-                self.sponsorBlockPreferences.skipMode = $0
+                self.segmentSkipPreferences.setting = $0
             }
         )
     }
@@ -1150,6 +1145,7 @@ final class SettingsViewModel: ObservableObject {
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
         self.voiceSearchHelper = voiceSearchHelper
         self.deepLinkTarget = deepLink
+        self.opensAtDataClearing = deepLink == .dataClearing
         self.historyManager = historyManager
         self.syncPausedStateManager = syncPausedStateManager
         self.subscriptionDataReporter = subscriptionDataReporter
@@ -1316,6 +1312,7 @@ extension SettingsViewModel {
             speechRecognitionAvailable: voiceSearchHelper.isSpeechRecognizerAvailable,
             loginsEnabled: featureFlagger.isFeatureOn(.autofillAccessCredentialManagement),
             sitePermissionsEnabled: isSitePermissionsEnabled,
+            translationsEnabled: WebPageTranslationCapability.create(featureFlagger: featureFlagger).isWebPageTranslationEnabled,
             networkProtectionConnected: false,
             subscription: SettingsState.defaults.subscription,
             sync: getSyncState(),
@@ -1676,6 +1673,7 @@ extension SettingsViewModel {
 
     @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true) {
         state.syncSource = source
+        defer { state.syncSource = nil }
         presentLegacyView(.sync(nil), animated: animated)
     }
 
@@ -1894,6 +1892,7 @@ extension SettingsViewModel {
         case appearance
         case general
         case cookiePopupProtection
+        case dataClearing
         case about
         // Add other cases as needed
 
@@ -1915,6 +1914,7 @@ extension SettingsViewModel {
             case .appearance: return "appearance"
             case .general: return "general"
             case .cookiePopupProtection: return "cookiePopupProtection"
+            case .dataClearing: return "dataClearing"
             case .about: return "about"
             // Ensure all cases are covered
             }
@@ -1924,7 +1924,7 @@ extension SettingsViewModel {
         // Default to .sheet, specify .push where needed
         var type: DeepLinkType {
             switch self {
-            case .netP, .dbp, .itr, .subscriptionFlow, .subscriptionPlanChangeFlow, .restoreFlow, .duckPlayer, .aiChat, .privateSearch, .subscriptionSettings, .subscriptionWelcome, .customizeToolbarButton, .customizeAddressBarButton, .appearance, .general, .cookiePopupProtection, .about:
+            case .netP, .dbp, .itr, .subscriptionFlow, .subscriptionPlanChangeFlow, .restoreFlow, .duckPlayer, .aiChat, .privateSearch, .subscriptionSettings, .subscriptionWelcome, .customizeToolbarButton, .customizeAddressBarButton, .appearance, .general, .cookiePopupProtection, .dataClearing, .about:
                 return .navigationLink
             }
         }
@@ -2080,7 +2080,7 @@ extension SettingsViewModel {
 
         let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
                                                              storePurchaseManager: subscriptionManager.storePurchaseManager())
-        let result = await appStoreRestoreFlow.restoreAccountFromPastPurchase()
+        let result = await appStoreRestoreFlow.syncAndRestoreAccountFromPastPurchase(wideEventData: nil)
         switch result {
         case .success:
             DispatchQueue.main.async {

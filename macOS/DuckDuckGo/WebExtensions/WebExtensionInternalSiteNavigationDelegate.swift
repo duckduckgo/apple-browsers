@@ -22,6 +22,11 @@ import WebKit
 final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // A link with a `download` attribute, such as Dashlane's recovery key, saves a file rather than
+        // opening its often short-lived `blob:` URL in the tab.
+        if navigationAction.shouldPerformDownload {
+            return .download
+        }
         guard navigationAction.targetFrame?.isMainFrame == true else {
             return .allow
         }
@@ -60,6 +65,15 @@ final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDe
 
         tab.setContent(.url(url, source: .ui), request: navigationAction.request)
         return .cancel
+    }
+
+    /// Saves the page's download as a website's download in the tab would be saved.
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        guard let downloads = (webView.uiDelegate as? Tab)?.downloads else {
+            download.cancel()
+            return
+        }
+        downloads.enqueueDownload(download)
     }
 
 }

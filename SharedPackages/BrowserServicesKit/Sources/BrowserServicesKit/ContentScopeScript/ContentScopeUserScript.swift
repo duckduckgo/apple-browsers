@@ -50,19 +50,25 @@ public enum ContentScopeScriptContext: Equatable {
     /// Page-world content scope. Optionally carries surrogate-filtered tracker data
     /// (a TDS subset containing only trackers with surrogate rules) which is serialised
     /// as `trackerData` in the user-preferences payload for C-S-S surrogate injection.
-    case contentScope(surrogateTrackerData: TrackerData? = nil)
+    /// `disableScriptSurrogateInjection` is sent as `disableScriptSurrogateInjection: true`, so C-S-S keeps reporting
+    /// resource loads but stops injecting surrogates (when the embedded web extension serves them instead). It is separate
+    /// from the `trackerProtection.surrogateInjection` config setting.
+    case contentScope(surrogateTrackerData: TrackerData? = nil, disableScriptSurrogateInjection: Bool = false)
     case contentScopeIsolated
     /// Isolated-world script for PIR's broker web views. It carries only `brokerProtection`, so it's far
     /// smaller than `contentScopeIsolated`.
     case brokerProtection
     case aiChatDataClearing
     case aiChatHistory
+    /// Isolated-world script for translating a page, injected on demand. It shares the isolated
+    /// message handler, so the tab's isolated script's broker carries its messages.
+    case pageTranslation
 
     public var isIsolated: Bool {
         switch self {
         case .contentScope, .aiChatDataClearing, .aiChatHistory:
             return false
-        case .contentScopeIsolated, .brokerProtection:
+        case .contentScopeIsolated, .brokerProtection, .pageTranslation:
             return true
         }
     }
@@ -73,7 +79,7 @@ public enum ContentScopeScriptContext: Equatable {
         switch self {
         case .contentScope, .contentScopeIsolated, .brokerProtection:
             return true
-        case .aiChatDataClearing, .aiChatHistory:
+        case .aiChatDataClearing, .aiChatHistory, .pageTranslation:
             return false
         }
     }
@@ -90,6 +96,18 @@ public enum ContentScopeScriptContext: Equatable {
             return "duckAiDataClearing"
         case .aiChatHistory:
             return "duckAiChatHistory"
+        case .pageTranslation:
+            return "pageTranslation"
+        }
+    }
+
+    /// Only the isolated script has a blank-frame-optimized build; page-world protections still run in blank frames.
+    func fileName(isBlankFrameOptimized: Bool) -> String {
+        switch self {
+        case .contentScopeIsolated:
+            return isBlankFrameOptimized ? "\(fileName).ios" : fileName
+        case .contentScope, .brokerProtection, .aiChatDataClearing, .aiChatHistory, .pageTranslation:
+            return fileName
         }
     }
 
@@ -101,7 +119,7 @@ public enum ContentScopeScriptContext: Equatable {
             return "duckAiDataClearing"
         case .aiChatHistory:
             return "duckAiChatHistory"
-        case .contentScopeIsolated, .brokerProtection:
+        case .contentScopeIsolated, .brokerProtection, .pageTranslation:
             return "contentScopeScriptsIsolated"
         }
     }
@@ -289,12 +307,14 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
                             properties: ContentScopeProperties,
                             scriptContext: ContentScopeScriptContext = .contentScope(),
                             allowedNonisolatedFeatures: [String] = [],
-                            privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?
+                            privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                            isBlankFrameOptimized: Bool = false
     ) throws {
         let source = try ContentScopeScriptSource(privacyConfigurationManager: privacyConfigManager,
                                                   properties: properties,
                                                   scriptContext: scriptContext,
-                                                  privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator)
+                                                  privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator,
+                                                  isBlankFrameOptimized: isBlankFrameOptimized)
         self.init(source: source, allowedNonisolatedFeatures: allowedNonisolatedFeatures)
     }
 
@@ -311,7 +331,8 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
     public static func generateSource(_ privacyConfigurationManager: PrivacyConfigurationManaging,
                                       properties: ContentScopeProperties,
                                       scriptContext: ContentScopeScriptContext,
-                                      privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?
+                                      privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                                      isBlankFrameOptimized: Bool = false
     ) throws -> String {
         let privacyConfigJsonData = privacyConfigurationJSONGenerator?.privacyConfiguration ?? privacyConfigurationManager.currentConfig
         guard let privacyConfigJson = String(data: privacyConfigJsonData, encoding: .utf8),
@@ -327,7 +348,7 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
             "$USER_UNPROTECTED_DOMAINS$": userUnprotectedDomainsString,
             "$USER_PREFERENCES$": jsonPropertiesString
         ]
-        return try loadJS(scriptContext.fileName, from: ContentScopeScripts.Bundle, withReplacements: replacements)
+        return try loadJS(scriptContext.fileName(isBlankFrameOptimized: isBlankFrameOptimized), from: ContentScopeScripts.Bundle, withReplacements: replacements)
     }
 
     static func javaScriptStringLiteral(for string: String) throws -> String {
@@ -346,7 +367,11 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
         var dict = try JSONSerialization.jsonObject(with: jsonProperties, options: []) as? [String: Any] ?? [:]
         dict["messagingContextName"] = scriptContext.messagingContextName
 
-        if case .contentScope(let surrogateTrackerData?) = scriptContext,
+        if case .contentScope(_, disableScriptSurrogateInjection: true) = scriptContext {
+            dict["disableScriptSurrogateInjection"] = true
+        }
+
+        if case .contentScope(let surrogateTrackerData?, _) = scriptContext,
            let encodedTrackerData = try? JSONEncoder().encode(surrogateTrackerData),
            let trackerDataDict = try? JSONSerialization.jsonObject(with: encodedTrackerData, options: []) as? [String: Any] {
             // Failure here is non-fatal: surrogate tracker data is optional metadata. If

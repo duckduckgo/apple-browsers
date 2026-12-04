@@ -62,6 +62,22 @@ final class NativeMessagingFramingTests: XCTestCase {
         }
     }
 
+    /// Chrome accepts any JSON value from a host. Proton Pass's host answers with a JSON string
+    /// that holds serialized JSON, and its extension parses that string itself.
+    func testWhenPayloadIsAJSONString_ThenDecodePayloadReturnsTheString() throws {
+        let payload = Data(#""{\"messageId\":\"1\",\"type\":\"ping\"}""#.utf8)
+
+        let decoded = try NativeMessagingFraming.decodePayload(payload)
+
+        XCTAssertEqual(decoded as? String, #"{"messageId":"1","type":"ping"}"#)
+    }
+
+    func testWhenPayloadIsAJSONNumber_ThenDecodePayloadReturnsTheNumber() throws {
+        let decoded = try NativeMessagingFraming.decodePayload(Data("42".utf8))
+
+        XCTAssertEqual(decoded as? Int, 42)
+    }
+
     func testWhenPayloadIsEmpty_ThenDecodePayloadThrows() {
         XCTAssertThrowsError(try NativeMessagingFraming.decodePayload(Data()))
     }

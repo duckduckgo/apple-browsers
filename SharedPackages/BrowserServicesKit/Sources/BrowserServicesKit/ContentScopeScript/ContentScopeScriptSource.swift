@@ -40,13 +40,15 @@ public final class ContentScopeScriptSource: @unchecked Sendable {
     public init(privacyConfigurationManager: PrivacyConfigurationManaging,
                 properties: ContentScopeProperties,
                 scriptContext: ContentScopeScriptContext,
-                privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?) throws {
+                privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                isBlankFrameOptimized: Bool = false) throws {
         self.scriptContext = scriptContext
         self.isDebug = properties.debug
         let source = try ContentScopeUserScript.generateSource(privacyConfigurationManager,
                                                                properties: properties,
                                                                scriptContext: scriptContext,
-                                                               privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator)
+                                                               privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator,
+                                                               isBlankFrameOptimized: isBlankFrameOptimized)
         self.userScript = SharedWKUserScript(source: source,
                                              injectionTime: ContentScopeUserScript.injectionTime,
                                              forMainFrameOnly: ContentScopeUserScript.forMainFrameOnly,
@@ -59,12 +61,14 @@ public final class ContentScopeScriptSource: @unchecked Sendable {
     public static func make(privacyConfigurationManager: PrivacyConfigurationManaging,
                             properties: ContentScopeProperties,
                             scriptContext: ContentScopeScriptContext,
-                            privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?) async throws -> ContentScopeScriptSource {
+                            privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                            isBlankFrameOptimized: Bool = false) async throws -> ContentScopeScriptSource {
         try await Task.detached(priority: .userInitiated) {
             let source = try ContentScopeScriptSource(privacyConfigurationManager: privacyConfigurationManager,
                                                       properties: properties,
                                                       scriptContext: scriptContext,
-                                                      privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator)
+                                                      privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator,
+                                                      isBlankFrameOptimized: isBlankFrameOptimized)
             source.prepareForInjection()
             return source
         }.value

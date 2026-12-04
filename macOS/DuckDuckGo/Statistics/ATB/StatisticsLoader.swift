@@ -50,17 +50,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
     private let fireDuckAISearchExperimentPixels: () -> Void
     private let fireAppRetentionExperimentPixels: () -> Void
     private let fireNewAIPromptExperimentPixels: () -> Void
-
-    /// Experiments that were already running when Duck.ai prompts began counting toward the search metric.
-    /// They keep the previous definition (search navigation only, no Duck.ai) so their in-flight pre/post
-    /// analysis stays comparable. Experiments enrolled *after* this change are intentionally absent, so they
-    /// do count Duck.ai prompts as search. Remove each entry as its experiment is cleaned up; delete this
-    /// once none remain.
-    static let experimentsExcludedFromDuckAISearchMetric: Set<SubfeatureID> = [
-        MacOSBrowserConfigSubfeature.onboardingChromeExtension.rawValue,
-        AutoconsentSubfeature.heuristicAction.rawValue,
-        PrivacyProSubfeature.onboardingSubscriptionUpsellExperiment.rawValue
-    ]
+    private let appUseDaysExperimentMetric: AppUseDaysExperimentMetricProtocol
 
     init(
         statisticsStore: StatisticsStore = LocalStatisticsStore(),
@@ -69,14 +59,14 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         usageSegmentation: UsageSegmenting = UsageSegmentation(pixelEvents: UsageSegmentation.pixelEvents),
         dockCustomization: DockCustomization = Application.appDelegate.dockCustomization,
         fireAppRetentionExperimentPixels: @escaping () -> Void = PixelKit.fireAppRetentionExperimentPixels,
-        fireSearchExperimentPixels: @escaping () -> Void = {
-            PixelKit.fireSearchExperimentPixels()
-            StatisticsLoader.fireLegacySearchRetentionExperimentPixels()
-        },
+        fireSearchExperimentPixels: @escaping () -> Void = PixelKit.fireSearchExperimentPixels,
         fireDuckAISearchExperimentPixels: @escaping () -> Void = {
             StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments()
         },
-        fireNewAIPromptExperimentPixels: @escaping () -> Void = PixelKit.fireNewAIPromptExperimentPixels
+        fireNewAIPromptExperimentPixels: @escaping () -> Void = PixelKit.fireNewAIPromptExperimentPixels,
+        appUseDaysExperimentMetric: AppUseDaysExperimentMetricProtocol = AppUseDaysExperimentMetric(
+            keyValueStore: Application.appDelegate.keyValueStore
+        )
     ) {
         self.statisticsStore = statisticsStore
         self.emailManager = emailManager
@@ -87,33 +77,10 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
         self.fireDuckAISearchExperimentPixels = fireDuckAISearchExperimentPixels
         self.fireAppRetentionExperimentPixels = fireAppRetentionExperimentPixels
         self.fireNewAIPromptExperimentPixels = fireNewAIPromptExperimentPixels
+        self.appUseDaysExperimentMetric = appUseDaysExperimentMetric
     }
 
-    /// Transitional: preserves the previous 8-15 search window for experiments already running when
-    /// the canonical window was shortened to 8-14, so their in-flight analysis keeps the window it
-    /// started with. Drop each experiment as it is cleaned up, and delete this once none remain.
-    static func fireLegacySearchRetentionExperimentPixels() {
-        let inProgressExperiments = [
-            MacOSBrowserConfigSubfeature.onboardingChromeExtension.rawValue,
-            AutoconsentSubfeature.heuristicAction.rawValue
-        ]
-        for subfeatureID in inProgressExperiments {
-            for threshold in [4, 6, 11, 21, 30] {
-                PixelKit.fireExperimentPixelIfThresholdReached(
-                    for: subfeatureID,
-                    metric: "search",
-                    conversionWindowDays: 8...15,
-                    threshold: threshold
-                )
-            }
-        }
-    }
-
-    /// Fires the search experiment metric for a Duck.ai prompt, but only for experiments that should count
-    /// Duck.ai prompts as search — i.e. every active experiment except those enrolled before this change
-    /// (see `experimentsExcludedFromDuckAISearchMetric`). Filtering happens here rather than in
-    /// PixelExperimentKit so the grandfathered list stays a macOS concern; experiments enrolled later are
-    /// included automatically.
+    /// Fires the search experiment metric for a Duck.ai prompt, for every active experiment.
     ///
     /// The value/window mapping mirrors `PixelKit.fireSearchExperimentPixels` so a Duck.ai prompt produces
     /// the same search pixels a real search navigation would. Keep the two in sync.
@@ -129,7 +96,6 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             30: [5...7, 8...14]
         ]
         featureFlagger.allActiveExperiments.keys
-            .filter { !experimentsExcludedFromDuckAISearchMetric.contains($0) }
             .forEach { subfeatureID in
                 valueConversionDictionary.forEach { value, windows in
                     windows.forEach { window in
@@ -171,8 +137,10 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             if !self.statisticsStore.isAppRetentionFiredToday {
                 self.refreshAppRetentionAtb(completion: completion)
                 self.fireAppRetentionExperimentPixels()
+                self.appUseDaysExperimentMetric.recordAppUse()
             } else {
                 self.fireAppRetentionExperimentPixels()
+                self.appUseDaysExperimentMetric.recordAppUse()
                 completion()
             }
         }
@@ -191,9 +159,7 @@ final class StatisticsLoader: DuckAIPromptAtbRefreshing {
             self.refreshSearchRetentionAtb {
                 group.leave()
             }
-            // Count Duck.ai prompts toward the search experiment metric, but only for experiments enrolled
-            // after this change. Experiments already running are excluded (see
-            // experimentsExcludedFromDuckAISearchMetric) so their search definition doesn't shift mid-flight.
+            // Count Duck.ai prompts toward the search experiment metric.
             self.fireDuckAISearchExperimentPixels()
 
             self.refreshDuckAIRetentionAtb {

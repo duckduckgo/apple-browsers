@@ -29,6 +29,7 @@ import DesignResourcesKitIcons
 import FeatureFlags_macOS
 import FoundationExtensions
 import History
+import Networking
 import OSLog
 import Persistence
 import PixelKit
@@ -1007,6 +1008,7 @@ final class MainMenu: NSMenu {
                 NSMenuItem(title: "Reset Default Grammar Checks", action: #selector(AppDelegate.resetDefaultGrammarChecks))
                 NSMenuItem(title: "Reset Autofill Data", action: #selector(AppDelegate.resetSecureVaultData)).withAccessibilityIdentifier("MainMenu.resetSecureVaultData")
                 NSMenuItem(title: "Reset Bookmarks", action: #selector(AppDelegate.resetBookmarks)).withAccessibilityIdentifier("MainMenu.resetBookmarks")
+                NSMenuItem(title: "Reset Favorites", action: #selector(AppDelegate.resetFavorites))
                 NSMenuItem(title: "Reset Fireproof Sites", action: #selector(AppDelegate.resetFireproofSites))
                 NSMenuItem(title: "Reset Pinned Tabs", action: #selector(AppDelegate.resetPinnedTabs))
                 NSMenuItem(title: "Reset New Tab Page Customizations", action: #selector(AppDelegate.resetNewTabPageCustomization))
@@ -1221,7 +1223,25 @@ final class MainMenu: NSMenu {
                                   subscriptionManager: Application.appDelegate.subscriptionManager,
                                   subscriptionUserDefaults: subscriptionUserDefaults,
                                   wideEvent: Application.appDelegate.wideEvent,
-                                  subscriptionSelectionHandler: subscriptionSelectionHandler)
+                                  subscriptionSelectionHandler: subscriptionSelectionHandler,
+                                  makeTokensDebugModel: {
+                                      // The App Store VPN runs as an app extension and keeps its token in the data protection keychain, not the System keychain.
+                                      let vpnSystemExtensionBundleID = AppVersion.isAppStoreBuild ? nil : Bundle.main.object(forInfoDictionaryKey: "SYSEX_BUNDLE_ID") as? String
+                                      let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
+                                      let keychainManager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
+                                                                            pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+                                      let subscriptionManager = Application.appDelegate.subscriptionManager
+                                      let invalidator = StagingTokenInvalidator(environment: currentEnvironment.authEnvironment,
+                                                                                apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
+                                      return SubscriptionTokensDebugViewModel(keychainManager: keychainManager,
+                                                                              getTokenContainer: { policy in
+                                                                                  try await subscriptionManager.getTokenContainer(policy: policy)
+                                                                              },
+                                                                              invalidate: invalidator.map { invalidator in
+                                                                                  { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
+                                                                              },
+                                                                              vpnSystemExtensionBundleID: vpnSystemExtensionBundleID)
+                                  })
 
             NSMenuItem(title: "TipKit") {
                 NSMenuItem(title: "Reset", action: #selector(AppDelegate.resetTipKit))

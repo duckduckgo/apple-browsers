@@ -32,6 +32,8 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     private(set) var aiChatAttachments: [AIChatImageAttachment] = []
     private(set) var aiChatTabAttachments: [AIChatTabAttachment] = []
     private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
+    private(set) var aiChatPastedTexts: [AIChatPastedText] = []
+    private(set) var aiChatModelPick: DuckAIModelPick = .empty
 
     var textPublisher: AnyPublisher<String, Never> {
         $text.eraseToAnyPublisher()
@@ -76,6 +78,16 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
         aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingFilesWith: attachments)
     }
 
+    func setAIChatPastedTexts(_ pastedTexts: [AIChatPastedText]) {
+        guard pastedTexts != aiChatPastedTexts else { return }
+        aiChatPastedTexts = pastedTexts
+        aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingPastedTextsWith: pastedTexts)
+    }
+
+    func setAIChatModelPick(_ pick: DuckAIModelPick) {
+        aiChatModelPick = pick
+    }
+
     /// Emits only when something actually changed, so resetting an empty store doesn't churn the
     /// carousel.
     func reset() {
@@ -85,6 +97,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
         aiChatAttachments = []
         aiChatTabAttachments = []
         aiChatFileAttachments = []
+        aiChatPastedTexts = []
         if !text.isEmpty {
             text = ""
         }

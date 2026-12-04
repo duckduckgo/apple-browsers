@@ -492,13 +492,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
         let loopDetector = ConnectionFailureLoopDetector(store: loopDetectorStore)
 
-        let wideEvent = WideEvent(useMockRequests: {
-#if DEBUG || REVIEW || ALPHA
-            true
-#else
-            false
-#endif
-        }(),
+        let wideEvent = WideEvent(isDevMode: !BuildFlags.isProductionBuild,
                                   featureFlagProvider: WideEventFeatureFlagProvider(featureFlagger: featureFlagger))
         self.wideEvent = wideEvent
 
@@ -535,7 +529,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: KeychainErrorSource.vpn.rawValue,
-                              PixelParameters.authVersion: KeychainErrorAuthVersion.v2.rawValue]
+                              PixelParameters.authVersion: "v2"]
             PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))

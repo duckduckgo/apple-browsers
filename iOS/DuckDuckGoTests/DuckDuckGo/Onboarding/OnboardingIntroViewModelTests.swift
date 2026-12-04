@@ -1826,6 +1826,113 @@ extension OnboardingIntroViewModelTests {
     }
 }
 
+// MARK: - Download reason set from the install source (Duck.ai App Store custom product page)
+
+extension OnboardingIntroViewModelTests {
+
+    /// The steps the manager returns for a Duck.ai CPP install: the reason is already stored and there is no Download Screen.
+    private func setPrivateAICPPInstall() {
+        onboardingManagerMock.currentOnboardingFlow = .default
+        onboardingManagerMock.currentDownloadReason = .privateAIChat
+        onboardingManagerMock.onboardingSteps = [.introDialog(isReturningUser: false)] + OnboardingStepsHelper.expectedRemainingSteps(for: .privateAIChat)
+    }
+
+    func testWhenStartOnboardingWithPresetAIDownloadReasonThenAIPersonalizationIsApplied() {
+        for isResumingOnboarding in [false, true] {
+            // GIVEN
+            onboardingManagerMock = OnboardingManagerMock()
+            pixelReporterMock = OnboardingPixelReporterMock()
+            setPrivateAICPPInstall()
+            let personalizationManager = MockOnboardingPersonalizationManager()
+            let searchExperienceProvider = MockOnboardingSearchExperienceProvider()
+            let prefetcher = MockOnboardingAIModelsPrefetcher()
+            let sut = makeSUT(
+                onboardingSearchExperienceProvider: searchExperienceProvider,
+                personalizationManager: personalizationManager,
+                aiModelsPrefetcher: prefetcher
+            )
+            sut.onAppear()
+            XCTAssertEqual(prefetcher.prefetchCallCount, 0)
+
+            // WHEN
+            sut.startOnboardingAction(isResumingOnboarding: isResumingOnboarding)
+
+            // THEN
+            XCTAssertEqual(personalizationManager.applyDefaultsCallCount, 1, "isResumingOnboarding: \(isResumingOnboarding)")
+            XCTAssertEqual(personalizationManager.capturedApplyDefaultsReason, .privateAIChat)
+            XCTAssertEqual(searchExperienceProvider.lastStoredValue, true)
+            XCTAssertEqual(prefetcher.prefetchCallCount, 1)
+            XCTAssertFalse(pixelReporterMock.didCallMeasureDownloadReasonSelection)
+            XCTAssertFalse(pixelReporterMock.didCallMeasureDownloadReasonImpression)
+            XCTAssertFalse(onboardingManagerMock.didCallSelectDownloadReason)
+            XCTAssertEqual(sut.state.intro?.type, .setDefaultBrowserDialog(content: .mockBrowser))
+        }
+    }
+
+    func testWhenStartOnboardingWithoutDownloadReasonThenNoPersonalizationIsAppliedAndDownloadScreenIsShown() {
+        // GIVEN an organic install: no reason yet, the Download Screen follows the intro
+        onboardingManagerMock.currentOnboardingFlow = .default
+        onboardingManagerMock.currentDownloadReason = nil
+        onboardingManagerMock.onboardingSteps = [.introDialog(isReturningUser: false), .downloadReasonSelection]
+        let personalizationManager = MockOnboardingPersonalizationManager()
+        let searchExperienceProvider = MockOnboardingSearchExperienceProvider()
+        let prefetcher = MockOnboardingAIModelsPrefetcher()
+        let sut = makeSUT(
+            onboardingSearchExperienceProvider: searchExperienceProvider,
+            personalizationManager: personalizationManager,
+            aiModelsPrefetcher: prefetcher
+        )
+        sut.onAppear()
+
+        // WHEN
+        sut.startOnboardingAction()
+
+        // THEN
+        XCTAssertEqual(personalizationManager.applyDefaultsCallCount, 0)
+        XCTAssertFalse(searchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoiceCalled)
+        XCTAssertEqual(prefetcher.prefetchCallCount, 0)
+        XCTAssertEqual(sut.state.intro?.type, .downloadReasonDialog(content: .mock))
+    }
+
+    func testWhenStartOnboardingWithChosenDownloadReasonAndDownloadScreenInFlowThenNoPersonalizationIsApplied() {
+        // GIVEN an organic user who answered the Download Screen before and whose flow still lists it
+        onboardingManagerMock.currentOnboardingFlow = .default
+        onboardingManagerMock.currentDownloadReason = .privateAIChat
+        onboardingManagerMock.onboardingSteps = [.introDialog(isReturningUser: false), .downloadReasonSelection] + OnboardingStepsHelper.expectedRemainingSteps(for: .privateAIChat)
+        let personalizationManager = MockOnboardingPersonalizationManager()
+        let sut = makeSUT(personalizationManager: personalizationManager)
+        sut.onAppear()
+
+        // WHEN
+        sut.startOnboardingAction()
+
+        // THEN the setup runs on the Download Screen tap, not here
+        XCTAssertEqual(personalizationManager.applyDefaultsCallCount, 0)
+    }
+
+    func testWhenAdvancingWithPresetAIDownloadReasonThenAIChatStepsAreShownWithoutDownloadScreen() {
+        // GIVEN
+        setPrivateAICPPInstall()
+        let sut = makeSUT()
+        sut.onAppear()
+
+        // WHEN
+        sut.startOnboardingAction()
+
+        // THEN
+        XCTAssertEqual(sut.state.intro?.type, .setDefaultBrowserDialog(content: .mockBrowser))
+
+        // WHEN
+        sut.setDefaultBrowserAction()
+
+        // THEN
+        guard case .aiModelDialog = sut.state.intro?.type else {
+            return XCTFail("Expected aiModelDialog state, got \(String(describing: sut.state.intro?.type))")
+        }
+        XCTAssertFalse(pixelReporterMock.didCallMeasureDownloadReasonImpression)
+    }
+}
+
 // MARK: - Reason-tailored step side effects
 
 extension OnboardingIntroViewModelTests {
@@ -1920,7 +2027,7 @@ extension OnboardingIntroViewModelTests {
         XCTAssertEqual(sut.state.intro?.type, .subscriptionReminderDialog(content: .mock))
         XCTAssertEqual(sut.state.intro?.step, .init(currentStep: 3, totalSteps: 7))
 
-        sut.tryVPNFollowUpContinueAction()
+        sut.subscriptionReminderContinueAction()
         XCTAssertEqual(sut.state.intro?.type, .chooseSearchExperienceDialog(content: .mock))
         XCTAssertEqual(sut.state.intro?.step, .init(currentStep: 4, totalSteps: 7))
     }
@@ -2221,6 +2328,7 @@ struct OnboardingTryVPNFollowUpTests {
 
     private let followUpProvider = MockOnboardingTryVPNFollowUpProvider()
     private let onboardingManager = OnboardingManagerMock()
+    private let pixelReporter = OnboardingPixelReporterMock()
 
     @available(iOS 16, macOS 13, *)
     @Test("Subscribing from the paywall continues to VPN activation", .timeLimit(.minutes(1)))
@@ -2300,7 +2408,7 @@ struct OnboardingTryVPNFollowUpTests {
         sut.skipTryVPNAction()
 
         // WHEN
-        sut.tryVPNFollowUpContinueAction()
+        sut.subscriptionReminderContinueAction()
 
         // THEN
         #expect(sut.state.intro?.type == .chooseSearchExperienceDialog(content: .mock))
@@ -2314,10 +2422,93 @@ struct OnboardingTryVPNFollowUpTests {
         let sut = makeSUTOnTryVPN()
 
         // WHEN
-        sut.tryVPNFollowUpContinueAction()
+        sut.vpnActivationContinueAction(isVPNOn: true)
+        sut.vpnActivationFailedAction(reason: .permissionDenied)
+        sut.subscriptionReminderContinueAction()
 
         // THEN
         #expect(sut.state.intro?.type == .tryVPNDialog(content: .mock))
+        #expect(pixelReporter.capturedVPNActivationContinueIsVPNOn == nil)
+        #expect(pixelReporter.capturedVPNActivationFailureReasons.isEmpty)
+        #expect(!pixelReporter.didCallMeasureSubscriptionReminderContinue)
+    }
+
+    // MARK: - Pixels
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The Try VPN screen measures its impression, Try for Free and Skip", .timeLimit(.minutes(1)))
+    func tryVPNPixels() {
+        // GIVEN
+        let sut = makeSUTOnTryVPN()
+        sut.onTryVPNFromOnboarding = { _ in }
+
+        // WHEN
+        sut.tryVPNAction()
+        sut.skipTryVPNAction()
+
+        // THEN
+        #expect(pixelReporter.didCallMeasureTryVPNImpression)
+        #expect(pixelReporter.didCallMeasureTryVPNAction)
+        #expect(pixelReporter.didCallMeasureSkipTryVPNAction)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The Turn on VPN screen measures its impression and whether the VPN was on when continuing",
+          .timeLimit(.minutes(1)),
+          arguments: [true, false])
+    func vpnActivationPixels(isVPNOn: Bool) async {
+        // GIVEN
+        let sut = makeSUTOnTryVPN()
+        var dismissPaywall: (() -> Void)?
+        sut.onTryVPNFromOnboarding = { dismissPaywall = $0 }
+        sut.tryVPNAction()
+        followUpProvider.hasVPNAccessValue = true
+        dismissPaywall?()
+        await waitForIntroType(.vpnActivationDialog(content: .mock), in: sut)
+
+        // WHEN
+        sut.vpnActivationContinueAction(isVPNOn: isVPNOn)
+
+        // THEN
+        #expect(pixelReporter.didCallMeasureVPNActivationImpression)
+        #expect(pixelReporter.capturedVPNActivationContinueIsVPNOn == isVPNOn)
+        #expect(sut.state.intro?.type == .chooseSearchExperienceDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The Turn on VPN screen measures failures to turn on the VPN and stays on the step", .timeLimit(.minutes(1)))
+    func vpnActivationFailurePixels() async {
+        // GIVEN
+        let sut = makeSUTOnTryVPN()
+        var dismissPaywall: (() -> Void)?
+        sut.onTryVPNFromOnboarding = { dismissPaywall = $0 }
+        sut.tryVPNAction()
+        followUpProvider.hasVPNAccessValue = true
+        dismissPaywall?()
+        await waitForIntroType(.vpnActivationDialog(content: .mock), in: sut)
+
+        // WHEN
+        sut.vpnActivationFailedAction(reason: .permissionDenied)
+        sut.vpnActivationFailedAction(reason: .connectionFailed)
+
+        // THEN
+        #expect(pixelReporter.capturedVPNActivationFailureReasons == [.permissionDenied, .connectionFailed])
+        #expect(sut.state.intro?.type == .vpnActivationDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The If you change your mind screen measures its impression and continue", .timeLimit(.minutes(1)))
+    func subscriptionReminderPixels() {
+        // GIVEN
+        let sut = makeSUTOnTryVPN()
+        sut.skipTryVPNAction()
+
+        // WHEN
+        sut.subscriptionReminderContinueAction()
+
+        // THEN
+        #expect(pixelReporter.didCallMeasureSubscriptionReminderImpression)
+        #expect(pixelReporter.didCallMeasureSubscriptionReminderContinue)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -2362,7 +2553,7 @@ struct OnboardingTryVPNFollowUpTests {
         OnboardingIntroViewModel(
             defaultBrowserManager: MockDefaultBrowserManager(),
             contextualDaxDialogs: ContextualOnboardingLogicMock(),
-            pixelReporter: OnboardingPixelReporterMock(),
+            pixelReporter: pixelReporter,
             onboardingManager: onboardingManager,
             systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager(),
             currentOnboardingStep: currentOnboardingStep,

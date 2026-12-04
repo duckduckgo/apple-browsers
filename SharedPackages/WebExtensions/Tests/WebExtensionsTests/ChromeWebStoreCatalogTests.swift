@@ -115,13 +115,37 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
         XCTAssertEqual(directIDs, [identifier, otherIdentifier])
     }
 
+    // MARK: - Internal override
+
+    func testOnlyInternalUsersCanInstallExtensionsOutsideTheCatalog() throws {
+        let catalog = try makeCatalog(extensions: ["bitwarden": entry(identifier)])
+        XCTAssertTrue(catalog.allowsInstallation(of: identifier))
+        XCTAssertFalse(catalog.allowsInstallation(of: otherIdentifier))
+
+        internalUser.isInternalUser = true
+        XCTAssertTrue(catalog.allowsInstallation(of: otherIdentifier))
+        XCTAssertFalse(catalog.contains(otherIdentifier), "The override must not add the extension to the catalog")
+        XCTAssertFalse(catalog.allowsInstallation(of: "invalid"))
+    }
+
+    func testInternalOverrideKeepsTheCatalogGatesAndExclusions() throws {
+        internalUser.isInternalUser = true
+        let extensions = ["bitwarden": entry(identifier)]
+        XCTAssertFalse(try makeCatalog(extensions: extensions, webstoreState: "disabled").allowsInstallation(of: otherIdentifier))
+        XCTAssertFalse(try makeCatalog(extensions: extensions, isLaunched: false).allowsInstallation(of: otherIdentifier))
+        for key in ["hiddenExtensionIds", "disabledExtensionIds", "appStoreHiddenExtensionIds"] {
+            let catalog = try makeCatalog(extensions: extensions, managementSettings: [key: [otherIdentifier]], isAppStoreBuild: true)
+            XCTAssertFalse(catalog.allowsInstallation(of: otherIdentifier), key)
+        }
+    }
+
     // MARK: - Remote gates
 
     func testParentFeaturesGateTheWholeCatalog() throws {
         let extensions = ["bitwarden": entry(identifier)]
         XCTAssertEqual(try makeCatalog(extensions: extensions, catalogState: "disabled").extensionIDs, [])
         XCTAssertEqual(try makeCatalog(extensions: extensions, webstoreState: "disabled").extensionIDs, [])
-        XCTAssertEqual(try makeCatalog(extensions: extensions, launchedState: "disabled").extensionIDs, [])
+        XCTAssertEqual(try makeCatalog(extensions: extensions, isLaunched: false).extensionIDs, [])
         XCTAssertEqual(try makeCatalog(extensions: extensions).extensionIDs, [identifier])
     }
 
@@ -130,7 +154,7 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
             privacyConfig: try makeConfiguration(extensions: ["bitwarden": entry(identifier)]),
             internalUserDecider: internalUser
         )
-        let catalog = ChromeWebStoreCatalog(configurationManager: manager)
+        let catalog = ChromeWebStoreCatalog(configurationManager: manager, isExtensionsEnabled: { true })
         XCTAssertEqual(catalog.extensionIDs, [identifier])
 
         manager.privacyConfig = try makeConfiguration(extensions: [
@@ -144,7 +168,8 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
     func testDisablingSiteProtectionsKeepsCatalogExtensionAvailable() throws {
         let protectionStore = MockDomainsProtectionStore()
         let config = try makeConfiguration(extensions: ["bitwarden": entry(identifier)], localProtection: protectionStore)
-        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config))
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config),
+                                            isExtensionsEnabled: { true })
         XCTAssertTrue(catalog.contains(identifier))
 
         protectionStore.disableProtection(forDomain: ChromeWebStoreURL.host)
@@ -158,7 +183,8 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
     func testTemporarilyUnprotectedSiteKeepsCatalogExtensionAvailable() throws {
         let config = try makeConfiguration(extensions: ["bitwarden": entry(identifier)],
                                            unprotectedTemporary: [ChromeWebStoreURL.host])
-        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config))
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config),
+                                            isExtensionsEnabled: { true })
         XCTAssertFalse(config.isFeature(.chromeWebstorePatching, enabledForDomain: ChromeWebStoreURL.host))
         XCTAssertTrue(catalog.contains(identifier))
     }
@@ -167,7 +193,8 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
         let protectionStore = MockDomainsProtectionStore()
         let config = try makeConfiguration(extensions: ["bitwarden": entry(identifier)],
                                            localProtection: protectionStore, exceptions: [ChromeWebStoreURL.host])
-        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config))
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config),
+                                            isExtensionsEnabled: { true })
         XCTAssertFalse(catalog.contains(identifier))
 
         protectionStore.disableProtection(forDomain: ChromeWebStoreURL.host)
@@ -189,13 +216,14 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
     private func makeCatalog(extensions: [String: [String: Any]],
                              catalogState: String = "enabled",
                              webstoreState: String = "enabled",
-                             launchedState: String = "enabled",
+                             isLaunched: Bool = true,
                              managementSettings: [String: Any] = [:],
                              isAppStoreBuild: Bool = false) throws -> ChromeWebStoreCatalog {
         let config = try makeConfiguration(extensions: extensions, catalogState: catalogState, webstoreState: webstoreState,
-                                           launchedState: launchedState, managementSettings: managementSettings)
+                                           managementSettings: managementSettings)
         return ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: config,
                                                                                            internalUserDecider: internalUser),
+                                     isExtensionsEnabled: { isLaunched },
                                      isAppStoreBuild: isAppStoreBuild)
     }
 
@@ -203,7 +231,6 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
     private func makeConfiguration(extensions: [String: [String: Any]],
                                    catalogState: String = "enabled",
                                    webstoreState: String = "enabled",
-                                   launchedState: String = "enabled",
                                    managementSettings: [String: Any] = [:],
                                    localProtection: MockDomainsProtectionStore = MockDomainsProtectionStore(),
                                    exceptions: [String] = [],
@@ -216,10 +243,7 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
                 ],
                 "extensionManagement": [
                     "state": "enabled",
-                    "settings": managementSettings,
-                    "features": [
-                        "isLaunchedExtensions": ["state": launchedState]
-                    ]
+                    "settings": managementSettings
                 ],
                 "extensionsCatalog": [
                     "state": catalogState,

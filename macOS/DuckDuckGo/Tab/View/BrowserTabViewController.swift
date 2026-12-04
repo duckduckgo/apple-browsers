@@ -136,7 +136,6 @@ final class BrowserTabViewController: NSViewController {
 
     private weak var previouslySelectedTab: Tab?
 
-    private let subscriptionUpsellMetrics: OnboardingSubscriptionUpsellMetricsReporting
     private var presentedContextualOnboardingDialogType: ContextualDialogType?
     private let onboardingPixelReporter: OnboardingPixelReporting
     private lazy var contextualOnboardingScheduler: ContextualOnboardingDialogScheduler = {
@@ -184,7 +183,6 @@ final class BrowserTabViewController: NSViewController {
          onboardingPixelReporter: OnboardingPixelReporting = OnboardingPixelReporter(),
          onboardingDialogTypeProvider: ContextualOnboardingDialogTypeProviding & ContextualOnboardingStateUpdater = Application.appDelegate.onboardingContextualDialogsManager,
          onboardingDialogFactory: ContextualDaxDialogsFactory = ContextualDaxDialogsProvider(fireCoordinator: NSApp.delegateTyped.fireCoordinator),
-         subscriptionUpsellMetrics: OnboardingSubscriptionUpsellMetricsReporting = OnboardingSubscriptionUpsellMetricsReporter(),
          featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger,
          newTabPageActionsManager: @autoclosure @escaping @MainActor () -> NewTabPageActionsManager = NSApp.delegateTyped.newTabPageCoordinator.actionsManager,
          newTabPageCustomizationModel: NewTabPageCustomBackgroundPublishing = NSApp.delegateTyped.newTabPageCustomizationModel,
@@ -218,7 +216,6 @@ final class BrowserTabViewController: NSViewController {
         self.onboardingPixelReporter = onboardingPixelReporter
         self.onboardingDialogTypeProvider = onboardingDialogTypeProvider
         self.onboardingDialogFactory = onboardingDialogFactory
-        self.subscriptionUpsellMetrics = subscriptionUpsellMetrics
         self.featureFlagger = featureFlagger
         self.newTabPageActionsManager = newTabPageActionsManager
         self.newTabPageCustomizationModel = newTabPageCustomizationModel
@@ -693,7 +690,6 @@ final class BrowserTabViewController: NSViewController {
     private func abandonContextualOnboardingDialog() {
         if presentedContextualOnboardingDialogType == .subscriptionUpsell,
            onboardingDialogTypeProvider.lastDialog == .subscriptionUpsell {
-            subscriptionUpsellMetrics.report(.upsellDismissed)
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
         removeExistingDialog()
@@ -805,10 +801,13 @@ final class BrowserTabViewController: NSViewController {
     /// Applies what the scheduler decided to the dialog on screen.
     private func apply(_ update: ContextualOnboardingDialogUpdate) {
         switch update {
-        case .show(let dialogType):
+        case .show(let dialogType, let trigger):
             guard let tab = tabViewModel?.tab else { return }
             delegate?.dismissViewHighlight()
             showContextualOnboardingDialog(dialogType, in: tab)
+            if let trigger {
+                onboardingPixelReporter.measureThatsDuckAITriggered(by: trigger)
+            }
         case .hide:
             delegate?.dismissViewHighlight()
             removeExistingDialog()
@@ -891,20 +890,20 @@ final class BrowserTabViewController: NSViewController {
         if case .tryFireButton = currentState {
             delegate?.highlightFireButton()
         }
-        // The rebranded Fire dialog transitions to High Five in place. Remember the visible content
-        // so its later callbacks remain High Five even after the manager advances to the upsell.
-        if case .highFive = currentState {
-            presentedContextualOnboardingDialogType = .highFive
+        // The rebranded Fire dialog transitions to its ending (High Five or Try Duck.ai) in place. Remember the
+        // visible content so its later callbacks remain the ending even after the manager advances to the upsell.
+        if currentState == .highFive || currentState == .tryDuckAI {
+            presentedContextualOnboardingDialogType = currentState
         }
     }
 
     private func displayedDialogType(forRoot rootDialogType: ContextualDialogType) -> ContextualDialogType {
         if let presentedContextualOnboardingDialogType,
-           presentedContextualOnboardingDialogType == .highFive || presentedContextualOnboardingDialogType == .subscriptionUpsell {
+           [.highFive, .tryDuckAI, .subscriptionUpsell].contains(presentedContextualOnboardingDialogType) {
             return presentedContextualOnboardingDialogType
         }
         switch rootDialogType {
-        case .highFive, .subscriptionUpsell:
+        case .highFive, .tryDuckAI, .subscriptionUpsell:
             return rootDialogType
         default:
             return onboardingDialogTypeProvider.lastDialog ?? rootDialogType
@@ -1289,10 +1288,6 @@ final class BrowserTabViewController: NSViewController {
         transientTabContentViewController = vc
     }
 
-    private func requestDisableUI() {
-        (view.window?.windowController as? MainWindowController)?.userInteraction(prevented: true)
-    }
-
     private func showTabContent(of tabViewModel: TabViewModel?) {
         // window closing is handled in the MainWindowController
         guard delegate?.closeWindowIfNeeded() != true else { return }
@@ -1312,8 +1307,8 @@ final class BrowserTabViewController: NSViewController {
             removeAllTabContent()
             addAndLayoutChildBesideSidebar(bookmarksViewControllerCreatingIfNeeded())
 
-        case let .settings(pane):
-            showTabContentForSettings(pane: pane)
+        case let .settings(pane, syncSource):
+            showTabContentForSettings(pane: pane, syncSource: syncSource)
 
         case .onboarding, .releaseNotes:
             removeAllTabContent()
@@ -1424,13 +1419,14 @@ final class BrowserTabViewController: NSViewController {
         newTabPageLoadMetrics.onNTPAlreadyPresented()
     }
 
-    func showTabContentForSettings(pane: PreferencePaneIdentifier?) {
+    func showTabContentForSettings(pane: PreferencePaneIdentifier?, syncSource: SyncSettingsLaunch? = nil) {
         let preferencesViewController = preferencesViewControllerCreatingIfNeeded()
         if preferencesViewController.parent !== self {
             removeAllTabContent()
         }
+        preferencesViewController.model.syncSource = syncSource
         if let pane = pane, preferencesViewController.model.selectedPane != pane {
-            preferencesViewController.model.selectPane(pane)
+            preferencesViewController.model.selectPane(pane, syncSource: syncSource)
         }
         if preferencesViewController.parent !== self {
             addAndLayoutChildBesideSidebar(preferencesViewController)
@@ -1984,7 +1980,7 @@ extension BrowserTabViewController: BrowserTabSelectionDelegate {
         }
 
         if case .settings = selectedTab.content {
-            selectedTab.setContent(.settings(pane: identifier))
+            selectedTab.setContent(.settings(pane: identifier, syncSource: preferencesViewController?.model.syncSource))
         }
     }
 

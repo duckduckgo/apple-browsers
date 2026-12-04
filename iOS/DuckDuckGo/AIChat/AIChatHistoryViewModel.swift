@@ -74,6 +74,9 @@ final class AIChatHistoryViewModel: ObservableObject {
     private let source: AIChatHistorySource
     private let featureFlagger: FeatureFlagger
     private let isFireMode: Bool
+    /// Read when New Chat is tapped in the empty state, so it reflects the tab under the sheet at that moment.
+    private let isOnBlankDuckAIChat: () -> Bool
+    private let isOnDuckAITab: () -> Bool
     private var cancellables: Set<AnyCancellable> = []
 
     /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
@@ -92,6 +95,8 @@ final class AIChatHistoryViewModel: ObservableObject {
         pinner: ChatPinning? = nil,
         source: AIChatHistorySource = .browserMenu,
         isFireMode: Bool = false,
+        isOnBlankDuckAIChat: @escaping () -> Bool = { false },
+        isOnDuckAITab: @escaping () -> Bool = { false },
         mutationQueue: DispatchQueue = DispatchQueue(label: "chat-history.mutation", qos: .userInitiated),
         instrumentation: AIChatHistoryInstrumentation = DefaultAIChatHistoryInstrumentation()
     ) {
@@ -103,6 +108,8 @@ final class AIChatHistoryViewModel: ObservableObject {
         self.pinner = pinner
         self.source = source
         self.isFireMode = isFireMode
+        self.isOnBlankDuckAIChat = isOnBlankDuckAIChat
+        self.isOnDuckAITab = isOnDuckAITab
         self.mutationQueue = mutationQueue
         self.instrumentation = instrumentation
 
@@ -216,9 +223,24 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestOpenNewChat()
     }
 
+    /// The original layout's Open Duck.ai button; the redesign shows New Chat in the toolbar instead.
     func emptyStateCTATapped() {
         instrumentation.emptyCTATapped()
         delegate?.viewModelDidRequestOpenNewChat()
+    }
+
+    /// Over a blank Duck.ai chat there is nothing newer to open, so New Chat returns to it, the way X does.
+    func emptyStateNewChatTapped() {
+        instrumentation.newChatTapped()
+        if isOnBlankDuckAIChat() {
+            delegate?.viewModelDidRequestReturnToCurrentChat()
+        } else {
+            delegate?.viewModelDidRequestOpenNewChat()
+        }
+    }
+
+    func openDuckAISettings() {
+        delegate?.viewModelDidRequestDuckAISettings()
     }
 
     func openChat(chatId: String) {
@@ -231,11 +253,20 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestChatProtection()
     }
 
-    func deleteChat(chatId: String) {
-        guard let fireExecutor else { return }
+    func openDataClearingSettings() {
+        delegate?.viewModelDidRequestDataClearingSettings()
+    }
+
+    /// `onFinished` runs on the main actor once the burn ends, whether it succeeded or not.
+    func deleteChat(chatId: String, onFinished: (@MainActor () -> Void)? = nil) {
+        guard let fireExecutor else {
+            onFinished?()
+            return
+        }
         instrumentation.chatDeleted()
         Task { @MainActor in
             let result = await fireExecutor.burnChat(chatID: chatId, isFireMode: isFireMode)
+            onFinished?()
             guard case .success = result else { return }
             guard !isFireMode else { return }
             // Flush the deletion to sync now so the FE doesn't re-pull the chat.
@@ -263,6 +294,9 @@ final class AIChatHistoryViewModel: ObservableObject {
         instrumentation.fireAllConfirmed()
         let result = await fireExecutor.burnAllChats(isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+        }
         guard !isFireMode else { return }
         // Flush the clear to sync now so the FE doesn't re-pull the chats.
         fireExecutor.scheduleSync()
@@ -271,10 +305,19 @@ final class AIChatHistoryViewModel: ObservableObject {
     /// One batch burn. Persistent deletes flush sync once; Fire-mode deletes stay local.
     func burnSelectedChats(chatIds: [String]) async {
         guard let fireExecutor, !chatIds.isEmpty else { return }
+        let selectedChatIds = Set(chatIds)
+        let selectedAllChats = storedChatIds == selectedChatIds
         // Reached only after the user confirms the multi-select delete action.
         instrumentation.selectionDeleteConfirmed()
         let result = await fireExecutor.burnChats(chatIDs: chatIds, isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            if selectedAllChats, storedChatIds?.isSubset(of: selectedChatIds) == true {
+                delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+            } else {
+                delegate?.viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: selectedChatIds)
+            }
+        }
         guard !isFireMode else { return }
         fireExecutor.scheduleSync()
     }
@@ -422,11 +465,26 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// Dismiss the sheet and open Duck.ai on a fresh chat.
     func viewModelDidRequestOpenNewChat()
 
+    /// Dismiss the sheet and stay on the blank Duck.ai chat it was opened over.
+    func viewModelDidRequestReturnToCurrentChat()
+
+    /// Dismiss the sheet and open Duck.ai settings.
+    func viewModelDidRequestDuckAISettings()
+
+    /// Every chat was deleted while the sheet was open over Duck.ai. Dismiss the sheet,
+    /// restart Duck.ai on a blank chat in the same tab and confirm the deletion.
+    func viewModelDidDeleteAllChatsOverDuckAI()
+
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>)
+
     /// Dismiss the sheet and open `chatId` in Duck.ai.
     func viewModelDidRequestOpenChat(chatId: String)
 
     /// Dismiss the sheet and open the Duck.ai chat protection page.
     func viewModelDidRequestChatProtection()
+
+    /// Dismiss the sheet and open Settings → Data Clearing.
+    func viewModelDidRequestDataClearingSettings()
 
     /// A chat export finished writing to disk. Present the "Download complete" toast for
     /// `filename` with a "Show" action that dismisses the sheet and opens the in-app
@@ -444,4 +502,8 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
 
     /// The sheet is closing, whether or not it opened anything.
     func viewModelWillClose()
+}
+
+extension AIChatHistoryViewModelDelegate {
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) {}
 }

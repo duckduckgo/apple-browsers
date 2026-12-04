@@ -24,7 +24,7 @@ import XCTest
 final class ListOpenTabsBrowserToolTests: XCTestCase {
 
     func testWhenCalledThenItListsTheWindowsPagesWithTheSelectedOneMarkedCurrent() async throws {
-        let collection = regularCollection(urls: ["https://apple.com", "https://example.com/page"])
+        let collection = regularCollection(urls: ["https://apple.com", "http://example.com/page"])
         let owner = collection.tabCollection.tabs[0]
         let (tool, context) = make(collection: collection, ownerTabID: owner.uuid)
 
@@ -37,7 +37,7 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
         XCTAssertEqual(tabs[0]["title"], "apple.com")
         XCTAssertEqual(tabs[0]["isCurrentTab"], true)
         XCTAssertEqual(tabs[0]["isAttachable"], true)
-        XCTAssertEqual(tabs[1]["url"], "https://example.com/page")
+        XCTAssertEqual(tabs[1]["url"], "http://example.com/page")
         XCTAssertEqual(tabs[1]["isCurrentTab"], false)
     }
 
@@ -104,6 +104,8 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
 
         let tabs = try XCTUnwrap(tabsPayload(from: result))
         XCTAssertEqual(tabs.map { $0["url"] }, ["https://a.example", "https://b.example"])
+        guard case .success(let value) = result else { return XCTFail("expected success, got \(result)") }
+        XCTAssertEqual(tool.resultCount(of: value), 2)
     }
 
     func testWhenLimitIsOutOfRangeThenArgumentsAreInvalid() async {

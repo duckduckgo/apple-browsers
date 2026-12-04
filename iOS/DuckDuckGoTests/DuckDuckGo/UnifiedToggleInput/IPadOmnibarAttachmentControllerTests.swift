@@ -22,7 +22,7 @@ import Combine
 import DesignResourcesKit
 import FeatureFlags_iOS
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -88,8 +88,11 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
 
         XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.name), ["m_aichat_unified_input_attach_menu_shown",
                                                                    "m_aichat_unified_input_attach_menu_item_selected"])
-        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.parameters), [["surface": "address_bar"],
-                                                                         ["surface": "address_bar", "item": "photo_library"]])
+        // iPad keeps today's prompt box, so the simplified prompt box is always off here.
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.parameters), [
+            ["surface": "address_bar", "simplified_prompt_box": "off"],
+            ["surface": "address_bar", "item": "photo_library", "simplified_prompt_box": "off"]
+        ])
         XCTAssertEqual(pixels.actualFireCalls.map(\.frequency), [.dailyAndCount, .dailyAndCount])
     }
 
@@ -883,18 +886,10 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
         XCTAssertTrue(view.attachmentsStripView.attachments.isEmpty)
     }
 
-    func testPasteWithFeatureOffStaysInline() throws {
-        let (controller, view) = try makeController(flags: [])
-        expand(controller, view)
-
-        XCTAssertTrue(paste(text(length: 4_100), into: controller, view))
-        XCTAssertTrue(view.attachmentsStripView.attachments.isEmpty)
-    }
-
     // MARK: - Over the limit
 
     func testOverLimitShowsErrorAloneOverTermsBlocksSendAndKeepsReturnAsNewLine() throws {
-        let (controller, view) = try makeController(flags: [.unifiedToggleInputPastedText, .duckAINativeTermsOfService])
+        let (controller, view) = try makeController(flags: [.duckAINativeTermsOfService])
         let delegate = MockOmniBarDelegate()
         controller.omniDelegate = delegate
         expand(controller, view)
@@ -1126,7 +1121,7 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
         return nil
     }
 
-    private func makeController(flags: [FeatureFlag] = [.unifiedToggleInputPastedText]) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
+    private func makeController(flags: [FeatureFlag] = []) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = flags
         let controller = DefaultOmniBarViewController(

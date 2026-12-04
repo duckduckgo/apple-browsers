@@ -48,6 +48,11 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
 
     private var webView: WebView?
     var webViewForTesting: WKWebView? { webView }
+    /// The live broker page, which an assisted opt-out shows to the user.
+    public var currentWebView: WKWebView? { webView }
+
+    /// The userAssist in flight. A navigation drops it from the page, so it's sent again once the new page loads.
+    private var pendingUserAssist: (action: Action, stepType: StepType?, data: CCFRequestData)?
 
 #if os(macOS)
     private var urlObservation: NSKeyValueObservation?
@@ -73,11 +78,14 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
                 contentBlocking: DBPWebViewContentBlocking? = nil,
                 pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>? = nil,
                 actionLogContext: PIRActionLogContext? = nil,
-                challengeEventHandler: ((String) -> Void)? = nil) async throws {
+                challengeEventHandler: ((String) -> Void)? = nil,
+                visualizeActions: Bool = false,
+                rejectsStaleReplies: Bool = false) async throws {
         let sources = try await DataBrokerUserScriptSources.make(privacyConfig: privacyConfig,
                                                                  prefs: prefs,
                                                                  surrogateTrackerData: contentBlocking?.surrogateTrackerData,
-                                                                 includesTrackerProtection: contentBlocking != nil)
+                                                                 includesTrackerProtection: contentBlocking != nil,
+                                                                 visualizeActions: visualizeActions)
         self.isFakeBroker = isFakeBroker
         self.executionConfig = executionConfig
         self.customUserAgent = customUserAgent
@@ -97,7 +105,8 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
                                                    delegate: delegate,
                                                    executionConfig: executionConfig,
                                                    shouldContinueActionHandler: shouldContinueActionHandler,
-                                                   contentBlocking: contentBlocking)
+                                                   contentBlocking: contentBlocking,
+                                                   rejectsStaleReplies: rejectsStaleReplies)
         configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
         configuration.websiteDataStore = WKWebsiteDataStore.nonPersistent()
 
@@ -107,6 +116,9 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
         assert(userContentController != nil)
         self.userContentController = userContentController
         super.init()
+        userContentController?.dataBrokerUserScripts?.dataBrokerFeature.onActionResponse = { [weak self] in
+            self?.pendingUserAssist = nil
+        }
 #if os(macOS)
         challengeSolver.onFailure = { [weak self] error in
             self?.resumeActiveContinuation(with: .failure(error))
@@ -198,6 +210,7 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
 
     public func finish() {
         Logger.action.log("WebViewHandler finished")
+        pendingUserAssist = nil
         webView?.stopLoading()
         userContentController?.cleanUpBeforeClosing()
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: Date(timeIntervalSince1970: 0)) {
@@ -247,6 +260,7 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
 
     public func execute(action: Action, ofType stepType: StepType?, data: CCFRequestData) {
         Logger.action.log("Executing action: \(String(describing: action.actionType.rawValue), privacy: .public)")
+        pendingUserAssist = action is UserAssistAction ? (action, stepType, data) : nil
 
         userContentController?.dataBrokerUserScripts?.dataBrokerFeature.pushAction(
             method: .onActionReceived,
@@ -258,6 +272,13 @@ public final class DataBrokerProtectionWebViewHandler: NSObject, WebViewHandler 
     public func evaluateJavaScript(_ javaScript: String) async throws {
         try await webView?.evaluateJavaScript(javaScript) as Void?
     }
+
+#if DEBUG
+    func captureSnapshot(using snapshots: DebugActionSnapshots, step: StepType, action: ActionType,
+                         moment: DebugActionSnapshots.Moment) async -> String? {
+        await snapshots.capture(webView: webView, step: step, action: action, moment: moment)
+    }
+#endif
 
     public func takeSnaphost(path: String, fileName: String) async throws {
         guard let height: CGFloat = try await webView?.evaluateJavaScript("document.body.scrollHeight") else { return }
@@ -483,11 +504,21 @@ extension DataBrokerProtectionWebViewHandler: WKNavigationDelegate {
         }
 #endif
 
+        if activeContinuation == nil, let pendingUserAssist {
+            Logger.action.log("Re-sending userAssist after navigation")
+            execute(action: pendingUserAssist.action, ofType: pendingUserAssist.stepType, data: pendingUserAssist.data)
+            return
+        }
+
         resumeActiveContinuation(with: .success(()))
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         Logger.action.error("WebViewHandler didFail: \(error.localizedDescription, privacy: .public)")
+        // A cancelled load was replaced by another navigation, so the userAssist stays pending for the new page.
+        if (error as? URLError)?.code != .cancelled {
+            failPendingUserAssist(with: error)
+        }
         resumeActiveContinuation(with: .failure(error))
     }
 
@@ -536,7 +567,15 @@ extension DataBrokerProtectionWebViewHandler: WKNavigationDelegate {
 
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Logger.action.error("WebViewHandler web content process terminated")
+        failPendingUserAssist(with: DataBrokerProtectionError.webContentProcessTerminated)
         resumeActiveContinuation(with: .failure(DataBrokerProtectionError.webContentProcessTerminated))
+    }
+
+    /// A userAssist has no action timeout, so a page that dies under it must fail the action here.
+    private func failPendingUserAssist(with error: Error) {
+        guard pendingUserAssist != nil else { return }
+        pendingUserAssist = nil
+        userContentController?.dataBrokerUserScripts?.dataBrokerFeature.failCurrentAction(with: error)
     }
 
     public func webView(_ webView: WKWebView,
@@ -567,7 +606,33 @@ extension DataBrokerProtectionWebViewHandler: WKNavigationDelegate {
     }
 }
 
-private class WebView: WKWebView {
+/// A broker page that can stop taking the user's clicks, scrolling and typing while its actions are automated.
+public protocol UserInputIgnoring: AnyObject {
+    var ignoresUserInput: Bool { get set }
+}
+
+private class WebView: WKWebView, UserInputIgnoring {
+    var ignoresUserInput = false {
+        didSet {
+#if os(macOS)
+            guard responds(to: Selector.setIgnoresAllEvents),
+                  let method = class_getInstanceMethod(object_getClass(self), Selector.setIgnoresAllEvents) else {
+                assertionFailure("WKWebView does not respond to selector _setIgnoresAllEvents:")
+                return
+            }
+            let imp = method_getImplementation(method)
+            typealias SetIgnoresAllEventsType = @convention(c) (WKWebView, ObjectiveC.Selector, ObjCBool) -> Void
+            let setIgnoresAllEvents = unsafeBitCast(imp, to: SetIgnoresAllEventsType.self)
+            setIgnoresAllEvents(self, Selector.setIgnoresAllEvents, ObjCBool(ignoresUserInput))
+#endif
+        }
+    }
+
+#if os(macOS)
+    private enum Selector {
+        static let setIgnoresAllEvents = NSSelectorFromString("_setIgnoresAllEvents:")
+    }
+#endif
 
     deinit {
         configuration.userContentController.removeAllUserScripts()

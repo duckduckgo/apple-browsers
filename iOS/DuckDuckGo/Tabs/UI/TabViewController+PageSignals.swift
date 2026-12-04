@@ -25,7 +25,7 @@ extension TabViewController {
 
     @objc(_webView:contentRuleListWithIdentifier:performedAction:forURL:)
     func webView(_ webView: WKWebView, contentRuleListWithIdentifier identifier: String, performedAction action: NSObject, forURL url: URL) {
-        guard featureFlagger.isFeatureOn(.pageSignals), webView == self.webView else {
+        guard webView == self.webView else {
             return
         }
 

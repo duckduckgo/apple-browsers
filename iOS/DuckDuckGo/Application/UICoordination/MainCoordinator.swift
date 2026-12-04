@@ -846,7 +846,8 @@ final class MainCoordinator {
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": SegmentSkipPreferences(store: keyValueStore).pixelStatus(isFeatureOn: featureFlagger.isFeatureOn(.segmentSkip))
             ]))
     }
 

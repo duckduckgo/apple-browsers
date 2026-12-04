@@ -118,7 +118,14 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
     var segmentSkipSetting: SegmentSkipSetting {
         get { segmentSkipPreferences.setting }
-        set { segmentSkipPreferences.setting = newValue }
+        set { setSegmentSkipSetting(newValue, pixelFiring: pixelFiring) }
+    }
+
+    /// Stores the user's choice, firing the settings pixel through `pixelFiring` only when it changes the mode.
+    func setSegmentSkipSetting(_ setting: SegmentSkipSetting, pixelFiring: PixelFiring?) {
+        if segmentSkipPreferences.select(setting) {
+            pixelFiring?.fire(SegmentSkipPixel.settingsUpdated(setting), frequency: .dailyAndCount)
+        }
     }
 
     var duckPlayerMode: DuckPlayerMode {

@@ -262,10 +262,11 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
 
     // MARK: - Sponsor Skipping
 
-    private func makeSegmentSkipSUT(flagOn: Bool) -> YouTubeAdBlockingPreferences {
+    private func makeSegmentSkipSUT(flagOn: Bool, pixelFiring: PixelFiring? = nil) -> YouTubeAdBlockingPreferences {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.segmentSkip.rawValue] = flagOn
         return YouTubeAdBlockingPreferences(settings: defaults.keyedStoring(),
+                                            pixelFiring: pixelFiring,
                                             featureFlagger: featureFlagger,
                                             segmentSkipPreferences: SegmentSkipPreferences(store: defaults))
     }
@@ -304,6 +305,41 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
         popoverModel.segmentSkipSetting = .off
         XCTAssertFalse(sut.segmentSkipEnabled)
         cancellable.cancel()
+    }
+
+    func testSegmentSkipSettingsPixelFiresOnlyWhenTheModeChanges() {
+        let pixelMock = PixelKitMock()
+        sut = makeSegmentSkipSUT(flagOn: true, pixelFiring: pixelMock)
+
+        sut.segmentSkipEnabled = true
+        sut.segmentSkipSetting = .askToSkip
+        sut.segmentSkipSetting = .always
+        sut.segmentSkipEnabled = false
+
+        XCTAssertEqual(pixelMock.actualFireCalls, [
+            ExpectedFireCall(pixel: SegmentSkipPixel.settingsUpdated(.askToSkip), frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SegmentSkipPixel.settingsUpdated(.always), frequency: .dailyAndCount),
+            ExpectedFireCall(pixel: SegmentSkipPixel.settingsUpdated(.off), frequency: .dailyAndCount)
+        ])
+    }
+
+    /// The popover's preferences have no pixel firing, so it passes its own.
+    func testSegmentSkipSettingsPixelFiresThroughTheGivenPixelFiring() {
+        let pixelMock = PixelKitMock()
+        sut = makeSegmentSkipSUT(flagOn: true)
+
+        sut.setSegmentSkipSetting(.always, pixelFiring: pixelMock)
+
+        XCTAssertEqual(pixelMock.actualFireCalls, [ExpectedFireCall(pixel: SegmentSkipPixel.settingsUpdated(.always), frequency: .dailyAndCount)])
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .always)
+    }
+
+    func testSegmentSkipSettingsPixelNameAndParameters() {
+        let pixel = SegmentSkipPixel.settingsUpdated(.always)
+
+        XCTAssertEqual(pixel.name, "adBlocking_segmentSkip_settings_updated_macos")
+        XCTAssertEqual(pixel.namePrefix, .none)
+        XCTAssertEqual(pixel.parameters, ["segment_skip_status": "skip"])
     }
 }
 

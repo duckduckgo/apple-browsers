@@ -98,7 +98,7 @@ enum WebExtensionPixel: PixelKit.Event {
     case adBlockingScriptletsNotFetched(extensionLoaded: Bool)
     // MARK: - Daily State
 
-    case dailyAdBlockingState(isEnabled: Bool, analyticsEnabled: Bool)
+    case dailyAdBlockingState(isEnabled: Bool, analyticsEnabled: Bool, segmentSkipStatus: String)
     case bitwardenDailyActive(isDefault: Bool)
 
     // MARK: - Default Password Manager
@@ -325,10 +325,11 @@ enum WebExtensionPixel: PixelKit.Event {
             return ["extension_type": extensionType]
         case .scriptletInstalled(let extensionType, let version):
             return ["extension_type": extensionType, "version": version]
-        case .dailyAdBlockingState(let isEnabled, let analyticsEnabled):
+        case .dailyAdBlockingState(let isEnabled, let analyticsEnabled, let segmentSkipStatus):
             return [
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipStatus
             ]
         case .adBlockingScriptletsNotFetched(let extensionLoaded):
             return ["extension_loaded": extensionLoaded ? "true" : "false"]

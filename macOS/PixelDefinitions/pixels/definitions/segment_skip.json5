@@ -1,0 +1,55 @@
+{
+    "adBlocking_segmentSkip_settings_updated_macos": {
+        "description": "The user picked a Segment Skip mode different from the stored one, in Settings or the YouTube address bar popover.",
+        "owners": ["miasma13"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode the user picked",
+                "enum": ["ask", "skip", "off"]
+            }
+        ]
+    },
+    "adBlocking_segmentSkip_prefixes_fetch_error_macos": {
+        "description": "A Segment Skip prefix list request failed or returned a response the app cannot use.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "adBlocking_segmentSkip_prefixes_validation_error_macos": {
+        "description": "A downloaded Segment Skip prefix list or diff failed validation. The stored list is kept.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Why validation failed",
+                "enum": ["decode_error", "checksum_mismatch", "unknown"]
+            }
+        ]
+    },
+    "adBlocking_segmentSkip_prefixes_updated_macos": {
+        "description": "A new Segment Skip prefix list revision was validated and saved by the automatic update check.",
+        "owners": ["miasma13"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "adBlocking_segmentSkip_prefixes_update_error_macos": {
+        "description": "A validated Segment Skip prefix list could not be saved.",
+        "owners": ["miasma13"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    }
+}

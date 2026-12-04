@@ -55,4 +55,29 @@ final class SegmentSkipPreferencesTests: XCTestCase {
 
         XCTAssertEqual(updates, 2)
     }
+
+    func testSelectStoresTheModeAndReportsWhetherItChanged() {
+        XCTAssertTrue(preferences.select(.always))
+        XCTAssertEqual(preferences.setting, .always)
+        XCTAssertFalse(preferences.select(.always))
+        XCTAssertTrue(preferences.select(.off))
+        XCTAssertEqual(preferences.setting, .off)
+    }
+
+    func testSelectingTheDefaultModeWhileUnsetIsNoChange() {
+        XCTAssertFalse(preferences.select(.off))
+    }
+
+    func testPixelValuesMatchThePixelDefinitions() {
+        XCTAssertEqual(SegmentSkipSetting.always.pixelValue, "skip")
+        XCTAssertEqual(SegmentSkipSetting.askToSkip.pixelValue, "ask")
+        XCTAssertEqual(SegmentSkipSetting.off.pixelValue, "off")
+    }
+
+    func testPixelStatusIsTheModeWhileTheFeatureIsOnAndOffOtherwise() {
+        preferences.setting = .always
+
+        XCTAssertEqual(preferences.pixelStatus(isFeatureOn: true), "skip")
+        XCTAssertEqual(preferences.pixelStatus(isFeatureOn: false), "off")
+    }
 }

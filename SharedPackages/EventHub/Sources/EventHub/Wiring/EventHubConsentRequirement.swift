@@ -51,4 +51,10 @@ public enum EventHubGatedConfigNames {
         "webTelemetry_youtube_staticAd_day",
         "webTelemetry_youtube_buffering_day"
     ]
+
+    /// The `telemetry` config names gated behind the Segment Skip consent.
+    public static let segmentSkipTelemetry: Set<String> = [
+        "webTelemetry_segmentSkip_errors_hour",
+        "webTelemetry_segmentSkip_errors_day"
+    ]
 }

@@ -82,7 +82,8 @@ struct SettingsYouTubeAdBlockingView: View {
                 Section(footer: Text(Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)", url: Self.segmentSkipLearnMoreURL))) {
                     SettingsPickerCellView(label: UserText.segmentSkipTitle,
                                            options: SegmentSkipSetting.allCases,
-                                           selectedOption: viewModel.segmentSkipSetting)
+                                           selectedOption: viewModel.segmentSkipSetting,
+                                           onOpen: viewModel.segmentSkipPickerOpened)
                 }
             }
 

@@ -97,6 +97,7 @@ final class YouTubeAdBlockViewModel: ObservableObject {
     private let preferences: YouTubeAdBlockingPreferences
     private let adBlockingAvailability: AdBlockingAvailabilityProviding
     private let reloadPage: () -> Void
+    private let pixelFiring: PixelFiring?
     /// Wired by `AddressBarButtonsViewController` after the popover is created so it can close
     /// the popover before presenting the Report Broken Site sheet.
     var sendBreakageReport: () -> Void = {}
@@ -124,7 +125,8 @@ final class YouTubeAdBlockViewModel: ObservableObject {
         get { preferences.segmentSkipSetting }
         set {
             objectWillChange.send()
-            preferences.segmentSkipSetting = newValue
+            // `preferences` has no pixel firing (see `init`), so the popover fires the settings pixel itself.
+            preferences.setSegmentSkipSetting(newValue, pixelFiring: pixelFiring)
         }
     }
 
@@ -132,8 +134,10 @@ final class YouTubeAdBlockViewModel: ObservableObject {
     @Published var backgroundColor: NSColor = .clear
 
     init(adBlockingAvailability: AdBlockingAvailabilityProviding,
-         reloadPage: @escaping () -> Void = {}) {
+         reloadPage: @escaping () -> Void = {},
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.adBlockingAvailability = adBlockingAvailability
+        self.pixelFiring = pixelFiring
         // Popover owns its own preferences with `pixelFiring: nil` — popover-driven toggles only
         // fire the dedicated popover pixels. The `adBlockingExtensionEnabled` / `_Disabled` pair
         // is the Settings-source signal, still wired through the Settings preferences instance.

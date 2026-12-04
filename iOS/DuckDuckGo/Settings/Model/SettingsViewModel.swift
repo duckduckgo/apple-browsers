@@ -857,9 +857,15 @@ final class SettingsViewModel: ObservableObject {
             get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.setting = $0
+                if self.segmentSkipPreferences.select($0) {
+                    self.pixelFiring?.fire(SegmentSkipPixel.settingsUpdated($0), frequency: .dailyAndCount)
+                }
             }
         )
+    }
+
+    func segmentSkipPickerOpened() {
+        pixelFiring?.fire(SegmentSkipPixel.settingsClicked, frequency: .dailyAndCount)
     }
 
     func setYouTubeAnalyticsEnabled(_ enabled: Bool) {

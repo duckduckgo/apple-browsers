@@ -62,7 +62,8 @@ final class EventHubService {
             featureEnabledPublisher: enabledSubject.eraseToAnyPublisher(),
             featureSettingsPublisher: settingsSubject.eraseToAnyPublisher(),
             consentRequirements: [
-                YouTubeAdBlockingTelemetryConsentRequirement(keyValueStore: consentStore)
+                YouTubeAdBlockingTelemetryConsentRequirement(keyValueStore: consentStore),
+                SegmentSkipTelemetryConsentRequirement()
             ],
             eventMapping: debugEvents
         )

@@ -27,6 +27,17 @@ public enum SegmentSkipSetting: String, CaseIterable {
     case off
 }
 
+extension SegmentSkipSetting {
+    /// The `segment_skip_status` pixel parameter value.
+    public var pixelValue: String {
+        switch self {
+        case .always: return "skip"
+        case .askToSkip: return "ask"
+        case .off: return "off"
+        }
+    }
+}
+
 public struct SegmentSkipSettings: StoringKeys {
     public let setting = StorageKey<SegmentSkipSetting>(SegmentSkipStorageKey.setting)
 
@@ -60,6 +71,19 @@ public final class SegmentSkipPreferences {
             try? settings.set(newValue, for: \.setting)
             notificationCenter.post(name: Self.didChangeNotification, object: nil)
         }
+    }
+
+    /// Stores a mode the user picked. Returns whether it differs from the stored one, which is when the settings pixel fires.
+    @discardableResult
+    public func select(_ setting: SegmentSkipSetting) -> Bool {
+        let changed = setting != self.setting
+        self.setting = setting
+        return changed
+    }
+
+    /// The `segment_skip_status` pixel value of the mode in effect: `off` while the feature flag is off.
+    public func pixelStatus(isFeatureOn: Bool) -> String {
+        (isFeatureOn ? setting : .off).pixelValue
     }
 
     /// Emits after every write through this or any other instance backed by the same store.

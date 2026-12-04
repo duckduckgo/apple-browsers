@@ -2070,7 +2070,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PixelKit.fire(
             WebExtensionPixel.dailyAdBlockingState(
                 isEnabled: isEnabled,
-                analyticsEnabled: analyticsEnabled
+                analyticsEnabled: analyticsEnabled,
+                segmentSkipStatus: segmentSkipPreferences.pixelStatus(isFeatureOn: featureFlagger.isFeatureOn(.segmentSkip))
             ),
             frequency: .daily
         )

@@ -477,6 +477,12 @@
                 "type": "string",
                 "description": "Whether the user opted in to anonymous breakage reports for YouTube ad blocking (true/false)"
             },
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode in effect; off while the feature is off",
+                "enum": ["ask", "skip", "off"]
+            },
             "channel"
         ]
     },

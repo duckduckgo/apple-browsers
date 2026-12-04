@@ -56,7 +56,8 @@ final class MacOSEventHubIntegration {
             featureEnabledPublisher: enabledSubject.eraseToAnyPublisher(),
             featureSettingsPublisher: settingsSubject.eraseToAnyPublisher(),
             consentRequirements: [
-                YouTubeAdBlockingTelemetryConsentRequirement()
+                YouTubeAdBlockingTelemetryConsentRequirement(),
+                SegmentSkipTelemetryConsentRequirement()
             ],
             eventMapping: debugEvents
         )

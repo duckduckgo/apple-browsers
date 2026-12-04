@@ -84,6 +84,13 @@ final class WebExtensionPixelTests: XCTestCase {
         XCTAssertEqual([0, 1, 2, 3, 4, 5, 6, 40].map(WebExtensionPixel.countBucket), ["0", "1", "2", "2", "4", "4", "6", "6"])
     }
 
+    func testDailyAdBlockingStatePixelSendsTheSegmentSkipStatus() {
+        let pixel = WebExtensionPixel.dailyAdBlockingState(isEnabled: true, analyticsEnabled: false, segmentSkipStatus: "ask")
+
+        XCTAssertEqual(pixel.name, "m_mac_web_extension_daily_ad_blocking_state")
+        XCTAssertEqual(pixel.parameters, ["is_enabled": "true", "analytics_enabled": "false", "segment_skip_status": "ask"])
+    }
+
     func testBitwardenDailyActivePixel() {
         let pixel = WebExtensionPixel.bitwardenDailyActive(isDefault: true)
 

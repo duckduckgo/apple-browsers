@@ -25,6 +25,7 @@ import FoundationExtensions
 import os.log
 import PixelKit
 import PrivacyConfig
+import UIComponents
 import WebKit
 
 @MainActor
@@ -37,6 +38,9 @@ final class MainWindowController: NSWindowController {
     let fireWindowOpenTrigger: FireWindowOpenTrigger?
     private let appearancePreferences: AppearancePreferences = NSApp.delegateTyped.appearancePreferences
     let fullscreenController = FullscreenController()
+    /// The tab sidebar replaces the tab bar and the navigation bar becomes the top row; the toolbar grows to its height so the traffic lights center on it.
+    private var isTabSidebarMode = false
+    private var isInFullScreen = false
 
     let themeManager: ThemeManaging
     var themeUpdateCancellable: AnyCancellable?
@@ -91,6 +95,7 @@ final class MainWindowController: NSWindowController {
         subscribeToBurningData()
         subscribeToResolutionChange()
         subscribeToFullScreenToolbarChanges()
+        subscribeToTabSidebarSetting()
         subscribeToKeyWindow()
         subscribeToThemeChanges()
         subscribeToEffectiveAppearance()
@@ -227,6 +232,39 @@ final class MainWindowController: NSWindowController {
             .store(in: &cancellables)
     }
 
+    private func subscribeToTabSidebarSetting() {
+        guard !mainViewController.isInPopUpWindow else { return }
+        appearancePreferences.isTabSidebarEnabledPublisher
+            .sink { [weak self] isEnabled in
+                self?.setTabSidebarMode(isEnabled)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setTabSidebarMode(_ isEnabled: Bool) {
+        guard isEnabled != isTabSidebarMode else { return }
+        isTabSidebarMode = isEnabled
+        mainViewController.setTabSidebarEnabled(isEnabled)
+        if window?.toolbar != nil || !isInFullScreen {
+            setupToolbar()
+        }
+        applyThemeStyle()
+    }
+
+    /// Leaves as much room right of the zoom button as left of the close button, and pads the open list so its favicons
+    /// sit under the close button's centre; kept while full screen hides the buttons.
+    private func updateTabSidebarTrafficLightMetrics() {
+        guard isTabSidebarMode, !isInFullScreen,
+              let close = window?.standardWindowButton(.closeButton),
+              let zoom = window?.standardWindowButton(.zoomButton) else { return }
+        zoom.superview?.layoutSubtreeIfNeeded()
+        let closeFrame = close.convert(close.bounds, to: nil)
+        let zoomFrame = zoom.convert(zoom.bounds, to: nil)
+        let faviconInset = TabSidebarMetrics.rowHorizontalPadding + TabSidebarMetrics.faviconSize / 2
+        mainViewController.setTabSidebarTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
+                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
+    }
+
     private func subscribeToKeyWindow() {
         NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
             .sink { [weak self] notification in
@@ -256,11 +294,19 @@ final class MainWindowController: NSWindowController {
         // animation retains the toolbar in tests
         if [.unitTests, .integrationTests].contains(AppVersion.runType) { return }
 #endif
+        // The navigation bar is the top row with the tab sidebar; in full screen a toolbar would cover it.
+        if isTabSidebarMode && isInFullScreen {
+            window?.toolbar = nil
+            return
+        }
         // Empty toolbar ensures that window buttons are centered vertically
         window?.toolbar = NSToolbar()
-        window?.toolbar?.showsBaselineSeparator = true
-        window?.toolbarStyle = .unifiedCompact
+        window?.toolbar?.showsBaselineSeparator = !isTabSidebarMode
+        // `.unified` is as tall as the navigation bar, so the traffic lights center on it.
+        window?.toolbarStyle = isTabSidebarMode ? .unified : .unifiedCompact
+        window?.titlebarSeparatorStyle = isTabSidebarMode ? .none : .automatic
         moveTabBarView(toTitlebarView: true)
+        updateTabSidebarTrafficLightMetrics()
     }
 
     private let featureFlagger: FeatureFlagger
@@ -316,7 +362,7 @@ final class MainWindowController: NSWindowController {
                     didMoveTabBarForFireAnimation = true
                 } else if burningData == nil, didMoveTabBarForFireAnimation {
                     moveTabBarView(toTitlebarView: true)
-                    setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
+                    setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
                     didMoveTabBarForFireAnimation = false
                 }
             }
@@ -425,14 +471,22 @@ final class MainWindowController: NSWindowController {
 extension MainWindowController: ThemeUpdateListening {
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
-        // Prevent a 2px white line from appearing above the tab bar on macOS 26
-        window?.backgroundColor = theme.colorsProvider.baseBackgroundColor
+        // Prevent a 2px white line from appearing above the tab bar on macOS 26.
+        // With the tab sidebar the window is see-through, so the sidebar's material blurs what's behind it;
+        // the sidebar, navigation bar and page cover every point of it.
+        window?.backgroundColor = isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
+        window?.isOpaque = !isTabSidebarMode
 
         // The tab bar is added to the titlebarView with a 2pt top padding on Liquid Glass,
         // leaving a thin strip above it that shows through to whatever is behind the titlebarView.
         // In fullscreen the titlebarView lives in an auxiliary window whose contentView is opaque
         // white, so coloring the titlebarView's layer itself is the only way to fill that strip.
-        setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
+        setTitlebarBackgroundColor(titlebarBackgroundColor(theme: theme))
+    }
+
+    /// With the tab sidebar, the navigation bar draws under the titlebar itself.
+    private func titlebarBackgroundColor(theme: ThemeStyleProviding) -> NSColor {
+        isTabSidebarMode ? .clear : theme.colorsProvider.baseBackgroundColor
     }
 }
 
@@ -465,19 +519,31 @@ extension MainWindowController: NSWindowDelegate {
     }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
+        isInFullScreen = true
         mainViewController.tabBarViewController.draggingSpace.isHidden = true
         mainViewController.windowWillEnterFullScreen()
+        mainViewController.setTabSidebarHiddenForFullScreen(true)
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             hideTabBarAndBookmarksBar()
+        } else if isTabSidebarMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.setupToolbar()
+            }
         }
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
+        isInFullScreen = false
         mainViewController.tabBarViewController.draggingSpace.isHidden = false
+        mainViewController.setTabSidebarHiddenForFullScreen(false)
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             showTabBarAndBookmarksBar()
+        } else if isTabSidebarMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.setupToolbar()
+            }
         }
 
         fullscreenController.resetFullscreenExitFlag()

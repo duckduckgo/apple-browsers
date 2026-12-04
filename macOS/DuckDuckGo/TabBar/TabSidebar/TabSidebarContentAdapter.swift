@@ -1,0 +1,213 @@
+//
+//  TabSidebarContentAdapter.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AppKit
+import Combine
+import SwiftUI
+import UIComponents
+
+/// Mirrors a window's `TabCollectionViewModel` into a `TabSidebarModel` and applies the sidebar's actions back to it.
+@MainActor
+final class TabSidebarContentAdapter {
+
+    let model = TabSidebarModel()
+    var isBurner: Bool { tabCollectionViewModel.isBurner }
+
+    private let tabCollectionViewModel: TabCollectionViewModel
+    private let closeTab: (TabIndex) -> Void
+    private let schedule: (@escaping @MainActor () -> Void) -> Void
+
+    private var collectionCancellables = Set<AnyCancellable>()
+    /// Keyed by tab; holds the view model it observes, which loading or suspending a tab can replace.
+    private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellable: AnyCancellable)] = [:]
+
+    // Changes are coalesced into one update per main-queue turn.
+    private var needsRebuild = false
+    private var changedTabIDs = Set<TabIdentifier>()
+    private var isUpdateScheduled = false
+
+    /// - Parameters:
+    ///   - closeTab: Closes a tab the way the tab bar does, e.g. also closing its floating Duck.ai chat.
+    ///   - schedule: Runs a coalesced update; tests pass a scheduler they drain by hand.
+    init(tabCollectionViewModel: TabCollectionViewModel,
+         closeTab: @escaping (TabIndex) -> Void,
+         schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } }) {
+        self.tabCollectionViewModel = tabCollectionViewModel
+        self.closeTab = closeTab
+        self.schedule = schedule
+
+        model.handler = { [weak self] action in self?.handle(action) }
+        rebuild()
+        subscribeToTabCollection()
+    }
+
+    // MARK: - Actions
+
+    func handle(_ action: TabSidebarAction) {
+        switch action {
+        case .select(let id):
+            guard let index = tabIndex(of: id) else { return }
+            tabCollectionViewModel.select(at: index)
+        case .close(let id):
+            guard let index = tabIndex(of: id) else { return }
+            closeTab(index)
+        case .move(let id, let toIndex):
+            guard case .unpinned(let fromIndex) = tabIndex(of: id),
+                  tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
+            tabCollectionViewModel.moveTab(at: .unpinned(fromIndex), to: .unpinned(toIndex))
+        case .newTab:
+            tabCollectionViewModel.insertOrAppendNewTab()
+        case .toggleMute(let id):
+            guard let index = tabIndex(of: id) else { return }
+            tabCollectionViewModel.tabViewModel(at: index)?.tab.muteUnmuteTab()
+        }
+    }
+
+    func tabIndex(of id: TabIdentifier) -> TabIndex? {
+        tabCollectionViewModel.indexInAllTabs(where: { $0.uuid == id })
+    }
+
+    // MARK: - Content
+
+    private func subscribeToTabCollection() {
+        var publishers = [tabCollectionViewModel.tabCollection.$tabs.map { _ in () }.eraseToAnyPublisher()]
+        if let pinnedTabsCollection = tabCollectionViewModel.pinnedTabsCollection {
+            publishers.append(pinnedTabsCollection.$tabs.map { _ in () }.eraseToAnyPublisher())
+        }
+        Publishers.MergeMany(publishers)
+            .dropFirst(publishers.count)
+            .sink { [weak self] in self?.setNeedsRebuild() }
+            .store(in: &collectionCancellables)
+
+        tabCollectionViewModel.$selectionIndex
+            .dropFirst()
+            .sink { [weak self] _ in self?.setNeedsRebuild() }
+            .store(in: &collectionCancellables)
+    }
+
+    private func setNeedsRebuild() {
+        needsRebuild = true
+        scheduleUpdate()
+    }
+
+    private func setNeedsUpdate(_ id: TabIdentifier) {
+        changedTabIDs.insert(id)
+        scheduleUpdate()
+    }
+
+    private func scheduleUpdate() {
+        guard !isUpdateScheduled else { return }
+        isUpdateScheduled = true
+        schedule { [weak self] in
+            self?.applyPendingUpdates()
+        }
+    }
+
+    private func applyPendingUpdates() {
+        let (needsRebuild, changedTabIDs) = (self.needsRebuild, self.changedTabIDs)
+        self.needsRebuild = false
+        self.changedTabIDs.removeAll()
+        isUpdateScheduled = false
+
+        if needsRebuild {
+            rebuild()
+        } else if !changedTabIDs.isEmpty {
+            updateItems(changedTabIDs)
+        }
+    }
+
+    private func rebuild() {
+        let pinned = pinnedViewModels()
+        let unpinned = unpinnedViewModels()
+        resubscribe(to: pinned + unpinned)
+
+        let content = TabSidebarContent(pinned: pinned.map(Self.item),
+                                        tabs: unpinned.map(Self.item),
+                                        selectedID: tabCollectionViewModel.selectedTabViewModel?.tab.uuid)
+        if model.content != content {
+            model.content = content
+        }
+    }
+
+    private func updateItems(_ ids: Set<TabIdentifier>) {
+        var content = model.content
+        for id in ids {
+            guard let viewModel = viewModel(for: id) else { continue }
+            let item = Self.item(viewModel)
+            if let index = content.pinned.firstIndex(where: { $0.id == id }) {
+                content.pinned[index] = item
+            } else if let index = content.tabs.firstIndex(where: { $0.id == id }) {
+                content.tabs[index] = item
+            }
+        }
+        if model.content != content {
+            model.content = content
+        }
+    }
+
+    private func pinnedViewModels() -> [any TabBarViewModel] {
+        guard let count = tabCollectionViewModel.pinnedTabsCollection?.tabs.count else { return [] }
+        return (0..<count).compactMap { tabCollectionViewModel.tabBarViewModel(at: .pinned($0)) }
+    }
+
+    private func unpinnedViewModels() -> [any TabBarViewModel] {
+        tabCollectionViewModel.tabCollection.tabs.compactMap { tabCollectionViewModel.tabViewModels[$0.uuid] }
+    }
+
+    private func viewModel(for id: TabIdentifier) -> (any TabBarViewModel)? {
+        tabIndex(of: id).flatMap { tabCollectionViewModel.tabBarViewModel(at: $0) }
+    }
+
+    private func resubscribe(to viewModels: [any TabBarViewModel]) {
+        let current = Dictionary(viewModels.map { ($0.uuid, $0 as AnyObject) }, uniquingKeysWith: { first, _ in first })
+        tabSubscriptions = tabSubscriptions.filter { current[$0.key] === $0.value.viewModel }
+        for viewModel in viewModels where tabSubscriptions[viewModel.uuid] == nil {
+            tabSubscriptions[viewModel.uuid] = (viewModel as AnyObject, subscribe(to: viewModel))
+        }
+    }
+
+    private func subscribe(to viewModel: any TabBarViewModel) -> AnyCancellable {
+        let id = viewModel.uuid
+        return Publishers.Merge4(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
+                                 viewModel.isLoadingPublisher.map { _ in () },
+                                 viewModel.faviconPublisher.map { _ in () },
+                                 viewModel.audioStatePublisher.map { _ in () })
+            .sink { [weak self] in self?.setNeedsUpdate(id) }
+    }
+
+    static func item(_ viewModel: any TabBarViewModel) -> TabSidebarItem {
+        let audio: TabSidebarItem.AudioState? = switch viewModel.audioState {
+        case .muted(isPlayingAudio: true): .muted
+        case .unmuted(isPlayingAudio: true): .playing
+        default: nil
+        }
+        return TabSidebarItem(id: viewModel.uuid,
+                              title: viewModel.title,
+                              favicon: viewModel.favicon.map { Image(nsImage: $0) },
+                              isLoading: showsLoading(viewModel),
+                              audio: audio)
+    }
+
+    /// Same rule as the tab bar's spinner: web pages only, and not once loading has failed.
+    private static func showsLoading(_ viewModel: any TabBarViewModel) -> Bool {
+        guard let tabViewModel = viewModel as? TabViewModel else { return false }
+        return DefaultLoadingIndicatorPolicy().shouldShowLoadingIndicator(isLoading: tabViewModel.isLoading,
+                                                                          url: tabViewModel.url,
+                                                                          error: tabViewModel.tab.error)
+    }
+}

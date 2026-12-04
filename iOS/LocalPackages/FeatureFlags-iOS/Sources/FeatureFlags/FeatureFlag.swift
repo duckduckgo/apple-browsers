@@ -767,6 +767,10 @@ public enum FeatureFlag: String {
     /// Read through `BlankFrameOptimizationsExperiment`: `isFeatureOn` is true for both cohorts.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
     case blankFrameOptimizations
+
+    /// Shows tabs in a sidebar when the width is regular (iPad, iPhone Duo in landscape).
+    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    case verticalTabs
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -1304,6 +1308,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnlyWithCohort(BlankFrameOptimizationsCohort.treatment),
                    source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameOptimizations),
                    cohortType: BlankFrameOptimizationsCohort.self)
+        case .verticalTabs:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.verticalTabs))
         }
     }
 

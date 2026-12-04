@@ -649,6 +649,8 @@ public extension DesignSystemImages {
             public static var sheet: DesignSystemImage { .init(resource: .sheet24) }
             public static var sheetOpen: DesignSystemImage { .init(resource: .sheetOpen24) }
             public static var shortcut: DesignSystemImage { .init(resource: .shortcut24) }
+            public static var sidebarClosed: DesignSystemImage { .init(resource: .sidebarClosed24) }
+            public static var sidebarOpen: DesignSystemImage { .init(resource: .sidebarOpen24) }
             public static var sortAccending: DesignSystemImage { .init(resource: .sortAccending24) }
             public static var stopSolid: DesignSystemImage { .init(resource: .stopSolid24) }
             public static var stopSquare: DesignSystemImage { .init(resource: .stopSquare24) }

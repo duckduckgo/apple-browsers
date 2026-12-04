@@ -131,8 +131,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
     }
 
-    private let bookmarkManager: BookmarkManager
-    private let fireproofDomains: FireproofDomains
+    let bookmarkManager: BookmarkManager
+    let fireproofDomains: FireproofDomains
     private let featureFlagger: FeatureFlagger
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     private let nativeStorageHandler: DuckAiNativeStorageHandling?
@@ -208,6 +208,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private(set) var leftSideStackLeadingConstraint: NSLayoutConstraint!
     private(set) var rightSideStackView: NSStackView!
+    /// Hosts the Duck.ai controls and the Fire button instead of the tab bar, e.g. the navigation bar in tab sidebar mode.
+    private weak var externalTrailingButtonsStackView: NSStackView?
+    private var trailingButtonsStackView: NSStackView { externalTrailingButtonsStackView ?? rightSideStackView }
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
     private var duckAIChromeTitleButton: MouseOverButton?
@@ -920,12 +923,12 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeDividerInsetConstraint = dividerInset
         duckAIChromeDividerFullConstraint = dividerFull
 
-        if let fireButtonIndex = rightSideStackView.arrangedSubviews.firstIndex(of: fireButton) {
-            rightSideStackView.insertArrangedSubview(container, at: fireButtonIndex)
+        if let fireButtonIndex = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) {
+            trailingButtonsStackView.insertArrangedSubview(container, at: fireButtonIndex)
         } else {
-            rightSideStackView.addArrangedSubview(container)
+            trailingButtonsStackView.addArrangedSubview(container)
         }
-        rightSideStackView.setCustomSpacing(rightSideStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
+        trailingButtonsStackView.setCustomSpacing(trailingButtonsStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
 
         duckAIChromeControlContainer = container
         duckAIChromeTitleButton = titleButton
@@ -946,6 +949,25 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlAppearance()
         applyDuckAIChromeButtonVisibility()
         updateDuckAIChromeSegmentedControlState()
+    }
+
+    // MARK: - Trailing buttons
+
+    /// Moves the Duck.ai controls and the Fire button, in order, to the end of `stack`, or back to the tab bar when `nil`.
+    func moveTrailingButtons(to stack: NSStackView?) {
+        let source = trailingButtonsStackView
+        let target = stack ?? rightSideStackView!
+        guard target !== source else { return }
+        let movable: [NSView] = [duckAIChromeControlContainer, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
+        let views = source.arrangedSubviews.filter(movable.contains)
+        externalTrailingButtonsStackView = stack
+        for view in views {
+            source.removeArrangedSubview(view)
+            target.addArrangedSubview(view)
+        }
+        if let container = duckAIChromeControlContainer {
+            target.setCustomSpacing(target.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
+        }
     }
 
     // MARK: - Duck.ai browser tool permission
@@ -1026,7 +1048,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             context.allowsImplicitAnimation = true
             browserToolPermissionButtonWidth?.animator().constant = 0
             button.animator().alphaValue = 0
-            rightSideStackView.layoutSubtreeIfNeeded()
+            trailingButtonsStackView.layoutSubtreeIfNeeded()
         }, completionHandler: { [weak self, weak button] in
             // A show during the slide brings the alpha back.
             guard let self, let button, isShowingBrowserToolUse, button.alphaValue == 0 else { return }
@@ -1054,13 +1076,13 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         button.isHidden = false
         button.alphaValue = 0
         browserToolPermissionButtonWidth?.constant = 0
-        rightSideStackView.layoutSubtreeIfNeeded()
+        trailingButtonsStackView.layoutSubtreeIfNeeded()
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = Constants.browserToolPermissionSlideDuration
             context.allowsImplicitAnimation = true
             browserToolPermissionButtonWidth?.animator().constant = theme.tabBarButtonSize - 2
             button.animator().alphaValue = 1
-            rightSideStackView.layoutSubtreeIfNeeded()
+            trailingButtonsStackView.layoutSubtreeIfNeeded()
         }, completionHandler: { [weak button] in
             guard let button, !button.isHidden else { return }
             revealed(button)
@@ -1155,8 +1177,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         if let contentStack = duckAIChromeTitleButton?.superview as? NSStackView {
             contentStack.addArrangedSubview(slot)
         } else {
-            let index = rightSideStackView.arrangedSubviews.firstIndex(of: fireButton) ?? rightSideStackView.arrangedSubviews.count
-            rightSideStackView.insertArrangedSubview(slot, at: index)
+            let index = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) ?? trailingButtonsStackView.arrangedSubviews.count
+            trailingButtonsStackView.insertArrangedSubview(slot, at: index)
         }
 
         browserToolPermissionHover = button.publisher(for: \.isMouseOver)
@@ -1374,7 +1396,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private func removeDuckAIChromeSegmentedControl() {
         guard let duckAIChromeControlContainer else { return }
-        rightSideStackView.removeArrangedSubview(duckAIChromeControlContainer)
+        trailingButtonsStackView.removeArrangedSubview(duckAIChromeControlContainer)
         duckAIChromeControlContainer.removeFromSuperview()
         disableDuckAIChromeContextMenuOnTabBar()
         self.duckAIChromeControlContainer = nil
@@ -2134,7 +2156,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: newIndex)
     }
 
-    private func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) {
+    func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) {
         let sourceTab: TabIndex = .unpinned(unpinnedIndex)
         guard tabCollectionViewModel.canMoveTabToNewWindow(tabIndex: sourceTab) else {
             return
@@ -2805,14 +2827,14 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
 
     // MARK: - Tab Actions
 
-    private func duplicateTab(at tabIndex: TabIndex) {
+    func duplicateTab(at tabIndex: TabIndex) {
         if tabIndex.isUnpinnedTab {
             clearSelection()
         }
         tabCollectionViewModel.duplicateTab(at: tabIndex)
     }
 
-    private func addBookmark(for tabViewModel: any TabBarViewModel) {
+    func addBookmark(for tabViewModel: any TabBarViewModel) {
         // open Add Bookmark modal dialog
         guard let url = tabViewModel.tabContent.userEditableUrl else { return }
 
@@ -2823,7 +2845,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         dialog.show(in: view.window)
     }
 
-    private func deleteBookmark(with url: URL) {
+    func deleteBookmark(with url: URL) {
         guard let bookmark = bookmarkManager.getBookmark(for: url) else {
             Logger.general.error("TabBarViewController: Failed to fetch bookmark for url \(url)")
             return
@@ -2831,7 +2853,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         bookmarkManager.remove(bookmark: bookmark, undoManager: nil)
     }
 
-    private func fireproof(url: URL) {
+    func fireproof(url: URL) {
         guard let host = url.host else {
             Logger.general.error("TabBarViewController: Failed to get host from url")
             return
@@ -2840,7 +2862,7 @@ extension TabBarViewController: TabCollectionViewModelDelegate {
         fireproofDomains.add(domain: host)
     }
 
-    private func removeFireproofing(url: URL) {
+    func removeFireproofing(url: URL) {
         guard let host = url.host else {
             Logger.general.error("TabBarViewController: Failed to get host from url")
             return

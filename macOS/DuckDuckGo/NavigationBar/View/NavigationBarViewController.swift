@@ -54,6 +54,7 @@ final class NavigationBarViewController: NSViewController {
 #endif
 
     private(set) var goBackButton: MouseOverButton!
+    /// Collapses the tab sidebar to a rail or expands it; the bar's first button while the sidebar is on.
     private(set) var goForwardButton: MouseOverButton!
     private(set) var refreshOrStopButton: MouseOverButton!
     private(set) var optionsButton: MoreOptionsMenuButton!
@@ -71,6 +72,16 @@ final class NavigationBarViewController: NSViewController {
     private(set) var addressBarStack: NSStackView!
 
     private(set) var menuButtons: NSStackView!
+    /// Holds the tab bar's Duck.ai controls and Fire button while tabs show in the sidebar; hidden otherwise.
+    let tabBarButtonsStackView: NSStackView = {
+        let stack = NSStackView()
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.detachesHiddenViews = true
+        stack.isHidden = true
+        return stack
+    }()
     private(set) var addressBarLeftToNavButtonsConstraint: NSLayoutConstraint!
     private(set) var addressBarProportionalWidthConstraint: NSLayoutConstraint!
     private(set) var navigationBarRightToMenuButtonsConstraint: NSLayoutConstraint!
@@ -93,6 +104,8 @@ final class NavigationBarViewController: NSViewController {
     private var webExtensionInstalledCancellable: AnyCancellable?
     private var fireWindowBackgroundView: NSImageView?
     private(set) var goBackButtonWidthConstraint: NSLayoutConstraint!
+    private var isInTabSidebarLayout = false
+    private var navigationButtonsLeadingConstraint: NSLayoutConstraint!
     private(set) var goBackButtonHeightConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonWidthConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonHeightConstraint: NSLayoutConstraint!
@@ -610,7 +623,7 @@ final class NavigationBarViewController: NSViewController {
         optionsButton = MoreOptionsMenuButton(frame: .zero)
         configureToolbarButton(optionsButton, image: NSImage(resource: .settings), action: #selector(optionsButtonAction(_:)))
 
-        menuButtons = NSStackView(views: [shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
+        menuButtons = NSStackView(views: [tabBarButtonsStackView, shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
                                           networkProtectionButton, overflowButton, optionsButton])
         menuButtons.translatesAutoresizingMaskIntoConstraints = false
         menuButtons.orientation = .horizontal
@@ -628,6 +641,8 @@ final class NavigationBarViewController: NSViewController {
         view.addSubview(menuButtons)
 
         (goBackButtonWidthConstraint, goBackButtonHeightConstraint) = sizeConstraints(for: goBackButton)
+        navigationButtonsLeadingConstraint = navigationButtons.leadingAnchor.constraint(equalTo: view.leadingAnchor,
+                                                                                         constant: LayoutConstants.navigationButtonsLeading)
         (goForwardButtonWidthConstraint, goForwardButtonHeightConstraint) = sizeConstraints(for: goForwardButton)
         (refreshButtonWidthConstraint, refreshButtonHeightConstraint) = sizeConstraints(for: refreshOrStopButton)
         (homeButtonWidthConstraint, homeButtonHeightConstraint) = sizeConstraints(for: homeButton)
@@ -689,8 +704,7 @@ final class NavigationBarViewController: NSViewController {
             overflowButtonWidthConstraint, overflowButtonHeightConstraint,
             optionsButtonWidthConstraint, optionsButtonHeightConstraint,
 
-            navigationButtons.leadingAnchor.constraint(equalTo: view.leadingAnchor,
-                                                       constant: LayoutConstants.navigationButtonsLeading),
+            navigationButtonsLeadingConstraint,
             navigationButtons.centerYAnchor.constraint(equalTo: addressBarContainer.centerYAnchor),
 
             logoWidthConstraint,
@@ -737,6 +751,7 @@ final class NavigationBarViewController: NSViewController {
         setupBackgroundViewsAndColors()
         setupAsBurnerWindowIfNeeded(theme: theme)
         menuButtons.spacing = theme.navigationToolbarButtonsSpacing
+        tabBarButtonsStackView.spacing = theme.navigationToolbarButtonsSpacing
 
         setupNavigationButtons()
         setupOverflowMenu()
@@ -1403,11 +1418,12 @@ final class NavigationBarViewController: NSViewController {
     private func setupBackgroundViewsAndColors() {
         let colorsProvider = theme.colorsProvider
 
-        if let topCornerRadius = theme.navigationBarStyleProvider.topCornerRadius {
+        if let topCornerRadius = theme.navigationBarStyleProvider.topCornerRadius, !isInTabSidebarLayout {
             backgroundBaseColorView.backgroundColor = colorsProvider.baseBackgroundColor
             backgroundColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.cornerRadius = topCornerRadius
             backgroundColorView.roundedCorners = [.topLeft, .topRight]
+            backgroundColorView.isHidden = false
         } else {
             backgroundBaseColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.isHidden = true
@@ -2263,6 +2279,13 @@ final class NavigationBarViewController: NSViewController {
 
 // MARK: - ThemeUpdateListening
 extension NavigationBarViewController: ThemeUpdateListening {
+
+    /// Beside the tab sidebar the bar drops the corners it rounds under the tab bar; the sidebar carries its own toggle.
+    func setTabSidebarLayout(_ isOn: Bool) {
+        guard isOn != isInTabSidebarLayout else { return }
+        isInTabSidebarLayout = isOn
+        setupBackgroundViewsAndColors()
+    }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
         setupNavigationButtons()

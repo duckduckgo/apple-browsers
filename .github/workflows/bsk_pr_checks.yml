@@ -15,6 +15,7 @@ on:
       - 'SharedPackages/DDGError/**'
       - 'SharedPackages/DebugServer/**'
       - 'SharedPackages/HangMetrics/**'
+      - 'SharedPackages/SegmentSkipPrefixList/**'
       - 'SharedPackages/ICSParser/**'
       - 'SharedPackages/LlamaRuntime/**'
       - 'SharedPackages/LocalModels/**'
@@ -29,6 +30,7 @@ on:
       - 'SharedPackages/SERPInstallOrigin/**'
       - 'SharedPackages/SnapshotTestingSupport/**'
       - 'SharedPackages/UITestingSupport/**'
+      - 'SharedPackages/Subscription/**'
       - 'SharedPackages/URLPredictor/**'
       - 'SharedPackages/UserScript/**'
       - 'SharedPackages/WideEvent/**'
@@ -66,6 +68,7 @@ jobs:
         SharedPackages/DDGError/**
         SharedPackages/DebugServer/**
         SharedPackages/HangMetrics/**
+        SharedPackages/SegmentSkipPrefixList/**
         SharedPackages/ICSParser/**
         SharedPackages/LlamaRuntime/**
         SharedPackages/LocalModels/**
@@ -80,6 +83,7 @@ jobs:
         SharedPackages/SERPInstallOrigin/**
         SharedPackages/SnapshotTestingSupport/**
         SharedPackages/UITestingSupport/**
+        SharedPackages/Subscription/**
         SharedPackages/URLPredictor/**
         SharedPackages/UserScript/**
         SharedPackages/WideEvent/**
@@ -395,6 +399,7 @@ jobs:
             SharedPackages/DDGError/ios-unittests.xml
             SharedPackages/DebugServer/ios-unittests.xml
             SharedPackages/HangMetrics/ios-unittests.xml
+            SharedPackages/SegmentSkipPrefixList/ios-unittests.xml
             SharedPackages/Persistence/ios-unittests.xml
             SharedPackages/ICSParser/ios-unittests.xml
             SharedPackages/LlamaRuntime/ios-unittests.xml
@@ -404,6 +409,7 @@ jobs:
             SharedPackages/SecureStorage/ios-unittests.xml
             SharedPackages/SERPInstallOrigin/ios-unittests.xml
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
+            SharedPackages/Subscription/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
             SharedPackages/UserScript/ios-unittests.xml
           retention-days: 7
@@ -420,6 +426,7 @@ jobs:
             SharedPackages/DDGError/ios-unittests.xml
             SharedPackages/DebugServer/ios-unittests.xml
             SharedPackages/HangMetrics/ios-unittests.xml
+            SharedPackages/SegmentSkipPrefixList/ios-unittests.xml
             SharedPackages/Persistence/ios-unittests.xml
             SharedPackages/ICSParser/ios-unittests.xml
             SharedPackages/LlamaRuntime/ios-unittests.xml
@@ -429,6 +436,7 @@ jobs:
             SharedPackages/SecureStorage/ios-unittests.xml
             SharedPackages/SERPInstallOrigin/ios-unittests.xml
             SharedPackages/SnapshotTestingSupport/ios-unittests.xml
+            SharedPackages/Subscription/ios-unittests.xml
             SharedPackages/URLPredictor/ios-unittests.xml
             SharedPackages/UserScript/ios-unittests.xml
           require_tests: true
@@ -459,6 +467,7 @@ jobs:
             SharedPackages/DDGError/ios-build-log.txt
             SharedPackages/DebugServer/ios-build-log.txt
             SharedPackages/HangMetrics/ios-build-log.txt
+            SharedPackages/SegmentSkipPrefixList/ios-build-log.txt
             SharedPackages/Persistence/ios-build-log.txt
             SharedPackages/ICSParser/ios-build-log.txt
             SharedPackages/LlamaRuntime/ios-build-log.txt
@@ -471,6 +480,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/ios-build-log.txt
             SharedPackages/SnapshotTestingSupport/ios-build-log.txt
             SharedPackages/UITestingSupport/ios-build-log.txt
+            SharedPackages/Subscription/ios-build-log.txt
             SharedPackages/URLPredictor/ios-build-log.txt
             SharedPackages/UserScript/ios-build-log.txt
 
@@ -486,6 +496,7 @@ jobs:
             SharedPackages/DDGError/DerivedData/Logs/Test/*.xcresult
             SharedPackages/DebugServer/DerivedData/Logs/Test/*.xcresult
             SharedPackages/HangMetrics/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/SegmentSkipPrefixList/DerivedData/Logs/Test/*.xcresult
             SharedPackages/Persistence/DerivedData/Logs/Test/*.xcresult
             SharedPackages/ICSParser/DerivedData/Logs/Test/*.xcresult
             SharedPackages/LlamaRuntime/DerivedData/Logs/Test/*.xcresult
@@ -495,6 +506,7 @@ jobs:
             SharedPackages/SecureStorage/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SERPInstallOrigin/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/Subscription/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
             SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
           retention-days: 7
@@ -618,6 +630,16 @@ jobs:
           title: HangMetrics (macOS)
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
+      - name: Process test results (SegmentSkipPrefixList)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/SegmentSkipPrefixList
+          junit-path: package-tests.xml
+          log-path: build-log.txt
+          title: SegmentSkipPrefixList (macOS)
+          test-outcome: ${{ steps.run-unit-tests.outcome }}
+
       - name: Process test results (ICSParser)
         if: always()
         uses: ./.github/actions/process-test-results
@@ -728,6 +750,16 @@ jobs:
           title: SnapshotTestingSupport (macOS)
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
+      - name: Process test results (Subscription)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/Subscription
+          junit-path: package-tests.xml
+          log-path: build-log.txt
+          title: Subscription (macOS)
+          test-outcome: ${{ steps.run-unit-tests.outcome }}
+
       - name: Process test results (URLPredictor)
         if: always()
         uses: ./.github/actions/process-test-results
@@ -770,6 +802,7 @@ jobs:
             SharedPackages/DDGError/package-tests.xml
             SharedPackages/DebugServer/package-tests.xml
             SharedPackages/HangMetrics/package-tests.xml
+            SharedPackages/SegmentSkipPrefixList/package-tests.xml
             SharedPackages/ICSParser/package-tests.xml
             SharedPackages/LlamaRuntime/package-tests.xml
             SharedPackages/LocalModels/package-tests.xml
@@ -781,6 +814,7 @@ jobs:
             SharedPackages/SecureStorage/package-tests.xml
             SharedPackages/SERPInstallOrigin/package-tests.xml
             SharedPackages/SnapshotTestingSupport/package-tests.xml
+            SharedPackages/Subscription/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
             SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
@@ -790,6 +824,7 @@ jobs:
             SharedPackages/DDGError/package-tests-crash-details.json
             SharedPackages/DebugServer/package-tests-crash-details.json
             SharedPackages/HangMetrics/package-tests-crash-details.json
+            SharedPackages/SegmentSkipPrefixList/package-tests-crash-details.json
             SharedPackages/ICSParser/package-tests-crash-details.json
             SharedPackages/LlamaRuntime/package-tests-crash-details.json
             SharedPackages/LocalModels/package-tests-crash-details.json
@@ -801,6 +836,7 @@ jobs:
             SharedPackages/SecureStorage/package-tests-crash-details.json
             SharedPackages/SERPInstallOrigin/package-tests-crash-details.json
             SharedPackages/SnapshotTestingSupport/package-tests-crash-details.json
+            SharedPackages/Subscription/package-tests-crash-details.json
             SharedPackages/URLPredictor/package-tests-crash-details.json
             SharedPackages/UserScript/package-tests-crash-details.json
             SharedPackages/WideEvent/package-tests-crash-details.json
@@ -818,6 +854,7 @@ jobs:
             SharedPackages/DDGError/package-tests.xml
             SharedPackages/DebugServer/package-tests.xml
             SharedPackages/HangMetrics/package-tests.xml
+            SharedPackages/SegmentSkipPrefixList/package-tests.xml
             SharedPackages/ICSParser/package-tests.xml
             SharedPackages/LlamaRuntime/package-tests.xml
             SharedPackages/LocalModels/package-tests.xml
@@ -829,6 +866,7 @@ jobs:
             SharedPackages/SecureStorage/package-tests.xml
             SharedPackages/SERPInstallOrigin/package-tests.xml
             SharedPackages/SnapshotTestingSupport/package-tests.xml
+            SharedPackages/Subscription/package-tests.xml
             SharedPackages/URLPredictor/package-tests.xml
             SharedPackages/UserScript/package-tests.xml
             SharedPackages/WideEvent/package-tests.xml
@@ -865,6 +903,7 @@ jobs:
             SharedPackages/DDGError/build-log.txt
             SharedPackages/DebugServer/build-log.txt
             SharedPackages/HangMetrics/build-log.txt
+            SharedPackages/SegmentSkipPrefixList/build-log.txt
             SharedPackages/ICSParser/build-log.txt
             SharedPackages/LlamaRuntime/build-log.txt
             SharedPackages/LocalModels/build-log.txt
@@ -879,6 +918,7 @@ jobs:
             SharedPackages/SERPInstallOrigin/build-log.txt
             SharedPackages/SnapshotTestingSupport/build-log.txt
             SharedPackages/UITestingSupport/build-log.txt
+            SharedPackages/Subscription/build-log.txt
             SharedPackages/URLPredictor/build-log.txt
             SharedPackages/UserScript/build-log.txt
             SharedPackages/WideEvent/build-log.txt
@@ -897,6 +937,7 @@ jobs:
             SharedPackages/DDGError/DerivedData/Logs/Test/*.xcresult
             SharedPackages/DebugServer/DerivedData/Logs/Test/*.xcresult
             SharedPackages/HangMetrics/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/SegmentSkipPrefixList/DerivedData/Logs/Test/*.xcresult
             SharedPackages/ICSParser/DerivedData/Logs/Test/*.xcresult
             SharedPackages/LlamaRuntime/DerivedData/Logs/Test/*.xcresult
             SharedPackages/LocalModels/DerivedData/Logs/Test/*.xcresult
@@ -908,6 +949,7 @@ jobs:
             SharedPackages/SecureStorage/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SERPInstallOrigin/DerivedData/Logs/Test/*.xcresult
             SharedPackages/SnapshotTestingSupport/DerivedData/Logs/Test/*.xcresult
+            SharedPackages/Subscription/DerivedData/Logs/Test/*.xcresult
             SharedPackages/URLPredictor/DerivedData/Logs/Test/*.xcresult
             SharedPackages/UserScript/DerivedData/Logs/Test/*.xcresult
             SharedPackages/WideEvent/DerivedData/Logs/Test/*.xcresult

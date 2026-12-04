@@ -27,6 +27,7 @@ import Foundation
 import FoundationExtensions
 import os.log
 import PrivacyConfig
+import SegmentSkipPrefixList
 import SERPSettings
 import SitePermissions
 import SpecialErrorPages
@@ -105,7 +106,8 @@ final class UserScripts: UserScriptsProvider {
                                                                           debugSettings: aiChatDebugSettings)
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: sourceProvider.segmentSkipPrefixList.mayHaveSegments(videoID:))
         self.mediaCaptureUserScript = mediaCaptureUserScript
         self.geolocationUserScript = sitePermissionsEnabled ? geolocationUserScript : nil
 
@@ -134,7 +136,8 @@ final class UserScripts: UserScriptsProvider {
             contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                         properties: sourceProvider.contentScopeProperties,
                                                                         scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
+                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()
@@ -144,7 +147,8 @@ final class UserScripts: UserScriptsProvider {
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled
         )
 
         // `setupSucceeded == nil` (setup still in flight) is treated as "available"

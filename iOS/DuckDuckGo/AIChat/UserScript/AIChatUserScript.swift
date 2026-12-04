@@ -169,6 +169,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         case nativeInputFocused(Bool)
         case bonusRecordChanged(AIChatBonusRecordPayload)
         case openChatAction(chatId: String)
+        case startVoiceSessionInCurrentChat
 
         struct ChangeModelActionParams: Encodable {
             let modelId: String
@@ -180,6 +181,10 @@ final class AIChatUserScript: NSObject, Subfeature {
 
         struct OpenChatActionParams: Encodable {
             let chatId: String
+        }
+
+        struct StartVoiceSessionParams: Encodable {
+            let inCurrentChat: Bool
         }
 
         var methodName: String {
@@ -212,6 +217,8 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return AIChatUserScriptMessages.submitAIChatBonusRecord.rawValue
             case .openChatAction:
                 return AIChatUserScriptMessages.submitOpenChatAction.rawValue
+            case .startVoiceSessionInCurrentChat:
+                return AIChatUserScriptMessages.startVoiceSession.rawValue
             }
         }
 
@@ -231,6 +238,8 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return payload
             case .openChatAction(let chatId):
                 return OpenChatActionParams(chatId: chatId)
+            case .startVoiceSessionInCurrentChat:
+                return StartVoiceSessionParams(inCurrentChat: true)
             default:
                 return nil
             }
@@ -390,6 +399,19 @@ final class AIChatUserScript: NSObject, Subfeature {
         Logger.aiChat.debug("AIChatUserScript: handled message: \(methodName)")
 
         switch message {
+        case .openAIChatSettings:
+            return { @MainActor [weak self] params, message in
+                guard let self else { return nil }
+                let section = (params as? [String: Any])?["section"] as? String
+                guard section == "browserPermissions", self.isBrowserToolsMessage(message) else {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                    return nil
+                }
+                if self.browserToolsService?.requestBrowserAccessSettings(from: self) != true {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                }
+                return nil
+            }
         case .newChatStarted, .newImageGenerationChatStarted, .closeAIChat:
             Task { @MainActor [weak self] in
                 self?.cancelPendingTabContextSubmission()
@@ -436,7 +458,9 @@ final class AIChatUserScript: NSObject, Subfeature {
         case .showChatInput:
             return handler.showChatInput
         case .reportMetric:
-            return handler.reportMetric
+            return { @MainActor [handler = self.handler] params, message in
+                await handler.reportMetric(params: params, message: message)
+            }
         case .responseReceived:
             return handler.responseReceived
         case .togglePageContextTelemetry:
@@ -475,6 +499,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             return handler.voiceModeOpened
         case .voiceModeClosed:
             return handler.voiceModeClosed
+        case .voiceInChatAvailability:
+            return handler.voiceInChatAvailability
         case .newImageGenerationChatStarted:
             return handler.newImageGenerationChatStarted
         case .showModelPicker:
@@ -547,6 +573,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         }
         if browserToolsService?.isEnabled == true {
             configValues.clientTools = isBrowserToolsMessage(message) ? browserToolsService?.configuration(for: self) : nil
+            configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
         }
         return configValues
     }
@@ -917,6 +944,14 @@ final class AIChatUserScript: NSObject, Subfeature {
         push(.openChatProtectionAction)
     }
 
+    /// Asks the page to continue the open chat by voice. The page checks again that it can, and
+    /// hides the input itself (`hideChatInput`, `voiceModeOpened`) once voice starts.
+    @MainActor
+    func submitStartVoiceSessionInCurrentChat() {
+        guard push(.startVoiceSessionInCurrentChat) else { return }
+        handler.isVoiceRequestedInCurrentChat = true
+    }
+
     /// Asks the page to open a chat in place, superseding any open still waiting for its answer.
     /// - Returns: the page's answer, or `nil` when the push can't be sent, is superseded or gets no answer in time.
     @MainActor
@@ -1092,7 +1127,17 @@ extension AIChatUserScript: AIChatLocalModelPushing {
 // MARK: - AIChatMetricReportingHandling
 
 extension AIChatUserScript: AIChatMetricReportingHandling {
-    func didReportMetric(_ metric: AIChatMetric) {
+    @MainActor
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
+        switch metric.metricName {
+        case .browserToolsAnswerCompleted, .browserToolsAnswerRated:
+            if isBrowserToolsMessage(message) {
+                browserToolsService?.reportAnswerMetric(metric, from: self)
+            }
+            return
+        default:
+            break
+        }
         delegate?.aiChatUserScript(self, didReceiveMetric: metric)
     }
 }

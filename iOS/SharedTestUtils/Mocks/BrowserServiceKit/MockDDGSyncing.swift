@@ -237,8 +237,10 @@ final class MockSyncConnectionControlling: SyncConnectionControlling {
         true
     }
 
+    private(set) var syncCodeEnteredCalls: [(code: String, codeSource: SyncCodeSource)] = []
     func syncCodeEntered(code: String, canScanLegacyURLBarcodes: Bool, codeSource: SyncCodeSource) async -> Bool {
-        true
+        syncCodeEnteredCalls.append((code, codeSource))
+        return true
     }
 
     func loginAndShowDeviceConnected(recoveryKey: SyncCode.RecoveryKey, isRecovery: Bool) async throws {

@@ -811,6 +811,11 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     @MainActor func disableExtension(identifier: String) async throws {}
     @MainActor func enableExtension(identifier: String) async throws {}
     func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
+    var updateDisabledExtensions: [String: WKWebExtension] { [:] }
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
+    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool { false }
     func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }

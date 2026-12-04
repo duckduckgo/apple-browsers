@@ -29,12 +29,13 @@ import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 import SystemSettingsPiPTutorialTestSupport
 import Combine
 import PrivacyConfig
+import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
 
@@ -110,7 +111,10 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                                                                               internalUserDecider: MockInternalUserDecider(),
                                                                               syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                               webExtensionAvailability: nil,
-                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()))
+                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                              segmentSkipPrefixList: SegmentSkipPrefixListManager(directory: FileManager.default.temporaryDirectory,
+                                                                                                                                  keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                                                                                                  isEnabled: { false }))
 
         let fireModel = TabsModel(tabs: [], desktop: false, mode: .fire)
         let modelProvider = TabsModelProvider(normalTabsModel: tabsModel, fireModeTabsModel: fireModel, persistence: tabsPersistence)

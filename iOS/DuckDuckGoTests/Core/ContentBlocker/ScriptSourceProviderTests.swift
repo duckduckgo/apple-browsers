@@ -47,7 +47,8 @@ final class ScriptSourceProviderTests: XCTestCase {
                                                                      internalUserDecider: MockInternalUserDecider(),
                                                                      syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                      webExtensionAvailability: nil,
-                                                                     aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()))
+                                                                     aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                     segmentSkipPrefixList: .makeMock())
         let sourceProvider = DefaultScriptSourceProvider(dependencies: dependencies)
 
         let cohorts = try XCTUnwrap(sourceProvider.currentCohorts)

@@ -1,4 +1,30 @@
 {
+    "m_mac_dbp_parent-child-broker-matches": {
+        "description": "Fired once per parent/child broker pair and profile query when an immediate scan run ends, comparing the match counts of each broker's latest scan. Sent at most once a day per device.",
+        "owners": ["quanganhdo"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": [],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "parent",
+                "type": "string",
+                "description": "Name of the parent data broker"
+            },
+            {
+                "key": "child",
+                "type": "string",
+                "description": "Name of the child data broker"
+            },
+            {
+                "key": "value",
+                "type": "string",
+                "description": "0 if the parent's latest scan found more matches, 1 if the child's did, 2 if both found the same number",
+                "enum": ["0", "1", "2"]
+            }
+        ]
+    },
     "m_mac_dbp_web_ui_loading_success": {
         "description": "Fires when the DBP (Personal Information Removal) Web UI loads successfully. The `subscribed` param distinguishes subscriber traffic (Settings → PIR) from non-subscriber freemium traffic.",
         "owners": ["hanyutang-sandra"],

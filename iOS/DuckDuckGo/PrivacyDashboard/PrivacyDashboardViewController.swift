@@ -323,6 +323,7 @@ extension PrivacyDashboardViewController {
         let autoplayBlockingMode: String?
         let isAfterSuppressedXSafariRedirect: Bool
         let isAfterTabTermination: Bool
+        let isBlankFrameOptimized: Bool
         let loadedWebExtensions: String?
         let adBlockingExtensionScriptletsVersion: String?
         let cpmExtensionLoaded: Bool
@@ -416,6 +417,7 @@ extension PrivacyDashboardViewController {
                                 autoplayBlockingMode: breakageAdditionalInfo.autoplayBlockingMode,
                                 isAfterSuppressedXSafariRedirect: breakageAdditionalInfo.isAfterSuppressedXSafariRedirect,
                                 isAfterTabTermination: breakageAdditionalInfo.isAfterTabTermination,
+                                isBlankFrameOptimized: breakageAdditionalInfo.isBlankFrameOptimized,
                                 breakageData: breakageData,
                                 loadedWebExtensions: breakageAdditionalInfo.loadedWebExtensions,
                                 adBlockingExtensionScriptletsVersion: breakageAdditionalInfo.adBlockingExtensionScriptletsVersion,
@@ -426,9 +428,9 @@ extension PrivacyDashboardViewController {
                                 pageSignalsEntryLimit: pageSignalsEntryLimit)
     }
 
-    /// `nil` when page signals are disabled or the URL has no host.
+    /// `nil` when the URL has no host.
     private func resolveDNS(siteURL: URL) async -> DNSResolution? {
-        guard featureFlagger.isFeatureOn(.pageSignals), let host = siteURL.host else {
+        guard let host = siteURL.host else {
             return nil
         }
 

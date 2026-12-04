@@ -100,6 +100,11 @@ struct UTIFooterMessageMapper {
 
     static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
 
+    /// Why voice can't continue this chat.
+    func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
+        UTIFooterMessage(icon: .alert, title: reason, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
+    }
+
     func multiTabPromotionMessage(title: String = UserText.aiChatMultiTabPromotion) -> UTIFooterMessage {
         let emphasizedText = title.range(of: "·").map {
             String(title[..<$0.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)

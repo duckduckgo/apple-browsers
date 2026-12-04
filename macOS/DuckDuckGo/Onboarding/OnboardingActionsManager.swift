@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKit
 import AppKitExtensions
 
 import AIChat
@@ -141,6 +142,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
+    private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
+    /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
+    @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
@@ -294,7 +298,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 },
                 installDateProvider: installDateProvider
              )),
-            chromeExtensionInstaller: chromeExtensionInstaller
+            chromeExtensionInstaller: chromeExtensionInstaller,
+            makePersonalizationManager: {
+                OnboardingPersonalizationManager.make(
+                    cookiePopupProtectionPreferences: NSApp.delegateTyped.cookiePopupProtectionPreferences,
+                    keyValueStore: NSApp.delegateTyped.keyValueStore,
+                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+                )
+            }
         )
     }
 
@@ -315,7 +326,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
-        chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
+        chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
+        makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
         self.pathStarter = pathStarter
@@ -334,6 +346,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
+        self.makePersonalizationManager = makePersonalizationManager
     }
 
     func onboardingStarted() {

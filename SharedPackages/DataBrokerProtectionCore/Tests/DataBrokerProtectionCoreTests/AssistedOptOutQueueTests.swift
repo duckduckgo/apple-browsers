@@ -174,6 +174,8 @@ struct AssistedOptOutQueueTests {
         case .cancelled: expectedPhases = []
         }
         #expect(queue.activeSessions.map(\.phase) == expectedPhases)
+        let expectedFailure: AssistedOptOutFailure? = ending == .timedOut ? .timedOut : (expectedPhases == [.failed] ? .stopped : nil)
+        #expect(session.failure == expectedFailure)
         if !expectedPhases.isEmpty {
             session.requestCancel()
             #expect(queue.activeSessions.isEmpty)

@@ -68,6 +68,10 @@ struct AssistedOptOutStepsPanel: View {
                     .padding(.top, 14)
             } else {
                 AssistedOptOutRecordCard(session: session)
+                if session.usesPrivateEmail, session.phase == .agentInControl || session.phase == .userTurn {
+                    privateEmailNote
+                        .padding(.top, 10)
+                }
                 if session.phase == .failed {
                     AssistedOptOutErrorCard(title: AssistedOptOutText.tryAgainPrompt, message: AssistedOptOutText.failedInstruction)
                         .padding(.top, 14)
@@ -117,8 +121,29 @@ struct AssistedOptOutStepsPanel: View {
         case .ready, .queued, .agentInControl: return AssistedOptOutText.pauseSubtitle
         case .userTurn: return AssistedOptOutText.userSubtitle(session.broker.name)
         case .submitted: return AssistedOptOutText.submittedSubtitle
-        case .failed: return AssistedOptOutText.failedSubtitle
+        case .failed:
+            switch session.failure {
+            case .timedOut: return AssistedOptOutText.timedOutSubtitle
+            case .unconfirmed: return AssistedOptOutText.unconfirmedSubtitle(session.broker.name)
+            case .stopped, nil: return AssistedOptOutText.failedSubtitle
+            }
         }
+    }
+
+    private var privateEmailNote: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(nsImage: DesignSystemImages.Glyphs.Size16.emailLocked)
+                .renderingMode(.template)
+                .foregroundColor(Color(designSystemColor: .iconsSecondary, palette: palette))
+                .accessibilityHidden(true)
+            Text(AssistedOptOutText.privateEmailNote(session.broker.name))
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 4)
     }
 
     private var whatHappensNext: some View {

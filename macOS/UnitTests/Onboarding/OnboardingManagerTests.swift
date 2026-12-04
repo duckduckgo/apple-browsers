@@ -21,7 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-import PixelKit
+@_spi(Testing) import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -859,7 +859,7 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
         XCTAssertTrue(bookmark.isFavorite)
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
     }
 
     @MainActor
@@ -886,12 +886,25 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_FiresThePickedSiteIDsAndDropsUnknownOnes() {
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfKnownSites() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube, .reddit]))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 2))])
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerKnownSite() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 2))])
+        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("reddit")])
     }
 
     @MainActor
@@ -919,7 +932,7 @@ class OnboardingManagerTests: XCTestCase {
 
         manager.stepCompleted(step: .topSitesPicker)
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
     }
 
     @MainActor
@@ -931,7 +944,7 @@ class OnboardingManagerTests: XCTestCase {
         manager.addFavorites([pickedSite("youtube")])
 
         XCTAssertNil(bookmarkManager.updateBookmarkCalled)
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(sites: [.youtube]))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
     }
 }
 
@@ -981,10 +994,15 @@ private extension OnboardingManagerTests {
     @MainActor
     func makeTopSitesPickerManager(
         bookmarkManager: MockBookmarkManager,
-        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder()
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
+        sitePixelsOn: Bool = false,
+        pixelFiring: PixelFiring? = nil
     ) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger(
-            featuresStub: [FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true],
+            featuresStub: [
+                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
+                FeatureFlag.onboardingTopSitesPickerSitePixels.rawValue: sitePixelsOn
+            ],
             resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
             isAlreadyAssigned: false
         )
@@ -1001,12 +1019,22 @@ private extension OnboardingManagerTests {
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
             topSitesPickerFaviconSeeder: faviconSeeder,
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            pixelFiring: pixelFiring,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
     }
 
     func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
         OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
+    }
+
+    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
+    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
+        let pixel = OnboardingManagerTestPixel(
+            name: "onboarding_top-sites-picker_site-picked_macos",
+            parameters: ["site": site, "petal": "randomize"]
+        )
+        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
@@ -1018,4 +1046,12 @@ private extension OnboardingManagerTests {
         }
         return (expectation, { seededSites })
     }
+}
+
+/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
+private struct OnboardingManagerTestPixel: PixelKit.Event {
+    let name: String
+    let parameters: [String: String]?
+    var standardParameters: [PixelKitStandardParameter]? { [] }
+    var namePrefix: PixelKitNamePrefix { .none }
 }

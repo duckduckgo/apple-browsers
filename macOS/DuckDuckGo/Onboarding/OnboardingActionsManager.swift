@@ -140,6 +140,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
+    private let pixelFiring: PixelFiring?
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private var cancellables = Set<AnyCancellable>()
 
@@ -316,6 +317,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
+        pixelFiring: PixelFiring? = PixelKit.shared,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     ) {
         self.navigation = navigationDelegate
@@ -334,6 +336,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
+        self.pixelFiring = pixelFiring
         self.chromeExtensionInstaller = chromeExtensionInstaller
     }
 
@@ -428,9 +431,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             didAddTopSitesPickerFavorites = true
         }
         var newFavorites: [WebsiteInfo] = []
-        var pickedSites: [OnboardingSharedPixelEvent.TopSitesPickerEvent.Site] = []
+        var pickedSites: [TopSitesPickerSitePixel.Site] = []
         for site in sites {
-            if let pixelSite = OnboardingSharedPixelEvent.TopSitesPickerEvent.Site(rawValue: site.id) {
+            if let pixelSite = TopSitesPickerSitePixel.Site(rawValue: site.id) {
                 pickedSites.append(pixelSite)
             }
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
@@ -445,8 +448,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
-        if !pickedSites.isEmpty {
-            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(sites: pickedSites)))
+        fireTopSitesPickerPixels(for: pickedSites)
+    }
+
+    /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
+    private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
+        guard !pickedSites.isEmpty else { return }
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
+        guard featureFlagger.isFeatureOn(.onboardingTopSitesPickerSitePixels) else { return }
+        for site in pickedSites {
+            pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
         }
     }
 

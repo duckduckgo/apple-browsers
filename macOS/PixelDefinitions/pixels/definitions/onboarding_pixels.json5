@@ -168,5 +168,26 @@
         "owners": ["SabrinaTardio"],
         "triggers": ["feature_lifecycle"],
         "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "onboarding_top-sites-picker_site-picked_macos": {
+        "description": "Temporary, for the onboarding favorites step experiment: fired once for each site the user picks on the Top Sites Picker step when they add favorites, only while the onboardingTopSitesPickerSitePixels subfeature is on. Sent once per site per install, with no count or onboarding parameters, so the picks of one install can't be joined back together. Privacy triage: https://app.asana.com/1/137249556945/task/1221070872437730",
+        "owners": ["andremartingo"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "site",
+                "type": "string",
+                "description": "Id of the site the user picked, from the picker's fixed list. Sites outside the list are never sent",
+                "enum": ["gmail", "outlook", "yahooMail", "youtube", "reddit", "facebook", "netflix", "bbcNews", "wikipedia", "amazon"]
+            },
+            {
+                "key": "petal",
+                "description": "Routes the pixel through the PETAL timestamp-randomization pipeline",
+                "enum": ["randomize"]
+            }
+        ],
+        "expires": "2027-03-31"
     }
 }

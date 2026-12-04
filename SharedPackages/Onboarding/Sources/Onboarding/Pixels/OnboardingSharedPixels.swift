@@ -301,23 +301,9 @@ public enum OnboardingSharedPixelEvent: PixelKit.Event, Equatable {
 
     /// The step that offers popular sites to add as favorites.
     public enum TopSitesPickerEvent: Equatable {
-        /// The picker's sites, by the ids the onboarding page uses.
-        public enum Site: String, CaseIterable {
-            case gmail
-            case outlook
-            case yahooMail
-            case youtube
-            case reddit
-            case facebook
-            case netflix
-            case bbcNews
-            case wikipedia
-            case amazon
-        }
-
         case shown
-        /// The user picked these sites, including any that were already favorites.
-        case clicked(sites: [Site])
+        /// The user picked this many sites, including any that were already favorites.
+        case clicked(siteCount: Int)
         /// The user left the step without picking any site.
         case dismissed
     }
@@ -742,8 +728,8 @@ private extension OnboardingSharedPixelEvent {
             switch event {
             case .shown:
                 return nil
-            case .clicked(let sites):
-                return String(sites.count)
+            case .clicked(let siteCount):
+                return String(siteCount)
             case .dismissed:
                 return ParameterValues.dismiss
             }
@@ -809,9 +795,6 @@ private extension OnboardingSharedPixelEvent {
                 "cookie_popup_protection_enabled": String(cookiePopUpProtectionEnabled),
                 "popups_without_optouts_enabled": String(popUpsWithoutOptOutsEnabled)
             ]
-        case .topSitesPicker(.clicked(let sites)):
-            // Sorted, so fewer distinct values can be sent.
-            return ["sites": sites.map(\.rawValue).sorted().joined(separator: ",")]
         default:
             return [:]
         }

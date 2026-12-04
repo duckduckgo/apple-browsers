@@ -365,6 +365,7 @@ public enum NavigationTarget: String, Codable, Equatable, Sendable {
     case appearance
     case personalInformationRemoval = "pir.main"
     case softwareUpdate
+    case subscriptionSettings = "subscription.settings"
 }
 
 public enum RemoteAction: Codable, Equatable, Sendable {

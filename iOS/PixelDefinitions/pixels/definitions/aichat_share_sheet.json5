@@ -1,7 +1,7 @@
 {
     "aichat_share-sheet_received": {
         "description": "The app opened from Ask Duck.ai in the share sheet with shared content to attach, and the share sheet feature flag is on. Fires before any Duck.ai-off prompt.",
-        "owners": ["Bunn"],
+        "owners": ["aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
@@ -23,7 +23,7 @@
     },
     "aichat_share-sheet_disabled-prompt_shown": {
         "description": "Content arrived from Ask Duck.ai in the share sheet while Duck.ai is turned off, so the app asks whether to turn it on.",
-        "owners": ["Bunn"],
+        "owners": ["aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"],
@@ -31,7 +31,7 @@
     },
     "aichat_share-sheet_disabled-prompt_turned-on": {
         "description": "The user tapped Turn On in the prompt shown when content arrives from Ask Duck.ai in the share sheet while Duck.ai is turned off.",
-        "owners": ["Bunn"],
+        "owners": ["aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"],
@@ -39,7 +39,7 @@
     },
     "aichat_share-sheet_attach_failed": {
         "description": "Content from Ask Duck.ai in the share sheet could not all be attached to the new Duck.ai chat.",
-        "owners": ["Bunn"],
+        "owners": ["aataraxiaa"],
         "triggers": ["exception"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [

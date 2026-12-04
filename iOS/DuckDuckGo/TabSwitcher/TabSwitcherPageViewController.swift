@@ -727,8 +727,8 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         if isViewInSync {
             collectionView.performBatchUpdates {
                 applyMove()
-                collectionView.deleteItems(at: [source])
-                collectionView.insertItems(at: [destination])
+                // A move, not delete + insert: a deleted cell fades out in its old slot, over the tab that took it.
+                collectionView.moveItem(at: source, to: destination)
             } completion: { _ in
                 finishMove()
             }

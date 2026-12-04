@@ -22,11 +22,11 @@ import UniformTypeIdentifiers
 
 /// What the Ask Duck.ai share extension hands to the app: files copied into the app-configuration group
 /// container, and any text or link shared with them. The app attaches it to a new Duck.ai chat, unsent.
-public struct DuckAISharedContent: Codable, Equatable {
+public struct DuckAISharedContent: Codable, Equatable, Sendable {
 
-    public struct File: Codable, Equatable {
+    public struct File: Codable, Equatable, Sendable {
 
-        public enum Kind: Equatable {
+        public enum Kind: Equatable, Sendable {
             case image
             case pdf
         }
@@ -125,7 +125,7 @@ public enum DuckAIShareDeepLink {
 
 /// Keeps shared content in `<container>/DuckAIShare/<id>/`: the files, then `manifest.json` once they are all copied.
 /// A folder without a manifest is an unfinished share, which `removeExpired` clears once it is old enough.
-public struct DuckAISharedContentStore {
+public struct DuckAISharedContentStore: Sendable {
 
     public enum StoreError: Error, Equatable {
         case invalidFileName
@@ -139,19 +139,18 @@ public struct DuckAISharedContentStore {
     static let fallbackFileName = "Shared file"
 
     private let rootURL: URL
-    private let fileManager: FileManager
+    private var fileManager: FileManager { .default }
 
-    public init(containerURL: URL, fileManager: FileManager = .default) {
+    public init(containerURL: URL) {
         self.rootURL = containerURL.appendingPathComponent(Self.folderName, isDirectory: true)
-        self.fileManager = fileManager
     }
 
     /// The store in the app-configuration group, which the app and the share extension both reach.
-    public static func appConfigurationGroup(fileManager: FileManager = .default) -> DuckAISharedContentStore? {
-        guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: Global.appConfigurationGroupName) else {
+    public static func appConfigurationGroup() -> DuckAISharedContentStore? {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Global.appConfigurationGroupName) else {
             return nil
         }
-        return DuckAISharedContentStore(containerURL: container, fileManager: fileManager)
+        return DuckAISharedContentStore(containerURL: container)
     }
 
     /// Copies the file at `sourceURL` into the content's folder, under `preferredName` made safe and unique.

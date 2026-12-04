@@ -254,6 +254,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let sessionMonitor: UTISessionMonitor
     private(set) var currentTabUID: TabUID?
     private var lastActivatedTabUID: TabUID?
+    /// Content shared from the share sheet, waiting for its tab's model list. See `attachSharedInput`.
+    private var pendingSharedInput: PendingSharedInput?
     private var isApplyingState = false
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
@@ -3424,6 +3426,7 @@ private extension UnifiedToggleInputCoordinator {
         onSubscriptionUpsellAvailabilityChanged?()
         toolsController.clearSelectionIfUnsupported(for: modelStore)
         attachmentController.removeUnsupportedAttachmentsForSelectedModel()
+        applyPendingSharedInputIfReady()
         promptLengthGate.refresh()
         // The model-switch CTA needs the fetched list, so the card is resolved again once it lands.
         footerController?.refresh()
@@ -3786,6 +3789,64 @@ extension AIChatVoiceInChatAvailability.Reason {
         case .encryptedModel: return UserText.aiChatVoiceUnavailableEncryptedModel
         case .unsupportedContent: return UserText.aiChatVoiceUnavailableUnsupportedContent
         case .unavailable: return nil
+        }
+    }
+}
+
+// MARK: - Shared content
+
+extension UnifiedToggleInputCoordinator {
+
+    struct PendingSharedInput {
+        let input: DuckAISharedInput
+        let tabUID: TabUID
+        let instrumentation: DuckAIShareInstrumentation
+    }
+
+    static let sharedFileAttachmentSource = "share_sheet"
+
+    /// Puts content shared from the share sheet into `tabUID`'s input, unsent. Waits for the model list, because a
+    /// model update drops attachments the selected model can't take. Moves the chat to a model that takes every file
+    /// when the selected one doesn't, and says so.
+    func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation) {
+        pendingSharedInput = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation)
+        applyPendingSharedInputIfReady()
+    }
+
+    private func applyPendingSharedInputIfReady() {
+        guard let pending = pendingSharedInput, pending.tabUID == currentTabUID, !modelStore.models.isEmpty else { return }
+        pendingSharedInput = nil
+        let input = pending.input
+        let selectedModelID = modelStore.persistedModelId
+        if !input.files.isEmpty,
+           let model = input.capableModel(in: modelStore.models, selectedModelID: selectedModelID),
+           model.id != selectedModelID {
+            switchModel(to: model)
+            ActionMessageView.present(message: String(format: UserText.duckAIShareModelSwitched, model.shortName))
+        }
+        var allAttached = true
+        for file in input.files {
+            let countBefore = attachmentCount
+            switch file.kind {
+            case .image:
+                if let image = UIImage(data: file.data) {
+                    addImageAttachment(image: image, fileName: file.fileName)
+                }
+            case .pdf:
+                let attachment = UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: file.data,
+                                                                                          fileName: file.fileName,
+                                                                                          mimeType: file.mimeType)
+                addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
+            }
+            if attachmentCount == countBefore {
+                allAttached = false
+            }
+        }
+        if let text = input.text {
+            setText(text)
+        }
+        if !allAttached {
+            pending.instrumentation.attachFailed(.notAttached)
         }
     }
 }

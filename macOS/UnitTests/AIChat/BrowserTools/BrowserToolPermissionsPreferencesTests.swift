@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import PrivacyConfig
 @_spi(Testing) import PixelKit
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
@@ -29,24 +30,30 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
     private var catalog: BrowserToolCatalog!
     private var pixels: PixelKitMock!
     private var model: BrowserToolPermissionsPreferences!
+    private var configuration: FakeConfiguration!
+    private var featureFlagger: MockFeatureFlagger!
 
     override func setUp() {
         super.setUp()
         manager = PermissionManagerMock()
         permissions = BrowserToolSitePermissions(permissionManager: manager)
         let tools = [FakeTool(name: "pinTab", permissionMode: .auto), FakeTool(name: "listOpenTabs", permissionMode: .ask)]
-        catalog = BrowserToolCatalog(tools: tools, configuration: FakeConfiguration())
+        configuration = FakeConfiguration()
+        featureFlagger = MockFeatureFlagger()
+        catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
         pixels = PixelKitMock()
         model = makeModel()
     }
 
     private func makeModel(source: BrowserToolsPixel.PermissionSource = .settings) -> BrowserToolPermissionsPreferences {
         BrowserToolPermissionsPreferences(catalog: catalog, permissions: permissions, permissionManager: manager,
-                                          source: source, pixelFiring: pixels)
+                                          source: source, pixelFiring: pixels, featureFlagger: featureFlagger)
     }
 
     override func tearDown() {
         model = nil
+        featureFlagger = nil
+        configuration = nil
         pixels = nil
         catalog = nil
         permissions = nil
@@ -88,6 +95,17 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
 
         XCTAssertEqual(permissions.storedDecisions, [:])
         XCTAssertEqual(model.rows.map { model.state(of: $0) }, [.ask, .allow])
+    }
+
+    func testWhenAToolFlagChangesWhileOpenThenTheRowsFollow() {
+        let hidden = expectation(description: "row hidden")
+        let cancellable = model.$rows.dropFirst().sink { if $0.map(\.name) == ["listOpenTabs"] { hidden.fulfill() } }
+
+        configuration.disabledTools = ["pinTab"]
+        featureFlagger.triggerUpdate()
+
+        wait(for: [hidden], timeout: 2)
+        cancellable.cancel()
     }
 
     func testWhenTheChoiceChangesElsewhereThenTheRowsFollow() {
@@ -164,6 +182,7 @@ private final class FakeTool: BrowserTool {
 
 @MainActor
 private final class FakeConfiguration: BrowserToolsConfiguration {
+    var disabledTools: Set<String> = []
     var isEnabled: Bool { true }
-    func isToolEnabled(named name: String) -> Bool { true }
+    func isToolEnabled(named name: String) -> Bool { !disabledTools.contains(name) }
 }

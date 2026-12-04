@@ -1,0 +1,63 @@
+appId: com.duckduckgo.mobile.ios
+tags:
+    - iphone
+    - release
+    - unified_toggle_input
+name: test_chat_tab_chevron_button
+
+---
+
+# The chevron at the left of the Duck.ai tab header opens a new tab on Search. iPhone only.
+# While aiChatTabHomeButton exists it's internal-only by default, so the flow pins it on and sets
+# isInternalUser. When it and aiChatTabHandoffImprovements are retired, delete their ff. lines
+# and isInternalUser: nothing else changes. Stale ff. arguments are ignored, so the flow still
+# passes if those lines are missed. No flag-off check here, because that would fail once the
+# flag is gone; AIChatTabChatHeaderViewTests covers the flag-off layout.
+- launchApp:
+    appId: "com.duckduckgo.mobile.ios"
+    clearState: true
+    clearKeychain: true
+    arguments:
+        isOnboardingCompleted: ${ONBOARDING_COMPLETED}
+        currentAppVariant: ${APP_VARIANT}
+        isRunningUITests: true
+        isInternalUser: "true"
+        ff.browsingMenuSheetEnabledByDefault: "true"
+        ff.aiChatTabHandoffImprovements: "true"
+        ff.aiChatTabHomeButton: "true"
+- runFlow: ../shared/dismiss_launch_keyboard.yaml
+
+- tapOn:
+    id: "Browser.OmniBar.Button.AIChat"
+
+- runFlow:
+    when:
+        visible: "New Chat"
+    commands:
+        - tapOn: "New Chat"
+
+- runFlow:
+    file: ../shared/dismiss_chat_open_modals.yaml
+
+- assertVisible: "Recent chats"
+- assertVisible:
+    id: "AIChat.Toolbar.Button.ModelChip"
+
+# The chevron takes the close button's place, before chat history.
+- extendedWaitUntil:
+    visible:
+        id: "AIChat.Header.Button.Chevron"
+    timeout: 10000
+- assertNotVisible: "Close tab"
+
+- tapOn:
+    id: "AIChat.Header.Button.Chevron"
+
+# A new tab on Search: the chat header and chat-mode input are gone.
+- extendedWaitUntil:
+    notVisible: "Recent chats"
+    timeout: 10000
+- assertNotVisible:
+    id: "AIChat.Toolbar.Button.ModelChip"
+- assertNotVisible:
+    id: "AIChat.Header.Button.Chevron"

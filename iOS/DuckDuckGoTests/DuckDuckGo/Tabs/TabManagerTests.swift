@@ -26,6 +26,7 @@ import Common
 import ConcurrencyExtensions
 import FeatureFlags_iOS
 import Core
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import SubscriptionTestingUtilities
 import XCTest
@@ -1317,7 +1318,7 @@ final class TabManagerTests: XCTestCase {
         let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
         let delegate = MockTabDelegate()
         controller.delegate = delegate
-        controller.showTabTerminationErrorPage()
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
 
         controller.onReportBrokenSiteFromErrorPage()
 
@@ -1457,20 +1458,20 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
-    func testWhenUserIsEnrolledInAnExcludedExperimentBetweenTerminationsThenTheSecondTerminationDoesNotReduceSubframeUserScripts() throws {
+    func testWhenUserIsEnrolledInTheBlankFrameOptimizationsExperimentThenTheReducedReloadReportsItsCohort() throws {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
-        let settings = #"{"terminationCount": 2, "excludedExperiments": ["excludedExperiment"]}"#
-        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: settings)
+        featureFlagger.allActiveExperiments = [
+            "blankFrameOptimizations": ExperimentData(parentID: "iOSBrowserConfig", cohortID: "treatment", enrollmentDate: Date())
+        ]
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: thresholdTwo)
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
-        featureFlagger.allActiveExperiments = [
-            "excludedExperiment": ExperimentData(parentID: "contentScopeScripts", cohortID: "control", enrollmentDate: Date())
-        ]
         manager.invalidateCache(forController: controller, reloadCurrent: true)
 
-        XCTAssertFalse(controller.error.isHidden)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+        XCTAssertTrue(controller.error.isHidden)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .reduced)
     }
 
     func testWhenTheUserReloadsAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
@@ -1571,27 +1572,114 @@ final class TabManagerTests: XCTestCase {
     }
 
     func testWhenReloadWithoutProtectionsIsSelectedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
-        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        let pixelFiring = PixelKitMock()
+        let (controller, userContentController) = try await makeReducedReloadTabViewController(pixelFiring: pixelFiring)
         defer { controller.prepareForDataClearing() }
-        controller.showTabTerminationErrorPage()
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertFalse(controller.errorReloadWithoutProtectionsBlock.isHidden)
 
         controller.onReloadWithoutProtectionsFromErrorPage()
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .immediate, mode: .mainFrameOnly, termination: .second))
+        let calls = pixelFiring.actualFireCalls.filter { $0.pixel is TabTerminationErrorPagePixel }
+        let shown = TabTerminationErrorPagePixel.shown(reducedReload: true, blankFrameOptimizations: .notEnrolled)
+        XCTAssertEqual(calls.first, ExpectedFireCall(pixel: shown, frequency: .dailyAndCount))
+        XCTAssertEqual(calls.last, ExpectedFireCall(pixel: TabTerminationErrorPagePixel.reloadWithoutProtections, frequency: .dailyAndCount))
+    }
+
+    func testWhenTheReducedReloadIsOffThenTheErrorPageOffersNoReloadWithoutProtections() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController(featureFlagger: MockFeatureFlagger())
+        defer { controller.prepareForDataClearing() }
+
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
+        controller.onReloadWithoutProtectionsFromErrorPage()
+
+        XCTAssertTrue(controller.errorReloadWithoutProtectionsBlock.isHidden)
+        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
+        XCTAssertNotEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+    }
+
+    func testWhenTheSiteIsUnprotectedThenTheErrorPageOffersNoReloadWithoutProtections() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController(isSiteProtected: false)
+        defer { controller.prepareForDataClearing() }
+
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
+        controller.onReloadWithoutProtectionsFromErrorPage()
+
+        XCTAssertTrue(controller.errorReloadWithoutProtectionsBlock.isHidden)
+        XCTAssertNotEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        controller.limitUserScripts(to: .mainFrameOnly)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
+    }
+
+    func testWhenTheErrorPageOffersReloadWithoutProtectionsThenItsMessageLeavesTheExplanationToTheBlock() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
+
+        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessageBeforeReloadWithoutProtections)
+    }
+
+    func testWhenAPageWithUserScriptsInTheMainFrameOnlyIsTerminatedAgainThenItsReloadKeepsThem() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        controller.limitUserScripts(to: .mainFrameOnly)
+
+        controller.beginTerminationReload(.init(recovery: .immediate, mode: .normal, termination: .first))
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .immediate, mode: .mainFrameOnly, termination: .first))
+        controller.beginTerminationReload(.init(recovery: .deferred, mode: .reduced, termination: .second))
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .deferred, mode: .mainFrameOnly, termination: .second))
+    }
+
+    func testWhenUserScriptsRunInTheMainFrameOnlyThenThePrivacyDashboardSaysSoAndKeepsTheToggleUntilTheTabLeavesThePage() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let reducedReloadStatus = try protectionStatusJSON(of: controller)
+        XCTAssertEqual(reducedReloadStatus["userScriptsMainFrameOnly"] as? Bool, false)
+
+        controller.limitUserScripts(to: .mainFrameOnly)
+
+        let mainFrameOnlyStatus = try protectionStatusJSON(of: controller)
+        XCTAssertEqual(mainFrameOnlyStatus["userScriptsMainFrameOnly"] as? Bool, true)
+        XCTAssertEqual(mainFrameOnlyStatus["allowlisted"] as? Bool, false)
+        XCTAssertEqual(mainFrameOnlyStatus["unprotectedTemporary"] as? Bool, false)
+        XCTAssertEqual(mainFrameOnlyStatus["denylisted"] as? Bool, false)
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
+    }
+
+    private func protectionStatusJSON(of controller: TabViewController) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(controller.makeProtectionStatus(for: "example.com"))
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private let thresholdTwo = #"{"terminationCount": 2}"#
 
     /// A tab on https://example.com/page with content blocking assets installed, right after a reduced termination reload.
-    private func makeReducedReloadTabViewController() async throws -> (TabViewController, UserContentController) {
+    private func makeReducedReloadTabViewController(
+        pixelFiring: any PixelKitFiring = PixelKitMock(),
+        featureFlagger: FeatureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload]),
+        isSiteProtected: Bool = true
+    ) async throws -> (TabViewController, UserContentController) {
         let assets = PassthroughSubject<ContentBlockingUpdating.NewContent, Never>()
         let link = Link(title: "example", url: try XCTUnwrap(URL(string: "https://example.com/page")))
         let controller = TabViewController.fake(customWebView: { MockWebView(frame: .zero, configuration: $0) },
+                                                featureFlagger: featureFlagger,
                                                 contentBlockingAssetsPublisher: assets.eraseToAnyPublisher(),
-                                                link: link)
+                                                link: link,
+                                                pixelFiring: pixelFiring)
         controller.specialErrorPageNavigationHandler.delegate = nil
+        let privacyConfig = try XCTUnwrap(controller.privacyConfigurationManager.privacyConfig as? PrivacyConfigurationMock)
+        if isSiteProtected {
+            privacyConfig.protectedDomains = ["example.com"]
+        } else {
+            privacyConfig.userUnprotected = ["example.com"]
+        }
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         try await installContentBlockingAssets(assets, in: userContentController)
         // The mock web view loads nothing, so set the page the reduced reload is for.

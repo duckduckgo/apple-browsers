@@ -78,7 +78,9 @@ enum WebContentHealthPixel: PixelKit.Event {
         }
     }
 
-    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome, attempt: TerminationReloadMonitor.Attempt)
+    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome,
+                                 attempt: TerminationReloadMonitor.Attempt,
+                                 blankFrameOptimizations: BlankFrameOptimizationsCohort)
     case unresponsive(context: PageContext, appState: String)
     case unresponsiveResult(outcome: WebContentFreezeMonitor.Outcome,
                             duration: WebContentFreezeMonitor.DurationBucket,
@@ -99,11 +101,12 @@ enum WebContentHealthPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .terminationReloadResult(let outcome, let attempt):
+        case .terminationReloadResult(let outcome, let attempt, let blankFrameOptimizations):
             return ["outcome": outcome.rawValue,
                     "recovery": attempt.recovery.rawValue,
                     "mode": attempt.mode.rawValue,
-                    "termination": attempt.termination.rawValue]
+                    "termination": attempt.termination.rawValue,
+                    "blank_frame_optimizations": blankFrameOptimizations.rawValue]
         case .unresponsive(let context, let appState):
             return context.parameters.merging(["app_state": appState]) { $1 }
         case .unresponsiveResult(let outcome, let duration, let attempts, let appState, let leftTab, let context):
@@ -123,7 +126,8 @@ enum WebContentHealthPixel: PixelKit.Event {
 }
 
 /// Reports how the reload after a web content process termination ended: the first navigation that finishes or
-/// fails after `begin`, or another termination before either.
+/// fails after `begin`, or another termination before either. The reload without protections from the tab termination
+/// error page is reported the same way.
 struct TerminationReloadMonitor {
 
     enum Recovery: String {
@@ -144,6 +148,9 @@ struct TerminationReloadMonitor {
         case normal
         /// Reloaded with only essential user scripts in subframes.
         case reduced
+        /// Reloaded with user scripts in the main frame only: the reload without protections from the error page, and
+        /// termination reloads of the page after it.
+        case mainFrameOnly = "main_frame_only"
     }
 
     /// Which termination of the tab this reload follows, counted within the error page's time window.
@@ -170,9 +177,11 @@ struct TerminationReloadMonitor {
 
     private(set) var pendingAttempt: Attempt?
     private let pixelFiring: (any PixelKitFiring)?
+    private let blankFrameOptimizations: () -> BlankFrameOptimizationsCohort
 
-    init(pixelFiring: (any PixelKitFiring)?) {
+    init(pixelFiring: (any PixelKitFiring)?, blankFrameOptimizations: @escaping () -> BlankFrameOptimizationsCohort) {
         self.pixelFiring = pixelFiring
+        self.blankFrameOptimizations = blankFrameOptimizations
     }
 
     mutating func begin(_ attempt: Attempt) {
@@ -200,7 +209,10 @@ struct TerminationReloadMonitor {
     private mutating func end(_ outcome: Outcome) {
         guard let attempt = pendingAttempt else { return }
         pendingAttempt = nil
-        pixelFiring?.fire(WebContentHealthPixel.terminationReloadResult(outcome: outcome, attempt: attempt), frequency: .dailyAndCount)
+        let pixel = WebContentHealthPixel.terminationReloadResult(outcome: outcome,
+                                                                  attempt: attempt,
+                                                                  blankFrameOptimizations: blankFrameOptimizations())
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
 }

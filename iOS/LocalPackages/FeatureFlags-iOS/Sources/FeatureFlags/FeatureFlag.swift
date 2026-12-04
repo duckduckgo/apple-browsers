@@ -459,8 +459,7 @@ public enum FeatureFlag: String {
     case webContentFreezeTelemetry
 
     /// When a tab's terminations reach the error page's `terminationCount`, reload it once with only essential user scripts
-    /// in subframes before showing the error page. Read it via `TabTerminationReducedReloadAvailability`,
-    /// which keeps users of the experiments listed in the subfeature's `excludedExperiments` setting out of it.
+    /// in subframes before showing the error page.
     /// https://app.asana.com/1/137249556945/task/1220371387171552
     case tabTerminationReducedReload
 

@@ -72,8 +72,7 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     case webContentFreezeTelemetry
 
     /// When a tab's terminations reach the error page's `terminationCount`, reload it once with only essential user scripts
-    /// in subframes before showing the error page. Setting `excludedExperiments`: subfeature names of
-    /// experiments whose users never get it.
+    /// in subframes before showing the error page.
     /// https://app.asana.com/1/137249556945/task/1220371387171552
     case tabTerminationReducedReload
 

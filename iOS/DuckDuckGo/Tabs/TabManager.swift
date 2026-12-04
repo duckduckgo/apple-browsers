@@ -314,11 +314,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.pageTranslationOfferProvider = pageTranslationOfferProvider
         self.pageTranslator = pageTranslator
         self.tabEvictionSettings = TabEvictionSettings(privacyConfigurationManager: privacyConfigurationManager)
-        let reducedReload = TabTerminationReducedReloadAvailability(featureFlagger: featureFlagger,
-                                                                    privacyConfigurationManager: privacyConfigurationManager)
         self.tabTerminationErrorPageDetector = tabTerminationErrorPageDetector ?? TabTerminationErrorPageDetector(
             privacyConfigurationManager: privacyConfigurationManager,
-            isReducedReloadEnabled: { reducedReload.isEnabled })
+            isReducedReloadEnabled: { featureFlagger.isFeatureOn(.tabTerminationReducedReload) })
         self.applicationState = applicationState ?? { UIApplication.shared.applicationState }
         self.isPad = isPad ?? (UIDevice.current.userInterfaceIdiom == .pad)
         self.contentScopeExperimentManager = contentScopeExperimentManager
@@ -927,8 +925,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         if current() === controller {
             let tabID = controller.tabModel.uid
             let action = reloadCurrent ? tabTerminationErrorPageDetector.recoveryAction(forTabID: tabID) : .reload
+            let termination = TerminationReloadMonitor.Termination(count: tabTerminationErrorPageDetector.terminationCount(forTabID: tabID))
             if action == .errorPage {
-                controller.showTabTerminationErrorPage()
+                controller.showTabTerminationErrorPage(recovery: recovery, termination: termination)
                 return
             }
 
@@ -939,9 +938,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                     PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
                 }
 
-                let terminationCount = tabTerminationErrorPageDetector.terminationCount(forTabID: tabID)
                 let mode: TerminationReloadMonitor.Mode = action == .reducedReload ? .reduced : .normal
-                let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: .init(count: terminationCount))
+                let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
                 controller.beginTerminationReload(attempt)
                 current()?.reload()
             } else {

@@ -4556,7 +4556,10 @@ https://duckduckgo.com/mac";
 "prompt.general-page-problem.title" = "This page only loads in Safari";
 
 /* Error page message shown after repeated tab terminations */
-"prompt.tab-termination-error-page.message" = "This page stopped loading multiple times.";
+"prompt.tab-termination-error-page.message" = "This page stopped loading multiple times. Try reloading or send us feedback.";
+
+/* Error page message shown after repeated tab terminations, above the explanation of the button that reloads the page without protections */
+"prompt.tab-termination-error-page.message-before-reload-without-protections" = "This page stopped loading multiple times.";
 
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";

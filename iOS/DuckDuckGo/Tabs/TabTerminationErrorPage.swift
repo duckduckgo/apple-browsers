@@ -25,7 +25,7 @@ import WebKit
 import FeatureFlags_iOS
 
 protocol TabTerminationErrorPageInstrumenting {
-    func errorPageShown()
+    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
     func reloadSelected()
     func reloadWithoutProtectionsSelected()
     func sendFeedbackSelected()
@@ -39,8 +39,9 @@ final class DefaultTabTerminationErrorPageInstrumentation: TabTerminationErrorPa
         self.pixelFiring = pixelFiring
     }
 
-    func errorPageShown() {
-        pixelFiring?.fire(TabTerminationErrorPagePixel.shown, frequency: .dailyAndCount)
+    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort) {
+        let pixel = TabTerminationErrorPagePixel.shown(reducedReload: reducedReload, blankFrameOptimizations: blankFrameOptimizations)
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
     func reloadSelected() {
@@ -60,7 +61,7 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature to a legacy, and incorrect, suffix ordering.
     var platformSuffixPolicy: PixelKitPlatformSuffixPolicy { .legacyBeforeFrequencySuffix }
 
-    case shown
+    case shown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
     case reload
     case reloadWithoutProtections
     case sendFeedback
@@ -78,11 +79,34 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
         }
     }
 
-    var parameters: [String: String]? { nil }
+    var parameters: [String: String]? {
+        switch self {
+        case .shown(let reducedReload, let blankFrameOptimizations):
+            return ["reduced_reload": String(reducedReload), "blank_frame_optimizations": blankFrameOptimizations.rawValue]
+        case .reload, .reloadWithoutProtections, .sendFeedback:
+            return nil
+        }
+    }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
     var namePrefix: PixelKitNamePrefix { .none }
+}
+
+/// The device's cohort in the `blankFrameOptimizations` experiment, sent with the tab termination pixels so their data
+/// can be split by it. Read from the experiments the device is already enrolled in, so reading it never enrolls it.
+enum BlankFrameOptimizationsCohort: String {
+    case control
+    case treatment
+    case notEnrolled = "none"
+
+    /// The experiment's subfeature in `iOSBrowserConfig`.
+    private static let subfeatureID = "blankFrameOptimizations"
+
+    init(featureFlagger: FeatureFlagger) {
+        let cohortID = featureFlagger.allActiveExperiments[Self.subfeatureID]?.cohortID
+        self = cohortID.flatMap(Self.init(rawValue:)) ?? .notEnrolled
+    }
 }
 
 protocol TabTerminationErrorPageSettingsProviding {
@@ -145,20 +169,14 @@ struct TabTerminationErrorPageSettings: TabTerminationErrorPageSettingsProviding
     }
 
     private func value(forKey key: String) -> Any? {
-        settingsValue(forKey: key, of: .tabTerminationErrorPage, in: privacyConfigurationManager)
+        guard let json = privacyConfigurationManager.privacyConfig.settings(for: iOSBrowserConfigSubfeature.tabTerminationErrorPage),
+              let data = json.data(using: .utf8),
+              let dictionary = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = dictionary[key] else {
+            return nil
+        }
+        return value
     }
-}
-
-/// A value from the JSON settings of an `iOSBrowserConfig` subfeature.
-private func settingsValue(forKey key: String,
-                           of subfeature: iOSBrowserConfigSubfeature,
-                           in privacyConfigurationManager: PrivacyConfigurationManaging) -> Any? {
-    guard let json = privacyConfigurationManager.privacyConfig.settings(for: subfeature),
-          let data = json.data(using: .utf8),
-          let dictionary = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        return nil
-    }
-    return dictionary[key]
 }
 
 /// What to do with the current tab after its web content process terminated.
@@ -243,35 +261,6 @@ final class TabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
     func removeHistory(forTabID tabID: String) {
         terminationDatesByTabID[tabID] = nil
         reducedReloadTabIDs.remove(tabID)
-    }
-}
-
-/// Whether the `tabTerminationReducedReload` subfeature gives this user the reduced reload. Users enrolled in an
-/// experiment listed in the subfeature's `excludedExperiments` setting never get it, so the two don't share users.
-/// The check runs at every termination, so a user enrolled in a listed experiment later stops getting it.
-struct TabTerminationReducedReloadAvailability {
-
-    private enum Constants {
-        static let excludedExperimentsKey = "excludedExperiments"
-    }
-
-    private let featureFlagger: FeatureFlagger
-    private let privacyConfigurationManager: PrivacyConfigurationManaging
-
-    init(featureFlagger: FeatureFlagger, privacyConfigurationManager: PrivacyConfigurationManaging) {
-        self.featureFlagger = featureFlagger
-        self.privacyConfigurationManager = privacyConfigurationManager
-    }
-
-    var isEnabled: Bool {
-        guard featureFlagger.isFeatureOn(.tabTerminationReducedReload) else { return false }
-        let excludedExperiments = excludedExperiments
-        return excludedExperiments.isEmpty || excludedExperiments.isDisjoint(with: featureFlagger.allActiveExperiments.keys)
-    }
-
-    private var excludedExperiments: Set<String> {
-        let value = settingsValue(forKey: Constants.excludedExperimentsKey, of: .tabTerminationReducedReload, in: privacyConfigurationManager)
-        return Set(value as? [String] ?? [])
     }
 }
 

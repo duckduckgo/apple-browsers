@@ -873,6 +873,7 @@ extension TabViewController {
         if tabModel.isDesktop {
             load(url: url.toDesktopUrl())
         } else {
+            userDidRequestNavigation()
             reload()
         }
     }

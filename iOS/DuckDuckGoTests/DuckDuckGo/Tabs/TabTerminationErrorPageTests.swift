@@ -191,7 +191,8 @@ final class TabTerminationErrorPageTests: XCTestCase {
     }
 
     func testPixelNames() {
-        XCTAssertEqual(TabTerminationErrorPagePixel.shown.name, "tab-termination_error-page_shown")
+        XCTAssertEqual(TabTerminationErrorPagePixel.shown(reducedReload: false, blankFrameOptimizations: .notEnrolled).name,
+                       "tab-termination_error-page_shown")
         XCTAssertEqual(TabTerminationErrorPagePixel.reload.name, "tab-termination_error-page_reload")
         XCTAssertEqual(TabTerminationErrorPagePixel.reloadWithoutProtections.name, "tab-termination_error-page_reload-without-protections")
         XCTAssertEqual(TabTerminationErrorPagePixel.sendFeedback.name, "tab-termination_error-page_send-feedback")
@@ -201,7 +202,7 @@ final class TabTerminationErrorPageTests: XCTestCase {
         let pixelFiring = MockTabTerminationErrorPagePixelFiring()
         let instrumentation = DefaultTabTerminationErrorPageInstrumentation(pixelFiring: pixelFiring)
 
-        instrumentation.errorPageShown()
+        instrumentation.errorPageShown(reducedReload: true, blankFrameOptimizations: .treatment)
         instrumentation.reloadSelected()
         instrumentation.reloadWithoutProtectionsSelected()
         instrumentation.sendFeedbackSelected()
@@ -213,6 +214,8 @@ final class TabTerminationErrorPageTests: XCTestCase {
             "tab-termination_error-page_send-feedback"
         ])
         XCTAssertTrue(pixelFiring.calls.allSatisfy { $0.frequency == .dailyAndCount })
+        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["reduced_reload": "true", "blank_frame_optimizations": "treatment"])
+        XCTAssertTrue(pixelFiring.calls.dropFirst().allSatisfy { $0.event.parameters == nil })
     }
 
     private func makeSettings(json: String?) -> TabTerminationErrorPageSettings {
@@ -296,64 +299,31 @@ final class TabTerminationErrorPageTests: XCTestCase {
         XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 2)
     }
 
-    // MARK: - Reduced reload availability
+    // MARK: - Blank frame optimizations cohort
 
-    func testReducedReloadIsAvailableOnlyWhenTheFlagIsOn() {
+    func testBlankFrameOptimizationsCohortComesFromTheEnrolledExperiment() {
         let featureFlagger = MockFeatureFlagger()
-        let availability = makeAvailability(featureFlagger: featureFlagger)
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
 
-        XCTAssertFalse(availability.isEnabled)
-        featureFlagger.enabledFeatureFlags = [.tabTerminationReducedReload]
-        XCTAssertTrue(availability.isEnabled)
+        featureFlagger.allActiveExperiments = ["otherExperiment": experimentData(cohortID: "treatment")]
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
+
+        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "control")]
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .control)
+
+        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "treatment")]
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .treatment)
     }
 
-    func testWhenUserIsInAnExcludedExperimentThenTheReducedReloadIsNotAvailable() {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
-        featureFlagger.allActiveExperiments = ["excludedExperiment": experimentData()]
-        let availability = makeAvailability(featureFlagger: featureFlagger,
-                                            settings: #"{"excludedExperiments": ["excludedExperiment"]}"#)
+    func testWhenTheBlankFrameOptimizationsCohortIsUnknownThenItIsReportedAsNotEnrolled() {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "newCohort")]
 
-        XCTAssertFalse(availability.isEnabled)
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
     }
 
-    func testWhenUserIsInAnExperimentThatIsNotExcludedThenTheReducedReloadIsAvailable() {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
-        featureFlagger.allActiveExperiments = ["otherExperiment": experimentData()]
-        let availability = makeAvailability(featureFlagger: featureFlagger,
-                                            settings: #"{"excludedExperiments": ["excludedExperiment"]}"#)
-
-        XCTAssertTrue(availability.isEnabled)
-    }
-
-    func testWhenExcludedExperimentsChangeRemotelyThenTheNextCheckFollows() {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
-        featureFlagger.allActiveExperiments = ["excludedExperiment": experimentData()]
-        let config = MockPrivacyConfiguration()
-        let manager = MockPrivacyConfigurationManager()
-        manager.privacyConfig = config
-        let availability = TabTerminationReducedReloadAvailability(featureFlagger: featureFlagger,
-                                                                   privacyConfigurationManager: manager)
-        XCTAssertTrue(availability.isEnabled)
-
-        config.subfeatureSettings = #"{"excludedExperiments": ["excludedExperiment"]}"#
-        XCTAssertFalse(availability.isEnabled)
-
-        config.subfeatureSettings = #"{"excludedExperiments": []}"#
-        XCTAssertTrue(availability.isEnabled)
-    }
-
-    private func makeAvailability(featureFlagger: MockFeatureFlagger,
-                                  settings: String? = nil) -> TabTerminationReducedReloadAvailability {
-        let config = MockPrivacyConfiguration()
-        config.subfeatureSettings = settings
-        let manager = MockPrivacyConfigurationManager()
-        manager.privacyConfig = config
-        return TabTerminationReducedReloadAvailability(featureFlagger: featureFlagger,
-                                                       privacyConfigurationManager: manager)
-    }
-
-    private func experimentData() -> ExperimentData {
-        ExperimentData(parentID: "contentScopeScripts", cohortID: "treatment", enrollmentDate: Date())
+    private func experimentData(cohortID: String) -> ExperimentData {
+        ExperimentData(parentID: "iOSBrowserConfig", cohortID: cohortID, enrollmentDate: Date())
     }
 
     private func makeDetector(terminationCount: Int = 3,

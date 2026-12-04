@@ -253,8 +253,12 @@ public struct UserText {
         comment: "Error page title shown after repeated tab terminations")
     public static let tabTerminationErrorPageMessage = NSLocalizedString(
         "prompt.tab-termination-error-page.message",
-        value: "This page stopped loading multiple times.",
+        value: "This page stopped loading multiple times. Try reloading or send us feedback.",
         comment: "Error page message shown after repeated tab terminations")
+    public static let tabTerminationErrorPageMessageBeforeReloadWithoutProtections = NSLocalizedString(
+        "prompt.tab-termination-error-page.message-before-reload-without-protections",
+        value: "This page stopped loading multiple times.",
+        comment: "Error page message shown after repeated tab terminations, above the explanation of the button that reloads the page without protections")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload",
         value: "Reload",

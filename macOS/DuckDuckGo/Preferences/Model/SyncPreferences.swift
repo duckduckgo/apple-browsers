@@ -38,17 +38,19 @@ extension SyncDevice {
 
     // Keep aligned with the RegisteredDeviceMapper placeholder type for undecryptable devices.
     private static let unknownDeviceType = "unknown"
+    private static let tabletDeviceType = "tablet"
+    private static let desktopDeviceType = "desktop"
 
     init(_ device: RegisteredDevice) {
         let kind: Kind
         if device.credentialId == SyncCredentialID.thirdParty {
             kind = .thirdParty
-        } else if device.type == "tablet" {
+        } else if device.type == Self.tabletDeviceType {
             kind = .tablet
         } else if device.type == Self.unknownDeviceType {
             kind = .unknown
         } else {
-            kind = device.type == "desktop" ? .desktop : .mobile
+            kind = device.type == Self.desktopDeviceType ? .desktop : .mobile
         }
         self.init(kind: kind, name: device.name, id: device.id)
     }

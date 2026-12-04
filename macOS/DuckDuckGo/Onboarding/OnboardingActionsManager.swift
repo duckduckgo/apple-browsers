@@ -431,11 +431,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             didAddTopSitesPickerFavorites = true
         }
         var newFavorites: [WebsiteInfo] = []
-        var pickedSites: [TopSitesPickerSitePixel.Site] = []
         for site in sites {
-            if let pixelSite = TopSitesPickerSitePixel.Site(rawValue: site.id) {
-                pickedSites.append(pixelSite)
-            }
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
                 guard !bookmark.isFavorite else { continue }
                 bookmark.isFavorite = true
@@ -448,14 +444,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
-        fireTopSitesPickerPixels(for: pickedSites)
+        fireTopSitesPickerPixels(for: sites.map { TopSitesPickerSitePixel.Site(rawValue: $0.id) ?? .other })
     }
 
     /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
     private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
         guard !pickedSites.isEmpty else { return }
         onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
-        guard featureFlagger.isFeatureOn(.onboardingTopSitesPickerSitePixels) else { return }
+        guard featureFlagger.isFeatureOn(.onboardingFavoritesStepSitePixels) else { return }
         for site in pickedSites {
             pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
         }

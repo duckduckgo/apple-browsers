@@ -886,25 +886,25 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfKnownSites() {
+    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
         let pixelFiring = PixelKitMock()
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 2))])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
         XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
     }
 
     @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerKnownSite() {
+    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
         let pixelFiring = PixelKitMock()
         let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 2))])
-        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("reddit")])
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
+        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
     }
 
     @MainActor
@@ -1001,7 +1001,7 @@ private extension OnboardingManagerTests {
         let featureFlagger = MockFeatureFlagger(
             featuresStub: [
                 FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
-                FeatureFlag.onboardingTopSitesPickerSitePixels.rawValue: sitePixelsOn
+                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
             ],
             resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
             isAlreadyAssigned: false

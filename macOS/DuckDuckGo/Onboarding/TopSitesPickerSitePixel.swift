@@ -20,14 +20,14 @@ import Foundation
 import PixelKit
 
 /// One pixel per site the user picks on the onboarding top sites picker, sent only while
-/// `onboardingTopSitesPickerSitePixels` is on. Temporary, for the favorites step experiment.
+/// `onboardingFavoritesStepSitePixels` is on. Temporary, for the favorites step experiment.
 ///
 /// Privacy triage: https://app.asana.com/1/137249556945/task/1221070872437730
 /// Each pixel names a single site and nothing that could join the picks of one install back
 /// together: no count, no onboarding parameters, and `petal=randomize` so the timestamps
 /// can't line them up either.
 enum TopSitesPickerSitePixel: PixelKit.Event {
-    /// The picker's sites, by the ids the onboarding page uses.
+    /// The picker's sites, by the ids the onboarding page uses. Any other id is reported as `other`.
     enum Site: String, CaseIterable {
         case gmail
         case outlook
@@ -36,9 +36,9 @@ enum TopSitesPickerSitePixel: PixelKit.Event {
         case reddit
         case facebook
         case netflix
-        case bbcNews
         case wikipedia
         case amazon
+        case other
     }
 
     case sitePicked(Site)

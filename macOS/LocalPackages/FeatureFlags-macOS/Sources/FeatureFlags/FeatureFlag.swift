@@ -48,7 +48,7 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Temporary: one pixel per site picked on the onboarding top sites picker, pending privacy approval
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221170381632708
-    case onboardingTopSitesPickerSitePixels
+    case onboardingFavoritesStepSitePixels
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
@@ -812,8 +812,8 @@ extension FeatureFlag: FeatureFlagDescribing {
                 source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
                 cohortType: OnboardingFavoritesStepCohort.self
             )
-        case .onboardingTopSitesPickerSitePixels:
-            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingTopSitesPickerSitePixels))
+        case .onboardingFavoritesStepSitePixels:
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepSitePixels))
         case .onboardingSegmentedExperiment:
             Config(
                 defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),

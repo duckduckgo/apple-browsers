@@ -285,12 +285,16 @@ final class IOSLaunchSettingsTests {
         #expect(overrides.isDefaultBrowser == false)
         #expect(overrides.activeDayOffsets == [0, 3, 14, 15])
 
-        _ = try apply(#"{"debug": {"atRiskSegments": {"defaultBrowser": "actual", "activeDays": "actual"}}}"#)
+        _ = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": "actual", "defaultBrowser": "actual", "activeDays": "actual"}}}"#)
+        #expect(overrides.installAgeDays == nil)
         #expect(overrides.isDefaultBrowser == nil)
         #expect(overrides.activeDayOffsets == nil)
 
         let outOfRange = try apply(#"{"debug": {"atRiskSegments": {"activeDays": [0, 28]}}}"#)
         #expect(!outOfRange.isSuccess)
+
+        let negativeInstallAge = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": -1}}}"#)
+        #expect(!negativeInstallAge.isSuccess)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -334,18 +334,24 @@ public extension NewTabPageDataModel {
         case image, file, createImage
     }
 
-    /// The chip the sent text came from, even when the user edited it afterwards. `set` stays a string so an
-    /// unknown value can't fail decoding of the chat that carries it.
+    /// The chip the sent text came from, even when the user edited it afterwards. Decoding never throws, so a
+    /// malformed reference can't fail the chat that carries it; `chipSet` and `id` are nil then.
     struct OmnibarPromptSuggestionRef: Codable, Equatable {
-        public let set: String
-        public let id: String
+        public let set: String?
+        public let id: String?
 
-        public init(set: String, id: String) {
+        public init(set: String?, id: String?) {
             self.set = set
             self.id = id
         }
 
-        var chipSet: OmnibarPromptSuggestionSet? { OmnibarPromptSuggestionSet(rawValue: set) }
+        public init(from decoder: Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            set = try? container?.decode(String.self, forKey: .set)
+            id = try? container?.decode(String.self, forKey: .id)
+        }
+
+        var chipSet: OmnibarPromptSuggestionSet? { self.set.flatMap(OmnibarPromptSuggestionSet.init(rawValue:)) }
     }
 
     /// Params of `omnibar_promptSuggestionsShown`.

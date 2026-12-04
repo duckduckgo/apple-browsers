@@ -1785,7 +1785,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                                                      text: omnibarController.currentText)
     }
 
-    private func refreshPromptSuggestions() {
+    /// The host hid the panel without a cleanup: the next show is a new appearance of the row.
+    func promptSuggestionsPanelDidHide() {
+        shownPromptSuggestionSet = nil
+        promptSuggestionsRowView.setChips([])
+    }
+
+    func refreshPromptSuggestions() {
         guard (visiblePromptSuggestions?.chips ?? []) != promptSuggestionsRowView.chips else { return }
         suggestionsHeight = -1
         updateSuggestionsHeight(lastKnownSuggestionsHeight)

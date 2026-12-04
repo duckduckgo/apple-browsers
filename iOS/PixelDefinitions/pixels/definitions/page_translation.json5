@@ -108,7 +108,7 @@
         ]
     },
     "page-translation_translation_failed": {
-        "description": "A page translation fails after its language pack is ready: reading the page, translating a batch or writing it back. With partial=yes some of the page was already translated and stays that way; otherwise the user sees an error. Bridge timeouts are errorDomain com.duckduckgo.pageTranslationBridge errorCode 1.",
+        "description": "A page translation fails after its language pack is ready: reading the page, translating a batch or writing it back. With partial=true some of the page was already translated and stays that way; otherwise the user sees an error. Bridge timeouts are errorDomain com.duckduckgo.pageTranslationBridge errorCode 1.",
         "owners": ["hassaanelgarem"],
         "triggers": ["exception"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -123,8 +123,7 @@
             {
                 "key": "partial",
                 "description": "Whether some of the page was translated before the error.",
-                "type": "string",
-                "enum": ["yes", "no"]
+                "type": "boolean"
             },
             {
                 "key": "pair",

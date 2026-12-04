@@ -1570,6 +1570,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         footerController?.onOpenDefaultModelSettings = { [weak self] in
             guard let self, let boundUserScript else { return }
             pixelReporter.reportDefaultModelNudgeSettingsTapped()
+            // Settings open as a sheet over the page, which the expanded input and keyboard would cover.
+            setAside()
             boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
         }
         footerController?.presenter = viewController

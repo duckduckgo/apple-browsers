@@ -17,6 +17,7 @@
 //
 
 import AIChat
+import AppKit
 import Combine
 import DuckAiDataStore
 import FeatureFlags_macOS
@@ -245,5 +246,83 @@ struct AIChatPromptSuggestionsProviderTests {
         #expect((sticker["selection"] as? [String: Int]) == ["start": 18, "length": 25])
         let describe = try #require(json?["image"]?.first { $0["id"] as? String == "describe" })
         #expect(describe["selection"] == nil)
+    }
+
+    // MARK: - Which set shows
+
+    private let image = AIChatPanelAttachment.image(AIChatImageAttachment(id: UUID(), image: NSImage(), fileName: "a.png", fileURL: nil, skipResize: true))
+    private let file = AIChatPanelAttachment.file(AIChatFileAttachment(data: Data("%PDF-1.4".utf8), fileName: "a.pdf", mimeType: "application/pdf"))
+    private let tab = AIChatPanelAttachment.tab(AIChatTabAttachment(id: "tab", title: "Example", url: URL(string: "https://example.com")!, favicon: nil))
+    private let pastedText = AIChatPanelAttachment.pastedText(AIChatPastedText(content: "pasted"))
+
+    private func chipIDs(_ provider: AIChatPromptSuggestionsProvider,
+                         _ attachments: [AIChatPanelAttachment],
+                         createImage: Bool = false,
+                         text: String = "") -> [String] {
+        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text).map(\.id)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each trigger alone shows its set", .timeLimit(.minutes(1)))
+    func singleTriggers() {
+        setFlag(true)
+        let provider = makeProvider()
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect(chipIDs(provider, [image]) == sets.image.map(\.id))
+        #expect(chipIDs(provider, [image, image]) == sets.image.map(\.id))
+        #expect(chipIDs(provider, [file]) == sets.file.map(\.id))
+        #expect(chipIDs(provider, [file, file]) == sets.file.map(\.id))
+        #expect(chipIDs(provider, [], createImage: true) == sets.createImage.map(\.id))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No trigger or mixed triggers show nothing", .timeLimit(.minutes(1)))
+    func mixedTriggers() {
+        setFlag(true)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, []).isEmpty)
+        #expect(chipIDs(provider, [tab]).isEmpty)
+        #expect(chipIDs(provider, [pastedText]).isEmpty)
+        #expect(chipIDs(provider, [image, file]).isEmpty)
+        #expect(chipIDs(provider, [image], createImage: true).isEmpty)
+        #expect(chipIDs(provider, [file], createImage: true).isEmpty)
+        #expect(chipIDs(provider, [image, tab]).isEmpty)
+        #expect(chipIDs(provider, [file, pastedText]).isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Text in the input hides every set", .timeLimit(.minutes(1)))
+    func textPresent() {
+        setFlag(true)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, [image], text: "a").isEmpty)
+        #expect(chipIDs(provider, [file], text: "a").isEmpty)
+        #expect(chipIDs(provider, [], createImage: true, text: "a").isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No set shows with the flag off", .timeLimit(.minutes(1)))
+    func chipsFlagOff() {
+        setFlag(false)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, [image]).isEmpty)
+        #expect(chipIDs(provider, [file]).isEmpty)
+        #expect(chipIDs(provider, [], createImage: true).isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No set shows once the user reached the chat limit", .timeLimit(.minutes(1)))
+    func chipsIneligible() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(AIChatPromptSuggestionsProvider.chatLimit)
+
+        #expect(chipIDs(provider, [image]).isEmpty)
+        #expect(chipIDs(provider, [file]).isEmpty)
+        #expect(chipIDs(provider, [], createImage: true).isEmpty)
     }
 }

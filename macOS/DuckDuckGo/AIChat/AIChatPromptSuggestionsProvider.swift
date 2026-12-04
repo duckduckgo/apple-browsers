@@ -62,6 +62,22 @@ final class AIChatPromptSuggestionsProvider {
         return Self.chipSets
     }
 
+    /// The chips for an omnibar input: the one set whose trigger applies alone, while the input is empty.
+    func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> [Chip] {
+        guard text.isEmpty, let sets = promptSuggestions else { return [] }
+        if isCreateImageOn {
+            return attachments.isEmpty ? sets.createImage : []
+        }
+        guard !attachments.isEmpty else { return [] }
+        if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
+            return sets.image
+        }
+        if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
+            return sets.file
+        }
+        return []
+    }
+
     var changesPublisher: AnyPublisher<Void, Never> {
         featureFlagger.updatesPublisher
             .map { [featureFlagger] _ in featureFlagger.isFeatureOn(.aiChatPromptSuggestions) }

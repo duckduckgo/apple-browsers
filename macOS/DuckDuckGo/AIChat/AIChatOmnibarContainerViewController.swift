@@ -201,6 +201,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Suggestions view - always in hierarchy, height is 0 when no suggestions
     private let suggestionsView = AIChatSuggestionsView()
 
+    /// Shares the suggestions' slot: suggestions are suppressed whenever a chip set applies.
+    private let promptSuggestionsRowView = AIChatPromptSuggestionsRowView(leadingInset: Constants.toolButtonLeadingInset + Constants.contentLeadingInset)
+    private let promptSuggestionsProvider: AIChatPromptSuggestionsProvider?
+    private var promptSuggestionsCancellable: AnyCancellable?
+
     /// Marks the panel's bottom edge. Only needed where the host paints the surface, since
     /// elsewhere the panel's own border already draws it.
     private let panelBottomEdgeStrokeView = BottomEdgeStrokeView()
@@ -410,6 +415,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         modelPickerButton.takeKeyboardFocus()
     }
 
+    /// Returns whether a prompt suggestion chip took focus.
+    func focusFirstPromptSuggestion() -> Bool {
+        promptSuggestionsRowView.focusFirstChip()
+    }
+
     /// Advances focus to the next tool button after the given one, or to model picker, then to the
     /// voice-mode submit button (when active), and finally back to the text view.
     private func advanceFocusAfter(_ button: AIChatOmnibarToolButton) {
@@ -438,6 +448,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if submitButtonMode == .voice && submitButton.isEnabled {
             view.window?.makeFirstResponder(submitButton)
         } else {
+            advanceFocusToChipsOrText()
+        }
+    }
+
+    /// The chips sit below every control, so they come last before focus returns to the text.
+    private func advanceFocusToChipsOrText() {
+        if !focusFirstPromptSuggestion() {
             onToolButtonTabPressed?()
         }
     }
@@ -535,12 +552,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                   omnibarController: AIChatOmnibarController,
                   duckAiNativeStorageHandler: DuckAiNativeStorageHandling?,
                   burnerMode: BurnerMode,
-                  launcherPromo: DuckAiLauncherPromo? = nil) {
+                  launcherPromo: DuckAiLauncherPromo? = nil,
+                  promptSuggestionsProvider: AIChatPromptSuggestionsProvider? = nil) {
         self.themeManager = themeManager
         self.omnibarController = omnibarController
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
         self.burnerMode = burnerMode
         self.launcherPromo = launcherPromo
+        self.promptSuggestionsProvider = promptSuggestionsProvider
 
         super.init(nibName: nil, bundle: nil)
     }
@@ -605,6 +624,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 guard let self else { return }
                 self.updateSubmitButtonState(for: text)
                 self.refreshPromptOverLimitIfChanged()
+                self.refreshPromptSuggestions()
                 // A file rejected at pick time leaves no card, so editing is the only way to clear its error
                 // from the label. In the notice area it expires on its own.
                 if self.lastAttachmentError != nil, !self.omnibarController.isPasteTextEnabled {
@@ -660,6 +680,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 self.updateSubmitButtonState(for: self.omnibarController.currentText)
                 // Create Image decides whether a staged image ships, which can lower the limit.
                 self.refreshPromptOverLimitIfChanged()
+                self.refreshPromptSuggestions()
             }
     }
 
@@ -1021,7 +1042,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         submitButton.action = #selector(submitButtonClicked)
         // Tab from the (voice-mode) submit button hands focus back to the textarea — same callback
         // the model picker uses, so the loop closes consistently regardless of which button is last.
-        submitButton.onTabPressed = { [weak self] in self?.onToolButtonTabPressed?() }
+        submitButton.onTabPressed = { [weak self] in self?.advanceFocusToChipsOrText() }
 
         // Conservative initial state — arrow icon. `updateSubmitButtonState(for:)` fires
         // immediately on subscribe and swaps to voice mode if the flag is on and input is empty.
@@ -1295,6 +1316,27 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsView.onViewAllChatsClicked = { [weak self] in
             self?.omnibarController.viewAllChats()
         }
+
+        promptSuggestionsRowView.translatesAutoresizingMaskIntoConstraints = false
+        promptSuggestionsRowView.isHidden = true
+        containerView.addSubview(promptSuggestionsRowView)
+        NSLayoutConstraint.activate([
+            promptSuggestionsRowView.topAnchor.constraint(equalTo: suggestionsView.topAnchor),
+            promptSuggestionsRowView.bottomAnchor.constraint(equalTo: suggestionsView.bottomAnchor),
+            promptSuggestionsRowView.leadingAnchor.constraint(equalTo: suggestionsView.leadingAnchor),
+            promptSuggestionsRowView.trailingAnchor.constraint(equalTo: suggestionsView.trailingAnchor)
+        ])
+        promptSuggestionsRowView.onTabPressedOnLastChip = { [weak self] in self?.onToolButtonTabPressed?() }
+        promptSuggestionsRowView.onChipClicked = { [weak self] chip in
+            let selection = chip.selection.map { NSRange(location: $0.start, length: $0.length) }
+                ?? NSRange(location: (chip.text as NSString).length, length: 0)
+            self?.omnibarController.fillPrompt(chip.text, selecting: selection)
+        }
+        promptSuggestionsCancellable = promptSuggestionsProvider?.changesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.refreshPromptSuggestions()
+            }
 
         // Bind to view model with height change callback
         suggestionsView.bind(to: omnibarController.suggestionsViewModel) { [weak self] newHeight in
@@ -1717,14 +1759,34 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         onPassthroughHeightNeedsUpdate?()
     }
 
+    private var visiblePromptSuggestions: [AIChatPromptSuggestionsRowView.Chip] {
+        guard let promptSuggestionsProvider,
+              !isInputBlockedByUsageLimit,
+              !isSuggestionsCollapsedByUnfocus,
+              !omnibarController.isSubmitting else { return [] }
+        return promptSuggestionsProvider.chips(attachments: attachmentsCarouselView.attachments,
+                                               isCreateImageOn: omnibarController.isImageGenerationMode,
+                                               text: omnibarController.currentText)
+    }
+
+    private func refreshPromptSuggestions() {
+        guard visiblePromptSuggestions != promptSuggestionsRowView.chips else { return }
+        suggestionsHeight = -1
+        updateSuggestionsHeight(lastKnownSuggestionsHeight)
+    }
+
     private func updateSuggestionsHeight(_ newHeight: CGFloat) {
         // Record the real height even when suppressed
         if !shouldSuppressSuggestions {
             lastKnownSuggestionsHeight = newHeight
         }
 
+        let chips = visiblePromptSuggestions
+        promptSuggestionsRowView.setChips(chips)
+        promptSuggestionsRowView.isHidden = chips.isEmpty
+
         // Suppress suggestions height when image generation mode is active or attachments present
-        let effectiveHeight = shouldSuppressSuggestions ? 0 : newHeight
+        let effectiveHeight = !chips.isEmpty ? AIChatPromptSuggestionsRowView.height : shouldSuppressSuggestions ? 0 : newHeight
 
         // Skip if height hasn't changed
         guard effectiveHeight != suggestionsHeight else { return }
@@ -1789,6 +1851,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         lastKnownSuggestionsHeight = 0
         suggestionsHeight = 0
         suggestionsHeightConstraint?.constant = 0
+        promptSuggestionsRowView.setChips([])
+        promptSuggestionsRowView.isHidden = true
         // The reservation has to come off too, or the next open sizes the panel as if it were up.
         highUsageNoticeSource?.clear()
         isShowingLauncherPromo = false
@@ -3061,6 +3125,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         modelPickerButton.focusRingColor = focusRingColor
         modelPickerButton.borderColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
         suggestionsView.separatorColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
+        promptSuggestionsRowView.separatorColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
+        promptSuggestionsRowView.applyThemeStyle()
 
         // The two borders read as one crisp edge over an opaque fill, but split into a visible
         // double outline over a translucent one.

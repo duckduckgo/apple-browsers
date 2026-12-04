@@ -313,6 +313,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private(set) lazy var duckAiLauncherPromo = DuckAiLauncherPromo(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
 
+    /// Shared by every Duck.ai omnibar and the New Tab Page, so the chats table is observed once.
+    @MainActor
+    private(set) lazy var aiChatPromptSuggestionsProvider = AIChatPromptSuggestionsProvider(
+        keyValueStore: keyValueStore,
+        featureFlagger: featureFlagger,
+        chatsObserver: duckAiNativeStorageHandler as? DuckAiNativeChatsObserving
+    )
+
     @MainActor
     private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager,
                                                                             translateOffers: aiChatBrowserToolsService.permissionPrompts)
@@ -2898,7 +2906,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                           themeManager: themeManager,
                                                           aiChatTabOpener: aiChatTabOpener,
                                                           duckAiNativeStorageHandler: duckAiNativeStorageHandler,
-                                                          preferences: aiChatPreferencesPersistor)
+                                                          preferences: aiChatPreferencesPersistor,
+                                                          promptSuggestionsProvider: aiChatPromptSuggestionsProvider)
         let positionStore = PromptBarPreferencesUserDefaultsPersistor(keyValueStore: keyValueStore)
         let coordinator = PromptBarCoordinator(
             preferences: promptBarPreferences,

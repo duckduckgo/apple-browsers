@@ -208,6 +208,9 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
         }
 
         popupWebView.configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // WebKit turns this on for popups, so a dark popup without `color-scheme` gets white text and dark controls.
+        // Off, the popup only sees the theme through `prefers-color-scheme`, as in Chrome.
+        popupWebView.useSystemAppearance = false
         // WebKit's popover doesn't follow the app's theme on its own, so it takes the app's, also when it changes.
         popupAppearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak popupPopover, weak popupWebView] app, _ in
             MainActor.assumeMainThread {

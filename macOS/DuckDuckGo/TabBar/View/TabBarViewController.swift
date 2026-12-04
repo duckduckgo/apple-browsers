@@ -46,7 +46,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         static let duckAISidebarCloseImageName = NSImage.Name("Sidebar-Close-16")
         static let duckAISidebarDetachedImageName = NSImage.Name("Sidebar-Detached-16")
         static let duckAIControlSpacingBeforeFireButton: CGFloat = 5
-        static let translateDotSize: CGFloat = 6
         static let browserToolPermissionSlideDuration: TimeInterval = 0.2
         static let browserToolUsePulseDuration: TimeInterval = 0.5
         static let browserToolUsePulseScale: CGFloat = 1.3
@@ -211,9 +210,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private(set) var rightSideStackView: NSStackView!
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
-    private var duckAIChromeTitleButton: MouseOverButton?
-    private var translateDot: CALayer?
-    private var translateDotLayout: AnyCancellable?
+    private var duckAIChromeTitleButton: DuckAITitleButton?
     private var duckAIChromeSidebarButton: MouseOverButton?
     private var duckAIChromeDivider: ColorView?
     private var browserToolPermissionButton: MouseOverButton?
@@ -870,7 +867,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         container.translatesAutoresizingMaskIntoConstraints = false
         container.setAccessibilityIdentifier("TabBarViewController.duckAIChromeControlContainer")
 
-        let titleButton = MouseOverButton(frame: .zero)
+        let titleButton = DuckAITitleButton(frame: .zero)
         titleButton.translatesAutoresizingMaskIntoConstraints = false
         titleButton.title = UserText.aiChatTitle
         titleButton.isBordered = false
@@ -934,11 +931,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeControlContainer = container
         duckAIChromeTitleButton = titleButton
         duckAIChromeSidebarButton = sidebarButton
-        titleButton.postsFrameChangedNotifications = true
-        // The layer keeps a resolved color, so an appearance change has to set it again.
-        translateDotLayout = NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: titleButton).map { _ in }
-            .merge(with: NSApp.publisher(for: \.effectiveAppearance).dropFirst().map { _ in })
-            .sink { [weak self] in self?.layoutTranslateDot() }
         duckAIChromeDivider = divider
 
         aiChatButtonHoverCancellable = Publishers.Merge4(
@@ -960,37 +952,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     // MARK: - Translate dot
 
     func updateTranslateDot() {
-        guard let button = duckAIChromeTitleButton, let layer = button.layer else { return }
+        guard let button = duckAIChromeTitleButton else { return }
         let prompts = NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts
         let selectedTabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
         let isVisible = isMenuButtonLayout && !button.isHiddenOrHasHiddenAncestor && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
+        button.isNotificationVisible = isVisible
         if isVisible, let selectedTabID {
             prompts.translateDotDidShow(for: selectedTabID)
         }
-        if translateDot == nil, isVisible {
-            let dot = CALayer()
-            // Above MouseOverButton's hover background.
-            dot.zPosition = 1
-            layer.addSublayer(dot)
-            translateDot = dot
-        }
-        translateDot?.isHidden = !isVisible
-        layoutTranslateDot()
-    }
-
-    private func layoutTranslateDot() {
-        guard let translateDot, !translateDot.isHidden, let button = duckAIChromeTitleButton,
-              let imageRect = button.cell?.imageRect(forBounds: button.bounds) else { return }
-        let size = Constants.translateDotSize
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        translateDot.frame = CGRect(x: imageRect.minX - size / 2, y: imageRect.minY - size / 2, width: size, height: size)
-        translateDot.cornerRadius = size / 2
-        // Plain `cgColor` may resolve the other appearance's shade.
-        NSAppearance.withAppAppearance {
-            translateDot.backgroundColor = theme.colorsProvider.accentPrimaryColor.cgColor
-        }
-        CATransaction.commit()
     }
 
     // MARK: - Duck.ai browser tool permission
@@ -1360,6 +1329,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             duckAIChromeTitleButton.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
         }
         duckAIChromeTitleButton.backgroundColor = .clear
+        duckAIChromeTitleButton.restingBackgroundColor = colorsProvider.buttonMouseOverColor
         duckAIChromeTitleButton.mouseOverColor = colorsProvider.buttonMouseDownColor
         duckAIChromeTitleButton.mouseDownColor = colorsProvider.buttonMouseDownPressedColor
         duckAIChromeTitleButton.setCornerRadius(cornerRadius)
@@ -1411,8 +1381,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         disableDuckAIChromeContextMenuOnTabBar()
         self.duckAIChromeControlContainer = nil
         self.duckAIChromeTitleButton = nil
-        translateDot = nil
-        translateDotLayout = nil
         self.duckAIChromeSidebarButton = nil
         self.duckAIChromeDivider = nil
         browserToolPermissionButton = nil

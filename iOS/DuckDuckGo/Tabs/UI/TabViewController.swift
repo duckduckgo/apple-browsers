@@ -3308,7 +3308,7 @@ extension TabViewController: WKNavigationDelegate {
             self?.translationBannerPresenter.update(.translating(0))
             self?.translatePage(offer, entry: .banner)
         }
-        pageTranslationInstrumentation?.bannerShown(pair: offer.pairID)
+        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3363,11 +3363,11 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                pageTranslationInstrumentation?.downloadSheetConfirmed(pair: offer.pairID)
+                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
                 self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
-            pageTranslationInstrumentation?.downloadSheetShown(pair: offer.pairID)
+            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
         }
     }
 
@@ -3388,7 +3388,7 @@ extension TabViewController: WKNavigationDelegate {
     func showOriginalPage() {
         cancelPageTranslation()
         revertedTranslationURL = webView.url
-        pageTranslationInstrumentation?.showOriginal()
+        pageTranslationInstrumentation?.fire(.showOriginal)
         reload()
     }
 
@@ -3401,7 +3401,7 @@ extension TabViewController: WKNavigationDelegate {
 
     private func startTranslation(_ offer: TranslationOffer, downloading: Bool, entry: WebPageTranslationPixel.Entry) {
         guard let bridge = pageTranslationBridge, let pageTranslator else { return }
-        pageTranslationInstrumentation?.translateStarted(entry: entry, pair: offer.pairID, downloaded: downloading)
+        pageTranslationInstrumentation?.fire(.translateStarted(entry: entry, pair: offer.pairID, downloaded: downloading))
         showTranslationProgress(offer, downloading: downloading)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager)
         let session = pageTranslationSession ?? PageTranslationSession(bridge: bridge,

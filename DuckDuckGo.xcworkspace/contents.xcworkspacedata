@@ -35,6 +35,9 @@
          location = "group:DDGError">
       </FileRef>
       <FileRef
+         location = "group:DuckWireGuard">
+      </FileRef>
+      <FileRef
          location = "group:EventHub">
       </FileRef>
       <FileSystemSynchronizedGroup
@@ -76,6 +79,9 @@
       </FileRef>
       <FileRef
          location = "group:SnapshotTestingSupport">
+      </FileRef>
+      <FileRef
+         location = "group:Subscription">
       </FileRef>
       <FileRef
          location = "group:UITestingSupport">

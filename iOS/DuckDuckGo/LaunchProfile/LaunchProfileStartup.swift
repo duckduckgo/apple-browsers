@@ -50,10 +50,12 @@ enum LaunchProfileStartup {
             tabsPersistence: { try TabsModelPersistence() },
             isPad: UIDevice.current.userInterfaceIdiom == .pad,
             appSettings: AppUserDefaults(),
+            keyValueStore: { try AppKeyValueFileStoreService().keyValueFilesStore },
             appDefaults: .app,
             appConfigurationDefaults: UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults(),
             aiChatDebugSettings: AIChatDebugSettings(),
-            statistics: StatisticsUserDefaults()
+            statistics: StatisticsUserDefaults(),
+            appKeyValueStore: { try AppKeyValueFileStoreService().keyValueFilesStore }
         ))
     }
 

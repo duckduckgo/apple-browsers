@@ -30,6 +30,31 @@ def launch_profile(flags, profile=None):
     return json.dumps(body, sort_keys=True) if body else None
 
 
+def flat_profile(profile, prefix=""):
+    """A profile with nested objects spelled as dotted keys, as the app reads it: {"a": {"b": 1}} -> {"a.b": 1}."""
+    out = {}
+    for k, v in (profile or {}).items():
+        if isinstance(v, dict) and v:
+            out.update(flat_profile(v, f"{prefix}{k}."))
+        else:
+            out[f"{prefix}{k}"] = v
+    return out
+
+
+def internal_user_keys(profile):
+    """The keys in `profile` the app honours only with "internalUser": true in the same profile (IOSLaunchSettings'
+    `requires:`). Flags and experiments don't need it in UI-test mode, which every launch here uses."""
+    return sorted(k for k in flat_profile(profile) if k == "privacyConfigURL" or k.startswith("debug.configURLs."))
+
+
+def config_override_line(log, url):
+    """The newest CONFIG_OVERRIDE_ result for `url` in the app's log, or None. The app logs one per launch with
+    privacyConfigURL: APPLIED once it fetched and applied that configuration, FAILED otherwise."""
+    lines = [line[line.index("CONFIG_OVERRIDE_"):].strip() for line in log.splitlines()
+             if "CONFIG_OVERRIDE_" in line and f"source={url}" in line]
+    return lines[-1] if lines else None
+
+
 def launch_profile_line(log):
     """The newest LAUNCH_PROFILE_ result in the app's log, or None."""
     lines = [line[line.index("LAUNCH_PROFILE_"):].strip() for line in log.splitlines() if "LAUNCH_PROFILE_" in line]
@@ -124,9 +149,11 @@ class Device:
         self._ensure()   # xcodebuild needs a concrete destination; it need not be booted
         out, jobs = {}, []
         if app:
+            packages = ["-clonedSourcePackagesDirPath", env.PACKAGES, "-disableAutomaticPackageResolution"] if env.PACKAGES else []
             jobs.append(("app", ["xcodebuild", "-project", f"{ROOT}/iOS/DuckDuckGo-iOS.xcodeproj", "-scheme", "iOS Browser",
                                  "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={self.udid}",
-                                 "-derivedDataPath", APP_DD, "-skipPackagePluginValidation", "-skipMacroValidation", "build"]))
+                                 "-derivedDataPath", APP_DD, *packages, "-skipPackagePluginValidation",
+                                 "-skipMacroValidation", "build"]))
         if runner:
             jobs.append(("runner", ["xcodebuild", "build-for-testing", "-project", f"{SKILL}/runner/VRunner.xcodeproj",
                                     "-scheme", "VRunner-iOS", "-destination", f"platform=iOS Simulator,id={self.udid}",
@@ -229,9 +256,10 @@ class Device:
         if problem:
             raise Failed(problem)
         # The app applies flag overrides only for internal users or in UI-test mode (AppDependencyProvider's
-        # allowOverrides). UI-test mode is the narrower switch: it doesn't turn on internal-only features, so the
-        # profile leaves out "internalUser". The -ff. arguments repeat the flags for builds from before launch
-        # profiles, such as an older base of `prove --base`, which ignore -launchProfile.
+        # allowOverrides). UI-test mode is the narrower switch: it doesn't turn on internal-only features, so a profile
+        # sets "internalUser" only for keys that need it (internal_user_keys; harness.profile_problem). The -ff.
+        # arguments repeat the flags for builds from before launch profiles, such as an older base of `prove --base`,
+        # which ignore -launchProfile.
         args = ["isRunningUITests", "-AppleLanguages", f"({language['language']})", "-AppleLocale", language["locale"]]
         launch_args = launch_profile(flags, profile)
         if launch_args:
@@ -248,13 +276,30 @@ class Device:
         if profile and not profile_result:   # the -ff. fallback covers flags only
             raise Failed("this build ignored -launchProfile, so PROFILE can't be applied: it needs a build with launch "
                          "profiles", profile=launch_args)
+        config_url = flat_profile(profile).get("privacyConfigURL")
+        override = self.config_override(since, config_url) if config_url else None
         self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
             raise Failed("running app is not this worktree's build", build=ident)
         return dict(device=self.device, udid=self.udid, bundleId=BUNDLE, build=ident, driver=self.driver.name, flags=flags,
-                    launchProfile=profile_result, language=language, ports=dict(web=self.web_port, runner=self.runner_port),
+                    launchProfile=profile_result, **({"configOverride": override} if override else {}),
+                    language=language, ports=dict(web=self.web_port, runner=self.runner_port),
                     readyMs=int((time.time() - t0) * 1000), runnerStarted=bool(started))
+
+    def config_override(self, since, url, timeout=30):
+        """Wait for the app to apply the privacy configuration served at `url` (privacyConfigURL); its log line."""
+        deadline = time.time() + timeout
+        while True:
+            p = run(["xcrun", "simctl", "spawn", self.udid, "log", "show", "--start", since, "--style", "compact",
+                     "--predicate", f'subsystem == "{BUNDLE}" AND category == "Configuration"'], timeout=60)
+            line = config_override_line(p.stdout, url)
+            if line and line.startswith("CONFIG_OVERRIDE_APPLIED"):
+                return line
+            if line or time.time() > deadline:
+                raise Failed(f"the app didn't apply the privacy configuration at {url}: "
+                             f"{line or 'no CONFIG_OVERRIDE_ line'}", hint="is the file served (steps.serve) and does the profile set internalUser?")
+            time.sleep(1)
 
     def launch_profile_line(self, since):
         """The app's LAUNCH_PROFILE_ line logged since `since`, or None (a build from before launch profiles)."""
@@ -485,10 +530,17 @@ def fixture(stop=False, user=None):
     port = env.fixture_port()
     url = f"http://127.0.0.1:{port}/index.html?token="
     with _fixture_lock():
-        fx = env.load_state().get("fixture")
+        fx, carried = env.load_state().get("fixture"), []
         if stop:
             _stop_fixture(fx)
             return dict(stopped=bool(fx))
+        if fx and env.still_ours(fx) and "fixture_server.py" not in fx.get("command", ""):
+            _stop_fixture(fx)   # a server from before /served/ existed; start the current one in its place
+            carried, fx = fx.get("users", []), None
+            for _ in range(50):
+                if not env.port_listening(port):
+                    break
+                time.sleep(0.1)
         if fx and env.still_ours(fx) and env.port_listening(port):
             if user and user not in fx.get("users", []):
                 env.update_state(lambda st: st["fixture"].setdefault("users", []).append(user))
@@ -496,7 +548,9 @@ def fixture(stop=False, user=None):
         if env.port_listening(port):
             raise Failed(f"fixture port {port} is taken by something this worktree did not start")
         os.makedirs(f"{HOME}/logs", exist_ok=True)
-        p = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", f"{SKILL}/fixture"],
+        os.makedirs(env.served_dir(), exist_ok=True)
+        p = subprocess.Popen([sys.executable, "-I", f"{SKILL}/lib/verify_ios/fixture_server.py", str(port), f"{SKILL}/fixture",
+                              env.served_dir()],
                              stdout=open(f"{HOME}/logs/fixture.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
         for _ in range(100):
             if env.port_listening(port):
@@ -508,7 +562,8 @@ def fixture(stop=False, user=None):
             p.terminate()   # never leave an unrecorded server behind that would later block the port
             p.wait(5)
             raise Failed("fixture server did not start (see logs/fixture.log)")
-        ident = dict(env.process_identity(p.pid), users=[user] if user else [])
+        users = sorted(set(carried) | ({user} if user else set()))
+        ident = dict(env.process_identity(p.pid), users=users)
         env.update_state(lambda st: st.__setitem__("fixture", ident))
         return dict(url=url, port=port, pid=p.pid, started=True)
 

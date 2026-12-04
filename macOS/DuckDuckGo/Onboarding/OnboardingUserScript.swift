@@ -51,6 +51,8 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case reportPageException
         case telemetryEvent
         case submitQuery
+        case shouldShowTopSitesPicker
+        case addFavorites
     }
 
     init(onboardingActionsManager: OnboardingActionsManaging) {
@@ -77,7 +79,9 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .reportInitException: reportException,
             .reportPageException: reportException,
             .telemetryEvent: reportTelemetryEvent,
-            .submitQuery: submitQuery
+            .submitQuery: submitQuery,
+            .shouldShowTopSitesPicker: shouldShowTopSitesPicker,
+            .addFavorites: addFavorites
     ]
 
     @MainActor
@@ -109,6 +113,46 @@ final class OnboardingUserScript: NSObject, Subfeature {
         let mode: Mode
         let query: String
         let source: Source
+    }
+
+    // MARK: - AddFavorites
+
+    /// Sent once by the top sites picker step when the user adds the picked sites, without the existing favorites.
+    /// Sites that aren't web pages are dropped; a missing or blank title falls back to the host.
+    struct AddFavorites: Decodable, Equatable {
+        private struct PickedSite: Decodable {
+            let id: String?
+            let url: String?
+            let title: String?
+
+            var favoriteSite: FavoriteSite? {
+                guard let url = url.flatMap(URL.init(string:)),
+                      url.navigationalScheme?.isHypertextScheme == true,
+                      let host = url.host, !host.isEmpty else {
+                    return nil
+                }
+                let title = title.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } ?? host
+                return FavoriteSite(id: id ?? "", url: url, title: title)
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case favorites
+        }
+
+        let favorites: [FavoriteSite]
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let pickedSites = try container.decodeIfPresent([PickedSite].self, forKey: .favorites) ?? []
+            favorites = pickedSites.compactMap(\.favoriteSite)
+        }
+    }
+
+    struct FavoriteSite: Decodable, Equatable {
+        let id: String
+        let url: URL
+        let title: String
     }
 
 }
@@ -207,6 +251,18 @@ extension OnboardingUserScript {
     private func submitQuery(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let query: SubmitQuery = DecodableHelper.decode(from: params) else { return nil }
         onboardingActionsManager.submitQuery(query)
+        return nil
+    }
+
+    @MainActor
+    private func shouldShowTopSitesPicker(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        onboardingActionsManager.topSitesPickerAnswer()
+    }
+
+    @MainActor
+    private func addFavorites(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let addFavorites: AddFavorites = DecodableHelper.decode(from: params) else { return nil }
+        onboardingActionsManager.addFavorites(addFavorites.favorites)
         return nil
     }
 

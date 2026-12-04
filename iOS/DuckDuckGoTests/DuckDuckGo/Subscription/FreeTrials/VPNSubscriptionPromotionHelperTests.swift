@@ -18,10 +18,9 @@
 //
 
 import XCTest
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 import Core
 @_spi(Testing) import Persistence
-import SubscriptionTestingUtilities
 @testable import DuckDuckGo
 
 final class VPNSubscriptionPromotionHelperTests: XCTestCase {

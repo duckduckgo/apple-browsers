@@ -62,6 +62,11 @@ struct PromptBarPixelHandler: DuckAIPromptPixelFiring {
         case .screenshotFailed(let reason): .screenshotFailed(reason: reason)
         case .fileAttached: .fileAttached
         case .fileRemoved: .fileRemoved
+        case .pastedTextAttached: .pastedTextAttached
+        case .pastedTextRemoved: .pastedTextRemoved
+        case .pastedTextEdited: .pastedTextEdited
+        case .pastedTextDialogOpened: .pastedTextDialogOpened
+        case .submittedWithPastedText(let count): .submitWithPastedText(pastedTextCount: count)
         case .fileValidationFailed(let reason): .fileValidationFailed(reason: reason)
         case .modelSelected: .modelSelected
         case .reasoningEffortSelected: .reasoningEffortSelected

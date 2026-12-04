@@ -3034,7 +3034,7 @@ private final class MetricForwardingHandler: AIChatMetricReportingHandling {
         self.pixelMetricHandler = pixelMetricHandler
     }
 
-    func didReportMetric(_ metric: AIChatMetric) {
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
         pixelMetricHandler.firePixelWithMetric(metric)
     }
 }

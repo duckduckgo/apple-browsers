@@ -38,16 +38,20 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
+    public struct AttemptID: Equatable {
+        fileprivate let attempt: SyncSetupWideEventData
+
+        public static func == (lhs: AttemptID, rhs: AttemptID) -> Bool {
+            lhs.attempt === rhs.attempt
+        }
+    }
+
     private let wideEvent: WideEventManaging
     private let isEnabled: () -> Bool
     private let now: () -> Date
     private var attempt: SyncSetupWideEventData?
-    private struct ErrorOnScreen {
-        let error: SyncConnectionError
-        let underlyingError: Error?
-    }
-
-    private var errorOnScreen: ErrorOnScreen?
+    private var supportedFlowVersion: SyncSetupWideEventData.FlowVersion?
+    private var failureDetail: Error?
 
     public init(wideEvent: WideEventManaging,
                 isEnabled: @escaping () -> Bool,
@@ -62,9 +66,7 @@ public final class SyncSetupAttemptTracker {
                       existingAccount: Bool,
                       flowVersion: SyncSetupWideEventData.FlowVersion,
                       uiVersion: SyncSetupWideEventData.UIVersion) {
-        if let attempt {
-            close(attempt, status: .unknown(reason: SyncSetupWideEventData.StatusReason.duplicated))
-        }
+        end(Outcome(status: .unknown(reason: SyncSetupWideEventData.StatusReason.duplicated)))
         guard isEnabled() else { return }
 
         let attempt = SyncSetupWideEventData(existingAccount: existingAccount,
@@ -74,7 +76,12 @@ public final class SyncSetupAttemptTracker {
                                              startedAt: now(),
                                              contextData: WideEventContextData(name: entryPoint))
         self.attempt = attempt
+        supportedFlowVersion = flowVersion
         wideEvent.startFlow(attempt)
+    }
+
+    public var currentAttemptID: AttemptID? {
+        attempt.map(AttemptID.init(attempt:))
     }
 
     public func recordStep(_ step: Step) {
@@ -85,11 +92,83 @@ public final class SyncSetupAttemptTracker {
         update { $0.setupMode = mode }
     }
 
+    func recordPeer(role: SyncSetupWideEventData.Role, kind: SyncSetupWideEventData.PeerKind) {
+        update {
+            $0.role = role
+            $0.peerKind = kind
+        }
+    }
+
+    func recordConnectMethod(_ method: SyncSetupWideEventData.ConnectMethod) {
+        update { $0.connectMethod = method }
+    }
+
+    func recordRecoveryCodeEntered(connectMethod: SyncSetupWideEventData.ConnectMethod) {
+        update {
+            $0.setupMode = .recovery
+            $0.connectMethod = connectMethod
+            $0.role = nil
+            $0.peerKind = nil
+            $0.peerOutcome = nil
+            if let supportedFlowVersion {
+                $0.flowVersion = supportedFlowVersion
+            }
+        }
+    }
+
+    func recordFailureDetail(_ error: Error) {
+        guard attempt != nil else { return }
+        failureDetail = error
+    }
+
+    func recordFlowVersion(_ version: SyncSetupWideEventData.FlowVersion) {
+        update { $0.flowVersion = version }
+    }
+
+    func recordHostAwaitingJoiner() {
+        update {
+            $0.peerOutcome = .unknown
+            $0.recordStep(.hostAwaitingJoiner, at: now())
+        }
+    }
+
+    func stopAwaitingJoiner() {
+        guard attempt?.hasHostSentRecoveryCode == true else { return }
+        end(Outcome(status: .success))
+    }
+
+    func recordJoinerOutcome(_ peerOutcome: SyncSetupWideEventData.PeerOutcome) {
+        guard attempt?.hasHostSentRecoveryCode == true else { return }
+        endAsHost(peerOutcome: peerOutcome)
+    }
+
+    func endAsHost(peerOutcome: SyncSetupWideEventData.PeerOutcome) {
+        guard attempt?.role == .host else { return }
+        update { $0.peerOutcome = peerOutcome }
+        end(Outcome(status: .success))
+    }
+
     public func recordDeviceAuthShown() {
         update {
             $0.deviceAuthShown = true
             $0.recordStep(.deviceAuth, at: now())
         }
+    }
+
+    public func closeCodeScreen() {
+        guard attempt?.steps.last == .codeScreen else { return }
+        recordStep(.codeEntry)
+    }
+
+    public func closeRestoreOffer(outcome: Outcome = .userClosed, underlyingError: Error? = nil) {
+        guard let steps = attempt?.steps,
+              let offerIndex = steps.lastIndex(of: .restoreOffer),
+              steps[offerIndex...].allSatisfy({ $0 == .restoreOffer || $0 == .deviceAuth }) else { return }
+        end(outcome, underlyingError: underlyingError)
+    }
+
+    public func recordAccountSwitch() {
+        update { $0.accountSwitch = true }
     }
 
     public func recordCameraPermission(_ permission: SyncSetupWideEventData.CameraPermission) {
@@ -103,17 +182,6 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
-    public func recordErrorScreen(for error: SyncConnectionError, underlyingError: Error?) {
-        guard attempt != nil else { return }
-        errorOnScreen = ErrorOnScreen(error: error, underlyingError: underlyingError)
-        recordStep(.errorScreen)
-    }
-
-    public func closeErrorScreen() {
-        guard let errorOnScreen, attempt?.steps.last == .errorScreen else { return }
-        end(with: errorOnScreen.error, underlyingError: errorOnScreen.underlyingError)
-    }
-
     public func end(with error: SyncConnectionError, underlyingError: Error?) {
         end(error.syncSetupWideEventOutcome, underlyingError: underlyingError)
     }
@@ -123,25 +191,27 @@ public final class SyncSetupAttemptTracker {
         end(Outcome(status: .success))
     }
 
-    public func end(_ outcome: Outcome) {
-        end(outcome, underlyingError: nil)
+    public func end(with error: SyncConnectionError, underlyingError: Error?, ifCurrentAttemptIs attemptID: AttemptID?) {
+        end(error.syncSetupWideEventOutcome, underlyingError: underlyingError, ifCurrentAttemptIs: attemptID)
     }
 
-    private func end(_ outcome: Outcome, underlyingError: Error?) {
+    public func end(_ outcome: Outcome, underlyingError: Error? = nil, ifCurrentAttemptIs attemptID: AttemptID?) {
+        guard let attemptID, attemptID == currentAttemptID else { return }
+        end(outcome, underlyingError: underlyingError)
+    }
+
+    public func end(_ outcome: Outcome, underlyingError: Error? = nil) {
         guard let attempt else { return }
+        let outcome = attempt.hasHostSentRecoveryCode ? Outcome(status: .success) : outcome
         attempt.statusReason = outcome.statusReason
         attempt.timeoutStage = outcome.timeoutStage
-        if outcome.status == .failure, let underlyingError {
-            attempt.errorData = WideEventErrorData(error: underlyingError)
+        if outcome.status == .failure, let error = underlyingError ?? failureDetail {
+            attempt.errorData = WideEventErrorData(error: error)
         }
-        close(attempt, status: outcome.status)
-    }
-
-    private func close(_ attempt: SyncSetupWideEventData, status: WideEventStatus) {
         attempt.end(at: now())
-        wideEvent.completeFlow(attempt, status: status, onComplete: { _, _ in })
+        wideEvent.completeFlow(attempt, status: outcome.status, onComplete: { _, _ in })
         self.attempt = nil
-        errorOnScreen = nil
+        failureDetail = nil
     }
 
     private func update(_ change: (SyncSetupWideEventData) -> Void) {

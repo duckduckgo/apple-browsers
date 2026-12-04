@@ -23,8 +23,11 @@ import Combine
 @testable import DDGSync
 
 final class MockDDGSyncing: DDGSyncing {
-    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate) -> SyncConnectionControlling {
-        MockSyncConnectionControlling()
+    var connectionControllerAttemptTracker: SyncSetupAttemptTracker?
+
+    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate, attemptTracker: SyncSetupAttemptTracker?) -> SyncConnectionControlling {
+        connectionControllerAttemptTracker = attemptTracker
+        return MockSyncConnectionControlling()
     }
     
     func transmitGeneratedExchangeInfo(_ exchangeCode: SyncCode.ExchangeKey, deviceName: String) async throws -> ExchangeInfo {
@@ -135,7 +138,11 @@ final class MockDDGSyncing: DDGSyncing {
         }
     }
 
+    var createAccountError: Error?
     func createAccount(deviceName: String, deviceType: String) async throws {
+        if let createAccountError {
+            throw createAccountError
+        }
     }
 
     var stubLogin: [RegisteredDevice] = []
@@ -230,8 +237,10 @@ final class MockSyncConnectionControlling: SyncConnectionControlling {
         true
     }
 
+    private(set) var syncCodeEnteredCalls: [(code: String, codeSource: SyncCodeSource)] = []
     func syncCodeEntered(code: String, canScanLegacyURLBarcodes: Bool, codeSource: SyncCodeSource) async -> Bool {
-        true
+        syncCodeEnteredCalls.append((code, codeSource))
+        return true
     }
 
     func loginAndShowDeviceConnected(recoveryKey: SyncCode.RecoveryKey, isRecovery: Bool) async throws {

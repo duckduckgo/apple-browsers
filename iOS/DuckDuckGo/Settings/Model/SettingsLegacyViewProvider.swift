@@ -61,6 +61,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     let remoteMessagingDebugHandler: RemoteMessagingDebugHandling
     let webExtensionManager: WebExtensionManaging?
     let syncAutoRestoreHandler: SyncAutoRestoreHandling
+    let syncSetupAttemptTracker: SyncSetupAttemptTracker
     let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
     let aiChatBonusMessageLog: AIChatBonusMessageLog?
     let freemiumPIRDebugSettings: FreemiumPIRDebugSettings
@@ -68,6 +69,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     let promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding?
     let promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting?
     let translationModels: TranslationModels?
+    let atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport?
     let aiChatLocalModel: AIChatLocalModelDependencies?
     let daxGreetingDebugging: DaxGreetingDebugging
 
@@ -90,6 +92,7 @@ class SettingsLegacyViewProvider: ObservableObject {
          productSurfaceTelemetry: ProductSurfaceTelemetry,
          webExtensionManager: WebExtensionManaging?,
          syncAutoRestoreHandler: SyncAutoRestoreHandling,
+         syncSetupAttemptTracker: SyncSetupAttemptTracker,
          freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
          daxGreetingDebugging: DaxGreetingDebugging,
@@ -98,6 +101,7 @@ class SettingsLegacyViewProvider: ObservableObject {
          promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding? = nil,
          promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil,
          translationModels: TranslationModels? = nil,
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil,
          aiChatLocalModel: AIChatLocalModelDependencies? = nil) {
         self.syncService = syncService
         self.syncDataProviders = syncDataProviders
@@ -118,6 +122,7 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.productSurfaceTelemetry = productSurfaceTelemetry
         self.webExtensionManager = webExtensionManager
         self.syncAutoRestoreHandler = syncAutoRestoreHandler
+        self.syncSetupAttemptTracker = syncSetupAttemptTracker
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
         self.aiChatBonusMessageLog = aiChatBonusMessageLog
         self.freemiumPIRDebugSettings = freemiumPIRDebugSettings
@@ -125,6 +130,7 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.promoCoordinationDiagnosticsProvider = promoCoordinationDiagnosticsProvider
         self.promoCoordinationCooldownResetter = promoCoordinationCooldownResetter
         self.translationModels = translationModels
+        self.atRiskSegmentDebugSupport = atRiskSegmentDebugSupport
         self.aiChatLocalModel = aiChatLocalModel
         self.daxGreetingDebugging = daxGreetingDebugging
     }
@@ -183,6 +189,7 @@ class SettingsLegacyViewProvider: ObservableObject {
             promoCoordinationDiagnosticsProvider: self.promoCoordinationDiagnosticsProvider,
             promoCoordinationCooldownResetter: self.promoCoordinationCooldownResetter,
             translationModels: self.translationModels,
+            atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingDebugging,
             aiChatLocalModel: self.aiChatLocalModel))
     }
@@ -213,7 +220,8 @@ class SettingsLegacyViewProvider: ObservableObject {
                                           syncPausedStateManager: self.syncPausedStateManager,
                                           source: source,
                                           pairingInfo: pairingInfo,
-                                          syncAutoRestoreHandler: syncAutoRestoreHandler)
+                                          syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                          syncSetupAttemptTracker: syncSetupAttemptTracker)
     }
 
     func loginSettings(delegate: AutofillSettingsViewControllerDelegate,

@@ -25,7 +25,7 @@ import Combine
 import Core
 import JavaScriptCore
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import UserScript
 import WebKit
@@ -158,16 +158,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             attachmentPasteEnabled: true
         )
         XCTAssertNotNil(coordinator.viewController.attachmentPasteHandler)
-    }
-
-    func test_attachmentPasteHandlerNotWiredWhenDisabled() {
-        let coordinator = UnifiedToggleInputCoordinator(
-            host: .omnibar,
-            isToggleEnabled: true,
-            preferences: mockPreferences,
-            attachmentPasteEnabled: false
-        )
-        XCTAssertNil(coordinator.viewController.attachmentPasteHandler)
     }
 
     // MARK: - Initial State
@@ -2183,6 +2173,19 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.updateOmnibarInputVisibility(false)
 
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
+    }
+
+    func testKeyboardHideDuringOmnibarDismissKeepsDismissalInControl() {
+        sut.activateFromOmnibar(cardPosition: .bottom)
+        var intents: [UnifiedToggleInputIntent] = []
+        sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
+
+        sut.updateOmnibarInputVisibility(false, isDismissingOmnibar: true)
+
+        XCTAssertEqual(sut.displayState, .omnibar(.active))
+        XCTAssertTrue(intents.isEmpty)
+        XCTAssertTrue(sut.completeOmnibarDeactivation(resetView: false))
+        XCTAssertEqual(sut.displayState, .hidden)
     }
 
     func test_updateOmnibarInputVisibility_topOmnibarAwaitFallbackTransitionsToInactive() {

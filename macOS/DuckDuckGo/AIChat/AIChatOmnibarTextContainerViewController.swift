@@ -111,7 +111,7 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
     }
 
     override func loadView() {
-        view = MouseOverView()
+        view = AIChatOmnibarRootView()
         view.wantsLayer = true
         view.layer?.masksToBounds = false
         view.setAccessibilityIdentifier("AIChatOmnibarTextContainerViewController.view")
@@ -704,6 +704,10 @@ extension AIChatOmnibarTextContainerViewController: FocusableTextViewNavigationD
         case .image(let image): return containerVC.attachPastedImage(image)
         }
     }
+
+    func textViewDidReceiveTextPaste(_ text: String) -> Bool {
+        omnibarController.attachPastedTextIfLong(text)
+    }
 }
 
 /// Delegate protocol for handling navigation events from FocusableTextView
@@ -727,6 +731,9 @@ protocol FocusableTextViewNavigationDelegate: AnyObject {
     /// Called when the user pastes images or copied files into the text view
     /// - Returns: `true` if the paste was consumed
     func textViewDidReceiveAttachmentPaste(_ content: AIChatPastedContent) -> Bool
+    /// Called when the user pastes plain text into the text view
+    /// - Returns: `true` if the paste was consumed and must not be inserted inline
+    func textViewDidReceiveTextPaste(_ text: String) -> Bool
 }
 
 /// NSTextField label that forwards mouse hits to a configured target view.
@@ -839,6 +846,10 @@ private final class FocusableTextView: NSTextView {
         if navigationDelegate?.canAttachPastedContent == true,
            let content = AIChatPastedContent.read(from: .general),
            navigationDelegate?.textViewDidReceiveAttachmentPaste(content) == true {
+            return
+        }
+        if let text = NSPasteboard.general.string(forType: .string),
+           navigationDelegate?.textViewDidReceiveTextPaste(text) == true {
             return
         }
         super.paste(sender)

@@ -160,7 +160,7 @@ extension MainViewController {
         installDuckAIKeyboardEdgeSweep()
         installSwipeTabsGesturesForUnifiedInput()
         viewCoordinator.isAITabCollapsedBarFloatingOffsetEnabled = { [weak self] in
-            self?.featureFlagger.isAIChatSwipeChromeRefinementsEnabled == true
+            self?.isDuckAIAndInputLiquidGlassEnabled == true
         }
 
         subscribeToIntentPublisher(coordinator)
@@ -179,7 +179,10 @@ extension MainViewController {
     }
 
     func updateUnifiedToggleInputKeyboardVisibility(_ keyboardVisible: Bool) {
-        unifiedToggleInputCoordinator?.updateOmnibarInputVisibility(keyboardVisible)
+        unifiedToggleInputCoordinator?.updateOmnibarInputVisibility(
+            keyboardVisible,
+            isDismissingOmnibar: viewCoordinator.isOmnibarDismissInProgress
+        )
         updateFloatingReturnKeyVisibility()
     }
 
@@ -598,6 +601,7 @@ extension MainViewController {
             inputVC.view.bottomAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.bottomAnchor),
         ])
         inputVC.didMove(toParent: self)
+        viewCoordinator.unifiedToggleInputViewController = inputVC
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {
@@ -1122,7 +1126,8 @@ private extension MainViewController {
         let headerView = AIChatTabChatHeaderView(isFireModeEnabled: fireModeCapability.isFireModeEnabled,
                                                  shouldShowImageGeneration: featureFlagger.isFeatureOn(.aiChatNativeSidebar),
                                                  usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled,
-                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger))
+                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger,
+                                                                                        homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
         headerView.delegate = self
         headerView.newTabOpening = newTabTransitions
         headerView.translatesAutoresizingMaskIntoConstraints = false
@@ -1435,18 +1440,15 @@ extension MainViewController {
 
         viewCoordinator.prepareOmnibarForInlineDismissReveal()
         viewCoordinator.hideUnifiedToggleInputOmnibar(
+            omnibarPlaceholderWindowX: omnibarPlaceholderWindowX,
             contentSnapshot: stationaryContentSnapshot,
             additionalAnimations: { [weak self, weak coordinator] in
                 guard let self, let coordinator else { return }
-                coordinator.viewController.applyOmnibarEditingDismissPose()
                 self.viewCoordinator.superview.layoutIfNeeded()
                 if !coordinator.contentViewController.usesRedesignedNewTabPageLayout {
                     self.updateLegacyContentInsetForDismiss(coordinator: coordinator)
                 } else if !keepsFocusedContentStationary {
                     coordinator.pushContentInsets()
-                }
-                if let omnibarPlaceholderWindowX {
-                    coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
                 }
                 if stationaryContentSnapshot != nil {
                     self.viewCoordinator.fadeOmnibarDismissContentSnapshot()
@@ -1718,6 +1720,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
            let url = URL(trimmedAddressBarString: prompt, useUnifiedLogic: isUnifiedURLPredictionEnabled),
            url.isValid(usingUnifiedLogic: isUnifiedURLPredictionEnabled) {
             unifiedToggleInputCoordinator?.recordDuckAIPromptInterpretedAsURL()
+            guard !openSyncPairingIfNeeded(for: prompt) else { return }
             // `loadUrlRespectingAIBoundary` carries no terminal of its own, so without this the visit
             // would stay open and later report a timeout despite the user having navigated.
             endNewTabPageSessionWithLoad(of: url)
@@ -1733,6 +1736,7 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidSubmitQuery(_ query: String) {
+        guard !openSyncPairingIfNeeded(for: query) else { return }
         handleUnifiedToggleInputSearchSubmission(query)
     }
 
@@ -2012,9 +2016,19 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
         newTab(reuseExisting: false, allowingKeyboard: true)
     }
 
-    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
     func aiChatTabChatHeaderDidTapNewSearch() {
         fireHeaderPlusMenuPixel(.newSearch)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    func aiChatTabChatHeaderDidTapHome() {
+        pixelFiring?.fire(AIChatHeaderHomeButtonPixel.tapped(simplifiedPromptBox: SimplifiedPromptBoxFeature(featureFlagger: featureFlagger).isAvailable),
+                          frequency: .dailyAndCount)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
+    private func openNewSearchTabFromAIChatTabHeader() {
         recordUserOpenedTab()
         recordDuckAISessionPendingExit(.searchStarted)
         newTabTransitions.open {

@@ -58,7 +58,11 @@ public final class SyncSetupWideEventData: WideEventData {
     public var uiVersion: UIVersion
     public var deviceAuthShown = false
     public var cameraPermission: CameraPermission?
-    public var syncThisDeviceFallback = false
+#if os(macOS)
+    public var syncThisDeviceFallback: Bool? = false
+#else
+    public var syncThisDeviceFallback: Bool?
+#endif
     public var statusReason: String?
     public var timeoutStage: String?
 
@@ -119,8 +123,17 @@ public final class SyncSetupWideEventData: WideEventData {
         case .appLaunch:
             guard launchID != Self.currentLaunchID else { return .keepPending }
             closedAtColdLaunch = true
+            if preparingSyncDuration?.end == nil {
+                preparingSyncDuration = nil
+            }
+            end(at: Date())
+            guard !hasHostSentRecoveryCode else { return .complete(.success) }
             return .complete(.unknown(reason: StatusReason.appRestart))
         }
+    }
+
+    var hasHostSentRecoveryCode: Bool {
+        role == .host && peerOutcome != nil
     }
 
     private static func latencyBucket(milliseconds: Int) -> Int {
@@ -149,6 +162,7 @@ extension SyncSetupWideEventData {
         public static let userClosedSyncThisDeviceFallback = "user_closed_sync_this_device_fallback"
         public static let deviceAuthCancelled = "device_auth_cancelled"
         public static let deviceAuthUnavailable = "device_auth_unavailable"
+        public static let deviceAuthError = "device_auth_error"
         public static let syncConfirmationDenied = "sync_confirmation_denied"
         public static let accountSwitchDeclined = "account_switch_declined"
         public static let codeRejected = "code_rejected"
@@ -156,6 +170,7 @@ extension SyncSetupWideEventData {
         public static let alreadyPaired = "already_paired"
         public static let accountSwitchBlocked = "account_switch_blocked"
         public static let peerLeft = "peer_left"
+        public static let alreadySignedIn = "already_signed_in"
     }
 
     public struct Outcome: Equatable {
@@ -175,8 +190,10 @@ extension SyncSetupWideEventData {
         public static let userClosedSyncThisDeviceFallback = Outcome(status: .cancelled, statusReason: StatusReason.userClosedSyncThisDeviceFallback)
         public static let deviceAuthCancelled = Outcome(status: .cancelled, statusReason: StatusReason.deviceAuthCancelled)
         public static let deviceAuthUnavailable = Outcome(status: .cancelled, statusReason: StatusReason.deviceAuthUnavailable)
+        public static let deviceAuthError = Outcome(status: .failure, statusReason: StatusReason.deviceAuthError)
         public static let syncConfirmationDenied = Outcome(status: .cancelled, statusReason: StatusReason.syncConfirmationDenied)
         public static let accountSwitchDeclined = Outcome(status: .cancelled, statusReason: StatusReason.accountSwitchDeclined)
+        public static let alreadySignedIn = Outcome(status: .failure, statusReason: StatusReason.alreadySignedIn)
     }
 
     public enum SetupMode: String, Codable, CaseIterable {
@@ -242,7 +259,6 @@ extension SyncSetupWideEventData {
         case accountCreated = "account_created"
         case syncThisDeviceOffer = "sync_this_device_offer"
         case restoreOffer = "restore_offer"
-        case errorScreen = "error_screen"
         case recoveryCodeShown = "recovery_code_shown"
         case successScreenShown = "success_screen_shown"
     }

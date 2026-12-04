@@ -70,7 +70,7 @@ public struct ScanQRCodeView: View {
                 .accessibilityLabel(UserText.simplifiedSyncCodeSheetTitle)
             }
         }
-        .sheet(isPresented: $model.isShowingSyncCodeSheet) {
+        .sheet(isPresented: $model.isShowingSyncCodeSheet, onDismiss: { model.syncCodeSheetDismissed() }) {
             SyncCodeSheetView(model: model)
         }
         .navigationBarTitleDisplayMode(.inline)

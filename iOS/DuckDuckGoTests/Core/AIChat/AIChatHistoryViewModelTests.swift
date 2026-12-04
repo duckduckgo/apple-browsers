@@ -194,6 +194,25 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         processMainQueue()
     }
 
+    func testDeleteChat_failedBurn_stillCallsOnFinishedAndSkipsSync() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        fireExecutor.burnChatResult = .failure(NSError(domain: "test", code: 1))
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor)
+
+        let finished = expectation(description: "onFinished")
+        sut.deleteChat(chatId: "p1") { finished.fulfill() }
+        wait(for: [finished], timeout: 1)
+
+        XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 0, "a failed delete must not flush sync")
+    }
+
+    func testDeleteChat_noFireExecutor_stillCallsOnFinished() {
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: nil)
+        var finished = false
+        sut.deleteChat(chatId: "p1") { finished = true }
+        XCTAssertTrue(finished)
+    }
+
     func testBurnAllChats_invokesFireExecutorAndFlushesSync() {
         let fireExecutor = MockChatHistoryFireExecutor()
         let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor)
@@ -208,6 +227,63 @@ final class AIChatHistoryViewModelTests: XCTestCase {
                        "a successful clear must flush sync so the deletion isn't re-pulled")
     }
 
+    func testBurnAllChats_overDuckAITab_asksToRestartDuckAI() {
+        var isOnDuckAITab = false
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], isOnDuckAITab: { isOnDuckAITab })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+        // Read when the delete finishes, not when the sheet was built.
+        isOnDuckAITab = true
+
+        let done = expectation(description: "burnAllChats")
+        Task { await sut.burnAllChats(); done.fulfill() }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 1)
+    }
+
+    func testBurnAllChats_awayFromDuckAITab_keepsTheSheetOpen() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor, isOnDuckAITab: { false })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let done = expectation(description: "burnAllChats")
+        Task { await sut.burnAllChats(); done.fulfill() }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 0)
+        XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 1)
+    }
+
+    func testBurnAllChats_failedBurnOverDuckAITab_doesNotRestartDuckAI() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        fireExecutor.burnAllChatsResult = .failure(NSError(domain: "test", code: 1))
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor, isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let done = expectation(description: "burnAllChats")
+        Task { await sut.burnAllChats(); done.fulfill() }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 0)
+    }
+
+    func testBurnAllChats_inFireModeOverDuckAITab_restartsDuckAIWithoutSync() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor, isFireMode: true, isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let done = expectation(description: "burnAllChats")
+        Task { await sut.burnAllChats(); done.fulfill() }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 1)
+        XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 0)
+    }
+
     func testBurnAllChats_noFireExecutor_isNoOp() {
         let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: nil)
         // No fire executor — must not crash.
@@ -219,7 +295,9 @@ final class AIChatHistoryViewModelTests: XCTestCase {
     func testBurnSelectedChats_burnsEachChatAndFlushesSyncOnce() {
         let fireExecutor = MockChatHistoryFireExecutor()
         let sut = makeSUT(chats: [chat(id: "p1", pinned: true), chat(id: "r1", pinned: false), chat(id: "r2", pinned: false)],
-                          fireExecutor: fireExecutor)
+                          fireExecutor: fireExecutor, isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
 
         let done = expectation(description: "burnSelectedChats")
         Task { await sut.burnSelectedChats(chatIds: ["p1", "r2"]); done.fulfill() }
@@ -231,6 +309,24 @@ final class AIChatHistoryViewModelTests: XCTestCase {
                        "chat-history sheet deletes persistent chats when not in fire mode")
         XCTAssertEqual(fireExecutor.scheduleSyncCallCount, 1,
                        "sync must be flushed once for the whole batch, not per chat")
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 0)
+        XCTAssertEqual(delegate.deletedSelectedChatsOverDuckAI, [Set(["p1", "r2"])])
+    }
+
+    func testBurnSelectedChats_selectingAllChatsOverDuckAITab_asksToRestartDuckAI() {
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true), chat(id: "r1", pinned: false)], isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let done = expectation(description: "burnSelectedChats")
+        Task {
+            await sut.burnSelectedChats(chatIds: ["r1", "p1"])
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedAllChatsOverDuckAICount, 1)
+        XCTAssertTrue(delegate.deletedSelectedChatsOverDuckAI.isEmpty)
     }
 
     func testBurnSelectedChats_emptyIds_isNoOp() {
@@ -668,7 +764,59 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         sut.emptyStateCTATapped()
 
         XCTAssertEqual(instrumentation.emptyCTATappedCount, 1)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 0)
         XCTAssertTrue(delegate.didRequestOpenNewChat)
+    }
+
+    func testEmptyStateNewChatTapped_overBlankDuckAIChat_returnsToItInsteadOfOpeningANewOne() {
+        let instrumentation = MockAIChatHistoryInstrumentation()
+        var isOnBlankDuckAIChat = false
+        let sut = makeSUT(chats: [], instrumentation: instrumentation, isOnBlankDuckAIChat: { isOnBlankDuckAIChat })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+        // Read at tap time, not when the sheet was built.
+        isOnBlankDuckAIChat = true
+
+        sut.emptyStateNewChatTapped()
+
+        XCTAssertTrue(delegate.didRequestReturnToCurrentChat)
+        XCTAssertFalse(delegate.didRequestOpenNewChat)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 1)
+        XCTAssertEqual(instrumentation.emptyCTATappedCount, 0)
+    }
+
+    func testEmptyStateNewChatTapped_awayFromBlankDuckAIChat_opensNewChat() {
+        let instrumentation = MockAIChatHistoryInstrumentation()
+        let sut = makeSUT(chats: [], instrumentation: instrumentation, isOnBlankDuckAIChat: { false })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.emptyStateNewChatTapped()
+
+        XCTAssertTrue(delegate.didRequestOpenNewChat)
+        XCTAssertFalse(delegate.didRequestReturnToCurrentChat)
+        XCTAssertEqual(instrumentation.newChatTappedCount, 1)
+    }
+
+    func testNewChatTapped_inTheListOverBlankDuckAIChat_stillOpensNewChat() {
+        let sut = makeSUT(chats: [chat(id: "r1", pinned: false)], isOnBlankDuckAIChat: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.newChatTapped()
+
+        XCTAssertTrue(delegate.didRequestOpenNewChat)
+        XCTAssertFalse(delegate.didRequestReturnToCurrentChat)
+    }
+
+    func testOpenDuckAISettings_notifiesDelegate() {
+        let sut = makeSUT(chats: [])
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        sut.openDuckAISettings()
+
+        XCTAssertTrue(delegate.didRequestDuckAISettings)
     }
 
     func testBurnAllChats_firesFireAllConfirmed() {
@@ -766,7 +914,9 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         isFireMode: Bool = false,
         mutationQueue: DispatchQueue = .main,
         instrumentation: AIChatHistoryInstrumentation = MockAIChatHistoryInstrumentation(),
-        featureFlagger: FeatureFlagger? = nil
+        featureFlagger: FeatureFlagger? = nil,
+        isOnBlankDuckAIChat: @escaping () -> Bool = { false },
+        isOnDuckAITab: @escaping () -> Bool = { false }
     ) -> AIChatHistoryViewModel {
         let sut = AIChatHistoryViewModel(
             reader: MockChatHistoryReader(chats: chats),
@@ -777,6 +927,8 @@ final class AIChatHistoryViewModelTests: XCTestCase {
             pinner: pinner,
             source: source,
             isFireMode: isFireMode,
+            isOnBlankDuckAIChat: isOnBlankDuckAIChat,
+            isOnDuckAITab: isOnDuckAITab,
             mutationQueue: mutationQueue,
             instrumentation: instrumentation
         )
@@ -814,8 +966,16 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var exportedChatCounts: [Int] = []
         private(set) var didFailExport = false
         private(set) var didRequestChatProtection = false
+        private(set) var didRequestReturnToCurrentChat = false
+        private(set) var didRequestDuckAISettings = false
+        private(set) var deletedAllChatsOverDuckAICount = 0
+        private(set) var deletedSelectedChatsOverDuckAI: [Set<String>] = []
 
         func viewModelDidRequestOpenNewChat() { didRequestOpenNewChat = true }
+        func viewModelDidRequestReturnToCurrentChat() { didRequestReturnToCurrentChat = true }
+        func viewModelDidRequestDuckAISettings() { didRequestDuckAISettings = true }
+        func viewModelDidDeleteAllChatsOverDuckAI() { deletedAllChatsOverDuckAICount += 1 }
+        func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) { deletedSelectedChatsOverDuckAI.append(chatIds) }
         func viewModelDidRequestOpenChat(chatId: String) { requestedChatId = chatId }
         func viewModelDidExportChat(filename: String) { exportedFilenames.append(filename) }
         func viewModelDidExportChats(count: Int) { exportedChatCounts.append(count) }
@@ -832,6 +992,8 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var burnedIsFireMode: [Bool] = []
         private(set) var burnedAllChatsIsFireMode: [Bool] = []
         private(set) var scheduleSyncCallCount = 0
+        var burnChatResult: Result<Void, Error> = .success(())
+        var burnAllChatsResult: Result<Void, Error> = .success(())
 
         func prepare(for request: FireRequest) { }
         func burn(request: FireRequest, applicationState: DataStoreWarmup.ApplicationState) async { }
@@ -839,7 +1001,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         func burnChat(chatID: String, isFireMode: Bool) async -> Result<Void, Error> {
             burnedChatIds.append(chatID)
             burnedIsFireMode.append(isFireMode)
-            return .success(())
+            return burnChatResult
         }
         private(set) var burnedChatsBatches: [[String]] = []
         @discardableResult
@@ -851,7 +1013,7 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         @discardableResult
         func burnAllChats(isFireMode: Bool) async -> Result<Void, Error> {
             burnedAllChatsIsFireMode.append(isFireMode)
-            return .success(())
+            return burnAllChatsResult
         }
         func scheduleSync() {
             scheduleSyncCallCount += 1

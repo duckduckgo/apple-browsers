@@ -184,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var aiChatSyncCleaner: AIChatSyncCleaning?
     private var isSyncInProgressCancellable: AnyCancellable?
     private var syncFeatureFlagsCancellable: AnyCancellable?
+    private(set) var auditLogBackgroundScheduler: SyncAuditLogBackgroundScheduler?
     private var screenLockedCancellable: AnyCancellable?
     private var emailCancellables = Set<AnyCancellable>()
     private(set) var promoService: PromoService?
@@ -1897,6 +1898,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         userChurnScheduler.start()
+        auditLogBackgroundScheduler?.start(isApplicationActive: NSApp.isActive)
 
         memoryUsageMonitor.enableIfNeeded(featureFlagger: featureFlagger)
 
@@ -2000,6 +2002,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireThemeDailyPixel()
 
         initializeSync()
+        auditLogBackgroundScheduler?.confirmScreenUnlockedIfUnknown()
 
         let freemiumDBPUserStateManager = DefaultFreemiumDBPUserStateManager(userDefaults: .dbp)
         let pirGatekeeper = DefaultDataBrokerProtectionFeatureGatekeeper(
@@ -2696,7 +2699,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             }
 
-        subscribeSyncQueueToScreenLockedNotifications()
+        auditLogBackgroundScheduler = SyncAuditLogBackgroundScheduler(
+            syncService: syncService,
+            featureFlagger: featureFlagger,
+            notificationSettings: notificationSettings
+        )
+        subscribeToSyncScreenLockChanges()
         subscribeToSyncFeatureFlags(syncService)
     }
 
@@ -2730,7 +2738,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
     }
 
-    private func subscribeSyncQueueToScreenLockedNotifications() {
+    @MainActor
+    private func subscribeToSyncScreenLockChanges() {
         let screenIsLockedPublisher = DistributedNotificationCenter.default
             .publisher(for: .init(rawValue: "com.apple.screenIsLocked"))
             .map { _ in true }
@@ -2741,6 +2750,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenLockedCancellable = Publishers.Merge(screenIsLockedPublisher, screenIsUnlockedPublisher)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isLocked in
+                self?.auditLogBackgroundScheduler?.setScreenLocked(isLocked)
                 guard let syncService = self?.syncService, syncService.authState != .inactive else {
                     return
                 }

@@ -221,6 +221,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Answers `chrome.idle.queryState` for extension pages.
     private let idleHandler = WebExtensionIdleMessageHandler()
     private let clipboardReadHandler: WebExtensionClipboardReadMessageHandler
+    /// Answers `navigator.credentials.get` for the extensions allowed to use their service's passkeys.
+    private let passkeyHandler: WebExtensionPasskeyMessageHandler
     private let downloadHandler: WebExtensionDownloadMessageHandler
 
     /// Answers `chrome.privacy.services` calls for extension pages.
@@ -340,6 +342,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         clipboardReadHandler = WebExtensionClipboardReadMessageHandler()
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             clipboardReadHandler, contentWorld: .page, name: WebExtensionAPIStubScript.clipboardReadMessageHandlerName)
+        passkeyHandler = WebExtensionPasskeyMessageHandler()
+        controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
+            passkeyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.passkeyMessageHandlerName)
         // `chrome.privacy.services` settings are kept by the app, which decides who controls each one.
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             privacyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.privacyMessageHandlerName)
@@ -436,6 +441,11 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         privacyHandler.store = privacySettings
         clipboardReadHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
         clipboardReadHandler.hasPermission = { [weak self] in self?.permissionController?.isGranted(.clipboardRead, to: $0.uniqueIdentifier) == true }
+        passkeyHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
+        passkeyHandler.chromeWebStoreIdentifier = { [weak self] context in
+            let storeIdentity = self?.installationStore.installedExtension(withUniqueIdentifier: context.uniqueIdentifier)?.storeIdentity
+            return storeIdentity?.store == .chromeWebStore ? storeIdentity?.id : nil
+        }
         privacyHandler.extensionIdentifier = { [weak self] url in
             self?.extensionContext(for: url)?.uniqueIdentifier
         }
@@ -1635,6 +1645,13 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     public func handleClipboardReadMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         replyHandler(clipboardReadHandler.readText(for: message), nil)
+    }
+
+    /// Answers a passkey request from an extension page in a tab, where the controller's own message
+    /// handlers are not installed.
+    @MainActor
+    public func handlePasskeyMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        passkeyHandler.reply(to: message, replyHandler: replyHandler)
     }
 
     /// Answers a `chrome.privacy.services` call from an extension page in a tab, where the

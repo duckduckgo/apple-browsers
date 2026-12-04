@@ -86,7 +86,12 @@ public final class PageTranslator: @unchecked Sendable {
         return error
     }
     /// Touched only on `queue`.
-    private var loaded: (pairID: String, engine: TranslationEngine)?
+    private var loaded: (pairID: String, engine: TranslationEngine)? {
+        didSet { loadedPairIDLock.withLock { loadedPairID = loaded?.pairID } }
+    }
+    /// `loaded`'s pair, readable from any thread without waiting behind a batch on `queue`. Touched only under its lock.
+    private var loadedPairID: String?
+    private let loadedPairIDLock = NSLock()
 
     /// - Parameter loadEngine: loads a model; TranslateKit's `loadModel` when `nil`.
     public init(modelsProvider: TranslationModelsProviding,
@@ -99,6 +104,10 @@ public final class PageTranslator: @unchecked Sendable {
 
     public func isInstalled(_ pairID: String) -> Bool {
         modelsProvider.installedPair(pairID) != nil
+    }
+
+    public func isLoaded(_ pairID: String) -> Bool {
+        loadedPairIDLock.withLock { loadedPairID == pairID }
     }
 
     /// Whether translating would start a new download: the pair isn't installed and no one is downloading it.

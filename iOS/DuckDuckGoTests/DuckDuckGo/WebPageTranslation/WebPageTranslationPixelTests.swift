@@ -83,6 +83,43 @@ struct WebPageTranslationPixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func performancePixelsFromEvents() {
+        let download = WebPageTranslationPixel(.downloadCompleted(pairID: "es-en", duration: 12))
+        #expect(download.name == "page-translation_download_completed")
+        #expect(download.parameters == ["pair": "es-en", "duration": "10"])
+
+        let viewport = WebPageTranslationPixel(.viewportTranslated(pairID: "es-en", duration: 1.5, coldEngine: true, units: 120))
+        #expect(viewport.name == "page-translation_viewport_translated")
+        #expect(viewport.parameters == ["pair": "es-en", "duration": "1", "engine": "cold", "units": "100"])
+
+        let page = WebPageTranslationPixel(.pageTranslated(pairID: "es-en", duration: 25, coldEngine: false, units: 2500, written: 2400))
+        #expect(page.name == "page-translation_page_translated")
+        #expect(page.parameters == ["pair": "es-en", "duration": "20", "engine": "warm", "units": "2000", "coverage": "90"])
+
+        #expect(page.frequency == .standard)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func bucketsKeepTheSLOEdges() {
+        func viewport(_ seconds: TimeInterval) -> String? {
+            WebPageTranslationPixel(.viewportTranslated(pairID: "es-en", duration: seconds, coldEngine: false, units: 1)).parameters?["duration"]
+        }
+        func page(_ seconds: TimeInterval, written: Int = 100) -> [String: String]? {
+            WebPageTranslationPixel(.pageTranslated(pairID: "es-en", duration: seconds, coldEngine: false, units: 100, written: written)).parameters
+        }
+        #expect(viewport(1.99) == "1")
+        #expect(viewport(2) == "2")
+        #expect(viewport(10) == "10")
+        #expect(page(4.99)?["duration"] == "0")
+        #expect(page(60)?["duration"] == "60")
+        #expect(page(1)?["coverage"] == "100")
+        #expect(page(1, written: 99)?["coverage"] == "90")
+        #expect(page(1, written: 89)?["coverage"] == "0")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func reportFiresTheEventsPixel() {
         let firing = PixelKitMock()
         let instrumentation = WebPageTranslationInstrumentation(pixelFiring: { firing })

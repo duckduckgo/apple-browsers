@@ -10,7 +10,8 @@ Prove the change on the running app, not by reading code. A proof is: the action
 state, and a second, independent read that shows it (AX state, page URL, a log line, a pixel). No
 evidence, no verdict.
 
-**How it gets used.** Agents don't pick this skill on their own: name it in the task, or invoke `/verify-macos-browser`.
+**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation` in Claude Code,
+`allow_implicit_invocation: false` in Codex): name it in the task, or invoke `/verify-macos-browser`.
 
 ## 0. Before you start
 
@@ -19,6 +20,8 @@ evidence, no verdict.
     (`ssh vm-1 true` works); otherwise mention `VM-SETUP.md` once.
   - **On this Mac** (`--target mac`): drives their screen; tell them and wait for an OK. The process running it
     needs the Accessibility and Screen Recording grants; an agent's shell often has neither.
+  - **Unattended** (no one to answer): use `--target vm` if `ssh vm-1 true` works; otherwise mark the claim
+    Unverified with the reason and return. Never use `--target mac` without an OK.
 - **New Mac, checkout, Xcode or macOS, or a new VM?** `bin/verify-macos-browser selftest [--target vm-1|vm-2|mac]`
   checks each step in order and names the first that fails, why, and the fix. A new Mac also needs the signing
   assets once (see Signing).
@@ -111,7 +114,8 @@ The attempt folder holds `proof.py`, `report.md`, `manifest.json` (revision, dir
 hashes, launch args, flags, macOS and Xcode, VM, skill hash, checks, rerun command), your screenshots,
 `final.png`, `app.log`, `log.txt`, `pixels.json`, `wide-events.json`, `transcript.jsonl` (every `verify.sh` call),
 and `recording.mp4`, from after launch to `final.png`: a VM's whole screen, or on this Mac only the app's window,
-cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). `prove --no-video` turns it off; the report says so.
+cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). It is re-encoded to at
+most 2048 pixels wide, 30 fps and 3 Mbit/s (`scripts/shrink.swift`), about 20 MB a minute, so it uploads. `prove --no-video` turns it off; the report says so.
 
 `report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome** (label,
 passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
@@ -146,7 +150,7 @@ $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|type|key …; $S 
 $S mark|expect-pixel|expect-no-pixel|expect-wide-event <topic> …; $S web <topic> url; $S cleanup <topic>
 ```
 
-A `<topic>` is 14 characters at most (`prove` derives one): a longer app name quits at launch until #8345 lands.
+A `<topic>` is 14 characters at most (`prove` derives one); `verify.sh` refuses a longer one.
 
 Call it as a single command (one permission rule covers it). Exit codes: `0` ok, `1` a check failed, `2` error.
 Other state: `set-default <topic> <key> <type> <value>` before `build` (most preferences are read at launch). Never use

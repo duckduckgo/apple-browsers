@@ -220,7 +220,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSyncSetupPromoManager(_ content: SyncPromoContent, contentCount: @escaping () -> Int) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: contentCount,
@@ -857,10 +856,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),
             vpnConnectivityIssuesProvider: ConnectivityIssueObserverThroughDistributedNotifications(),
-            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout),
-            isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout))
 
-        memoryPressureProvider = MemoryPressureMonitor(isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+        memoryPressureProvider = MemoryPressureMonitor()
 
         webExtensionAvailability = WebExtensionAvailability(
             featureFlagger: featureFlagger,
@@ -944,8 +942,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs) { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                                  accessError: error,
-                                                                                 source: KeychainErrorSource.browser,
-                                                                                 authVersion: KeychainErrorAuthVersion.v2),
+                                                                                 source: KeychainErrorSource.browser),
                           frequency: .legacyDailyAndCount)
         }
         let backupTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
@@ -1054,7 +1051,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
             ),
             internalUserDecider: internalUserDecider,
-            pinningManager: pinningManager
+            pinningManager: pinningManager,
+            featureFlagger: featureFlagger
         )
         tabsPreferences = TabsPreferences(
             persistor: TabsPreferencesUserDefaultsPersistor(keyValueStore: UserDefaults.standard),
@@ -1256,7 +1254,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 webExtensionAvailability: webExtensionAvailability,
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-                installDateProvider: { AppDelegate.firstLaunchDate }
+                installDateProvider: { AppDelegate.firstLaunchDate },
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1293,7 +1292,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             webExtensionAvailability: webExtensionAvailability,
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-            installDateProvider: { AppDelegate.firstLaunchDate }
+            installDateProvider: { AppDelegate.firstLaunchDate },
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,
@@ -1326,7 +1326,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onboarding: contextualDialogsManager,
             isDuckAIAvailable: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
             clearDuckAIChats: { [aiChatHistoryCleaner] in _ = await aiChatHistoryCleaner?.cleanAIChatHistory() },
-            aiChatURL: { AIChatRemoteSettings().aiChatURL }
+            aiChatURL: { AIChatRemoteSettings().aiChatURL },
+            pixelReporter: OnboardingPixelReporter(onboardingStateProvider: contextualDialogsManager)
         )
 
         let onboardingManager = onboardingContextualDialogsManager

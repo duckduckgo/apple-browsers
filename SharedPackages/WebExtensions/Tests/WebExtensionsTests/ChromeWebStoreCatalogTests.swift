@@ -115,6 +115,30 @@ final class ChromeWebStoreCatalogTests: XCTestCase {
         XCTAssertEqual(directIDs, [identifier, otherIdentifier])
     }
 
+    // MARK: - Internal override
+
+    func testOnlyInternalUsersCanInstallExtensionsOutsideTheCatalog() throws {
+        let catalog = try makeCatalog(extensions: ["bitwarden": entry(identifier)])
+        XCTAssertTrue(catalog.allowsInstallation(of: identifier))
+        XCTAssertFalse(catalog.allowsInstallation(of: otherIdentifier))
+
+        internalUser.isInternalUser = true
+        XCTAssertTrue(catalog.allowsInstallation(of: otherIdentifier))
+        XCTAssertFalse(catalog.contains(otherIdentifier), "The override must not add the extension to the catalog")
+        XCTAssertFalse(catalog.allowsInstallation(of: "invalid"))
+    }
+
+    func testInternalOverrideKeepsTheCatalogGatesAndExclusions() throws {
+        internalUser.isInternalUser = true
+        let extensions = ["bitwarden": entry(identifier)]
+        XCTAssertFalse(try makeCatalog(extensions: extensions, webstoreState: "disabled").allowsInstallation(of: otherIdentifier))
+        XCTAssertFalse(try makeCatalog(extensions: extensions, isLaunched: false).allowsInstallation(of: otherIdentifier))
+        for key in ["hiddenExtensionIds", "disabledExtensionIds", "appStoreHiddenExtensionIds"] {
+            let catalog = try makeCatalog(extensions: extensions, managementSettings: [key: [otherIdentifier]], isAppStoreBuild: true)
+            XCTAssertFalse(catalog.allowsInstallation(of: otherIdentifier), key)
+        }
+    }
+
     // MARK: - Remote gates
 
     func testParentFeaturesGateTheWholeCatalog() throws {

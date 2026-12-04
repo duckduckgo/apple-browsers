@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "35e7e916258fe89a179a743c71a67d33cbf8e4c4",
-        "version" : "23.4.0"
+        "revision" : "3bb32609ebd6f382f34275ba32758cbad0883055",
+        "version" : "23.12.0"
       }
     },
     {
@@ -42,7 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "3d71d3a2405ebfae47522117013e96bab06af32d"
+        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
+        "version" : "9.12.0"
       }
     },
     {

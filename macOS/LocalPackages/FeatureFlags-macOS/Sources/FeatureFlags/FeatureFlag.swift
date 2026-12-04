@@ -42,6 +42,13 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
+    /// Onboarding step that adds popular sites to favorites, as an A/B experiment for users with fewer than 5 favorites
+    /// https://app.asana.com/1/137249556945/task/1219830175419009
+    case onboardingFavoritesStepExperiment
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
+    case onboardingSegmentedExperiment
+
     /// Simplified Fire dialog
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
@@ -184,6 +191,9 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866717382557
     case syncSetupBarcodeIsUrlBased
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874982186945
+    case syncPairingUrl
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866615684438
     case exchangeKeysToSyncWithAnotherDevice
@@ -475,6 +485,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215994572643392
     case aiChatNtpScreenshot
 
+    /// Duck.ai "Add Screenshot" in the Duck.ai web app's attach menu (sidebar and full tab).
+    case aiChatDuckAiScreenshot
+
     /// Duck.ai: pasting images and copied files into the address bar and prompt bar prompt.
     /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215994572643392
     case aiChatPasteImages
@@ -486,6 +499,14 @@ public enum FeatureFlag: String, CaseIterable {
     /// Duck.ai: turning long pastes in the New Tab Page omnibar into pasted-text attachments.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1219223530508187
     case aiChatNtpPastedText
+
+    /// Duck.ai: turning long pastes in the address bar and prompt bar prompt into pasted-text attachments.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
+    case aiChatPasteText
+
+    /// Duck.ai: redesigned attachment chips (one rounded pill for image, file, tab and pasted-text chips).
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
+    case aiChatChipRedesign
 
     /// Enables deleting recent AI chats from the New Tab Page omnibar
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216469223760067
@@ -512,10 +533,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213489080183740
     case webViewLookUpAction
-
-    /// Enables the "Sync your bookmarks" promo (Bookmarks panel and Manage Bookmarks) in the promo queue.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219214632218734?focus=true
-    case promoQueueSyncSetupBookmarksPromo
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true
     case defaultBrowserWinBackPromo
@@ -696,10 +713,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218321368831117
     case aiChatBrowserToolRequestAccess
 
-    /// Page Signals: Extended Site Breakage Diagostics
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
-    case pageSignals
-
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
@@ -731,12 +744,22 @@ public enum FeatureFlag: String, CaseIterable {
     /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
+
+    /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
+    case trafficLightObserver
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
 
-    /// Cohorts for the onboarding Chrome extension install experiment
-    public enum OnboardingChromeExtensionCohort: String, FeatureFlagCohortDescribing {
+    /// Cohorts for the onboarding favorites step experiment: only treatment sees the step
+    public enum OnboardingFavoritesStepCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
+    /// Cohorts for the segmented onboarding experiment: only treatment gets the download reason screen
+    public enum OnboardingSegmentedCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
@@ -776,9 +799,21 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .newTabPageRebranding:
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
-            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension), cohortType: OnboardingChromeExtensionCohort.self)
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
         case .onboardingSearchOrChat:
-            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSearchOrChat))
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSearchOrChat))
+        case .onboardingFavoritesStepExperiment:
+            Config(
+                defaultValue: .disabled,
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
+                cohortType: OnboardingFavoritesStepCohort.self
+            )
+        case .onboardingSegmentedExperiment:
+            Config(
+                defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSegmentedExperiment),
+                cohortType: OnboardingSegmentedCohort.self
+            )
         case .fireDialogSimplified:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fireDialogSimplified))
         case .unknownUsernameCategorization:
@@ -832,7 +867,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .adBlockingExtensionEnabledByDefault:
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault), category: .adBlocking)
         case .segmentSkip:
-            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.mvpEnabled), category: .adBlocking)
+            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true, category: .adBlocking)
         case .forceDarkModeOnWebsites:
             Config(source: .remoteReleasable(ForceDarkModeOnWebsitesSubfeature.featureRollout), category: .webExtensions)
         case .syncSeamlessAccountSwitching:
@@ -859,6 +894,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(DBPSubfeature.challengeSolver), category: .dbp)
         case .syncSetupBarcodeIsUrlBased:
             Config(source: .remoteReleasable(SyncSubfeature.syncSetupBarcodeIsUrlBased), category: .sync)
+        case .syncPairingUrl:
+            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.syncPairingUrl), category: .sync)
         case .exchangeKeysToSyncWithAnotherDevice:
             Config(source: .remoteReleasable(SyncSubfeature.exchangeKeysToSyncWithAnotherDevice), category: .sync)
         case .canScanUrlBasedSyncSetupBarcodes:
@@ -1025,12 +1062,18 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarScreenshot), category: .duckAI)
         case .aiChatNtpScreenshot:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.ntpScreenshot), category: .duckAI)
+        case .aiChatDuckAiScreenshot:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.duckAiScreenshot), category: .duckAI)
         case .aiChatPasteImages:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pasteImages), category: .duckAI)
         case .aiChatNtpPasteImages:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.ntpPasteImages), category: .duckAI)
         case .aiChatNtpPastedText:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpPastedText), category: .duckAI)
+        case .aiChatPasteText:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.pasteText), category: .duckAI)
+        case .aiChatChipRedesign:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chipRedesign), category: .duckAI)
         case .aiChatNtpSuggestionsDeletion:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpSuggestionsDeletion), category: .duckAI)
         case .aiChatNtpSuggestedPrompts:
@@ -1047,8 +1090,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.addressBarRecentChats), category: .duckAI)
         case .webViewLookUpAction:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.webViewLookUpAction))
-        case .promoQueueSyncSetupBookmarksPromo:
-            Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.syncSetupBookmarksPromo))
         case .defaultBrowserWinBackPromo:
             Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.defaultBrowserWinBackPromo))
         case .websitesHistoryFirstTimeQuitSurvey:
@@ -1154,12 +1195,10 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatBrowserToolRequestAccess:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.requestAccess), category: .duckAI)
 
-        case .pageSignals:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.pageSignals))
         case .declaredAgeRange:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRange))
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRange))
         case .declaredAgeRangeSparkle:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRangeSparkle))
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRangeSparkle))
         case .appStoreAddToDockOnlyCTA:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appStoreAddToDockOnlyCTA))
         case .appStoreBothDefaultBrowserAndDockCTA:
@@ -1169,9 +1208,11 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatNewChatDefaultModel:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatDefaultModel), category: .duckAI)
         case .aiChatOfferTranslationAndSummarize:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
+        case .trafficLightObserver:
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         }
     }
 

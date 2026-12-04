@@ -18,8 +18,11 @@
 //
 
 import AIChat
+import Bookmarks
 import Core
+import CoreData
 import Foundation
+import Persistence
 
 extension ListOpenTabsBrowserTool {
     convenience init(scopeProvider: @escaping BrowserToolScopeProvider) {
@@ -39,12 +42,34 @@ extension SwitchToTabBrowserTool {
         self.init { targetTabID, context in
             guard let scope = scopeProvider(context), scope.accepts(context) else { return .failure(.unavailable) }
             guard let tab = scope.source.tabsProvider().first(where: { $0.mode == .normal && $0.uid == targetTabID }),
-                  tab.link?.url.isDuckAIURL != true else {
+                  let url = tab.link?.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !url.isDuckAIURL else {
                 return .failure(.notFound)
             }
             guard scope.contains(tab), scope.selectTab(tab) else { return .failure(.unavailable) }
             return .success((tab.link?.displayTitle ?? "", tab.link?.url.absoluteString ?? ""))
         }
+    }
+}
+
+extension OpenTabBrowserTool {
+    convenience init(scopeProvider: @escaping BrowserToolScopeProvider) {
+        self.init { url, context in
+            guard let scope = scopeProvider(context), scope.accepts(context) else { return nil }
+            return scope.openTab?(url)
+        }
+    }
+}
+
+extension CloseTabsBrowserTool {
+    convenience init(scopeProvider: @escaping BrowserToolScopeProvider) {
+        self.init(prepareBatch: { requestedIDs, context in
+            guard let scope = scopeProvider(context), scope.accepts(context),
+                  let resolveTabsToClose = scope.resolveTabsToClose else {
+                return .failure(.unavailable)
+            }
+            return resolveTabsToClose(requestedIDs)
+        })
     }
 }
 
@@ -95,5 +120,62 @@ private func pageLoader(scopeProvider: @escaping BrowserToolScopeProvider, reade
             return .failure(.unavailable)
         }
         return .success(pageContext.withTabId(tabID))
+    }
+}
+
+extension SearchDownloadsBrowserTool {
+    convenience init(readFiles: @escaping @Sendable () throws -> [URL] = { try DownloadsDirectoryHandler().downloadsDirectoryFiles },
+                     scopeProvider: @escaping BrowserToolScopeProvider) {
+        self.init { search, context in
+            guard !Task.isCancelled, let scope = scopeProvider(context), scope.accepts(context) else { return nil }
+            let read = Task.detached(priority: .userInitiated) { () -> [Search.Match]? in
+                guard !Task.isCancelled,
+                      let files = try? readFiles() else { return nil }
+                let entries: [Entry] = files.compactMap { file in
+                    guard !Task.isCancelled, let creationDate = file.creation else { return nil }
+                    return Entry(fileName: file.lastPathComponent, sourceURL: nil, downloadedAt: creationDate)
+                }
+                guard !Task.isCancelled else { return nil }
+                return search.matches(in: entries)
+            }
+            let matches = await withTaskCancellationHandler {
+                await read.value
+            } onCancel: {
+                read.cancel()
+            }
+            guard !Task.isCancelled, scopeProvider(context) === scope, scope.accepts(context) else { return nil }
+            return matches
+        }
+    }
+}
+
+extension SearchBookmarksBrowserTool {
+    convenience init(bookmarksDatabase: CoreDataDatabase, scopeProvider: @escaping BrowserToolScopeProvider) {
+        self.init { search, context in
+            guard !Task.isCancelled, let scope = scopeProvider(context), scope.accepts(context) else { return nil }
+            let readContext = bookmarksDatabase.makeContext(concurrencyType: .privateQueueConcurrencyType,
+                                                           name: "AIChatSearchBookmarks")
+            let matches = await readContext.perform {
+                BrowserToolBookmarkSearch.matches(in: readContext, search: search)
+            }
+            guard !Task.isCancelled, scope.accepts(context), scopeProvider(context) === scope else { return nil }
+            return matches
+        }
+    }
+}
+
+private enum BrowserToolBookmarkSearch {
+    nonisolated static func matches(in context: NSManagedObjectContext, search: SearchBookmarksBrowserTool.Search) -> [SearchBookmarksBrowserTool.Search.Match] {
+        let rootChildren = BookmarkUtils.fetchRootFolder(context)?.childrenArray ?? []
+        let root = rootChildren + BookmarkUtils.fetchOrphanedEntities(context)
+        return search.matches(in: root) { entity in
+            guard entity.isFolder else { return nil }
+            return (entity.title ?? "", { entity.childrenArray })
+        } bookmark: { entity in
+            guard let url = entity.urlObject, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  let host = url.host, !host.isEmpty,
+                  !url.isDuckAIURL else { return nil }
+            return (entity.title ?? host, url)
+        }
     }
 }

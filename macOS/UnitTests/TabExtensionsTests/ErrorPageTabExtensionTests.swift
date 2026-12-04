@@ -38,7 +38,7 @@ extension WKError {
 }
 
 final class ErrorPageTabExtensionTests: XCTestCase {
-    var mockWebViewPublisher: PassthroughSubject<MockWKWebView, Never>!
+    var mockWebViewPublisher: PassthroughSubject<MockErrorPageWebView, Never>!
     var scriptPublisher: PassthroughSubject<MockSpecialErrorPageScriptProvider, Never>!
     var errorPageExtention: SpecialErrorPageTabExtension!
     var credentialCreator: MockCredentialCreator!
@@ -50,7 +50,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     }
 
     override func setUpWithError() throws {
-        mockWebViewPublisher = PassthroughSubject<MockWKWebView, Never>()
+        mockWebViewPublisher = PassthroughSubject<MockErrorPageWebView, Never>()
         scriptPublisher = PassthroughSubject<MockSpecialErrorPageScriptProvider, Never>()
         let featureFlagger = MockFeatureFlagger()
         credentialCreator = MockCredentialCreator()
@@ -87,7 +87,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
 
     @MainActor func testWhenCertificateExpired_ThenTabExtenstionErrorIsExpectedError() {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9814, url: errorURLString)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [], isCurrent: true, isCommitted: true)
@@ -102,7 +102,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
 
     @MainActor func testWhenCertificateSelfSigned_ThenExpectedErrorPageIsShown() {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9807, url: errorURLString)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [], isCurrent: true, isCommitted: true)
@@ -117,7 +117,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
 
     @MainActor func testWhenCertificateWrongHost_ThenExpectedErrorPageIsShown() {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9843, url: errorURLString)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [], isCurrent: true, isCommitted: true)
@@ -148,7 +148,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let userScript = SpecialErrorPageUserScript(localeStrings: SpecialErrorPageUserScript.localeStrings(),
                                                     languageCode: Locale.current.languageCode ?? "en")
         let mockScriptProvider = MockSpecialErrorPageScriptProvider(script: userScript)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
         mockWebViewPublisher.send(mockWebView)
@@ -167,7 +167,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let userScript = SpecialErrorPageUserScript(localeStrings: SpecialErrorPageUserScript.localeStrings(),
                                                     languageCode: Locale.current.languageCode ?? "en")
         let mockScriptProvider = MockSpecialErrorPageScriptProvider(script: userScript)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
         let errorDescription = "some error"
@@ -191,7 +191,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let userScript = SpecialErrorPageUserScript(localeStrings: SpecialErrorPageUserScript.localeStrings(),
                                                     languageCode: Locale.current.languageCode ?? "en")
         let mockScriptProvider = MockSpecialErrorPageScriptProvider(script: userScript)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9843, url: errorURLString)
@@ -212,7 +212,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     @MainActor
     func testWhenLeaveSiteCalled_AndCanGoBackTrue_ThenWebViewGoesBack() {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9843, url: errorURLString)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [], isCurrent: true, isCommitted: true)
@@ -230,7 +230,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     @MainActor
     func testWhenLeaveSiteCalled_AndCanGoBackFalse_ThenTabIsClosedAndNewTabOpened() async {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9843, url: errorURLString)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [], isCurrent: true, isCommitted: true)
@@ -251,7 +251,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     @MainActor
     func testWhenLeaveSiteCalledForPhishingWebsite_ThenTabIsClosedAndNewTabOpened() async {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: phishingURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: phishingURLString)!)
         let mainFrameNavigation = Navigation(identity: NavigationIdentity(nil), responders: ResponderChain(), state: .started, isCurrent: true)
         let urlRequest = URLRequest(url: URL(string: phishingURLString)!)
         let mainFrameTarget = FrameInfo(webView: nil, handle: FrameHandle(rawValue: 1 as UInt64)!, isMainFrame: true, url: URL(string: phishingURLString)!, securityOrigin: .empty)
@@ -276,7 +276,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     func testWhenLeaveSiteCalledForMalwareWebsite_ThenTabIsClosedAndNewTabOpened() async {
         // GIVEN
         detector.isMalicious = { _ in .malware }
-        let mockWebView = MockWKWebView(url: URL(string: phishingURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: phishingURLString)!)
         let mainFrameNavigation = Navigation(identity: NavigationIdentity(nil), responders: ResponderChain(), state: .started, isCurrent: true)
         let urlRequest = URLRequest(url: URL(string: phishingURLString)!)
         let mainFrameTarget = FrameInfo(webView: nil, handle: FrameHandle(rawValue: 1 as UInt64)!, isMainFrame: true, url: URL(string: phishingURLString)!, securityOrigin: .empty)
@@ -300,7 +300,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     @MainActor
     func testWhenVisitSiteCalled_ThenWebViewReloads() {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
 
         // WHEN
@@ -317,7 +317,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let protectionSpace = URLProtectionSpace(host: "", port: 4, protocol: nil, realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         let error = WKError.serverCertificateUntrustedError(sslErrorCode: -9843, url: errorURLString)
         mockWebViewPublisher.send(mockWebView)
         errorPageExtention.navigation(navigation, didFailWith: error)
@@ -346,7 +346,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let protectionSpace = URLProtectionSpace(host: "", port: 4, protocol: nil, realm: nil, authenticationMethod: NSURLAuthenticationMethodClientCertificate)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         errorPageExtention.visitSiteAction()
 
@@ -363,7 +363,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let protectionSpace = URLProtectionSpace(host: "", port: 4, protocol: nil, realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.example.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         // errorPageExtention.leaveSiteAction()
 
@@ -420,7 +420,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
         let protectionSpace = URLProtectionSpace(host: "", port: 4, protocol: nil, realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)
         let action = NavigationAction(request: URLRequest(url: URL(string: "com.different.error")!), navigationType: .custom(.userEnteredUrl), currentHistoryItemIdentity: nil, redirectHistory: nil, isUserInitiated: true, sourceFrame: FrameInfo(frame: .mock()), targetFrame: nil, shouldDownload: false, mainFrameNavigation: nil)
         let navigation = Navigation(identity: .init(nil), responders: .init(), state: .started, redirectHistory: [action], isCurrent: true, isCommitted: true)
-        let mockWebView = MockWKWebView(url: URL(string: errorURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: errorURLString)!)
         mockWebViewPublisher.send(mockWebView)
         errorPageExtention.visitSiteAction()
 
@@ -433,7 +433,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
 
     @MainActor func testWhenPhishingDetected_ThenPhishingErrorPageIsShown() async {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: phishingURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: phishingURLString)!)
         let mainFrameNavigation = Navigation(identity: NavigationIdentity(nil), responders: ResponderChain(), state: .started, isCurrent: true)
         let urlRequest = URLRequest(url: URL(string: phishingURLString)!)
         let mainFrameTarget = FrameInfo(webView: nil, handle: FrameHandle(rawValue: 1 as UInt64)!, isMainFrame: true, url: URL(string: phishingURLString)!, securityOrigin: .empty)
@@ -452,7 +452,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
 
     @MainActor func testWhenPhishingDetected_AndVisitSiteClicked_ThenNavigationProceeds() async {
         // GIVEN
-        let mockWebView = MockWKWebView(url: URL(string: phishingURLString)!)
+        let mockWebView = MockErrorPageWebView(url: URL(string: phishingURLString)!)
         let mainFrameNavigation = Navigation(identity: NavigationIdentity(nil), responders: ResponderChain(), state: .started, isCurrent: true)
         let urlRequest = URLRequest(url: URL(string: phishingURLString)!)
         let mainFrameTarget = FrameInfo(webView: nil, handle: FrameHandle(rawValue: 1 as UInt64)!, isMainFrame: true, url: URL(string: phishingURLString)!, securityOrigin: .empty)
@@ -477,7 +477,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
     @MainActor func testWhenPhishingNotDetected_ThenNavigationProceeds() async {
          // GIVEN
         detector.isMalicious = { _ in .none }
-         let mockWebView = MockWKWebView(url: URL(string: phishingURLString)!)
+         let mockWebView = MockErrorPageWebView(url: URL(string: phishingURLString)!)
         let mainFrameNavigation = Navigation(identity: NavigationIdentity(nil), responders: ResponderChain(), state: .started, isCurrent: true)
         let urlRequest = URLRequest(url: URL(string: phishingURLString)!)
         let mainFrameTarget = FrameInfo(webView: nil, handle: FrameHandle(rawValue: 1 as UInt64)!, isMainFrame: true, url: URL(string: phishingURLString)!, securityOrigin: .empty)
@@ -496,7 +496,7 @@ final class ErrorPageTabExtensionTests: XCTestCase {
      }
 }
 
-class MockWKWebView: NSObject, ErrorPageTabExtensionNavigationDelegate {
+class MockErrorPageWebView: NSObject, ErrorPageTabExtensionNavigationDelegate {
     var canGoBack: Bool = true
     var url: URL?
     var capturedHTML: String = ""

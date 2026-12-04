@@ -84,6 +84,13 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertNil(result, "Expected result to be nil")
     }
 
+    @MainActor func testCaptureScreenshotMessageRoutesToHandler() async throws {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.captureScreenshot.rawValue))
+        _ = try await handler(["mode": "dragToSelect"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockHandler.didCaptureScreenshot, "captureScreenshot should be called")
+    }
+
     @MainActor func testNativeConfigDispatcherAddsEnabledClientToolsAndPreservesOtherValues() async throws {
         let service = makeBrowserToolsService()
         let pixels = PixelKitMock()
@@ -553,6 +560,14 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertNil(result, "Expected result to be nil")
     }
 
+    @MainActor func testAskAboutPage() async throws {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.askAboutPage.rawValue))
+        let result = try await handler(["url": "https://example.com/"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockHandler.didAskAboutPage, "askAboutPage should be called")
+        XCTAssertNil(result, "Expected result to be nil")
+    }
+
     @MainActor func testStoreMigrationData() async throws {
         let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.storeMigrationData.rawValue))
         let result = try await handler([""], WKScriptMessage.mock())
@@ -837,6 +852,14 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
         nil
     }
 
+    var didCaptureScreenshot = false
+
+    @MainActor
+    func captureScreenshot(params: Any, message: UserScriptMessage) async -> (any Encodable)? {
+        didCaptureScreenshot = true
+        return nil
+    }
+
     func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) -> (any Encodable)? {
         didGetConfigValues = true
         return configResponse
@@ -1067,6 +1090,12 @@ final class MockAIChatUserScriptHandler: AIChatUserScriptHandling {
     }
 
     func getAIChats(params: Any, message: any UserScriptMessage) async -> (any Encodable)? {
+        return nil
+    }
+
+    var didAskAboutPage = false
+    func askAboutPage(params: Any, message: any UserScriptMessage) async -> (any Encodable)? {
+        didAskAboutPage = true
         return nil
     }
 

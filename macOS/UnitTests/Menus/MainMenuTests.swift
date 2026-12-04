@@ -22,7 +22,7 @@ import FeatureFlags_macOS
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 
 @testable import Configuration
@@ -880,6 +880,7 @@ class DummyAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplaySummarizationMenuItem = false
     var shouldDisplayTranslationMenuItem = false
     var shouldDisplaySelectionContextMenuItem = false
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool { false }
     var shouldAutomaticallySendPageContext = false
     var shouldAutomaticallySendPageContextTelemetryValue: Bool?
 

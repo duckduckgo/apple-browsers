@@ -89,3 +89,9 @@ enum TranslateOfferAnswer: String {
     /// The Duck.ai button's close, on hover.
     case close
 }
+
+/// What took the Duck.ai button from a translate offer (R10).
+enum TranslateOfferSuppressor: String {
+    case browserTool = "browser_tool"
+    case localModel = "local_model"
+}

@@ -44,7 +44,7 @@ struct RedesignedEscapeHatchModuleView<MenuContent: View>: View {
     let showsReturnToRow: Bool
     @ViewBuilder let menuContent: () -> MenuContent
 
-    @State private var rowHeight: CGFloat = Metrics.thumbnailSize
+    @State private var rowHeight: CGFloat = Metrics.thumbnailSize + Metrics.thumbnailShadowRadius * 2
     @StateObject private var tabCountModel: TabCountModel
     @State private var isReturnToSectionFaded: Bool
     @State private var isReturnToSectionCollapsed: Bool
@@ -180,6 +180,8 @@ struct RedesignedEscapeHatchModuleView<MenuContent: View>: View {
     private var swipeableBodyView: some View {
         SwipeActionView(onCommit: onSwipeCommit) {
             bodyView
+                // Keeps the thumbnail shadow inside the swipe clip, so it isn't cut on the leading edge only.
+                .padding(Metrics.thumbnailShadowRadius)
                 // Include the gaps between the thumbnail, text and menu in the cell's drag target.
                 .contentShape(Rectangle())
                 .fixedSize(horizontal: false, vertical: true)
@@ -187,7 +189,7 @@ struct RedesignedEscapeHatchModuleView<MenuContent: View>: View {
                     // Hosting views can report an empty frame during measurement. Never let that
                     // collapse the swipe container, or its clipped content cannot recover its height.
                     guard frame.height.isFinite, frame.height > 0 else { return }
-                    rowHeight = max(Metrics.thumbnailSize, frame.height)
+                    rowHeight = max(Metrics.thumbnailSize + Metrics.thumbnailShadowRadius * 2, frame.height)
                 }
         } actions: {
             ZStack {
@@ -202,6 +204,7 @@ struct RedesignedEscapeHatchModuleView<MenuContent: View>: View {
         }
         .frame(height: rowHeight)
         .clipShape(RoundedRectangle(cornerRadius: Metrics.thumbnailCornerRadius, style: .continuous))
+        .padding(-Metrics.thumbnailShadowRadius)
     }
 
     private var bodyView: some View {

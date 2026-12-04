@@ -50,8 +50,8 @@ extension StubbedNetworkTests {
             for try await _ in models.install("fr-en") {}
 
             let folder = try #require(models.installed().first { $0.id == "fr-en" }?.folder)
-            #expect(try String(contentsOf: folder.appendingPathComponent("model"), encoding: .utf8) == "hello")
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "model"])
+            #expect(try String(contentsOf: folder.appendingPathComponent("model.txt"), encoding: .utf8) == "hello")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["bundle.json", "model.txt"])
         }
 
         @available(iOS 16, macOS 13, *)
@@ -60,7 +60,7 @@ extension StubbedNetworkTests {
             let models = try makeModels(manifest: manifest(decompressedHash: String(repeating: "0", count: 64)), file: zst)
             await models.refreshManifest()
 
-            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "model")) {
+            await #expect(throws: TranslationModelsError.decompressedHashMismatch(file: "model.txt")) {
                 for try await _ in models.install("fr-en") {}
             }
             #expect(models.installed().isEmpty)
@@ -92,7 +92,7 @@ extension StubbedNetworkTests {
             let models = try makeModels(manifest: manifest(role: "../x"), file: zst)
             await models.refreshManifest()
 
-            await #expect(throws: ModelStoreError.invalidName("../x")) { for try await _ in models.install("fr-en") {} }
+            await #expect(throws: ModelStoreError.invalidName("../x.txt")) { for try await _ in models.install("fr-en") {} }
         }
 
         @available(iOS 16, macOS 13, *)

@@ -51,14 +51,14 @@ struct TranslationManifestTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a bundle's files come from baseUrl and are named after their role", .timeLimit(.minutes(1)))
+    @Test("a bundle's files come from baseUrl and are named after their role, keeping their extension", .timeLimit(.minutes(1)))
     func bundleNamesFilesByRole() throws {
         let bundle = try #require(try TranslationManifest.decode(fixture).bundle(for: "fr-en"))
-        let model = try #require(bundle.files.first { $0.name == "model" })
+        let model = try #require(bundle.files.first { $0.name == "model.bin" })
 
         #expect(bundle.id == "fr-en")
         #expect(bundle.version == "3.0")
-        #expect(bundle.files.map(\.name) == bundle.files.map(\.name).sorted())
+        #expect(bundle.files.map(\.name) == ["lexicalShortlist.bin", "model.bin", "vocab.spm"])
         #expect(model.url == URL(string: "https://models.test/translations/models/fr-en/3.0/base-memory/model.fren.intgemm.alphas.bin.zst"))
         #expect(model.size == 300)
         #expect(model.sha256 == "aa")
@@ -73,35 +73,36 @@ struct TranslationManifestTests {
     @available(iOS 16, macOS 13, *)
     @Test("a pair with one vocabulary passes it for both languages", .timeLimit(.minutes(1)))
     func modelSpecUsesSharedVocab() throws {
-        let folder = try Self.folder(containing: ["model", "vocab", "lexicalShortlist"])
+        let folder = try Self.folder(containing: ["model.bin", "vocab.spm", "lexicalShortlist.bin"])
         let spec = Self.pair(files: ["model": "a/model.bin", "vocab": "a/vocab.spm", "lexicalShortlist": "a/lex.bin"])
             .modelSpec(in: folder)
 
         #expect(spec.sourceLang == "fr")
         #expect(spec.targetLang == "en")
-        #expect(spec.modelPath == folder.appendingPathComponent("model").path)
-        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab").path])
-        #expect(spec.shortlistPath == folder.appendingPathComponent("lexicalShortlist").path)
+        #expect(spec.modelPath == folder.appendingPathComponent("model.bin").path)
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab.spm").path])
+        #expect(spec.shortlistPath == folder.appendingPathComponent("lexicalShortlist.bin").path)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("a pair with split vocabularies passes the source's first", .timeLimit(.minutes(1)))
     func modelSpecUsesSplitVocabs() throws {
-        let folder = try Self.folder(containing: ["model", "srcVocab", "trgVocab", "lexicalShortlist"])
+        let folder = try Self.folder(containing: ["model.bin", "srcVocab.spm", "trgVocab.spm", "lexicalShortlist.bin"])
         let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
             .modelSpec(in: folder)
 
-        #expect(spec.vocabPaths == [folder.appendingPathComponent("srcVocab").path, folder.appendingPathComponent("trgVocab").path])
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("srcVocab.spm").path, folder.appendingPathComponent("trgVocab.spm").path])
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("the vocabularies come from the installed files, not the manifest entry", .timeLimit(.minutes(1)))
     func modelSpecIgnoresManifestFileNames() throws {
-        let folder = try Self.folder(containing: ["model", "vocab", "lexicalShortlist"])
+        let folder = try Self.folder(containing: ["model.npz", "vocab.spm", "lexicalShortlist.bin"])
         let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
             .modelSpec(in: folder)
 
-        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab").path])
+        #expect(spec.modelPath == folder.appendingPathComponent("model.npz").path)
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab.spm").path])
     }
 
     /// A temporary folder holding an empty file for each name.

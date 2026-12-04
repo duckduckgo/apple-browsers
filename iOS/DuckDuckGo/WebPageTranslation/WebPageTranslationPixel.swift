@@ -52,8 +52,8 @@ enum WebPageTranslationPixel: PixelKit.Event {
     case languageDetectionFailed(error: Error)
     case manifestUnavailable(reason: PageTranslationEvent.ManifestProblem, error: Error?)
 
-    /// The pixel for what the package reported; nil for events that have none.
-    init?(_ event: PageTranslationEvent) {
+    /// The pixel for what the package reported.
+    init(_ event: PageTranslationEvent) {
         switch event {
         case .translationFailed(let stage, let partial, let pairID, let error):
             self = .translationFailed(stage: stage, partial: partial, pair: pairID, error: error)
@@ -65,8 +65,6 @@ enum WebPageTranslationPixel: PixelKit.Event {
             self = .languageDetectionFailed(error: error)
         case .manifestUnavailable(let reason, let error):
             self = .manifestUnavailable(reason: reason, error: error)
-        case .modelDeleteFailed:
-            return nil
         }
     }
 
@@ -88,7 +86,11 @@ enum WebPageTranslationPixel: PixelKit.Event {
     }
 
     var frequency: PixelKit.Frequency {
-        .dailyAndCount
+        switch self {
+        // Reported on every page load while there's no list, so only whether a device had none that day counts.
+        case .manifestUnavailable: return .daily
+        default: return .dailyAndCount
+        }
     }
 
     var parameters: [String: String]? {

@@ -3302,9 +3302,12 @@ extension TabViewController: WKNavigationDelegate {
         guard delegate?.tabIsShowingOtherPrompt(self) != true, let addressBar = translationBannerAddressBar() else {
             return
         }
+        // The banner keeps the offer until translatePage knows whether a download is needed: it then shows the
+        // progress, or closes for the download sheet without flashing a progress state first.
+        var isTranslating = false
         translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
-            // Takes the Translate button away at once, so a second tap can't start it twice.
-            self?.translationBannerPresenter.update(.translating(0))
+            guard !isTranslating else { return }
+            isTranslating = true
             self?.translatePage(offer)
         }
     }

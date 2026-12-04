@@ -292,6 +292,36 @@ final class YouTubeAdBlockingPreferencesTests: XCTestCase {
         XCTAssertEqual(SegmentSkipPreferences(store: defaults).setting, .askToSkip, "The last mode is not remembered")
     }
 
+    func testCheckingTheBoxWhileTheDisclaimerIsShownGrantsConsentAndUncheckingWithdrawsIt() {
+        sut = makeSegmentSkipSUT(flagOn: true)
+        sut.pinSegmentSkipDisclosure()
+        XCTAssertTrue(sut.isSegmentSkipDisclaimerVisible)
+
+        sut.segmentSkipEnabled = true
+        XCTAssertTrue(SegmentSkipPreferences(store: defaults).isAnalyticsGranted)
+
+        sut.segmentSkipEnabled = false
+        XCTAssertEqual(SegmentSkipPreferences(store: defaults).analyticsEnabled, false)
+    }
+
+    func testUsersWhoTurnedSegmentSkipOnBeforeTheDisclaimerSeeNoDisclaimer() {
+        SegmentSkipPreferences(store: defaults).setting = .always
+        sut = makeSegmentSkipSUT(flagOn: true)
+
+        sut.pinSegmentSkipDisclosure()
+
+        XCTAssertFalse(sut.isSegmentSkipDisclaimerVisible)
+        XCTAssertFalse(SegmentSkipPreferences(store: defaults).isAnalyticsGranted)
+    }
+
+    func testTheDisclaimerIsNotPinnedWhileTheFeatureIsOff() {
+        sut = makeSegmentSkipSUT(flagOn: false)
+
+        sut.pinSegmentSkipDisclosure()
+
+        XCTAssertNil(SegmentSkipPreferences(store: defaults).shouldHideDisclosure)
+    }
+
     func testPopoverChangesRefreshTheSettingsModel() {
         sut = makeSegmentSkipSUT(flagOn: true)
         let popoverModel = makeSegmentSkipSUT(flagOn: true)

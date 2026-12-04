@@ -79,7 +79,7 @@ struct SettingsYouTubeAdBlockingView: View {
             }
 
             if viewModel.isSegmentSkipAvailable {
-                Section(footer: Text(Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)", url: Self.segmentSkipLearnMoreURL))) {
+                Section(footer: Text(segmentSkipFooter)) {
                     SettingsPickerCellView(label: UserText.segmentSkipTitle,
                                            options: SegmentSkipSetting.allCases,
                                            selectedOption: viewModel.segmentSkipSetting,
@@ -141,7 +141,14 @@ struct SettingsYouTubeAdBlockingView: View {
 
     private static let adBlockingHelpURLString = "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/ad-blocking"
     private static let youTubeAdBlockingLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously")
-    private static let segmentSkipLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics")
+    private static let segmentSkipLearnMoreURL = URL(string: "ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously#sponsored-content")
+
+    /// The analytics disclaimer and its Learn More link show only while turning the feature on would grant consent.
+    private var segmentSkipFooter: AttributedString {
+        guard viewModel.isSegmentSkipDisclaimerVisible else { return AttributedString(UserText.segmentSkipDescription) }
+        return Self.appendingLearnMoreLink(to: "\(UserText.segmentSkipDescription)\n\n\(UserText.segmentSkipDisclaimer)",
+                                           url: Self.segmentSkipLearnMoreURL)
+    }
 
     private var footerAttributedString: AttributedString {
         Self.appendingLearnMoreLink(to: UserText.youTubeAdBlockingToggleFooter, url: Self.youTubeAdBlockingLearnMoreURL)

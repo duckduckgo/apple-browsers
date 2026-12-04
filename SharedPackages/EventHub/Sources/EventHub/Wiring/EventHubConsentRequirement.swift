@@ -58,3 +58,16 @@ public enum EventHubGatedConfigNames {
         "webTelemetry_segmentSkip_errors_day"
     ]
 }
+
+/// Gates the Segment Skip web telemetry configs behind the user's Segment Skip analytics consent,
+/// which both apps read from `SegmentSkipPreferences.isAnalyticsGrantedPublisher`.
+public struct SegmentSkipTelemetryConsentRequirement: EventHubConsentRequirement {
+
+    public let consentID = "segmentSkipTelemetry"
+    public let configNames = EventHubGatedConfigNames.segmentSkipTelemetry
+    public let isGrantedPublisher: AnyPublisher<Bool, Never>
+
+    public init(isGrantedPublisher: AnyPublisher<Bool, Never>) {
+        self.isGrantedPublisher = isGrantedPublisher
+    }
+}

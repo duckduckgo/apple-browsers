@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Combine
 import EventHub
 import Foundation
@@ -31,9 +32,13 @@ final class MacOSEventHubIntegration {
 
     private var cancellables = Set<AnyCancellable>()
 
-    /// - Parameter keyValueStore: `nil` if the dedicated store could not be opened; telemetry then runs
-    ///   in memory only.
-    init(privacyConfigurationManager: PrivacyConfigurationManaging, keyValueStore: ThrowingKeyValueStoring?) {
+    /// - Parameters:
+    ///   - keyValueStore: `nil` if the dedicated store could not be opened; telemetry then runs
+    ///     in memory only.
+    ///   - segmentSkipPreferences: holds the Segment Skip analytics consent its gate reads.
+    init(privacyConfigurationManager: PrivacyConfigurationManaging,
+         keyValueStore: ThrowingKeyValueStoring?,
+         segmentSkipPreferences: SegmentSkipPreferences) {
         if keyValueStore == nil {
             Logger.eventHub.error("Dedicated key value store unavailable — telemetry will not survive a restart")
         }
@@ -57,7 +62,7 @@ final class MacOSEventHubIntegration {
             featureSettingsPublisher: settingsSubject.eraseToAnyPublisher(),
             consentRequirements: [
                 YouTubeAdBlockingTelemetryConsentRequirement(),
-                SegmentSkipTelemetryConsentRequirement()
+                SegmentSkipTelemetryConsentRequirement(isGrantedPublisher: segmentSkipPreferences.isAnalyticsGrantedPublisher)
             ],
             eventMapping: debugEvents
         )

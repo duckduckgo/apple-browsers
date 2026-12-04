@@ -483,6 +483,11 @@
                 "description": "The Segment Skip mode in effect; off while the feature is off",
                 "enum": ["ask", "skip", "off"]
             },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether the user opted in to anonymous Segment Skip breakage reports and Segment Skip is on; false while the feature is off"
+            },
             "channel"
         ]
     },

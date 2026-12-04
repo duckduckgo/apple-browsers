@@ -110,6 +110,17 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
         featureFlagger?.isFeatureOn(.segmentSkip) ?? false
     }
 
+    /// Turning Segment Skip on while this is shown grants its analytics consent.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        segmentSkipPreferences.isDisclaimerVisible
+    }
+
+    /// Call before showing the Segment Skip disclaimer, like `markDisclosureHiddenIfExistingUser()`.
+    func pinSegmentSkipDisclosure() {
+        guard isSegmentSkipAvailable else { return }
+        segmentSkipPreferences.pinDisclosure()
+    }
+
     /// Settings checkbox: checking it always turns on `.askToSkip`.
     var segmentSkipEnabled: Bool {
         get { segmentSkipSetting != .off }
@@ -186,7 +197,7 @@ final class YouTubeAdBlockingPreferences: ObservableObject {
 
     @MainActor
     func openSegmentSkipLearnMoreURL() {
-        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/skip-content-breakage-analytics") else { return }
+        guard let url = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously#sponsored-content") else { return }
         Application.appDelegate.windowControllersManager.show(url: url, source: .ui, newTab: true, selected: true)
     }
 

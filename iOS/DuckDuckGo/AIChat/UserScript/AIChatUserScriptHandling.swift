@@ -658,8 +658,14 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         do {
             let jsonData = try JSONSerialization.data(withJSONObject: params, options: [])
             let decodedStatus = try JSONDecoder().decode(AIChatStatus.self, from: jsonData)
-            aiChatStatusOnPage = decodedStatus.status
-            chatStatusHandler?(decodedStatus.status)
+            if decodedStatus.status == .unknown {
+                // An unrecognized status says nothing about the input, so keep the last known one.
+                let rawStatus = String(describing: (params as? [String: Any])?["status"] ?? "")
+                Logger.aiChat.debug("Ignoring unrecognized response status: \(rawStatus, privacy: .public)")
+            } else {
+                aiChatStatusOnPage = decodedStatus.status
+                chatStatusHandler?(decodedStatus.status)
+            }
             if let attachments = decodedStatus.attachments {
                 inputBoxHandler?.attachmentUsage = attachments
             }

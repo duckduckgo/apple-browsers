@@ -148,13 +148,18 @@ public final class TabSidebarModel: ObservableObject {
     }
 
     func moveUp(_ id: TabSidebarItem.ID) {
-        guard let index = content.tabs.firstIndex(where: { $0.id == id }), index > 0 else { return }
-        send(.move(id, toIndex: index - 1))
+        move(id, by: -1)
     }
 
     func moveDown(_ id: TabSidebarItem.ID) {
-        guard let index = content.tabs.firstIndex(where: { $0.id == id }), index < content.tabs.count - 1 else { return }
-        send(.move(id, toIndex: index + 1))
+        move(id, by: 1)
+    }
+
+    /// Moves within the tab's own section: pinned tabs reorder among pinned tabs, others among others.
+    private func move(_ id: TabSidebarItem.ID, by offset: Int) {
+        let section = content.pinned.contains { $0.id == id } ? content.pinned : content.tabs
+        guard let index = section.firstIndex(where: { $0.id == id }), section.indices.contains(index + offset) else { return }
+        send(.move(id, toIndex: index + offset))
     }
 
     /// `gap` is an insertion point in `tabs`, from 0 (above the first row) to `tabs.count` (below the last).

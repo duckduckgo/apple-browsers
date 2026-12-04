@@ -129,6 +129,22 @@ struct TabSidebarModelActionTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Pinned tabs move among pinned tabs only", .timeLimit(.minutes(1)))
+    func pinnedTabsMoveWithinPinnedSection() {
+        var sent: [TabSidebarAction] = []
+        let pinned = ["p1", "p2", "p3"].map { TabSidebarItem(id: $0, title: $0) }
+        let tabs = [TabSidebarItem(id: "a", title: "A")]
+        let model = TabSidebarModel(content: TabSidebarContent(pinned: pinned, tabs: tabs, selectedID: "a")) { sent.append($0) }
+
+        model.moveUp("p2")
+        model.moveDown("p2")
+        model.moveUp("p1")
+        model.moveDown("p3")
+
+        #expect(sent == [.move("p2", toIndex: 0), .move("p2", toIndex: 2)])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Dropping below the last row moves a tab to the end", .timeLimit(.minutes(1)))
     func dropAtEndMovesToLastIndex() {
         let (model, sent) = makeModel()

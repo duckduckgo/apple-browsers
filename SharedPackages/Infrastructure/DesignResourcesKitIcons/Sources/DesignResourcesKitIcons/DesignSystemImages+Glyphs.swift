@@ -357,6 +357,8 @@ public extension DesignSystemImages {
             public static var shieldBlocked: DesignSystemImage { .init(resource: .shieldBlocked16) }
             public static var shieldCheck: DesignSystemImage { .init(resource: .shieldCheck16) }
             public static var sidebar: DesignSystemImage { .init(resource: .sidebar16) }
+            public static var sidebarLeftClose: DesignSystemImage { .init(resource: .sidebarLeftClose16) }
+            public static var sidebarLeftOpen: DesignSystemImage { .init(resource: .sidebarLeftOpen16) }
             public static var sidebarSearch: DesignSystemImage { .init(resource: .sidebarSearch16) }
             public static var siteBreakage: DesignSystemImage { .init(resource: .siteBreakage16) }
             public static var skipRecolorable: DesignSystemImage { .init(resource: .skipRecolorable16) }

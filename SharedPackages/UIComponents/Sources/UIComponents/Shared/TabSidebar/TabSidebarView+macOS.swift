@@ -238,6 +238,7 @@ private struct TabSidebarMacPinnedTile: View {
     @State private var isHovered = false
 
     private var title: String { item.title.isEmpty ? strings.untitled : item.title }
+    private var muteLabel: String { item.audio == .muted ? strings.unmuteTab : strings.muteTab }
 
     var body: some View {
         Button {
@@ -250,6 +251,13 @@ private struct TabSidebarMacPinnedTile: View {
         .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // The same actions as a row; the tab menu stays one VoiceOver command away.
+        .accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
+        .accessibilityAction(named: strings.moveUp) { model.moveUp(item.id) }
+        .accessibilityAction(named: strings.moveDown) { model.moveDown(item.id) }
+        .if(item.audio != nil) { view in
+            view.accessibilityAction(named: muteLabel) { model.send(.toggleMute(item.id)) }
+        }
         .onHover { isHovered = $0 }
         .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
         .help(title)
@@ -287,8 +295,7 @@ private enum TabSidebarMacGlyph {
 /// The sidebar toggle's glyphs: each shows what a click does.
 public enum TabSidebarMacIcon {
     public static func sidebar(opens: Bool) -> NSImage {
-        let name = opens ? "Sidebar-Left-Open-16" : "Sidebar-Left-Close-16"
-        return Bundle.module.image(forResource: name) ?? NSImage()
+        opens ? DesignSystemImages.Glyphs.Size16.sidebarLeftOpen : DesignSystemImages.Glyphs.Size16.sidebarLeftClose
     }
 }
 

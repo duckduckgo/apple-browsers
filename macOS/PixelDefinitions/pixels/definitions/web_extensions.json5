@@ -544,6 +544,34 @@
             "channel"
         ]
     },
+    "web_extension_api_gaps_protonpass_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Proton Pass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_dashlane_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Dashlane extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
     "m_mac_web_extension_state_checked_macos": {
         "description": "Fires on each web-extension consistency check (denominator for the not-loaded rate).",
         "owners": ["miasma13"],
@@ -736,12 +764,6 @@
             "appVersion",
             "pixelSource",
             "channel",
-            {
-                "key": "last_stage",
-                "type": "string",
-                "enum": ["none", "background_received", "config_read", "settings_checked", "site_checked", "response_sent"],
-                "description": "Optional: present only while the cpmInitProgress subfeature is on. Furthest init step the extension reported for the silent tab's page: the background received init, read its configuration, read the user setting, checked the site, or answered the page's init (response_sent). None means no step was reported or attributable to the tab. Marks travel over the same native channel that can fail, so none cannot distinguish a lost report from an init that never started. A mark is never counted as an answer. Temporary: removed when the investigation of failures after the background wakes is closed."
-            },
             {
                 "key": "tabs",
                 "type": "string",

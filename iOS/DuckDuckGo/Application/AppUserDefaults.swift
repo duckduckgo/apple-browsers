@@ -76,6 +76,7 @@ public class AppUserDefaults: AppSettings {
     struct Keys {
         static let autocompleteKey = "com.duckduckgo.app.autocompleteDisabledKey"
         static let recentlyVisitedSites = "com.duckduckgo.app.recentlyVisitedSitesKey"
+        static let askToTranslatePages = "com.duckduckgo.app.askToTranslatePagesKey"
 
         // This key's value is a leftover from previous approach. It's not changed to prevent the need of migration.
         static let currentThemeStyleKey = "com.duckduckgo.app.currentThemeNameKey"
@@ -176,6 +177,15 @@ public class AppUserDefaults: AppSettings {
             userDefaults?.setValue(newValue, forKey: Keys.recentlyVisitedSites)
         }
 
+    }
+
+    var askToTranslatePages: Bool {
+        get {
+            return userDefaults?.bool(forKey: Keys.askToTranslatePages, defaultValue: true) ?? true
+        }
+        set {
+            userDefaults?.setValue(newValue, forKey: Keys.askToTranslatePages)
+        }
     }
 
     var currentThemeStyle: ThemeStyle {

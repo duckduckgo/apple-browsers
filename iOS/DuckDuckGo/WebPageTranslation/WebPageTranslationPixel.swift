@@ -132,35 +132,29 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case .manifestUnavailable(let reason, _):
             return [Parameter.reason: reason.rawValue]
         case .downloadCompleted(let pair, let duration):
-            return [Parameter.pair: pair,
-                    Parameter.duration: Self.bucket(duration, below: [(2, "<2s"), (5, "2-5s"), (10, "5-10s"), (30, "10-30s"), (60, "30-60s")],
-                                                    otherwise: ">60s")]
+            return [Parameter.pair: pair, Parameter.duration: Self.bucket(duration, [0, 2, 5, 10, 30, 60])]
         case .viewportTranslated(let pair, let duration, let coldEngine, let units):
             return [Parameter.pair: pair,
-                    Parameter.duration: Self.bucket(duration, below: [(1, "<1s"), (2, "1-2s"), (3, "2-3s"), (5, "3-5s"), (10, "5-10s")],
-                                                    otherwise: ">10s"),
+                    Parameter.duration: Self.bucket(duration, [0, 1, 2, 3, 5, 10]),
                     Parameter.engine: coldEngine ? "cold" : "warm",
-                    Parameter.units: Self.unitsBucket(units)]
+                    Parameter.units: Self.bucket(Double(units), Self.unitBuckets)]
         case .pageTranslated(let pair, let duration, let coldEngine, let units, let written):
             return [Parameter.pair: pair,
-                    Parameter.duration: Self.bucket(duration, below: [(5, "<5s"), (10, "5-10s"), (20, "10-20s"), (30, "20-30s"), (60, "30-60s")],
-                                                    otherwise: ">60s"),
+                    Parameter.duration: Self.bucket(duration, [0, 5, 10, 20, 30, 60]),
                     Parameter.engine: coldEngine ? "cold" : "warm",
-                    Parameter.units: Self.unitsBucket(units),
-                    Parameter.coverage: written >= units ? "100%" : Double(written) >= Double(units) * 0.9 ? "90-99%" : "<90%"]
+                    Parameter.units: Self.bucket(Double(units), Self.unitBuckets),
+                    Parameter.coverage: Self.bucket(Double(written) / Double(max(units, 1)) * 100, [0, 90, 100])]
         }
     }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
-    /// The label of the first bound `value` is under, else `otherwise`. Bounds go from lowest to highest.
-    private static func bucket(_ value: Double, below bounds: [(Double, String)], otherwise: String) -> String {
-        bounds.first { value < $0.0 }?.1 ?? otherwise
+    /// The bucket's lower bound: the highest of `bounds` that `value` reaches. Bounds go from lowest to highest, starting at 0.
+    private static func bucket(_ value: Double, _ bounds: [Int]) -> String {
+        String(bounds.last { Double($0) <= value } ?? 0)
     }
 
-    private static func unitsBucket(_ units: Int) -> String {
-        bucket(Double(units), below: [(100, "<100"), (500, "100-500"), (2000, "500-2000")], otherwise: ">2000")
-    }
+    private static let unitBuckets = [0, 100, 500, 2000]
 
     private enum Parameter {
         static let pair = "pair"

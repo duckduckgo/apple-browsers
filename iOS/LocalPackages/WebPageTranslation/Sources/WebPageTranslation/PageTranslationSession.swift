@@ -29,7 +29,7 @@ public protocol PageTranslationBridging: AnyObject {
 
 public protocol PageTranslating: Sendable {
     /// Whether the pair's model is in memory, so translating it won't load it first.
-    func isLoaded(_ pairID: String) async -> Bool
+    func isLoaded(_ pairID: String) -> Bool
     func needsDownload(_ pairID: String) async -> Bool
     /// Makes the pair ready to translate, reporting download progress from 0 to 1; only 1 when it's installed.
     func prepare(_ pairID: String) -> AsyncThrowingStream<Double, Error>
@@ -162,7 +162,7 @@ public final class PageTranslationSession {
                 progress?.translationDidProgress(.translating(0))
             }
             let start = Self.now
-            let coldEngine = await !translator.isLoaded(offer.pairID)
+            let coldEngine = !translator.isLoaded(offer.pairID)
             let (units, documentID) = try await bridge.extract()
             var pageProgress = PageProgress(tracking: units)
             let limit = batchCharacterLimit()

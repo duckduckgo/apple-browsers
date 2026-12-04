@@ -565,7 +565,7 @@ struct OnboardingIntroContentProviderTests {
         }
 
         @available(iOS 16, macOS 13, *)
-        @Test("The VPN reason's table reuses the ad-blocking rows without AI chat and trackers, then adds two subscription VPN rows", .timeLimit(.minutes(1)))
+        @Test("The VPN reason's table reuses the ad-blocking rows without AI chat and trackers, then adds one subscription VPN row", .timeLimit(.minutes(1)))
         func vpnFeaturesReuseAdBlockingRows() {
             // WHEN
             let features = RebrandedComparisonTableModel.browserFeatures(for: .vpn)
@@ -577,10 +577,9 @@ struct OnboardingIntroContentProviderTests {
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.cookiePopupsAndAds,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.duckplayer,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.privateSearch,
-                BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.hideLocationWithVPN,
                 BrowsersComparisonModel.PrivacyFeature.UserText.BrowsersComparison.Features.secureWiFiWithVPN
             ])
-            #expect(features.map(\.ddgAvailability) == [.available, .available, .available, .subscription, .subscription])
+            #expect(features.map(\.ddgAvailability) == [.available, .available, .available, .subscription])
             #expect(features.allSatisfy { $0.competitorAvailability == .unavailable })
         }
 
@@ -636,7 +635,7 @@ struct OnboardingIntroContentProviderTests {
         }
 
         @available(iOS 16, macOS 13, *)
-        @Test("Check subscription reminder content bolds the Settings path", .timeLimit(.minutes(1)))
+        @Test("Check subscription reminder content bolds the Settings path on its own line", .timeLimit(.minutes(1)))
         func checkSubscriptionReminderContent() {
             // GIVEN
             let sut = OnboardingIntroContentProvider(flowType: .default, featureFlagger: MockFeatureFlagger())
@@ -646,7 +645,7 @@ struct OnboardingIntroContentProviderTests {
 
             // THEN
             #expect(result.title == UserText.Onboarding.SubscriptionReminder.title)
-            #expect(String(result.message.characters) == "Add the subscription anytime in Settings > DuckDuckGo Subscription.")
+            #expect(String(result.message.characters) == "Add the subscription anytime in\nSettings > DuckDuckGo Subscription.")
             let boldText = result.message.runs
                 .filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
                 .map { String(result.message[$0.range].characters) }
@@ -1366,8 +1365,8 @@ struct OnboardingIntroContentProviderTests {
         private static let expectedListOptions: [OnboardingDownloadReasonContent.Option] = [
             .init(reason: .browserPrivately, asset: .icon(.search), title: UserText.Onboarding.DownloadReason.List.browsePrivately),
             .init(reason: .privateAIChat, asset: .icon(.aiChat), title: UserText.Onboarding.DownloadReason.List.chatWithAI),
-            .init(reason: .blockAds, asset: .icon(.adsBlocked), title: UserText.Onboarding.DownloadReason.List.blockAds),
             .init(reason: .noAI, asset: .icon(.block), title: UserText.Onboarding.DownloadReason.List.removeAI),
+            .init(reason: .blockAds, asset: .icon(.adsBlocked), title: UserText.Onboarding.DownloadReason.List.blockAds),
             .init(reason: .vpn, asset: .icon(.vpn), title: UserText.Onboarding.DownloadReason.vpn)
         ]
 

@@ -186,6 +186,8 @@ struct Launching: LaunchingHandling {
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -194,6 +196,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
@@ -300,6 +303,7 @@ struct Launching: LaunchingHandling {
                                                             featureUsageProvider: featureUsageProvider,
                                                             dbpRunPrerequisitesDelegate: dbpService.dbpIOSPublicInterface)
         let subscriptionService = SubscriptionService(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                      keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                                       featureFlagger: featureFlagger,
                                                       onboardingVPNExperimentMetrics: .live,
                                                       notificationCenter: .default)
@@ -487,7 +491,7 @@ struct Launching: LaunchingHandling {
         let mainViewController = mainCoordinator.controller
         let mainMenuBookmarks = mainViewController.mainMenuBookmarks
         let bookmarksMenuTree = BookmarksMenuTree(children: { mainMenuBookmarks.children(ofFolderWithID: $0) })
-        let mainMenuService = MainMenuService(featureFlagger: featureFlagger, contextProvider: { [weak mainViewController] in
+        let mainMenuService = MainMenuService(contextProvider: { [weak mainViewController] in
             .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled, fireModeEnabled: fireModeCapability.isFireModeEnabled,
                   aiChatEnabled: aiChatSettings.isAIChatEnabled, favorites: mainMenuBookmarks.favorites,
                   isOnboarding: mainViewController?.needsToShowOnboardingIntro() ?? false)
@@ -518,6 +522,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,

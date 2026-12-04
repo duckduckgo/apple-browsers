@@ -100,6 +100,9 @@ struct UserText {
     static let webExtensionUnnamedExtension = NSLocalizedString("webExtensions.unnamed", value: "Extension", comment: "Fallback for an unnamed web extension")
     static let webExtensionAddedTitle = NSLocalizedString("webExtensions.added.title", value: "“%@” added!", comment: "Popover title shown by a newly installed extension's toolbar button; placeholder is the extension name")
     static let webExtensionAddedMessage = NSLocalizedString("webExtensions.added.message", value: "You can access this extension from here. We've also turned off DuckDuckGo's built-in autofill.", comment: "Popover message shown by a newly installed extension's toolbar button")
+    static let webExtensionUpdatePermissionsTitle = NSLocalizedString("webExtensions.updatePermissions.title", value: "%@ needs new permissions", comment: "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name")
+    static let webExtensionUpdatePermissionsMessage = NSLocalizedString("webExtensions.updatePermissions.message", value: "An update turned %@ off. To turn it back on, accept its new permissions:", comment: "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name")
+    static let webExtensionUpdatePermissionsAccept = NSLocalizedString("webExtensions.updatePermissions.accept", value: "Accept Permissions", comment: "Button that grants an updated extension its new permissions and turns it back on")
     static let webExtensionPermissionExplanation = NSLocalizedString("webExtensions.permissions.explanation", value: "It can:", comment: "Introduction to extension permission list")
     static let webExtensionNoPermissions = NSLocalizedString("webExtensions.permissions.none", value: "No additional permissions requested.", comment: "Extension requests no permissions")
     static let webExtensionInstall = NSLocalizedString("webExtensions.install.button", value: "Add Extension", comment: "Approve extension installation")
@@ -1121,7 +1124,10 @@ struct UserText {
             value: "%#@characters@",
             comment: "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)"
         )
-        return String.localizedStringWithFormat(template, count)
+        let display = count >= 10_000
+            ? count.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+            : count.formatted(.number)
+        return String.localizedStringWithFormat(template, count, display)
     }
     static func aiChatPromptOverLimitError(_ excess: Int) -> String {
         let template = NSLocalizedString(

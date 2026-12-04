@@ -46,6 +46,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
+    case onboardingSegmentedExperiment
+
     /// Simplified Fire dialog
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
@@ -99,6 +102,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// Failsafe for waiting on embedded background content before restoring web pages.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218931841045393
     case webExtensionStateRestorationGate
+
+    /// Shows the toolbar prompt for accepting the permissions an update added to an extension it turned off.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221134881731920
+    case webExtensionUpdatePermissionsPrompt
 
     /// Turns Bitwarden on or off. While off, an installed Bitwarden is disabled but kept with its data, and the
     /// Debug menu hides Install Bitwarden. Turning the flag back on doesn't re-enable Bitwarden; the user does.
@@ -755,6 +762,12 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
+    /// Cohorts for the segmented onboarding experiment: only treatment gets the download reason screen
+    public enum OnboardingSegmentedCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     private struct Config {
         let defaultValue: FeatureFlagDefaultValue
         let source: FeatureFlagSource
@@ -799,6 +812,12 @@ extension FeatureFlag: FeatureFlagDescribing {
                 source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
                 cohortType: OnboardingFavoritesStepCohort.self
             )
+        case .onboardingSegmentedExperiment:
+            Config(
+                defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSegmentedExperiment),
+                cohortType: OnboardingSegmentedCohort.self
+            )
         case .fireDialogSimplified:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fireDialogSimplified))
         case .unknownUsernameCategorization:
@@ -829,6 +848,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.lightweightReloadOnDataClear), category: .webExtensions)
         case .webExtensionStateRestorationGate:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.stateRestorationGate), category: .webExtensions)
+        case .webExtensionUpdatePermissionsPrompt:
+            Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.updatePermissionsPrompt), category: .webExtensions)
         case .cpmBackgroundLoadRestart:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.cpmBackgroundLoadRestart), category: .webExtensions)
         case .cpmNetworkProcessRecovery:

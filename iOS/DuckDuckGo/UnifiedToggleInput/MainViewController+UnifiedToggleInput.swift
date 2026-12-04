@@ -1126,7 +1126,8 @@ private extension MainViewController {
         let headerView = AIChatTabChatHeaderView(isFireModeEnabled: fireModeCapability.isFireModeEnabled,
                                                  shouldShowImageGeneration: featureFlagger.isFeatureOn(.aiChatNativeSidebar),
                                                  usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled,
-                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger))
+                                                 layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger,
+                                                                                        homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
         headerView.delegate = self
         headerView.newTabOpening = newTabTransitions
         headerView.translatesAutoresizingMaskIntoConstraints = false
@@ -1753,7 +1754,20 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidRequestAIVoiceChat() {
-        onDuckAIVoiceModeRequested()
+        let isEmptyDuckAIChat = currentTab?.isAITab == true && unifiedToggleInputCoordinator?.hasSubmittedPrompt == false
+        guard featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat), isEmptyDuckAIChat else {
+            onDuckAIVoiceModeRequested()
+            return
+        }
+        startDuckAIVoiceMode(from: .addressBar, entrySource: isPad ? .ipadTogglePrompt : .addressBarPrompt, staysInCurrentTab: true)
+    }
+
+    func unifiedToggleInputDidRequestAIVoiceChatInCurrentChat() {
+        pixelFiring?.fire(Pixel.Event.voiceEntryPointTapped,
+                          options: .parameters([PixelParameters.source: VoiceEntryPointSource.duckAIChat.rawValue]))
+        guard !presentNoMicPermissionReminderIfNeeded() else { return }
+        unifiedToggleInputCoordinator?.dismissOmnibarKeyboard()
+        unifiedToggleInputCoordinator?.startVoiceSessionInCurrentChat()
     }
 
     func unifiedToggleInputDidRequestAIChat(prefilledText: String) {
@@ -2002,9 +2016,19 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
         newTab(reuseExisting: false, allowingKeyboard: true)
     }
 
-    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
     func aiChatTabChatHeaderDidTapNewSearch() {
         fireHeaderPlusMenuPixel(.newSearch)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    func aiChatTabChatHeaderDidTapHome() {
+        pixelFiring?.fire(AIChatHeaderHomeButtonPixel.tapped(simplifiedPromptBox: SimplifiedPromptBoxFeature(featureFlagger: featureFlagger).isAvailable),
+                          frequency: .dailyAndCount)
+        openNewSearchTabFromAIChatTabHeader()
+    }
+
+    /// Force-search NTP. Override mode without committing — preserved toggle preference must survive.
+    private func openNewSearchTabFromAIChatTabHeader() {
         recordUserOpenedTab()
         recordDuckAISessionPendingExit(.searchStarted)
         newTabTransitions.open {

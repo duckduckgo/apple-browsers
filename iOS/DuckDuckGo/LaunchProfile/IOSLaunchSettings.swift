@@ -53,6 +53,8 @@ enum IOSLaunchSettings {
         var appConfigurationDefaults: UserDefaults
         var aiChatDebugSettings: AIChatDebugSettingsHandling
         var statistics: StatisticsUserDefaults
+        /// The app's key-value file store, opened only when a key writes to it.
+        var appKeyValueStore: () throws -> ThrowingKeyValueStoring
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
@@ -69,7 +71,8 @@ enum IOSLaunchSettings {
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
-                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults))
+                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
+                        appKeyValueStore: dependencies.appKeyValueStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }

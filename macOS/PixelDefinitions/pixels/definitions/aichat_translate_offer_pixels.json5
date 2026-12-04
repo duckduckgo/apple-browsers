@@ -20,27 +20,5 @@
                 "type": "boolean"
             }
         ]
-    },
-    "m_mac_aichat_translate_pages_setting_changed": {
-        "description": "The Translate Pages mode changed in Settings > AI Features > Browser Access. Not fired when a reset leaves the mode as it was, or for changes to the language list.",
-        "owners": ["jotaemepereira"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["daily_count"],
-        "parameters": [
-            "appVersion",
-            "channel",
-            {
-                "key": "value",
-                "description": "The mode after the change.",
-                "type": "string",
-                "enum": ["always_ask", "never_ask"]
-            },
-            {
-                "key": "via",
-                "description": "What changed it: dropdown (the mode menu), reset (the row's reset) or reset_all (Reset All).",
-                "type": "string",
-                "enum": ["dropdown", "reset", "reset_all"]
-            }
-        ]
     }
 }

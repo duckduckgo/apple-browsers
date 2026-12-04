@@ -462,7 +462,7 @@
     "m_mac_web_extension_daily_ad_blocking_state": {
         "description": "Fires once daily to report whether YouTube ad blocking is currently enabled (feature flag on and user opted in).",
         "owners": ["miasma13"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",

@@ -50,30 +50,78 @@ public struct DeviceActivityPage {
     }
 }
 
+public enum DeviceActivityReviewState: Equatable {
+    case unavailable
+    case uninitialized
+    /// A nil date is the baseline for an account whose history was empty.
+    case reviewed(through: Date?)
+}
+
 @MainActor
-final class DeviceActivityViewModel: ObservableObject, Identifiable {
+public final class DeviceActivityViewModel: ObservableObject, Identifiable {
     enum Phase {
         case initial, loading, moreAvailable, finished, failed, accountChanged
     }
 
     private static let emptyPageDelayNanoseconds: UInt64 = 2_000_000_000
 
+    private static let reviewDelayNanoseconds: UInt64 = 3_000_000_000
+
+    @Published private var reviewState: DeviceActivityReviewState
     @Published private(set) var entries: [DeviceActivityEntry] = []
     @Published private(set) var phase: Phase = .initial
 
     private let fetchPage: DeviceActivityPage.Fetch
     private let sleep: (UInt64) async throws -> Void
 
-    init(fetchPage: @escaping DeviceActivityPage.Fetch, sleep: @escaping (UInt64) async throws -> Void = Task.sleep(nanoseconds:)) {
+    private let saveReview: (Date?) throws -> Void
+
+    init(
+        fetchPage: @escaping DeviceActivityPage.Fetch,
+        reviewState: DeviceActivityReviewState,
+        saveReview: @escaping (Date?) throws -> Void,
+        sleep: @escaping (UInt64) async throws -> Void = Task.sleep(nanoseconds:)
+    ) {
         self.fetchPage = fetchPage
+        self.reviewState = reviewState
+        self.saveReview = saveReview
         self.sleep = sleep
     }
 
-    convenience init(makePageFetcher: () throws -> DeviceActivityPage.Fetch) {
+    public convenience init(
+        makePageFetcher: () throws -> DeviceActivityPage.Fetch,
+        reviewState: DeviceActivityReviewState,
+        saveReview: @escaping (Date?) throws -> Void
+    ) {
+        let fetcher = Result { try makePageFetcher() }
+        self.init(fetchPage: { try await fetcher.get()() }, reviewState: reviewState, saveReview: saveReview)
+    }
+
+    func isNewActivity(_ entry: DeviceActivityEntry) -> Bool {
+        guard case .reviewed(let through) = reviewState else { return false }
+        return through.map { entry.date > $0 } ?? true
+    }
+
+    func markAsReviewedAfterDelay() async {
+        guard let newest = entries.max(by: { $0.date < $1.date }), isNewActivity(newest) else { return }
         do {
-            self.init(fetchPage: try makePageFetcher())
+            try await sleep(Self.reviewDelayNanoseconds)
+            try Task.checkCancellation()
+            try saveReview(newest.date)
+            reviewState = .reviewed(through: newest.date)
         } catch {
-            self.init(fetchPage: { throw error })
+            return
+        }
+    }
+
+    private func seedReviewStateIfNeeded(from page: DeviceActivityPage) {
+        guard case .uninitialized = reviewState else { return }
+        let newestDate = page.entries.map(\.date).max()
+        do {
+            try saveReview(newestDate)
+            reviewState = .reviewed(through: newestDate)
+        } catch {
+            reviewState = .unavailable
         }
     }
 
@@ -87,6 +135,7 @@ final class DeviceActivityViewModel: ObservableObject, Identifiable {
                 let page = try await fetchPage()
                 try Task.checkCancellation()
                 if !page.entries.isEmpty || !page.hasMore {
+                    seedReviewStateIfNeeded(from: page)
                     entries.append(contentsOf: page.entries)
                     phase = page.hasMore ? .moreAvailable : .finished
                     return

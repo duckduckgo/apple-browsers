@@ -31,7 +31,7 @@ final class DeviceActivityViewModelTests: XCTestCase {
             requests += 1
             guard requests == 1 else { throw URLError(.notConnectedToInternet) }
             return DeviceActivityPage(entries: [self.entry], hasMore: true)
-        })
+        }, reviewState: .unavailable, saveReview: { _ in })
         await model.loadNextPage()
         XCTAssertEqual(model.phase, .moreAvailable)
         await model.loadNextPage()
@@ -47,7 +47,7 @@ final class DeviceActivityViewModelTests: XCTestCase {
         let model = DeviceActivityViewModel(fetchPage: {
             requests += 1
             return DeviceActivityPage(entries: requests == 1 ? [] : [self.entry], hasMore: requests == 1)
-        }, sleep: { _ in waits += 1 })
+        }, reviewState: .unavailable, saveReview: { _ in }, sleep: { _ in waits += 1 })
         await model.loadNextPage()
         XCTAssertEqual(waits, 1)
         XCTAssertEqual(model.entries.map(\.id), ["first"])
@@ -55,18 +55,19 @@ final class DeviceActivityViewModelTests: XCTestCase {
     }
 
     func testEmptyFinalPageFinishes() async {
-        let model = DeviceActivityViewModel(fetchPage: { DeviceActivityPage(entries: [], hasMore: false) })
+        let model = DeviceActivityViewModel(fetchPage: { DeviceActivityPage(entries: [], hasMore: false) },
+                                            reviewState: .unavailable, saveReview: { _ in })
         await model.loadNextPage()
         XCTAssertTrue(model.entries.isEmpty)
         XCTAssertEqual(model.phase, .finished)
     }
 
     func testStorageFailureAndAccountChangeHaveDifferentOutcomes() async {
-        let unavailable = DeviceActivityViewModel(makePageFetcher: { throw URLError(.cannotOpenFile) })
+        let unavailable = DeviceActivityViewModel(makePageFetcher: { throw URLError(.cannotOpenFile) }, reviewState: .unavailable, saveReview: { _ in })
         await unavailable.loadNextPage()
         XCTAssertEqual(unavailable.phase, .failed)
 
-        let disconnected = DeviceActivityViewModel(makePageFetcher: { throw CancellationError() })
+        let disconnected = DeviceActivityViewModel(makePageFetcher: { throw CancellationError() }, reviewState: .unavailable, saveReview: { _ in })
         await disconnected.loadNextPage()
         XCTAssertEqual(disconnected.phase, .accountChanged)
     }
@@ -80,7 +81,7 @@ final class DeviceActivityViewModelTests: XCTestCase {
                 started.fulfill()
             }
             return DeviceActivityPage(entries: [self.entry], hasMore: false)
-        })
+        }, reviewState: .unavailable, saveReview: { _ in })
         let task = Task { await model.loadNextPage() }
         await fulfillment(of: [started], timeout: 2)
         task.cancel()
@@ -88,5 +89,110 @@ final class DeviceActivityViewModelTests: XCTestCase {
         await task.value
         XCTAssertTrue(model.entries.isEmpty)
         XCTAssertEqual(model.phase, .initial)
+    }
+
+    func testExistingHistorySeedsWithoutHighlighting() async {
+        let entry = self.entry
+        var saves: [Date?] = []
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .uninitialized,
+            saveReview: { saves.append($0) }
+        )
+        await model.loadNextPage()
+        XCTAssertFalse(model.isNewActivity(entry))
+        XCTAssertEqual(saves, [entry.date])
+    }
+
+    func testNewActivityHighlightsUntilReviewDelay() async {
+        let entry = self.entry
+        var saves: [Date?] = []
+        var delay: UInt64?
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: entry.date.addingTimeInterval(-1)),
+            saveReview: { saves.append($0) },
+            sleep: { delay = $0 }
+        )
+        await model.loadNextPage()
+        XCTAssertTrue(model.isNewActivity(entry))
+        XCTAssertTrue(saves.isEmpty)
+        await model.markAsReviewedAfterDelay()
+        XCTAssertEqual(delay, 3_000_000_000)
+        XCTAssertEqual(saves, [entry.date])
+        XCTAssertFalse(model.isNewActivity(entry))
+    }
+
+    func testUnreadableReviewStateDisplaysHistoryWithoutSaving() async {
+        let entry = self.entry
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .unavailable,
+            saveReview: { _ in XCTFail("Unreadable review state was overwritten") }
+        )
+        await model.loadNextPage()
+        XCTAssertEqual(model.entries.map(\.id), [entry.id])
+        XCTAssertFalse(model.isNewActivity(entry))
+        await model.markAsReviewedAfterDelay()
+    }
+
+    func testClosingEarlyDoesNotMarkActivityReviewed() async {
+        let entry = self.entry
+        let started = expectation(description: "Review timer started")
+        var resume: CheckedContinuation<Void, Never>?
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: nil),
+            saveReview: { _ in XCTFail("Cancelled visit saved review state") },
+            sleep: { _ in
+                await withCheckedContinuation { continuation in
+                    resume = continuation
+                    started.fulfill()
+                }
+            }
+        )
+        await model.loadNextPage()
+        let task = Task { await model.markAsReviewedAfterDelay() }
+        await fulfillment(of: [started], timeout: 2)
+        task.cancel()
+        resume?.resume()
+        await task.value
+        XCTAssertTrue(model.isNewActivity(entry))
+    }
+
+    func testRejectedAccountWriteDoesNotMarkActivityReviewed() async {
+        let entry = self.entry
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .reviewed(through: nil),
+            saveReview: { _ in throw CancellationError() },
+            sleep: { _ in }
+        )
+        await model.loadNextPage()
+        await model.markAsReviewedAfterDelay()
+        XCTAssertTrue(model.isNewActivity(entry))
+    }
+
+    func testFailedSeedKeepsHistoryWithoutHighlighting() async {
+        let entry = self.entry
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [entry], hasMore: false) },
+            reviewState: .uninitialized,
+            saveReview: { _ in throw URLError(.cannotWriteToFile) }
+        )
+        await model.loadNextPage()
+        XCTAssertEqual(model.entries.map(\.id), [entry.id])
+        XCTAssertFalse(model.isNewActivity(entry))
+    }
+
+    func testEmptyHistorySeedsAnEmptyBaseline() async {
+        var saves: [Date?] = []
+        let model = DeviceActivityViewModel(
+            fetchPage: { DeviceActivityPage(entries: [], hasMore: false) },
+            reviewState: .uninitialized,
+            saveReview: { saves.append($0) }
+        )
+        await model.loadNextPage()
+        XCTAssertEqual(saves, [nil])
     }
 }

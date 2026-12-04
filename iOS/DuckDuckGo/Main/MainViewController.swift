@@ -3376,6 +3376,11 @@ class MainViewController: UIViewController {
         completion?(tab)
     }
 
+    func performWhenDataClearEnds(_ work: @escaping () -> Void) {
+        guard clearInProgress else { return work() }
+        deferUntilDataClearEnds(work)
+    }
+
     /// Chains after any work already waiting, so back-to-back requests during one clear all run.
     private func deferUntilDataClearEnds(_ work: @escaping () -> Void) {
         let previous = postClear

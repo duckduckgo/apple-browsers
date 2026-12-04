@@ -47,7 +47,12 @@ struct OpenedDocumentsFireWorker: FireExecutorWorker {
 
     @MainActor
     func burnTabData(tabViewModel: TabViewModel, domains: [String]) async {
-        // A closed tab's copy goes with the next full burn or the next launch.
+        guard let shownURL = tabViewModel.tab.link?.url, shownURL.isFileURL else { return }
+        let otherTabs = tabManager.allTabsModel.tabs.filter { $0.uid != tabViewModel.tab.uid }
+        let copyDirectory = shownURL.resolvingSymlinksInPath().deletingLastPathComponent()
+        guard copyDirectory.deletingLastPathComponent().path == OpenedDocuments.directory.resolvingSymlinksInPath().path,
+              !copyDirectories(shownBy: otherTabs).contains(copyDirectory.path) else { return }
+        try? fileManager.removeItem(at: copyDirectory)
     }
 
     /// Clearing data can keep tabs open, and deleting the copy a tab shows would break its reload.
@@ -55,12 +60,17 @@ struct OpenedDocumentsFireWorker: FireExecutorWorker {
     private func removeCopiesNotShownInOpenTabs() {
         let directory = OpenedDocuments.directory.resolvingSymlinksInPath()
         guard let copyDirectories = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
-        let shownCopyDirectories = Set(tabManager.allTabsModel.tabs
-            .compactMap { $0.link?.url }
-            .filter(\.isFileURL)
-            .map { $0.resolvingSymlinksInPath().deletingLastPathComponent().path })
+        let shownCopyDirectories = self.copyDirectories(shownBy: tabManager.allTabsModel.tabs)
         for copyDirectory in copyDirectories where !shownCopyDirectories.contains(copyDirectory.resolvingSymlinksInPath().path) {
             try? fileManager.removeItem(at: copyDirectory)
         }
+    }
+
+    @MainActor
+    private func copyDirectories(shownBy tabs: [Tab]) -> Set<String> {
+        Set(tabs
+            .compactMap { $0.link?.url }
+            .filter(\.isFileURL)
+            .map { $0.resolvingSymlinksInPath().deletingLastPathComponent().path })
     }
 }

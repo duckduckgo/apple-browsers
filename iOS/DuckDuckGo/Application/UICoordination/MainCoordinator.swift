@@ -861,10 +861,13 @@ extension MainCoordinator: URLHandling {
     }
 
     func handleURL(_ url: URL) {
-        var url = url
-        if url.isFileURL {
-            guard let copy = copyOpenedDocumentToTemporaryDirectory(url) else { return }
-            url = copy
+        guard !url.isFileURL else {
+            // Fire deletes copies no tab shows yet, so copy only once a data clear in progress has ended.
+            controller.performWhenDataClearEnds { [weak self] in
+                guard let self, let copy = copyOpenedDocumentToTemporaryDirectory(url) else { return }
+                controller.loadExternalLinkInNewTab(copy)
+            }
+            return
         }
         guard !handleAppDeepLink(url: url) else { return }
         controller.loadExternalLinkInNewTab(url)

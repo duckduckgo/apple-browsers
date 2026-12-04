@@ -3719,7 +3719,8 @@ class MainViewController: UIViewController {
     private func addToContentContainer(controller: UIViewController) {
         viewCoordinator.contentContainer.isHidden = false
         addChild(controller)
-        viewCoordinator.contentContainer.subviews.forEach { $0.removeFromSuperview() }
+        // A bare web view here is a background tab's, lent for its preview; it returns itself once the capture is done.
+        viewCoordinator.contentContainer.subviews.filter { !($0 is WKWebView) }.forEach { $0.removeFromSuperview() }
         viewCoordinator.contentContainer.addSubview(controller.view)
 
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

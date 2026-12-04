@@ -156,6 +156,8 @@ struct Foreground: ForegroundHandling {
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
 
+                services.atRiskSegmentMonitor.evaluateIfNeeded()
+
                 // Present the age request, or failing that any eligible modal prompt
                 appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
             }

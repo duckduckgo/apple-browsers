@@ -289,6 +289,9 @@ struct Launching: LaunchingHandling {
                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
                                                             searchCounts: searchCountStore,
                                                             featureUsage: featureUsageProvider)
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring(),
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -538,7 +541,7 @@ struct Launching: LaunchingHandling {
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
                                searchCountMonitor: searchCountMonitor,
-                               atRiskSegmentEvaluator: atRiskSegmentEvaluator
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch

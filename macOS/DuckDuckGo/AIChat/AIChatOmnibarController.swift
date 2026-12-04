@@ -557,6 +557,8 @@ final class AIChatOmnibarController {
     ///   `hasBeenActivated` is `true`.
     func onOmnibarActivated(shouldFetchSuggestions: Bool = true) {
         hasBeenActivated = true
+        // Before the refresh below, which resolves the card.
+        defaultModelNudge.inputShown()
 
         // Re-sync per-tab Duck.ai state from shared state in case a prior `cleanup()` cleared the controller-local copy.
         // Toggling Duck.ai → search runs `cleanup()` (zeroing `currentText`, `activeToolMode`, the attachments view),

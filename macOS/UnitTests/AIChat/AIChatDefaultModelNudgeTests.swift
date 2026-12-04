@@ -70,16 +70,22 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
                                 pixelFiring: pixelFiring)
     }
 
-    /// One prompt from this input: it starts a new chat on `modelId`, then the input closes.
+    /// One prompt from this input: it opens, starts a new chat on `modelId`, then the input closes.
     private func sendChat(on modelId: String, with nudge: AIChatDefaultModelNudge) {
-        selectedModelId = modelId
+        openInput(on: modelId, with: nudge)
         nudge.promptSubmitted()
         nudge.inputLeft()
     }
 
+    /// The input opens with `modelId` picked.
+    private func openInput(on modelId: String, with nudge: AIChatDefaultModelNudge) {
+        nudge.inputShown()
+        selectedModelId = modelId
+    }
+
     /// A new prompt with `modelId` picked, and the card putting the nudge on screen if it should show.
     private func startPrompt(on modelId: String, with nudge: AIChatDefaultModelNudge) {
-        selectedModelId = modelId
+        openInput(on: modelId, with: nudge)
         nudge.displayChanged(isDisplayed: nudge.shouldShow)
     }
 
@@ -89,7 +95,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         let nudge = makeNudge()
         sendChat(on: "terra", with: nudge)
 
-        selectedModelId = "sol"
+        openInput(on: "sol", with: nudge)
         XCTAssertFalse(nudge.shouldShow, "Another model is not the streak's")
         selectedModelId = "luna"
         XCTAssertFalse(nudge.shouldShow, "The default is what it asks for")
@@ -101,12 +107,13 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         let nudge = makeNudge()
         sendChat(on: "terra", with: nudge)
         sendChat(on: "luna", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
         XCTAssertFalse(nudge.shouldShow)
+        nudge.inputLeft()
 
         sendChat(on: "terra", with: nudge)
         sendChat(on: "sol", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
         XCTAssertFalse(nudge.shouldShow)
         selectedModelId = "sol"
         XCTAssertTrue(nudge.shouldShow)
@@ -124,7 +131,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         nudge.inputLeft()
 
         sendChat(on: "terra", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
         XCTAssertTrue(nudge.shouldShow)
     }
 
@@ -142,12 +149,26 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
     func testWhileAnotherMessageHoldsTheCardThenTheNudgeStaysDue() {
         let nudge = makeNudge()
         sendChat(on: "terra", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
 
         nudge.displayChanged(isDisplayed: false)
 
         XCTAssertTrue(nudge.shouldShow)
         XCTAssertEqual(storedState.nudgesShown, 0)
+    }
+
+    func testWhenTheCardResolvesWhileTheInputIsHiddenThenTheNudgeIsNotCountedAndStaysDue() {
+        let nudge = makeNudge()
+        sendChat(on: "terra", with: nudge)
+
+        // The hidden panel re-resolves the card after the send closed it.
+        nudge.displayChanged(isDisplayed: nudge.shouldShow)
+        nudge.displayChanged(isDisplayed: true)
+
+        XCTAssertEqual(storedState.nudgesShown, 0)
+        XCTAssertEqual(storedState.streakChats, 1)
+        openInput(on: "terra", with: nudge)
+        XCTAssertTrue(nudge.shouldShow, "Due when the input opens on the model again")
     }
 
     // MARK: - In the prompt it appeared in
@@ -194,7 +215,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
 
         sendChat(on: "terra", with: nudge)
         sendChat(on: "terra", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
         XCTAssertFalse(nudge.shouldShow)
         XCTAssertTrue(storedState.isRetired)
     }
@@ -207,7 +228,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         let nudge = makeNudge()
 
         sendChat(on: "terra", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
 
         XCTAssertEqual(storedState.streakChats, 1)
         XCTAssertFalse(nudge.shouldShow)
@@ -227,7 +248,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
         let nudge = makeNudge(isBurner: true)
 
         sendChat(on: "terra", with: nudge)
-        selectedModelId = "terra"
+        openInput(on: "terra", with: nudge)
 
         XCTAssertEqual(storedState.streakChats, 1)
         XCTAssertFalse(nudge.shouldShow, "Due from a regular window, still never in a Fire Window")
@@ -243,7 +264,7 @@ final class AIChatDefaultModelNudgeTests: XCTestCase {
 
             featureFlagger.featuresStub[flag.rawValue] = false
             sendChat(on: "terra", with: nudge)
-            selectedModelId = "terra"
+            openInput(on: "terra", with: nudge)
 
             XCTAssertFalse(nudge.shouldShow, "\(flag) off")
             XCTAssertEqual(storedState.streakChats, 1, "\(flag) off")

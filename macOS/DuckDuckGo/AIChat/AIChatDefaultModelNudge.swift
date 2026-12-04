@@ -37,8 +37,10 @@ final class AIChatDefaultModelNudge {
         case newChatDefault(modelId: String?)
     }
 
-    /// The nudge in the prompt being written. Leaving the input starts the next prompt `open`.
+    /// The nudge in the prompt being written. Showing the input starts a prompt `open`.
     private enum Prompt {
+        /// The input is not on screen, so the card can't be either: nothing shows or counts until it is.
+        case inputHidden
         /// Nothing yet: a send counts toward the streak, and a due nudge can show.
         case open
         /// The nudge reached the screen in this prompt, and stays up until closed or the input leaves.
@@ -56,7 +58,7 @@ final class AIChatDefaultModelNudge {
     private let tabOpener: AIChatTabOpening
     private let pixelFiring: PixelFiring?
 
-    private var prompt = Prompt.open
+    private var prompt = Prompt.inputHidden
 
     init(store: DuckAiDefaultModelNudgeStore,
          featureFlagger: FeatureFlagger,
@@ -95,7 +97,7 @@ final class AIChatDefaultModelNudge {
         switch prompt {
         case .showingNudge:
             return true
-        case .finished:
+        case .inputHidden, .finished:
             return false
         case .open:
             guard let selectedModelId = selectedModelId(), selectedModelId != defaultModelId else { return false }
@@ -134,10 +136,17 @@ final class AIChatDefaultModelNudge {
         store.recordSentChat(nonDefaultModelId: selectedModelId == defaultModelId ? nil : selectedModelId)
     }
 
-    /// The input closed, lost focus or moved to another tab. A nudge shown in it does not come back: the
+    /// The input appeared, which starts a prompt.
+    func inputShown() {
+        guard prompt == .inputHidden else { return }
+        prompt = .open
+    }
+
+    /// The input closed, lost focus or moved to another tab. Its panel can still re-resolve the card while
+    /// hidden, so nothing shows or counts until it is shown again. A nudge shown in it does not come back: the
     /// store started the streak over when it showed.
     func inputLeft() {
-        prompt = .open
+        prompt = .inputHidden
     }
 }
 

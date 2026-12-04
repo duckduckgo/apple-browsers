@@ -104,12 +104,39 @@ final class AIChatOmnibarDefaultModelNudgeCardTests: XCTestCase {
         XCTAssertEqual(nudgeState.dismissals, 0, "Following the link is not also a close")
     }
 
+    func testWhenTheSendClosesTheInputThenTheHiddenPanelNeitherShowsNorCountsTheNudge() async throws {
+        let (container, card) = try await loadDueContainer(requiresTermsOfService: false, chatsAlreadySent: 0)
+        let omnibarController = container.omnibarController
+        XCTAssertFalse(card.isShowingDefaultModelNudge, "Nothing sent yet")
+
+        omnibarController.updateText("hello")
+        omnibarController.submit()
+        // The window closes the input once the prompt is sent.
+        container.cleanup()
+        // The hidden panel still re-resolves the card, as when the selection is read again.
+        omnibarController.updateSelectedModel("luna")
+        omnibarController.updateSelectedModel("sol")
+        container.view.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(nudgeState.nudgesShown, 0)
+        XCTAssertEqual(nudgeState.streakChats, 1)
+
+        omnibarController.onOmnibarActivated()
+        container.view.layoutSubtreeIfNeeded()
+
+        XCTAssertTrue(card.isShowingDefaultModelNudge, "Due when the input opens on the model again")
+        XCTAssertEqual(nudgeState.nudgesShown, 1)
+    }
+
     // MARK: - Assembly
 
-    /// One chat already sent on `sol`, `sol` picked again and `terra` the default new chats start on.
-    private func loadDueContainer(requiresTermsOfService: Bool) async throws -> (AIChatOmnibarContainerViewController, AIChatUsageWarningCardView) {
+    /// `chatsAlreadySent` chats sent on `sol`, `sol` picked again and `terra` the default new chats start on.
+    private func loadDueContainer(requiresTermsOfService: Bool,
+                                  chatsAlreadySent: Int = 1) async throws -> (AIChatOmnibarContainerViewController, AIChatUsageWarningCardView) {
         let nudgeStore = DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore)
-        nudgeStore.recordSentChat(nonDefaultModelId: "sol")
+        for _ in 0..<chatsAlreadySent {
+            nudgeStore.recordSentChat(nonDefaultModelId: "sol")
+        }
 
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true

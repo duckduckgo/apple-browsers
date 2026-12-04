@@ -36,6 +36,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
     case atRiskSearchCount
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221162912801432
+    case atRiskSegments
+
     // Local inactivity provisional notifications delivered to Notification Center.
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1211003501974970?focus=true
     case inactivityNotification

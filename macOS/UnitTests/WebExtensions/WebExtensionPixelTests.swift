@@ -110,7 +110,9 @@ final class WebExtensionPixelTests: XCTestCase {
                                "web_extension_api_gaps_onepassword_macos",
                                "web_extension_api_gaps_lastpass_macos",
                                "web_extension_api_gaps_icloudpasswords_macos",
-                               "web_extension_api_gaps_darkreader_macos"])
+                               "web_extension_api_gaps_darkreader_macos",
+                               "web_extension_api_gaps_protonpass_macos",
+                               "web_extension_api_gaps_dashlane_macos"])
         XCTAssertEqual(pixel.parameters, ["extension_version": "2026.10.1", "missing_api_count": "31", "unsupported_url_count": "2"])
         XCTAssertEqual(pixel.namePrefix, .none)
     }

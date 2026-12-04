@@ -26,6 +26,7 @@ final class AIChatAttachmentPillView: NSView {
 
     private enum Constants {
         static let width: CGFloat = 174
+        static let minimumWidth: CGFloat = 96
         static let height: CGFloat = 40
         static let horizontalPadding: CGFloat = 12
         static let iconSize: CGFloat = 16
@@ -38,6 +39,15 @@ final class AIChatAttachmentPillView: NSView {
     }
 
     static let totalHeight: CGFloat = Constants.height
+
+    /// Below this a carousel scrolls instead of shrinking its pills further.
+    static let minimumWidth: CGFloat = Constants.minimumWidth
+
+    /// Just above fitting-size compression, so a carousel narrows its pills before it widens anything around it.
+    static let shrinkPriority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.fittingSizeCompression.rawValue + 10)
+
+    /// Below `shrinkPriority`, so a count line wider than the title keeps its width while the pill has room.
+    private static let textHuggingPriority = NSLayoutConstraint.Priority(shrinkPriority.rawValue - 5)
 
     var onRemove: (() -> Void)?
 
@@ -56,14 +66,50 @@ final class AIChatAttachmentPillView: NSView {
 
     private let titleLabel: NSTextField = {
         let label = NSTextField(labelWithString: "")
-        label.translatesAutoresizingMaskIntoConstraints = false
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
         label.font = .systemFont(ofSize: 13)
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
         return label
     }()
+
+    private let characterCountLabel: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.font = .systemFont(ofSize: 11)
+        label.isHidden = true
+        label.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        label.setContentHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
+        return label
+    }()
+
+    /// Title over the count, centred as one block so the title stays centred while the count is hidden.
+    private lazy var textStackView: NSStackView = {
+        let stack = NSStackView(views: [titleLabel, characterCountLabel])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.detachesHiddenViews = true
+        stack.setContentCompressionResistancePriority(AIChatAttachmentPillView.shrinkPriority, for: .horizontal)
+        stack.setHuggingPriority(AIChatAttachmentPillView.textHuggingPriority, for: .horizontal)
+        return stack
+    }()
+
+    /// A pasted text's own length; `nil` on tab and file pills, which never show a count.
+    private var characterCount: Int?
+    private var baseAccessibilityLabel: String?
+
+    /// Shows a pasted text's own length while the prompt is over its limit.
+    var showsCharacterCount = false {
+        didSet {
+            guard showsCharacterCount != oldValue else { return }
+            applyCharacterCount()
+        }
+    }
 
     private let removeButton: PointingHandButton = {
         let button = PointingHandButton()
@@ -131,7 +177,7 @@ final class AIChatAttachmentPillView: NSView {
         setAccessibilityRole(.group) // not a button: the remove button stays reachable as a child
 
         addSubview(iconView)
-        addSubview(titleLabel)
+        addSubview(textStackView)
         addSubview(removeButton)
         removeButton.target = self
         removeButton.action = #selector(removeButtonClicked)
@@ -141,7 +187,9 @@ final class AIChatAttachmentPillView: NSView {
 
         NSLayoutConstraint.activate([
             removeTrailing,
-            widthAnchor.constraint(equalToConstant: Constants.width),
+            widthAnchor.constraint(lessThanOrEqualToConstant: Constants.width),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.minimumWidth),
+            widthAnchor.constraint(equalToConstant: Constants.width).priority(Self.shrinkPriority),
             heightAnchor.constraint(equalToConstant: Constants.height),
 
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.horizontalPadding),
@@ -149,9 +197,9 @@ final class AIChatAttachmentPillView: NSView {
             iconView.widthAnchor.constraint(equalToConstant: Constants.iconSize),
             iconView.heightAnchor.constraint(equalToConstant: Constants.iconSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
+            textStackView.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Constants.spacing),
+            textStackView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            textStackView.trailingAnchor.constraint(lessThanOrEqualTo: removeButton.leadingAnchor, constant: -Constants.spacing),
 
             removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             removeButton.widthAnchor.constraint(equalToConstant: Constants.removeButtonSize),
@@ -174,7 +222,7 @@ final class AIChatAttachmentPillView: NSView {
     /// Re-renders a reused pill whose tab navigated, or whose title / favicon just landed.
     func update(with tab: AIChatTabAttachment) {
         let displayTitle = tab.title.isEmpty ? tab.url.host ?? tab.url.absoluteString : tab.title
-        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.pageContentAttach
+        iconView.image = tab.favicon ?? DesignSystemImages.Glyphs.Size16.globe
         titleLabel.stringValue = displayTitle
         toolTip = displayTitle
         setAccessibilityLabel(displayTitle)
@@ -182,7 +230,21 @@ final class AIChatAttachmentPillView: NSView {
 
     /// An edited paste keeps its pill, and so its place among the siblings VoiceOver walks.
     func update(with pastedText: AIChatPastedText) {
-        setAccessibilityLabel(pastedText.spokenAccessibilityLabel)
+        characterCount = pastedText.length
+        characterCountLabel.stringValue = UserText.aiChatCharacterCount(pastedText.length)
+        let snippet = pastedText.title
+        titleLabel.stringValue = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTitle : "\"" + String(snippet.prefix(40))
+        toolTip = snippet.isEmpty ? UserText.aiChatPastedTextAttachmentTooltip : String(pastedText.content.prefix(200))
+        baseAccessibilityLabel = pastedText.spokenAccessibilityLabel
+        applyCharacterCount()
+    }
+
+    private func applyCharacterCount() {
+        guard let characterCount, let baseAccessibilityLabel else { return }
+        characterCountLabel.isHidden = !showsCharacterCount
+        setAccessibilityLabel(showsCharacterCount
+                              ? "\(baseAccessibilityLabel), \(UserText.aiChatCharacterCount(characterCount))"
+                              : baseAccessibilityLabel)
     }
 
     override func layout() {
@@ -251,6 +313,7 @@ final class AIChatAttachmentPillView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor(designSystemColor: .controlsFillPrimary).cgColor
             titleLabel.textColor = NSColor(designSystemColor: .textPrimary)
+            characterCountLabel.textColor = NSColor(designSystemColor: .destructivePrimary)
             removeButton.layer?.backgroundColor = (NSColor(named: Constants.removeButtonBackgroundColorName) ?? .white).cgColor
             removeButton.contentTintColor = NSColor(named: Constants.removeButtonIconColorName) ?? .black
         }

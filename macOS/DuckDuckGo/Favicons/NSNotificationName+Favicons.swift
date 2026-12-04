@@ -16,7 +16,7 @@
 //  limitations under the License.
 //
 
-import Foundation
+import AppKit
 
 extension NSNotification.Name {
 
@@ -36,9 +36,13 @@ struct FaviconsCacheUpdate {
     /// Hosts the favicons belong to.
     let hosts: Set<String>
 
-    init(faviconURLs: Set<URL>, documentURLs: some Sequence<URL>) {
+    /// Decoded images keyed by favicon URL, usable even if the image cache evicts them.
+    let imagesByURL: [URL: NSImage]
+
+    init(faviconURLs: Set<URL>, documentURLs: some Sequence<URL>, imagesByURL: [URL: NSImage] = [:]) {
         self.faviconURLs = faviconURLs
         self.hosts = Set(documentURLs.compactMap(\.host))
+        self.imagesByURL = imagesByURL
     }
 
 }
@@ -56,10 +60,12 @@ extension NotificationCenter {
 
     /// Posts `.faviconCacheUpdated` describing which favicons just became available, so observers
     /// can reload selectively.
-    func postFaviconCacheUpdated(faviconURLs: Set<URL>, documentURLs: some Sequence<URL>) {
+    func postFaviconCacheUpdated(faviconURLs: Set<URL>, documentURLs: some Sequence<URL>, imagesByURL: [URL: NSImage] = [:]) {
         post(name: .faviconCacheUpdated,
              object: nil,
-             userInfo: [FaviconsCacheUpdate.userInfoKey: FaviconsCacheUpdate(faviconURLs: faviconURLs, documentURLs: documentURLs)])
+             userInfo: [FaviconsCacheUpdate.userInfoKey: FaviconsCacheUpdate(faviconURLs: faviconURLs,
+                                                                          documentURLs: documentURLs,
+                                                                          imagesByURL: imagesByURL)])
     }
 
 }

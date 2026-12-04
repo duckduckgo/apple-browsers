@@ -121,7 +121,7 @@ extension Tab: NavigationResponder {
                 .registerCustomDelegateMethodHandler(.weak(downloadsExtension), forSelectorNamed: "_webView:contextMenuDidCreateDownload:")
         }
 
-        if featureFlagger.isFeatureOn(.pageSignals), let pageSignals = self.pageSignals {
+        if let pageSignals = self.pageSignals {
             navigationDelegate
                 .registerCustomDelegateMethodHandler(.weak(pageSignals), forSelectorNamed: PageSignalsTabExtension.contentRuleListActionSelectorName)
         }

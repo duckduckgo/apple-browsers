@@ -485,6 +485,7 @@ private final class TabsBarSelectionDelegate: NSObject, TabsBarDelegate {
     func tabsBarDidRequestOpenAISettings(_ controller: TabsBarViewController) {}
     func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController) {}
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool { true }
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool { false }
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) { completion() }
 }
 

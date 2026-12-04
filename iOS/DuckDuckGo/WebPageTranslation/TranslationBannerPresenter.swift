@@ -22,8 +22,23 @@ import SwiftUI
 import UIKit
 import WebPageTranslation
 
+extension TranslationBannerState {
+
+    init(_ progress: PageTranslationSession.Progress) {
+        switch progress {
+        case .downloading(let fraction): self = .downloading(fraction)
+        case .translating(let fraction): self = .translating(fraction)
+        }
+    }
+
+    /// What the banner shows once a translation ends: the check for a whole page, otherwise nothing.
+    static func finished(_ state: PageTranslationSession.State) -> TranslationBannerState? {
+        state == .fullyTranslated ? .translated : nil
+    }
+}
+
 /// Shows the translation banner over a tab, next to the address bar, until it times out, is swiped
-/// away, or the tab dismisses it.
+/// away, or the tab dismisses it. The offer and the finished translation time out; progress stays.
 @MainActor
 final class TranslationBannerPresenter {
 
@@ -34,17 +49,33 @@ final class TranslationBannerPresenter {
 
     private let appSettings: AppSettings
     private let autoDismissDelay: TimeInterval
+    private let translatedDismissDelay: TimeInterval
     private let isVoiceOverRunning: @MainActor () -> Bool
 
     private var hostingController: UIViewController?
+    private var model: BannerModel?
     private var autoDismissTask: Task<Void, Never>?
 
     init(appSettings: AppSettings,
          autoDismissDelay: TimeInterval = 5,
+         translatedDismissDelay: TimeInterval = 1,
          isVoiceOverRunning: @escaping @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning }) {
         self.appSettings = appSettings
         self.autoDismissDelay = autoDismissDelay
+        self.translatedDismissDelay = translatedDismissDelay
         self.isVoiceOverRunning = isVoiceOverRunning
+    }
+
+    /// Nil while no banner is presented.
+    var state: TranslationBannerState? {
+        model?.state
+    }
+
+    /// Changes what the presented banner shows; does nothing once it's gone, so a swiped-away banner stays away.
+    func update(_ state: TranslationBannerState) {
+        guard let model else { return }
+        model.state = state
+        scheduleAutoDismiss()
     }
 
     private weak var addressBar: UIView?
@@ -67,18 +98,18 @@ final class TranslationBannerPresenter {
 
     /// - Parameters:
     ///   - addressBar: the bar the banner sits under (bar at the top) or above (bar at the bottom).
-    ///   - onTranslate: called when the user taps Translate; the banner then goes away.
+    ///   - onTranslate: called when the user taps Translate; the banner stays for the caller to update or dismiss.
     func present(_ offer: TranslationOffer,
+                 state: TranslationBannerState = .offer,
                  in host: UIViewController,
                  nextTo addressBar: UIView,
                  onTranslate: @escaping () -> Void = {}) {
         dismiss(animated: false)
 
+        let model = BannerModel(state: state)
         let banner = SwipeableTranslationBanner(offer: offer,
-                                                onTranslate: { [weak self] in
-                                                    self?.dismiss(animated: true)
-                                                    onTranslate()
-                                                },
+                                                model: model,
+                                                onTranslate: onTranslate,
                                                 onDismiss: { [weak self] animated in
                                                     self?.dismiss(animated: animated)
                                                 },
@@ -128,6 +159,7 @@ final class TranslationBannerPresenter {
         ])
         controller.didMove(toParent: host)
         hostingController = controller
+        self.model = model
         self.addressBar = addressBar
         nextToBarConstraint = nextToBar
         clearOfChromeConstraint = clearOfChrome
@@ -143,6 +175,7 @@ final class TranslationBannerPresenter {
         autoDismissTask?.cancel()
         guard let controller = hostingController else { return }
         hostingController = nil
+        model = nil
         nextToBarConstraint = nil
         clearOfChromeConstraint = nil
 
@@ -178,14 +211,31 @@ final class TranslationBannerPresenter {
             : chromeInsets.top + Constants.verticalMargin
     }
 
-    /// A VoiceOver user may still be on their way to the button, so the banner stays for them.
+    /// Times out the offer and the finished translation; progress stays. A VoiceOver user may still be on their way
+    /// to the offer's button, so the offer stays for them; the finished translation has nothing to reach.
     private func scheduleAutoDismiss() {
-        let delay = autoDismissDelay
+        autoDismissTask?.cancel()
+        let delay: TimeInterval
+        let staysForVoiceOver: Bool
+        switch model?.state {
+        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay, true)
+        case .translated: (delay, staysForVoiceOver) = (translatedDismissDelay, false)
+        case .downloading, .translating, nil: return
+        }
         autoDismissTask = Task { [weak self] in
             try? await Task.sleep(interval: delay)
-            guard let self, !Task.isCancelled, !self.isVoiceOverRunning() else { return }
+            guard let self, !Task.isCancelled, !(staysForVoiceOver && self.isVoiceOverRunning()) else { return }
             self.dismiss(animated: true)
         }
+    }
+}
+
+/// What the presented banner shows, so the presenter can change it in place.
+private final class BannerModel: ObservableObject {
+    @Published var state: TranslationBannerState
+
+    init(state: TranslationBannerState) {
+        self.state = state
     }
 }
 
@@ -199,6 +249,7 @@ private struct SwipeableTranslationBanner: View {
     }
 
     let offer: TranslationOffer
+    @ObservedObject var model: BannerModel
     let onTranslate: () -> Void
     let onDismiss: (_ animated: Bool) -> Void
     let onDraggingChanged: (_ isDragging: Bool) -> Void
@@ -208,7 +259,7 @@ private struct SwipeableTranslationBanner: View {
     @State private var isLeaving = false
 
     var body: some View {
-        TranslationBannerView(offer: offer, onTranslate: onTranslate)
+        TranslationBannerView(offer: offer, state: model.state, onTranslate: onTranslate)
             .offset(y: dragOffset)
             .opacity(isLeaving ? 0 : 1)
             .gesture(

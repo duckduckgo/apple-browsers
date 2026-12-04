@@ -311,14 +311,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             if case .connected = connectionStatus {
                 self.notificationsPresenter.showConnectedNotification(
                     serverLocation: lastSelectedServerInfo?.serverLocation,
-                    snoozeEnded: snoozeJustEnded
+                    snoozeEnded: snoozeController.snoozeJustEnded
                 )
 
                 if !isEnforceRoutesActive {
                     self.notificationsPresenter.showStrictRoutingReminderNotification()
                 }
 
-                snoozeJustEnded = false
+                snoozeController.tunnelDidConnect()
             }
 
             handleConnectionStatusChange(old: oldValue, new: connectionStatus)
@@ -396,6 +396,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
+    private var snoozeController: SnoozeController!
 
     @MainActor
     func resetRegistrationKey() {
@@ -604,6 +605,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             }
         }
 
+        self.snoozeController = makeSnoozeController()
+
         self.keyRotator = KeyRotator(
             keyStore: keyStore,
             settings: settings,
@@ -720,6 +723,35 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     deinit {
         Logger.networkProtectionMemory.log("[-] PacketTunnelProvider")
+    }
+
+    @MainActor
+    private func makeSnoozeController() -> SnoozeController {
+        SnoozeController(
+            timingStore: snoozeTimingStore,
+            notificationsPresenter: notificationsPresenter,
+            prepareForSnooze: { [weak self] in
+                self?.wakeConnectivityFailures = nil
+                await self?.stopMonitors(isIntentional: true)
+            },
+            snoozeAdapter: { [adapter = self.adapter!] completion in
+                adapter.snooze { error in
+                    Task { @MainActor in completion(error) }
+                }
+            },
+            didStartSnooze: { [weak self] in
+                self?.connectionStatus = .snoozing
+                self?.sessionHealth.snoozeStarted()
+            },
+            didFailSnooze: { [weak self] in
+                self?.sessionHealth.monitoringStopped(isIntentional: false)
+            },
+            isSnoozing: { [weak self] in self?.connectionStatus == .snoozing },
+            restartTunnel: { [weak self] in
+                guard let self else { throw CancellationError() }
+                try await self.startTunnel(reason: .snoozeEnded)
+            }
+        )
     }
 
     private var tunnelProviderProtocol: NETunnelProviderProtocol? {
@@ -1867,85 +1899,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: - Snooze
 
-    private var snoozeTimerTask: Task<Never, Error>? {
-        willSet {
-            snoozeTimerTask?.cancel()
-        }
-    }
-
-    private var snoozeRequestProcessing: Bool = false
-    private var snoozeJustEnded: Bool = false
-
     @MainActor
     func startSnooze(duration: TimeInterval) async {
-        if snoozeRequestProcessing {
-            Logger.networkProtection.log("Rejecting start snooze request due to existing request processing")
-            return
-        }
-
-        snoozeRequestProcessing = true
-        wakeConnectivityFailures = nil
-        Logger.networkProtection.log("Starting snooze mode with duration: \(duration, privacy: .public)")
-
-        await stopMonitors(isIntentional: true)
-
-        self.adapter.snooze { [weak self] error in
-            guard let self else {
-                assertionFailure("Failed to get strong self")
-                return
-            }
-
-            if error == nil {
-                self.connectionStatus = .snoozing
-                self.snoozeTimingStore.activeTiming = .init(startDate: Date(), duration: duration)
-                self.notificationsPresenter.showSnoozingNotification(duration: duration)
-
-                sessionHealth.snoozeStarted()
-
-                snoozeTimerTask = Task.periodic(interval: .seconds(1)) { [weak self] in
-                    guard let self else { return }
-
-                    if self.snoozeTimingStore.hasExpired {
-                        Task.detached {
-                            Logger.networkProtection.log("Snooze mode timer expired, canceling snooze now...")
-                            await self.cancelSnooze()
-                        }
-                    }
-                }
-            } else {
-                sessionHealth.monitoringStopped(isIntentional: false)
-                self.snoozeTimingStore.reset()
-            }
-
-            self.snoozeRequestProcessing = false
-        }
+        await snoozeController.startSnooze(duration: duration)
     }
 
     @MainActor
     func cancelSnooze() async {
-        if snoozeRequestProcessing {
-            Logger.networkProtection.log("Rejecting cancel snooze request due to existing request processing")
-            return
-        }
-
-        snoozeRequestProcessing = true
-        defer {
-            snoozeRequestProcessing = false
-        }
-
-        snoozeTimerTask?.cancel()
-        snoozeTimerTask = nil
-
-        guard connectionStatus == .snoozing, snoozeTimingStore.activeTiming != nil else {
-            Logger.networkProtection.error("Failed to cancel snooze mode as it was not active")
-            return
-        }
-
-        Logger.networkProtection.log("Canceling snooze mode")
-
-        snoozeJustEnded = true
-        try? await startTunnel(reason: .snoozeEnded)
-        snoozeTimingStore.reset()
+        await snoozeController.cancelSnooze()
     }
 
     // MARK: - Error Validation

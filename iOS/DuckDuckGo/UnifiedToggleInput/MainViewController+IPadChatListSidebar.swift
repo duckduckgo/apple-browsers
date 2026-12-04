@@ -300,6 +300,16 @@ extension IPadChatListSidebar: AIChatHistoryViewModelDelegate {
         host?.openChatFromIPadChatListSidebar(chatId: chatId)
     }
 
+    /// The sidebar's list never reports a blank chat, so it never asks for this.
+    func viewModelDidRequestReturnToCurrentChat() {}
+
+    /// The sidebar's list never reports a Duck.ai tab, so it never asks for this.
+    func viewModelDidDeleteAllChatsOverDuckAI() {}
+
+    func viewModelDidRequestDuckAISettings() {
+        chatHistorySidebarDidRequestDuckAISettings()
+    }
+
     func viewModelDidRequestChatProtection() {
         host?.currentTab?.submitOpenChatProtectionAction()
     }

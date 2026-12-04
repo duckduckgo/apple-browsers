@@ -193,11 +193,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Try for Free";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube Ad Blocking";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Bottom";
@@ -393,6 +393,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Upgrade";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "All chats deleted";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Couldn't download. Please try again.";
@@ -1540,14 +1543,8 @@
 /* Message that appears after submitting report */
 "broken.site.report.success.toast" = "Your report helps make DuckDuckGo better for everyone!";
 
-/* Duck.ai browser tool permission prompt: what the tool will do */
-"browser-tool.permission.detail.close-tabs" = "It will close tabs in this window.";
-
-/* Duck.ai browser tool permission prompt: what the tool will do */
-"browser-tool.permission.detail.open-tab" = "It will open this page in a background tab.";
-
-/* Duck.ai browser tool permission prompt: what the tool will see */
-"browser-tool.permission.detail.search-bookmarks" = "It will see the titles, addresses and folders of your bookmarks.";
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Allow Duck.ai to bookmark a tab?";
 
 /* Title of the prompt asking to let Duck.ai close tabs */
 "browser-tool.permission.title.close-tabs" = "Allow Duck.ai to close tabs?";
@@ -1558,8 +1555,17 @@
 /* Duck.ai browser tool permission prompt title */
 "browser-tool.permission.title.search-bookmarks" = "Allow Duck.ai to search your bookmarks?";
 
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Allow Duck.ai to search your downloads?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Allow Duck.ai to switch to another tab?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Bookmark pages and add bookmark folders.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Bookmark Page";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "What Duck.ai Can Do";
@@ -1571,7 +1577,7 @@
 "browser-tool.settings.caption" = "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.";
 
 /* What a browser tool lets Duck.ai do, in settings */
-"browser-tool.settings.close-tabs.detail" = "Close tabs you ask it to.";
+"browser-tool.settings.close-tabs.detail" = "Close tabs when asked.";
 
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.close-tabs.title" = "Close Tabs";
@@ -1597,8 +1603,11 @@
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Read Tab Content";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Reset";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "This restores the default permission for every browser tool.";
+"browser-tool.settings.reset-alert.message" = "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Reset Browser Access?";
@@ -1612,8 +1621,14 @@
 /* Name of a browser tool Duck.ai can use, in settings */
 "browser-tool.settings.search-bookmarks.title" = "Search Bookmarks";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Search the names and sources of files you’ve downloaded.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Search Downloads";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Search the sites you’ve visited, including before this chat.";
+"browser-tool.settings.search-history.detail" = "Search your entire browsing history.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Search Browsing History";
@@ -1635,6 +1650,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Browser Access";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* Close All Tabs */
 "close.all.tabs" = "Close All Tabs";
@@ -3911,9 +3929,6 @@ https://duckduckgo.com/mac";
 "new-tab-page.dax-greeting.heyThere" = "Hey there.";
 
 /* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "How can I help you today?";
-
-/* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Let’s do this!";
 
 /* Dax greeting on the New Tab page. */
@@ -4618,6 +4633,12 @@ https://duckduckgo.com/mac";
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Delete tabs, site data, and chats?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai chats won’t be deleted. Tap %@ to change.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Delete All";
 
@@ -4648,6 +4669,9 @@ https://duckduckgo.com/mac";
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Deleting site data can sign you out of accounts.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Slide To Delete All";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Search or enter address";
 
@@ -4662,6 +4686,24 @@ https://duckduckgo.com/mac";
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Favorites";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Skips paid promotions within YouTube videos.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Always";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Ask to Skip";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Never";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Skip Sponsored Content";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "General feedback";
@@ -5344,6 +5386,30 @@ Take back control of your personal information with the browser designed for dat
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blocks 3rd-party trackers";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Translations";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Ask to Translate Pages";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "You can also translate pages from the browser menu.";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGo privately translates pages on your device in a few languages.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Language Packs";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "No language packs downloaded yet";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Language pack couldn’t be deleted";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Language pack deleted";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Unprotected Sites";
 
@@ -5980,8 +6046,11 @@ Take back control of your personal information with the browser designed for dat
 /* Confirmation of an action - populated with a domain name */
 "toast.protection.enabled" = "Privacy Protection enabled for %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ to %2$@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Downloading Language Pack…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Translate this page?";
@@ -5989,20 +6058,53 @@ Take back control of your personal information with the browser designed for dat
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Translate";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Page translated";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Translating page…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Close";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Download and Translate";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "This one-time download lets you translate %@ pages privately on your device.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Language: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.this-language" = "This one-time download lets you translate pages in this language privately on your device.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Download size: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Download %@ language pack?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Download Language Pack?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Language pack couldn’t be downloaded";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Not enough storage. Free up space and try again.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Go online to download the language pack";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Retry";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Page couldn’t be translated";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Show Original Page";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Translate Page (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Translating…";
 
 /* Toast shown when a tapped .vcf contact link can't be parsed (e.g. malformed RFC 6350 content) */
 "vcard.add-contact.parse-failure" = "Unable to add contact. Try opening the contact file from Downloads instead.";
@@ -6343,9 +6445,6 @@ https://duckduckgo.com/windows";
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Disabled until relaunch";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Enable YouTube Ad Blocking";
 
@@ -6370,8 +6469,8 @@ https://duckduckgo.com/windows";
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Block ads on YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Learn More";

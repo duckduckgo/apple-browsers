@@ -19,20 +19,27 @@
 
 import Foundation
 import PixelKit
+import WebPageTranslation
 
 /// Sends web page translation's pixels. Holds no state, so any number of instances can send them.
 protocol WebPageTranslationInstrumenting {
     func fire(_ pixel: WebPageTranslationPixel)
+    /// What the translation package reports, such as its errors.
+    func report(_ event: PageTranslationEvent)
 }
 
-final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting {
+final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting, Sendable {
 
-    private let pixelFiring: () -> PixelFiring?
+    private let pixelFiring: @Sendable () -> PixelFiring?
 
     /// - Parameter pixelFiring: resolved at fire time, since translation models are set up at launch,
     ///   possibly before `PixelKit.setUp`.
-    init(pixelFiring: @escaping () -> PixelFiring? = { PixelKit.shared }) {
+    init(pixelFiring: @escaping @Sendable () -> PixelFiring? = { PixelKit.shared }) {
         self.pixelFiring = pixelFiring
+    }
+
+    func report(_ event: PageTranslationEvent) {
+        WebPageTranslationPixel(event).map(fire)
     }
 
     func fire(_ pixel: WebPageTranslationPixel) {

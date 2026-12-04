@@ -3404,10 +3404,12 @@ extension TabViewController: WKNavigationDelegate {
         pageTranslationInstrumentation?.fire(.translateStarted(entry: entry, pair: offer.pairID, downloaded: downloading))
         showTranslationProgress(offer, downloading: downloading)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager)
+        let instrumentation = pageTranslationInstrumentation
         let session = pageTranslationSession ?? PageTranslationSession(bridge: bridge,
                                                                        translator: pageTranslator,
                                                                        batchCharacterLimit: { settings.batchCharacterLimit },
-                                                                       progress: self)
+                                                                       progress: self,
+                                                                       report: { instrumentation?.report($0) })
         pageTranslationSession = session
         session.start(offer)
     }

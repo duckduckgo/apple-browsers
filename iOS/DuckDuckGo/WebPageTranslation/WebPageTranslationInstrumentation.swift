@@ -22,7 +22,7 @@ import PixelKit
 import WebPageTranslation
 
 /// Sends web page translation's pixels. Holds no state, so any number of instances can send them.
-protocol WebPageTranslationInstrumenting {
+protocol WebPageTranslationInstrumenting: Sendable {
     func fire(_ pixel: WebPageTranslationPixel)
     /// What the translation package reports, such as its errors.
     func report(_ event: PageTranslationEvent)

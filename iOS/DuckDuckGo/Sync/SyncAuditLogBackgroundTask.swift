@@ -40,6 +40,7 @@ final class SyncAuditLogBackgroundTask {
     private var updates: AnyCancellable?
     private var schedulingTask: Task<Void, Never>?
     private var activePoll: BackgroundPoll?
+    private var pollsAwaitingScheduling: [(poll: BackgroundPoll, success: Bool)] = []
     private var isRegistered = false
 
     init(syncService: DDGSyncing,
@@ -112,9 +113,14 @@ final class SyncAuditLogBackgroundTask {
         schedulingTask?.cancel()
         guard isEnabled else {
             cancel()
+            finishScheduling()
             return
         }
         schedulingTask = Task {
+            defer {
+                // A newer attempt is responsible for finishing polls when this one is cancelled.
+                if !Task.isCancelled { finishScheduling() }
+            }
             let allowed = await notificationsAllowed()
             guard !Task.isCancelled else { return }
             guard allowed, isEnabled else {
@@ -123,14 +129,18 @@ final class SyncAuditLogBackgroundTask {
             }
             let pending = await scheduler.pendingTaskRequests()
             guard !Task.isCancelled, isEnabled else { return }
+            var pollToCancel: BackgroundPoll?
+            defer { pollToCancel?.cancel() }
             do {
                 guard try syncService.isAuditLogPollingAvailable(forAccountID: nil) else {
                     cancel()
                     return
                 }
             } catch {
-                // Storage may be locked. Stop current work but keep a later opportunity to retry.
-                activePoll?.cancel()
+                // Keep the next refresh and only stop work that is still running.
+                if let activePoll, !pollsAwaitingScheduling.contains(where: { $0.poll === activePoll }) {
+                    pollToCancel = activePoll
+                }
                 Logger.sync.error("Could not check background audit-log availability: \(String(reflecting: error), privacy: .private)")
             }
             guard !pending.contains(where: { $0.identifier == Self.identifier }) else { return }
@@ -151,37 +161,49 @@ final class SyncAuditLogBackgroundTask {
             poll.finish(success: true)
             return
         }
-        guard activePoll == nil || activePoll?.isCompleted == true else {
-            poll.finish(success: true)
-            return
+        let canPoll = activePoll == nil || activePoll?.isCompleted == true
+        if canPoll {
+            activePoll = poll
         }
-        activePoll = poll
         let work = Task {
-            defer {
-                if activePoll === poll { activePoll = nil }
-            }
-            guard isEnabled, !poll.isCompleted else {
-                poll.finish(success: true)
-                return
-            }
-            do {
-                let allowed = await notificationsAllowed()
-                try Task.checkCancellation()
-                guard allowed, isEnabled, !poll.isCompleted else {
-                    poll.finish(success: true)
-                    return
-                }
-                _ = try await syncService.pollAuditLog()
-                try Task.checkCancellation()
-                poll.finish(success: true)
-            } catch {
-                if !(error is CancellationError) {
-                    Logger.sync.error("Background audit-log polling failed: \(String(reflecting: error), privacy: .private)")
-                }
-                poll.finish(success: false)
+            let success = canPoll ? await pollIfAllowed(poll) : true
+            if !poll.isCompleted, schedulingTask != nil {
+                pollsAwaitingScheduling.append((poll, success))
+            } else {
+                finish(poll, success: success)
             }
         }
         poll.attach(work)
+    }
+
+    private func finishScheduling() {
+        schedulingTask = nil
+        for (poll, success) in pollsAwaitingScheduling {
+            finish(poll, success: success)
+        }
+        pollsAwaitingScheduling.removeAll()
+    }
+
+    private func finish(_ poll: BackgroundPoll, success: Bool) {
+        if activePoll === poll { activePoll = nil }
+        poll.finish(success: success)
+    }
+
+    private func pollIfAllowed(_ poll: BackgroundPoll) async -> Bool {
+        guard isEnabled, !poll.isCompleted else { return true }
+        do {
+            let allowed = await notificationsAllowed()
+            try Task.checkCancellation()
+            guard allowed, isEnabled, !poll.isCompleted else { return true }
+            _ = try await syncService.pollAuditLog()
+            try Task.checkCancellation()
+            return true
+        } catch {
+            if !(error is CancellationError) {
+                Logger.sync.error("Background audit-log polling failed: \(String(reflecting: error), privacy: .private)")
+            }
+            return false
+        }
     }
 }
 

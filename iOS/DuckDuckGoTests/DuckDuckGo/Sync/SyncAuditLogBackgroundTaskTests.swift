@@ -179,6 +179,37 @@ final class SyncAuditLogBackgroundTaskTests: XCTestCase {
         await fulfillment(of: [unwound], timeout: 1)
     }
 
+    func testStorageBecomingUnavailableAfterPollSucceedsPreservesTheResult() async {
+        await waitForScheduling()
+        let lookup = expectation(description: "Pending request lookup is suspended")
+        let polled = expectation(description: "Poll succeeds while scheduling is suspended")
+        let submitted = expectation(description: "Next refresh is scheduled")
+        let completed = expectation(description: "System task completes")
+        var response: CheckedContinuation<[BGTaskRequest], Never>?
+        scheduler.pendingHandler = {
+            await withCheckedContinuation {
+                response = $0
+                lookup.fulfill()
+            }
+        }
+        sync.pollAuditLogHandler = {
+            polled.fulfill()
+            return true
+        }
+        let task = AuditBackgroundTask()
+        task.onCompletion = { completed.fulfill() }
+        scheduler.onSubmit = { submitted.fulfill() }
+
+        scheduler.launch(task)
+        await fulfillment(of: [lookup, polled], timeout: 1)
+        XCTAssertTrue(task.results.isEmpty)
+        sync.isAuditLogPollingAvailableError = SyncError.failedToReadSecureStore(status: -25308)
+        response?.resume(returning: [])
+
+        await fulfillment(of: [submitted, completed], timeout: 1, enforceOrder: true)
+        XCTAssertEqual(task.results, [true])
+    }
+
     func testSuccessfulPollReschedulesAndCompletesWithoutInitializingSync() async {
         await waitForScheduling()
         let completed = expectation(description: "Background poll completed")
@@ -193,6 +224,66 @@ final class SyncAuditLogBackgroundTaskTests: XCTestCase {
         XCTAssertEqual(sync.pollAuditLogCallCount, 1)
         XCTAssertEqual(sync.initializeIfNeededCallCount, 0)
         XCTAssertEqual(sync.authState, .initializing)
+    }
+
+    func testFastPollWaitsForNextRefreshBeforeCompleting() async {
+        await waitForScheduling()
+        let lookup = expectation(description: "Pending request lookup is suspended")
+        let polled = expectation(description: "Poll returns without starting another request")
+        let completed = expectation(description: "Background poll completes")
+        var response: CheckedContinuation<[BGTaskRequest], Never>?
+        scheduler.pendingHandler = {
+            await withCheckedContinuation {
+                response = $0
+                lookup.fulfill()
+            }
+        }
+        sync.pollAuditLogHandler = {
+            polled.fulfill()
+            return false
+        }
+        let task = AuditBackgroundTask()
+        task.onCompletion = {
+            XCTAssertEqual(self.scheduler.pending.map(\.identifier), [SyncAuditLogBackgroundTask.identifier],
+                           "The next refresh must be pending when the system task completes")
+            completed.fulfill()
+        }
+
+        scheduler.launch(task)
+        await fulfillment(of: [lookup, polled], timeout: 1)
+        response?.resume(returning: [])
+        await fulfillment(of: [completed], timeout: 1)
+        XCTAssertEqual(task.results, [true])
+    }
+
+    func testReplacementSchedulingCompletesPollWhileObsoleteLookupIsSuspended() async {
+        await waitForScheduling()
+        let lookup = expectation(description: "First pending request lookup is suspended")
+        let polled = expectation(description: "Poll returns quickly")
+        let submitted = expectation(description: "Replacement schedules the next refresh")
+        let completed = expectation(description: "Poll completes before the first lookup returns")
+        var response: CheckedContinuation<[BGTaskRequest], Never>?
+        scheduler.pendingHandler = {
+            await withCheckedContinuation {
+                response = $0
+                lookup.fulfill()
+            }
+        }
+        sync.pollAuditLogHandler = {
+            polled.fulfill()
+            return false
+        }
+        let task = AuditBackgroundTask()
+        task.onCompletion = { completed.fulfill() }
+        scheduler.launch(task)
+        await fulfillment(of: [lookup, polled], timeout: 1)
+        defer { response?.resume(returning: []) }
+
+        scheduler.pendingHandler = nil
+        scheduler.onSubmit = { submitted.fulfill() }
+        flags.triggerUpdate()
+        await fulfillment(of: [submitted, completed], timeout: 1, enforceOrder: true)
+        XCTAssertEqual(task.results, [true])
     }
 
     func testStorageAndUnauthorizedErrorsCompleteUnsuccessfullyWithoutLoggingOut() async {
@@ -225,6 +316,16 @@ final class SyncAuditLogBackgroundTaskTests: XCTestCase {
         await waitForScheduling()
         let started = expectation(description: "Poll waiting on an uncooperative request")
         let unwound = expectation(description: "Cancelled request eventually unwinds")
+        let lookup = expectation(description: "Pending request lookup is suspended")
+        let rescheduled = expectation(description: "Next refresh is scheduled")
+        var pendingResponse: CheckedContinuation<[BGTaskRequest], Never>?
+        scheduler.pendingHandler = {
+            await withCheckedContinuation {
+                pendingResponse = $0
+                lookup.fulfill()
+            }
+        }
+        scheduler.onSubmit = { rescheduled.fulfill() }
         var response: CheckedContinuation<Void, Never>?
         sync.pollAuditLogHandler = {
             await withCheckedContinuation {
@@ -239,13 +340,14 @@ final class SyncAuditLogBackgroundTaskTests: XCTestCase {
         let task = AuditBackgroundTask()
         task.onCompletion = { completed.fulfill() }
         scheduler.launch(task)
-        await fulfillment(of: [started], timeout: 1)
+        await fulfillment(of: [started, lookup], timeout: 1)
         let expire = try XCTUnwrap(task.expirationHandler)
         DispatchQueue.global().async { expire() }
         await fulfillment(of: [completed], timeout: 1)
         XCTAssertEqual(task.results, [false])
+        pendingResponse?.resume(returning: [])
         response?.resume()
-        await fulfillment(of: [unwound], timeout: 1)
+        await fulfillment(of: [unwound, rescheduled], timeout: 1)
         XCTAssertEqual(task.results, [false])
     }
 

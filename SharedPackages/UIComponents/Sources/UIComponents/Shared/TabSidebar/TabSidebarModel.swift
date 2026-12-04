@@ -126,29 +126,6 @@ public struct TabSidebarStrings {
     }
 }
 
-/// The row above the list on macOS, where the traffic lights hold the top corner: the sidebar toggle,
-/// and a menu of sidebar options beside it while the sidebar is open.
-public struct TabSidebarToolbar {
-    public let toggleLabel: String
-    /// Which way the toggle points: open shows the close glyph, a rail or peek shows the open glyph.
-    public let isDocked: Bool
-    public let toggle: () -> Void
-    public let menuLabel: String
-    public let menu: () -> [TabSidebarMenuItem]
-
-    public init(toggleLabel: String,
-                isDocked: Bool,
-                toggle: @escaping () -> Void,
-                menuLabel: String,
-                menu: @escaping () -> [TabSidebarMenuItem]) {
-        self.toggleLabel = toggleLabel
-        self.isDocked = isDocked
-        self.toggle = toggle
-        self.menuLabel = menuLabel
-        self.menu = menu
-    }
-}
-
 /// The host owns tab state: it applies each action and writes the result back to `content`.
 @MainActor
 public final class TabSidebarModel: ObservableObject {

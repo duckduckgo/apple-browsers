@@ -31,6 +31,8 @@ struct TabSidebarMacRow: View {
     let item: TabSidebarItem
     let isSelected: Bool
     let isCompact: Bool
+    /// The row's width in the rail.
+    let railRowWidth: CGFloat
     let model: TabSidebarModel
     let strings: TabSidebarStrings
 
@@ -48,6 +50,8 @@ struct TabSidebarMacRow: View {
         return count * TabSidebarMetrics.accessoryButtonSize + (count - 1) * TabSidebarMetrics.accessorySpacing
     }
     private var muteLabel: String { item.audio == .muted ? strings.unmuteTab : strings.muteTab }
+    /// Centres the favicon in a rail row.
+    private var railFaviconInset: CGFloat { (railRowWidth - TabSidebarMetrics.faviconSize) / 2 }
 
     var body: some View {
         Button {
@@ -64,14 +68,16 @@ struct TabSidebarMacRow: View {
             }
             // minWidth 0 pins the frame to the offered width: in the rail the row is narrower than favicon + spacing.
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, TabSidebarMetrics.rowHorizontalPadding)
+            // The rail centres the favicon; the padding morphs, so it slides to the open list's column.
+            .padding(.leading, isCompact ? railFaviconInset : TabSidebarMetrics.rowHorizontalPadding)
+            .padding(.trailing, TabSidebarMetrics.rowHorizontalPadding)
             // After the vertical padding, so the loading ring around the favicon has room above and below.
             .padding(.vertical, TabSidebarMetrics.rowVerticalPadding)
             .clipped()
             .frame(minHeight: TabSidebarMetrics.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(TabSidebarPlateStyle(fill: fill))
+        .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
@@ -95,13 +101,13 @@ struct TabSidebarMacRow: View {
     private var accessories: some View {
         HStack(spacing: TabSidebarMetrics.accessorySpacing) {
             if showsAudio, let audio = item.audio {
-                TabSidebarMacAccessoryButton(icon: audio == .muted ? DesignSystemImages.Glyphs.Size16.audioMute : DesignSystemImages.Glyphs.Size16.audio,
+                TabSidebarMacAccessoryButton(icon: audio == .muted ? TabSidebarMacGlyph.audioMute : TabSidebarMacGlyph.audio,
                                              label: muteLabel) {
                     model.send(.toggleMute(item.id))
                 }
             }
             if showsClose {
-                TabSidebarMacAccessoryButton(icon: DesignSystemImages.Glyphs.Size16.closeSmall, label: strings.closeTab) {
+                TabSidebarMacAccessoryButton(icon: TabSidebarMacGlyph.close, label: strings.closeTab) {
                     model.send(.close(item.id))
                 }
             }
@@ -109,7 +115,7 @@ struct TabSidebarMacRow: View {
         // Expanded: at the trailing padding. Rail: centred over the favicon it replaces.
         .padding(isCompact ? .leading : .trailing,
                  isCompact
-                    ? TabSidebarMetrics.rowHorizontalPadding + (TabSidebarMetrics.faviconSize - TabSidebarMetrics.accessoryButtonSize) / 2
+                    ? railFaviconInset + (TabSidebarMetrics.faviconSize - TabSidebarMetrics.accessoryButtonSize) / 2
                     : TabSidebarMetrics.rowHorizontalPadding)
     }
 }
@@ -241,7 +247,7 @@ private struct TabSidebarMacPinnedTile: View {
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: TabSidebarMetrics.rowHeight, maxHeight: TabSidebarMetrics.rowHeight)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(TabSidebarPlateStyle(fill: fill))
+        .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { isHovered = $0 }
@@ -265,60 +271,22 @@ struct TabSidebarMacNewTabButton: View {
     let action: () -> Void
 
     var body: some View {
-        TabSidebarMacControlButton(icon: DesignSystemImages.Glyphs.Size16.add, label: label, shape: TabSidebarMetrics.shape, action: action)
+        TabSidebarMacControlButton(icon: TabSidebarMacGlyph.add, label: label, shape: TabSidebarMetrics.shape, action: action)
             .frame(height: TabSidebarMetrics.rowHeight)
     }
 }
 
-/// Opens and closes the sidebar, with the Windows browser's glyphs: each shows what a click does.
-struct TabSidebarMacToggleButton: View {
-    let toolbar: TabSidebarToolbar
-
-    var body: some View {
-        TabSidebarMacControlButton(icon: TabSidebarMacIcon.sidebar(opens: !toolbar.isDocked),
-                                   label: toolbar.toggleLabel,
-                                   shape: TabSidebarMetrics.toolbarButtonShape,
-                                   restColor: nil,
-                                   hoverColor: .controlsFillPrimary,
-                                   pressedColor: .controlsFillSecondary,
-                                   action: toolbar.toggle)
-            .frame(width: TabSidebarMetrics.toggleButtonSize, height: TabSidebarMetrics.toggleButtonSize)
-    }
+/// Glyphs loaded once: each read of a design-system glyph is a new image, which SwiftUI crossfades during a reflow.
+private enum TabSidebarMacGlyph {
+    static let add: NSImage = DesignSystemImages.Glyphs.Size16.add
+    static let audio: NSImage = DesignSystemImages.Glyphs.Size16.audio
+    static let audioMute: NSImage = DesignSystemImages.Glyphs.Size16.audioMute
+    static let close: NSImage = DesignSystemImages.Glyphs.Size16.closeSmall
 }
 
-/// Sidebar options, such as expanding the rail on hover.
-struct TabSidebarMacOptionsButton: View {
-    let toolbar: TabSidebarToolbar
-
-    @Environment(\.designSystemPalette) private var palette
-    @State private var isHovered = false
-
-    var body: some View {
-        Menu {
-            TabSidebarMenuContent(items: toolbar.menu())
-        } label: {
-            Image(nsImage: DesignSystemImages.Glyphs.Size16.menuDots)
-                .renderingMode(.template)
-                .foregroundColor(Color(designSystemColor: .iconsPrimary, palette: palette))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .frame(width: TabSidebarMetrics.toggleButtonSize, height: TabSidebarMetrics.toggleButtonSize)
-        .background(
-            TabSidebarMetrics.toolbarButtonShape
-                .fill(isHovered ? Color(designSystemColor: .controlsFillPrimary, palette: palette) : .clear)
-                .animation(TabSidebarMetrics.fillFade, value: isHovered)
-        )
-        .contentShape(TabSidebarMetrics.toolbarButtonShape)
-        .onHover { isHovered = $0 }
-        .help(toolbar.menuLabel)
-        .accessibilityLabel(toolbar.menuLabel)
-    }
-}
-
-enum TabSidebarMacIcon {
-    static func sidebar(opens: Bool) -> NSImage {
+/// The sidebar toggle's glyphs: each shows what a click does.
+public enum TabSidebarMacIcon {
+    public static func sidebar(opens: Bool) -> NSImage {
         let name = opens ? "Sidebar-Left-Open-16" : "Sidebar-Left-Close-16"
         return Bundle.module.image(forResource: name) ?? NSImage()
     }
@@ -364,7 +332,7 @@ private struct TabSidebarMacControlButton<S: Shape>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(TabSidebarPlateStyle(shape: shape) { isPressed in
+        .buttonStyle(TabSidebarPlateStyle(shape: shape, state: isHovered) { isPressed in
             let color = isPressed ? pressedColor : isHovered ? hoverColor : restColor
             return color.map { Color(designSystemColor: $0, palette: palette) } ?? .clear
         })
@@ -375,26 +343,30 @@ private struct TabSidebarMacControlButton<S: Shape>: View {
 }
 
 /// A flat fill behind the label that fades between states.
+/// The fade keys on `state`, not the colour: a rebuilt `Color` never compares equal, so it would also move the plate
+/// on the fade's curve while the label reflows on another.
 struct TabSidebarPlateStyle<S: Shape>: ButtonStyle {
     let shape: S
+    let state: AnyHashable
     let fill: (_ isPressed: Bool) -> Color
 
-    init(shape: S, fill: @escaping (_ isPressed: Bool) -> Color) {
+    init(shape: S, state: AnyHashable, fill: @escaping (_ isPressed: Bool) -> Color) {
         self.shape = shape
+        self.state = state
         self.fill = fill
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        let color = fill(configuration.isPressed)
-        return configuration.label
-            .background(shape.fill(color).animation(TabSidebarMetrics.fillFade, value: color))
+        configuration.label
+            .background(shape.fill(fill(configuration.isPressed))
+                .animation(TabSidebarMetrics.fillFade, value: [state, AnyHashable(configuration.isPressed)]))
     }
 }
 
 extension TabSidebarPlateStyle where S == RoundedRectangle {
     /// Tabs take no pressed state.
-    init(fill: Color) {
-        self.init(shape: TabSidebarMetrics.shape) { _ in fill }
+    init(state: AnyHashable, fill: Color) {
+        self.init(shape: TabSidebarMetrics.shape, state: state) { _ in fill }
     }
 }
 

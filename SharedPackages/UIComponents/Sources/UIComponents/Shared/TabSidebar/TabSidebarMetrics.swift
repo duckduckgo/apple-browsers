@@ -27,6 +27,8 @@ public enum TabSidebarMetrics {
     public static let accessoryHitSize: CGFloat = 20
     /// Default icon rail width; the macOS host passes its measured traffic-light width instead.
     public static let compactWidth: CGFloat = 76
+    /// The rail's tiles and rows span it but for this margin each side, with the favicon centred.
+    static let railListPadding: CGFloat = 12
     public static let rowHorizontalPadding: CGFloat = 12
     public static let rowContentSpacing: CGFloat = 12
     static let titleFont: Font = .system(size: 14)
@@ -38,9 +40,6 @@ public enum TabSidebarMetrics {
     static let accessoryShape = RoundedRectangle(cornerRadius: 6, style: .circular)
     /// Inset of the line under pinned tabs, from the sidebar's edges.
     static let separatorInset: CGFloat = 16
-    /// The toggle and options buttons match the navigation bar's: 28pt with a 9pt radius.
-    static let toggleButtonSize: CGFloat = 28
-    static let toolbarButtonShape = RoundedRectangle(cornerRadius: 9, style: .circular)
     /// A long title fades out over this many points instead of ending in an ellipsis.
     static let titleFadeLength: CGFloat = 16
     /// Gap above New Tab, and below it once it sticks to the foot.
@@ -57,14 +56,15 @@ public enum TabSidebarMetrics {
     static let loadingFade: Animation = .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.2)
     static let fillFade: Animation = .linear(duration: 0.083)
 
-    /// Width of the expand/collapse; the host drives it with the same timing.
-    public static let unfurlDuration: TimeInterval = 0.38
-    /// Duck.ai's sidebar spring as a cubic curve: it overshoots by about 3% and settles.
-    public static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.4, 1.4, 0, 0.94)
-    static let reflowAnimation: Animation = .timingCurve(0.4, 1.4, 0, 0.94, duration: unfurlDuration)
-    /// Duck.ai's label keyframes: gone within the first 10% of a collapse; held for 20% of an expand, then fading in.
-    static let titleFadeIn: Animation = .linear(duration: unfurlDuration * 0.8).delay(unfurlDuration * 0.2)
-    static let titleFadeOut: Animation = .linear(duration: unfurlDuration * 0.1)
+    /// The expand/collapse, as the design's prototype runs it: the width, tiles, rows and titles morph together on one
+    /// short, steep ease-out, most of the way there within the first frames. The host drives the width with the same timing.
+    public static let unfurlDuration: TimeInterval = 0.14
+    public static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.16, 1, 0.3, 1)
+    static let reflowAnimation: Animation = .timingCurve(0.16, 1, 0.3, 1, duration: unfurlDuration)
+    /// Titles come in with the morph and leave ahead of it, so none is left half-clipped by the closing rail.
+    static let titleFadeIn: Animation = reflowAnimation
+    public static let titleFadeOutDuration: TimeInterval = unfurlDuration * 0.6
+    static let titleFadeOut: Animation = .easeOut(duration: titleFadeOutDuration)
 #else
     public static let rowHeight: CGFloat = 44
     public static let rowContentSpacing: CGFloat = 8

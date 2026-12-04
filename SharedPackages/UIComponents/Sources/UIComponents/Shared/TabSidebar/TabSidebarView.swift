@@ -33,7 +33,6 @@ public struct TabSidebarView: View {
     private let expandedListPadding: CGFloat?
     private let maxPinnedColumns: Int
     private let loadingColor: DesignSystemColor
-    private let toolbar: TabSidebarToolbar?
 
     @Environment(\.designSystemPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,7 +55,6 @@ public struct TabSidebarView: View {
     ///     centring padding on collapse. `nil` keeps the rail padding in both layouts.
     ///   - maxPinnedColumns: Most pinned tiles per row when expanded; tiles stretch to fill the row. iPad only.
     ///   - loadingColor: The ring around a loading tab's favicon. macOS only.
-    ///   - toolbar: The sidebar toggle and options above the list. macOS only.
     public init(model: TabSidebarModel,
                 strings: TabSidebarStrings,
                 layout: TabSidebarLayout = .expanded,
@@ -64,8 +62,7 @@ public struct TabSidebarView: View {
                 showsNewTabButton: Bool = true,
                 expandedListPadding: CGFloat? = nil,
                 maxPinnedColumns: Int = 4,
-                loadingColor: DesignSystemColor = .accentPrimary,
-                toolbar: TabSidebarToolbar? = nil) {
+                loadingColor: DesignSystemColor = .accentPrimary) {
         self.model = model
         self.strings = strings
         self.layout = layout
@@ -74,24 +71,33 @@ public struct TabSidebarView: View {
         self.expandedListPadding = expandedListPadding
         self.maxPinnedColumns = max(1, maxPinnedColumns)
         self.loadingColor = loadingColor
-        self.toolbar = toolbar
     }
 
+#if os(macOS)
+    private var isCompact: Bool { layout == .compact }
+    private var listHorizontalPadding: CGFloat {
+        if !isCompact, let expandedListPadding { return expandedListPadding }
+        return isCompact ? TabSidebarMetrics.railListPadding : TabSidebarMetrics.listHorizontalPadding(compactWidth: compactWidth)
+    }
+#else
     private var isCompact: Bool { layout == .compact }
     private var listHorizontalPadding: CGFloat {
         if !isCompact, let expandedListPadding { return expandedListPadding }
         return TabSidebarMetrics.listHorizontalPadding(compactWidth: compactWidth)
     }
+#endif
     private var paddingAnimation: Animation? { reduceMotion ? nil : TabSidebarMetrics.reflowAnimation }
 
     public var body: some View {
 #if os(macOS)
         VStack(spacing: 0) {
-            toolbarRow
             tabList
             stuckNewTabButton
         }
-        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The rail lays out at its own width, not the host's wider clip, and the width morphs with everything else.
+        .frame(width: isCompact ? compactWidth : (width > 0 ? width : nil))
+        .animation(paddingAnimation, value: isCompact)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(name: Self.sidebarCoordinateSpace)
         .environment(\.tabSidebarLoadingColor, loadingColor)
         .background(GeometryReader { geometry in
@@ -113,31 +119,6 @@ public struct TabSidebarView: View {
     }
 
 #if os(macOS)
-    /// Both buttons' icons sit on the row's icon columns: the toggle over the favicons, ⋯ over the close buttons.
-    @ViewBuilder
-    private var toolbarRow: some View {
-        if let toolbar {
-            let inset = listHorizontalPadding + TabSidebarMetrics.rowHorizontalPadding
-                + (TabSidebarMetrics.faviconSize - TabSidebarMetrics.toggleButtonSize) / 2
-            // ⋯ sits in an overlay so the rail, too narrow for both, still centres the toggle on the favicons.
-            // Nothing here animates its position: ⋯ fades in place, as Duck.ai's header does.
-            TabSidebarMacToggleButton(toolbar: toolbar)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .trailing) {
-                    TabSidebarMacOptionsButton(toolbar: toolbar)
-                        .unfurlOpacity(isCompact: isCompact)
-                        .allowsHitTesting(!isCompact)
-                }
-                .padding(.horizontal, inset)
-                .frame(minHeight: TabSidebarMetrics.rowHeight)
-                .padding(.top, TabSidebarMetrics.listTopPadding)
-        }
-    }
-
-    private var toggleRowHeight: CGFloat {
-        toolbar == nil ? 0 : TabSidebarMetrics.listTopPadding + TabSidebarMetrics.rowHeight
-    }
-
     /// New Tab follows the last tab until the list overflows, then sticks to the foot under a line.
     /// Inline it adds itself and the gap below; the list's bottom padding is the gap above.
     private var newTabBlockHeight: CGFloat {
@@ -145,7 +126,7 @@ public struct TabSidebarView: View {
     }
 
     private var isNewTabStuck: Bool {
-        showsNewTabButton && listContentHeight + newTabBlockHeight > height - toggleRowHeight + 0.5
+        showsNewTabButton && listContentHeight + newTabBlockHeight > height + 0.5
     }
 
     private var macNewTabButton: some View {
@@ -249,7 +230,7 @@ public struct TabSidebarView: View {
                         }
                         tabRows
                     }
-                    .padding(.top, toolbar == nil ? TabSidebarMetrics.listTopPadding : TabSidebarMetrics.rowSpacing)
+                    .padding(.top, TabSidebarMetrics.listTopPadding)
                     .padding(.bottom, TabSidebarMetrics.listBottomPadding)
                     .background(GeometryReader { geometry in
                         Color.clear
@@ -296,6 +277,7 @@ public struct TabSidebarView: View {
                 TabSidebarMacRow(item: item,
                                  isSelected: item.id == model.content.selectedID,
                                  isCompact: isCompact,
+                                 railRowWidth: compactWidth - 2 * TabSidebarMetrics.railListPadding,
                                  model: model,
                                  strings: strings)
                 .id(item.id)
@@ -509,7 +491,7 @@ private struct TabSidebarUnfurlOpacity: ViewModifier {
     // Fades stay under Reduce Motion: they carry the state change without spatial travel.
     func body(content: Content) -> some View {
 #if os(macOS)
-        // Only the opacity animates; anything that moves with the layout jumps to its new place.
+        // Only the opacity takes this curve; position follows the layout's.
         if #available(macOS 14, *) {
             content.animation(animation) { $0.opacity(isCompact ? 0 : 1) }
         } else {

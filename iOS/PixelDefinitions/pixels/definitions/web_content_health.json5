@@ -28,7 +28,7 @@
             },
             {
                 "key": "blank_frame_optimizations",
-                "description": "The device's cohort in the blankFrameOptimizations experiment, read from the experiments it is enrolled in. none: not enrolled",
+                "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
                 "enum": ["control", "treatment", "none"]
             }
         ]

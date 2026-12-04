@@ -258,10 +258,14 @@ public struct UserText {
         "prompt.tab-termination-error-page.message",
         value: "This page stopped loading multiple times. Try reloading or send us feedback.",
         comment: "Error page message shown after repeated tab terminations")
-    public static let tabTerminationErrorPageMessageBeforeReloadWithoutProtections = NSLocalizedString(
-        "prompt.tab-termination-error-page.message-before-reload-without-protections",
-        value: "This page stopped loading multiple times.",
-        comment: "Error page message shown after repeated tab terminations, above the explanation of the button that reloads the page without protections")
+    public static let tabTerminationErrorPageKeepsCrashingTitle = NSLocalizedString(
+        "prompt.tab-termination-error-page.title-keeps-crashing",
+        value: "This page keeps crashing",
+        comment: "Error page title shown after repeated tab terminations, when its Reload button reloads the page without protections in embedded content")
+    public static let tabTerminationErrorPageReloadWithoutProtectionsMessage = NSLocalizedString(
+        "prompt.tab-termination-error-page.message-reload-without-protections",
+        value: "Tap Reload to load it without our protection scripts in embedded content. Tracker blocking stays on.",
+        comment: "Error page message shown after repeated tab terminations: its Reload button reloads the page without our protection scripts in embedded content")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload",
         value: "Reload",
@@ -270,14 +274,6 @@ public struct UserText {
         "prompt.tab-termination-error-page.send-feedback",
         value: "Send Feedback",
         comment: "Button that opens site feedback after repeated tab terminations")
-    public static let tabTerminationErrorPageReloadWithoutProtectionsButton = NSLocalizedString(
-        "prompt.tab-termination-error-page.reload-without-protections",
-        value: "Reload Without Protections",
-        comment: "Button that reloads a page with protections off in embedded content after repeated tab terminations")
-    public static let tabTerminationErrorPageReloadWithoutProtectionsInfo = NSLocalizedString(
-        "prompt.tab-termination-error-page.reload-without-protections-info",
-        value: "Reloading without our protection scripts in embedded content may help it load. Tracker blocking stays on.",
-        comment: "Explains the button that reloads a page with protections off in embedded content after repeated tab terminations")
 
     public static let failedToOpenExternally = NSLocalizedString("open.externally.failed", value: "The app required to open that link can’t be found", comment: "’Link’ is link on a website")
 

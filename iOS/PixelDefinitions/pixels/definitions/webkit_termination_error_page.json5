@@ -9,11 +9,11 @@
             {
                 "key": "reduced_reload",
                 "description": "Whether the tabTerminationReducedReload subfeature is on. When on, the error page comes after the reduced reload, so comparing the error page rate between true and false shows how many error pages the reduced reload prevents",
-                "enum": ["true", "false"]
+                "type": "boolean"
             },
             {
                 "key": "blank_frame_optimizations",
-                "description": "The device's cohort in the blankFrameOptimizations experiment, read from the experiments it is enrolled in. none: not enrolled",
+                "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
                 "enum": ["control", "treatment", "none"]
             }
         ],

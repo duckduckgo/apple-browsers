@@ -301,29 +301,15 @@ final class TabTerminationErrorPageTests: XCTestCase {
 
     // MARK: - Blank frame optimizations cohort
 
-    func testBlankFrameOptimizationsCohortComesFromTheEnrolledExperiment() {
+    func testBlankFrameOptimizationsCohortComesFromTheAssignedCohort() {
         let featureFlagger = MockFeatureFlagger()
         XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
 
-        featureFlagger.allActiveExperiments = ["otherExperiment": experimentData(cohortID: "treatment")]
-        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
-
-        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "control")]
+        featureFlagger.assignedCohorts = [.blankFrameOptimizations: FeatureFlag.BlankFrameOptimizationsCohort.control]
         XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .control)
 
-        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "treatment")]
+        featureFlagger.assignedCohorts = [.blankFrameOptimizations: FeatureFlag.BlankFrameOptimizationsCohort.treatment]
         XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .treatment)
-    }
-
-    func testWhenTheBlankFrameOptimizationsCohortIsUnknownThenItIsReportedAsNotEnrolled() {
-        let featureFlagger = MockFeatureFlagger()
-        featureFlagger.allActiveExperiments = ["blankFrameOptimizations": experimentData(cohortID: "newCohort")]
-
-        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
-    }
-
-    private func experimentData(cohortID: String) -> ExperimentData {
-        ExperimentData(parentID: "iOSBrowserConfig", cohortID: cohortID, enrollmentDate: Date())
     }
 
     private func makeDetector(terminationCount: Int = 3,

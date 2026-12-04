@@ -78,10 +78,14 @@ final class MockFeatureFlagger: FeatureFlagger {
         return nil
     }
 
+    /// Cohorts `assignedCohort(for:allowOverride:)` returns, by flag.
+    var assignedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
+
     func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
-        return nil
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        return assignedCohorts[flag]
     }
 
-    var allActiveExperiments: Experiments = [:]
+    var allActiveExperiments: Experiments { [:] }
 
 }

@@ -94,18 +94,16 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
 }
 
 /// The device's cohort in the `blankFrameOptimizations` experiment, sent with the tab termination pixels so their data
-/// can be split by it. Read from the experiments the device is already enrolled in, so reading it never enrolls it.
+/// can be split by it. Includes a local override and the internal users' default cohort; reading it never enrolls.
 enum BlankFrameOptimizationsCohort: String {
     case control
     case treatment
     case notEnrolled = "none"
 
-    /// The experiment's subfeature in `iOSBrowserConfig`.
-    private static let subfeatureID = "blankFrameOptimizations"
-
     init(featureFlagger: FeatureFlagger) {
-        let cohortID = featureFlagger.allActiveExperiments[Self.subfeatureID]?.cohortID
-        self = cohortID.flatMap(Self.init(rawValue:)) ?? .notEnrolled
+        let cohort = featureFlagger.assignedCohort(for: FeatureFlag.blankFrameOptimizations, allowOverride: true)
+        let rawValue = (cohort as? FeatureFlag.BlankFrameOptimizationsCohort)?.rawValue
+        self = rawValue.flatMap(Self.init(rawValue:)) ?? .notEnrolled
     }
 }
 

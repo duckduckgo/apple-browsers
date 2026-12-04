@@ -253,30 +253,6 @@ class TabViewController: UIViewController {
         button.addTarget(self, action: #selector(onReportBrokenSiteFromErrorPage), for: .touchUpInside)
         return button
     }()
-    lazy var errorReloadWithoutProtectionsButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.addTarget(self, action: #selector(onReloadWithoutProtectionsFromErrorPage), for: .touchUpInside)
-        return button
-    }()
-    /// The explanation and the reload without protections button, set apart from the rest of the error page.
-    lazy var errorReloadWithoutProtectionsBlock: UIStackView = {
-        let info = UILabel()
-        info.font = .systemFont(ofSize: 14)
-        info.textColor = .secondaryLabel
-        info.numberOfLines = 0
-        info.textAlignment = .center
-        info.text = UserText.tabTerminationErrorPageReloadWithoutProtectionsInfo
-        let block = UIStackView(arrangedSubviews: [info, errorReloadWithoutProtectionsButton])
-        block.axis = .vertical
-        block.alignment = .center
-        block.spacing = 8
-        block.isLayoutMarginsRelativeArrangement = true
-        block.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 24, leading: 16, bottom: 24, trailing: 16)
-        block.translatesAutoresizingMaskIntoConstraints = false
-        block.isHidden = true
-        return block
-    }()
     var jsAlertContainerView: UIView!
 
     var openedByPage = false
@@ -1193,7 +1169,7 @@ class TabViewController: UIViewController {
         decorate()
         defaultErrorHeaderText = errorHeader.text ?? ""
         setupErrorActionButton()
-        setupErrorLinkButtons()
+        setupErrorReportBrokenSiteButton()
         addTextZoomObserver()
 
         subscribeToEmailProtectionSignOutNotification()
@@ -2506,7 +2482,6 @@ class TabViewController: UIViewController {
         errorMessage.text = formattedErrorMessage(message)
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
-        errorReloadWithoutProtectionsBlock.isHidden = true
         actionableErrorPage = nil
         error.layoutIfNeeded()
     }
@@ -2526,7 +2501,6 @@ class TabViewController: UIViewController {
         errorHeader.text = defaultErrorHeaderText
         errorActionButton.isHidden = true
         errorReportBrokenSiteButton.isHidden = true
-        errorReloadWithoutProtectionsBlock.isHidden = true
         actionableErrorPage = nil
     }
 
@@ -2540,7 +2514,6 @@ class TabViewController: UIViewController {
         errorActionButton.isHidden = false
         errorReportBrokenSiteButton.setTitle(UserText.actionReportBrokenSite, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
-        errorReloadWithoutProtectionsBlock.isHidden = true
         error.layoutIfNeeded()
         webpageDidFailToLoad()
     }
@@ -2550,16 +2523,16 @@ class TabViewController: UIViewController {
         setNativeErrorPageVisible(true)
         setErrorInfoImage(resource: .webAlert128, size: CGSize(width: 128, height: 96))
         let offersReloadWithoutProtections = offersReloadWithoutProtections
-        errorHeader.text = UserText.tabTerminationErrorPageTitle
+        errorHeader.text = offersReloadWithoutProtections
+            ? UserText.tabTerminationErrorPageKeepsCrashingTitle
+            : UserText.tabTerminationErrorPageTitle
         errorMessage.text = offersReloadWithoutProtections
-            ? UserText.tabTerminationErrorPageMessageBeforeReloadWithoutProtections
+            ? UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage
             : UserText.tabTerminationErrorPageMessage
         errorActionButton.setTitle(UserText.tabTerminationErrorPageReloadButton, for: .normal)
         errorActionButton.isHidden = false
         errorReportBrokenSiteButton.setTitle(UserText.tabTerminationErrorPageSendFeedbackButton, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
-        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageReloadWithoutProtectionsButton, for: .normal)
-        errorReloadWithoutProtectionsBlock.isHidden = !offersReloadWithoutProtections
         error.layoutIfNeeded()
         hideProgressIndicator()
         webpageDidFailToLoad(preservePrivacyInfo: true)
@@ -2568,8 +2541,8 @@ class TabViewController: UIViewController {
         tabTerminationErrorPageInstrumentation.errorPageShown(reducedReload: isReducedReloadOn, blankFrameOptimizations: blankFrameOptimizations)
     }
 
-    /// Users with the reduced reload get the reload without protections on sites where our protections are on.
-    /// Elsewhere its text, which says tracker blocking stays on, would be wrong.
+    /// Users with the reduced reload get the reload without protections on sites where our protections are on: the
+    /// error page's Reload then runs it. Elsewhere its text, which says tracker blocking stays on, would be wrong.
     private var offersReloadWithoutProtections: Bool {
         featureFlagger.isFeatureOn(.tabTerminationReducedReload) && privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
     }
@@ -5914,7 +5887,11 @@ extension TabViewController: UserContentControllerDelegate {
         switch actionableErrorPage {
         case .safariRedirectLoop(let url):
             openExternally(url: makeXSafariHTTPSURL(from: url))
-        case .tabTermination:
+        case .tabTermination(let recovery, let termination):
+            guard !offersReloadWithoutProtections else {
+                reloadWithoutProtections(recovery: recovery, termination: termination)
+                return
+            }
             tabTerminationErrorPageInstrumentation.reloadSelected()
             refresh()
         case nil:
@@ -5924,9 +5901,7 @@ extension TabViewController: UserContentControllerDelegate {
 
     /// Reloads the page with all user scripts in the main frame only, until the tab leaves the page.
     /// Site protections and the Protections toggle stay as they are.
-    @objc
-    func onReloadWithoutProtectionsFromErrorPage() {
-        guard case .tabTermination(let recovery, let termination) = actionableErrorPage, offersReloadWithoutProtections else { return }
+    private func reloadWithoutProtections(recovery: TerminationReloadMonitor.Recovery, termination: TerminationReloadMonitor.Termination) {
         tabTerminationErrorPageInstrumentation.reloadWithoutProtectionsSelected()
         freezeMonitor.didAttemptNavigation()
         limitUserScripts(to: .mainFrameOnly)

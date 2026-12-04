@@ -27,24 +27,18 @@ extension TabViewController {
         errorActionButton.applyPrimaryStyle()
     }
 
-    func setupErrorLinkButtons() {
-        applyErrorLinkStyle(to: errorReportBrokenSiteButton)
-        applyErrorLinkStyle(to: errorReloadWithoutProtectionsButton)
-    }
-
-    private func applyErrorLinkStyle(to button: UIButton) {
+    func setupErrorReportBrokenSiteButton() {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
-        buttonConfiguration.titleAlignment = .center
         buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var transformed = incoming
             transformed.font = UIFont.daxBodyRegular()
             return transformed
         }
-        button.configuration = buttonConfiguration
-        button.contentHorizontalAlignment = .center
-        button.configurationUpdateHandler = { button in
+        errorReportBrokenSiteButton.configuration = buttonConfiguration
+        errorReportBrokenSiteButton.contentHorizontalAlignment = .center
+        errorReportBrokenSiteButton.configurationUpdateHandler = { button in
             guard var configuration = button.configuration else { return }
             configuration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary).withAlphaComponent(button.isHighlighted ? 0.7 : 1)
             configuration.background.backgroundColor = .clear
@@ -192,11 +186,9 @@ extension TabViewController {
         labelsStack.addArrangedSubview(errorMessage)
         errorContentStack.addArrangedSubview(errorInfoImage)
         errorContentStack.addArrangedSubview(labelsStack)
-        errorContentStack.addArrangedSubview(errorReloadWithoutProtectionsBlock)
         errorContentStack.addArrangedSubview(errorReportBrokenSiteButton)
         errorContentStack.addArrangedSubview(errorActionButton)
         errorContentStack.setCustomSpacing(8, after: labelsStack)
-        errorContentStack.setCustomSpacing(0, after: errorReloadWithoutProtectionsBlock)
         errorContentStack.setCustomSpacing(32, after: errorReportBrokenSiteButton)
 
         let safeArea = rootView.safeAreaLayoutGuide
@@ -229,8 +221,7 @@ extension TabViewController {
             errorActionButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor),
             errorActionButton.leadingAnchor.constraint(greaterThanOrEqualTo: error.leadingAnchor, constant: 32),
             errorActionButton.trailingAnchor.constraint(lessThanOrEqualTo: error.trailingAnchor, constant: -32),
-            errorReportBrokenSiteButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor),
-            errorReloadWithoutProtectionsBlock.widthAnchor.constraint(lessThanOrEqualToConstant: 400)
+            errorReportBrokenSiteButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor)
         ])
     }
 

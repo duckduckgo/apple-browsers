@@ -170,12 +170,12 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
 
     @MainActor
     func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
-        promptSuggestionClickedRefs.append(.init(set: set, id: id))
+        promptSuggestionClickedRefs.append(.init(set: set.rawValue, id: id))
     }
 
     @MainActor
     func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
-        promptSuggestionSentRefs.append(.init(set: set, id: id))
+        promptSuggestionSentRefs.append(.init(set: set.rawValue, id: id))
     }
 
     private(set) var launcherPromoShownCallCount = 0

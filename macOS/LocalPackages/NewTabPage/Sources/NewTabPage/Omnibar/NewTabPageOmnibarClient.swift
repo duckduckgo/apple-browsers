@@ -441,8 +441,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         if action.launcherPromoVisible == true {
             configProvider.launcherPromoIgnored()
         }
-        if let promptSuggestion = action.promptSuggestion {
-            configProvider.promptSuggestionSent(set: promptSuggestion.set, id: promptSuggestion.id)
+        if let promptSuggestion = action.promptSuggestion, let set = promptSuggestion.chipSet {
+            configProvider.promptSuggestionSent(set: set, id: promptSuggestion.id)
         }
         return nil
     }
@@ -458,10 +458,11 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
 
     @MainActor
     private func promptSuggestionClicked(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        guard let ref: NewTabPageDataModel.OmnibarPromptSuggestionRef = DecodableHelper.decode(from: params) else {
+        guard let ref: NewTabPageDataModel.OmnibarPromptSuggestionRef = DecodableHelper.decode(from: params),
+              let set = ref.chipSet else {
             return nil
         }
-        configProvider.promptSuggestionClicked(set: ref.set, id: ref.id)
+        configProvider.promptSuggestionClicked(set: set, id: ref.id)
         return nil
     }
 

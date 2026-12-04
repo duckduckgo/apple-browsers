@@ -1563,7 +1563,7 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     func testPromptSuggestionClickedMessageIsReported() async throws {
         try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "file", "id": "summarize"])
 
-        XCTAssertEqual(configProvider.promptSuggestionClickedRefs, [.init(set: .file, id: "summarize")])
+        XCTAssertEqual(configProvider.promptSuggestionClickedRefs, [.init(set: "file", id: "summarize")])
     }
 
     @MainActor
@@ -1580,7 +1580,23 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         let action: [String: Any] = ["chat": "Summarize this file", "target": "same-tab", "promptSuggestion": ["set": "file", "id": "summarize"]]
         try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
 
-        XCTAssertEqual(configProvider.promptSuggestionSentRefs, [.init(set: .file, id: "summarize")])
+        XCTAssertEqual(configProvider.promptSuggestionSentRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testSubmitChatWithUnknownPromptSuggestionSetStillSends() async throws {
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        let sent = expectation(description: "chat sent")
+        mock.submitChatHandler = { chat, _, _, _, _, _, _, _, _ in
+            XCTAssertEqual(chat, "Hello")
+            sent.fulfill()
+        }
+
+        let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": ["set": "video", "id": "x"]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        await fulfillment(of: [sent], timeout: 1)
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
     }
 
     @MainActor

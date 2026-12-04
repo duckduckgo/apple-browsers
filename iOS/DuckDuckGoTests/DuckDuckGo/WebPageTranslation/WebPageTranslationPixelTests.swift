@@ -45,8 +45,8 @@ struct WebPageTranslationPixelTests {
                 == ["reason": "missing-language", "source_language": "pl"])
         #expect(WebPageTranslationPixel.notOffered(reason: .unreliable, sourceLanguage: nil).parameters == ["reason": "unreliable"])
         #expect(WebPageTranslationPixel.translateStarted(entry: .retry, pair: "es-en", downloaded: true).parameters
-                == ["entry": "retry", "pair": "es-en", "downloaded": "yes"])
-        #expect(WebPageTranslationPixel.translateStarted(entry: .banner, pair: "es-en", downloaded: false).parameters?["downloaded"] == "no")
+                == ["entry": "retry", "pair": "es-en", "downloaded": "true"])
+        #expect(WebPageTranslationPixel.translateStarted(entry: .banner, pair: "es-en", downloaded: false).parameters?["downloaded"] == "false")
         #expect(WebPageTranslationPixel.askToggled(enabled: false).parameters == ["enabled": "false"])
         #expect(WebPageTranslationPixel.showOriginal.parameters == nil)
     }

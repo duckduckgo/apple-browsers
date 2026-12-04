@@ -69,7 +69,7 @@ enum WebPageTranslationPixel: PixelKit.Event {
             parameters[Parameter.sourceLanguage] = sourceLanguage
             return parameters
         case .translateStarted(let entry, let pair, let downloaded):
-            return [Parameter.entry: entry.rawValue, Parameter.pair: pair, Parameter.downloaded: downloaded ? "yes" : "no"]
+            return [Parameter.entry: entry.rawValue, Parameter.pair: pair, Parameter.downloaded: String(downloaded)]
         case .showOriginal:
             return nil
         case .askToggled(let enabled):

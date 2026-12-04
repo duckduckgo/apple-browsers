@@ -1,0 +1,219 @@
+//
+//  AIChatPromptSuggestionsProviderTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import Combine
+import DuckAiDataStore
+import FeatureFlags_macOS
+import Foundation
+import NewTabPage
+@_spi(Testing) import Persistence
+import PrivacyConfig
+import Testing
+
+@testable import DuckDuckGo_Privacy_Browser
+
+@MainActor
+@Suite("AIChat Prompt Suggestions Provider", .serialized)
+struct AIChatPromptSuggestionsProviderTests {
+
+    private let featureFlagger = MockFeatureFlagger()
+    private let store = InMemoryThrowingKeyValueStore()
+    private let storage = ObservableChatStorage()
+
+    private func makeProvider() -> AIChatPromptSuggestionsProvider {
+        AIChatPromptSuggestionsProvider(keyValueStore: store, featureFlagger: featureFlagger, chatsObserver: storage)
+    }
+
+    private func setFlag(_ isOn: Bool) {
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": isOn]
+        featureFlagger.triggerUpdate()
+    }
+
+    private func setChatCount(_ count: Int) async {
+        storage.chats.send((0..<count).map { DuckAiChatRecord(chatId: "chat-\($0)", data: Data("{}".utf8)) })
+        await drainMainQueue()
+    }
+
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Nothing shows with the flag off", .timeLimit(.minutes(1)))
+    func flagOff() async {
+        setFlag(false)
+        let provider = makeProvider()
+        await setChatCount(0)
+
+        #expect(provider.promptSuggestions == nil)
+        #expect(storage.chatsPublisherRequests == 0, "Chats aren't observed while the flag is off")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Chips show at 4 chats", .timeLimit(.minutes(1)))
+    func fourChats() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+
+        #expect(provider.promptSuggestions != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Reaching 5 chats hides the chips and persists the latch", .timeLimit(.minutes(1)))
+    func fiveChatsLatch() async throws {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+
+        #expect(provider.promptSuggestions == nil)
+        #expect(makeProvider().promptSuggestions == nil, "A relaunch reads the latch")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The latch survives the chat count dropping and the flag cycling", .timeLimit(.minutes(1)))
+    func latchSurvives() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        await setChatCount(0)
+        #expect(provider.promptSuggestions == nil)
+
+        setFlag(false)
+        setFlag(true)
+        await drainMainQueue()
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Toggling the flag while running updates the chips and notifies", .timeLimit(.minutes(1)))
+    func flagToggledWhileRunning() async {
+        setFlag(false)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        setFlag(true)
+        #expect(provider.promptSuggestions != nil)
+        setFlag(false)
+        #expect(provider.promptSuggestions == nil)
+        #expect(changes == 2)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Reaching the limit notifies once", .timeLimit(.minutes(1)))
+    func latchNotifies() async {
+        setFlag(true)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        await setChatCount(5)
+        await setChatCount(6)
+
+        #expect(changes == 1)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Chips already past the limit stay hidden when the flag turns on later", .timeLimit(.minutes(1)))
+    func flagOnAfterLimit() async {
+        setFlag(false)
+        let provider = makeProvider()
+        await setChatCount(7)
+        #expect(provider.promptSuggestions == nil)
+
+        setFlag(true)
+        await drainMainQueue()
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each set has four chips with a label", .timeLimit(.minutes(1)))
+    func setsShape() {
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect(sets.image.map(\.label) == ["Remove the background", "Clean up image", "Describe this image", "Turn into a sketch"])
+        #expect(sets.file.map(\.label) == ["Summarize this file", "List the key points", "Translate this file", "Find action items"])
+        #expect(sets.createImage.map(\.label) == ["Make a birthday card", "Design a sticker", "Create a comic", "Design your space"])
+        let ids = (sets.image + sets.file + sets.createImage).map(\.id)
+        #expect(Set(ids).count == 12)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Image and file chips fill their label", .timeLimit(.minutes(1)))
+    func imageAndFileTextIsLabel() {
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect((sets.image + sets.file).allSatisfy { $0.text == $0.label && $0.selection == nil })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Create Image chips select the bracketed part without brackets", .timeLimit(.minutes(1)))
+    func createImageSelections() {
+        let chips = AIChatPromptSuggestionsProvider.chipSets.createImage
+
+        #expect(chips.map(\.text) == [
+            "Make a birthday card for a 30th birthday",
+            "Draw a sticker of a duck wearing sunglasses",
+            "Create a comic strip of a duck shredding paperwork",
+            "Redesign my living room in a cozy, minimal style"
+        ])
+        let selected = chips.map { chip -> String? in
+            guard let selection = chip.selection else { return nil }
+            return (chip.text as NSString).substring(with: NSRange(location: selection.start, length: selection.length))
+        }
+        #expect(selected == ["30th", "a duck wearing sunglasses", "a duck shredding paperwork", "a cozy, minimal style"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The selection counts UTF-16 units", .timeLimit(.minutes(1)))
+    func selectionIsUTF16() {
+        let chip = AIChatPromptSuggestionsProvider.template(id: "x", label: "x", template: "🦆 draw [a 🦆 in a hat] now")
+
+        #expect(chip.text == "🦆 draw a 🦆 in a hat now")
+        #expect(chip.selection == .init(start: 8, length: 13))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A template without brackets has no selection", .timeLimit(.minutes(1)))
+    func templateWithoutBrackets() {
+        let chip = AIChatPromptSuggestionsProvider.template(id: "x", label: "x", template: "plain")
+
+        #expect(chip.text == "plain")
+        #expect(chip.selection == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The payload encodes the shape the page reads", .timeLimit(.minutes(1)))
+    func payloadEncoding() throws {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(AIChatPromptSuggestionsProvider.chipSets)) as? [String: [[String: Any]]]
+
+        #expect(Set(json?.keys ?? [:].keys) == ["image", "file", "createImage"])
+        let sticker = try #require(json?["createImage"]?.first { $0["id"] as? String == "sticker" })
+        #expect(sticker["label"] as? String == "Design a sticker")
+        #expect(sticker["text"] as? String == "Draw a sticker of a duck wearing sunglasses")
+        #expect((sticker["selection"] as? [String: Int]) == ["start": 18, "length": 25])
+        let describe = try #require(json?["image"]?.first { $0["id"] as? String == "describe" })
+        #expect(describe["selection"] == nil)
+    }
+}

@@ -699,6 +699,10 @@ public struct UserText {
 
     public static let actionGenericShow = NSLocalizedString("action.generic.show", value: "Show", comment: "Button label for a generic show action")
     public static let actionDownloads = NSLocalizedString("action.title.downloads", value: "Downloads", comment: "Downloads menu item opening the downlods list")
+    public static func browsingMenuItemWithNewCount(name: String, count: Int) -> String {
+        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Do not translate - stringsdict entry")
+        return message.format(arguments: name, count)
+    }
     public static let downloadsScreenTitle = NSLocalizedString("downloads.downloads-list.title", value: "Downloads", comment: "Downloads list screen title")
 
     public static func downloadProgressMessage(currentSize: String, totalSize: String) -> String {

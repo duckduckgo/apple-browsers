@@ -73,7 +73,7 @@ public final class MockFeatureFlagger: FeatureFlagger {
         featuresStub[featureFlag.rawValue] ?? false
     }
 
-    var resolveCohortStub: (any FeatureFlagCohortDescribing)?
+    public var resolveCohortStub: (any FeatureFlagCohortDescribing)?
     public func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
         resolveCohortFlagRawValues.append(featureFlag.rawValue)

@@ -730,6 +730,40 @@ final class AIChatUserScriptTests: XCTestCase {
         return webView
     }
 
+    @MainActor func testWhenTheDuckAIPageIsLoadedThenOpenSettingsIsPushedStraightAway() async {
+        let pushes = await pushOpenSettingsIfLoaded(url: URL(string: "https://duck.ai/chat"), isLoading: false)
+
+        XCTAssertEqual(pushes.didPush, true)
+        XCTAssertEqual(pushes.scripts.count, 1)
+        XCTAssertTrue(pushes.scripts.first?.contains("openDefaultModelPicker") == true)
+    }
+
+    @MainActor func testWhenThePageIsLoadingOrNotDuckAIThenOpenSettingsIsNotPushed() async {
+        for (url, isLoading) in [(URL(string: "https://duck.ai/chat"), true), (URL(string: "https://example.com"), false), (nil, false)] {
+            let pushes = await pushOpenSettingsIfLoaded(url: url, isLoading: isLoading)
+
+            XCTAssertEqual(pushes.didPush, false, "\(String(describing: url)), loading: \(isLoading)")
+            XCTAssertTrue(pushes.scripts.isEmpty)
+        }
+    }
+
+    @MainActor private func pushOpenSettingsIfLoaded(url: URL?, isLoading: Bool) async -> (didPush: Bool, scripts: [String]) {
+        let broker = UserScriptMessageBroker(context: "open-settings-tests", requiresRunInPageContentWorld: true)
+        userScript.broker = broker
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = url
+        webView.documentIsLoading = isLoading
+        userScript.webView = webView
+
+        let didPush = withExtendedLifetime(broker) {
+            userScript.submitOpenSettingsActionIfPageIsLoaded(params: .defaultModelPicker)
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        return (didPush, webView.evaluatedScripts)
+    }
+
     @MainActor func testOpenSettingsHandshakeIsOneShot() {
         userScript.requestOpenSettingsAction()
         _ = userScript.handler(forMethodNamed: AIChatUserScriptMessages.getAIChatNativeConfigValues.rawValue)

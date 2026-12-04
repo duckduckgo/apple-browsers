@@ -63,8 +63,11 @@ enum AIChatOpenTrigger {
     /// Opens duck.ai in a new tab and arms the user script to push the open-settings
     /// action once the page's subscriptions are wired. Used by Settings → AI Features →
     /// "Open Duck.ai Settings".
-    /// Duck.ai Settings, at `params` when given.
-    case openSettings(at: AIChatOpenSettingsParams? = nil)
+    case openSettings
+
+    /// Duck.ai Settings at the default model picker, for the default model nudge. Always in a regular
+    /// window the user can see, and in the current tab when that is a loaded Duck.ai page.
+    case defaultModelSettings
 }
 
 /// Protocol defining the interface for opening AI chat tabs.
@@ -202,8 +205,11 @@ struct AIChatTabOpener: AIChatTabOpening {
             promptHandler.setData(prompt)
             target = aiChatTabManaging.openAIChat(aiChatRemoteSettings.aiChatURL, with: behavior, hasPrompt: true)
 
-        case .openSettings(let params):
-            target = aiChatTabManaging.insertAIChatTabRequestingOpenSettings(with: aiChatRemoteSettings.aiChatURL, params: params)
+        case .openSettings:
+            target = aiChatTabManaging.insertAIChatTabRequestingOpenSettings(with: aiChatRemoteSettings.aiChatURL)
+
+        case .defaultModelSettings:
+            target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: .defaultModelPicker)
         }
         entryPointReporter.reportEntry(to: target)
     }
@@ -281,10 +287,16 @@ protocol AIChatTabManaging {
     func insertAIChatTab(with url: URL, restorationData: AIChatRestorationData) -> AIChatEntryPointTarget?
 
     /// Inserts a new Duck.ai tab and arms its `AIChatUserScript` to push the open-settings
-    /// action, with `params` when given, once the page's subscriptions are wired. Used by
-    /// Settings → AI Features → "Open Duck.ai Settings" and the default model nudge.
+    /// action once the page's subscriptions are wired. Used by Settings → AI Features →
+    /// "Open Duck.ai Settings".
     @MainActor @discardableResult
-    func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget?
+    func insertAIChatTabRequestingOpenSettings(with url: URL) -> AIChatEntryPointTarget?
+
+    /// Opens Duck.ai Settings at `params` in a regular window on the active Space: in its current tab
+    /// when that is a loaded Duck.ai page, otherwise in a new tab. Opens a new window when there is no
+    /// such window.
+    @MainActor @discardableResult
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget?
 
     /// If a tab in `sourceCollection`'s window currently hosts an active Duck.ai voice session,
     /// focuses that window and selects the tab. When the original session was hosted in a Duck.ai
@@ -370,19 +382,43 @@ extension WindowControllersManager: AIChatTabManaging {
     }
 
     @discardableResult
-    func insertAIChatTabRequestingOpenSettings(with url: URL, params: AIChatOpenSettingsParams?) -> AIChatEntryPointTarget? {
-        // Duck.ai settings belong to the regular session, never a Fire window's isolated one.
-        // Callers outside a browser window (the prompt bar) also need the app brought forward.
-        let newAIChatTab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
-        newAIChatTab.aiChat?.requestOpenSettings(params: params)
+    func insertAIChatTabRequestingOpenSettings(with url: URL) -> AIChatEntryPointTarget? {
+        guard let tabCollectionViewModel = lastKeyMainWindowController?.mainViewController.tabCollectionViewModel else { return nil }
+        let newAIChatTab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: tabCollectionViewModel.burnerMode)
+        newAIChatTab.aiChat?.requestOpenSettings(params: nil)
+        tabCollectionViewModel.insertOrAppend(tab: newAIChatTab, selected: true)
+        return .newTab
+    }
+
+    @discardableResult
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
+        // The prompt bar runs outside any browser window, so the app has to come forward.
         NSApp.activate(ignoringOtherApps: true)
-        guard let windowController = lastKeyMainWindowController(where: { !$0.mainViewController.isBurner }) else {
-            WindowsManager.openNewWindow(with: newAIChatTab)
+        // Duck.ai settings belong to the regular session, never a Fire window's isolated one. A full
+        // screen window on another Space would take the tab out of sight, so it counts as no window.
+        let windowController = lastKeyMainWindowController { windowController in
+            guard !windowController.mainViewController.isBurner, let window = windowController.window else { return false }
+            return window.isMiniaturized || (window.isVisible && window.isOnActiveSpace)
+        }
+        guard let windowController else {
+            WindowsManager.openNewWindow(with: Self.aiChatTabOpeningSettings(url, params: params))
             return .newWindow
         }
-        windowController.mainViewController.tabCollectionViewModel.insertOrAppend(tab: newAIChatTab, selected: true)
         windowController.window?.makeKeyAndOrderFront(nil)
+        let tabCollectionViewModel = windowController.mainViewController.tabCollectionViewModel
+        if let tab = tabCollectionViewModel.selectedTab, tab.aiChat?.aiChatUserScript?.submitOpenSettingsActionIfPageIsLoaded(params: params) == true {
+            // Off the address bar, so its Duck.ai input does not cover the modal.
+            windowController.window?.makeFirstResponder(tab.webView)
+            return .currentTab
+        }
+        tabCollectionViewModel.insertOrAppend(tab: Self.aiChatTabOpeningSettings(url, params: params), selected: true)
         return .newTab
+    }
+
+    private static func aiChatTabOpeningSettings(_ url: URL, params: AIChatOpenSettingsParams) -> Tab {
+        let tab = Tab(content: .contentFromURL(url, source: .ui), burnerMode: .regular)
+        tab.aiChat?.requestOpenSettings(params: params)
+        return tab
     }
 
     @MainActor

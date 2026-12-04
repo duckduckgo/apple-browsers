@@ -46,25 +46,78 @@ final class WindowControllersManagerAIChatSettingsTests: XCTestCase {
         super.tearDown()
     }
 
-    func testWhenAFireWindowIsOpen_ThenDuckAISettingsOpenInTheRegularWindow() {
-        // Registered first, so it wins the last-key tie unless Fire windows are skipped.
-        let fireWindow = registerWindow(burnerMode: BurnerMode(isBurner: true))
-        let regularWindow = registerWindow(burnerMode: .regular)
+    private let duckAI = URL(string: "https://duck.ai")!
 
-        let target = sut.insertAIChatTabRequestingOpenSettings(with: URL(string: "https://duck.ai")!, params: .defaultModelPicker)
+    func testWhenAFireWindowIsKey_ThenPreferencesOpenDuckAISettingsInIt() {
+        let regularWindow = registerWindow(burnerMode: .regular)
+        let fireWindow = registerWindow(burnerMode: BurnerMode(isBurner: true))
+        makeKey(fireWindow)
+
+        let target = sut.insertAIChatTabRequestingOpenSettings(with: duckAI)
 
         XCTAssertEqual(target, .newTab)
-        XCTAssertEqual(fireWindow.tabs.count, 1)
-        XCTAssertEqual(regularWindow.tabs.count, 2)
-        XCTAssertEqual(regularWindow.selectedTab?.url, URL(string: "https://duck.ai"))
-        XCTAssertEqual(regularWindow.selectedTab?.burnerMode, .regular)
+        XCTAssertEqual(regularWindow.tabCollectionViewModel.tabs.count, 1)
+        XCTAssertEqual(fireWindow.tabCollectionViewModel.tabs.count, 2)
+        XCTAssertEqual(fireWindow.tabCollectionViewModel.selectedTab?.burnerMode, fireWindow.tabCollectionViewModel.burnerMode)
+    }
+
+    func testWhenAFireWindowIsKey_ThenTheNudgeOpensDuckAISettingsInTheRegularWindow() {
+        let regularWindow = registerWindow(burnerMode: .regular)
+        let fireWindow = registerWindow(burnerMode: BurnerMode(isBurner: true))
+        makeKey(fireWindow)
+
+        let target = sut.showAIChatSettingsInRegularWindow(with: duckAI, params: .defaultModelPicker)
+
+        XCTAssertEqual(target, .newTab)
+        XCTAssertEqual(fireWindow.tabCollectionViewModel.tabs.count, 1)
+        XCTAssertEqual(regularWindow.tabCollectionViewModel.tabs.count, 2)
+        XCTAssertEqual(regularWindow.tabCollectionViewModel.selectedTab?.url, duckAI)
+        XCTAssertEqual(regularWindow.tabCollectionViewModel.selectedTab?.burnerMode, .regular)
+    }
+
+    func testWhenTheLastKeyWindowIsOnAnotherSpace_ThenTheNudgeOpensDuckAISettingsInOneOnThisSpace() {
+        let windowHere = registerWindow(burnerMode: .regular)
+        let windowElsewhere = registerWindow(burnerMode: .regular, isOnActiveSpace: false)
+        makeKey(windowHere)
+        makeKey(windowElsewhere)
+
+        sut.showAIChatSettingsInRegularWindow(with: duckAI, params: .defaultModelPicker)
+
+        XCTAssertEqual(windowElsewhere.tabCollectionViewModel.tabs.count, 1)
+        XCTAssertEqual(windowHere.tabCollectionViewModel.tabs.count, 2)
+        XCTAssertEqual(windowHere.tabCollectionViewModel.selectedTab?.url, duckAI)
+    }
+
+    func testWhenTheCurrentTabIsADuckAIPageStillLoading_ThenTheNudgeOpensDuckAISettingsInANewTab() {
+        let window = registerWindow(burnerMode: .regular, tabContent: .contentFromURL(duckAI, source: .ui))
+
+        let target = sut.showAIChatSettingsInRegularWindow(with: duckAI, params: .defaultModelPicker)
+
+        XCTAssertEqual(target, .newTab)
+        XCTAssertEqual(window.tabCollectionViewModel.tabs.count, 2)
+    }
+}
+
+/// A window the tests can place on another Space, as `MockWindow` would be: never actually shown.
+private final class SpaceWindow: NSWindow {
+    var isOnThisSpace = true
+    override var isOnActiveSpace: Bool { isOnThisSpace }
+    override var isVisible: Bool { true }
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFront(_ sender: Any?) {}
+
+    init() {
+        super.init(contentRect: NSRect(x: 300, y: 300, width: 50, height: 50), styleMask: .titled, backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
     }
 }
 
 private extension WindowControllersManagerAIChatSettingsTests {
 
-    func registerWindow(burnerMode: BurnerMode) -> TabCollectionViewModel {
-        let tabCollectionViewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [Tab(content: .newtab, burnerMode: burnerMode)]),
+    func registerWindow(burnerMode: BurnerMode,
+                        isOnActiveSpace: Bool = true,
+                        tabContent: Tab.TabContent = .newtab) -> MainWindowController {
+        let tabCollectionViewModel = TabCollectionViewModel(tabCollection: TabCollection(tabs: [Tab(content: tabContent, burnerMode: burnerMode)]),
                                                             burnerMode: burnerMode,
                                                             windowControllersManager: WindowControllersManagerMock())
         tabCollectionViewModel.select(at: .unpinned(0))
@@ -73,7 +126,8 @@ private extension WindowControllersManagerAIChatSettingsTests {
             autofillPopoverPresenter: DefaultAutofillPopoverPresenter(pinningManager: MockPinningManager()),
             aiChatSessionStore: AIChatSessionStore(featureFlagger: MockFeatureFlagger())
         )
-        let window = MockWindow(isVisible: false)
+        let window = SpaceWindow()
+        window.isOnThisSpace = isOnActiveSpace
         let windowController = MainWindowController(
             window: window,
             mainViewController: mainViewController,
@@ -83,6 +137,14 @@ private extension WindowControllersManagerAIChatSettingsTests {
         )
         windowController.window = window
         sut.register(windowController)
-        return tabCollectionViewModel
+        return windowController
     }
+
+    func makeKey(_ windowController: MainWindowController) {
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: windowController.window)
+    }
+}
+
+private extension MainWindowController {
+    var tabCollectionViewModel: TabCollectionViewModel { mainViewController.tabCollectionViewModel }
 }

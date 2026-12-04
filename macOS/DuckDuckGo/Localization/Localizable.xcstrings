@@ -7136,7 +7136,7 @@
       }
     },
     "aichat.character-count" : {
-      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
+      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@). The second argument is the count as display text, such as '16.8K'; the first is the real count used to pick the plural form",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -7153,13 +7153,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg character"
+                      "value" : "%2$@ character"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg characters"
+                      "value" : "%2$@ characters"
                     }
                   }
                 }
@@ -139017,6 +139017,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расширение браузера"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.accept" : {
+      "comment" : "Button that grants an updated extension its new permissions and turns it back on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept Permissions"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.message" : {
+      "comment" : "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An update turned %@ off. To turn it back on, accept its new permissions:"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.title" : {
+      "comment" : "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs new permissions"
           }
         }
       }

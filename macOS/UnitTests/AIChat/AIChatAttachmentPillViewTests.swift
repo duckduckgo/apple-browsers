@@ -102,7 +102,19 @@ struct AIChatAttachmentPillViewTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A long title stays on one line, truncated inside a pill of fixed size", .timeLimit(.minutes(1)))
+    @Test("A full-size pasted-text pill shows its whole count, though the count is wider than the title", .timeLimit(.minutes(1)))
+    func countFitsInFullSizePill() throws {
+        let pill = AIChatAttachmentPillView(pastedText: AIChatPastedText(content: String(repeating: "x", count: 12_800)))
+        pill.showsCharacterCount = true
+        pill.frame.size = NSSize(width: 174, height: 40)
+        pill.layoutSubtreeIfNeeded()
+
+        let count = try #require(subviews(of: pill).compactMap { $0 as? NSTextField }.first { $0.stringValue == UserText.aiChatCharacterCount(12_800) })
+        #expect(count.frame.width >= count.intrinsicContentSize.width - 0.5, "count \(count.frame.width) of \(count.intrinsicContentSize.width)")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A long title stays on one line, truncated inside a full-size pill", .timeLimit(.minutes(1)))
     func longTitleTruncates() throws {
         let short = AIChatAttachmentPillView(file: AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf"))
         let long = AIChatAttachmentPillView(file: AIChatFileAttachment(data: Data(), fileName: String(repeating: "Home_Assistant_", count: 10) + ".pdf",
@@ -191,6 +203,52 @@ struct AIChatAttachmentPillViewTests {
         carousel.setAttachments([.pastedText(pastedText)])
 
         #expect(countLabels(in: carousel) == [UserText.aiChatCharacterCount(pastedText.length)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Pills share the row's width equally, never wider than their full size and never narrower than their minimum, where the row scrolls",
+          .timeLimit(.minutes(1)))
+    func pillsShrinkWithTheRow() throws {
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 100))
+        let carousel = AIChatAttachmentsCarouselView()
+        host.addSubview(carousel)
+        NSLayoutConstraint.activate([
+            carousel.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            // As soft as the constraints sizing the omnibar, which the pills must never outweigh.
+            carousel.widthAnchor.constraint(equalTo: host.widthAnchor).priority(100),
+            carousel.topAnchor.constraint(equalTo: host.topAnchor),
+            carousel.heightAnchor.constraint(equalToConstant: carousel.expandedHeight),
+        ])
+        carousel.usesPills = true
+        let scrollView = try #require(carousel.subviews.first as? NSScrollView)
+        func layOut(width: CGFloat) -> [CGFloat] {
+            host.setFrameSize(NSSize(width: width, height: 100))
+            host.layoutSubtreeIfNeeded()
+            #expect(carousel.frame.width == width, "the pills don't widen the row")
+            return pills(in: carousel).map(\.frame.width)
+        }
+        let six: [AIChatPanelAttachment] = [.tab(tab), .image(image), .file(file), .pastedText(pastedText),
+                                            .tab(AIChatTabAttachment(id: "tab-2", title: "MLB Standings", url: URL(string: "https://mlb.com")!, favicon: nil)),
+                                            .pastedText(AIChatPastedText(content: "Second paste"))]
+
+        carousel.setAttachments([.tab(tab)])
+        #expect(layOut(width: 800) == [174], "full size while there is room")
+
+        carousel.setAttachments(Array(six.prefix(3)))
+        let shared = (400 - 4 - AIChatAttachmentsCarouselView.shadowMargin - 2 * 4) / 3 // 4 leading inset, shadow margin trailing, 4 between
+        #expect(layOut(width: 400).allSatisfy { abs($0 - shared) < 1 }, "three pills split 400 points equally")
+        #expect(scrollView.documentView!.frame.width <= scrollView.contentView.bounds.width + 0.5, "no scrolling while they fit")
+
+        carousel.setAttachments(six)
+        carousel.isPastedTextOverLimit = true // the count line shrinks with its pill too
+        #expect(layOut(width: 400) == Array(repeating: AIChatAttachmentPillView.minimumWidth, count: 6))
+        #expect(scrollView.documentView!.frame.width > scrollView.contentView.bounds.width, "the row scrolls below the minimum")
+        for pill in pills(in: carousel) {
+            let button = try #require(subviews(of: pill).compactMap { $0 as? NSButton }.first)
+            #expect(pill.bounds.contains(pill.convert(button.bounds, from: button)), "the remove button stays inside its shrunk pill")
+        }
+
+        #expect(layOut(width: 1400) == Array(repeating: 174, count: 6), "widening the window grows them back")
     }
 
     /// The visible count lines, i.e. the unhidden text fields reading this paste's count.

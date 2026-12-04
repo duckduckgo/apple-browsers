@@ -25,6 +25,7 @@ import PrivacyConfig
 import AIChat
 import DDGSync
 import enum UserScript.UserScriptError
+import SegmentSkipPrefixList
 import WebExtensions
 
 public protocol ScriptSourceProviding {
@@ -43,6 +44,7 @@ public protocol ScriptSourceProviding {
     var trackerProtectionDataSource: TrackerProtectionDataSource? { get }
     var aiChatBonusOffer: AIChatBonusOfferDependencies { get }
     var aiChatLocalModel: AIChatLocalModelDependencies? { get }
+    var segmentSkipPrefixList: SegmentSkipPrefixListManager { get }
     /// Read once at launch, so a change applies after an app restart.
     var isBlankFrameOptimizationEnabled: Bool { get }
 
@@ -62,6 +64,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         let webExtensionAvailability: WebExtensionAvailabilityProviding?
         let aiChatBonusOffer: AIChatBonusOfferDependencies
         var aiChatLocalModel: AIChatLocalModelDependencies?
+        let segmentSkipPrefixList: SegmentSkipPrefixListManager
         var isBlankFrameOptimizationEnabled: Bool = false
     }
 
@@ -85,6 +88,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let trackerProtectionDataSource: TrackerProtectionDataSource?
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let isBlankFrameOptimizationEnabled: Bool
 
     init(dependencies: Dependencies) {
@@ -103,6 +107,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         syncErrorHandler = dependencies.syncErrorHandler
         webExtensionAvailability = dependencies.webExtensionAvailability
         aiChatBonusOffer = dependencies.aiChatBonusOffer
+        segmentSkipPrefixList = dependencies.segmentSkipPrefixList
         aiChatLocalModel = dependencies.aiChatLocalModel
         isBlankFrameOptimizationEnabled = dependencies.isBlankFrameOptimizationEnabled
         trackerProtectionDataSource = DefaultTrackerProtectionDataSource(

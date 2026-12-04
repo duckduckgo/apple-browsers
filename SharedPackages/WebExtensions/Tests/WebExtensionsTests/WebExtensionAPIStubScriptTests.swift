@@ -654,7 +654,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
 
         try assertTrue("chrome.runtime.onMessage.hasListener(extensionListener) === false")
-        try assertTrue("registered.length === 1")
+        // The relay and the keep-alive receiver.
+        try assertTrue("registered.length === 2")
     }
 
     func testWhenAnotherExtensionPageGetsARelay_ThenItsListenersDontSeeItAndNothingAnswers() throws {
@@ -678,16 +679,134 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("openPopupCalls.length === 0")
     }
 
-    func testWhenTheExtensionHasNoAction_ThenItsMessageListenersAreLeftAlone() throws {
+    func testWhenTheExtensionHasNoAction_ThenTheBackgroundPageStillReceivesKeepAlivesButNoRelays() throws {
         try installFakeBackgroundPage()
+        context.evaluateScript("delete chrome.action;")
+        try evaluateStubScript()
+
         context.evaluateScript("""
-        delete chrome.action;
-        var originalAddListener = chrome.runtime.onMessage.addListener;
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        var relayOutcome = dispatch({ __ddgActionOpenPopup: {} }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        // The keep-alive receiver and the extension's listener.
+        try assertTrue("registered.length === 2")
+        try assertTrue("seenByExtension.length === 0 && relayOutcome.keepsChannelOpen === false")
+        try assertTrue("openPopupCalls.length === 0")
+    }
+
+    // MARK: - Extension Page Port Keep-Alive
+
+    func testWhenAPageHoldsAPortToItsExtension_ThenItMessagesTheBackgroundPageEvery15Seconds() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var first = chrome.runtime.connect();
+        var second = chrome.runtime.connect({ name: 'vault' });
+        var third = chrome.runtime.connect('extension', { name: 'session' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("first === connectedPorts[0] && second === connectedPorts[1] && third === connectedPorts[2]")
+        try assertTrue("JSON.stringify(connectCalls[2]) === '[\"extension\",{\"name\":\"session\"}]'")
+        XCTAssertEqual(scheduledIntervals.count, 1)
+        XCTAssertEqual(scheduledIntervals.first?.delay, 15000)
+        try assertTrue("sentMessages.length === 0")
+
+        firePolls()
+        firePolls()
+        try assertNoExceptions()
+
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+        try assertTrue("JSON.stringify(sentMessages) === '[{\"\(key)\":true},{\"\(key)\":true}]'")
+    }
+
+    func testWhenEveryPortToItsExtensionCloses_ThenThePageStopsTheKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var closedByBackground = chrome.runtime.connect();
+        var closedByPage = chrome.runtime.connect();
+        closedByBackground.fireDisconnect();
+        """)
+        try assertNoExceptions()
+        try assertTrue("clearedIntervals.length === 0")
+
+        context.evaluateScript("""
+        closedByPage.disconnect();
+        closedByPage.fireDisconnect();
+        closedByBackground.fireDisconnect();
+        """)
+        try assertNoExceptions()
+        try assertTrue("closedByPage.disconnected === true")
+        try assertTrue("clearedIntervals.length === 1")
+
+        context.evaluateScript("chrome.runtime.connect();")
+        try assertNoExceptions()
+        XCTAssertEqual(scheduledIntervals.count, 2)
+    }
+
+    func testWhenAPageConnectsToAnotherExtension_ThenItSendsNoKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("var port = chrome.runtime.connect('another-extension', { name: 'bridge' });")
+        try assertNoExceptions()
+
+        try assertTrue("port === connectedPorts[0]")
+        XCTAssertTrue(scheduledIntervals.isEmpty)
+    }
+
+    func testWhenTheBackgroundPageConnects_ThenItSendsNoKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        context.evaluateScript("""
+        location.pathname = '/background.html';
+        var originalConnect = chrome.runtime.connect;
         """)
         try evaluateStubScript()
 
-        try assertTrue("chrome.runtime.onMessage.addListener === originalAddListener")
-        try assertTrue("registered.length === 0")
+        try assertTrue("chrome.runtime.connect === originalConnect")
+        context.evaluateScript("chrome.runtime.connect();")
+        try assertNoExceptions()
+        XCTAssertTrue(scheduledIntervals.isEmpty)
+    }
+
+    func testWhenTheBackgroundPageGetsAKeepAlive_ThenItHasAReceiverAndTheExtensionDoesNotSeeIt() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+
+        // The relay and the keep-alive receiver.
+        try assertTrue("registered.length === 2")
+        context.evaluateScript("""
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        var outcome = dispatch({ \(key): true }, { id: 'extension' });
+        dispatch({ subject: 'hello' }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("JSON.stringify(seenByExtension) === '[{\"subject\":\"hello\"}]'")
+        try assertTrue("outcome.responses.length === 0 && outcome.keepsChannelOpen === false")
+    }
+
+    func testWhenAnotherExtensionPageGetsAKeepAlive_ThenItsListenersDontSeeIt() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+
+        context.evaluateScript("""
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        dispatch({ \(key): true }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("seenByExtension.length === 0 && registered.length === 1")
     }
 
     // MARK: - Native Port Keep-Alive
@@ -2853,6 +2972,33 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             connectListeners.forEach(function(listener) { listener(port); });
             return port;
         }
+        """)
+        try assertNoExceptions()
+    }
+
+    /// A page of the extension other than its background page, like its action popup, with fake
+    /// intervals. `chrome.runtime.connect` records its arguments in `connectCalls` and hands out fake
+    /// ports, listed in `connectedPorts`. `chrome.runtime.sendMessage` records into `sentMessages` and
+    /// rejects, as WebKit does when no page receives the message.
+    private func installFakeExtensionPagePorts() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try installFakeIntervals()
+        context.evaluateScript("""
+        location.pathname = '/popup.html';
+        var connectCalls = [];
+        var connectedPorts = [];
+        chrome.runtime.connect = function() {
+            connectCalls.push(Array.prototype.slice.call(arguments));
+            var port = makeFakePort();
+            connectedPorts.push(port);
+            return port;
+        };
+        var sentMessages = [];
+        chrome.runtime.sendMessage = function(message) {
+            sentMessages.push(message);
+            return Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+        };
         """)
         try assertNoExceptions()
     }

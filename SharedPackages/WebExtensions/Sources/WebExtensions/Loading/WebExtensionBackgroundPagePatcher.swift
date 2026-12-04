@@ -50,7 +50,9 @@ import ZIPFoundation
 ///
 /// Some service workers load extra files with `importScripts`, which pages don't have. For those,
 /// the page first loads `WebExtensionImportScriptsShim` and the webpack chunks next to the worker
-/// (see `chunkScriptPaths(forWorkerAt:in:)`), then the extension's script.
+/// (see `workerScripts(forWorkerAt:in:)`), then the extension's script. Files next to the worker that
+/// only forward to those chunks, like Dashlane's `preload-async-chunks.js`, are listed on the shim's
+/// tag instead of being loaded, so the shim can serve the worker's `importScripts` call for them.
 struct WebExtensionBackgroundPagePatcher {
 
     /// Name of the generated background page, written next to `manifest.json`.
@@ -309,7 +311,7 @@ struct WebExtensionBackgroundPagePatcher {
         // neither the shim nor preloaded chunks are needed — or wanted — there.
         let isModule = background[ManifestKey.type] as? String == ManifestKey.moduleType
         let normalizedWorkerPath = Self.normalizedExtensionPath(serviceWorkerPath)
-        let chunkPaths = isModule ? [] : chunkScriptPaths(forWorkerAt: normalizedWorkerPath, in: manifestDirectory)
+        let scripts = isModule ? WorkerScripts() : workerScripts(forWorkerAt: normalizedWorkerPath, in: manifestDirectory)
 
         if !isModule {
             let shimURL = manifestDirectory.appendingPathComponent(WebExtensionImportScriptsShim.filename)
@@ -318,7 +320,8 @@ struct WebExtensionBackgroundPagePatcher {
 
         let backgroundPage = Self.backgroundPage(loading: normalizedWorkerPath,
                                                  asModule: isModule,
-                                                 preloadingChunksAt: chunkPaths)
+                                                 preloadingChunksAt: scripts.chunkPaths,
+                                                 servingForwardersAt: scripts.forwarderPaths)
         let backgroundPageURL = manifestDirectory.appendingPathComponent(Self.backgroundPageFilename)
         let wrotePage = try write(Data(backgroundPage.utf8), to: backgroundPageURL)
 
@@ -331,10 +334,13 @@ struct WebExtensionBackgroundPagePatcher {
             return true
         }
 
+        let forwarders = scripts.forwarderPaths.isEmpty
+            ? ""
+            : ", serving \(scripts.forwarderPaths.count) importScripts forwarder(s): [\(scripts.forwarderPaths.joined(separator: ", "))]"
         Logger.webExtensions.info("""
         🔧 Patched manifest in \(manifestDirectory.path): service worker background '\(serviceWorkerPath)' \
         rewritten as background page '\(Self.backgroundPageFilename)' (module: \(isModule)), \
-        preloading \(chunkPaths.count) webpack chunk(s): [\(chunkPaths.joined(separator: ", "))]
+        preloading \(scripts.chunkPaths.count) webpack chunk(s): [\(scripts.chunkPaths.joined(separator: ", "))]\(forwarders)
         """)
         return true
     }
@@ -373,10 +379,20 @@ struct WebExtensionBackgroundPagePatcher {
         return true
     }
 
+    /// The files next to a classic worker that its `importScripts` calls can ask for, as paths from
+    /// the extension folder.
+    private struct WorkerScripts {
+        /// Webpack chunks, which the page preloads.
+        var chunkPaths: [String] = []
+        /// Files that only call `importScripts` on chunks in `chunkPaths` (see `isForwarder(at:toChunksNamed:)`).
+        /// The page doesn't load them: the shim serves a request for one with the chunks already preloaded.
+        var forwarderPaths: [String] = []
+    }
+
     /// Finds the extra files a webpack-built service worker loads with `importScripts`.
     ///
     /// We can't tell which ones the worker will ask for, so this returns every chunk file next to the
-    /// worker, as paths from the extension folder:
+    /// worker as `chunkPaths`:
     /// - first the files webpack names `<number>.<worker file name>` by default, like
     ///   `719.background.js` next to `background.js` (Bitwarden), sorted by number;
     /// - then, sorted by name, every other `.js` file there that is a webpack chunk by its content
@@ -385,7 +401,14 @@ struct WebExtensionBackgroundPagePatcher {
     ///
     /// Folders next to the worker are not searched, so a chunk the worker loads from one, like a Proton
     /// Pass translation in `chunk.locales/`, is not preloaded, and the shim fails that `importScripts` call.
-    private func chunkScriptPaths(forWorkerAt normalizedWorkerPath: String, in manifestDirectory: URL) -> [String] {
+    ///
+    /// Every other `.js` file there that only forwards to those chunks goes in `forwarderPaths` (see
+    /// `isForwarder(at:toChunksNamed:)`). Dashlane's worker calls `importScripts("preload-async-chunks.js")`,
+    /// and that file calls `importScripts` on five chunks. Preloading the forwarder would run its
+    /// `importScripts` before the worker's webpack runtime exists, so the shim would replay the captured
+    /// chunks into a plain array and they would never register. The shim answers the worker's call for
+    /// it instead, by replaying the chunks then.
+    private func workerScripts(forWorkerAt normalizedWorkerPath: String, in manifestDirectory: URL) -> WorkerScripts {
         let workerFilename = (normalizedWorkerPath as NSString).lastPathComponent
         let workerDirectoryPath = (normalizedWorkerPath as NSString).deletingLastPathComponent
         let workerDirectory = workerDirectoryPath.isEmpty
@@ -393,7 +416,7 @@ struct WebExtensionBackgroundPagePatcher {
             : manifestDirectory.appendingPathComponent(workerDirectoryPath)
 
         guard let filenames = try? fileManager.contentsOfDirectory(atPath: workerDirectory.path) else {
-            return []
+            return WorkerScripts()
         }
 
         let suffix = "." + workerFilename
@@ -410,13 +433,19 @@ struct WebExtensionBackgroundPagePatcher {
         let numberedFilenames = numberedChunks.sorted { $0.id < $1.id }.map(\.filename)
 
         let excludedFilenames = Set(numberedFilenames + [workerFilename, WebExtensionImportScriptsShim.filename])
-        let namedFilenames = filenames
+        let otherFilenames = filenames
             .filter { $0.hasSuffix(".js") && !excludedFilenames.contains($0) }
             .sorted()
-            .filter { isWebpackChunk(at: workerDirectory.appendingPathComponent($0)) }
+        let namedFilenames = otherFilenames.filter { isWebpackChunk(at: workerDirectory.appendingPathComponent($0)) }
 
-        return (numberedFilenames + namedFilenames)
-            .map { workerDirectoryPath.isEmpty ? $0 : workerDirectoryPath + "/" + $0 }
+        let chunkFilenames = numberedFilenames + namedFilenames
+        let chunkNames = Set(chunkFilenames)
+        let forwarderFilenames = otherFilenames.filter {
+            !chunkNames.contains($0) && isForwarder(at: workerDirectory.appendingPathComponent($0), toChunksNamed: chunkNames)
+        }
+
+        let extensionPath = { (filename: String) in workerDirectoryPath.isEmpty ? filename : workerDirectoryPath + "/" + filename }
+        return WorkerScripts(chunkPaths: chunkFilenames.map(extensionPath), forwarderPaths: forwarderFilenames.map(extensionPath))
     }
 
     /// How much of a file `isWebpackChunk(at:)` reads: chunks can be megabytes long, and the push
@@ -452,6 +481,36 @@ struct WebExtensionBackgroundPagePatcher {
         }
         let range = NSRange(prefix.startIndex..., in: prefix)
         return Self.webpackChunkStart.firstMatch(in: prefix, range: range) != nil
+    }
+
+    /// A `.js` file name in a single- or double-quoted string literal, such as `"background-async-argon2.js"`.
+    private static let scriptLiteral: NSRegularExpression = {
+        // swiftlint:disable:next force_try
+        return try! NSRegularExpression(pattern: #"(["'])([^"'\\\n]*\.js)\1"#)
+    }()
+
+    /// Whether the file at `url` only forwards `importScripts` calls to the chunks in `chunkNames`: it is
+    /// at most `webpackChunkPrefixLength` bytes long, calls `importScripts(`, and names at least one
+    /// `.js` file in a string literal, every one of them in `chunkNames`. A file that names anything
+    /// else does more than forward to preloaded chunks, and the shim can't serve it.
+    private func isForwarder(at url: URL, toChunksNamed chunkNames: Set<String>) -> Bool {
+        guard !chunkNames.isEmpty, let handle = try? FileHandle(forReadingFrom: url) else {
+            return false
+        }
+        defer { try? handle.close() }
+        // One byte more than the limit tells a file at the limit from a longer one.
+        guard let data = try? handle.read(upToCount: Self.webpackChunkPrefixLength + 1),
+              data.count <= Self.webpackChunkPrefixLength,
+              let source = String(bytes: data, encoding: .isoLatin1),
+              source.contains("importScripts(") else {
+            return false
+        }
+
+        let range = NSRange(source.startIndex..., in: source)
+        let names = Self.scriptLiteral.matches(in: source, range: range).compactMap { match in
+            Range(match.range(at: 2), in: source).map { Self.normalizedExtensionPath(String(source[$0])) }
+        }
+        return !names.isEmpty && names.allSatisfy(chunkNames.contains)
     }
 
     /// Returns `directory` when it is a directory holding `manifest.json`, and `nil` otherwise.
@@ -490,16 +549,26 @@ struct WebExtensionBackgroundPagePatcher {
     /// extension's script. The extension's script is deferred, so it runs only after the others.
     /// A module worker loads its extra files itself, so its page loads only the extension's script.
     ///
+    /// The shim's tag lists the forwarders, space-separated, in its `data-forwarders` attribute, which
+    /// the shim reads to serve them. A worker in a subfolder is named in a `data-worker` attribute, so
+    /// the shim resolves `importScripts` urls against it, as the worker itself would. Without forwarders
+    /// or a subfolder the attributes are left out, so the page stays what earlier releases generated.
+    ///
     /// Paths start with `/` so they resolve from the extension folder, like the manifest's path does.
     private static func backgroundPage(loading normalizedWorkerPath: String,
                                        asModule isModule: Bool,
-                                       preloadingChunksAt chunkPaths: [String]) -> String {
+                                       preloadingChunksAt chunkPaths: [String],
+                                       servingForwardersAt forwarderPaths: [String]) -> String {
         let source = htmlEscaped("/" + normalizedWorkerPath)
         let typeAttribute = isModule ? " type=\"module\"" : ""
 
         var preloadedScripts: [String] = []
         if !isModule {
-            preloadedScripts.append("    <script src=\"/\(WebExtensionImportScriptsShim.filename)\"></script>")
+            let workerAttribute = normalizedWorkerPath.contains("/") ? " data-worker=\"\(source)\"" : ""
+            let forwardersAttribute = forwarderPaths.isEmpty
+                ? ""
+                : " data-forwarders=\"\(forwarderPaths.map { htmlEscaped("/" + $0) }.joined(separator: " "))\""
+            preloadedScripts.append("    <script src=\"/\(WebExtensionImportScriptsShim.filename)\"\(workerAttribute)\(forwardersAttribute)></script>")
         }
         preloadedScripts += chunkPaths.map { "    <script src=\"\(htmlEscaped("/" + $0))\"></script>" }
 

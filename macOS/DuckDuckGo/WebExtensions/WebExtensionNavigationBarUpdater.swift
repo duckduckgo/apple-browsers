@@ -19,6 +19,7 @@
 import AppKit
 import AppKitExtensions
 import Combine
+import DesignResourcesKit
 import os.log
 import PixelKit
 import WebExtensions
@@ -38,6 +39,8 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private enum Constants {
         static let buttonSize: CGFloat = 28
         static let iconSize = CGSize(width: 16, height: 16)
+        static let updateDisabledIconOpacity: CGFloat = 0.4
+        static let updateDisabledBadgeText = "!"
         static let checkForUpdatesMenuTitle = "Check for Updates…"
     }
 
@@ -51,6 +54,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private let selectedTabProvider: () -> WKWebExtensionTab?
     private let pixelFiring: (any PixelKitFiring)?
     private let nativeMessagingAlertPresenter: NativeMessagingAlertPresenterProtocol?
+    private let updatePermissionsPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting?
     private var buttons = Set<ExtensionButton>()
     private var updateCancellable: AnyCancellable?
     private var actionCancellable: AnyCancellable?
@@ -63,6 +67,12 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             for button in buttons {
                 button.isHidden = !buttonsAreVisible
             }
+            if buttonsAreVisible {
+                // A window that opened on a page without buttons could not show the prompt until now.
+                showPendingUpdatePermissionsPrompt()
+            } else {
+                updatePermissionsPromptPresenter?.dismiss()
+            }
         }
     }
 
@@ -72,8 +82,10 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
          isPrivateWindow: Bool = false,
          selectedTabProvider: @escaping () -> WKWebExtensionTab? = { nil },
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
-         nativeMessagingAlertPresenter: NativeMessagingAlertPresenterProtocol? = nil) {
+         nativeMessagingAlertPresenter: NativeMessagingAlertPresenterProtocol? = nil,
+         updatePermissionsPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting? = nil) {
          self.webExtensionManagerProvider = webExtensionManagerProvider
+        self.updatePermissionsPromptPresenter = updatePermissionsPromptPresenter
         self.nativeMessagingAlertPresenter = nativeMessagingAlertPresenter
         self.selectedTabProvider = selectedTabProvider
         self.pixelFiring = pixelFiring
@@ -112,10 +124,21 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     /// Shows each extension's action for the selected tab, since an extension can set a different
     /// icon on every tab.
     func refreshActions() {
-        let loaded = webExtensionManagerProvider()?.loadedExtensions ?? []
+        let manager = webExtensionManagerProvider()
+        let updateDisabled = manager?.updateDisabledExtensions ?? [:]
         for button in buttons {
-            guard let context = loaded.first(where: { $0.uniqueIdentifier == button.identifier?.rawValue }) else { continue }
-            applyAction(of: context, to: button)
+            guard let identifier = button.identifier?.rawValue else {
+                continue
+            }
+
+            if let context = manager?.context(for: identifier) {
+                applyAction(of: context, to: button)
+                continue
+            }
+
+            if let webExtension = updateDisabled[identifier] {
+                applyUpdateDisabledAppearance(of: webExtension, to: button)
+            }
         }
     }
 
@@ -135,50 +158,61 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         // extensions (even though most of them declare none) are forced out of the
         // navigation bar by the logic in `declaresToolbarAction`.
         //
-        // `loadedExtensions` is a set, so sort the contexts to keep the button order
-        // the same between updates and between app launches.
-        let loaded = webExtensionManagerProvider()?.loadedExtensions ?? []
-        let contexts = loaded
-            .filter(\.declaresToolbarAction)
-            .filter { !isPrivateWindow || $0.hasAccessToPrivateData }
-            .sorted { $0.uniqueIdentifier < $1.uniqueIdentifier }
+        // An extension an update turned off is unloaded, but keeps its button until the user turns it back on.
+        //
+        // Sort the identifiers to keep the button order the same between updates and between app launches.
+        let manager = webExtensionManagerProvider()
+        let extensions = manager?.loadedAndUpdateDisabledExtensions ?? [:]
+        let identifiers = extensions
+            .filter { $0.value.declaresToolbarAction }
+            .filter { !isPrivateWindow || manager?.hasAccessToPrivateData(for: $0.key) == true }
+            .keys
+            .sorted()
 
-        logLoadedExtensions(loaded, withButtons: contexts)
+        logExtensions(extensions, withButtons: identifiers)
 
-        removeButtons(forExtensionsRemovedFrom: contexts)
-        addButtons(forExtensionsAddedTo: contexts)
+        removeButtons(forExtensionsRemovedFrom: identifiers)
+        addButtons(forExtensionsAddedTo: identifiers)
+
+        // A button outlives its context when the extension is reloaded, turned off by an update or turned back on.
+        refreshActions()
+
+        // Its extension may no longer be turned off.
+        if let identifier = updatePermissionsPromptPresenter?.presentedIdentifier, manager?.updateDisabledExtensions[identifier] == nil {
+            updatePermissionsPromptPresenter?.dismiss()
+        }
+
+        showPendingUpdatePermissionsPrompt()
 
         container.needsDisplay = true
     }
 
-    /// Records which loaded extensions get a toolbar button, and which do not.
+    /// Records which loaded or update-disabled extensions get a toolbar button, and which do not.
     ///
     /// An extension without a button also gets no popup, because
     /// `WebExtensionWindowTabProvider.presentPopup(_:for:)` anchors the popup to the button.
     /// This log separates "no button" from "button, but the popup fails".
-    private func logLoadedExtensions(_ loaded: Set<WKWebExtensionContext>,
-                                     withButtons contexts: [WKWebExtensionContext]) {
-        guard !loaded.isEmpty else {
+    private func logExtensions(_ extensions: [String: WKWebExtension], withButtons identifiers: [String]) {
+        guard !extensions.isEmpty else {
             Logger.webExtensions.debug("🧩 Navigation bar: no loaded extensions")
             return
         }
 
-        for context in loaded.sorted(by: { $0.uniqueIdentifier < $1.uniqueIdentifier }) {
-            let hasButton = contexts.contains { $0.uniqueIdentifier == context.uniqueIdentifier }
+        for (identifier, webExtension) in extensions.sorted(by: { $0.key < $1.key }) {
             Logger.webExtensions.debug("""
-            🧩 Navigation bar: \(context.webExtension.displayName ?? "unnamed", privacy: .public) \
-            \(context.uniqueIdentifier, privacy: .public) \
-            manifestVersion=\(context.webExtension.manifestVersion, privacy: .public) \
-            declaresToolbarAction=\(context.declaresToolbarAction, privacy: .public) \
-            button=\(hasButton, privacy: .public)
+            🧩 Navigation bar: \(webExtension.displayName ?? "unnamed", privacy: .public) \
+            \(identifier, privacy: .public) \
+            manifestVersion=\(webExtension.manifestVersion, privacy: .public) \
+            declaresToolbarAction=\(webExtension.declaresToolbarAction, privacy: .public) \
+            button=\(identifiers.contains(identifier), privacy: .public)
             """)
         }
     }
 
-    private func removeButtons(forExtensionsRemovedFrom contexts: [WKWebExtensionContext]) {
+    private func removeButtons(forExtensionsRemovedFrom identifiers: [String]) {
         for button in buttons {
             guard let identifier = button.identifier?.rawValue,
-                  !contexts.contains(where: { $0.uniqueIdentifier == identifier }) else {
+                  !identifiers.contains(identifier) else {
 
                 continue
             }
@@ -188,14 +222,14 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         }
     }
 
-    private func addButtons(forExtensionsAddedTo contexts: [WKWebExtensionContext]) {
+    private func addButtons(forExtensionsAddedTo identifiers: [String]) {
         let buttonIdentifiers = buttons.compactMap {
             $0.identifier?.rawValue
         }
 
-        for (index, context) in contexts.enumerated() where !buttonIdentifiers.contains(context.uniqueIdentifier) {
+        for (index, identifier) in identifiers.enumerated() where !buttonIdentifiers.contains(identifier) {
 
-            let newButton = toolbarButton(for: context)
+            let newButton = toolbarButton(forIdentifier: identifier)
             container.insertArrangedSubview(newButton, at: min(index, container.arrangedSubviews.count))
 
             buttons.insert(newButton)
@@ -223,14 +257,24 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
         let badgeColorStore = webExtensionManagerProvider()?.badgeColors
         let badgeColors = WebExtensionBadgeColors(context: context, store: badgeColorStore, palette: theme.palette)
-        button.applyBadgeColors(badgeColors)
+        button.applyBadgeColors(background: badgeColors.background, text: badgeColors.text)
     }
 
-    private func toolbarButton(for context: WKWebExtensionContext) -> ExtensionButton {
+    /// Dims the icon and marks it with a warning badge. The extension has no action while it is unloaded.
+    private func applyUpdateDisabledAppearance(of webExtension: WKWebExtension, to button: ExtensionButton) {
+        let icon = webExtension.actionIcon(for: Constants.iconSize) ?? webExtension.icon(for: Constants.iconSize)
+        button.image = icon?.withAlpha(Constants.updateDisabledIconOpacity)
+        button.toolTip = webExtension.displayActionLabel ?? webExtension.displayName
+        button.isEnabled = true
+        button.badgeText = Constants.updateDisabledBadgeText
+        button.applyBadgeColors(background: NSColor(designSystemColor: .statusYellowTertiary, palette: theme.name.designColorPalette), text: .black)
+    }
+
+    private func toolbarButton(forIdentifier identifier: String) -> ExtensionButton {
         let button = ExtensionButton(frame: NSRect(x: 0, y: 0, width: Constants.buttonSize, height: Constants.buttonSize))
 
         // `presentPopup(_:for:)` looks the button up by this identifier.
-        button.identifier = NSUserInterfaceItemIdentifier(context.uniqueIdentifier)
+        button.identifier = NSUserInterfaceItemIdentifier(identifier)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.bezelStyle = .shadowlessSquare
         button.isBordered = false
@@ -239,12 +283,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         button.isHidden = !buttonsAreVisible
         button.target = self
         button.action = #selector(toolbarButtonClicked)
-        button.menuProvider = { [weak self, weak context] in
-            guard let self, let context else { return nil }
-            return self.contextMenu(for: context)
+        button.menuProvider = { [weak self] in
+            self?.contextMenu(forIdentifier: identifier)
         }
-
-        applyAction(of: context, to: button)
 
         applyThemeStyle(theme: theme, to: button)
 
@@ -275,9 +316,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         updateLoadedExtensions()
 
         guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }), !button.isHidden,
-              let context = webExtensionManagerProvider()?.loadedExtensions.first(where: { $0.uniqueIdentifier == identifier }) else { return }
+              let context = webExtensionManagerProvider()?.context(for: identifier) else { return }
 
-        let popover = WebExtensionAddedPopoverViewController(extensionName: Self.displayName(of: context),
+        let popover = WebExtensionAddedPopoverViewController(extensionName: Self.displayName(of: context.webExtension),
                                                              iconProvider: context.webExtension.icon(for:),
                                                              themeManager: themeManager)
         popover.show(onParent: parent, relativeTo: button)
@@ -291,9 +332,12 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             return
         }
 
-        let context = webExtensionManagerProvider()?.loadedExtensions.first { context in
-            context.uniqueIdentifier == identifier
+        if let webExtension = webExtensionManagerProvider()?.updateDisabledExtensions[identifier] {
+            toggleUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: sender)
+            return
         }
+
+        let context = webExtensionManagerProvider()?.context(for: identifier)
 
         guard let context, !isPrivateWindow || context.hasAccessToPrivateData else {
             assertionFailure("Navigation bar button for extension has no matching extension context")
@@ -361,13 +405,81 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         )
     }
 
+    /// Opens unasked, in the first window that can, the prompt of an extension an update turned off during launch.
+    func showPendingUpdatePermissionsPrompt() {
+        guard let presenter = updatePermissionsPromptPresenter, presenter.presentedIdentifier == nil, buttonsAreVisible,
+              let manager = webExtensionManagerProvider() else { return }
+
+        for (identifier, webExtension) in manager.updateDisabledExtensions {
+            guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }),
+                  presenter.canPresent(relativeTo: button),
+                  manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
+
+            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+        }
+    }
+
+    /// A second click on the button closes the popover, like the extension's own popup.
+    private func toggleUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
+        if let presentedIdentifier = updatePermissionsPromptPresenter?.presentedIdentifier {
+            updatePermissionsPromptPresenter?.dismiss()
+            // A click on another extension's button moves the prompt to it.
+            guard presentedIdentifier != identifier else { return }
+        }
+
+        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+    }
+
+    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
+        guard let presenter = updatePermissionsPromptPresenter,
+              let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
+            return
+        }
+
+        presenter.present(
+            extensionName: Self.displayName(of: webExtension),
+            permissions: WebExtensionPermissionFormatter.messages(for: request),
+            identifier: identifier,
+            relativeTo: button,
+            onRemove: { [weak self] in
+                self?.updatePermissionsPromptPresenter?.dismiss()
+                self?.confirmRemoval(ofExtensionWithIdentifier: identifier)
+            },
+            onAccept: { [weak self] in
+                self?.updatePermissionsPromptPresenter?.dismiss()
+                self?.acceptUpdatePermissions(request, identifier: identifier)
+            })
+    }
+
+    /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.
+    /// Turning the extension back on restores its normal button through the manager's change notification.
+    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) {
+        Task { @MainActor [weak self] in
+            do {
+                try await self?.webExtensionManagerProvider()?.acceptUpdatePermissions(request, identifier: identifier)
+            } catch WebExtensionError.updatePermissionsChanged {
+                Logger.webExtensions.debug("🧩 Update permissions of \(identifier, privacy: .public) changed since they were shown, asking again")
+                guard let self, let webExtension = self.webExtensionManagerProvider()?.updateDisabledExtensions[identifier],
+                      let button = self.buttons.first(where: { $0.identifier?.rawValue == identifier }), !button.isHidden else { return }
+                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+            } catch {
+                Logger.webExtensions.error("❌ Failed to accept update permissions for \(identifier, privacy: .public): \(error.localizedDescription)")
+            }
+        }
+    }
+
+    @objc private func removeExtension(sender: NSMenuItem) {
+        guard let identifier = sender.representedObject as? String else { return }
+        confirmRemoval(ofExtensionWithIdentifier: identifier)
+    }
+
     /// Asks the user to confirm, then uninstalls the extension. Removing its button follows from
     /// the manager's change notification.
-    @objc private func removeExtension(sender: NSMenuItem) {
-        guard let context = sender.representedObject as? WKWebExtensionContext else { return }
-        let identifier = context.uniqueIdentifier
-        guard let window = buttons.first(where: { $0.identifier?.rawValue == identifier })?.window else { return }
-        let configuration = WebExtensionAlert.Configuration.removal(of: context.webExtension, name: Self.displayName(of: context))
+    private func confirmRemoval(ofExtensionWithIdentifier identifier: String) {
+        guard let manager = webExtensionManagerProvider(),
+              let webExtension = manager.loadedAndUpdateDisabledExtensions[identifier],
+              let window = buttons.first(where: { $0.identifier?.rawValue == identifier })?.window else { return }
+        let configuration = WebExtensionAlert.Configuration.removal(of: webExtension, name: Self.displayName(of: webExtension))
 
         Task { @MainActor [weak self, appThemeManager] in
             let response = await WebExtensionAlert.present(configuration, themeManager: appThemeManager, in: window)
@@ -393,8 +505,8 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         return await alert.runModal()
     }
 
-    private static func displayName(of context: WKWebExtensionContext) -> String {
-        context.webExtension.displayName ?? context.webExtension.displayShortName ?? UserText.webExtensionUnnamedExtension
+    private static func displayName(of webExtension: WKWebExtension) -> String {
+        webExtension.displayName ?? webExtension.displayShortName ?? UserText.webExtensionUnnamedExtension
     }
 
     // MARK: - Context Menu
@@ -403,21 +515,28 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     /// extension adds with `contextMenus.create({ contexts: ["action"] })`, the item that removes the extension,
     /// plus, for internal users, update checks and the extension's API compatibility log.
     /// WebKit can change the extension's items at any time, so the menu is built on demand.
-    private func contextMenu(for context: WKWebExtensionContext) -> NSMenu {
+    /// An extension an update turned off has no context, so its menu only removes it.
+    private func contextMenu(forIdentifier identifier: String) -> NSMenu? {
+        let manager = webExtensionManagerProvider()
+        let context = manager?.context(for: identifier)
+        guard let webExtension = context?.webExtension ?? manager?.updateDisabledExtensions[identifier] else {
+            return nil
+        }
+
         let menu = NSMenu()
-        menu.addItem(.sectionHeader(title: Self.displayName(of: context)))
-        (currentAction(of: context)?.menuItems ?? []).forEach(menu.addItem)
+        menu.addItem(.sectionHeader(title: Self.displayName(of: webExtension)))
+        (context.flatMap { currentAction(of: $0) }?.menuItems ?? []).forEach(menu.addItem)
 
         menu.addItem(.separator())
         let removeItem = NSMenuItem(title: UserText.webExtensionRemoveMenuItem, action: #selector(removeExtension))
         removeItem.target = self
-        removeItem.representedObject = context
+        removeItem.representedObject = identifier
         menu.addItem(removeItem)
 
-        if NSApp.delegateTyped.internalUserDecider.isInternalUser {
+        if let context, NSApp.delegateTyped.internalUserDecider.isInternalUser {
             menu.addItem(.separator())
-            if let manager = webExtensionManagerProvider(),
-               let identity = manager.installedExtension(identifier: context.uniqueIdentifier)?.storeIdentity,
+            if let manager,
+               let identity = manager.installedExtension(identifier: identifier)?.storeIdentity,
                identity.store == .chromeWebStore,
                let store = manager.chromeWebStore,
                store.catalogExtensionIDs.contains(identity.id) {
@@ -451,7 +570,8 @@ private final class ExtensionButton: MouseOverButton {
     /// Builds the right-click menu when the user opens it. `nil` shows no menu.
     var menuProvider: (() -> NSMenu?)?
 
-    /// The text the extension sets with `action.setBadgeText`. An empty string hides the badge.
+    /// The text the extension sets with `action.setBadgeText`, or the mark of an extension an update turned off.
+    /// An empty string hides the badge.
     var badgeText: String = "" {
         didSet {
             guard badgeText != oldValue else { return }
@@ -474,9 +594,9 @@ private final class ExtensionButton: MouseOverButton {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func applyBadgeColors(_ colors: WebExtensionBadgeColors) {
-        badgeView.backgroundColor = colors.background
-        badgeLabel.textColor = colors.text
+    func applyBadgeColors(background: NSColor, text: NSColor) {
+        badgeView.backgroundColor = background
+        badgeLabel.textColor = text
     }
 
     /// Only the extension's menu applies to its button, not the toolbar's.

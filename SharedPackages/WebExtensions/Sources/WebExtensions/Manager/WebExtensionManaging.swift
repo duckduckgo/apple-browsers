@@ -185,6 +185,32 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @available(macOS 15.4, iOS 18.4, *)
     func installedExtension(identifier: String) -> InstalledWebExtension?
 
+    /// The extensions an update turned off because it needs more access, by identifier. They are not loaded.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var updateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The loaded extensions plus the ones an update turned off, by identifier.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The access an update-disabled extension needs beyond what the user approved, or nil if it isn't update-disabled.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest?
+
+    /// Approves `request`, the access the user was shown, and turns the update-disabled extension back on.
+    /// Throws `WebExtensionError.updatePermissionsChanged` when the extension no longer needs exactly that access.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws
+
+    /// True once for an extension an update turned off during launch, so a single window shows its prompt unasked.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool
+
     /// Whether remote configuration disables the installed extension, so the user can't enable it.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor

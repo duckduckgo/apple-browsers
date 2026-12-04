@@ -396,6 +396,7 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
 
         let homeButton = try #require(Self.leadingButton(in: header))
         #expect(homeButton.accessibilityLabel == UserText.homeTabTitle)
+        #expect(homeButton.accessibilityIdentifier == AIChatTabChatHeaderView.chevronButtonAccessibilityIdentifier)
         #expect(header.leadingButtonPill.superview === header.chatListButtonPill.superview)
     }
 

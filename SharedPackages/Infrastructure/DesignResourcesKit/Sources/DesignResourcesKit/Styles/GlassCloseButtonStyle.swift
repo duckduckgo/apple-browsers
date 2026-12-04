@@ -25,11 +25,29 @@ import SwiftUI
 public struct GlassCloseButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    public init() { }
+    /// A fixed circle; nil sizes the circle to the icon, with the same padding as `CloseButtonStyle`.
+    private let diameter: CGFloat?
+
+    /// Sized to the icon, with the same padding as `CloseButtonStyle`.
+    public init() {
+        diameter = nil
+    }
+
+    private init(diameter: CGFloat) {
+        self.diameter = diameter
+    }
+
+    /// The close button at the top of a sheet, such as the Fire confirmation: a 44 pt circle like the system's.
+    /// Place it 16 pt from the sheet's top and trailing edges.
+    public static var sheet: GlassCloseButtonStyle {
+        GlassCloseButtonStyle(diameter: 44)
+    }
 
     @ViewBuilder
     public func makeBody(configuration: Configuration) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
+        if let diameter {
+            fixedCircle(configuration, diameter: diameter)
+        } else if #available(iOS 26, *), !reduceTransparency {
             configuration.label
                 .foregroundColor(Color(designSystemColor: .icons))
                 .padding(CloseButtonStyle.Constant.padding)
@@ -38,6 +56,24 @@ public struct GlassCloseButtonStyle: ButtonStyle {
                 .contentShape(Circle())
         } else {
             CloseButtonStyle().makeBody(configuration: configuration)
+        }
+    }
+
+    @ViewBuilder
+    private func fixedCircle(_ configuration: Configuration, diameter: CGFloat) -> some View {
+        if #available(iOS 26, *), !reduceTransparency {
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .icons))
+                .frame(width: diameter, height: diameter)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .contentShape(Circle())
+        } else {
+            let fill: DesignSystemColor = configuration.isPressed ? .controlsFillTertiary : .controlsFillPrimary
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .iconsSecondary))
+                .frame(width: diameter, height: diameter)
+                .background(Color(designSystemColor: fill), in: Circle())
+                .contentShape(Circle())
         }
     }
 }

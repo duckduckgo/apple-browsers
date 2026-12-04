@@ -200,13 +200,10 @@ struct TranslationDownloadSheetView: View {
         Button {
             dismiss()
         } label: {
-            // With the style's own padding, a 40 pt circle, as in the design.
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
-                .padding(4)
         }
-        .buttonStyle(GlassCloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityLabel(UserText.translationDownloadSheetClose)
-        // With the style's outer padding, 20 pt from the sheet's top and trailing edges.
         .padding(.top, 16)
         .padding(.trailing, 16)
     }

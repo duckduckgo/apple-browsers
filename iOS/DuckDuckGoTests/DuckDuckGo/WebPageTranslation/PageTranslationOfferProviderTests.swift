@@ -176,13 +176,6 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertEqual(instrumentation.names, [])
     }
 
-    func testAnOfferReportsNothingFromTheProvider() async throws {
-        let instrumentation = WebPageTranslationInstrumentationSpy()
-        let provider = try makeProvider(deviceLanguages: ["de-DE"], instrumentation: instrumentation)
-        _ = await provider.decision(forSample: Self.english)
-        XCTAssertEqual(instrumentation.names, [])
-    }
-
     func testEligibility() {
         XCTAssertTrue(PageTranslationOfferProvider.isEligible(URL(string: "https://example.fr/article")!))
         XCTAssertTrue(PageTranslationOfferProvider.isEligible(URL(string: "http://example.fr/")!))

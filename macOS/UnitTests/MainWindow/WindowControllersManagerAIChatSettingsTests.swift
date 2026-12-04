@@ -81,7 +81,9 @@ final class WindowControllersManagerAIChatSettingsTests: XCTestCase {
         makeKey(windowHere)
         makeKey(windowElsewhere)
 
-        sut.showAIChatSettingsInRegularWindow(with: duckAI, params: .defaultModelPicker)
+        whileShown(windowElsewhere) {
+            sut.showAIChatSettingsInRegularWindow(with: duckAI, params: .defaultModelPicker)
+        }
 
         XCTAssertEqual(windowElsewhere.tabCollectionViewModel.tabs.count, 1)
         XCTAssertEqual(windowHere.tabCollectionViewModel.tabs.count, 2)
@@ -99,10 +101,13 @@ final class WindowControllersManagerAIChatSettingsTests: XCTestCase {
 }
 
 /// A window the tests can place on another Space, as `MockWindow` would be: never actually shown.
+/// It counts as minimized unless shown: a window that stays visible loads its tabs for real and outlives the test.
 private final class SpaceWindow: NSWindow {
     var isOnThisSpace = true
+    var isShown = false
     override var isOnActiveSpace: Bool { isOnThisSpace }
-    override var isVisible: Bool { true }
+    override var isVisible: Bool { isShown }
+    override var isMiniaturized: Bool { !isShown }
     override func makeKeyAndOrderFront(_ sender: Any?) {}
     override func orderFront(_ sender: Any?) {}
 
@@ -138,6 +143,13 @@ private extension WindowControllersManagerAIChatSettingsTests {
         windowController.window = window
         sut.register(windowController)
         return windowController
+    }
+
+    func whileShown(_ windowController: MainWindowController, perform action: () -> Void) {
+        let window = windowController.window as? SpaceWindow
+        window?.isShown = true
+        action()
+        window?.isShown = false
     }
 
     func makeKey(_ windowController: MainWindowController) {

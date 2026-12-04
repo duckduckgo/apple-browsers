@@ -132,7 +132,7 @@ enum WebExtensionPixel: PixelKit.Event {
 
     // MARK: - CPM messaging breakage
 
-    case cpmMessagingBreakage(lastStage: String?, tabs: String)
+    case cpmMessagingBreakage(tabs: String)
     case cpmMessagingBreakagePersistent
 
     // MARK: - PixelKit.Event
@@ -362,10 +362,8 @@ enum WebExtensionPixel: PixelKit.Event {
                     "unsupported_url_count": String(unsupportedURLCount)]
         case .bitwardenDailyActive(let isDefault):
             return ["is_default": isDefault ? "true" : "false"]
-        case .cpmMessagingBreakage(let lastStage, let tabs):
-            var parameters = ["tabs": tabs]
-            parameters["last_stage"] = lastStage
-            return parameters
+        case .cpmMessagingBreakage(let tabs):
+            return ["tabs": tabs]
         case .reloadError(let parameters):
             return parameters
         default:
@@ -519,8 +517,8 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixel = macPixel
         case .adBlockingScriptletsNotFetched(let extensionLoaded):
             pixel = .adBlockingScriptletsNotFetched(extensionLoaded: extensionLoaded)
-        case .cpmMessagingBreakage(let lastStage, let tabs):
-            pixel = .cpmMessagingBreakage(lastStage: lastStage.pixelValue, tabs: tabs.rawValue)
+        case .cpmMessagingBreakage(let tabs):
+            pixel = .cpmMessagingBreakage(tabs: tabs.rawValue)
         case .cpmMessagingBreakagePersistent:
             pixel = .cpmMessagingBreakagePersistent
         case .defaultPasswordManagerSet(let pixelExtension):

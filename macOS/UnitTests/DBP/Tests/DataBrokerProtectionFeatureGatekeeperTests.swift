@@ -18,8 +18,7 @@
 
 import XCTest
 import BrowserServicesKit
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @_spi(Testing) import Networking
 
 @testable import DuckDuckGo_Privacy_Browser

@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import BrowserServicesKit
 import Combine
 import ContentBlocking
@@ -1188,6 +1189,189 @@ final class DaxDialog: XCTestCase {
         let sut = makeTimedOutSUT()
 
         XCTAssertEqual(sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfoWithBlockedTrackers(url: URLs.facebook))?.type, .withOneTracker)
+    }
+
+    // MARK: - AI-first onboarding (Duck.ai CPP flow and "Chat with AI" download reason)
+
+    func testWhenAIDownloadReasonAndDuckDuckGoSearchThenNoBrowsingMessage() {
+        // GIVEN private AI path
+        let sut = makeAIFirstSUT(downloadReason: .privateAIChat)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+    }
+
+    func testWhenAIDownloadReasonAndSiteWithTrackersThenNoBrowsingMessage() {
+        // GIVEN private AI path
+        let sut = makeAIFirstSUT(downloadReason: .privateAIChat)
+
+        // WHEN checking if should show a contextual dialog on a site with trackers
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfoWithBlockedTrackers(url: URLs.example))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+    }
+
+    func testWhenDuckAIFlowAndDuckDuckGoSearchThenNoBrowsingMessage() {
+        // GIVEN Duck.ai CPP flow
+        let sut = makeAIFirstSUT(flowType: .duckAI)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+    }
+
+    func testWhenAIDownloadReasonAndEndOfJourneySeenThenSearchDoesNotShowSearchResultsDialog() {
+        // GIVEN private AI path and the end of journey has been shown
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        settings.browsingFinalDialogShown = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+
+        // WHEN checking if should show a contextual dialog after a search
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+        // AND the search dialog is not marked as shown
+        XCTAssertFalse(settings.browsingAfterSearchShown)
+    }
+
+    func testWhenSearchDownloadReasonAndDuckDuckGoSearchThenAfterSearchMessage() {
+        // GIVEN search path
+        let sut = makeAIFirstSUT(downloadReason: .browserPrivately)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN the search dialog is shown
+        XCTAssertEqual(result?.type, .afterSearch)
+    }
+
+    func testWhenAIDownloadReasonAndChatFirstPathThenBrowsingMessagesStillShow() {
+        // GIVEN private AI path in the trackers demo
+        let settings = MockDaxDialogsSettings()
+        settings.isChatFirstPath = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN the search dialog is shown
+        XCTAssertEqual(result?.type, .afterSearch)
+    }
+
+    func testWhenAIDownloadReasonAndFireNotSeenThenNoHomeScreenMessageAndStillOnboarding() {
+        // GIVEN private AI path and the Fire dialog has not been shown
+        let sut = makeAIFirstSUT(downloadReason: .privateAIChat)
+
+        // WHEN checking the next NTP dialog
+        let result = sut.nextHomeScreenMessageNew()
+
+        // THEN no NTP dialog is shown
+        XCTAssertNil(result)
+        // AND the user is still onboarding
+        XCTAssertTrue(sut.isStillOnboarding())
+    }
+
+    func testWhenAIDownloadReasonAndFireSeenThenHomeScreenMessageIsFinal() {
+        // GIVEN private AI path and the Fire dialog has been shown
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+
+        // WHEN checking the next NTP dialog
+        let result = sut.nextHomeScreenMessageNew()
+
+        // THEN the end of journey is shown
+        XCTAssertEqual(result, .final)
+    }
+
+    func testWhenAIDownloadReasonAndFinalSeenAndEligibleForSubscriptionThenHomeScreenMessageIsSubscriptionPromotion() {
+        // GIVEN private AI path, the end of journey has been shown and the user can buy a Subscription
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        settings.browsingFinalDialogShown = true
+        let promotionHelper = MockOnboardingSubscriptionPromotionHelper()
+        promotionHelper.shouldDisplayValue = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat, onboardingSubscriptionPromotionHelper: promotionHelper)
+
+        // WHEN checking the next NTP dialog
+        let result = sut.nextHomeScreenMessageNew()
+
+        // THEN the Subscription promotion is shown
+        XCTAssertEqual(result, .subscriptionPromotion)
+    }
+
+    func testWhenAIDownloadReasonAndEndOfJourneySeenThenNotStillOnboarding() {
+        // GIVEN private AI path and the end of journey has been shown
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        settings.browsingFinalDialogShown = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+
+        // WHEN checking if the user is still onboarding
+        let result = sut.isStillOnboarding()
+
+        // THEN the user is not onboarding anymore
+        XCTAssertFalse(result)
+    }
+
+    func testWhenSearchDownloadReasonAndDuckAIPickedOnSearchOrChatScreenThenNoBrowsingMessage() {
+        // GIVEN search path and the user picked Duck.ai on the Search / Duck.ai screen
+        let sut = makeAIFirstSUT(downloadReason: .browserPrivately, didStartAIChatDuringOnboarding: true)
+
+        // WHEN checking if should show a contextual dialog
+        let result = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is shown
+        XCTAssertNil(result)
+    }
+
+    func testWhenAIDownloadReasonAndEndOfJourneyShownThenPageLoadResetsDialogState() {
+        // GIVEN private AI path and the end of journey is shown on the NTP
+        let settings = MockDaxDialogsSettings()
+        settings.fireMessageExperimentShown = true
+        let sut = makeAIFirstSUT(settings: settings, downloadReason: .privateAIChat)
+        XCTAssertEqual(sut.nextHomeScreenMessageNew(), .final)
+        XCTAssertTrue(sut.isShowingContextualOnboardingDialog)
+
+        // WHEN a page loads
+        _ = sut.nextBrowsingMessageIfShouldShow(for: makePrivacyInfo(url: URLs.ddg))
+
+        // THEN no contextual dialog is marked as shown
+        XCTAssertFalse(sut.isShowingContextualOnboardingDialog)
+    }
+
+    private func makeAIFirstSUT(
+        settings: MockDaxDialogsSettings = MockDaxDialogsSettings(),
+        flowType: OnboardingFlowType = .default,
+        downloadReason: OnboardingDownloadReason? = nil,
+        isAIChatEnabled: Bool = true,
+        didStartAIChatDuringOnboarding: Bool = false,
+        onboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHelping = MockOnboardingSubscriptionPromotionHelper()
+    ) -> DaxDialogs {
+        let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: true)
+        tutorialSettings.onboardingFlowType = flowType
+        tutorialSettings.onboardingDownloadReason = downloadReason
+        let searchExperienceProvider = MockOnboardingSearchExperienceProvider()
+        searchExperienceProvider.didStartAIChatDuringOnboarding = didStartAIChatDuringOnboarding
+        return DaxDialogs(
+            settings: settings,
+            entityProviding: entityProvider,
+            variantManager: MockVariantManager(),
+            onboardingSubscriptionPromotionHelper: onboardingSubscriptionPromotionHelper,
+            aiChatSettings: MockAIChatSettingsProvider(isAIChatEnabled: isAIChatEnabled),
+            onboardingSearchExperienceProvider: searchExperienceProvider,
+            timeLimit: makeDisabledContextualOnboardingTimeLimit(),
+            timeLimitReporter: OnboardingPixelReporterMock(),
+            tutorialSettings: tutorialSettings
+        )
     }
 
     private func makeTimedOutSUT(settings: MockDaxDialogsSettings = MockDaxDialogsSettings(),

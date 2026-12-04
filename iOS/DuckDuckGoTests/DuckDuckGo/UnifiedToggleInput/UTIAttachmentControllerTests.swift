@@ -507,7 +507,7 @@ final class UTIAttachmentControllerTests: XCTestCase {
         config.limits = makeLimits()
         let sut = makeController()
 
-        XCTAssertNil(sut.submissionValidationMessage(for: "hello", mode: .search))
+        XCTAssertNil(sut.submissionValidationMessage(mode: .search))
     }
 
     // MARK: - Tab attachments

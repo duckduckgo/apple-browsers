@@ -69,9 +69,9 @@ struct SettingsBrowserAccessView: View {
         .onReceive(service.permissions.changesPublisher) { reload() }
         .alert(UserText.settingsBrowserAccessResetAlertTitle, isPresented: $showsResetConfirmation) {
             Button(UserText.actionCancel, role: .cancel) {}
-            Button(UserText.settingsBrowserAccessResetAll, role: .destructive) {
+            Button(UserText.settingsBrowserAccessResetAlertConfirm, role: .destructive) {
                 guard viewModel.isAiChatEnabledBinding.wrappedValue, !service.catalog.enabledTools.isEmpty else { return }
-                service.permissions.clearAll()
+                service.resetPermissionsFromSettings()
             }
         } message: {
             Text(UserText.settingsBrowserAccessResetAlertMessage)
@@ -107,10 +107,8 @@ struct SettingsBrowserAccessView: View {
     }
 
     private func setState(_ state: BrowserToolPermissionState, for capability: ClientToolCapability) {
-        guard viewModel.isAiChatEnabledBinding.wrappedValue,
-              let tool = service.catalog.tool(for: capability),
-              !(tool.asksEveryTime && state == .allow) else { return }
-        service.permissions.setState(state == tool.permissionMode.defaultState ? nil : state, forToolNamed: tool.name)
+        guard viewModel.isAiChatEnabledBinding.wrappedValue else { return }
+        service.setPermissionFromSettings(state, for: capability)
     }
 
     private func reload() {
@@ -242,18 +240,26 @@ private struct BrowserAccessTool {
         .init(capability: .searchBookmarks,
               title: UserText.settingsBrowserAccessSearchBookmarks,
               detail: UserText.settingsBrowserAccessSearchBookmarksDetail,
-              icon: Icons.bookmarks)
+              icon: Icons.bookmarks),
+        .init(capability: .searchDownloads,
+              title: UserText.settingsBrowserAccessSearchDownloads,
+              detail: UserText.settingsBrowserAccessSearchDownloadsDetail,
+              icon: Icons.downloads)
     ]
 
     static let canDo: [Self] = [
-        .init(capability: .switchToTab,
-              title: UserText.settingsBrowserAccessSwitchToTab,
-              detail: UserText.settingsBrowserAccessSwitchToTabDetail,
-              icon: Icons.arrowCircleRight),
         .init(capability: .openTab,
               title: UserText.settingsBrowserAccessOpenTab,
               detail: UserText.settingsBrowserAccessOpenTabDetail,
               icon: DesignSystemImages.Glyphs.Size24.tabNew),
+        .init(capability: .switchToTab,
+              title: UserText.settingsBrowserAccessSwitchToTab,
+              detail: UserText.settingsBrowserAccessSwitchToTabDetail,
+              icon: Icons.arrowCircleRight),
+        .init(capability: .bookmarkTab,
+              title: UserText.settingsBrowserAccessBookmarkTab,
+              detail: UserText.settingsBrowserAccessBookmarkTabDetail,
+              icon: Icons.bookmarkAdd),
         .init(capability: .closeTabs,
               title: UserText.settingsBrowserAccessCloseTabs,
               detail: UserText.settingsBrowserAccessCloseTabsDetail,

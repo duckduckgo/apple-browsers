@@ -20,8 +20,7 @@ import XCTest
 import Combine
 import VPN
 import BrowserServicesKit
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 @_spi(Testing) import Networking
 

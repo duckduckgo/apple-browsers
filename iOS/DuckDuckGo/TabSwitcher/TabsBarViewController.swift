@@ -51,6 +51,8 @@ protocol TabsBarDelegate: NSObjectProtocol {
     func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController)
     /// False while a flow owns the Fire sheet (Duck.ai Fire onboarding), so it can't be left via Settings.
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool
+    /// Whether the Fire sheet can tell the user their Duck.ai chats are kept.
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void)
 
 }
@@ -392,6 +394,7 @@ class TabsBarViewController: UIViewController {
                 fireContext: .default(daxDialogsManager: daxDialogsManager),
                 isSingleTab: tabManager.currentTabsModel.count == 1,
                 browsingMode: tabManager.currentBrowsingMode,
+                hasDuckAIChats: delegate?.tabsBarHasDuckAIChats(self) ?? false,
                 onConfirm: { [weak self] fireRequest in
                     guard let self = self else { return }
                     self.delegate?.tabsBarDidRequestForgetAll(self, fireRequest: fireRequest)
@@ -1318,6 +1321,10 @@ extension MainViewController: TabsBarDelegate {
 
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool {
         !duckAIFireOnboardingFlow.isRunning
+    }
+
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool {
+        hasDuckAIChats
     }
 
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) {

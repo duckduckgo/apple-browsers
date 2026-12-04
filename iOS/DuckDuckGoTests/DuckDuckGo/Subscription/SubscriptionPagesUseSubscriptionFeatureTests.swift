@@ -25,9 +25,9 @@ import UserNotifications
 @testable import DuckDuckGo
 @testable import Common
 @testable import UserScript
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
+@_spi(Testing) import PixelKit
 import BrowserServicesKitTestsUtils
 
 private struct SubscriptionExperimentAttributionProviderStub: SubscriptionExperimentAttributionProviding {
@@ -62,6 +62,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
     var mockInternalUserDecider: PrivacyConfig.MockInternalUserDecider!
     var mockTierEventReporter: MockSubscriptionTierEventReporter!
     var mockRequestValidator: ScriptRequestValidatorMock!
+    var pixelKitMock: PixelKitMock!
 
     @MainActor
     override func setUp() {
@@ -77,6 +78,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockInternalUserDecider = PrivacyConfig.MockInternalUserDecider(isInternalUser: true)
         mockTierEventReporter = MockSubscriptionTierEventReporter()
         mockRequestValidator = ScriptRequestValidatorMock()
+        pixelKitMock = PixelKitMock()
 
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(
             subscriptionManager: mockSubscriptionManager,
@@ -98,11 +100,13 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
             pendingTransactionHandler: MockPendingTransactionHandler(),
             subscriptionFlowsExecuter: subscriptionFlowsExecuter,
             requestValidator: mockRequestValidator,
-            subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviderStub())
+            subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviderStub(),
+            pixelFiring: pixelKitMock)
     }
 
     override func tearDown() {
         sut = nil
+        pixelKitMock = nil
         mockSubscriptionManager = nil
         mockStripePurchaseFlow = nil
         mockAppStorePurchaseFlow = nil
@@ -144,6 +148,20 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
             XCTAssertEqual(error as? UseSubscriptionError, .restoreFailedDueToNoSubscription)
             XCTAssertTrue(mockAppStoreRestoreFlow.syncAndRestoreAccountFromPastPurchaseCalled)
         }
+    }
+
+    // MARK: - Complete Stripe payment
+
+    func testCompleteStripePayment_ForNewPurchase_FiresStripePurchaseSuccessPixel() async throws {
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePurchaseSuccess, frequency: .dailyAndCount)])
+    }
+
+    func testCompleteStripePayment_ForPlanChange_FiresStripePlanChangeSuccessPixel() async throws {
+        _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)])
     }
 
     func testGetFeatureConfig_WhenStripeSupported_ReturnsCorrectConfig() async throws {
@@ -1776,7 +1794,6 @@ final class MockPendingTransactionHandler: PendingTransactionHandling {
         handlePendingTransactionApprovedCalled = true
     }
 }
-
 
 final class MockSubscriptionTierEventReporter: SubscriptionTierEventReporting {
     var requestedCalled = false

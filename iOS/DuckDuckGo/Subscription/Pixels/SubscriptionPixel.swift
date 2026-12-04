@@ -64,7 +64,9 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogNotNowClick,
                 .subscriptionNotificationsDeniedDialogOpenSettingsClick,
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
-                .subscriptionNotificationsDeniedDialogPresentationFailure:
+                .subscriptionNotificationsDeniedDialogPresentationFailure,
+                .subscriptionStripePurchaseSuccess,
+                .subscriptionStripePlanChangeSuccess:
             return .standard
         default:
             return .legacyOmitted
@@ -120,6 +122,9 @@ enum SubscriptionPixel: PixelKit.Event {
     case subscriptionNotificationsDeniedDialogOpenSettingsClick
     case subscriptionNotificationsDeniedDialogSettingsReturn(notificationsPermission: String)
     case subscriptionNotificationsDeniedDialogPresentationFailure
+    // Stripe
+    case subscriptionStripePurchaseSuccess
+    case subscriptionStripePlanChangeSuccess
 
     var name: String {
         switch self {
@@ -170,6 +175,9 @@ enum SubscriptionPixel: PixelKit.Event {
         case .subscriptionNotificationsDeniedDialogOpenSettingsClick: return "subscription_notifications-denied-dialog_open-settings_click"
         case .subscriptionNotificationsDeniedDialogSettingsReturn: return "subscription_notifications-denied-dialog_settings_return"
         case .subscriptionNotificationsDeniedDialogPresentationFailure: return "subscription_notifications-denied-dialog_presentation_failure"
+            // Stripe
+        case .subscriptionStripePurchaseSuccess: return "subscription_stripe-purchase_success"
+        case .subscriptionStripePlanChangeSuccess: return "subscription_stripe-plan-change_success"
         }
     }
 
@@ -280,7 +288,9 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogNotNowClick,
                 .subscriptionNotificationsDeniedDialogOpenSettingsClick,
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
-                .subscriptionNotificationsDeniedDialogPresentationFailure:
+                .subscriptionNotificationsDeniedDialogPresentationFailure,
+                .subscriptionStripePurchaseSuccess,
+                .subscriptionStripePlanChangeSuccess:
             return [.pixelSource]
         }
     }

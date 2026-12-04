@@ -21,6 +21,7 @@ import XCTest
 @_spi(Testing) import Persistence
 import Bookmarks
 import DDGSync
+@_spi(Testing) import WideEvent
 import History
 import BrowserServicesKit
 import RemoteMessaging
@@ -28,12 +29,13 @@ import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 import SystemSettingsPiPTutorialTestSupport
 import Combine
 import PrivacyConfig
+import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
 
@@ -111,7 +113,10 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                                                                               internalUserDecider: MockInternalUserDecider(),
                                                                               syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                               webExtensionAvailability: nil,
-                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()))
+                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                              segmentSkipPrefixList: SegmentSkipPrefixListManager(directory: FileManager.default.temporaryDirectory,
+                                                                                                                                  keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                                                                                                  isEnabled: { false }))
 
         let fireModel = TabsModel(tabs: [], desktop: false, mode: .fire)
         let modelProvider = TabsModelProvider(normalTabsModel: tabsModel, fireModeTabsModel: fireModel, persistence: tabsPersistence)
@@ -191,12 +196,12 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: self.keyValueStore),
                 lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: self.keyValueStore),
                 syncAutoRestoreHandler: syncAutoRestoreHandler,
+                syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }),
                 contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                 fireproofing: fireproofing,
                 favicons: Favicons(),
                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                 websiteDataManager: self.mockWebsiteDataManager,
-                appDidFinishLaunchingStartTime: nil,
                 maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
                 aiChatSettings: aiChatSettings,
                 aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger,

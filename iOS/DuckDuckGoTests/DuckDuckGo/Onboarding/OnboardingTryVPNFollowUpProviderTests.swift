@@ -17,8 +17,7 @@
 //  limitations under the License.
 //
 
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Testing
 @testable import DuckDuckGo
 

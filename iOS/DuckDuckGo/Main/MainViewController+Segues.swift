@@ -448,13 +448,11 @@ extension MainViewController {
                                    appSettings: appSettings,
                                    syncPausedStateManager: syncPausedStateManager,
                                    source: source,
-                                   syncAutoRestoreHandler: syncAutoRestoreHandler)
+                                   syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                   syncSetupAttemptTracker: syncSetupAttemptTracker)
     }
 
     func segueToSettingsSync(with source: String? = nil, pairingInfo: PairingInfo? = nil) {
-        Logger.lifecycle.debug(#function)
-        hideAllHighlightsIfNeeded()
-
         let launchSync: (SettingsViewModel) -> Void = { settingsViewModel in
             if let source {
                 settingsViewModel.shouldPresentSyncViewWithSource(source, animated: false)
@@ -462,6 +460,8 @@ extension MainViewController {
                 settingsViewModel.presentLegacyView(.sync(pairingInfo), animated: false)
             }
         }
+        Logger.lifecycle.debug(#function)
+        hideAllHighlightsIfNeeded()
 
         if let navigationController = presentedViewController as? UINavigationController,
            navigationController.viewControllers.first is SettingsHostingController {
@@ -533,6 +533,7 @@ extension MainViewController {
                                                             productSurfaceTelemetry: productSurfaceTelemetry,
                                                             webExtensionManager: webExtensionManager,
                                                             syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                                            syncSetupAttemptTracker: syncSetupAttemptTracker,
                                                             freemiumPIRDebugSettings: freemiumPIRDebugSettings,
                                                             freemiumDBPUserStateManager: freemiumDBPUserStateManager,
                                                             daxGreetingDebugging: daxGreetingService,
@@ -541,7 +542,9 @@ extension MainViewController {
                                                             promoCoordinationDiagnosticsProvider: promoCoordinationService,
                                                             promoCoordinationCooldownResetter: promoCoordinationService,
                                                             translationModels: translationModels,
-                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel)
+                                                            atRiskSegmentDebugSupport: atRiskSegmentDebugSupport,
+                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel,
+                                                            segmentSkipPrefixList: userScriptsDependencies.segmentSkipPrefixList)
 
         let aiChatSettings = AIChatSettings(privacyConfigurationManager: privacyConfigurationManager)
         let serpSettingsProvider = SERPSettingsProvider(aiChatProvider: aiChatSettings)
@@ -678,8 +681,10 @@ extension MainViewController {
             promoCoordinationDiagnosticsProvider: self.promoCoordinationService,
             promoCoordinationCooldownResetter: self.promoCoordinationService,
             translationModels: self.translationModels,
+            atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingService,
-            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel))
+            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel,
+            segmentSkipPrefixList: self.userScriptsDependencies.segmentSkipPrefixList))
 
         let closeButton = UIBarButtonItem(barButtonSystemItem: .close, target: debug, action: #selector(DebugScreensViewController.dismissSelf))
         debug.navigationItem.rightBarButtonItem = closeButton

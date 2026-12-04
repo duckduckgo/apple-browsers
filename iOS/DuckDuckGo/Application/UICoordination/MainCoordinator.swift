@@ -101,6 +101,7 @@ final class MainCoordinator {
     private var youTubeAdBlockingCancellable: AnyCancellable?
     private let nativeMessagingSupport = NativeMessagingSupport()
     private let webExtensionAvailability: WebExtensionAvailabilityProviding?
+    private let isBlankFrameOptimizationEnabled: Bool
     private var webExtensionLoadTask: Task<Void, Never>?
     private var isWebExtensionLoadPending = false
     private var protectedDataCancellable: AnyCancellable?
@@ -133,8 +134,6 @@ final class MainCoordinator {
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          maliciousSiteProtectionService: MaliciousSiteProtectionService,
          customConfigurationURLProvider: CustomConfigurationURLProviding,
-         didFinishLaunchingStartTime: CFAbsoluteTime?,
-         isAppLaunchedInBackground: Bool,
          keyValueStore: ThrowingKeyValueStoring,
          systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging,
          daxDialogsManager: DaxDialogsManaging,
@@ -156,11 +155,13 @@ final class MainCoordinator {
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
          promptExposureReporter: PromptExposureReporting,
-         translationModels: TranslationModels?
+         translationModels: TranslationModels?,
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil
     ) throws {
         self.subscriptionManager = subscriptionManager
         self.featureFlagger = featureFlagger
         self.webExtensionAvailability = contentBlockingService.userScriptsDependencies.webExtensionAvailability
+        self.isBlankFrameOptimizationEnabled = contentBlockingService.userScriptsDependencies.isBlankFrameOptimizationEnabled
         self.daxDialogs = daxDialogs
         self.isFloatingUIFeatureEnabledForCurrentLaunch = featureFlagger.isFloatingUIFeatureEnabled()
         self.keyValueStore = keyValueStore
@@ -178,13 +179,14 @@ final class MainCoordinator {
         self.voiceSessionStateManager = VoiceSessionStateManager()
         FireModeCapability.resolve(using: featureFlagger)
         UnifiedToggleInputFeature.resolve(using: featureFlagger)
+        BrowserToolbarView.usesCompactBottomSpacing = featureFlagger.isFeatureOn(.compactBottomAddressBarSpacing)
         let fireModeCapability = FireModeCapability.create()
         let homePageConfiguration = HomePageConfiguration(variantManager: AppDependencyProvider.shared.variantManager,
                                                           remoteMessagingStore: remoteMessagingService.remoteMessagingClient.store,
                                                           subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                                           isStillOnboarding: { daxDialogsManager.isStillOnboarding() },
                                                           promoGate: promoCoordinationService,
-                                                          isRMFAdmissionEnabled: !isAppLaunchedInBackground,
+                                                          isRMFAdmissionEnabled: false,
                                                           promptExposureReporter: promptExposureReporter)
         self.homePageConfiguration = homePageConfiguration
         let previewsSource = DefaultTabPreviewsSource()
@@ -224,9 +226,11 @@ final class MainCoordinator {
             await appSwitcherSnapshotCleaner.clearSnapshots()
         }
         WebContentFreezeMonitor.reportFreezeEndedWithApp(featureFlagger: featureFlagger)
+        let appSettings = AppDependencyProvider.shared.appSettings
         let translationOfferProvider = Self.makeTranslationOfferProvider(translationModels: translationModels,
                                                                          featureFlagger: featureFlagger,
-                                                                         privacyConfig: privacyConfigurationManager)
+                                                                         privacyConfig: privacyConfigurationManager,
+                                                                         appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
         let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
 
@@ -246,7 +250,7 @@ final class MainCoordinator {
                                 featureFlagger: featureFlagger,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
-                                appSettings: AppDependencyProvider.shared.appSettings,
+                                appSettings: appSettings,
                                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                 autoconsentManagementProvider: autoconsentManagementProvider,
                                 websiteDataManager: websiteDataManager,
@@ -295,9 +299,15 @@ final class MainCoordinator {
                                         fireModeStorageController: contentBlockingService.fireModeStorageController,
                                         wideEvent: wideEvent,
                                         clearAppSwitcherSnapshots: clearAppSwitcherSnapshots)
+        let syncSetupAttemptTracker = SyncSetupAttemptTracker(
+            wideEvent: wideEvent,
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+        )
         let syncAutoRestoreHandler = SyncAutoRestoreHandler(
             decisionManager: syncAutoRestoreDecisionManager,
-            syncService: syncService.sync
+            syncService: syncService.sync,
+            syncSetupAttemptTracker: syncSetupAttemptTracker,
+            featureFlagger: featureFlagger
         )
         let aiChatAddressBarExperience = AIChatAddressBarExperience(featureFlagger: featureFlagger, aiChatSettings: aiChatSettings)
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
@@ -330,12 +340,12 @@ final class MainCoordinator {
                                         afterInactivityOptionAdapter: afterInactivityOptionAdapter,
                                         lastTabShortcutAdapter: lastTabShortcutAdapter,
                                         syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                        syncSetupAttemptTracker: syncSetupAttemptTracker,
                                         contentScopeExperimentsManager: contentScopeExperimentManager,
                                         fireproofing: fireproofing,
                                         favicons: favicons,
                                         textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                         websiteDataManager: websiteDataManager,
-                                        appDidFinishLaunchingStartTime: didFinishLaunchingStartTime,
                                         maliciousSiteProtectionPreferencesManager: maliciousSiteProtectionService.preferencesManager,
                                         aiChatSettings: aiChatSettings,
                                         aiChatSyncCleaner: syncService.aiChatSyncCleaner,
@@ -369,7 +379,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
-                                        translationModels: translationModels)
+                                        translationModels: translationModels,
+                                        atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
         onboardingTimeLimitCancellable = daxDialogs.isDismissedPublisher
             .filter { [weak daxDialogs] isDismissed in
@@ -492,7 +503,8 @@ final class MainCoordinator {
             eventHub: eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in
                 webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-            }
+            },
+            isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled
         )
         self.webExtensionManager = webExtensionManager
         webExtensionManager.installUserAllowlistNotifier(privacyConfigurationManager: privacyConfigurationManager)
@@ -696,7 +708,8 @@ final class MainCoordinator {
     /// One detector shared by every tab, so detection never sets up TranslateKit per page.
     private static func makeTranslationOfferProvider(translationModels: TranslationModels?,
                                                      featureFlagger: FeatureFlagger,
-                                                     privacyConfig: PrivacyConfigurationManaging) -> PageTranslationOfferProvider? {
+                                                     privacyConfig: PrivacyConfigurationManaging,
+                                                     appSettings: AppSettings) -> PageTranslationOfferProvider? {
         guard let translationModels else {
             return nil
         }
@@ -705,7 +718,8 @@ final class MainCoordinator {
         return PageTranslationOfferProvider(detector: PageLanguageDetector(),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
-                                            settings: settings)
+                                            settings: settings,
+                                            asksToTranslate: { appSettings.askToTranslatePages })
     }
 
     // MARK: - Public API
@@ -820,14 +834,9 @@ final class MainCoordinator {
         isReadyForLaunchPrompts = false
         homePageConfiguration.handleAppBackgrounded()
         promoCoordinationService.handleAppBackgrounded()
-        resetAppStartTime()
         Task {
             await privacyStats.handleAppTermination()
         }
-    }
-
-    private func resetAppStartTime() {
-        controller.appDidFinishLaunchingStartTime = nil
     }
 
     private func fireDailyAdBlockingPixel() {
@@ -914,7 +923,7 @@ extension MainCoordinator: URLHandling {
             AppStoreCustomProductPageDeepLinkHandler().handleDeepLink(url, on: controller)
         default:
             if let syncPairingInfo {
-                controller.segueToSettingsSync(with: nil, pairingInfo: syncPairingInfo)
+                controller.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.deepLink, pairingInfo: syncPairingInfo)
                 return true
             }
             return false

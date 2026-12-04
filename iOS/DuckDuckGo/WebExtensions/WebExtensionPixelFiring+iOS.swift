@@ -174,16 +174,14 @@ struct iOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixelFiring?.fire(Pixel.Event.webExtensionAdBlockingScriptletsNotFetched,
                           frequency: .dailyAndStandard,
                           options: .parameters(["extension_loaded": extensionLoaded ? "true" : "false"]))
-        case .cpmMessagingBreakage(let lastStage, let tabs):
-            var parameters = ["tabs": tabs.rawValue]
-            parameters["last_stage"] = lastStage.pixelValue
-            fireCPMPixel(name: "web_extension_cpm_breakage", parameters: parameters)
+        case .cpmMessagingBreakage(let tabs):
+            fireCPMPixel(name: "web_extension_cpm_breakage", parameters: ["tabs": tabs.rawValue])
         case .cpmMessagingBreakagePersistent:
             fireCPMPixel(name: "web_extension_cpm_breakage_persistent", parameters: [:])
         case .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled:
             // Store pixels are macOS-only, but iOS debug-menu toggles still reach here, so drop rather than assert.
             break
-        case .updateCheck, .updateDownloadFailed, .updateVerificationFailed, .updateVerified, .updateApplied, .updateInstallFailed:
+        case .updateCheck, .updateDownloadFailed, .updateVerificationFailed, .updateVerified, .updateApplied, .updateInstallFailed, .updateDisabled:
             // Chrome Web Store updates are only enabled on macOS.
             return
         case .defaultPasswordManagerSet, .bitwardenDailyActive, .apiCompatibilityGaps, .retained14Days, .churned14Days, .installedCount,

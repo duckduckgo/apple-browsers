@@ -29,6 +29,7 @@ enum AIChatPanelAttachment: Equatable {
     case image(AIChatImageAttachment)
     case tab(AIChatTabAttachment)
     case file(AIChatFileAttachment)
+    case pastedText(AIChatPastedText)
 
     /// Stable string id usable as a dictionary key when reconciling views to attachments.
     /// Each attachment kind lives in its own id namespace, prefixed below so the carousel can
@@ -41,6 +42,8 @@ enum AIChatPanelAttachment: Equatable {
             return "tab:\(attachment.id)"
         case .file(let attachment):
             return "file:\(attachment.id.uuidString)"
+        case .pastedText(let pastedText):
+            return "pastedText:\(pastedText.id.uuidString)"
         }
     }
 

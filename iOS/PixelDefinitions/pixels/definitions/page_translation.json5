@@ -187,10 +187,10 @@
         "parameters": ["appVersion", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
     "page-translation_manifest_unavailable": {
-        "description": "The list of language packs isn't available, so no page gets a translation offer. Sent when fetching it fails and there's no saved copy, or when saving a fetched list fails.",
+        "description": "The list of language packs isn't available, so no page gets a translation offer. Sent when fetching it fails and there's no saved copy, or when saving a fetched list fails. Sent at most once a day per device.",
         "owners": ["hassaanelgarem"],
         "triggers": ["exception"],
-        "suffixes": ["daily_count", "platform", "form_factor"],
+        "suffixes": ["daily", "platform", "form_factor"],
         "parameters": [
             "appVersion",
             {
@@ -200,7 +200,9 @@
                 "enum": ["fetch", "save"]
             },
             "errorCode",
-            "errorDomain"
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
         ]
     }
 }

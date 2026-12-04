@@ -28,7 +28,7 @@ protocol WebPageTranslationInstrumenting: Sendable {
     func report(_ event: PageTranslationEvent)
 }
 
-final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting, Sendable {
+final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting {
 
     private let pixelFiring: @Sendable () -> PixelFiring?
 
@@ -39,7 +39,7 @@ final class WebPageTranslationInstrumentation: WebPageTranslationInstrumenting, 
     }
 
     func report(_ event: PageTranslationEvent) {
-        WebPageTranslationPixel(event).map(fire)
+        fire(WebPageTranslationPixel(event))
     }
 
     func fire(_ pixel: WebPageTranslationPixel) {

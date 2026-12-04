@@ -106,7 +106,6 @@ public final class TranslationModels: TranslationModelsProviding, @unchecked Sen
             try store.delete(pairID)
         } catch {
             Logger.webPageTranslation.error("Deleting translation pair \(pairID, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-            report(.modelDeleteFailed(pairID: pairID, error: error))
         }
     }
 

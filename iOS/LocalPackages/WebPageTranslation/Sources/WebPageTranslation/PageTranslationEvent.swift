@@ -74,7 +74,6 @@ public enum PageTranslationEvent: Sendable {
     case setupFailed(Component, error: Error)
     case languageDetectionFailed(error: Error)
     case manifestUnavailable(ManifestProblem, error: Error?)
-    case modelDeleteFailed(pairID: String, error: Error)
 }
 
 public typealias PageTranslationEventReporter = @Sendable (PageTranslationEvent) -> Void

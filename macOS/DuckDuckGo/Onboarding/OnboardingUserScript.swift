@@ -50,6 +50,9 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setAdBlocking
         case setCookiePopUpProtection
         case setAcceptSomeCookies
+        case requestAISearchSettings
+        case requestAdBlockingSettings
+        case requestSearchOrChatMode
         case requestAddToDock
         case requestImport
         case requestChromeExtensionInstall
@@ -89,6 +92,9 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setAdBlocking: setPersonalization(.youTubeAdBlocking),
             .setCookiePopUpProtection: setPersonalization(.cookiePopUpProtection),
             .setAcceptSomeCookies: setPersonalization(.acceptSomeCookies),
+            .requestAISearchSettings: requestAISearchSettings,
+            .requestAdBlockingSettings: requestAdBlockingSettings,
+            .requestSearchOrChatMode: requestSearchOrChatMode,
             .stepCompleted: stepCompleted,
             .reportInitException: reportException,
             .reportPageException: reportException,
@@ -127,6 +133,32 @@ final class OnboardingUserScript: NSObject, Subfeature {
         let mode: Mode
         let query: String
         let source: Source
+    }
+
+    // MARK: - Personalization requests
+
+    /// Starting values for the Search without AI step.
+    struct AISearchSettings: Encodable, Equatable {
+        let searchAssist: Bool
+        let hideAIImages: Bool
+    }
+
+    /// Starting values for the Internet without the noise step.
+    struct AdBlockingSettings: Encodable, Equatable {
+        let youTubeAdBlocking: Bool
+        let cookiePopUpProtection: Bool
+        let acceptSomeCookies: Bool
+    }
+
+    /// Which version of the Search or Duck.ai step to show.
+    struct SearchOrChatMode: Encodable, Equatable {
+        enum Mode: String, Encodable {
+            case search
+            case duckAi
+            case both
+        }
+
+        let mode: Mode
     }
 
     // MARK: - AddFavorites
@@ -280,6 +312,18 @@ extension OnboardingUserScript {
     @MainActor
     private func shouldShowTopSitesPicker(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         onboardingActionsManager.topSitesPickerAnswer()
+    }
+
+    private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.aiSearchSettings()
+    }
+
+    private func requestAdBlockingSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.adBlockingSettings()
+    }
+
+    private func requestSearchOrChatMode(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.searchOrChatMode()
     }
 
     @MainActor

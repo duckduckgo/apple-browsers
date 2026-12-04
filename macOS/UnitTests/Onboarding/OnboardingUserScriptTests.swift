@@ -139,6 +139,36 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testRequestAISearchSettings_ReturnsTheManagersValues() async throws {
+        mockManager.aiSearchSettingsToReturn = .init(searchAssist: false, hideAIImages: true)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAISearchSettings"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AISearchSettings, .init(searchAssist: false, hideAIImages: true))
+    }
+
+    @MainActor
+    func testRequestAdBlockingSettings_ReturnsTheManagersValues() async throws {
+        mockManager.adBlockingSettingsToReturn = .init(youTubeAdBlocking: true, cookiePopUpProtection: false, acceptSomeCookies: false)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAdBlockingSettings"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AdBlockingSettings, .init(youTubeAdBlocking: true, cookiePopUpProtection: false, acceptSomeCookies: false))
+    }
+
+    @MainActor
+    func testRequestSearchOrChatMode_ReturnsTheManagersMode() async throws {
+        mockManager.searchOrChatModeToReturn = .init(mode: .duckAi)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestSearchOrChatMode"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.SearchOrChatMode, .init(mode: .duckAi))
+    }
+
+    @MainActor
     func testPersonalizationMessage_WithoutEnabled_ChangesNothing() async throws {
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "setSearchAssist"))
 

@@ -104,6 +104,14 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         personalizationChanges.append((setting, enabled))
     }
 
+    var aiSearchSettingsToReturn = OnboardingUserScript.AISearchSettings(searchAssist: true, hideAIImages: false)
+    var adBlockingSettingsToReturn = OnboardingUserScript.AdBlockingSettings(youTubeAdBlocking: false, cookiePopUpProtection: true, acceptSomeCookies: false)
+    var searchOrChatModeToReturn = OnboardingUserScript.SearchOrChatMode(mode: .both)
+
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings { aiSearchSettingsToReturn }
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings { adBlockingSettingsToReturn }
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode { searchOrChatModeToReturn }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         setDuckAiInAddressBarCalled = true
         duckAiInAddressBarEnabled = enabled

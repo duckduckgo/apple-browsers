@@ -92,6 +92,18 @@ protocol OnboardingActionsManaging {
     @MainActor
     func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool)
 
+    /// Current values for the Search without AI step.
+    @MainActor
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings
+
+    /// Current values for the Internet without the noise step.
+    @MainActor
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings
+
+    /// Which version of the Search or Duck.ai step to show.
+    @MainActor
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode
+
     /// At user input installs the Chrome browser extension
     func installChromeExtension()
 
@@ -148,6 +160,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
+    /// The reason the user picked in the segmented onboarding, if any.
+    @MainActor private var downloadReason: OnboardingDownloadReason?
     @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
@@ -498,6 +512,33 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .cookiePopUpProtection: personalizationManager.setCookiePopUpProtection(enabled)
         case .acceptSomeCookies: personalizationManager.setPopUpsWithoutOptOuts(enabled)
         }
+    }
+
+    @MainActor
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings {
+        OnboardingUserScript.AISearchSettings(
+            searchAssist: personalizationManager.isSearchAssistEnabled,
+            hideAIImages: personalizationManager.areAIGeneratedImagesHidden
+        )
+    }
+
+    @MainActor
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings {
+        OnboardingUserScript.AdBlockingSettings(
+            youTubeAdBlocking: personalizationManager.isYouTubeAdBlockingEnabled,
+            cookiePopUpProtection: personalizationManager.isCookiePopUpProtectionEnabled,
+            acceptSomeCookies: personalizationManager.isPopUpsWithoutOptOutsEnabled
+        )
+    }
+
+    /// Duck.ai for private AI chat. Otherwise both while Duck.ai and the address bar Duck.ai toggle are on, else search.
+    @MainActor
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode {
+        if downloadReason == .privateAIChat {
+            return .init(mode: .duckAi)
+        }
+        let showsDuckAI = personalizationManager.isDuckAIEnabled && aiChatPreferencesStorage.showSearchAndDuckAIToggle
+        return .init(mode: showsDuckAI ? .both : .search)
     }
 
     func installChromeExtension() {

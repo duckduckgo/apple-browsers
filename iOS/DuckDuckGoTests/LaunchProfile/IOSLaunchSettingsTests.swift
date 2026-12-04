@@ -63,7 +63,8 @@ final class IOSLaunchSettingsTests {
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
-            statistics: StatisticsUserDefaults(groupName: Self.suiteName)
+            statistics: StatisticsUserDefaults(groupName: Self.suiteName),
+            appKeyValueStore: { InMemoryThrowingKeyValueStore() }
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }
@@ -199,6 +200,15 @@ final class IOSLaunchSettingsTests {
         #expect(!invalid.isSuccess)
         #expect(valid.isSuccess)
         #expect(SegmentSkipPreferences(store: keyValueStore).setting == .always)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func askToTranslatePagesCanBeTurnedOff() throws {
+        let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!appSettings.askToTranslatePages)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -542,6 +542,7 @@ extension MainViewController {
                                                             promoCoordinationDiagnosticsProvider: promoCoordinationService,
                                                             promoCoordinationCooldownResetter: promoCoordinationService,
                                                             translationModels: translationModels,
+                                                            atRiskSegmentDebugSupport: atRiskSegmentDebugSupport,
                                                             aiChatLocalModel: userScriptsDependencies.aiChatLocalModel,
                                                             segmentSkipPrefixList: userScriptsDependencies.segmentSkipPrefixList)
 
@@ -680,6 +681,7 @@ extension MainViewController {
             promoCoordinationDiagnosticsProvider: self.promoCoordinationService,
             promoCoordinationCooldownResetter: self.promoCoordinationService,
             translationModels: self.translationModels,
+            atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingService,
             aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel,
             segmentSkipPrefixList: self.userScriptsDependencies.segmentSkipPrefixList))

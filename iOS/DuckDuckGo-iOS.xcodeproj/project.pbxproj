@@ -5439,7 +5439,6 @@
 		};
 		984249C82CED4F430071C7DB /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 984249C42CED4F430071C7DB /* XCRemoteSwiftPackageReference "BrowserServicesKit" */;
 			productName = Subscription;
 		};
 		986CD5342DE8F4FA00AFA98A /* RemoteMessaging */ = {

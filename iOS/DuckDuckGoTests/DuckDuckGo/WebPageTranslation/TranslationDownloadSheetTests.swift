@@ -27,8 +27,9 @@ final class TranslationDownloadSheetTests: XCTestCase {
         let text = TranslationDownloadSheet.text(for: TranslationOffer(source: "es", target: "en", pairID: "es-en", downloadBytes: 23_000_000),
                                                  locale: Locale(identifier: "en_US"))
 
-        XCTAssertEqual(text.title, "Download Spanish language pack?")
-        XCTAssertEqual(text.message, "This one-time download lets you translate Spanish pages privately on your device.")
+        XCTAssertEqual(text.title, "Download Language Pack?")
+        XCTAssertEqual(text.message, "This one-time download lets you translate pages in this language privately on your device.")
+        XCTAssertEqual(text.language, "Language: Spanish → English")
         XCTAssertEqual(text.size, "Download size: 23 MB")
     }
 
@@ -36,6 +37,6 @@ final class TranslationDownloadSheetTests: XCTestCase {
         let text = TranslationDownloadSheet.text(for: TranslationOffer(source: "xx", target: "en", pairID: "xx-en", downloadBytes: 0),
                                                  locale: Locale(identifier: "en_US"))
 
-        XCTAssertEqual(text.title, "Download xx language pack?")
+        XCTAssertEqual(text.language, "Language: xx → English")
     }
 }

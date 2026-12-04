@@ -49,6 +49,8 @@ FIX = {
     "auto-login session up": f"{STEPS_DOC} section 2, Users & Groups: automatically log in as the VM user (FileVault off); "
                              "then restart the VM",
     "display never sleeps": f"{STEPS_DOC} section 2, Lock Screen: Turn display off → Never (`pmset -g` shows displaysleep 0)",
+    "screen saver never starts": f"{STEPS_DOC} section 2, Lock Screen: Start Screen Saver when inactive → Never "
+                                 "(`defaults -currentHost read com.apple.screensaver idleTime` shows 0)",
     "screen not locked": f"unlock it in the VM window, then {STEPS_DOC} section 2, Lock Screen: Require password → Never",
     "Accessibility grant over ssh": f"{STEPS_DOC} section 2, Accessibility: add /usr/libexec/sshd-keygen-wrapper",
     "Screen Recording grant over ssh": f"{STEPS_DOC} section 2, Screen & System Audio Recording: add /usr/libexec/sshd-keygen-wrapper",
@@ -146,6 +148,13 @@ def judge_display_sleep(pmset_out):
     if m and m[1] == "0":
         return None
     return f"display sleeps after {m[1]} min" if m else "pmset -g shows no displaysleep"
+
+
+def judge_screen_saver(idle_time):
+    value = idle_time.strip()
+    if value == "0":
+        return None
+    return f"the screen saver starts after {value} s" if value else "idleTime isn't set: the screen saver starts after macOS's default delay"
 
 
 def judge_signing(codesign_out, profile_xml):
@@ -319,6 +328,8 @@ class Run:
                                                                       state.get("macos", ""))),
             ("auto-login session up", lambda: judge_logged_in(ioreg())),
             ("display never sleeps", lambda: judge_display_sleep(remote("pmset", "pmset -g")[1])),
+            ("screen saver never starts", lambda: judge_screen_saver(
+                remote("screensaver", "defaults -currentHost read com.apple.screensaver idleTime 2>/dev/null")[1])),
             ("screen not locked", lambda: judge_unlocked(ioreg())),
             # the grants themselves: a screencapture without Screen Recording still writes the wallpaper
             ("Accessibility grant over ssh", lambda: judge_grant(grants(), "accessibility")),

@@ -170,7 +170,7 @@ extension MainViewController {
             tabViewModel: nil,
             pixelSource: .browsing,
             fireContext: .deleteChats(count: chatCount, onDelete: { [weak self] in
-                self?.dismiss(animated: true) { self?.burnAllChats(isFireMode: isFireMode) }
+                self?.burnAllChats(isFireMode: isFireMode)
             }),
             browsingMode: isFireMode ? .fire : .normal,
             onConfirm: { _ in },
@@ -183,7 +183,7 @@ extension MainViewController {
 
     private func burnAllChats(isFireMode: Bool) {
         let fireExecutor = self.fireExecutor
-        fireButtonAnimator.animate { [weak self] in
+        fireButtonAnimator.animate(dismissing: presentedViewController) { [weak self] in
             guard case .success = await fireExecutor.burnAllChats(isFireMode: isFireMode) else { return }
             self?.reloadOpenChats(isFireMode: isFireMode)
             guard !isFireMode else { return }

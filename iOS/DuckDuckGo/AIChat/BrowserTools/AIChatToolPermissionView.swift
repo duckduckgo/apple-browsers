@@ -44,7 +44,7 @@ struct AIChatToolPermissionView: View {
             let copy: Copy.ToolText
             switch kind {
             case .readTabContent:
-                copy = Copy.tabContent(targetsOtherTab: targetsOtherTab, offersAllowForChat: offersAllowForChat)
+                copy = Copy.tabContent(targetsOtherTab: targetsOtherTab)
                 icon = Icons.tabContent
                 rowIcon = Icons.file
             case .searchHistory:
@@ -64,7 +64,7 @@ struct AIChatToolPermissionView: View {
                 icon = Icons.windowsAndTabs
                 rowIcon = icon
             case .findInPage:
-                copy = Copy.findInPage(targetsOtherTab: targetsOtherTab, offersAllowForChat: offersAllowForChat)
+                copy = Copy.findInPage(targetsOtherTab: targetsOtherTab)
                 icon = Icons.searchSite
                 rowIcon = icon
             case .switchToTab:
@@ -90,7 +90,7 @@ struct AIChatToolPermissionView: View {
             title = copy.title
             detail = copy.detail
             self.target = target
-            accessibilityName = copy.accessibilityName ?? copy.name
+            accessibilityName = copy.name
         }
 
 #if DEBUG || ALPHA
@@ -449,7 +449,6 @@ private extension AIChatToolPermissionView {
             let name: String
             let title: String
             let detail: String
-            var accessibilityName: String?
         }
 
         static var multipleToolsTitle: String { String(localized: "Allow Duck.ai to do the following:") }
@@ -458,33 +457,21 @@ private extension AIChatToolPermissionView {
         static var allowInThisChat: LocalizedStringKey { "Allow in This Chat" }
         static var dontAllow: LocalizedStringKey { "Don’t Allow" }
 
-        static func tabContent(targetsOtherTab: Bool, offersAllowForChat: Bool) -> ToolText {
-            let name = String(localized: "Tab Content")
-            let accessibilityName = UserText.settingsBrowserAccessReadTabContent
-            if offersAllowForChat {
-                return ToolText(
-                    name: name,
-                    title: String(localized: "Allow Duck.ai to read content from open tabs?"),
-                    detail: String(localized: "It can see page titles, addresses, and text without asking again in this chat."),
-                    accessibilityName: accessibilityName
-                )
-            }
-            return ToolText(
-                name: name,
+        static func tabContent(targetsOtherTab: Bool) -> ToolText {
+            ToolText(
+                name: UserText.settingsBrowserAccessReadTabContent,
                 title: targetsOtherTab
                     ? String(localized: "Allow Duck.ai to read the content of another tab?")
                     : String(localized: "Allow Duck.ai to read the content of this tab?"),
-                detail: String(localized: "It will see the page’s title, address, and text."),
-                accessibilityName: accessibilityName
+                detail: UserText.settingsBrowserAccessReadTabContentDetail
             )
         }
 
         static var browsingHistory: ToolText {
             ToolText(
-                name: String(localized: "Browsing History"),
+                name: UserText.settingsBrowserAccessSearchHistory,
                 title: String(localized: "Allow Duck.ai to search your browsing history?"),
-                detail: String(localized: "It will see sites you’ve visited, including before this chat."),
-                accessibilityName: String(localized: "Search Browsing History")
+                detail: UserText.settingsBrowserAccessSearchHistoryDetail
             )
         }
 
@@ -492,7 +479,7 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.settingsBrowserAccessSearchBookmarks,
                 title: UserText.browserToolPermissionTitleSearchBookmarks,
-                detail: UserText.browserToolPermissionDetailSearchBookmarks
+                detail: UserText.settingsBrowserAccessSearchBookmarksDetail
             )
         }
 
@@ -500,15 +487,15 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.settingsBrowserAccessSearchDownloads,
                 title: UserText.browserToolPermissionTitleSearchDownloads,
-                detail: UserText.browserToolPermissionDetailSearchDownloads
+                detail: UserText.settingsBrowserAccessSearchDownloadsDetail
             )
         }
 
         static var openTabs: ToolText {
             ToolText(
-                name: String(localized: "List Open Tabs"),
+                name: UserText.settingsBrowserAccessListOpenTabs,
                 title: String(localized: "Allow Duck.ai to see your open tabs?"),
-                detail: String(localized: "It will see the title and address of each tab in this window.")
+                detail: UserText.settingsBrowserAccessListOpenTabsDetail
             )
         }
 
@@ -524,7 +511,7 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.settingsBrowserAccessOpenTab,
                 title: UserText.browserToolPermissionTitleOpenTab,
-                detail: UserText.browserToolPermissionDetailOpenTab
+                detail: UserText.settingsBrowserAccessOpenTabDetail
             )
         }
 
@@ -532,7 +519,7 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.settingsBrowserAccessCloseTabs,
                 title: UserText.browserToolPermissionTitleCloseTabs,
-                detail: UserText.browserToolPermissionDetailCloseTabs
+                detail: UserText.settingsBrowserAccessCloseTabsDetail
             )
         }
 
@@ -540,24 +527,17 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.settingsBrowserAccessBookmarkTab,
                 title: UserText.browserToolPermissionTitleBookmarkTab,
-                detail: UserText.browserToolPermissionDetailBookmarkTab
+                detail: UserText.settingsBrowserAccessBookmarkTabDetail
             )
         }
 
-        static func findInPage(targetsOtherTab: Bool, offersAllowForChat: Bool) -> ToolText {
-            if offersAllowForChat {
-                return ToolText(
-                    name: UserText.findInPage,
-                    title: String(localized: "Allow Duck.ai to use Find in Page on open tabs?"),
-                    detail: String(localized: "It can see page titles, addresses, and short snippets around each match without asking again in this chat.")
-                )
-            }
-            return ToolText(
+        static func findInPage(targetsOtherTab: Bool) -> ToolText {
+            ToolText(
                 name: UserText.findInPage,
                 title: targetsOtherTab
                     ? String(localized: "Allow Duck.ai to use Find in Page on another tab?")
                     : String(localized: "Allow Duck.ai to use Find in Page on this tab?"),
-                detail: String(localized: "It will see short snippets around each match.")
+                detail: UserText.settingsBrowserAccessFindInPageDetail
             )
         }
     }

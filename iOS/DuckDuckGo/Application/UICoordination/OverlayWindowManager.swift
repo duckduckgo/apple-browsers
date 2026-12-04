@@ -171,6 +171,7 @@ final class OverlayWindowManager: OverlayWindowManaging {
         }
 
         if isInteractive {
+            window.endEditing(true)
             windowPresenter.revealInteractiveWindow(coverWindow)
         } else {
             windowPresenter.revealPassiveWindow(coverWindow)

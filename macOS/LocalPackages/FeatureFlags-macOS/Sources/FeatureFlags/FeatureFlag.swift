@@ -742,7 +742,7 @@ public enum FeatureFlag: String, CaseIterable {
     case aiChatNewChatDefaultModel
 
     /// After a second pick of a non-default model, points Duck.ai users to the default model setting.
-    /// https://app.asana.com/1/137249556945/task/1220909525716458
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221092381002716
     case aiChatDefaultModelNudge
 
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button.

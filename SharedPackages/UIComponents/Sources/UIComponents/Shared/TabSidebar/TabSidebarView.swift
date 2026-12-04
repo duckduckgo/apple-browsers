@@ -98,6 +98,9 @@ public struct TabSidebarView: View {
         .frame(width: isCompact ? compactWidth : (width > 0 ? width : nil))
         .animation(paddingAnimation, value: isCompact)
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Rows and tiles keep their own menus; empty space gets the sidebar's.
+        .contentShape(Rectangle())
+        .contextMenu { TabSidebarMenuContent(items: model.sidebarMenu()) }
         .coordinateSpace(name: Self.sidebarCoordinateSpace)
         .environment(\.tabSidebarLoadingColor, loadingColor)
         .background(GeometryReader { geometry in

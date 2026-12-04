@@ -120,6 +120,13 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         pinButton.setAccessibilityIdentifier("TabSidebar.PinButton")
         toggleButton.setAccessibilityIdentifier("TabSidebar.ToggleButton")
 
+        let titlebarMenu = NSMenu()
+        let showTabsItem = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontally), keyEquivalent: "")
+        showTabsItem.target = self
+        showTabsItem.state = .on
+        titlebarMenu.addItem(showTabsItem)
+        titlebarDraggingView.menu = titlebarMenu
+
         for subview in [peekBackdropView, titlebarDraggingView, hostingView, pinButton] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
@@ -144,6 +151,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             pinButton.trailingAnchor.constraint(equalTo: hostingView.trailingAnchor, constant: -Constants.toolbarButtonInset),
         ] + toolbarButtonSizeConstraints)
         self.view = view
+    }
+
+    @objc private func showTabsHorizontally() {
+        appearancePreferences.showTabsInSidebar = false
     }
 
     override func viewDidLoad() {

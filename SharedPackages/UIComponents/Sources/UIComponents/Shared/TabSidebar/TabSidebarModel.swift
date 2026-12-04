@@ -134,6 +134,8 @@ public final class TabSidebarModel: ObservableObject {
     public var handler: (TabSidebarAction) -> Void
     /// Called while rows render; keep it cheap.
     public var contextMenu: (TabSidebarItem.ID) -> [TabSidebarMenuItem]
+    /// Menu for the sidebar's empty space.
+    public var sidebarMenu: () -> [TabSidebarMenuItem] = { [] }
 
     public init(content: TabSidebarContent = TabSidebarContent(),
                 handler: @escaping (TabSidebarAction) -> Void = { _ in },

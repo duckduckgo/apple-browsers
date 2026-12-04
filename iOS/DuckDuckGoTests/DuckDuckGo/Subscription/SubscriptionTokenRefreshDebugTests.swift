@@ -119,7 +119,7 @@ struct SubscriptionTokenRefreshDebugTests {
 
     @available(iOS 16, macOS 13, *)
     @MainActor
-    @Test("Reload reads the flag, the last run and only this task's pending request", .timeLimit(.minutes(1)))
+    @Test("Reload reads the last run and only this task's pending request", .timeLimit(.minutes(1)))
     func viewModelReload() async {
         let settings = SubscriptionTokenRefreshDebugSettings(keyValueStore: InMemoryThrowingKeyValueStore())
         let run = SubscriptionTokenRefreshRun(date: date, trigger: .debugMenu, outcome: "refreshed", nextCheck: date.addingTimeInterval(120))
@@ -128,10 +128,9 @@ struct SubscriptionTokenRefreshDebugTests {
         let ours = BGProcessingTaskRequest(identifier: SubscriptionTokenRefreshTask.taskIdentifier)
         ours.earliestBeginDate = date.addingTimeInterval(120)
         var requests: [BGTaskRequest] = [other, ours]
-        let viewModel = makeViewModel(settings: settings, flagOn: true, pendingRequests: { requests })
+        let viewModel = makeViewModel(settings: settings, pendingRequests: { requests })
 
         await viewModel.reload()
-        #expect(viewModel.isFeatureEnabled)
         #expect(viewModel.isInternalUser)
         #expect(viewModel.lastRun == run)
         #expect(viewModel.pendingTask == .scheduled(date.addingTimeInterval(120)))
@@ -162,11 +161,9 @@ struct SubscriptionTokenRefreshDebugTests {
     @MainActor
     private func makeViewModel(settings: SubscriptionTokenRefreshDebugSettings,
                                notificationCenter: NotificationCenter = NotificationCenter(),
-                               flagOn: Bool = false,
                                pendingRequests: @escaping () async -> [BGTaskRequest] = { [] }) -> SubscriptionTokenRefreshDebugViewModel {
         SubscriptionTokenRefreshDebugViewModel(settings: settings,
                                                notificationCenter: notificationCenter,
-                                               isFeatureEnabled: { flagOn },
                                                isInternalUser: { true },
                                                pendingRequests: pendingRequests)
     }

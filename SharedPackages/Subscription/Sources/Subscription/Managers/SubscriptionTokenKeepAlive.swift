@@ -41,8 +41,6 @@ public struct SubscriptionTokenKeepAlive {
 
     /// The result of `refreshIfNeeded()`.
     public enum Outcome: Equatable, CustomStringConvertible {
-        /// The keep-alive is disabled. Nothing was read or refreshed.
-        case disabled
         /// No token container is stored, or the session ended during the check or the refresh.
         case noToken
         /// The refresh token is younger than the maximum age. Nothing was refreshed.
@@ -55,10 +53,10 @@ public struct SubscriptionTokenKeepAlive {
         /// - Parameter retryAt: When to try again.
         case failed(retryAt: Date)
 
-        /// When `refreshIfNeeded()` should run next, or nil when it shouldn't run until a new session starts or the keep-alive is enabled.
+        /// When `refreshIfNeeded()` should run next, or nil when it shouldn't run until a new session starts.
         public var nextCheckDate: Date? {
             switch self {
-            case .disabled, .noToken:
+            case .noToken:
                 return nil
             case .notDue(let date), .refreshed(let date), .failed(let date):
                 return date
@@ -68,7 +66,6 @@ public struct SubscriptionTokenKeepAlive {
         /// A short name for the outcome, without its date.
         public var description: String {
             switch self {
-            case .disabled: return "disabled"
             case .noToken: return "no token"
             case .notDue: return "not due"
             case .refreshed: return "refreshed"
@@ -84,25 +81,21 @@ public struct SubscriptionTokenKeepAlive {
     public static let defaultRetryInterval: TimeInterval = .hours(6)
 
     private let tokenProvider: any SubscriptionTokenRefreshing
-    private let isEnabled: () -> Bool
     private let maxRefreshTokenAge: () -> TimeInterval
     private let retryInterval: () -> TimeInterval
     private let now: () -> Date
 
     /// - Parameters:
     ///   - tokenProvider: Reads and refreshes the current token container.
-    ///   - isEnabled: Whether the keep-alive is enabled, read at the start of every `refreshIfNeeded()` call.
     ///   - maxRefreshTokenAge: The refresh token age, measured from its `iat`, after which the token container is refreshed.
     ///     Read on every `refreshIfNeeded()` call.
     ///   - retryInterval: The delay before trying again after a failed refresh. Read on every `refreshIfNeeded()` call.
     ///   - now: The current date.
     public init(tokenProvider: any SubscriptionTokenRefreshing,
-                isEnabled: @escaping () -> Bool,
                 maxRefreshTokenAge: @escaping () -> TimeInterval = { Self.defaultMaxRefreshTokenAge },
                 retryInterval: @escaping () -> TimeInterval = { Self.defaultRetryInterval },
                 now: @escaping () -> Date = Date.init) {
         self.tokenProvider = tokenProvider
-        self.isEnabled = isEnabled
         self.maxRefreshTokenAge = maxRefreshTokenAge
         self.retryInterval = retryInterval
         self.now = now
@@ -113,11 +106,6 @@ public struct SubscriptionTokenKeepAlive {
     /// After a refresh, it returns only once the backup renewal the refresh started has finished, so a background task can stay alive for it.
     /// - Returns: What happened, and when to check again.
     public func refreshIfNeeded() async -> Outcome {
-        guard isEnabled() else {
-            Logger.subscriptionTokenKeepAlive.log("Check skipped: the keep-alive is disabled")
-            return .disabled
-        }
-
         let maxAge = maxRefreshTokenAge()
         let retryInterval = retryInterval()
         Logger.subscriptionTokenKeepAlive.log("Check started, max refresh token age \(Int(maxAge), privacy: .public)s, retry interval \(Int(retryInterval), privacy: .public)s")

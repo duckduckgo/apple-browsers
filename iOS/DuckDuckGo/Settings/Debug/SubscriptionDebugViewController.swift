@@ -531,7 +531,6 @@ final class SubscriptionDebugViewController: UITableViewController {
         let featureFlagger = featureFlagger
         let viewModel = SubscriptionTokenRefreshDebugViewModel(
             settings: SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore),
-            isFeatureEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
             isInternalUser: { featureFlagger.internalUserDecider.isInternalUser }
         )
         let controller = UIHostingController(rootView: SubscriptionTokenRefreshDebugView(viewModel: viewModel))

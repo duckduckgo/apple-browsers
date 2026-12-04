@@ -31,7 +31,6 @@ A Swift implementation of the subset of OAuth 2.0 that DuckDuckGo's subscription
 - [Background refresh](#background-refresh)
   - [When it runs](#when-it-runs)
   - [What a run does](#what-a-run-does)
-  - [The authBackgroundTokenRefresh flag](#the-authbackgroundtokenrefresh-flag)
   - [Limits](#limits)
   - [Debugging](#debugging)
 - [Public API](#public-api)
@@ -365,26 +364,17 @@ Sign-out (`.accountDidSignOut`) cancels the scheduled task.
 
 `SubscriptionTokenKeepAlive.refreshIfNeeded()`:
 
-1. Returns `.disabled` when the flag is off, without reading anything.
-2. Returns `.noToken` when no token is stored. When the token store can't be read, returns `.failed` with a retry date 6 hours later, so a passing keychain error doesn't cancel the background task.
-3. Reads the stored container with `.local`: `.noToken` if it was removed meanwhile, `.failed` with a retry date for any other read error. The refresh is due when the refresh token's `issuedAtDate` plus the maximum age (15 days) has passed.
-4. Not due: returns `.notDue` with the due date.
-5. Due: refreshes with `.localForceRefresh` through `SubscriptionManager.getTokenContainer`, so a rejected refresh goes through the usual recovery and sign-out handling. It returns:
+1. Returns `.noToken` when no token is stored. When the token store can't be read, returns `.failed` with a retry date 6 hours later, so a passing keychain error doesn't cancel the background task.
+2. Reads the stored container with `.local`: `.noToken` if it was removed meanwhile, `.failed` with a retry date for any other read error. The refresh is due when the refresh token's `issuedAtDate` plus the maximum age (15 days) has passed.
+3. Not due: returns `.notDue` with the due date.
+4. Due: refreshes with `.localForceRefresh` through `SubscriptionManager.getTokenContainer`, so a rejected refresh goes through the usual recovery and sign-out handling. It returns:
    - `.refreshed` with the new refresh token's due date;
    - `.noToken` when the session ended during the refresh (`noTokenAvailable`);
    - `.failed` with a retry date 6 hours later, for any other error.
 
-The task then schedules the background task for `nextCheckDate`, or cancels it when the outcome is `.disabled` or `.noToken`. A background run completes with `success: false` only when the outcome is `.failed`. If iOS expires the task first, the run is cancelled, the task is scheduled again after the retry interval, and it completes with `success: false`.
+The task then schedules the background task for `nextCheckDate`, or cancels it when the outcome is `.noToken`. A background run completes with `success: false` only when the outcome is `.failed`. If iOS expires the task first, the run is cancelled, the task is scheduled again after the retry interval, and it completes with `success: false`.
 
 At 15 days the backup is older than its 14-day renewal age, so the refresh renews the backup too. See [Renewal](#renewal).
-
-### The authBackgroundTokenRefresh flag
-
-`isEnabled` is read at the start of every run, so a change applies without a restart:
-
-- **Off**: a run does nothing and cancels the scheduled task. A task that already launched completes without refreshing.
-- **Back on**: the next foreground, sign-in or launched task checks the token and schedules again.
-- **Sign-out** cancels the task whatever the flag says, so a session that ended while the flag was off is never refreshed when it comes back on.
 
 ### Limits
 
@@ -396,7 +386,7 @@ At 15 days the backup is older than its 14-day renewal age, so the refresh renew
 ### Debugging
 
 - **Logs**: subsystem `Subscription`, category `TokenKeepAlive`. They cover every decision with the refresh token's dates, every schedule and cancel, and each run's trigger and outcome.
-- **Debug screen**: Settings > Debug > Subscription > Background Token Refresh. It shows the flag, the last run and the pending task. It sets shorter intervals (applied from the next run, for internal users only), runs the keep-alive now, and resets to the defaults.
+- **Debug screen**: Settings > Debug > Subscription > Background Token Refresh. It shows whether the overrides apply, the last run and the pending task. It sets shorter intervals (applied from the next run, for internal users only), runs the keep-alive now, and resets to the defaults.
 - **Launch profile**: `debug.subscription.tokenRefreshAgeSeconds` and `debug.subscription.tokenRefreshRetrySeconds` set the same intervals at launch, with `"internalUser": true`.
 - **Launch the task now**: the only way to run the background task on demand. With the app running from Xcode, pause in the debugger after a `Background task scheduled for` log, run the following, then resume:
   ```

@@ -48,7 +48,6 @@ final class SubscriptionService {
         let intervals = SubscriptionTokenRefreshIntervals(debugSettings: debugSettings,
                                                           isInternalUser: { featureFlagger.internalUserDecider.isInternalUser })
         let keepAlive = SubscriptionTokenKeepAlive(tokenProvider: subscriptionManager,
-                                                   isEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
                                                    maxRefreshTokenAge: intervals.maxRefreshTokenAge,
                                                    retryInterval: intervals.retryInterval)
         tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,

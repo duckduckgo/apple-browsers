@@ -86,39 +86,22 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
         XCTAssertNil(bar.presenter.presentedIdentifier)
     }
 
-    func testWhenExtensionWasTurnedOffAtLaunch_ThenOnlyTheFirstWindowShowsItsPrompt() async throws {
+    func testWhenWindowOpensWithAnUpdateDisabledExtension_ThenThePromptDoesNotOpenUnasked() async throws {
         try await setUpdateDisabled(["a"])
-        manager.pendingUpdatePermissionsPrompts = ["a"]
 
-        let first = makeNavigationBar()
-        let second = makeNavigationBar()
+        let bar = makeNavigationBar()
 
-        XCTAssertEqual(first.presenter.presentedIdentifier, "a")
-        XCTAssertNil(second.presenter.presentedIdentifier)
-        XCTAssertEqual(pixels.actualFireCalls, [shownPixel(source: .automatic)])
-    }
-
-    func testWhenWindowCannotPresentThePromptYet_ThenTheNextWindowThatCanShowsIt() async throws {
-        try await setUpdateDisabled(["a"])
-        manager.pendingUpdatePermissionsPrompts = ["a"]
-
-        let notReady = makeNavigationBar(canPresent: false)
-        let ready = makeNavigationBar()
-
-        XCTAssertNil(notReady.presenter.presentedIdentifier)
-        XCTAssertEqual(ready.presenter.presentedIdentifier, "a")
-    }
-
-    func testWhenButtonsAreHidden_ThenThePendingPromptWaitsForThemAndClosesWhenTheyHideAgain() async throws {
-        try await setUpdateDisabled(["a"])
-        manager.pendingUpdatePermissionsPrompts = ["a"]
-        let bar = makeNavigationBar(buttonsAreVisible: false)
         XCTAssertNil(bar.presenter.presentedIdentifier)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+    }
 
-        bar.updater.buttonsAreVisible = true
-        XCTAssertEqual(bar.presenter.presentedIdentifier, "a")
+    func testWhenButtonsAreHidden_ThenThePromptCloses() async throws {
+        try await setUpdateDisabled(["a"])
+        let bar = makeNavigationBar()
+        bar.click("a")
 
         bar.updater.buttonsAreVisible = false
+
         XCTAssertNil(bar.presenter.presentedIdentifier)
     }
 
@@ -217,16 +200,14 @@ final class WebExtensionNavigationBarUpdaterTests: XCTestCase {
         return try await WKWebExtension(resourceBaseURL: directory)
     }
 
-    private func makeNavigationBar(canPresent: Bool = true, buttonsAreVisible: Bool = true) -> NavigationBar {
+    private func makeNavigationBar() -> NavigationBar {
         let presenter = MockPromptPresenter()
-        presenter.canPresent = canPresent
         let container = NSStackView()
         let updater = WebExtensionNavigationBarUpdater(webExtensionManagerProvider: { [manager] in manager },
                                                        themeManager: ThemeManager(appearancePreferences: .mock),
                                                        container: container,
                                                        pixelFiring: pixels,
                                                        updatePermissionsPromptPresenter: presenter)
-        updater.buttonsAreVisible = buttonsAreVisible
         updater.startUpdating()
         return NavigationBar(updater: updater, presenter: presenter, container: container)
     }
@@ -255,15 +236,10 @@ private struct NavigationBar {
 
 @MainActor
 private final class MockPromptPresenter: WebExtensionUpdatePermissionsPromptPresenting {
-    var canPresent = true
     var onPresent: (() -> Void)?
     private(set) var presentedIdentifier: String?
     private(set) var onAccept: (() -> Void)?
     private(set) var onRemove: (() -> Void)?
-
-    func canPresent(relativeTo view: NSView) -> Bool {
-        canPresent
-    }
 
     func present(extensionName: String,
                  permissions: [String],
@@ -288,7 +264,6 @@ private final class MockPromptPresenter: WebExtensionUpdatePermissionsPromptPres
 private final class StubWebExtensionManager: WebExtensionManaging {
     var updateDisabledExtensions: [String: WKWebExtension] = [:]
     var updatePermissionRequests: [String: WebExtensionPermissionRequest] = [:]
-    var pendingUpdatePermissionsPrompts: Set<String> = []
     var acceptUpdatePermissionsHandler: ((WebExtensionPermissionRequest, String) throws -> Void)?
 
     var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { updateDisabledExtensions }
@@ -306,7 +281,6 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {
         try acceptUpdatePermissionsHandler?(request, identifier)
     }
-    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool { pendingUpdatePermissionsPrompts.remove(identifier) != nil }
 
     func attachExtensions(to configuration: WKWebViewConfiguration) {}
     func loadInstalledExtensions() async {}

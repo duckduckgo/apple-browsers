@@ -101,6 +101,62 @@
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "eventHubBucketedCount", "eventHubYouTubeLoginState", "eventHubAttributionPeriod"]
     },
+    "webTelemetry_segmentSkip_errors_hour": {
+        "description": "Segment Skip errors on YouTube in the period, one parameter per error type. Fired by the eventHub feature at the end of each 1-hour measurement period when at least one error was detected. Gated behind the Segment Skip consent.",
+        "owners": ["miasma13"],
+        "triggers": ["scheduled"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "buttonPlacementError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip button placement error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            {
+                "key": "segmentHighlightError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip segment highlight error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            {
+                "key": "segmentSkipError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip skip error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            "eventHubAttributionPeriod"
+        ]
+    },
+    "webTelemetry_segmentSkip_errors_day": {
+        "description": "Segment Skip errors on YouTube in the period, one parameter per error type. Fired by the eventHub feature at the end of each 1-day measurement period when at least one error was detected. Gated behind the Segment Skip consent.",
+        "owners": ["miasma13"],
+        "triggers": ["scheduled"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "buttonPlacementError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip button placement error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            {
+                "key": "segmentHighlightError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip segment highlight error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            {
+                "key": "segmentSkipError",
+                "type": "string",
+                "description": "Present with value 1+ when at least one Segment Skip skip error was detected in the period; absent otherwise. Bucket boundaries are set by the eventHub remote config",
+                "enum": ["1+"]
+            },
+            "eventHubAttributionPeriod"
+        ]
+    },
     // Captcha pixels use an immediate trigger, so they carry neither a bucketed `count` nor an
     // `attributionPeriod` — EventHub fires one pixel per detection with no aggregation or deduplication.
     "webTelemetry_captcha_recaptcha": {

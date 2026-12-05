@@ -159,6 +159,8 @@ final class MockTabDelegate: TabDelegate {
 
     func tabDidRequestSettingsToAIChat(_ tab: DuckDuckGo.TabViewController) {}
 
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool { true }
+
     func tabDidRequestSettingsToSync(_ tab: DuckDuckGo.TabViewController) {}
 
     func tabDidRequestSettingsToDataClearing(_ tab: DuckDuckGo.TabViewController) {}

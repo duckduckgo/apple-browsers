@@ -1418,6 +1418,11 @@ public struct UserText {
 
     // MARK: Sync
 
+    // Sync login notifications
+    public static let syncLoginNotificationTitle = NSLocalizedString("sync.login-notification.title", value: "Sync & Backup Activity", comment: "Title of the local notification for new Sync logins")
+    public static let syncLoginNotificationBody = NSLocalizedString("sync.login-notification.body", value: "A new device has been added to Sync & Backup.", comment: "Notification for one new Sync login")
+    public static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
+
     public static let syncUserUserAuthenticationReason = NSLocalizedString("sync.user.auth.reason", value: "Unlock device to set up Sync & Backup", comment: "Reason for auth when setting up Sync")
     public static let syncDeleteAllConfirmAction = NSLocalizedString("sync.delete.all.confirm.action", value: "Delete Server Data", comment: "Caption for a button to delete Sync server data")
     public static let syncRemoveDeviceTitle = NSLocalizedString("sync.remove-device.title", value: "Remove Device?", comment: "Title of the dialog to remove device from Sync")
@@ -2638,6 +2643,10 @@ public struct UserText {
     public static let aiChatAttachmentPromptTooLong = NSLocalizedString("aichat.attachment.prompt.too.long", value: "That message is too long to send with attachments.", comment: "Alert message shown when an AI chat message exceeds the allowed length while attachments are included")
 
     public static let aiChatPromptTooLongFormat = NSLocalizedString("aichat.prompt.too.long.format", value: "Please try a shorter message. %1$d/%2$d", comment: "Error shown below the Duck.ai input while the message is longer than allowed, e.g. Please try a shorter message. 17002/16000. %1$d is the number of characters in the message, %2$d is the most characters allowed")
+
+    public static let aiChatVoiceUnavailableFiles = NSLocalizedString("aichat.voice.unavailable.files", value: "Unavailable in chats with files", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat")
+    public static let aiChatVoiceUnavailableEncryptedModel = NSLocalizedString("aichat.voice.unavailable.encrypted.model", value: "Unavailable for models with zero provider visibility", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat")
+    public static let aiChatVoiceUnavailableUnsupportedContent = NSLocalizedString("aichat.voice.unavailable.unsupported.content", value: "Unavailable in this chat", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat")
 
     public static let aiChatPastedTextAccessibilityLabel = NSLocalizedString("aichat.pasted.text.accessibility.label", value: "Pasted text", comment: "VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted")
     public static let aiChatPastedTextRemoveAction = NSLocalizedString("aichat.pasted.text.remove", value: "Remove", comment: "VoiceOver action on a Duck.ai pasted-text attachment chip that removes it from the message")

@@ -53,6 +53,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
     private var makeHost: ((HomePageConfiguration) -> MainViewController)!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var contextualOnboardingLogicMock: ContextualOnboardingLogicMock!
+    private var onboardingPixelReporter: OnboardingPixelReporterMock!
 
     let mockWebsiteDataManager = MockWebsiteDataManager()
     let keyValueStore: ThrowingKeyValueStoring = MockKeyValueFileStore()
@@ -95,6 +96,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         let textZoomCoordinatorProvider = MockTextZoomCoordinatorProvider()
         let subscriptionDataReporter = MockSubscriptionDataReporter()
         let onboardingPixelReporter = OnboardingPixelReporterMock()
+        self.onboardingPixelReporter = onboardingPixelReporter
         let tabsPersistence = TabsModelPersistence(normalStore: keyValueStore, fireStore: MockKeyValueFileStore(), legacyStore: MockKeyValueStore())
         let variantManager = MockVariantManager()
         let daxDialogsFactory = ContextualDaxDialogFactory(contextualOnboardingLogic: contextualOnboardingLogicMock,
@@ -656,6 +658,41 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(contextualOnboardingLogicMock.didCallEnableAddFavoriteFlow)
     }
 
+    // MARK: - iPad tab bar Fire button
+
+    func testWhenDuckAIFireOnboardingIsRunningThenTabsBarFireTapShowsOnboardingFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.awaitingFirstResponse, .active] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertTrue(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertTrue(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenDuckAIFireOnboardingIsNotRunningThenTabsBarKeepsItsOwnFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.idle, .completed] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertFalse(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertFalse(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenTabsBarIsVisibleThenFireConfirmationAnchorsToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = false
+
+        XCTAssertTrue(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
+
+    func testWhenTabsBarIsHiddenThenFireConfirmationDoesNotAnchorToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = true
+
+        XCTAssertFalse(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
 }
 
 @MainActor

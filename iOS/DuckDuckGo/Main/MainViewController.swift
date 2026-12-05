@@ -206,7 +206,7 @@ class MainViewController: UIViewController {
                                                            subscriptionManager: subscriptionManager,
                                                            internalUserCommands: internalUserCommands,
                                                            floatingUIManager: floatingUIManager,
-                                                           redesignFeature: NewTabPageRedesignFeature(featureFlagger: featureFlagger),
+                                                           redesignFeature: NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore),
                                                            daxGreetingProvider: daxGreetingService,
                                                            daxGreetingChanges: (daxGreetingActivity?.changes ?? Empty().eraseToAnyPublisher())
                                                                .merge(with: daxGreetingService.debugChanges)
@@ -1332,7 +1332,7 @@ class MainViewController: UIViewController {
                                                            page.hasInlineSearchInput, page.isPresentingOnboardingDialog {
                                                             return false
                                                         }
-                                                        return NewTabPageRedesignFeature(featureFlagger: self.featureFlagger).isAvailable
+                                                        return NewTabPageRedesignFeature(featureFlagger: self.featureFlagger, keyValueStore: self.keyValueStore).isAvailable
                                                     },
                                                     usesMinimalChromeForWebPages: { [weak self] in
                                                         self?.usesMinimalChromeForWebPages() ?? false

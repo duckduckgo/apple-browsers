@@ -18,7 +18,7 @@
 
 import Foundation
 import DDGError
-import JWTKit
+import AuthJWT
 import Common
 import FoundationExtensions
 

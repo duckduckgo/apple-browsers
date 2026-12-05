@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 @_spi(Testing)
 public final class MockOAuthService: OAuthService {

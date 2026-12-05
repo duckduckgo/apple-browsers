@@ -17,7 +17,7 @@
 //
 
 import XCTest
-import JWTKit
+import AuthJWT
 @_spi(Testing) @testable import Networking
 
 final class TokenContainerTests: XCTestCase {

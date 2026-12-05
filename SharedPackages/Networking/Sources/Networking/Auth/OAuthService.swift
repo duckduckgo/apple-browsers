@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 public protocol OAuthService {
 

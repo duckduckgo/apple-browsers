@@ -19,7 +19,7 @@
 import XCTest
 import Common
 @_spi(Testing) @testable import Networking
-import JWTKit
+import AuthJWT
 
 final class TokenRefresherTests: XCTestCase {
 

@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 /// An `OAuthService` that sends each request to the auth environment `resolveEnvironment` returns when the request is made.
 public struct EnvironmentResolvingOAuthService: OAuthService {

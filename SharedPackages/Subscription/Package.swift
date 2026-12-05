@@ -30,7 +30,6 @@ let package = Package(
         .library(name: "Subscription", targets: ["Subscription"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/federicocappelli/jwt-kit.git", branch: "lower-macos-12"),
         .package(path: "../WideEvent"),
         .package(path: "../DDGError"),
         .package(path: "../Common"),
@@ -52,7 +51,6 @@ let package = Package(
                 .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "Networking", package: "Networking"),
-                .product(name: "JWTKit", package: "jwt-kit"),
                 .product(name: "UserScript", package: "UserScript"),
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "Persistence", package: "Persistence"),
@@ -70,7 +68,6 @@ let package = Package(
                 .product(name: "WideEvent", package: "WideEvent"),
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "Networking", package: "Networking"),
-                .product(name: "JWTKit", package: "jwt-kit"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "SecureStorage", package: "SecureStorage"),
                 .product(name: "UserScript", package: "UserScript"),

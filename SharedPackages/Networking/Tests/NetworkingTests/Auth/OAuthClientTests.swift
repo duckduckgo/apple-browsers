@@ -19,7 +19,7 @@
 import XCTest
 import Common
 @_spi(Testing) @testable import Networking
-import JWTKit
+import AuthJWT
 
 extension OAuthClientRefreshEvent: Equatable {
     public static func == (lhs: OAuthClientRefreshEvent, rhs: OAuthClientRefreshEvent) -> Bool {

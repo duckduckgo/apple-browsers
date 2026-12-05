@@ -20,7 +20,7 @@ import XCTest
 import Common
 import FoundationExtensions
 @_spi(Testing) @testable import Networking
-import JWTKit
+import AuthJWT
 
 final class OAuthClientBackupTests: XCTestCase {
 

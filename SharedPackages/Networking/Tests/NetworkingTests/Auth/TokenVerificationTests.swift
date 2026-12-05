@@ -18,7 +18,7 @@
 
 import Foundation
 import Testing
-import JWTKit
+import AuthJWT
 @_spi(Testing) @testable import Networking
 
 /// Signs real ES256 tokens and verifies them through `DefaultOAuthService` and `DefaultTokenRefresher`,

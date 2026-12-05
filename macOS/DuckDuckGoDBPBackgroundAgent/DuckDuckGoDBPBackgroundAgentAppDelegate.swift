@@ -115,7 +115,7 @@ final class DuckDuckGoDBPBackgroundAgentAppDelegate: NSObject, NSApplicationDele
                                                          environment: subscriptionEnvironment,
                                                          userDefaults: subscriptionUserDefaults,
                                                          pixelHandlingSource: .dbp,
-                                                         source: .pir)
+                                                         process: .pir)
         super.init()
     }
 

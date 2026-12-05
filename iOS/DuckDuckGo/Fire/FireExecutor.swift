@@ -84,6 +84,14 @@ struct FireRequest {
         // Note: this case is not currently invoked in production code paths.
         case normalMode
         case all
+
+        /// Whether the burn reaches data that belongs to no tab, such as files shared to Ask Duck.ai.
+        var clearsSharedContent: Bool {
+            switch self {
+            case .all, .normalMode: return true
+            case .tab, .fireMode: return false
+            }
+        }
     }
     
     enum Source: String {
@@ -159,6 +167,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let clearSharedContent: () -> Void
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -199,8 +208,12 @@ class FireExecutor: FireExecuting {
          backgroundTask: FireBackgroundTasking = FireBackgroundTask(),
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
+         },
+         clearSharedContent: @escaping () -> Void = {
+             DuckAISharedContentStore.appConfigurationGroup()?.removeAll()
          }) {
         self.backgroundTask = backgroundTask
+        self.clearSharedContent = clearSharedContent
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -366,6 +379,12 @@ class FireExecutor: FireExecuting {
         }
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
+
+        // Files shared to Ask Duck.ai and not attached yet belong to no tab, so only a Fire that clears all
+        // normal-mode data removes them.
+        if shouldBurnData, request.scope.clearsSharedContent {
+            clearSharedContent()
+        }
 
         // Notify delegate that we finished
         await didFinishBurning(fireRequest: request)

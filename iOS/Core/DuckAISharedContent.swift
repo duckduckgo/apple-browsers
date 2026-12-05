@@ -191,6 +191,11 @@ public struct DuckAISharedContentStore: Sendable {
         try? fileManager.removeItem(at: directoryURL(for: contentID))
     }
 
+    /// Removes every share, finished or not. The Fire button calls this.
+    public func removeAll() {
+        try? fileManager.removeItem(at: rootURL)
+    }
+
     /// Removes shares older than `maximumAge`, by their manifest's date or, for an unfinished share, the folder's.
     /// Anything else in the store's folder is removed too, as nothing else belongs there.
     public func removeExpired(olderThan maximumAge: TimeInterval = Self.maximumAge, now: Date = Date()) {

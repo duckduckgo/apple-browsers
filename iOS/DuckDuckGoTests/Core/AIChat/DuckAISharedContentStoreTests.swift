@@ -141,6 +141,18 @@ final class DuckAISharedContentStoreTests {
         #expect(!fileManager.fileExists(atPath: foreign.path))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Removing all clears every share, recent ones included", .timeLimit(.minutes(1)))
+    func removeAll() throws {
+        let recent = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "recent")
+        try store.write(recent)
+
+        store.removeAll()
+
+        #expect(throws: (any Error).self) { try self.store.load(contentID: recent.id) }
+        #expect(!fileManager.fileExists(atPath: containerURL.appendingPathComponent("DuckAIShare").path))
+    }
+
     private func makeSourceFile(named name: String, contents: String = "data") throws -> URL {
         let folder = containerURL.appendingPathComponent("source-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)

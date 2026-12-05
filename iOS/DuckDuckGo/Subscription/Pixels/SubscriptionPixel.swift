@@ -79,7 +79,7 @@ enum SubscriptionPixel: PixelKit.Event {
     case subscriptionInvalidRefreshTokenDetected(SubscriptionPixelHandler.Source)
     case subscriptionInvalidRefreshTokenSignedOut
     case subscriptionInvalidRefreshTokenRecovered(TokenRecoveryMethod?)
-    case subscriptionAuthV2GetTokensError(AuthTokensCachePolicy, SubscriptionPixelHandler.Source, Error)
+    case subscriptionAuthV2GetTokensError(SubscriptionTokenCachePolicy, SubscriptionPixelHandler.Source, Error)
     // Pending Transaction
     case subscriptionPurchaseSuccessAfterPendingTransaction(SubscriptionPixelHandler.Source)
     case subscriptionPendingTransactionApproved(SubscriptionPixelHandler.Source)

@@ -18,7 +18,7 @@
 
 import XCTest
 import Common
-@_spi(Testing) @testable import Subscription
+@_spi(Testing) @_spi(SubscriptionDebug) @testable import Subscription
 @_spi(Testing) @testable import Networking
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
@@ -130,6 +130,39 @@ class SubscriptionManagerTests: XCTestCase {
 
         XCTAssertEqual(tokenState, .readError)
         XCTAssertTrue(mockOAuthClient.getTokensTriggers.isEmpty)
+    }
+
+    func testStoredRefreshTokenDates_ReadsTheStoredTokenWithoutRefreshing() async throws {
+        let token = OAuthTokensFactory.makeValidTokenContainer()
+        mockOAuthClient.getTokensResponse = .success(token)
+
+        let dates = try await subscriptionManager.storedRefreshTokenDates()
+
+        XCTAssertEqual(dates, SubscriptionRefreshTokenDates(issuedAt: token.decodedRefreshToken.issuedAtDate,
+                                                            expiresAt: token.decodedRefreshToken.expirationDate))
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies, [.local])
+    }
+
+    func testRefreshSession_ForcesARefreshAndReturnsTheNewRefreshTokenDates() async throws {
+        let refreshed = OAuthTokensFactory.makeValidTokenContainer()
+        mockOAuthClient.getTokensResponse = .success(refreshed)
+
+        let dates = try await subscriptionManager.refreshSession()
+
+        XCTAssertEqual(dates, SubscriptionRefreshTokenDates(issuedAt: refreshed.decodedRefreshToken.issuedAtDate,
+                                                            expiresAt: refreshed.decodedRefreshToken.expirationDate))
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies, [.localForceRefresh])
+    }
+
+    func testRefreshSession_WhenNoTokenIsStored_ThrowsNoTokenAvailable() async {
+        mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
+
+        do {
+            try await subscriptionManager.refreshSession()
+            XCTFail("Error expected")
+        } catch {
+            XCTAssertEqual(error, .noTokenAvailable)
+        }
     }
 
     func testGetTokenContainer_Success() async throws {
@@ -1541,7 +1574,7 @@ class SubscriptionManagerTests: XCTestCase {
     private func assertGetTokensErrorPixel(policy: AuthTokensCachePolicy) {
         XCTAssertTrue(mockPixelHandler.handledPixels.contains(where: { pixel in
             guard case .getTokensError(let capturedPolicy, _) = pixel else { return false }
-            return capturedPolicy == policy
+            return capturedPolicy == SubscriptionTokenCachePolicy(policy)
         }))
     }
 

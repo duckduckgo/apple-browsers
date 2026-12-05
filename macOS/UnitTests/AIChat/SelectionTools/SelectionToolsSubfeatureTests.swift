@@ -142,14 +142,15 @@ final class SelectionToolsSubfeatureTests {
     @Test(.timeLimit(.minutes(1)))
     func relaysAContextMenuSelection_ToTheMenuAndTheToolbar() async throws {
         try await send("contextMenuOpened", """
-            { "text": "Some text", "selectedTextKey": "0123abcd", "editable": false, "selectionType": "code", "language": "es",
+            { "text": "Some text", "selectedTextKey": "0123abcd", "editable": true, "selectionType": "code", "language": "es",
               "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }
             """)
 
         let actions = [SelectionAction(id: "explain-selection", options: nil)]
         #expect(events == [
-            .menuActionsReported(SelectionMenuActionsReport(text: "Some text", sourceLanguage: "es", actions: actions, selectionType: .code, selectedTextKey: "0123abcd")),
-            .toolbarRequested(SelectionToolbarSelection(text: "Some text", editable: false, sourceLanguage: "es", actions: actions,
+            .menuActionsReported(SelectionMenuActionsReport(text: "Some text", sourceLanguage: "es", actions: actions, selectionType: .code, editable: true,
+                                                            selectedTextKey: "0123abcd")),
+            .toolbarRequested(SelectionToolbarSelection(text: "Some text", editable: true, sourceLanguage: "es", actions: actions,
                                                         rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1,
                                                         maxVisibleActions: 4, selectionType: .code,
                                                         pageURL: URL(string: "https://example.com/article")), forContextMenu: true),
@@ -168,7 +169,8 @@ final class SelectionToolsSubfeatureTests {
         try await send("contextMenuOpened", json)
 
         #expect(events == [.menuActionsReported(SelectionMenuActionsReport(
-            text: "Some text", sourceLanguage: nil, actions: [SelectionAction(id: "explain-selection", options: nil)], selectionType: nil, selectedTextKey: "0123abcd"
+            text: "Some text", sourceLanguage: nil, actions: [SelectionAction(id: "explain-selection", options: nil)], selectionType: nil, editable: false,
+            selectedTextKey: "0123abcd"
         ))])
     }
 
@@ -178,7 +180,8 @@ final class SelectionToolsSubfeatureTests {
     func reportsAContextMenuWithoutASelection_WithNoActions() async throws {
         try await send("contextMenuOpened", #"{ "text": "" }"#)
 
-        #expect(events == [.menuActionsReported(SelectionMenuActionsReport(text: "", sourceLanguage: nil, actions: [], selectionType: nil, selectedTextKey: nil))])
+        #expect(events == [.menuActionsReported(SelectionMenuActionsReport(text: "", sourceLanguage: nil, actions: [], selectionType: nil, editable: false,
+                                                                           selectedTextKey: nil))])
     }
 
     @available(macOS 13, *)

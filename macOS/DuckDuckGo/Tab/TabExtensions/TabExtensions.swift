@@ -235,6 +235,12 @@ extension TabExtensionsBuilder {
                                  webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences,
                                  isBurner: args.isTabBurner)
         }
+        let selectionTools = add {
+            SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
+                                       availabilityPublisher: dependencies.selectionToolsAvailability,
+                                       contentPublisher: args.contentPublisher,
+                                       webViewPublisher: args.webViewFuture)
+        }
         add {
             ContextMenuManager(contextMenuSubfeaturePublisher: userScripts.map(\.?.contextMenuSubfeature),
                                contentPublisher: args.contentPublisher,
@@ -242,7 +248,9 @@ extension TabExtensionsBuilder {
                                isLoadedInSidebar: args.isTabLoadedInSidebar,
                                internalUserDecider: dependencies.featureFlagger.internalUserDecider,
                                aiChatMenuConfiguration: dependencies.aiChatMenuConfiguration,
-                               tld: dependencies.privacyFeatures.contentBlocking.tld)
+                               tld: dependencies.privacyFeatures.contentBlocking.tld,
+                               selectionToolsAvailabilityPublisher: dependencies.selectionToolsAvailability,
+                               selectionToolsEventPublisher: selectionTools.eventPublisher)
         }
         add {
             PopupHandlingTabExtension(tabsPreferences: args.tabsPreferences,
@@ -261,12 +269,6 @@ extension TabExtensionsBuilder {
         }
         add {
             HoveredLinkTabExtension(hoverUserScriptPublisher: userScripts.map(\.?.hoverUserScript))
-        }
-        add {
-            SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),
-                                       availabilityPublisher: dependencies.selectionToolsAvailability,
-                                       contentPublisher: args.contentPublisher,
-                                       webViewPublisher: args.webViewFuture)
         }
         add {
             FindInPageTabExtension()

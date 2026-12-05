@@ -95,6 +95,7 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
                 sourceLanguage: report.language,
                 actions: hasSelection ? skillActions.actions(for: facts(of: report)) : [],
                 selectionType: report.selectionType,
+                editable: report.editable,
                 selectedTextKey: report.selectedTextKey
             ))]
             // The toolbar comes back for the selection, collapsed, once the menu closes.

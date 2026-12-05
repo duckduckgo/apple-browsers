@@ -19,10 +19,16 @@
 import Common
 import Foundation
 
+/// Runs a selection action. The context menu takes one, so its clicks can be checked without a window.
+@MainActor
+protocol SelectionSkillPerforming: AnyObject {
+    func perform(_ request: SelectionSkillRequest, text: String, websiteURL: URL?, websiteTitle: String?, source: AIChatSelectionActionSource)
+}
+
 /// Runs a selection action through the Duck.ai action that already owns it, so the toolbar and the context menu share
 /// the gating, pixels and sidebar handling of the separate context menu items.
 @MainActor
-final class SelectionSkillExecutor {
+final class SelectionSkillExecutor: SelectionSkillPerforming {
 
     private let summarizer: AIChatSummarizing
     private let translator: AIChatTranslating

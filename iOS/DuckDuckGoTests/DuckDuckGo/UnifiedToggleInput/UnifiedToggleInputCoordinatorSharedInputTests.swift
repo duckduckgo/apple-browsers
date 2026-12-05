@@ -1,0 +1,173 @@
+//
+//  UnifiedToggleInputCoordinatorSharedInputTests.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import Combine
+import Core
+import UIKit
+import XCTest
+@testable import DuckDuckGo
+
+/// Content shared from Ask Duck.ai in the share sheet lands in the Duck.ai input, unsent.
+@MainActor
+final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
+
+    private let tab = "shared-tab"
+    private let instrumentation = SpyShareInstrumentation()
+
+    func testWhenSelectedModelTakesTheFilesThenTheyWaitInTheInputWithTheText() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true, files: ["application/pdf"])]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([.image, .pdf], text: "What is this?"), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(sut.viewController.currentAttachments.compactMap(\.fileAttachment).map(\.fileName), ["file-1.pdf"])
+        XCTAssertEqual(sut.currentText, "What is this?")
+        XCTAssertEqual(sut.modelStore.persistedModelId, "vision")
+        XCTAssertEqual(instrumentation.failures, [])
+    }
+
+    func testWhenSelectedModelCannotTakeImagesThenTheChatMovesToOneThatCan() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false), makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([.image], text: nil), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.modelStore.persistedModelId, "vision")
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(instrumentation.failures, [])
+    }
+
+    func testWhenModelsHaveNotLoadedThenTheShareWaitsForThem() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([.image], text: "Later"), toTab: tab, instrumentation: instrumentation)
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(sut.currentText, "")
+
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(sut.currentText, "Later")
+    }
+
+    func testWhenAnotherTabIsActiveThenTheShareWaitsForItsTab() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab("other-tab")
+
+        sut.attachSharedInput(makeInput([.image], text: "Mine"), toTab: tab, instrumentation: instrumentation)
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+
+        sut.activateForTab(tab)
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(sut.currentText, "Mine")
+    }
+
+    func testWhenNoModelTakesTheImagesThenTheTextStillLandsAndTheFailureIsReported() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false)]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([.image], text: "Describe"), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(sut.currentText, "Describe")
+        XCTAssertEqual(sut.modelStore.persistedModelId, "text")
+        XCTAssertEqual(instrumentation.failures, [.notAttached])
+    }
+
+    func testWhenTheShareIsTextOnlyThenOnlyTheTextLands() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false), makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([], text: "https://duckduckgo.com"), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(sut.currentText, "https://duckduckgo.com")
+        XCTAssertEqual(sut.modelStore.persistedModelId, "text")
+    }
+
+    // MARK: - Helpers
+
+    private func makeCoordinator(selectedModelId: String) -> UnifiedToggleInputCoordinator {
+        let preferences = StubAIChatPreferences()
+        preferences.selectedModelId = selectedModelId
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true, preferences: preferences,
+                                                        duckAIWideEventInstrumentation: nil)
+        coordinator.modelStore.attachmentLimits = AIChatAttachmentTierLimits(
+            files: AIChatAttachmentFileLimits(maxPerConversation: 3, maxFileSizeMB: 5, maxTotalFileSizeBytes: 5_242_880, maxPagesPerFile: 8),
+            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 5, maxInputCharsWithAttachments: 4500)
+        )
+        return coordinator
+    }
+
+    private func makeModel(id: String, images: Bool, files: [String] = []) -> AIChatModel {
+        AIChatModel(id: id, name: id, provider: .unknown, supportsImageUpload: images, supportedFileTypes: files, entityHasAccess: true)
+    }
+
+    private func makeInput(_ kinds: [DuckAISharedContent.File.Kind], text: String?) -> DuckAISharedInput {
+        let files = kinds.enumerated().map { index, kind -> DuckAISharedInput.File in
+            switch kind {
+            case .image:
+                return .init(kind: .image, fileName: "image-\(index).png", mimeType: "image/png",
+                             data: UIImage(systemName: "photo")!.pngData()!)
+            case .pdf:
+                return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", data: makePDFData())
+            }
+        }
+        return DuckAISharedInput(files: files, text: text, unreadableFileCount: 0)
+    }
+
+    private func makePDFData() -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100)).pdfData { context in
+            context.beginPage()
+            "test".draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
+        }
+    }
+}
+
+private final class SpyShareInstrumentation: DuckAIShareInstrumentation {
+    private(set) var failures: [DuckAISharePixel.AttachFailure] = []
+
+    func shareReceived(_ content: DuckAISharedContent) {}
+    func duckAIDisabledPromptShown() {}
+    func duckAIDisabledPromptTurnedOn() {}
+    func attachFailed(_ reason: DuckAISharePixel.AttachFailure) {
+        failures.append(reason)
+    }
+}
+
+private final class StubAIChatPreferences: AIChatPreferencesPersisting {
+    var selectedReasoningEffort: String?
+    var selectedModelId: String?
+    var selectedModelShortName: String?
+    var selectedReasoningMode: AIChatReasoningMode?
+    var selectedTool: AIChatRAGTool?
+    var selectedModelIdPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+    var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+}

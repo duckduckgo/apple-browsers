@@ -227,7 +227,7 @@
         ]
     },
     "m_aichat_unified_input_file_attached": {
-        "description": "Fires when the user attaches a file (file picker or paste) in the Unified Toggle Input (post-validation).",
+        "description": "Fires when the user attaches a file (file picker, paste or the share sheet) in the Unified Toggle Input (post-validation).",
         "owners": ["pikorddg", "aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -237,9 +237,9 @@
             "simplified_prompt_box",
             {
                 "key": "source",
-                "description": "Source of the attached file.",
+                "description": "Source of the attached file. share_sheet: a PDF shared to Duck.ai from the system share sheet.",
                 "type": "string",
-                "enum": ["file_picker", "paste"]
+                "enum": ["file_picker", "paste", "share_sheet"]
             },
             {
                 "key": "entry_point",
@@ -272,9 +272,9 @@
             },
             {
                 "key": "source",
-                "description": "Source of the rejected file.",
+                "description": "Source of the rejected file. share_sheet: a PDF shared to Duck.ai from the system share sheet.",
                 "type": "string",
-                "enum": ["file_picker", "paste"]
+                "enum": ["file_picker", "paste", "share_sheet"]
             },
             {
                 "key": "entry_point",
@@ -550,6 +550,7 @@
                     "tab_switcher_existing_chat",
                     "tabs_bar_existing_chat",
                     "return_to_chat_card",
+                    "share_sheet",
                     "ddg_homepage"
                 ]
             },

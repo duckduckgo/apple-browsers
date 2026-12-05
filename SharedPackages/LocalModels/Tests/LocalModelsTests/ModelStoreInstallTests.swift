@@ -29,7 +29,7 @@ extension StubbedNetworkTests {
         private struct TestError: Error {}
 
         private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        private let files = ["a.bin": Data("aaa".utf8), "b.bin": Data("bbbb".utf8)]
+        private let files = ["a.bin": Data("aaa".utf8), "b.bin": Data("bbbb".utf8), "c.bin": Data("cc".utf8)]
 
         private var bundle: ModelBundle {
             ModelBundle(id: "fr-en", version: "3.0", files: [file("a.bin"), file("b.bin")])
@@ -174,6 +174,81 @@ extension StubbedNetworkTests {
 
             #expect(StubURLProtocol.requests.count == requestCount)
             #expect(progress == [1])
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("installing another version replaces the installed bundle", .timeLimit(.minutes(1)))
+        func replacesInstalledBundleOfAnotherVersion() async throws {
+            let store = try makeStore()
+            _ = try await collect(store.install(ModelBundle(id: "fr-en", version: "1", files: [file("a.bin")])))
+
+            _ = try await collect(store.install(ModelBundle(id: "fr-en", version: "2", files: [file("c.bin", name: "a.bin")])))
+
+            let folder = root.appendingPathComponent("fr-en")
+            #expect(store.installed().first?.version == "2")
+            #expect(try String(contentsOf: folder.appendingPathComponent("a.bin"), encoding: .utf8) == "cc")
+            #expect(stagingIsEmpty())
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a failed install of another version keeps the installed bundle", .timeLimit(.minutes(1)))
+        func failedReplaceKeepsInstalledBundle() async throws {
+            let store = try makeStore()
+            _ = try await collect(store.install(ModelBundle(id: "fr-en", version: "1", files: [file("a.bin")])))
+
+            let broken = ModelBundle(id: "fr-en", version: "2", files: [file("c.bin", name: "a.bin", sha256: String(repeating: "0", count: 64))])
+            await #expect(throws: ModelStoreError.hashMismatch(file: "a.bin")) { try await collect(store.install(broken)) }
+
+            let folder = root.appendingPathComponent("fr-en")
+            #expect(store.installed().first?.version == "1")
+            #expect(try String(contentsOf: folder.appendingPathComponent("a.bin"), encoding: .utf8) == "aaa")
+            #expect(stagingIsEmpty())
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a bundle deleted while its update downloads stays deleted", .timeLimit(.minutes(1)))
+        func deletedDuringUpdateIsDiscarded() async throws {
+            let store = try makeStore()
+            _ = try await collect(store.install(ModelBundle(id: "fr-en", version: "1", files: [file("a.bin")])))
+            StubURLProtocol.delay = 1
+            let requestCount = StubURLProtocol.requests.count
+
+            let update = store.install(ModelBundle(id: "fr-en", version: "2", files: [file("c.bin", name: "a.bin")]))
+            while StubURLProtocol.requests.count == requestCount { try await Task.sleep(nanoseconds: 10_000_000) }
+            try FileManager.default.removeItem(at: root.appendingPathComponent("fr-en"))
+
+            await #expect(throws: POSIXError.self) { try await collect(update) }
+            #expect(!isInstalled("fr-en"))
+            #expect(stagingIsEmpty())
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("update does nothing when the bundle isn't installed", .timeLimit(.minutes(1)))
+        func updateOfMissingBundleDoesNothing() async throws {
+            let store = try makeStore()
+
+            let progress = try await collect(store.update(bundle))
+
+            #expect(progress.isEmpty)
+            #expect(StubURLProtocol.requests.isEmpty)
+            #expect(!isInstalled("fr-en"))
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a bundle deleted with delete while its update downloads stays deleted", .timeLimit(.minutes(1)))
+        func deleteDuringUpdateKeepsBundleDeleted() async throws {
+            let store = try makeStore()
+            _ = try await collect(store.install(ModelBundle(id: "fr-en", version: "1", files: [file("a.bin")])))
+            StubURLProtocol.delay = 1
+            let requestCount = StubURLProtocol.requests.count
+
+            let update = store.update(ModelBundle(id: "fr-en", version: "2", files: [file("c.bin", name: "a.bin")]))
+            while StubURLProtocol.requests.count == requestCount { try await Task.sleep(nanoseconds: 10_000_000) }
+            try store.delete("fr-en")
+
+            await #expect(throws: (any Error).self) { try await collect(update) }
+            #expect(!isInstalled("fr-en"))
+            #expect(stagingIsEmpty())
         }
 
         @available(iOS 16, macOS 13, *)

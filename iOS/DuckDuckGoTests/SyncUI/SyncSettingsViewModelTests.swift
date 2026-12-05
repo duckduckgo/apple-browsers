@@ -1539,6 +1539,20 @@ final class SyncSettingsViewModelTests: XCTestCase {
         cancellable.cancel()
     }
 
+    func testOnlyThisDeviceIsSyncedRequiresExactlyOneDeviceAndItMustBeCurrent() {
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
+        let current = SyncSettingsViewModel.Device(id: "1", name: "iPhone", type: "phone", isThisDevice: true)
+        let other = SyncSettingsViewModel.Device(id: "2", name: "Mac", type: "desktop", isThisDevice: false)
+
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current]
+        XCTAssertTrue(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current, other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+    }
+
     func testWhenOnlyThisDeviceIsSyncedThenDeleteServerDataIsSelectedByDefault() {
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
         sut.devices = [.init(id: "1", name: "iPhone", type: "phone", isThisDevice: true)]
@@ -1577,6 +1591,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
 }
 
 private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDelegate {
+
+    func dismissPendingLoginEventsOnActivityOpen() {}
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {}
 
     var authenticateUserCallCount = 0
     var authenticationError: Error?

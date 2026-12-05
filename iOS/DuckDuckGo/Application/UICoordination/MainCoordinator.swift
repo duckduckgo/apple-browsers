@@ -843,11 +843,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 
@@ -1023,6 +1027,14 @@ extension MainCoordinator: UserActivityHandling {
 
     @discardableResult
     func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        if userActivity.activityType == SyncLoginNotificationService.activityType {
+            guard let accountID = userActivity.userInfo?[SyncLoginNotificationService.accountIDKey] as? String,
+                  SyncLoginNotificationService.canOpenActivity(for: accountID, syncService: controller.syncService, featureFlagger: featureFlagger) else {
+                return false
+            }
+            controller.segueToSettingsSync(showDeviceActivity: true)
+            return true
+        }
         if dataImportUserActivityHandler == nil {
             dataImportUserActivityHandler = makeDataImportUserActivityHandler()
         }

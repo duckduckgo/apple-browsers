@@ -183,6 +183,7 @@ then each `examples/*.py` must PASS.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
 - `NOT LAUNCHED` in a VM is usually AMFI: the app isn't signed with Developer ID (see Signing).
   `NOT READY` with no window: a keychain dialog waits in the VM (VM-SETUP.md step 4).
+- `VERIFY_VM_HOOK` gives each run a fresh clone of `vm-default` instead (VM-SETUP.md, Fresh VM per run).
 
 ## Signing
 

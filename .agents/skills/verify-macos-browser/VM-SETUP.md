@@ -127,6 +127,42 @@ Accessibility and Screen Recording: `ssh vm-1 '~/verify/ax grants'` must print
 Or run all of it, and a launch and two proofs: `bin/verify-macos-browser selftest --target vm-1` names the first step
 that fails and points back into this file. Run it for `vm-2` too.
 
+## Fresh VM per run (optional)
+
+Instead of resetting `vm-1` and `vm-2` in place, `vm` can give each run a fresh copy-on-write clone of `vm-default`
+and `cleanup` can throw it away, so nothing from one run reaches the next. Nothing needs sudo, and the limit of two
+VMs at a time still applies.
+
+1. **Template:** `vm-default` from step 5, with steps 1–3 done. Keep it shut down and never run it. Delete any
+   `vm-1` and `vm-2` from the VirtualBuddy library: the hook creates and deletes them.
+2. **vbctl:** turn it on in VirtualBuddy Settings → Security. The hook runs
+   `/Applications/VirtualBuddy.app/Contents/MacOS/vbctl`.
+3. **ssh:** replace the `Host vm-1` and `Host vm-2` entries from steps 3 and 5 with an include and one fixed block
+   with no `HostName`. The hook writes each clone's `HostName` into `~/.ssh/verify-vms.d/<vm>`, and `HostKeyAlias`
+   lets one `known_hosts` entry cover every clone of the template:
+
+   ```
+   Include ~/.ssh/verify-vms.d/*
+
+   Host vm-1 vm-2
+     User virtualmachine
+     IdentityFile ~/.ssh/verify_vm_ed25519
+     IdentitiesOnly yes
+     HostKeyAlias vm-default
+   ```
+
+   `Include` must come before any `Host` block in `~/.ssh/config`.
+4. **Turn it on** for the shell that runs the harness, from the repository root. Keep the path absolute: the harness runs
+   `verify.sh` in the checkout it builds, and with `--base` or `--checkout` that checkout may not have the hook.
+
+   ```bash
+   export VERIFY_VM_HOOK="$PWD/.agents/skills/verify-macos-browser/scripts/vm-clone.sh"
+   ```
+
+Each clone gets a MAC address derived from its name, the same on every Mac: `vm-1` is `D6:87:48:2F:EE:97`, `vm-2`
+is `1A:78:D2:36:2B:F6` (`scripts/vm-clone.sh mac <vm>`). The hook finds the clone's IP in `/var/db/dhcpd_leases`.
+A clone takes about 10–15 s from copy to ssh login. `VERIFY_VM_TEMPLATE` names another template.
+
 ## Gotchas
 
 - **Onboarding.** After each launch in a VM, `build` presses Debug → Skip Onboarding (`--keep-onboarding` to test

@@ -19,6 +19,7 @@
 
 import Testing
 import WebKit
+import WebExtensions
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import FeatureFlags_iOS
@@ -136,7 +137,7 @@ struct GPCNativeAPIDeciderTests {
     @Test("With the flag off, an allowlisted navigation is reloaded with the header and the preference is untouched",
           .timeLimit(.minutes(1)))
     func whenFlagIsOffThenTabUsesTheHeaderPath() throws {
-        let tab = try makeTab(enabledFlags: [])
+        let tab = try makeTab(featureFlagger: MockFeatureFlagger())
         defer { tab.prepareForDataClearing() }
         let preferences = WKWebpagePreferences()
         var decisions = [WKNavigationActionPolicy]()
@@ -156,7 +157,7 @@ struct GPCNativeAPIDeciderTests {
     @MainActor
     @Test("With the flag on, an allowlisted navigation sets the preference instead of reloading", .timeLimit(.minutes(1)))
     func whenFlagIsOnThenTabSetsThePreferenceWithoutReloading() throws {
-        let tab = try makeTab(enabledFlags: [.gpcApiMigration])
+        let tab = try makeTab(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.gpcApiMigration]))
         defer { tab.prepareForDataClearing() }
         let preferences = WKWebpagePreferences()
         var decisions = [WKNavigationActionPolicy]()
@@ -180,7 +181,7 @@ struct GPCNativeAPIDeciderTests {
     @Test("With the flag on, a site that isn't allowlisted gets the preference set to false", .timeLimit(.minutes(1)))
     func whenFlagIsOnAndSiteIsNotAllowlistedThenPreferenceIsExplicitlyFalse() throws {
         guard #available(iOS 27.0, *) else { return }
-        let tab = try makeTab(enabledFlags: [.gpcApiMigration])
+        let tab = try makeTab(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.gpcApiMigration]))
         defer { tab.prepareForDataClearing() }
         let preferences = WKWebpagePreferences()
         preferences.globalPrivacyControlEnabled = true
@@ -193,6 +194,46 @@ struct GPCNativeAPIDeciderTests {
         #expect(decisions.count == 1)
         #expect(decisions.first != .cancel)
         #expect(!preferences.globalPrivacyControlEnabled)
+    }
+
+    @available(iOS 27, macOS 13, *)
+    @MainActor
+    @Test("A rollout during extension startup takes effect on the next navigation in the same tab", .timeLimit(.minutes(1)))
+    func flagChangeDuringNavigation() async throws {
+        let flagger = MockFeatureFlagger()
+        let tab = try makeTab(featureFlagger: flagger) {
+            guard flagger.enabledFeatureFlags.isEmpty else { return nil }
+            return {
+                flagger.enabledFeatureFlags = [.gpcApiMigration]
+                flagger.triggerUpdate()
+                return .ready
+            }
+        }
+        defer { tab.prepareForDataClearing() }
+        let webView = try #require(tab.webView as? MockWebView)
+        let initialLoadCount = webView.loadedRequests.count
+        let preferences = WKWebpagePreferences()
+        let policy: WKNavigationActionPolicy = await withCheckedContinuation { continuation in
+            tab.webView(webView, decidePolicyFor: makeAction(url: Self.allowlistedURL), preferences: preferences) { policy, _ in
+                continuation.resume(returning: policy)
+            }
+        }
+        #expect(policy == .cancel)
+        #expect(!preferences.globalPrivacyControlEnabled)
+        #expect(webView.loadedRequests.count == initialLoadCount + 1)
+        let replacement = try #require(webView.loadedRequests.last)
+        #expect(replacement.url == Self.allowlistedURL)
+        #expect(replacement.value(forHTTPHeaderField: "Sec-GPC") == "1")
+
+        let nextPreferences = WKWebpagePreferences()
+        var decisions = [WKNavigationActionPolicy]()
+        tab.webView(webView, decidePolicyFor: makeAction(url: Self.allowlistedURL), preferences: nextPreferences) { policy, _ in
+            decisions.append(policy)
+        }
+        #expect(decisions.count == 1)
+        #expect(decisions.first != .cancel)
+        #expect(nextPreferences.globalPrivacyControlEnabled)
+        #expect(webView.loadedRequests.count == initialLoadCount + 1)
     }
 
     // MARK: - Helpers
@@ -225,9 +266,11 @@ struct GPCNativeAPIDeciderTests {
     }
 
     @MainActor
-    private func makeTab(enabledFlags: [FeatureFlag]) throws -> TabViewController {
+    private func makeTab(featureFlagger: MockFeatureFlagger,
+                         waiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter? = { nil }) throws -> TabViewController {
         let tab = TabViewController.fake(customWebView: { MockWebView(frame: .zero, configuration: $0) },
-                                         featureFlagger: MockFeatureFlagger(enabledFeatureFlags: enabledFlags))
+                                         featureFlagger: featureFlagger,
+                                         webExtensionInitialLoadWaiterProvider: waiterProvider)
         let config = try #require(tab.privacyConfigurationManager.privacyConfig as? PrivacyConfigurationMock)
         config.enabledFeaturesForVersions = [.gpc: [AppVersionProvider().appVersion() ?? ""]]
         config.enabledFeatures = [.gpc: ["www.example.com"]]

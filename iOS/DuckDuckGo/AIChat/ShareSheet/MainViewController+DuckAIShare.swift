@@ -55,6 +55,9 @@ extension MainViewController {
             presentTurnOnDuckAIAlert(for: content, store: store, source: source, instrumentation: instrumentation)
         case .textOnly:
             store.remove(contentID: content.id)
+            if !content.files.isEmpty {
+                instrumentation.attachFailed(.notAttached)
+            }
             openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
         case .attach:
             openNewDuckAITab(with: content, store: store, source: source)

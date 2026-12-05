@@ -26,7 +26,7 @@ enum DuckAIShareRoute: Equatable {
     /// A new Duck.ai tab with the shared files and text waiting in its input.
     case attach
     /// A new tab with the address bar in Duck.ai mode and the shared files and text waiting in it (iPad without
-    /// the full-tab chat input).
+    /// the full-tab chat input, with the Search / Duck.ai toggle on).
     case attachInAddressBar
     /// Ask to turn Duck.ai on first.
     case askToTurnOnDuckAI

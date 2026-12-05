@@ -47,7 +47,7 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, or the attachment limits turned some away.",
+                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, the attachment limits turned some away, or nothing on this device takes files.",
                 "enum": ["content_unavailable", "file_unreadable", "not_attached"]
             }
         ],

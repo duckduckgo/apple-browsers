@@ -99,7 +99,7 @@ public enum DuckAIShareDeepLink {
     static let contentIDParameter = "share"
     /// Same key as `WidgetSourceType.sourceKey`, so entry-point attribution reads it like any other deep link.
     static let sourceParameter = "source"
-    static let sourceValue = "shareSheet"
+    public static let sourceValue = "shareSheet"
 
     /// `ddgOpenAIChat://?share=<id>&source=shareSheet`
     public static func url(contentID: UUID) -> URL {

@@ -51,7 +51,7 @@ Only values the pull request adds or changes are checked. The import shouldn't c
 
 ### Release DRI notifications
 
-The pull request comment starts with `<!-- smartling-release-translations-check verdict=… notified=… -->`. When the script fails, the comment says the check couldn't run and not to merge, with `verdict=error`, so an earlier verdict never stands for an unchecked commit. Each push updates the same comment. The workflow comments on the Translations subtask linked in the pull request's `Task/Issue URL` whenever the verdict differs from the last one posted there, and records the new verdict only once Asana accepts the comment. A failed Asana post is therefore retried on the next run.
+The pull request comment starts with `<!-- smartling-release-translations-check verdict=… notified=… -->`. When the script fails, the comment says the check couldn't run and not to merge, with `verdict=error`, so an earlier verdict never stands for an unchecked commit. Each push updates the same comment. The workflow comments on the Translations subtask linked in the pull request's `Asana:` line whenever the verdict differs from the last one posted there, and records the new verdict only once Asana accepts the comment. A failed Asana post is therefore retried on the next run.
 
 ## Running the tests
 

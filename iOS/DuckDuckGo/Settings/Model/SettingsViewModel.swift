@@ -857,9 +857,20 @@ final class SettingsViewModel: ObservableObject {
             get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.setting = $0
+                if self.segmentSkipPreferences.select($0) {
+                    self.pixelFiring?.fire(SegmentSkipPixel.settingsUpdated($0), frequency: .dailyAndCount)
+                }
             }
         )
+    }
+
+    /// Turning Segment Skip on while this is shown grants its analytics consent.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        segmentSkipPreferences.isDisclaimerVisible
+    }
+
+    func segmentSkipPickerOpened() {
+        pixelFiring?.fire(SegmentSkipPixel.settingsClicked, frequency: .dailyAndCount)
     }
 
     func setYouTubeAnalyticsEnabled(_ enabled: Bool) {
@@ -1283,6 +1294,10 @@ extension SettingsViewModel {
             try? youTubeAdBlockingStorage.set(adBlockingAvailability.defaultYouTubeAdBlockingEnabled,
                                               for: \YouTubeAdBlockingKeys.shouldHideYouTubeAdBlockingDisclosure)
         }
+        // Same reasoning for the Segment Skip analytics disclaimer.
+        if isSegmentSkipAvailable {
+            segmentSkipPreferences.pinDisclosure()
+        }
 
         self.state = SettingsState(
             appThemeStyle: appSettings.currentThemeStyle,
@@ -1671,10 +1686,10 @@ extension SettingsViewModel {
         presentLegacyView(.autofill)
     }
 
-    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true) {
+    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true, showDeviceActivity: Bool = false) {
         state.syncSource = source
         defer { state.syncSource = nil }
-        presentLegacyView(.sync(nil), animated: animated)
+        presentLegacyView(.sync(nil, showDeviceActivity: showDeviceActivity), animated: animated)
     }
 
     func openEmailProtection() {
@@ -1797,8 +1812,10 @@ extension SettingsViewModel {
         
         case .addToDock:
             presentViewController(legacyViewProvider.addToDock, modal: true)
-        case .sync(let pairingInfo):
-            pushViewController(legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo), animated: animated)
+        case .sync(let pairingInfo, let showDeviceActivity):
+            let controller = legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo)
+            if showDeviceActivity { controller.showDeviceActivity() }
+            pushViewController(controller, animated: animated)
         case .appIcon: pushViewController(legacyViewProvider.appIconSettings(onChange: { [weak self] appIcon in
             self?.state.appIcon = appIcon
         }))

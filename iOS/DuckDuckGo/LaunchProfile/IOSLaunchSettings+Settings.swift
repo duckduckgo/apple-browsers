@@ -27,7 +27,9 @@ import Persistence
 /// Settings screen options, written through the same stores the Settings screen writes.
 extension IOSLaunchSettings {
 
-    static func settingsScreen(_ settings: AppSettings, keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+    static func settingsScreen(_ settings: AppSettings,
+                               keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                               syncNotifications: SyncNotificationSettings) -> [LaunchSetting] {
         [addressBarPosition(settings),
          theme(settings),
          textZoom(settings),
@@ -35,7 +37,9 @@ extension IOSLaunchSettings {
          autoClearOptions(settings),
          autoClearTiming(settings),
          segmentSkip(keyValueStore),
-         askToTranslatePages(settings)]
+         askToTranslatePages(settings),
+         syncNotificationsEnabled(syncNotifications),
+         syncNotificationPermissionCardDismissed(syncNotifications)]
     }
 
     static func addressBarPosition(_ settings: AppSettings) -> LaunchSetting {
@@ -93,6 +97,20 @@ extension IOSLaunchSettings {
     static func askToTranslatePages(_ settings: AppSettings) -> LaunchSetting {
         LaunchSetting("settings.askToTranslatePages", summary: "Ask to Translate Pages") { (isOn: Bool) in
             settings.askToTranslatePages = isOn
+        }
+    }
+
+    static func syncNotificationsEnabled(_ settings: SyncNotificationSettings) -> LaunchSetting {
+        LaunchSetting("settings.syncNotifications.enabled",
+                      summary: "Sets the Sync notification preference. False opts out. Delivery requires system permission.") { (enabled: Bool) in
+            settings.isEnabled = enabled
+        }
+    }
+
+    static func syncNotificationPermissionCardDismissed(_ settings: SyncNotificationSettings) -> LaunchSetting {
+        LaunchSetting("settings.syncNotifications.permissionCardDismissed",
+                      summary: "Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false.") { (dismissed: Bool) in
+            settings.isPermissionCardDismissed = dismissed
         }
     }
 }

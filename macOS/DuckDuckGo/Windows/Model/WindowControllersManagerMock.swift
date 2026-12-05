@@ -198,6 +198,14 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         return aiChatEntryPointTargetToReturn
     }
 
+    var showAIChatSettingsInRegularWindowCalls: [AIChatOpenSettingsParams] = []
+
+    @MainActor
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
+        showAIChatSettingsInRegularWindowCalls.append(params)
+        return aiChatEntryPointTargetToReturn
+    }
+
     /// Stubs `focusActiveVoiceSessionTab(inSourceCollection:)` for tests. When `true`, the tab
     /// opener short-circuits to "switch to existing tab" and skips opening a new one.
     var focusActiveVoiceSessionTabResult: Bool = false

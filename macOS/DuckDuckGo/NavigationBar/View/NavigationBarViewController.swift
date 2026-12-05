@@ -851,7 +851,6 @@ final class NavigationBarViewController: NSViewController {
         updateNavigationBarForCurrentWidth()
         sessionRestorePromptCoordinator.markUIReady()
         setupAsBurnerWindowIfNeeded(theme: theme)
-        showPendingWebExtensionUpdatePermissionsPrompt()
     }
 
     func windowWillClose() {
@@ -1507,17 +1506,6 @@ final class NavigationBarViewController: NSViewController {
         let isExtensionPage = if case .webExtensionUrl = content { true } else { false }
         updater.buttonsAreVisible = content.displaysContentInWebView || content.usesExternalWebView || isNewTab || isExtensionPage
         updater.refreshActions()
-    }
-
-    private func showPendingWebExtensionUpdatePermissionsPrompt() {
-        guard
-            #available(macOS 15.4, *),
-            let updater = webExtensionNavigationBarUpdater as? WebExtensionNavigationBarUpdater
-        else {
-            return
-        }
-
-        updater.showPendingUpdatePermissionsPrompt()
     }
 
     private func subscribeToDownloads() {

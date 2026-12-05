@@ -20,17 +20,30 @@ import Combine
 import Foundation
 import WebKit
 
+/// Why an assisted opt-out stopped, so the window can say what happened.
+public enum AssistedOptOutFailure: Equatable, Sendable {
+    /// The attempt ran past its time limit.
+    case timedOut
+    /// The last step failed, so the broker page never confirmed it received the request.
+    case unconfirmed
+    case stopped
+}
+
 @MainActor
 /// One assisted opt-out from the moment its window opens until it closes. The window observes it, and the running
 /// opt-out reports each action to it so it knows whose turn it is on the broker page.
 public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObserving, Identifiable {
     public let id: AssistedOptOutID
     public let broker: AssistedOptOut.DataBroker
+    public let record: AssistedOptOut.Record?
     public let steps: AssistedOptOutSteps
 
     @Published public private(set) var phase: AssistedAttemptPhase = .ready
     @Published public private(set) var currentStepIndex = 0
     @Published public private(set) var webView: WKWebView?
+    @Published public private(set) var failure: AssistedOptOutFailure?
+    /// Whether the run has filled a form with the private email PIR generated for this opt-out.
+    @Published public private(set) var usesPrivateEmail = false
 
     /// Whether the attempt's window is in front, meaning the user is looking at it.
     @Published public var isWindowKey = false
@@ -49,14 +62,18 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     private var userTurnActionID: String?
     public private(set) var isCancelled = false
 
-    public init(id: AssistedOptOutID, broker: AssistedOptOut.DataBroker, steps: AssistedOptOutSteps,
+    public init(id: AssistedOptOutID, broker: AssistedOptOut.DataBroker, record: AssistedOptOut.Record? = nil, steps: AssistedOptOutSteps,
                 instrumentation: AssistedOptOutInstrumentation? = nil, now: @escaping () -> Date = Date.init) {
         self.id = id
         self.broker = broker
+        self.record = record
         self.steps = steps
         self.instrumentation = instrumentation
         self.now = now
     }
+
+    /// The run is over and nothing is running, whether it submitted or failed.
+    public var isFinished: Bool { phase == .submitted || phase == .failed }
 
     public var currentStepTitle: String? {
         steps.titles.indices.contains(currentStepIndex) ? steps.titles[currentStepIndex] : nil
@@ -73,9 +90,17 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
                               step: step)
     }
 
-    /// Called when the user presses start in the window.
+    /// Called when the user presses start in the window, or Try again after the run failed.
     public func begin() {
-        guard phase == .ready, !isCancelled else { return }
+        guard phase == .ready || phase == .failed, !isCancelled else { return }
+        if phase == .failed {
+            ended = false
+            firstUserTurnRecorded = false
+            userTurnDuration = 0
+            currentStepIndex = 0
+            failure = nil
+            usesPrivateEmail = false
+        }
         startedAt = now()
         instrumentation?.started()
         phase = .queued
@@ -110,6 +135,17 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         }
     }
 
+    public func markFailed(timedOut: Bool = false) {
+        endUserTurn()
+        userTurnActionID = nil
+        if timedOut {
+            failure = .timedOut
+        } else {
+            failure = currentStepIndex == steps.titles.indices.last ? .unconfirmed : .stopped
+        }
+        phase = .failed
+    }
+
     public func markSubmitted() {
         endUserTurn()
         phase = .submitted
@@ -125,9 +161,12 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     }
 
     public func attemptWillRun(_ action: Action) {
-        guard !ended, !isCancelled, phase != .submitted else { return }
+        guard !ended, !isCancelled, phase != .submitted, phase != .failed else { return }
         if let index = steps.index(of: action) {
             currentStepIndex = index
+        }
+        if (action as? FillFormAction)?.fillsEmail == true {
+            usesPrivateEmail = true
         }
         if action.id != userTurnActionID {
             endUserTurn()
@@ -137,7 +176,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     }
 
     public func attemptNeedsUser(actionID: String) {
-        guard !ended, !isCancelled, phase != .submitted, userTurnActionID != actionID else { return }
+        guard !ended, !isCancelled, phase != .submitted, phase != .failed, userTurnActionID != actionID else { return }
         endUserTurn()
         userTurnStartedAt = now()
         if !firstUserTurnRecorded, let startedAt {
@@ -147,5 +186,12 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         userTurnActionID = actionID
         phase = .userTurn
         onUserTurnStarted?(self)
+    }
+
+    public func attemptUserTurnEnded(actionID: String) {
+        guard !ended, !isCancelled, phase == .userTurn, userTurnActionID == actionID else { return }
+        endUserTurn()
+        userTurnActionID = nil
+        phase = .agentInControl
     }
 }

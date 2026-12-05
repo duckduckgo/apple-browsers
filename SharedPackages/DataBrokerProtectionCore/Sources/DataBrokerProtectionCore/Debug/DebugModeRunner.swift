@@ -399,4 +399,6 @@ public final class DebugAssistanceObserver: OptOutAssistanceObserving {
     public func attemptNeedsUser(actionID: String) {
         onUserTurn(webView, step)
     }
+
+    public func attemptUserTurnEnded(actionID: String) {}
 }

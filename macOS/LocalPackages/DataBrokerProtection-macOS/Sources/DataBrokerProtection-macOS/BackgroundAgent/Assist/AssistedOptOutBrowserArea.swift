@@ -41,8 +41,10 @@ final class AssistedOptOutPageModel: ObservableObject {
     private var observations: [NSKeyValueObservation] = []
 
     // A broker URL appears before the simulated blank page is replaced. Reveal only after a web load finishes.
+    // Try again runs on a new web view that starts on that blank page, so it hides the page again.
     func observe(_ webView: WKWebView) {
         stopObserving()
+        hasLoadedPage = false
         observations = [
             webView.observe(\.url, options: [.initial, .new]) { [weak self] webView, _ in
                 let url = webView.url.flatMap { Self.isWebURL($0) ? $0 : nil }
@@ -163,38 +165,30 @@ struct AssistedOptOutStatus: View {
     @ObservedObject var session: AssistedOptOutSession
 
     var body: some View {
-        Group {
-            switch session.phase {
-            case .ready:
-                Text(AssistedOptOutText.notStarted)
-                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-            case .queued, .agentInControl:
-                agentInControlLabel
-            case .userTurn:
-                label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette))
-            case .submitted:
-                label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette))
-            }
+        switch session.phase {
+        case .ready:
+            pill(Text(AssistedOptOutText.notStarted)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette)))
+        case .queued, .agentInControl:
+            AssistedOptOutAgentPill()
+        case .userTurn:
+            pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+        case .submitted:
+            pill(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+        case .failed:
+            pill(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
         }
-        .font(.system(size: 13))
-        .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-        .padding(.horizontal, 12)
-        .fixedSize()
     }
 
-    @ViewBuilder
-    private var agentInControlLabel: some View {
-        let label = label(AssistedOptOutText.agentInControl, dot: Color(designSystemColor: .accentFirePrimary, palette: palette))
-            .foregroundColor(.white)
-        if #available(macOS 26.0, *) {
-            // The window tints the toolbar item's own background black, so drawing a capsule here would sit inset inside it.
-            label
-        } else {
-            label
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Color.black.opacity(0.85)))
-        }
+    private func pill(_ status: some View) -> some View {
+        status
+            .font(.system(size: 13))
+            .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+            .padding(.horizontal, 12)
+            .frame(height: AssistedOptOutAgentPill.height)
+            .background(Capsule().fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+            .overlay(Capsule().strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
+            .fixedSize()
     }
 
     private func label(_ title: String, dot: Color) -> some View {
@@ -208,45 +202,79 @@ struct AssistedOptOutStatus: View {
     }
 }
 
-/// Draws a pulsing yellow glow around the page edge while the user has a step to do.
+/// The light blue capsule shown while DuckDuckGo works on the page, with a ring that keeps pulsing out of its edge.
 @MainActor
-final class AssistedOptOutEdgeOverlayView: NSView {
-    enum Edge {
-        case none
-        case user
+private struct AssistedOptOutAgentPill: View {
+    fileprivate static let height: CGFloat = 30
+    private static let pulseSpread: CGFloat = 6
+    private static let pulseCycle: TimeInterval = 2.4
+    private static let pulseActiveFraction = 0.7
+
+    @Environment(\.designSystemPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let accent = Color(designSystemColor: .accentPrimary, palette: palette)
+        HStack(spacing: 6) {
+            Image(nsImage: DesignSystemImages.Color.Size24.duckDuckGo)
+                .resizable()
+                .frame(width: 18, height: 18)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            Text(AssistedOptOutText.agentInControl)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(Color(designSystemColor: .accentTextSecondary, palette: palette))
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .frame(height: Self.height)
+        .background(Capsule().fill(accent.opacity(0.1)))
+        .overlay(Capsule().strokeBorder(accent.opacity(0.25), lineWidth: 1))
+        .background(pulse(accent))
+        .fixedSize()
     }
 
-    private static let edgeWidth: CGFloat = 3
-    private static let glowRadius: CGFloat = 16
-    private static let pulseKey = "pulse"
-
-    private let edgeLayer = CALayer()
-    private let innerShadowLayer = CAShapeLayer()
-    private var edge = Edge.none
-    private var reduceMotionObservation: NSObjectProtocol?
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.masksToBounds = true
-        innerShadowLayer.fillRule = .evenOdd
-        innerShadowLayer.fillColor = NSColor.clear.cgColor
-        innerShadowLayer.shadowOffset = .zero
-        innerShadowLayer.shadowRadius = Self.glowRadius
-        innerShadowLayer.shadowOpacity = 0
-        edgeLayer.borderWidth = Self.edgeWidth
-        edgeLayer.borderColor = NSColor.clear.cgColor
-        layer?.addSublayer(innerShadowLayer)
-        layer?.addSublayer(edgeLayer)
-        reduceMotionObservation = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.applyEdge() }
+    @ViewBuilder
+    private func pulse(_ accent: Color) -> some View {
+        if !reduceMotion {
+            TimelineView(.animation) { context in
+                let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.pulseCycle) / Self.pulseCycle
+                let linear = min(cycle / Self.pulseActiveFraction, 1)
+                let progress = 1 - (1 - linear) * (1 - linear)
+                CapsuleRing(spread: Self.pulseSpread * progress)
+                    .fill(accent.opacity(0.22 * (1 - progress)), style: FillStyle(eoFill: true))
+            }
         }
     }
 
-    deinit {
-        reduceMotionObservation.map(NSWorkspace.shared.notificationCenter.removeObserver)
+    private struct CapsuleRing: Shape {
+        let spread: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            var path = Capsule().path(in: rect.insetBy(dx: -spread, dy: -spread))
+            path.addPath(Capsule().path(in: rect))
+            return path
+        }
+    }
+}
+
+/// Sits over the broker page while DuckDuckGo holds it and shows the not-allowed cursor. The locked web view ignores events, so it can't set a cursor of its own.
+@MainActor
+final class AssistedOptOutPageLockView: NSView {
+    var isLocked = false {
+        didSet {
+            guard isLocked != oldValue else { return }
+            isHidden = !isLocked
+            guard isMouseInside else { return }
+            (isLocked ? NSCursor.operationNotAllowed : NSCursor.arrow).set()
+        }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isHidden = true
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
     }
 
     @available(*, unavailable)
@@ -254,80 +282,33 @@ final class AssistedOptOutEdgeOverlayView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        nil
+    private var isMouseInside: Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        edgeLayer.frame = bounds
-        innerShadowLayer.frame = bounds
-        innerShadowLayer.path = Self.ringPath(outside: bounds, width: Self.glowRadius * 3)
-        CATransaction.commit()
+    override func cursorUpdate(with event: NSEvent) {
+        guard isLocked else { return }
+        NSCursor.operationNotAllowed.set()
     }
 
-    private static func ringPath(outside rect: CGRect, width: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.addRect(rect.insetBy(dx: -width, dy: -width))
-        path.addRect(rect)
-        return path
-    }
-
-    func setEdge(_ edge: Edge) {
-        guard edge != self.edge else { return }
-        self.edge = edge
-        applyEdge()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        applyEdge()
-    }
-
-    private func applyEdge() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            updateEdgeColors()
-        }
-    }
-
-    private func updateEdgeColors() {
-        innerShadowLayer.removeAnimation(forKey: Self.pulseKey)
-        guard edge == .user else {
-            edgeLayer.borderColor = NSColor.clear.cgColor
-            innerShadowLayer.fillColor = NSColor.clear.cgColor
-            innerShadowLayer.shadowOpacity = 0
-            return
-        }
-        let color = NSColor(designSystemColor: .statusYellowPrimary, palette: .default)
-        edgeLayer.borderColor = color.cgColor
-        innerShadowLayer.fillColor = color.cgColor
-        innerShadowLayer.shadowColor = color.cgColor
-        innerShadowLayer.shadowOpacity = 0.5
-
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let pulse = CABasicAnimation(keyPath: "shadowOpacity")
-        pulse.fromValue = 0.8
-        pulse.toValue = 0.3
-        pulse.duration = 0.8
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        innerShadowLayer.add(pulse, forKey: Self.pulseKey)
+    override func mouseMoved(with event: NSEvent) {
+        guard isLocked else { return }
+        NSCursor.operationNotAllowed.set()
     }
 }
 
-/// Covers the page area until the broker page loads. It shows the intro before the user starts, then a loading placeholder.
 @MainActor
 struct AssistedOptOutPageCover: View {
     @Environment(\.designSystemPalette) private var palette
     @ObservedObject var session: AssistedOptOutSession
+    let close: () -> Void
+    let loadFavicon: @MainActor (AssistedOptOut.DataBroker) async -> Data?
 
     var body: some View {
         Group {
             if session.phase == .ready {
-                AssistedOptOutIntroView(session: session)
+                AssistedOptOutIntroView(session: session, close: close, loadFavicon: loadFavicon)
             } else {
                 loadingPlaceholder
             }

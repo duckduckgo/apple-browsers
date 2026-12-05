@@ -244,6 +244,7 @@ class SwipeTabsCoordinator: NSObject {
     private let allowsSubscriptionUpsellProvider: () -> Bool
     private let hasInlineSearchInput: (Tab?) -> Bool
     private let usesMinimalChromeForWebPages: () -> Bool
+    private let applicationStateProvider: () -> UIApplication.State
     private let pixelFiring: PixelFiring?
 
     let selectTab: (Tab) -> Void
@@ -289,6 +290,7 @@ class SwipeTabsCoordinator: NSObject {
          allowsSubscriptionUpsellProvider: @escaping () -> Bool,
          hasInlineSearchInput: @escaping (Tab?) -> Bool = { _ in false },
          usesMinimalChromeForWebPages: @escaping () -> Bool = { false },
+         applicationStateProvider: @escaping () -> UIApplication.State = { UIApplication.shared.applicationState },
          pixelFiring: PixelFiring? = PixelKit.shared,
          selectTab: @escaping (Tab) -> Void,
          newTab: @escaping () -> Void,
@@ -306,6 +308,7 @@ class SwipeTabsCoordinator: NSObject {
         self.allowsSubscriptionUpsellProvider = allowsSubscriptionUpsellProvider
         self.hasInlineSearchInput = hasInlineSearchInput
         self.usesMinimalChromeForWebPages = usesMinimalChromeForWebPages
+        self.applicationStateProvider = applicationStateProvider
         self.pixelFiring = pixelFiring
         self.selectTab = selectTab
         self.newTab = newTab
@@ -592,9 +595,13 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
     func updateFullScreenSnapshot(forTab tab: Tab) {
         guard !floatingUIManager.isFloatingUIEnabled else { return }
+        // Forcing a screen update is only safe for an on-screen hierarchy in an active app. Otherwise
+        // keep whatever was stored before; with nothing stored, swipe-back uses the tab switcher thumbnail.
+        let superview = coordinator.superview
+        guard superview.window != nil, !superview.bounds.isEmpty, applicationStateProvider() == .active else { return }
         // Tab-switcher entry can dismiss editing synchronously in the same run loop.
         // Capture the restored layout rather than the last rendered focused frame.
-        coordinator.superview.layoutIfNeeded()
+        superview.layoutIfNeeded()
         guard let snapshot = makeFullScreenSnapshot(afterScreenUpdates: true) else { return }
         tabPreviewsSource.updateFullScreenSnapshot(snapshot, forTab: tab)
     }
@@ -612,7 +619,10 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         swipeOverlayView?.alpha = 0
         defer { swipeOverlayView?.alpha = priorAlpha }
 
-        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size)
+        // Standard range keeps the snapshot out of the extended-range colour conversion path.
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.preferredRange = .standard
+        let renderer = UIGraphicsImageRenderer(size: superview.bounds.size, format: format)
         return renderer.image { _ in
             superview.drawHierarchy(in: superview.bounds, afterScreenUpdates: afterScreenUpdates)
         }

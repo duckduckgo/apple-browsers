@@ -30,7 +30,8 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         static let customizeButtonTopMargin: CGFloat = 10
         static let customizeButtonTrailingMargin: CGFloat = 20
         static let customizeButtonSize: CGFloat = 44
-        static let portraitContentTopInset: CGFloat = 96
+        static let portraitContentTopInset: CGFloat = 64
+        static let restingInputCardBottomMargin: CGFloat = 8
         static let stickySearchInputTopMargin: CGFloat = 8
         static let entranceTranslation: CGFloat = 12
         static let entranceDuration: TimeInterval = 0.25
@@ -375,6 +376,8 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         }
         if let searchInputView {
             blocksStackView.bringSubviewToFront(searchInputView)
+            // The parked input's fitting height includes its card's bottom margin, which the next module's gap absorbs.
+            blocksStackView.setCustomSpacing(-Metrics.restingInputCardBottomMargin, after: searchInputView)
         }
     }
 
@@ -512,6 +515,10 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
     func searchInputTransitionFrame(in targetView: UIView) -> CGRect? {
         // Once the page has scrolled, the slot's place is no longer where it was when focus began.
         searchInputFrame(in: targetView, scrolledBy: 0, usesFocusStartFrame: scrollDistanceSinceEditingBegan == 0)
+    }
+
+    var modulesOverlapWithSearchInput: CGFloat {
+        Metrics.restingInputCardBottomMargin
     }
 
     func focusedPoseSearchInputFrame(in targetView: UIView) -> CGRect? {

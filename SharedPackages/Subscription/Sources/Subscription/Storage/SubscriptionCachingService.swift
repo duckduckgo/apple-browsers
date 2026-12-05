@@ -22,7 +22,7 @@ import FoundationExtensions
 import os.log
 
 /// Manages caching of `DuckDuckGoSubscription` with thread-safe access and expiration logic.
-public protocol SubscriptionCachingService {
+protocol SubscriptionCachingService {
 
     /// Returns `true` if a non-expired cached subscription exists. Safe to call synchronously.
     var isPresent: Bool { get }
@@ -52,7 +52,7 @@ public protocol SubscriptionCachingService {
 /// Expiration is determined by:
 /// - In DEBUG builds: default 20-minute expiration (avoids immediate invalidation of short-lived test subscriptions)
 /// - In release builds: the subscription's `expiresOrRenewsAt` date if it is in the future, otherwise default expiration
-public actor DefaultSubscriptionCachingService: SubscriptionCachingService {
+actor DefaultSubscriptionCachingService: SubscriptionCachingService {
 
     // nonisolated(unsafe): UserDefaultsCache is backed by UserDefaults which is thread-safe.
     // set() and get() are actor-isolated and serialized; reset() is nonisolated and may run

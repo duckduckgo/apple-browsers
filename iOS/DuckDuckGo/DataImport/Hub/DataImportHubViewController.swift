@@ -144,7 +144,7 @@ extension DataImportHubViewController: ImportPasswordsViaSyncViewControllerDeleg
     func importPasswordsViaSyncViewControllerDidRequestOpenSync(_ viewController: ImportPasswordsViaSyncViewController) {
         PixelKit.fire(Pixel.Event.importHubSyncOpenSettingsTapped)
 
-        let source = SyncSettingsViewController.SourceConstants.passwordsImportPromotion
+        let source = SyncSettingsViewController.SourceConstants.passwordsImportPromotionDataImportHub
         if let settingsVC = navigationController?.children.first as? SettingsHostingController {
             navigationController?.popToRootViewController(animated: true)
             settingsVC.viewModel.shouldPresentSyncViewWithSource(source)

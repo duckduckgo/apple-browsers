@@ -45,18 +45,21 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         static let bookmarksAnotherDevicePromotion = "promotion_bookmarks_multi_device"
         static let passwordsAnotherDevicePromotion = "promotion_passwords_multi_device"
         static let passwordsImportPromotion = "promotion_passwords_import"
+        static let passwordsImportPromotionAutofillSettings = "promotion_passwords_import_autofill_settings"
+        static let passwordsImportPromotionDataImportHub = "promotion_passwords_import_data_import_hub"
         static let settingsPage = "settings_page"
         static let remoteMessage = "remote_message"
         static let aiChat = "ai_chat"
         static let aiChatHistory = "ai_chat_history"
 
         static let sourcesWithoutClassicPixelValue: Set<String> = [
-            passwordsImportPromotion, settingsPage, remoteMessage, aiChat, aiChatHistory
+            passwordsImportPromotion, passwordsImportPromotionAutofillSettings, passwordsImportPromotionDataImportHub,
+            settingsPage, remoteMessage, aiChat, aiChatHistory, deepLink
         ]
         static let syncRecoveryPromptContextName = "sync_recovery_prompt"
         static let pairingFromDuckCom = "typed_url_duck_com"
         static let pairingFromDuckAI = "typed_url_duck_ai"
-        static let deepLinkContextName = "deep_link"
+        static let deepLink = "deep_link"
     }
 
     enum AutoRestorePromptSource: String {
@@ -220,7 +223,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
                 UserDefaults.standard.set(ServerEnvironment.production.description, forKey: UserDefaultsWrapper<String>.Key.syncEnvironment.rawValue)
             },
             autoRestoreProvider: syncAutoRestoreHandler,
-            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
+            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow),
+            deviceActivityViewModel: DeviceActivityViewModel.make(syncService: syncService),
+            notificationSettingsViewModel: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings())
         )
         self.viewModel = viewModel
 
@@ -234,6 +239,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         setUpSyncInvalidObjectsInfo(viewModel)
         setUpSyncFeatureFlags(viewModel)
         setUpAIChatSyncFeatureFlag(viewModel)
+        setUpDeviceActivityFeatureFlag(viewModel)
+        setUpPendingLoginEvents(viewModel)
+        setUpSyncNotificationsFeatureFlag(viewModel)
         refreshForState(syncService.authState)
 
         syncService.authStatePublisher
@@ -250,6 +258,40 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     
     @MainActor required dynamic init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func showDeviceActivity() {
+        guard viewModel.canShowDeviceActivity else { return }
+        let showActivity = { [weak self] in
+            guard let self, self.viewModel.canShowDeviceActivity,
+                  !self.viewModel.isDeviceActivityPresented else { return }
+            self.navigationController?.popToViewController(self, animated: false)
+            self.viewModel.isDeviceActivityPresented = true
+        }
+        let presenter: UIViewController
+        if let navigationController, navigationController.presentedViewController != nil {
+            presenter = navigationController
+        } else {
+            presenter = self
+        }
+        guard let sheet = presenter.presentedViewController else {
+            showActivity()
+            return
+        }
+
+        let dismissSheet = {
+            guard presenter.presentedViewController === sheet else {
+                showActivity()
+                return
+            }
+            presenter.dismiss(animated: false, completion: showActivity)
+        }
+        if sheet.presentedViewController != nil {
+            // Complete the nested dismissal before removing its presenter.
+            sheet.dismiss(animated: false, completion: dismissSheet)
+        } else {
+            dismissSheet()
+        }
     }
 
     func authenticateUser(completion: @escaping (UserAuthenticator.AuthError?) -> Void) {
@@ -288,6 +330,46 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             .sink { [weak self] in
                 guard let self else { return }
                 viewModel.isAIChatSyncEnabled = self.featureFlagger.isFeatureOn(.aiChatSync)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setUpPendingLoginEvents(_ viewModel: SyncSettingsViewModel) {
+        syncService.pendingLoginEventsPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak viewModel] events in
+                viewModel?.pendingLoginEvents = events.map { .init(id: $0.id, deviceName: $0.deviceName) }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setUpDeviceActivityFeatureFlag(_ viewModel: SyncSettingsViewModel) {
+        viewModel.isDeviceActivityAvailable = featureFlagger.isFeatureOn(.syncLoginAuditLog)
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                let isAvailable = self.featureFlagger.isFeatureOn(.syncLoginAuditLog)
+                viewModel.isDeviceActivityAvailable = isAvailable
+                if !isAvailable {
+                    viewModel.isDeviceActivityPresented = false
+                    viewModel.deviceActivityViewModel?.cancelAndClear()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private var areSyncNotificationsAvailable: Bool {
+        featureFlagger.isFeatureOn(.syncLoginAuditLog) && featureFlagger.isFeatureOn(.syncLoginNotification)
+    }
+
+    private func setUpSyncNotificationsFeatureFlag(_ viewModel: SyncSettingsViewModel) {
+        viewModel.areSyncNotificationsAvailable = areSyncNotificationsAvailable
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                viewModel.areSyncNotificationsAvailable = self.areSyncNotificationsAvailable
             }
             .store(in: &cancellables)
     }

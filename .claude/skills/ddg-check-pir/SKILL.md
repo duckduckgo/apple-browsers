@@ -79,7 +79,7 @@ python3 "$P" run --platform ios --config ~/pir-runs/example/config.json \
   --token-file /local/path/to/token --check-config
 ```
 
-Use `--platform macos` for the macOS PIR agent and `--device ipad` on iOS build and run commands for an iPad.
+Use `--platform macos` for the macOS PIR agent (VM: `vm.md`) and `--device ipad` on iOS build and run commands.
 
 `build` records the source fingerprint and executable hash; later commands reject a stale build, so rebuild after source
 changes. On macOS it turns on debug deployment, builds a private DEBUG browser under `DerivedData/ddg-check-pir/macos/`

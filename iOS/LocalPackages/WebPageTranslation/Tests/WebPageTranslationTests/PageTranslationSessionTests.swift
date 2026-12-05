@@ -34,6 +34,8 @@ struct PageTranslationSessionTests {
         var suspendsApply = false
         private var applyContinuation: CheckedContinuation<Void, Never>?
 
+        /// When set, the n-th apply reports `writes[n]` written instead of every update.
+        var writes: [Int] = []
         var isApplySuspended: Bool { applyContinuation != nil }
 
         func resumeApply() {
@@ -51,13 +53,15 @@ struct PageTranslationSessionTests {
             if suspendsApply {
                 await withCheckedContinuation { applyContinuation = $0 }
             }
-            return updates.count
+            return writes.isEmpty ? updates.count : writes[applied.count - 1]
         }
     }
 
     /// Answers with each unit's text plus " (en)"; with `suspends`, waits until `resume()`.
     private final class FakeTranslator: PageTranslating, @unchecked Sendable {
         var suspends = false
+        /// The 0-based call that throws.
+        var failsOnCall: Int?
         private(set) var calls: [(units: [PageTranslationUnit], pairID: String)] = []
         private var continuation: CheckedContinuation<Void, Never>?
 
@@ -65,6 +69,9 @@ struct PageTranslationSessionTests {
 
         func translate(_ units: [PageTranslationUnit], pairID: String) async throws -> [PageTranslationUpdate] {
             calls.append((units, pairID))
+            if calls.count - 1 == failsOnCall {
+                throw ExtractFailure()
+            }
             if suspends {
                 await withCheckedContinuation { continuation = $0 }
             }
@@ -108,9 +115,23 @@ struct PageTranslationSessionTests {
 
     private final class ProgressSpy: PageTranslationProgress {
         var events: [String] = []
+        var states: [PageTranslationSession.State] = []
+        var failures: [PageTranslationFailure] = []
 
-        func translationDidStart() { events.append("start") }
-        func translationDidProgress(_ fraction: Double) { events.append("\(fraction)") }
+        /// Also records each state in `events`, so a test can check where it falls among the progress calls.
+        var recordsStatesInEvents = false
+
+        func translationStateDidChange(_ state: PageTranslationSession.State) {
+            states.append(state)
+            if recordsStatesInEvents { events.append("state:\(state)") }
+        }
+        func translationDidFail(_ failure: PageTranslationFailure) { failures.append(failure) }
+        func translationDidProgress(_ progress: PageTranslationSession.Progress) {
+            switch progress {
+            case .downloading(let fraction): events.append("downloading \(fraction)")
+            case .translating(let fraction): events.append("translating \(fraction)")
+            }
+        }
         func translationDidFinish() { events.append("finish") }
     }
 
@@ -176,19 +197,19 @@ struct PageTranslationSessionTests {
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "0.4", "0.8", "1.0", "finish"])
+        #expect(progress.events == ["translating 0.4", "translating 0.8", "translating 1.0", "finish"])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("the bar finishes once the visible units are applied, and the rest of the page carries on", .timeLimit(.minutes(1)))
-    func finishesProgressWhenTheVisibleUnitsAreApplied() async {
+    @Test("progress tracks the whole page, visible units first", .timeLimit(.minutes(1)))
+    func tracksTheWholePageVisibleFirst() async {
         bridge.units = units(visible: [5])
         let session = makeSession(characterLimit: { 2 })
 
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "1.0", "finish"])
+        #expect(progress.events == ["translating 0.2", "translating 0.6", "translating 1.0", "finish"])
         #expect(bridge.applied.count == 3)
     }
 
@@ -207,7 +228,7 @@ struct PageTranslationSessionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("cancel stops before the next apply and leaves the progress bar to the navigation", .timeLimit(.minutes(1)))
+    @Test("cancel stops before the next apply and reports no progress", .timeLimit(.minutes(1)))
     func cancelDoesNotFinishProgress() async {
         bridge.units = units(visible: [5])
         translator.suspends = true
@@ -223,11 +244,11 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.count == 1)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start"])
+        #expect(progress.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("an apply that returns after a cancel moves no bar", .timeLimit(.minutes(1)))
+    @Test("an apply that returns after a cancel reports no progress", .timeLimit(.minutes(1)))
     func applyAfterCancelReportsNothing() async {
         bridge.units = units(visible: [5])
         bridge.suspendsApply = true
@@ -242,12 +263,12 @@ struct PageTranslationSessionTests {
         await waitUntilDone(session)
 
         #expect(bridge.applied.count == 1)
-        #expect(progress.events == ["start"])
+        #expect(progress.events.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a download fills the first 80% of the bar, then the visible part the rest", .timeLimit(.minutes(1)))
-    func downloadThenTranslateProgress() async {
+    @Test("the download and the translation each report progress from zero", .timeLimit(.minutes(1)))
+    func downloadThenTranslateEachFillFromZero() async {
         bridge.units = units(visible: Set(1...5))
         translator.downloadProgress = [0.5, 1]
         let session = makeSession()
@@ -255,12 +276,12 @@ struct PageTranslationSessionTests {
         session.start(offer)
         await waitUntilDone(session)
 
-        #expect(progress.events == ["start", "0.4", "0.8", "1.0", "finish"])
+        #expect(progress.events == ["downloading 0.5", "downloading 1.0", "translating 0.0", "translating 1.0", "finish"])
         #expect(bridge.applied.count == 1)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("cancelling during the download stops the session without finishing the bar", .timeLimit(.minutes(1)))
+    @Test("cancelling during the download stops the session without a finish", .timeLimit(.minutes(1)))
     func cancelDuringDownloadStopsTheSession() async {
         bridge.units = units(visible: [5])
         translator.downloadProgress = [0.5]
@@ -269,7 +290,7 @@ struct PageTranslationSessionTests {
 
         session.start(offer)
         // Stops when the time limit cancels the test, so a session that never downloads fails instead of hanging.
-        while (!translator.isDownloadHeld || progress.events.count < 2) && !Task.isCancelled {
+        while (!translator.isDownloadHeld || progress.events.isEmpty) && !Task.isCancelled {
             await Task.yield()
         }
         session.cancel()
@@ -278,11 +299,11 @@ struct PageTranslationSessionTests {
         #expect(translator.stoppedListening)
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "0.4"])
+        #expect(progress.events == ["downloading 0.5"])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a failed download ends the translation and finishes the bar", .timeLimit(.minutes(1)))
+    @Test("a failed download ends the translation and reports a finish", .timeLimit(.minutes(1)))
     func downloadFailureFinishesQuietly() async {
         bridge.units = units(visible: [5])
         translator.downloadProgress = [0.5]
@@ -294,7 +315,42 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "0.4", "finish"])
+        #expect(progress.events == ["downloading 0.5", "finish"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a cancel after a batch was applied reports no finish", .timeLimit(.minutes(1)))
+    func cancelReportsNoFinish() async {
+        bridge.units = units(visible: [])
+        bridge.suspendsApply = true
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        while !bridge.isApplySuspended {
+            await Task.yield()
+        }
+        bridge.resumeApply()
+        while !(bridge.isApplySuspended && bridge.applied.count == 2) {
+            await Task.yield()
+        }
+        session.cancel()
+        bridge.resumeApply()
+        await waitUntilDone(session)
+
+        #expect(progress.events == ["translating 0.4"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("finish comes after the final state change", .timeLimit(.minutes(1)))
+    func finishFollowsTheFinalState() async {
+        bridge.units = units(visible: [5])
+        progress.recordsStatesInEvents = true
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.events.suffix(2) == ["state:fullyTranslated", "finish"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -306,11 +362,11 @@ struct PageTranslationSessionTests {
         await waitUntilDone(session)
 
         #expect(translator.calls.isEmpty)
-        #expect(progress.events == ["start", "finish"])
+        #expect(progress.events == ["finish"])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("an error ends the translation and finishes the progress bar", .timeLimit(.minutes(1)))
+    @Test("an error ends the translation and reports a finish", .timeLimit(.minutes(1)))
     func errorFinishesProgress() async {
         bridge.extractError = ExtractFailure()
         let session = makeSession()
@@ -320,7 +376,7 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.isEmpty)
         #expect(bridge.applied.isEmpty)
-        #expect(progress.events == ["start", "finish"])
+        #expect(progress.events == ["finish"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -340,5 +396,196 @@ struct PageTranslationSessionTests {
 
         #expect(translator.calls.count == 1)
         #expect(bridge.applied.count == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("the visible units applying makes the page partly translated, then the rest fully translated", .timeLimit(.minutes(1)))
+    func partlyThenFullyTranslated() async {
+        bridge.units = units(visible: [5])
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .partiallyTranslated, .fullyTranslated])
+        #expect(session.state == .fullyTranslated)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("nothing written goes back to idle when the translation ends", .timeLimit(.minutes(1)))
+    func idleWhenNothingWasWritten() async {
+        bridge.units = units(visible: [5])
+        bridge.writes = [0, 0, 0]
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .idle])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a later batch that writes after an empty viewport makes the page partly translated", .timeLimit(.minutes(1)))
+    func translatedWhenALaterBatchWrites() async {
+        bridge.units = units(visible: [5])
+        bridge.writes = [0, 2, 0]
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .partiallyTranslated, .fullyTranslated])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure after something was written leaves the page partly translated", .timeLimit(.minutes(1)))
+    func failureAfterAWriteIsViewportTranslated() async {
+        bridge.units = units(visible: [])
+        translator.failsOnCall = 1
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .partiallyTranslated])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure before anything was written goes back to idle", .timeLimit(.minutes(1)))
+    func failureBeforeAWriteGoesBackToIdle() async {
+        bridge.extractError = ExtractFailure()
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .idle])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a page with no units goes back to idle", .timeLimit(.minutes(1)))
+    func noUnitsGoesBackToIdle() async {
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .idle])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("an apply that returns after a cancel leaves the page idle", .timeLimit(.minutes(1)))
+    func applyAfterCancelStaysIdle() async {
+        bridge.units = units(visible: [5])
+        bridge.suspendsApply = true
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        while !bridge.isApplySuspended {
+            await Task.yield()
+        }
+        bridge.resumeApply()
+        while bridge.applied.count < 2 || !bridge.isApplySuspended {
+            await Task.yield()
+        }
+        session.cancel()
+        bridge.resumeApply()
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .partiallyTranslated, .idle])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("cancel goes back to idle", .timeLimit(.minutes(1)))
+    func cancelGoesBackToIdle() async {
+        bridge.units = units(visible: [5])
+        translator.suspends = true
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        while !translator.isSuspended {
+            await Task.yield()
+        }
+        session.cancel()
+        translator.resume()
+        await waitUntilDone(session)
+
+        #expect(progress.states == [.translating, .idle])
+        #expect(progress.failures.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failed download reports why", .timeLimit(.minutes(1)), arguments: [
+        (URLError(.notConnectedToInternet) as Error, PageTranslationFailure.offline),
+        (URLError(.dataNotAllowed), .offline),
+        (CocoaError(.fileReadUnknown, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]), .offline),
+        (URLError(.networkConnectionLost), .downloadFailed),
+        (CocoaError(.fileWriteOutOfSpace), .notEnoughStorage),
+        (URLError(.cannotWriteToFile, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)]), .notEnoughStorage),
+        (URLError(.timedOut), .downloadFailed),
+        (PageTranslatorError.notInstalled("fr-en-base"), .downloadFailed)
+    ])
+    func downloadFailureReportsWhy(error: Error, failure: PageTranslationFailure) async {
+        bridge.units = units(visible: [5])
+        translator.downloadError = error
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [failure])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure before anything was written reports that the page wasn't translated", .timeLimit(.minutes(1)))
+    func failureBeforeAWriteReportsTranslationFailed() async {
+        bridge.extractError = ExtractFailure()
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [.translationFailed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a page with nothing to translate reports that the page wasn't translated", .timeLimit(.minutes(1)))
+    func noUnitsReportsTranslationFailed() async {
+        let session = makeSession()
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures == [.translationFailed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a failure after something was written reports nothing", .timeLimit(.minutes(1)))
+    func failureAfterAWriteReportsNothing() async {
+        bridge.units = units(visible: [])
+        translator.failsOnCall = 1
+        let session = makeSession(characterLimit: { 2 })
+
+        session.start(offer)
+        await waitUntilDone(session)
+
+        #expect(progress.failures.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("cancelling during the download reports nothing", .timeLimit(.minutes(1)))
+    func cancelDuringDownloadReportsNothing() async {
+        translator.downloadProgress = [0.5]
+        translator.holdsDownload = true
+        let session = makeSession()
+
+        session.start(offer)
+        while !translator.isDownloadHeld && !Task.isCancelled {
+            await Task.yield()
+        }
+        session.cancel()
+        await waitUntilDone(session)
+
+        #expect(progress.failures.isEmpty)
     }
 }

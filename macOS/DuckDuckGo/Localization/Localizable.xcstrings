@@ -7136,7 +7136,7 @@
       }
     },
     "aichat.character-count" : {
-      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)",
+      "comment" : "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@). The second argument is the count as display text, such as '16.8K'; the first is the real count used to pick the plural form",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -7153,18 +7153,42 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg character"
+                      "value" : "%2$@ character"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "new",
-                      "value" : "%arg characters"
+                      "value" : "%2$@ characters"
                     }
                   }
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "aichat.default-model-nudge.format" : {
+      "comment" : "Message under the Duck.ai input after the user picked a model other than the default twice. %@ is a link reading Settings that opens Duck.ai Settings at the default model picker; keep the placeholder and position it naturally in the sentence.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can change your default model for all new chats in %@."
+          }
+        }
+      }
+    },
+    "aichat.default-model-nudge.settings" : {
+      "comment" : "Link inserted into the %@ placeholder in aichat.default-model-nudge.format. Opens Duck.ai Settings at the default model picker.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings"
           }
         }
       }
@@ -104853,7 +104877,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Ask to Skip"
+            "value" : "Ask to skip"
           }
         }
       }
@@ -104882,14 +104906,26 @@
         }
       }
     },
-    "preferences.segment-skip.title" : {
-      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings and the YouTube address bar popover",
+    "preferences.segment-skip.popover.title" : {
+      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in the YouTube address bar popover",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Skip Sponsored Content"
+          }
+        }
+      }
+    },
+    "preferences.segment-skip.title" : {
+      "comment" : "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skip sponsored content"
           }
         }
       }
@@ -107061,7 +107097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "DuckDuckGo removes video ads on YouTube, so you can watch videos without interruption. You can also skip paid promotions within videos."
+            "value" : "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption."
           }
         }
       }
@@ -107139,7 +107175,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Always Off"
+            "value" : "Always off"
           }
         },
         "es" : {
@@ -107199,7 +107235,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Always On"
+            "value" : "Always on"
           }
         },
         "es" : {
@@ -107439,7 +107475,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Disable Until Relaunch"
+            "value" : "Disable until relaunch"
           }
         },
         "es" : {
@@ -128293,6 +128329,18 @@
         }
       }
     },
+    "vpn.excluded.domains.reconnect.notice" : {
+      "comment" : "Note in the excluded websites view explaining that changes may take time to apply and that restarting the VPN applies them now",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changes will take effect in a few minutes. Restart the VPN to apply now."
+          }
+        }
+      }
+    },
     "vpn.excluded.domains.title" : {
       "comment" : "Title for the excluded sites view",
       "extractionState" : "extracted_with_value",
@@ -139089,6 +139137,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расширение браузера"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.accept" : {
+      "comment" : "Button that grants an updated extension its new permissions and turns it back on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept Permissions"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.message" : {
+      "comment" : "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An update turned %@ off. To turn it back on, accept its new permissions:"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.title" : {
+      "comment" : "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs new permissions"
           }
         }
       }

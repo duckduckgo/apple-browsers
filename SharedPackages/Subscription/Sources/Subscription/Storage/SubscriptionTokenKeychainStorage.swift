@@ -43,11 +43,6 @@ public extension KeychainManager.Pixel {
     }
 }
 
-public enum KeychainErrorAuthVersion: String {
-    case v1
-    case v2
-}
-
 public final class SubscriptionTokenKeychainStorage: AuthTokenStoring {
 
     private let errorEventsHandler: (AccountKeychainAccessType, AccountKeychainAccessError) -> Void

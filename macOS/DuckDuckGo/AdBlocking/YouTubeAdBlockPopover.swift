@@ -97,6 +97,7 @@ final class YouTubeAdBlockViewModel: ObservableObject {
     private let preferences: YouTubeAdBlockingPreferences
     private let adBlockingAvailability: AdBlockingAvailabilityProviding
     private let reloadPage: () -> Void
+    private let pixelFiring: PixelFiring?
     /// Wired by `AddressBarButtonsViewController` after the popover is created so it can close
     /// the popover before presenting the Report Broken Site sheet.
     var sendBreakageReport: () -> Void = {}
@@ -120,11 +121,17 @@ final class YouTubeAdBlockViewModel: ObservableObject {
         preferences.isSegmentSkipAvailable
     }
 
+    /// Turning Segment Skip on here while this is shown grants its analytics consent, as in Settings.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        preferences.isSegmentSkipDisclaimerVisible
+    }
+
     var segmentSkipSetting: SegmentSkipSetting {
         get { preferences.segmentSkipSetting }
         set {
             objectWillChange.send()
-            preferences.segmentSkipSetting = newValue
+            // `preferences` has no pixel firing (see `init`), so the popover fires the settings pixel itself.
+            preferences.setSegmentSkipSetting(newValue, pixelFiring: pixelFiring)
         }
     }
 
@@ -132,8 +139,10 @@ final class YouTubeAdBlockViewModel: ObservableObject {
     @Published var backgroundColor: NSColor = .clear
 
     init(adBlockingAvailability: AdBlockingAvailabilityProviding,
-         reloadPage: @escaping () -> Void = {}) {
+         reloadPage: @escaping () -> Void = {},
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.adBlockingAvailability = adBlockingAvailability
+        self.pixelFiring = pixelFiring
         // Popover owns its own preferences with `pixelFiring: nil` — popover-driven toggles only
         // fire the dedicated popover pixels. The `adBlockingExtensionEnabled` / `_Disabled` pair
         // is the Settings-source signal, still wired through the Settings preferences instance.
@@ -143,6 +152,7 @@ final class YouTubeAdBlockViewModel: ObservableObject {
         )
         self.reloadPage = reloadPage
         self.isRemotelyDisabled = adBlockingAvailability.isRemotelyDisabled
+        preferences.pinSegmentSkipDisclosure()
 
         // Initial dropdown selection mirrors the live state: an active session-scoped
         // "Disable Until Relaunch" override wins over the persisted on/off preference.
@@ -156,9 +166,9 @@ final class YouTubeAdBlockViewModel: ObservableObject {
     }
 
     @MainActor
-    func openLearnMore() {
+    func openSegmentSkipLearnMore() {
         dismissPopover()
-        preferences.openLearnMoreURL()
+        preferences.openSegmentSkipLearnMoreURL()
     }
 
     func handleSendBreakageReport() {
@@ -232,7 +242,9 @@ struct YouTubeAdBlockView: View {
 
                 // Sponsor skipping does not depend on ad blocking, so it stays usable here, as in Settings.
                 if viewModel.isSegmentSkipAvailable {
-                    SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting, onLearnMore: viewModel.openLearnMore)
+                    SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting,
+                                       showsDisclaimer: viewModel.isSegmentSkipDisclaimerVisible,
+                                       onLearnMore: viewModel.openSegmentSkipLearnMore)
                         .popoverRowContainer()
                 }
             } else {
@@ -241,7 +253,9 @@ struct YouTubeAdBlockView: View {
 
                     if viewModel.isSegmentSkipAvailable {
                         Divider()
-                        SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting, onLearnMore: viewModel.openLearnMore)
+                        SegmentSkipRowView(currentSetting: $viewModel.segmentSkipSetting,
+                                           showsDisclaimer: viewModel.isSegmentSkipDisclaimerVisible,
+                                           onLearnMore: viewModel.openSegmentSkipLearnMore)
                     }
                 }
                 .popoverRowContainer()
@@ -339,6 +353,7 @@ struct YouTubeAdBlockRowView: View {
 struct SegmentSkipRowView: View {
 
     @Binding var currentSetting: SegmentSkipSetting
+    let showsDisclaimer: Bool
     let onLearnMore: () -> Void
 
     private enum Layout {
@@ -355,7 +370,7 @@ struct SegmentSkipRowView: View {
                     .frame(width: Layout.iconSize, height: Layout.iconSize)
                     .foregroundColor(Color(designSystemColor: .textPrimary))
 
-                Text(UserText.segmentSkipTitle)
+                Text(UserText.segmentSkipPopoverTitle)
                     .font(.system(size: 13))
                     .foregroundColor(Color(designSystemColor: .textPrimary))
                     .lineLimit(1)
@@ -387,12 +402,14 @@ struct SegmentSkipRowView: View {
                     .foregroundColor(Color(designSystemColor: .textSecondary))
                     .fixedSize(horizontal: false, vertical: true)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(UserText.segmentSkipPopoverDisclaimer)
-                        .font(.system(size: 12))
-                        .foregroundColor(Color(designSystemColor: .textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                    TextButton(UserText.youTubeAdBlockingLearnMoreButton, fontSize: 12, action: onLearnMore)
+                if showsDisclaimer {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(UserText.segmentSkipPopoverDisclaimer)
+                            .font(.system(size: 12))
+                            .foregroundColor(Color(designSystemColor: .textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                        TextButton(UserText.youTubeAdBlockingLearnMoreButton, fontSize: 12, action: onLearnMore)
+                    }
                 }
             }
             .padding(.leading, Layout.descriptionLeadingInset)

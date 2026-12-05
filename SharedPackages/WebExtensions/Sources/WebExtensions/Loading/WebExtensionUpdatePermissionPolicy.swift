@@ -44,6 +44,20 @@ struct WebExtensionUpdatePermissionPolicy {
         }
     }
 
+    /// The access `canActivate` finds missing, so the user can be asked for exactly that.
+    func missingAccess(for webExtension: WKWebExtension, settings: WebExtensionPermissionSettings?, now: Date = Date()) -> WebExtensionPermissionRequest {
+        let settings = settings ?? WebExtensionPermissionSettings()
+        let permissions = webExtension.requestedPermissions.filter { (settings.grantedPermissions[$0.rawValue] ?? .distantPast) <= now }
+        let appPermissions = WebExtensionAppPermission.allCases.filter {
+            webExtension.requiresPermission($0.rawValue) && settings.grantedAppPermissions[$0.rawValue] == nil
+        }
+        let approvedPatterns = settings.grantedMatchPatterns.compactMap { pattern, expiry in
+            expiry > now ? try? WKWebExtension.MatchPattern(string: pattern) : nil
+        }
+        let matchPatterns = webExtension.allRequestedMatchPatterns.filter { !covered($0, by: approvedPatterns) }
+        return WebExtensionPermissionRequest(permissions: permissions, matchPatterns: matchPatterns, appPermissions: Set(appPermissions))
+    }
+
     private func covered(_ requested: WKWebExtension.MatchPattern, by approved: [WKWebExtension.MatchPattern]) -> Bool {
         if requested.scheme == "*" {
             // Separate HTTP and HTTPS approvals cover a wildcard scheme without broadening access.

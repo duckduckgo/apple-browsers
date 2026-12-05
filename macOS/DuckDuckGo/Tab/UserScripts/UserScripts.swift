@@ -29,6 +29,7 @@ import Persistence
 import PixelKit
 import SERPInstallOrigin
 import SERPSettings
+import SegmentSkipPrefixList
 import SpecialErrorPages
 import Subscription
 import UserScript
@@ -106,6 +107,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = NSApp.delegateTyped.duckAiNativeStorageHandler,
          segmentSkipPreferences: SegmentSkipPreferences = NSApp.delegateTyped.segmentSkipPreferences,
          segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = NSApp.delegateTyped.segmentSkipSegmentsProvider,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager = NSApp.delegateTyped.segmentSkipPrefixList,
          selectionToolsConfigs: SelectionToolsConfigs = NSApp.delegateTyped.selectionToolsConfigs,
          selectionSkillActions: SelectionSkillActions = NSApp.delegateTyped.selectionSkillActions,
          aiChatDebugURLSettings: (any KeyedStoring<AIChatDebugURLSettings>)? = nil) {
@@ -114,7 +116,8 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         let featureFlagger = sourceProvider.featureFlagger
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: segmentSkipPrefixList.mayHaveSegments(videoID:))
         selectionToolsSubfeature = SelectionToolsSubfeature(configs: selectionToolsConfigs, skillActions: selectionSkillActions)
         if #available(macOS 15.4, *) {
             chromeWebStoreUserScript = ChromeWebStoreUserScript(serviceProvider: {

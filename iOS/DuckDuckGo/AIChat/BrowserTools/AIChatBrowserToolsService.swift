@@ -389,9 +389,10 @@ extension AIChatBrowserToolsService {
 
     func ownerDidNavigate(tabID: String, url: URL?) {
         guard isEnabled else { return }
+        let reportedURL = url?.isFileURL == true ? nil : url?.absoluteString
         for binding in bindings.values where binding.ownerTabID == tabID {
             binding.source?.pushBrowserToolsTabChanged(AIChatTabChangedData(
-                tabId: tabID, url: url?.absoluteString, isAttachable: url.map { !AIChatTabMetadata.shouldExcludeFromTabPicker($0) }))
+                tabId: tabID, url: reportedURL, isAttachable: url.map { !AIChatTabMetadata.shouldExcludeFromTabPicker($0) }))
         }
     }
 }

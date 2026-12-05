@@ -63,7 +63,7 @@ class ShareViewController: SLComposeServiceViewController {
 
     private func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            if let url = item as? URL {
+            if let url = item as? URL, !url.isFileURL {
                 self?.open(url: url)
             }
         }

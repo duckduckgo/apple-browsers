@@ -42,6 +42,11 @@ public class HistoryCapture {
 
     @MainActor
     public func webViewDidCommit(url: URL) {
+        // Opened documents load from a temporary copy that is gone after relaunch, so a history entry would lead nowhere.
+        guard !url.isFileURL else {
+            self.url = nil
+            return
+        }
         let url = url.urlOrDuckDuckGoCleanQuery
         self.url = url
         historyManager.addVisit(of: url, tabID: tabID, fireTab: fireTab)

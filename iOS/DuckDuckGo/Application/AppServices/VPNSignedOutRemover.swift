@@ -25,7 +25,7 @@ import VPN
 /// Stops and removes the installed VPN when the user is signed out.
 struct VPNSignedOutRemover {
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionAccountManaging
     private let isVPNInstalled: () async -> Bool
     private let stopAndRemoveVPN: () async -> Void
 
@@ -33,7 +33,7 @@ struct VPNSignedOutRemover {
     ///   - subscriptionManager: Provides the stored token, restoring a missing one from the backup.
     ///   - isVPNInstalled: Returns whether a VPN configuration is installed.
     ///   - stopAndRemoveVPN: Stops the tunnel and removes the VPN configuration.
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionAccountManaging,
          isVPNInstalled: @escaping () async -> Bool,
          stopAndRemoveVPN: @escaping () async -> Void) {
         self.subscriptionManager = subscriptionManager

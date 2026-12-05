@@ -31,7 +31,11 @@ public enum SubscriptionAuthVersion {
     public static let current = "v2"
 }
 
-public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuthenticationStateProvider, SubscriptionTokenRefreshing {
+public protocol SubscriptionManager: SubscriptionStatusProviding,
+                                     SubscriptionURLProviding,
+                                     SubscriptionAccountManaging,
+                                     SubscriptionAccessTokenProviding,
+                                     SubscriptionTokenRefreshing {
 
     // MARK: - Environment and App Store
 
@@ -58,16 +62,6 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Tries to get an authentication token and the subscription
     func loadInitialData() async
 
-    /// Retrieve the purchased subscription.
-    /// - Parameter forceRefresh: When `true`, skips the cache and fetches the subscription from the remote backend. When `false`, returns the cached subscription if available, otherwise fetches remotely.
-    /// - Returns: The subscription if available, or `nil` if no subscription exists on the backend.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
-    /// - Note: This method may post `.subscriptionDidChange` notifications from an arbitrary async context. Subscribers must dispatch to the main thread if needed (e.g. `.receive(on: DispatchQueue.main)`).
-    @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
-
-    /// - Returns: true is a subscription (expired or not) is present, false otherwise.
-    func isSubscriptionPresent() -> Bool
-
     /// Ingests a subscription by enriching it with tier features, caching it, and posting a change notification.
     func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 
@@ -93,25 +87,7 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Checks if the user is eligible for a free trial.
     func isUserEligibleForFreeTrial() -> Bool
 
-    // MARK: - URLs
-
-    /// Subscription feature related URL that matches current environment
-    func url(for type: SubscriptionURL) -> URL
-
-    /// Purchase page URL when launched as a result of intercepted `/pro` navigation.
-    /// It is created based on current `SubscriptionURL.purchase` and inherits designated URL components from the source page that triggered redirect.
-    func urlForPurchaseFromRedirect(redirectURLComponents: URLComponents, tld: TLD) -> URL
-
-    func getCustomerPortalURL() async throws -> URL
-
-    func getWithdrawalEligibility() async throws -> WithdrawalEligibility
-
-    func withdrawSubscription() async throws -> WithdrawSubscriptionResponse
-
     // MARK: - Authentication state
-
-    /// The user email
-    var userEmail: String? { get }
 
     /// Returns the state of the locally stored token without mutating account state.
     /// This does not refresh tokens, update caches, or fall back to cached authentication state.
@@ -129,17 +105,6 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     @_spi(SubscriptionDebug)
     @discardableResult
     func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
-
-    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
-    /// When no token is stored, restores it from the backup if possible.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the stored token can't be read right now.
-    func account() async throws(SubscriptionTokenError) -> SubscriptionAccount
-
-    /// Returns the entitlements of a valid token, refreshing the token when it has expired or is about to.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no valid token can be returned right now.
-    func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement]
 
     /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
     /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
@@ -171,56 +136,14 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
 
     // MARK: - Sign-out and session cleanup
 
-    /// Sign out the user, clear and invalidate the access token and clear the subscription cache
-    func signOut(notifyUI: Bool, userInitiated: Bool) async
-
     /// Remove the stored token container and the legacy token
     func removeLocalAccount() throws
-
-    // MARK: - Features
-
-    /// Returns the features available for the current subscription, a feature is enabled only if the user has the corresponding entitlement.
-    /// - Parameter forceRefresh: When `true`, ignores the subscription and token cache and re-downloads everything.
-    /// - Returns: The subscription entitlements, or an empty array if no subscription is available.
-    func currentSubscriptionFeatures(forceRefresh: Bool) async throws -> [SubscriptionEntitlement]
-
-    /// Whether a feature is included in the Subscription.
-    /// This allows us to know if a feature is included in the current subscription.
-    func isFeatureIncludedInSubscription(_ feature: SubscriptionEntitlement) async throws -> Bool
-
-    /// Whether the feature is enabled for use.
-    /// This is mostly useful post-purchases.
-    func isFeatureEnabled(_ feature: SubscriptionEntitlement) async throws -> Bool
-
-    /// Returns the enabled status of all entitlements in a single token fetch.
-    /// This is more efficient than calling `isFeatureEnabled` multiple times.
-    func getAllEntitlementStatus() async -> EntitlementStatus
 
 }
 
 // MARK: -  Utilities
 
 extension SubscriptionManager {
-
-    /// Convenience for ``getSubscription(forceRefresh:)`` that returns the cached subscription when available.
-    @discardableResult
-    public func getSubscription() async throws -> DuckDuckGoSubscription? {
-        try await getSubscription(forceRefresh: false)
-    }
-
-    /// Whether the current subscription has an active free-trial offer. `false` on any fetch failure.
-    public func isOnFreeTrial() async -> Bool {
-        (try? await getSubscription())?.hasActiveTrialOffer ?? false
-    }
-
-    /// Whether the current subscription is active. `false` on any fetch failure.
-    public func isActiveSubscription() async -> Bool {
-        (try? await getSubscription())?.isActive ?? false
-    }
-
-    public func signOut(notifyUI: Bool) async {
-        await signOut(notifyUI: notifyUI, userInitiated: false)
-    }
 
     /// Checks whether the user is eligible to purchase the subscription, regardless of purchase platform.
     public var isSubscriptionPurchaseEligible: Bool {
@@ -1176,7 +1099,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
 }
 
-extension DefaultSubscriptionManager: SubscriptionTokenProvider {
+extension DefaultSubscriptionManager: SubscriptionAccessTokenProviding {
     public func accessToken() async throws(SubscriptionTokenError) -> String {
         try await getTokenContainer(policy: .localValid).accessToken
     }

@@ -893,7 +893,7 @@ final class AIChatModelsServiceTests: XCTestCase {
         let service = AIChatModelsService(
             session: session,
             cookieProvider: MockCookieProvider(),
-            accessTokenProvider: MockSubscriptionTokenProvider(result: .success("pro-token"))
+            accessTokenProvider: MockSubscriptionAccessTokenProvider(result: .success("pro-token"))
         )
 
         _ = try await service.fetchModels()
@@ -918,7 +918,7 @@ final class AIChatModelsServiceTests: XCTestCase {
         let service = AIChatModelsService(
             session: session,
             cookieProvider: MockCookieProvider(),
-            accessTokenProvider: MockSubscriptionTokenProvider(
+            accessTokenProvider: MockSubscriptionAccessTokenProvider(
                 result: .failure(.noTokenAvailable)
             )
         )
@@ -933,7 +933,7 @@ final class AIChatModelsServiceTests: XCTestCase {
         let service = AIChatModelsService(
             session: session,
             cookieProvider: MockCookieProvider(),
-            accessTokenProvider: MockSubscriptionTokenProvider(result: .success(""))
+            accessTokenProvider: MockSubscriptionAccessTokenProvider(result: .success(""))
         )
 
         _ = try await service.fetchModels()
@@ -946,7 +946,7 @@ final class AIChatModelsServiceTests: XCTestCase {
         let service = AIChatModelsService(
             session: session,
             cookieProvider: MockCookieProvider(),
-            accessTokenProvider: MockSubscriptionTokenProvider(result: .success(" \n\t"))
+            accessTokenProvider: MockSubscriptionAccessTokenProvider(result: .success(" \n\t"))
         )
 
         _ = try await service.fetchModels()
@@ -960,7 +960,7 @@ final class AIChatModelsServiceTests: XCTestCase {
             baseURL: URL(string: "https://untrusted.example")!,
             session: session,
             cookieProvider: MockCookieProvider(),
-            accessTokenProvider: MockSubscriptionTokenProvider(result: .success("pro-token"))
+            accessTokenProvider: MockSubscriptionAccessTokenProvider(result: .success("pro-token"))
         )
 
         _ = try await service.fetchModels()
@@ -990,7 +990,7 @@ private final class MockCookieProvider: AIChatCookieProviding {
     }
 }
 
-private struct MockSubscriptionTokenProvider: SubscriptionTokenProvider {
+private struct MockSubscriptionAccessTokenProvider: SubscriptionAccessTokenProviding {
     let result: Result<String, SubscriptionTokenError>
 
     func accessToken() async throws(SubscriptionTokenError) -> String {

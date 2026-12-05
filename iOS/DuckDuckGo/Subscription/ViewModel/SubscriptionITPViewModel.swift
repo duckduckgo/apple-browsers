@@ -64,7 +64,7 @@ final class SubscriptionITPViewModel: ObservableObject {
     private let webViewSettings: AsyncHeadlessWebViewSettings
     private let featureFlagger: FeatureFlagger
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionURLProviding & SubscriptionAccessTokenProviding,
          userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
          isInternalUser: Bool = false,
          featureFlagger: FeatureFlagger) {

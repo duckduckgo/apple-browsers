@@ -32,10 +32,10 @@ protocol SubscriptionOnboardingSubscriptionProviding {
 /// The live provider, reading the cached subscription
 @MainActor
 final class DefaultSubscriptionOnboardingSubscriptionProvider: SubscriptionOnboardingSubscriptionProviding {
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let pixelFiring: PixelFiring?
 
-    init(subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding = AppDependencyProvider.shared.subscriptionManager,
          pixelFiring: PixelFiring? = PixelKit.shared) {
         self.subscriptionManager = subscriptionManager
         self.pixelFiring = pixelFiring

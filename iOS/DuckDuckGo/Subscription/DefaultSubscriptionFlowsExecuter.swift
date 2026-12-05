@@ -41,13 +41,13 @@ public protocol SubscriptionFlowsExecuting: AnyObject {
 /// Used by both SubscriptionPagesUseSubscriptionFeature (Web flow) and native Settings cancel-downgrade.
 public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting {
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let wideEvent: WideEventManaging
     private let pendingTransactionHandler: PendingTransactionHandling
     private let notificationCenter: NotificationCenter
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionStatusProviding,
                 appStorePurchaseFlow: AppStorePurchaseFlow,
                 wideEvent: WideEventManaging,
                 pendingTransactionHandler: PendingTransactionHandling,

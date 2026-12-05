@@ -117,6 +117,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Address-bar render-performance instrumentation kill switch.
     case addressBarPerformanceInstrumentation
 
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
+
     /// Hang reporting feature flag
     case hangReporting
 
@@ -333,6 +336,8 @@ public enum DBPSubfeature: String, Equatable, PrivacySubfeature {
     case challengeSolver
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220484289854550
     case userAssistance
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220132297723303
+    case emailOptOut
 }
 
 public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
@@ -840,14 +845,17 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case canUseExchangeV2Point1
     case canSendExchangeChannelSecret
     case canWriteUnifiedDeviceList
-    case canUsePatchEndpointForLegacyDeviceRename
     case canReadUnifiedDeviceList
+    case loginAuditLog
+    case loginNotification
+    case auditLogBackgroundPolling
 
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1219096435922095?focus=true
     case improvedPairingFlow
 
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1220380918806338
     case sendSyncSetupWideEvent
+
 }
 
 public enum AutoconsentSubfeature: String, CaseIterable, PrivacySubfeature {

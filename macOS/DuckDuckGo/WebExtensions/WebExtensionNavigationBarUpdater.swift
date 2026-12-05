@@ -67,10 +67,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             for button in buttons {
                 button.isHidden = !buttonsAreVisible
             }
-            if buttonsAreVisible {
-                // A window that opened on a page without buttons could not show the prompt until now.
-                showPendingUpdatePermissionsPrompt()
-            } else {
+            if !buttonsAreVisible {
                 updatePermissionsPromptPresenter?.dismiss()
             }
         }
@@ -182,8 +179,6 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             updatePermissionsPromptPresenter?.dismiss()
         }
 
-        showPendingUpdatePermissionsPrompt()
-
         container.needsDisplay = true
     }
 
@@ -262,7 +257,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
     /// Dims the icon and marks it with a warning badge. The extension has no action while it is unloaded.
     private func applyUpdateDisabledAppearance(of webExtension: WKWebExtension, to button: ExtensionButton) {
-        let icon = webExtension.actionIcon(for: Constants.iconSize) ?? webExtension.icon(for: Constants.iconSize)
+        let screenScale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let icon = webExtension.disabledToolbarIcon(for: Constants.iconSize, screenScale: screenScale)
+
         button.image = icon?.withAlpha(Constants.updateDisabledIconOpacity)
         button.toolTip = webExtension.displayActionLabel ?? webExtension.displayName
         button.isEnabled = true
@@ -405,20 +402,6 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
         )
     }
 
-    /// Opens unasked, in the first window that can, the prompt of an extension an update turned off during launch.
-    func showPendingUpdatePermissionsPrompt() {
-        guard let presenter = updatePermissionsPromptPresenter, presenter.presentedIdentifier == nil, buttonsAreVisible,
-              let manager = webExtensionManagerProvider() else { return }
-
-        for (identifier, webExtension) in manager.updateDisabledExtensions {
-            guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }),
-                  presenter.canPresent(relativeTo: button),
-                  manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
-
-            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
-        }
-    }
-
     /// A second click on the button closes the popover, like the extension's own popup.
     private func toggleUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
         if let presentedIdentifier = updatePermissionsPromptPresenter?.presentedIdentifier {
@@ -427,14 +410,19 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             guard presentedIdentifier != identifier else { return }
         }
 
-        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+        showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .toolbarClick)
     }
 
-    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension, identifier: String, relativeTo button: NSButton) {
+    private func showUpdatePermissionsPopover(for webExtension: WKWebExtension,
+                                              identifier: String,
+                                              relativeTo button: NSButton,
+                                              source: WebExtensionUpdatePermissionsPromptSource) {
         guard let presenter = updatePermissionsPromptPresenter,
-              let request = webExtensionManagerProvider()?.updatePermissionRequest(for: identifier) else {
+              let manager = webExtensionManagerProvider(),
+              let request = manager.updatePermissionRequest(for: identifier) else {
             return
         }
+        let pixelExtension = manager.pixelExtension(identifier: identifier)
 
         presenter.present(
             extensionName: Self.displayName(of: webExtension),
@@ -442,28 +430,32 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             identifier: identifier,
             relativeTo: button,
             onRemove: { [weak self] in
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsRemoveClicked(extension: pixelExtension), frequency: .dailyAndCount)
                 self?.updatePermissionsPromptPresenter?.dismiss()
                 self?.confirmRemoval(ofExtensionWithIdentifier: identifier)
             },
             onAccept: { [weak self] in
                 self?.updatePermissionsPromptPresenter?.dismiss()
-                self?.acceptUpdatePermissions(request, identifier: identifier)
+                self?.acceptUpdatePermissions(request, identifier: identifier, pixelExtension: pixelExtension)
             })
+        pixelFiring?.fire(WebExtensionPixel.updatePermissionsPromptShown(extension: pixelExtension, source: source), frequency: .dailyAndCount)
     }
 
     /// Approves only `request`, the access the popover listed. If the extension needs different access by now, asks again.
     /// Turning the extension back on restores its normal button through the manager's change notification.
-    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) {
+    private func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String, pixelExtension: WebExtensionPixelExtension) {
         Task { @MainActor [weak self] in
             do {
                 try await self?.webExtensionManagerProvider()?.acceptUpdatePermissions(request, identifier: identifier)
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsAccepted(extension: pixelExtension), frequency: .dailyAndCount)
             } catch WebExtensionError.updatePermissionsChanged {
                 Logger.webExtensions.debug("🧩 Update permissions of \(identifier, privacy: .public) changed since they were shown, asking again")
                 guard let self, let webExtension = self.webExtensionManagerProvider()?.updateDisabledExtensions[identifier],
                       let button = self.buttons.first(where: { $0.identifier?.rawValue == identifier }), !button.isHidden else { return }
-                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button)
+                self.showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .permissionsChanged)
             } catch {
                 Logger.webExtensions.error("❌ Failed to accept update permissions for \(identifier, privacy: .public): \(error.localizedDescription)")
+                self?.pixelFiring?.fire(WebExtensionPixel.updatePermissionsAcceptFailed(extension: pixelExtension, error: error), frequency: .dailyAndCount)
             }
         }
     }

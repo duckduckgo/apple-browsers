@@ -5818,6 +5818,15 @@ Take back control of your personal information with the browser designed for dat
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Delete Server Data";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "A new device has been added to Sync & Backup.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "New devices have been added to Sync & Backup.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Sync & Backup Activity";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Sync Now";
 

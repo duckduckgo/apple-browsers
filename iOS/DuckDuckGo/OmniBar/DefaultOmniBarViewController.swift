@@ -417,20 +417,22 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         attachmentController?.bindDraft(draft)
     }
 
+    /// The address bar has a Duck.ai mode only while the Search / Duck.ai toggle is on.
     override var canTakeSharedFiles: Bool {
-        attachmentController != nil
+        attachmentController != nil && dependencies.aiChatAddressBarExperience.shouldShowModeToggle
     }
 
     /// Opens Duck.ai mode with the shared files and text waiting, unsent. Waits for the model list, because the
     /// attachment checks need the selected model. Moves to a model that takes every file when the selected one
     /// doesn't, and says so.
     override func beginAIChat(with sharedInput: DuckAISharedInput, completion: @escaping (_ allFilesAttached: Bool) -> Void) {
-        guard attachmentController != nil else {
+        guard canTakeSharedFiles else {
             completion(false)
             return
         }
         pendingSharedInput = (sharedInput, completion)
-        beginEditing(animated: true, forTextEntryMode: .aiChat)
+        beginEditing(animated: true, forTextEntryMode: nil)
+        setSelectedTextEntryMode(.aiChat)
         applyPendingSharedInputIfReady()
     }
 

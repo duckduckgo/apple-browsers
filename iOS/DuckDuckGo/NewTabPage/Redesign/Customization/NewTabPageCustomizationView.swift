@@ -19,6 +19,7 @@
 
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import UIComponents
 import SwiftUI
 
 struct NewTabPageCustomizationView: View {
@@ -27,7 +28,6 @@ struct NewTabPageCustomizationView: View {
         static let contentInset: CGFloat = 16
         static let headerMinHeight: CGFloat = 56
         static let headerTopPadding: CGFloat = 16
-        static let closeButtonIconPadding: CGFloat = 4
         static let themeTileSpacing: CGFloat = 12
         static let themeRowInset: CGFloat = 8
     }
@@ -69,7 +69,7 @@ struct NewTabPageCustomizationView: View {
 
             closeButton
         }
-        .padding(.horizontal, Metrics.contentInset - CloseButtonStyle.Constant.padding)
+        .padding(.horizontal, Metrics.contentInset)
         .padding(.top, Metrics.headerTopPadding)
         .frame(minHeight: Metrics.headerMinHeight)
     }
@@ -77,10 +77,8 @@ struct NewTabPageCustomizationView: View {
     private var closeButton: some View {
         Button(action: onClose) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
-                .padding(Metrics.closeButtonIconPadding)
         }
-        .buttonStyle(CloseButtonStyle())
-        .fixedSize()
+        .buttonStyle(CircularToolbarButtonStyle(isClose: true))
         .accessibilityLabel(UserText.keyCommandClose)
     }
 
@@ -162,6 +160,7 @@ private struct NewTabPageThemeTile: View {
             Image(uiImage: theme.tileImage)
                 .resizable()
                 .frame(width: Metrics.tileSize.width, height: Metrics.tileSize.height)
+                .background(Color(designSystemColor: .surfaceSecondary))
                 .clipShape(RoundedRectangle(cornerRadius: Metrics.cornerRadius))
                 .padding(Metrics.selectionBorderGap + Metrics.selectionBorderWidth)
                 .overlay(

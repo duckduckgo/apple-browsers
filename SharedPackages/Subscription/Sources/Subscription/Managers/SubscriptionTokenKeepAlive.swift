@@ -29,7 +29,7 @@ public protocol SubscriptionTokenRefreshing {
 
     /// Returns the token container according to `policy`. See `SubscriptionManager.getTokenContainer(policy:)`.
     @discardableResult
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer
+    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 
     /// Returns once the backup renewal a refresh started has finished, or right away when none is running.
     func waitForBackupRenewal() async
@@ -137,7 +137,7 @@ public struct SubscriptionTokenKeepAlive {
         let current: TokenContainer
         do {
             current = try await tokenProvider.getTokenContainer(policy: .local)
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch .noTokenAvailable {
             Logger.subscriptionTokenKeepAlive.log("Check ended: the token was removed before it could be read")
             return .noToken
         } catch {
@@ -165,7 +165,7 @@ public struct SubscriptionTokenKeepAlive {
             await tokenProvider.waitForBackupRenewal()
             Logger.subscriptionTokenKeepAlive.log("Backup renewal finished, if one ran")
             return .refreshed(nextRefresh: nextRefresh)
-        } catch SubscriptionManagerError.noTokenAvailable {
+        } catch .noTokenAvailable {
             Logger.subscriptionTokenKeepAlive.log("Check ended: the session ended during the refresh")
             return .noToken
         } catch {

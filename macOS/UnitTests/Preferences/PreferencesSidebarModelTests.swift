@@ -394,7 +394,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
 
     func testCurrentSubscriptionStateWhenNoSubscriptionPresent() async throws {
         // Given
-        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noTokenAvailable)
+        mockSubscriptionManager.resultSubscription = .failure(SubscriptionTokenError.noTokenAvailable)
         mockSubscriptionManager.resultTokenContainer = nil
         XCTAssertFalse(mockSubscriptionManager.isUserAuthenticated)
         mockSubscriptionManager.resultFeatures = []

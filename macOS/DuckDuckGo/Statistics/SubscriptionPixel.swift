@@ -320,7 +320,7 @@ enum SubscriptionPixel: PixelKit.Event {
             parameters[SubscriptionPixelsDefaults.sourceKey] = source.description
             return parameters
         case .subscriptionActive:
-            return [SubscriptionPixelsDefaults.authVersionKey: "v2"]
+            return [SubscriptionPixelsDefaults.authVersionKey: SubscriptionAuthVersion.current]
         case .freeTrialVPNActivation(let activationDay),
              .freeTrialPIRActivation(let activationDay),
              .freeTrialDuckAIActivation(let activationDay):
@@ -527,7 +527,7 @@ enum SubscriptionErrorPixel: PixelKit.Event {
                 "access_type": accessType.rawValue,
                 "error": accessError.description,
                 "source": source.rawValue,
-                "authVersion": "v2"
+                "authVersion": SubscriptionAuthVersion.current
             ]
         }
     }

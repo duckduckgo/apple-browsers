@@ -113,7 +113,7 @@ public actor NetworkProtectionDeviceManager: NetworkProtectionDeviceManagement {
             Logger.networkProtection.error("Missing auth token: \(error.localizedDescription)")
 
             switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 throw NetworkProtectionError.vpnAccessRevoked(error)
             default:
                 throw NetworkProtectionError.noAuthTokenFound(error)
@@ -231,7 +231,7 @@ public actor NetworkProtectionDeviceManager: NetworkProtectionDeviceManagement {
             Logger.networkProtection.error("Missing auth token: \(error.localizedDescription)")
 
             switch error {
-            case SubscriptionManagerError.noTokenAvailable:
+            case SubscriptionTokenError.noTokenAvailable:
                 throw accessRevokedError(underlyingError: error)
             default:
                 throw unmanagedSubscriptionError(underlyingError: error)

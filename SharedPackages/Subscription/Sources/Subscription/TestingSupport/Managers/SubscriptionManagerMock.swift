@@ -61,7 +61,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         case .failure(let failure):
             throw failure
         case nil:
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
     }
 
@@ -106,7 +106,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var customerPortalURL: URL?
     public func getCustomerPortalURL() async throws -> URL {
         guard let customerPortalURL else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         return customerPortalURL
     }
@@ -114,7 +114,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var getWithdrawalEligibilityResult: Result<WithdrawalEligibility, Error>?
     public func getWithdrawalEligibility() async throws -> WithdrawalEligibility {
         guard let getWithdrawalEligibilityResult else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         return try getWithdrawalEligibilityResult.get()
     }
@@ -122,7 +122,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var withdrawSubscriptionResult: Result<WithdrawSubscriptionResponse, Error>?
     public func withdrawSubscription() async throws -> WithdrawSubscriptionResponse {
         guard let withdrawSubscriptionResult else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         return try withdrawSubscriptionResult.get()
     }
@@ -150,8 +150,8 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     /// The policies passed to `getTokenContainer(policy:)`, in call order.
     public private(set) var getTokenContainerPolicies: [Networking.AuthTokensCachePolicy] = []
     /// When set, `getTokenContainer(policy:)` returns or throws its result instead of using `resultTokenContainer`.
-    public var getTokenContainerHandler: ((Networking.AuthTokensCachePolicy) async throws -> Networking.TokenContainer)?
-    public func getTokenContainer(policy: Networking.AuthTokensCachePolicy) async throws -> Networking.TokenContainer {
+    public var getTokenContainerHandler: ((Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer)?
+    public func getTokenContainer(policy: Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer {
         getTokenContainerCallCount += 1
         getTokenContainerPolicies.append(policy)
         if let getTokenContainerHandler {
@@ -160,12 +160,12 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         switch policy {
         case .local, .localValid, .localForceRefresh:
             guard let resultTokenContainer else {
-                throw SubscriptionManagerError.noTokenAvailable
+                throw SubscriptionTokenError.noTokenAvailable
             }
             return resultTokenContainer
         case .createIfNeeded:
             guard let resultCreateAccountTokenContainer else {
-                throw SubscriptionManagerError.noTokenAvailable
+                throw SubscriptionTokenError.noTokenAvailable
             }
             resultTokenContainer = resultCreateAccountTokenContainer
             return resultCreateAccountTokenContainer
@@ -261,10 +261,10 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     // MARK: - Subscription Token Provider
 
     public private(set) var getAccessTokenCallCount = 0
-    public func getAccessToken() async throws -> String {
+    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
         getAccessTokenCallCount += 1
         guard let accessToken = resultTokenContainer?.accessToken else {
-            throw SubscriptionManagerError.noTokenAvailable
+            throw SubscriptionTokenError.noTokenAvailable
         }
         return accessToken
     }

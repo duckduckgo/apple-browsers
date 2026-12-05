@@ -18,7 +18,7 @@
 
 import Foundation
 
-open class FeatureFlaggerMapping<Feature> {
+internal class FeatureFlaggerMapping<Feature> {
     public typealias Mapping = (_ feature: Feature) -> Bool
 
     private let isFeatureEnabledMapping: Mapping

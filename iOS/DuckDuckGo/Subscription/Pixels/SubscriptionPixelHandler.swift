@@ -68,6 +68,14 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
             pixelKit?.fire(SubscriptionBackupTokenPixel.renewalFailed(error), frequency: .dailyAndCount)
         case .backupKeychainError(let action, let operation, let error):
             pixelKit?.fire(SubscriptionBackupTokenPixel.keychainError(action, operation, error), frequency: .dailyAndCount)
+        case .keychainAccessError(let accessType, let error, let keychainErrorSource):
+            let parameters = [PixelParameters.subscriptionKeychainAccessType: accessType.rawValue,
+                              PixelParameters.subscriptionKeychainError: error.localizedDescription,
+                              PixelParameters.source: keychainErrorSource.rawValue,
+                              PixelParameters.authVersion: SubscriptionAuthVersion.current]
+            PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
+                          frequency: .legacyDailyAndCount,
+                          options: .parameters(parameters))
         }
     }
 

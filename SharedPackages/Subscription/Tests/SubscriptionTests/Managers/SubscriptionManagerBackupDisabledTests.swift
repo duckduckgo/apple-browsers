@@ -41,7 +41,7 @@ final class SubscriptionManagerBackupDisabledTests: XCTestCase {
     override func setUp() {
         super.setUp()
         oAuthService = MockOAuthService()
-        oAuthService.getJWTSignersResponse = .success(JWTSigners())
+        oAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         oAuthService.refreshAccessTokenResponse = .failure(URLError(.notConnectedToInternet))
         primaryStorage = MockTokenStorage()
         backupStorage = MockTokenStorage(tokenContainer: storedBackup)

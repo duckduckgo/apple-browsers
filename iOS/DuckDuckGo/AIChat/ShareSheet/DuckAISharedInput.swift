@@ -25,15 +25,18 @@ import Foundation
 enum DuckAIShareRoute: Equatable {
     /// A new Duck.ai tab with the shared files and text waiting in its input.
     case attach
+    /// A new tab with the address bar in Duck.ai mode and the shared files and text waiting in it (iPad without
+    /// the full-tab chat input).
+    case attachInAddressBar
     /// Ask to turn Duck.ai on first.
     case askToTurnOnDuckAI
-    /// A new Duck.ai chat with only the shared text as an unsent prompt: this device's Duck.ai tab has no native
-    /// input to take files (iPad without the full-tab chat input).
+    /// A new Duck.ai chat with only the shared text as an unsent prompt: nothing on this device can take files.
     case textOnly
 
-    static func route(isDuckAIEnabled: Bool, hasNativeChatInput: Bool) -> DuckAIShareRoute {
+    static func route(isDuckAIEnabled: Bool, hasNativeChatInput: Bool, addressBarTakesFiles: Bool) -> DuckAIShareRoute {
         guard isDuckAIEnabled else { return .askToTurnOnDuckAI }
-        return hasNativeChatInput ? .attach : .textOnly
+        if hasNativeChatInput { return .attach }
+        return addressBarTakesFiles ? .attachInAddressBar : .textOnly
     }
 }
 

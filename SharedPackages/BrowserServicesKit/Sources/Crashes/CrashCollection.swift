@@ -156,10 +156,6 @@ public final class CrashCollection {
             payloads.compactMap { payload in
                 var dict = payload.dictionaryRepresentation()
 
-                var pid: pid_t?
-                if #available(macOS 14.0, iOS 17.0, *) {
-                    pid = payload.crashDiagnostics?.first?.metaData.pid
-                }
                 // The `MXDiagnostic` payload may not include `crashDiagnostics`, but may instead contain `cpuExceptionDiagnostics`,
                 // `diskWriteExceptionDiagnostics`, or `hangDiagnostics`.
                 // For now, we are ignoring these.
@@ -177,9 +173,11 @@ public final class CrashCollection {
                     var stackTrace: [String]?
 
                     // Look up for NSException/C++ exception diagnostics data (name, reason, `userInfo` dictionary, stack trace)
-                    // by searching for the related crash diagnostics file using the provided crash event timestamp and/or the crashed process PID.
+                    // by searching for the related crash diagnostics file using the report time and the crashed process PID.
                     // The stored data was sanitized to remove any potential filename or email occurrences.
-                    if let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(for: payload.timeStampBegin, pid: pid)?.diagnosticData(), !diagnostic.isEmpty {
+                    let pid = (diagnosticMetaDataDict["pid"] as? NSNumber)?.int32Value
+                    if Self.canBeUncaughtExceptionCrash(signal: diagnosticMetaDataDict["signal"] as? Int),
+                       let diagnostic = try? CrashLogMessageExtractor().crashDiagnostic(forMetricKitReportAt: payload.timeStampBegin, pid: pid)?.diagnosticData(), !diagnostic.isEmpty {
                         // append the loaded crash diagnostics message if the `MXDiagnostic` already contains one
                         if let existingMessage = exceptionMessage, !existingMessage.isEmpty {
                             exceptionMessage = existingMessage + "\n\n---\n\n" + diagnostic.message
@@ -371,6 +369,14 @@ public final class CrashCollection {
     ///   - tree: The call stack tree dictionary to process
     ///   - maxDepth: Maximum depth to preserve (nodes deeper than this will be truncated)
     /// - Returns: A new dictionary with depth limited to maxDepth
+    /// Uncaught NSException/C++ exceptions always terminate the process via `abort()`, i.e. with `SIGABRT`.
+    /// Reports for other signals (e.g. a segfault in a crash loop right after an exception crash) must not get
+    /// the saved exception diagnostics attached. An unknown signal is not used to reject the report.
+    static func canBeUncaughtExceptionCrash(signal: Int?) -> Bool {
+        guard let signal else { return true }
+        return signal == Int(SIGABRT)
+    }
+
     static func limitCallStackTreeDepth(_ tree: [AnyHashable: Any], maxDepth: Int) -> [AnyHashable: Any] {
         guard maxDepth > 0 else { return [:] }
 

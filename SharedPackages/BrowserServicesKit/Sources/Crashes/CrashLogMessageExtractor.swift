@@ -113,8 +113,8 @@ public struct CrashLogMessageExtractor {
     internal static var nextUncaughtExceptionHandler: NSUncaughtExceptionHandler?
     internal static var nextCppTerminateHandler: (() -> Void)!
     internal static var diagnosticsDirectory: URL!
-    // Guards against re-entrant calls to the terminate handler (e.g. when `throw;`
-    // inside `currentCxxException` triggers another `std::terminate` on Apple's libc++abi).
+    // Defensive guard against re-entrant calls to the terminate handler, e.g. if a
+    // `std::terminate` is raised while we are already recording a crash.
     internal static var isHandlingTermination = false
 
     /// Install uncaught NSException and C++ exception handlers.
@@ -201,36 +201,85 @@ public struct CrashLogMessageExtractor {
         try JSONEncoder().encode(diagnosticData).write(to: fileURL)
     }
 
-    /// Find saved crash diagnostics message for crash PID/timestamp
+    /// How far the crash time reported by a crash reporter may be from the diagnostic file timestamp.
+    static let crashTimestampTolerance: TimeInterval = 30
+    /// The diagnostic file is written right *before* the process aborts and its name is truncated to whole seconds,
+    /// so the file timestamp may precede the real crash time by a little more than a second.
+    static let diagnosticFileTimestampSlack: TimeInterval = 2
+    /// `MXDiagnosticPayload.timeStampBegin` is the time MetricKit processed the crash report truncated to the minute
+    /// (a crash at 12:48:47 reported right away is 12:48:00), so the diagnostic file written before that is never
+    /// newer than the end of that minute.
+    static let metricKitReportMinute: TimeInterval = 60
+
+    /// Find saved crash diagnostics message for a macOS crash report (`.ips`/`.crash`).
+    /// - Parameters:
+    ///   - timestamp: time the crash report was written, close after the crash.
+    ///   - pid: PID of the *crashed* process, if known.
+    /// - Returns: when `pid` is known, the diagnostic written by that process or `nil`: a crash that did not go
+    ///   through the exception handlers (e.g. `fatalError`) writes no diagnostic and must not get the one of another
+    ///   process crashed shortly before. When `pid` is unknown, the diagnostic closest to `timestamp` within
+    ///   `crashTimestampTolerance` (plus `diagnosticFileTimestampSlack` before it).
     public func crashDiagnostic(for timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
-        guard timestamp != nil || pid != nil,
-              var crashLogs = try? fileManager.contentsOfDirectory(atPath: diagnosticsDirectory.path).compactMap({
-                  CrashDiagnostic(url: diagnosticsDirectory.appending($0))
-              }) else { return nil }
+        guard timestamp != nil || pid != nil, let crashLogs = loadCrashDiagnostics() else { return nil }
 
-        let calendar = Calendar.current
-        let roundedTimestamp = calendar.roundedToMinutes(timestamp)
+        // the pid identifies the crashed process; the time window is only used when the pid is unknown
+        var candidates = crashLogs.filter { $0.pid == pid }
+        if pid == nil, let timestamp {
+            let window = -(Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack)...Self.crashTimestampTolerance
+            candidates = crashLogs.filter { window.contains($0.timestamp.timeIntervalSince(timestamp)) }
+        }
+        // closest to the crash time first (when known), latest first otherwise
+        func distance(_ log: CrashDiagnostic) -> TimeInterval {
+            timestamp.map { abs(log.timestamp.timeIntervalSince($0)) } ?? 0
+        }
+        candidates = candidates.sorted {
+            let (d0, d1) = (distance($0), distance($1))
+            return d0 != d1 ? d0 < d1 : $0.timestamp > $1.timestamp
+        }
 
-        if let pid {
-            crashLogs = crashLogs.filter {
-                // filter by matching timestamp and Process Identifier if it‘s known
-                $0.pid == pid && (roundedTimestamp == nil || calendar.roundedToMinutes($0.timestamp) == roundedTimestamp)
-            }
-        } else {
-            crashLogs = crashLogs.filter {
-                // filter by matching timestamp
-                calendar.roundedToMinutes($0.timestamp) == roundedTimestamp
-            }
-        }
-        crashLogs = crashLogs.sorted {
-            // sort by timestamp
-            $0.timestamp > $1.timestamp
-        }
-        // take latest
-        guard let crashLog = crashLogs.first else {
-            Logger.general.log("😵 no crash logs found for \(timestamp.map { ISO8601DateFormatter().string(from: $0) } ?? "<nil>", privacy: .public)/\(pid ?? 0)")
+        return logLookupResult(candidates.first, timestamp: timestamp, pid: pid)
+    }
+
+    /// Find saved crash diagnostics message for an `MXCrashDiagnostic` report.
+    ///
+    /// `MXDiagnosticPayload.timeStampBegin` is the time MetricKit processed the crash report truncated to the minute,
+    /// which is usually seconds after the crash but can be minutes on a slow host. `MXCrashDiagnostic.metaData.pid`
+    /// is the PID of the crashed process (or of the app launched before the report was processed, if any).
+    ///
+    /// Only diagnostics written no later than the end of the report minute are considered:
+    /// 1. the one written by `pid` in the report minute or up to `crashTimestampTolerance` before it,
+    /// 2. the latest one written by `pid` (the report was processed later than that),
+    /// 3. the oldest one written in the report minute or up to `crashTimestampTolerance` before it. This is the only
+    ///    step used when `pid` is unknown, and when `pid` is the PID of an app launched before the report was
+    ///    processed, which wrote no diagnostic of its own.
+    /// - Parameters:
+    ///   - reportTimestamp: `MXDiagnosticPayload.timeStampBegin`.
+    ///   - pid: `MXCrashDiagnostic.metaData.pid`, if known.
+    public func crashDiagnostic(forMetricKitReportAt reportTimestamp: Date, pid: pid_t?) -> CrashDiagnostic? {
+        let crashLogs = (loadCrashDiagnostics() ?? [])
+            .filter { $0.timestamp.timeIntervalSince(reportTimestamp) < Self.metricKitReportMinute }
+            .sorted { $0.timestamp < $1.timestamp }
+        let earliest = -(Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack)
+        let inReportMinute = crashLogs.filter { $0.timestamp.timeIntervalSince(reportTimestamp) >= earliest }
+
+        let crashLog = inReportMinute.first { $0.pid == pid }
+            ?? crashLogs.last { $0.pid == pid }
+            ?? inReportMinute.first
+        return logLookupResult(crashLog, timestamp: reportTimestamp, pid: pid)
+    }
+
+    private func loadCrashDiagnostics() -> [CrashDiagnostic]? {
+        let fileNames = try? fileManager.contentsOfDirectory(atPath: diagnosticsDirectory.path)
+        return fileNames?.compactMap { CrashDiagnostic(url: diagnosticsDirectory.appending($0)) }
+    }
+
+    private func logLookupResult(_ crashLog: CrashDiagnostic?, timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
+        let timestampDescription = timestamp.map { ISO8601DateFormatter().string(from: $0) } ?? "<nil>"
+        guard let crashLog else {
+            Logger.general.log("😵 no crash logs found for \(timestampDescription, privacy: .public)/\(pid ?? 0)")
             return nil
         }
+        Logger.general.log("😵 found crash log \(crashLog.url.lastPathComponent, privacy: .public) for \(timestampDescription, privacy: .public)/\(pid ?? 0)")
         return crashLog
     }
 
@@ -244,11 +293,18 @@ private func handleTerminateOnCxxException() {
 extension CrashLogMessageExtractor {
     /// Body of the `std::terminate` handler, separated so it can be exercised in tests.
     ///
-    /// Re-entrant calls happen because `throw;` inside `currentCxxException` runs `__cxa_rethrow`.
-    /// On Apple's libc++abi (Darwin 25+) that requires an active *catch* context; when called
-    /// from a terminate handler (no catch context), it calls `std::terminate` again, recursing
-    /// until stack overflow.  The flag breaks the loop: on re-entry skip crash recording and
-    /// jump directly to the next handler.
+    /// - Note: libc++abi calls `__cxa_begin_catch` on the uncaught exception before invoking the
+    ///   terminate handler, so `throw;` inside `currentCxxException` is a regular rethrow that is
+    ///   caught there (verified by `CrashLogMessageExtractorTests` on macOS and iOS).
+    ///   The `isHandlingTermination` flag is purely defensive: if anything in this handler
+    ///   raises `std::terminate` again, the re-entrant call skips crash recording and goes
+    ///   straight to the next handler instead of recursing.
+    ///
+    /// - Important: This handler is also on the stack for every uncaught *NSException*, because
+    ///   libobjc's `_objc_terminate` runs as our `nextCppTerminateHandler`. In those crash reports
+    ///   `handleCxxTerminate` is merely the topmost in-app frame, not the cause; the real culprit is
+    ///   below `__cxa_rethrow`/`objc_exception_rethrow` and the exception reason is attached by
+    ///   `handleException` via the `NSUncaughtExceptionHandler` path.
     internal static func handleCxxTerminate() {
         guard !isHandlingTermination else {
             nextCppTerminateHandler()
@@ -288,11 +344,4 @@ private func handleException(_ exception: NSException) {
 /// Throw test C++ exception – used for debug purpose
 public func throwTestCppException() {
     _throwTestCppException("This a test C++ exception")
-}
-
-private extension Calendar {
-    func roundedToMinutes(_ date: Date?) -> Date? {
-        let components = date.map { self.dateComponents([.year, .month, .day, .hour, .minute], from: $0) }
-        return components.flatMap { self.date(from: $0) }
-    }
 }

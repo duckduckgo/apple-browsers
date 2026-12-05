@@ -588,8 +588,7 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         isUserAuthenticated = subscriptionManager.isUserAuthenticated
         entitlementsCheck = {
             do {
-                let tokenContainer = try await self.subscriptionManager.getTokenContainer(policy: .localValid)
-                let isNetworkProtectionEnabled = tokenContainer.decodedAccessToken.hasEntitlement(.networkProtection)
+                let isNetworkProtectionEnabled = try await self.subscriptionManager.entitlements().contains(.networkProtection)
                 Logger.networkProtection.log("NetworkProtectionEnabled if: \( isNetworkProtectionEnabled ? "Enabled" : "Disabled", privacy: .public)")
                 return .success(isNetworkProtectionEnabled)
             } catch {

@@ -893,6 +893,14 @@ struct UserText {
     static let aiChatShowSidebar = NSLocalizedString("aichat.view.show-sidebar", value: "Show Duck.ai Sidebar", comment: "View menu item to open the Duck.ai sidebar")
     static let aiChatHideSidebar = NSLocalizedString("aichat.view.hide-sidebar", value: "Hide Duck.ai Sidebar", comment: "View menu item to close the Duck.ai sidebar")
     static let aiChatChromeOpenAISettings = NSLocalizedString("aichat.chrome.open-ai-settings", value: "AI Settings", comment: "Context menu item to open AI Features settings pane")
+
+    // Duck.ai selection toolbar
+    static let selectionToolbarLabel = NSLocalizedString("aichat.selection-toolbar.label", value: "Duck.ai actions", comment: "Accessible name of the toolbar that appears above text the user selects on a web page")
+    static let selectionToolbarAsk = NSLocalizedString("aichat.selection-toolbar.ask", value: "Ask Duck.ai…", comment: "Button on the Duck.ai toolbar over text the user selected on a web page: opens Duck.ai in the sidebar with the selected text attached, so the user can type a question about it")
+    static let selectionToolbarMore = NSLocalizedString("aichat.selection-toolbar.more", value: "More Duck.ai actions", comment: "Tooltip and accessible name of the Duck.ai toolbar's '…' button on selected text, which opens a menu of further actions and options")
+    static let selectionToolbarSent = NSLocalizedString("aichat.selection-toolbar.sent", value: "Sent to Duck.ai", comment: "Brief confirmation shown in the Duck.ai toolbar on selected text after an action has been sent to the Duck.ai sidebar")
+    static let selectionToolbarHideTools = NSLocalizedString("aichat.selection-toolbar.hide-tools", value: "Hide selection tools", comment: "Menu item in the Duck.ai toolbar on selected text. Turns the toolbar off on every page until it is turned back on in AI Settings")
+    static let selectionToolbarOpenAISettings = NSLocalizedString("aichat.selection-toolbar.open-ai-settings", value: "Open AI Settings", comment: "Menu item in the Duck.ai toolbar on selected text, which opens the AI Features settings pane")
     static let aiChatAddressBarHideButton = NSLocalizedString("aichat.address-bar.hide-button", value: "Hide Duck.ai Shortcut", comment: "Button to hide duck.ai shortcut in address bar")
     static let aiChatAddressBarHideToggle = NSLocalizedString("aichat.address-bar.hide-toggle", value: "Hide Duck.ai Toggle", comment: "Button to hide duck.ai toggle in address bar")
     static let aiChatOpenSettingsButton = NSLocalizedString("aichat.address-bar.open-settings-button", value: "AI Settings", comment: "Button to open AI settings")
@@ -1229,6 +1237,8 @@ struct UserText {
     static let aiChatShowSidebarButtonInTabBarLabel = NSLocalizedString("duckai.show-sidebar-button-in-tab-bar.label", value: "Show sidebar button in the tab bar", comment: "Label for showing Duck.ai sidebar button in tab bar")
     static let aiChatShowInAddressBarWhenTypingLabel = NSLocalizedString("duckai.show-in-address-bar-when-typing.label", value: "Show \"Ask Duck.ai\" option when typing in the address bar", comment: "Label for showing 'Ask Duck.ai' option when typing in address bar")
     static let aiChatShowSearchAndDuckAIToggleLabel = NSLocalizedString("duckai.show-search-and-duckai-toggle.label", value: "Show Search and Duck.ai toggle when the address bar is focused", comment: "Label for showing Search/Duck.ai toggle when address bar is focused")
+    static let aiChatShowSelectionToolsToggle = NSLocalizedString("duckai.show-selection-tools.toggle", value: "Show text selection tools", comment: "Settings toggle for the Duck.ai toolbar that appears next to text the user selects on a web page")
+    static let aiChatShowSelectionToolsExpandedToggle = NSLocalizedString("duckai.show-selection-tools-expanded.toggle", value: "Show text selection tools expanded", comment: "Settings toggle, nested under \"Show text selection tools\": when on, the Duck.ai toolbar on selected text opens with all its actions; when off, it opens as a small Duck.ai icon that expands on hover")
     static let aiChatOpenNewChatsSectionTitle = NSLocalizedString("duckai.open-new-chats.section.title", value: "Open New Chats", comment: "Section title for Duck.ai new chat location settings")
     static let aiChatOpenInSidebarOption = NSLocalizedString("duckai.open-in-sidebar.option", value: "Sidebar", comment: "Option to open Duck.ai chats in sidebar")
     static let aiChatOpenInFullPageOption = NSLocalizedString("duckai.open-in-full-page.option", value: "Full page", comment: "Option to open Duck.ai chats in full page")

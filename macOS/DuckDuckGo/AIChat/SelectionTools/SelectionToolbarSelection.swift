@@ -34,6 +34,16 @@ struct SelectionToolbarSelection: Equatable, Sendable {
     let devicePixelRatio: Double
     let maxVisibleActions: Int
     let selectionType: SelectionType?
+    /// The page that reported it. The tab's URL moves on as soon as a navigation starts, while the selection stays
+    /// until the new page commits.
+    let pageURL: URL?
+
+    /// The same selection where the page moved it.
+    func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
+        SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
+                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType,
+                                  pageURL: pageURL)
+    }
 
     /// Whether `other` would show the same toolbar, wherever it is.
     func offersSame(as other: SelectionToolbarSelection) -> Bool {
@@ -53,6 +63,7 @@ struct SelectionMenuActionsReport: Equatable, Sendable {
     let sourceLanguage: String?
     let actions: [SelectionAction]
     let selectionType: SelectionType?
+    let editable: Bool
     /// The `SelectedTextKey` of the browser's own text for the selection, which the menu pairs the report with.
     let selectedTextKey: String?
 }

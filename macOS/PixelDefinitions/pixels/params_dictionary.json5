@@ -658,6 +658,23 @@
         "type": "boolean",
         "description": "Present (true) only when this is the first Duck.ai prompt ever submitted on a brand-new install. Omitted on every later prompt. Installs that predate this parameter are marked at launch, from their existing install statistics, so updating users never report it. Mirrors iOS's first_prompt_new_install."
     },
+    "aiChatSelectionToolsState": {
+        "key": "state",
+        "type": "string",
+        "description": "How the Duck.ai selection toolbar looked: 'expanded', or 'collapsed' to its Duck.ai chip.",
+        "enum": ["expanded", "collapsed"]
+    },
+    "aiChatSelectionToolsSelectionType": {
+        "key": "selection_type",
+        "type": "string",
+        "description": "The page script's class of the selected text: 'code' (in a code element, or dense with code signals), 'question' (ends with a question mark), 'word' (one word in any language), 'long' (over 500 characters), or 'text' for anything else. Absent when the page didn't report it, such as for a right-click menu in a frame or on a page the selection tools don't run on, or when it reported a class this build doesn't know.",
+        "enum": ["text", "word", "question", "long", "code"]
+    },
+    "aiChatSelectionToolsEditable": {
+        "key": "editable",
+        "type": "boolean",
+        "description": "Whether the selection is text being edited, such as in a text field, rather than read-only page text. Absent when unknown, such as for a right-click menu the page sent no report for."
+    },
     "web_extension_type": {
         "key": "extension_type",
         "type": "string",

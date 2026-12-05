@@ -29,6 +29,10 @@ import WebKit
 final class SelectionToolsTabExtension {
 
     private(set) var selection: SelectionToolbarSelection?
+    var toolbarHiddenForTab: Bool?
+    var countedSelection: SelectionToolbarSelection?
+    /// The counted selection the page last cleared. Only the page's next report tells whether the user cleared it.
+    private var countedBeforeClear: SelectionToolbarSelection?
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
     private weak var webView: WKWebView?
     private weak var subfeature: SelectionToolsSubfeature?
@@ -72,12 +76,23 @@ final class SelectionToolsTabExtension {
     private func handle(_ event: SelectionToolsEvent) {
         guard !isDuckAITab else { return }
         switch event {
-        case .toolbarRequested(let selection, _):
+        case .toolbarRequested(let selection, let forContextMenu):
+            // A right-click makes the page clear the selection just before the context menu reports it again. The
+            // toolbar that comes back after the menu is then the same showing, not a new one.
+            if forContextMenu, let counted = countedBeforeClear, counted.offersSame(as: selection) {
+                countedSelection = counted
+            }
+            countedBeforeClear = nil
             self.selection = selection
         case .moved(let rect, let devicePixelRatio, _):
             selection = selection?.moved(to: rect, devicePixelRatio: devicePixelRatio)
         case .cleared:
             selection = nil
+            toolbarHiddenForTab = nil
+            if let countedSelection {
+                countedBeforeClear = countedSelection
+            }
+            countedSelection = nil
         case .menuActionsReported:
             break
         }
@@ -94,6 +109,9 @@ final class SelectionToolsTabExtension {
     }
 
     private func clearSelection() {
+        toolbarHiddenForTab = nil
+        countedSelection = nil
+        countedBeforeClear = nil
         guard selection != nil else { return }
         selection = nil
         eventSubject.send(.cleared)
@@ -112,6 +130,12 @@ extension SelectionToolsTabExtension: NavigationResponder {
 protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
     /// The selection the page last reported, where it last was.
     var selection: SelectionToolbarSelection? { get }
+    /// The toolbar the tab hid when another tab took over: whether it was collapsed, to come back as it was. `nil` when
+    /// none was showing.
+    var toolbarHiddenForTab: Bool? { get set }
+    /// The selection the toolbar was last counted as shown for, so coming back to it isn't counted again. `nil` once
+    /// it's gone.
+    var countedSelection: SelectionToolbarSelection? { get set }
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
 }
 
@@ -127,12 +151,5 @@ extension SelectionToolsTabExtension: SelectionToolsTabExtensionProtocol, TabExt
 extension TabExtensions {
     var selectionTools: SelectionToolsTabExtensionProtocol? {
         resolve(SelectionToolsTabExtension.self)
-    }
-}
-
-private extension SelectionToolbarSelection {
-    func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
-        SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
-                                  devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType)
     }
 }

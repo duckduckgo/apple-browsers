@@ -95,6 +95,7 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
                 sourceLanguage: report.language,
                 actions: hasSelection ? skillActions.actions(for: facts(of: report)) : [],
                 selectionType: report.selectionType,
+                editable: report.editable,
                 selectedTextKey: report.selectedTextKey
             ))]
             // The toolbar comes back for the selection, collapsed, once the menu closes.
@@ -126,7 +127,8 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
                                          rect: rect,
                                          devicePixelRatio: devicePixelRatio,
                                          maxVisibleActions: configs.config(for: pageURL).maxVisibleActions,
-                                         selectionType: report.selectionType)
+                                         selectionType: report.selectionType,
+                                         pageURL: pageURL)
     }
 
     private func facts(of report: SelectionReport) -> SelectionFacts {

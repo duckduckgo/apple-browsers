@@ -2957,7 +2957,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Tagasi %@ juurde";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Tagasi…";
+"escapeHatch.returnTo.label" = "Tagasi";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Tagasi %1$@, %2$@ juurde";

@@ -2957,7 +2957,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Visszalépés erre: %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Visszalépés…";
+"escapeHatch.returnTo.label" = "Visszalépés";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Visszalépés erre: %1$@, %2$@";

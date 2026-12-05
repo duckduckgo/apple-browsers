@@ -346,7 +346,9 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             scrollView.trailingAnchor.constraint(equalTo: contentContainerView.safeAreaLayoutGuide.trailingAnchor),
 
             contentTopConstraint,
-            blocksStackView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            // Modules own only the gap above themselves, so the page adds the one below the last.
+            scrollView.contentLayoutGuide.bottomAnchor.constraint(equalTo: blocksStackView.bottomAnchor,
+                                                                  constant: RedesignedNewTabPageModulesView.Metrics.moduleGap),
             blocksStackView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             blocksStackView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
 

@@ -460,6 +460,52 @@ final class SyncDialogControllerTests: XCTestCase {
         XCTAssertFalse(managementDialogModel.isImprovedPairingFlowEnabled)
     }
 
+    func testSyncSetupPressed_whenNotSyncedAndImprovedPairingFlowEnabled_showsPromptWithoutAuthenticating() async {
+        enableImprovedPairingFlow()
+        ddgSyncing.account = nil
+
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 0)
+        XCTAssertEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
+        XCTAssertTrue(managementDialogModel.isImprovedPairingFlowEnabled)
+        XCTAssertFalse(pixelKitMock.actualFireCalls.contains { $0.pixel.name == SyncSettingsPixelKitEvent.backUpThisDeviceTapped.name })
+    }
+
+    func testSyncSetupPressed_thenSyncThisDeviceOnlyFromPrompt_authenticatesAndAttributesSignupToSource() async throws {
+        enableImprovedPairingFlow()
+        ddgSyncing.account = nil
+        ddgSyncing.recoveryCodeOverride = testRecoveryCode
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        await syncDialogController.syncThisDeviceOnlyFromPrompt()
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
+        XCTAssertEqual(managementDialogModel.currentDialog, .saveRecoveryCode(testRecoveryCode))
+        let signup = try XCTUnwrap(pixelKitMock.actualFireCalls.first { $0.pixel.name == "m_mac_sync_signup_direct" })
+        XCTAssertEqual(signup.additionalParameters?["source"], SyncDeviceButtonTouchpoint.moreMenu.rawValue)
+    }
+
+    func testSyncSetupPressed_whenImprovedPairingFlowDisabled_authenticatesImmediately() async {
+        featureFlagger.isFeatureOn[FeatureFlag.syncImprovedPairingFlow.rawValue] = false
+        ddgSyncing.account = nil
+
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
+        XCTAssertNotEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
+    }
+
+    func testSyncSetupPressed_whenAlreadySynced_authenticatesImmediately() async {
+        enableImprovedPairingFlow()
+        ddgSyncing.account = SyncAccount(deviceId: "1", deviceName: "", deviceType: "", userId: "", primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+
+        await syncDialogController.syncSetupPressed(source: .moreMenu)
+
+        XCTAssertEqual(authenticator.authenticateUserCallCount, 1)
+        XCTAssertNotEqual(managementDialogModel.currentDialog, .syncAnotherDevicePrompt)
+    }
+
     func testSyncThisDeviceOnlyFromPrompt_whenAuthenticationDeferred_authenticatesThenCreatesAccount() async {
         enableImprovedPairingFlow()
         ddgSyncing.recoveryCodeOverride = testRecoveryCode

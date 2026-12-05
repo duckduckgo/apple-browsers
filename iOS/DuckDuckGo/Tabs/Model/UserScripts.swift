@@ -117,33 +117,13 @@ final class UserScripts: UserScriptsProvider {
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
         privacyConfigurationManager = sourceProvider.privacyConfigurationManager
         contentScopeProperties = sourceProvider.contentScopeProperties
-        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
                                                                                 excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
                                                                                     + [PrivacyFeature.aiChatBrowserTools.rawValue])
-        do {
-            let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
-                                                                                                   PrivacyFeature.aiChatBrowserTools.rawValue])
-            contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
-                                                                properties: sourceProvider.contentScopeProperties,
-                                                                scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData,
-                                                                                             disableScriptSurrogateInjection: sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true),
-                                                                allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue, TrackerProtectionSubfeature.featureNameValue,
-                                                                                             SelectionFrameUserScript.featureName],
-                                                                privacyConfigurationJSONGenerator: configGenerator)
-            contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
-                                                                        properties: sourceProvider.contentScopeProperties,
-                                                                        scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
-                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
-        } catch {
-            if let error = error as? UserScriptError {
-                error.fireLoadJSFailedPixelIfNeeded()
-            }
-            fatalError("Failed to initialize ContentScopeUserScript: \(error)")
-        }
+        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource,
+                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue,
+                                                                                     TrackerProtectionSubfeature.featureNameValue, SelectionFrameUserScript.featureName])
+        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource)
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
@@ -260,7 +240,7 @@ final class UserScripts: UserScriptsProvider {
     }
 
     /// C-S-S's `pageTranslation` bundle, injected only when the user translates a page. It messages
-    /// through the isolated script's handler, so it gets that broker's config. Built on first use.
+    /// through the isolated script's handler, so it embeds the isolated script's configuration. Built on first use.
     ///
     /// Running it again in a page that has it does nothing: a page restored from the back-forward
     /// cache, or one whose user scripts were rebuilt, keeps the bundle, and a second copy would
@@ -272,7 +252,6 @@ final class UserScripts: UserScriptsProvider {
         let bundle = try ContentScopeUserScript.generateSource(privacyConfigurationManager,
                                                                properties: contentScopeProperties,
                                                                scriptContext: .pageTranslation,
-                                                               config: contentScopeUserScriptIsolated.broker.messagingConfig(),
                                                                privacyConfigurationJSONGenerator: isolatedConfigGenerator)
         guard !bundle.isEmpty else { throw PageTranslationSourceError.empty }
         // The isolated world's globals are invisible to the page, so the page can't set the marker.

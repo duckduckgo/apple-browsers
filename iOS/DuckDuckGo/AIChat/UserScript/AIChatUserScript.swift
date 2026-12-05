@@ -159,7 +159,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         case fireButtonAction
         case newChatAction
         case promptInterruption
-        case openSettingsAction
+        case openSettingsAction(AIChatOpenSettingsParams?)
         case startUsingWeeklyLimitAction
         case toggleSidebarAction
         case syncStatusChanged(AIChatSyncHandler.SyncStatus)
@@ -230,6 +230,8 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return status
             case .changeModelAction(let modelId):
                 return ChangeModelActionParams(modelId: modelId)
+            case .openSettingsAction(let params):
+                return params
             case .nativeInputFocused(let focused):
                 return NativeInputFocusedParams(focused: focused)
             case .bonusRecordChanged(let payload):
@@ -904,7 +906,13 @@ final class AIChatUserScript: NSObject, Subfeature {
     /// Submits an open settings action to the web content, opening the AI Chat settings.
     @MainActor
     func submitOpenSettingsAction() {
-        push(.openSettingsAction)
+        submitOpenSettingsAction(params: nil)
+    }
+
+    /// Opens the settings where `params` says, such as at the default model picker.
+    @MainActor
+    func submitOpenSettingsAction(params: AIChatOpenSettingsParams?) {
+        push(.openSettingsAction(params))
     }
 
     /// Reports that the user opted to spend their weekly allowance after the daily one ran out.

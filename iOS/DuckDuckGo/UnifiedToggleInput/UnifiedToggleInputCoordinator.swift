@@ -834,6 +834,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Last: until here the session state still mixes the outgoing chat with this page.
         boundUserScriptTabUID = currentTabUID
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     func unbind() {
@@ -845,6 +846,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isAIChatPromoVisible = nil
         resetSessionState()
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     /// Subscribes to bridge-side chat-update events so the UTI's model/tools reflect any
@@ -967,6 +969,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.unifiedInputState.debug("applyState for tab [\(self.currentTabUID ?? "nil")]: \(state.summary)")
 
         attachmentPrivacyNoticeSource?.clear()
+        footerController?.defaultModelNudgeLeftChat()
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
         isModelPickerForcedVisible = state.isModelPickerForcedVisible
@@ -1568,6 +1571,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               highUsageNotice: viewModel == nil ? nil : makeHighUsageNoticeSource(),
                                               attachmentPrivacyNotice: attachmentPrivacyNoticeSource,
                                               multiTabPromotion: multiTabPromotionSource,
+                                              defaultModelNudge: makeDefaultModelNudgeSource(),
                                               measurement: makeUsageWarningMeasurement(),
                                               highUsageMeasurement: makeUsageWarningMeasurement(),
                                               createImagePixelFiring: createImagePixelFiring,
@@ -1576,6 +1580,22 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               })
         footerController?.onAttachmentPrivacyEvent = { [weak self] action, kind in
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
+        }
+        footerController?.onOpenDefaultModelSettings = { [weak self] route in
+            guard let self else { return }
+            switch route {
+            case .boundPage:
+                guard let boundUserScript else { return }
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // Settings open as a sheet over the page, which the expanded input and keyboard would cover.
+                setAside()
+                boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
+            case .newTab:
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // The sheet closes as the tab opens, as for any footer link there.
+                let settingsURL = AIChatURLParameters.settingsOpenURL(from: aiChatSettings.aiChatURL)
+                delegate?.unifiedToggleInputDidRequestOpenInNewTab(settingsURL)
+            }
         }
         footerController?.presenter = viewController
         // The "type @" tip hides the new chat hints while it shows.
@@ -1598,6 +1618,26 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.footerController?.refresh() }
             .store(in: &cancellables)
+    }
+
+    private func makeDefaultModelNudgeSource() -> UTIFooterDefaultModelNudgeSource {
+        UTIFooterDefaultModelNudgeSource(context: { [weak self] in
+            guard let self, !isApplyingState else { return nil }
+            return UTIDefaultModelNudgeContext(isFeatureOn: featureFlagger.isFeatureOn(.aiChatDefaultModelNudge),
+                                               isFireMode: viewController.handler.isFireTab,
+                                               isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                               surface: pixelSurface,
+                                               newChatDefault: modelStore.newChatDefaultSelection,
+                                               selectedModelId: persistedModelId,
+                                               isNewChat: !hasSubmittedPrompt,
+                                               settingsRoute: defaultModelNudgeSettingsRoute)
+        })
+    }
+
+    /// The contextual sheet always leaves for a Duck.ai tab: before its first prompt it has no page bound.
+    private var defaultModelNudgeSettingsRoute: UTIDefaultModelNudgeSettingsRoute? {
+        if host == .contextualChat { return .newTab }
+        return boundUserScript == nil ? nil : .boundPage
     }
 
     /// Stops the cheaper-model CTA suggesting something that can't handle the current draft.
@@ -2327,6 +2367,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             guard oldValue != hasSubmittedPrompt else { return }
             Logger.unifiedInputState.debug("hasSubmittedPrompt \(oldValue, privacy: .public) → \(self.hasSubmittedPrompt, privacy: .public) [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
             refreshNewChatState()
+            footerController?.refreshDefaultModelNudge()
         }
     }
 
@@ -2363,6 +2404,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.resetPasteConversation()
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
+        footerController?.defaultModelNudgeLeftChat()
         hasSubmittedPrompt = false
         // The context is a fresh chat now — a leftover `true` would read the settling
         // chatID-less URL as a chat exit and reset a prompt submitted in the meantime.
@@ -3163,6 +3205,11 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didTapFooterLink url: URL, messageID: UTIFooterItem.ID) {
+        // The nudge's settings open where the input can reach them, not at the link's URL.
+        if messageID == .defaultModelNudge {
+            footerController?.openDefaultModelSettings()
+            return
+        }
         footerController?.recordLinkTapped(messageID)
         delegate?.unifiedToggleInputDidRequestOpenInNewTab(url)
     }
@@ -3304,6 +3351,7 @@ private extension UnifiedToggleInputCoordinator {
             // its URL never had a chatID yet, so there is no true → false transition to see.
             hasSubmittedPrompt = false
             multiTabPromotionSource?.startNewChat()
+            footerController?.defaultModelNudgeLeftChat()
             endChatOnlyModel()
             modelSelector.updateModelChipVisibility()
             syncHasSubmittedPromptToHandler()
@@ -3380,6 +3428,7 @@ private extension UnifiedToggleInputCoordinator {
         aiChatStatus = .unknown
         attachmentUsage = nil
         hasSubmittedPrompt = false
+        footerController?.defaultModelNudgeLeftChat()
         lastSyncedHasExistingChat = nil
         // Do not clear the model-picker pin here. It is stored per tab in TabInputState and
         // restored by applyState during activateForTab. bindToTab calls resetSessionState

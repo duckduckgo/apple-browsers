@@ -203,6 +203,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
     case blankFrameOptimizations
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220934712322633
+    case askDuckAIRowRedesign
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
     case compactBottomAddressBarSpacing
 

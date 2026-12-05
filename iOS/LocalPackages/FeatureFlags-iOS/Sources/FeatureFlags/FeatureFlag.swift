@@ -793,6 +793,11 @@ public enum FeatureFlag: String {
     /// Read through `BlankFrameOptimizationsExperiment`: `isFeatureOn` is true for both cohorts.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
     case blankFrameOptimizations
+
+    /// Shows the Ask Duck.ai row in address bar suggestions as an action: "Ask Duck.ai" over the typed query,
+    /// with the Duck.ai logo, which turns full colour when few search suggestions are left.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220934712322633
+    case askDuckAIRowRedesign
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -1344,6 +1349,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnlyWithCohort(BlankFrameOptimizationsCohort.treatment),
                    source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameOptimizations),
                    cohortType: BlankFrameOptimizationsCohort.self)
+        case .askDuckAIRowRedesign:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.askDuckAIRowRedesign))
         }
     }
 

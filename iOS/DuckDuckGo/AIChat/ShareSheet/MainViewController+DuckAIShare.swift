@@ -49,7 +49,8 @@ extension MainViewController {
                             source: AIChatEntryPointSource,
                             instrumentation: DuckAIShareInstrumentation) {
         switch DuckAIShareRoute.route(isDuckAIEnabled: aiChatSettings.isAIChatEnabled,
-                                      hasNativeChatInput: unifiedToggleInputFeature.isFullTabChatInputAvailable) {
+                                      hasNativeChatInput: unifiedToggleInputFeature.isFullTabChatInputAvailable,
+                                      addressBarTakesFiles: viewCoordinator.omniBar.canTakeSharedFiles) {
         case .askToTurnOnDuckAI:
             presentTurnOnDuckAIAlert(for: content, store: store, source: source, instrumentation: instrumentation)
         case .textOnly:
@@ -57,6 +58,8 @@ extension MainViewController {
             openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
         case .attach:
             openNewDuckAITab(with: content, store: store, source: source)
+        case .attachInAddressBar:
+            openAddressBarDuckAI(with: content, store: store, instrumentation: instrumentation)
         }
     }
 
@@ -90,10 +93,33 @@ extension MainViewController {
         }
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .loadDuckai)
         let url = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
-        let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
+        let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: content.text != nil)
         loadUrlInNewTab(url, inheritedAttribution: nil, entrance: .fromOutsideTheApp) { tab in
             tab.duckAIEntrySource = reportedSource
             tab.newChatInputRequest = DuckAINewChatInputRequest(sharedContent: content)
+        }
+    }
+
+    /// Opens a new tab with the address bar in Duck.ai mode and the files and text waiting in it. Sending opens the chat.
+    private func openAddressBarDuckAI(with content: DuckAISharedContent,
+                                      store: DuckAISharedContentStore,
+                                      instrumentation: DuckAIShareInstrumentation) {
+        // No entry point fires yet: sending from the address bar fires its own, as on any iPad prompt.
+        newTab()
+        Task { @MainActor [weak self] in
+            let input = await Task.detached(priority: .userInitiated) {
+                let input = DuckAISharedInput.load(content, from: store)
+                store.remove(contentID: content.id)
+                return input
+            }.value
+            if input.unreadableFileCount > 0 {
+                instrumentation.attachFailed(.fileUnreadable)
+            }
+            self?.viewCoordinator.omniBar.beginAIChat(with: input) { allFilesAttached in
+                if !allFilesAttached {
+                    instrumentation.attachFailed(.notAttached)
+                }
+            }
         }
     }
 

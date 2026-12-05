@@ -40,14 +40,18 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Shares go to the input, ask to turn Duck.ai on, or fall back to text", .timeLimit(.minutes(1)), arguments: [
-        (true, true, DuckAIShareRoute.attach),
-        (true, false, DuckAIShareRoute.textOnly),
-        (false, true, DuckAIShareRoute.askToTurnOnDuckAI),
-        (false, false, DuckAIShareRoute.askToTurnOnDuckAI)
+    @Test("Shares go to the chat input, the address bar, ask to turn Duck.ai on, or fall back to text", .timeLimit(.minutes(1)), arguments: [
+        (true, true, false, DuckAIShareRoute.attach),
+        (true, true, true, DuckAIShareRoute.attach),
+        (true, false, true, DuckAIShareRoute.attachInAddressBar),
+        (true, false, false, DuckAIShareRoute.textOnly),
+        (false, true, true, DuckAIShareRoute.askToTurnOnDuckAI),
+        (false, false, false, DuckAIShareRoute.askToTurnOnDuckAI)
     ])
-    func route(isDuckAIEnabled: Bool, hasNativeChatInput: Bool, expected: DuckAIShareRoute) {
-        #expect(DuckAIShareRoute.route(isDuckAIEnabled: isDuckAIEnabled, hasNativeChatInput: hasNativeChatInput) == expected)
+    func route(isDuckAIEnabled: Bool, hasNativeChatInput: Bool, addressBarTakesFiles: Bool, expected: DuckAIShareRoute) {
+        #expect(DuckAIShareRoute.route(isDuckAIEnabled: isDuckAIEnabled,
+                                       hasNativeChatInput: hasNativeChatInput,
+                                       addressBarTakesFiles: addressBarTakesFiles) == expected)
     }
 
     @available(iOS 16, macOS 13, *)

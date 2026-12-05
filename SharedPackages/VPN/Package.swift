@@ -60,6 +60,7 @@ let package = Package(
                 "VPN",
                 "VPNTestUtils",
                 .product(name: "Networking", package: "Networking"),
+                .product(name: "Subscription", package: "Subscription"),
             ],
             resources: [
                 .copy("Resources/servers-original-endpoint.json"),

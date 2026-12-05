@@ -2957,7 +2957,7 @@
 "escapeHatch.returnTo.accessibility.label" = "Vrnitev na zavihek %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Vrnitev na zavihek …";
+"escapeHatch.returnTo.label" = "Vrnitev na zavihek";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Vrnitev na zavihek %1$@, %2$@";

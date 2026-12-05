@@ -18,7 +18,9 @@
 //
 
 import Common
+import BrowserServicesKit
 import FeatureFlags_iOS
+import Persistence
 import PrivacyConfig
 
 protocol NewTabPageRedesignFeatureProviding {
@@ -31,10 +33,13 @@ struct NewTabPageRedesignFeature: NewTabPageRedesignFeatureProviding {
 
     private let featureFlagger: FeatureFlagger
     private let devicePlatform: DevicePlatformProviding.Type
+    private let storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>
 
     init(featureFlagger: FeatureFlagger,
+         keyValueStore: ThrowingKeyValueStoring,
          devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
         self.featureFlagger = featureFlagger
+        self.storage = keyValueStore.throwingKeyedStoring()
         self.devicePlatform = devicePlatform
     }
 
@@ -43,6 +48,32 @@ struct NewTabPageRedesignFeature: NewTabPageRedesignFeatureProviding {
         // never show the redesign would enrol it in the experiment cohort and dilute the results.
         guard devicePlatform.isIphone else { return false }
 
-        return featureFlagger.isFeatureOn(.newTabPageRedesign)
+        let flag: FeatureFlag = NewTabPageRedesignNewUserCohort.isNewUser(in: storage) ? .newTabPageRedesignNewUsers : .newTabPageRedesign
+        return featureFlagger.isFeatureOn(flag)
+    }
+}
+
+enum NewTabPageRedesignStorageKeysNamespace: String, StorageKeyDescribing {
+    case isNewUser = "ntp-redesign-is-new-user"
+}
+
+struct NewTabPageRedesignStorageKeys: StoringKeys {
+    let isNewUser = StorageKey<Bool>(NewTabPageRedesignStorageKeysNamespace.isNewUser)
+}
+
+/// Install-lifetime cohort telling brand-new installs apart from installs that predate it.
+enum NewTabPageRedesignNewUserCohort {
+
+    /// Must run before StatisticsLoader stores install statistics, otherwise a genuinely new install
+    /// would read as existing. Written once and never cleared, so a new install stays new.
+    static func assignIfNeeded(storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>,
+                               statisticsStore: StatisticsStore) {
+        guard (try? storage.isNewUser) == nil else { return }
+        try? storage.set(!statisticsStore.hasInstallStatistics, for: \NewTabPageRedesignStorageKeys.isNewUser)
+    }
+
+    /// An unassigned cohort reads as an existing user.
+    static func isNewUser(in storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>) -> Bool {
+        (try? storage.isNewUser) ?? false
     }
 }

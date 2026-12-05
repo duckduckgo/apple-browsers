@@ -263,4 +263,20 @@ final class FeatureFlagsTests: XCTestCase {
         }
         XCTAssertTrue(flag.supportsLocalOverriding)
     }
+
+    func testNewTabPageRedesignNewUsersIsARemoteKillSwitchEnabledByDefault() {
+        let flag = FeatureFlag.newTabPageRedesignNewUsers
+        guard case let .remoteReleasable(subfeature) = flag.source else {
+            XCTFail("Expected remote-releasable source")
+            return
+        }
+        XCTAssertEqual(subfeature as? iOSBrowserConfigSubfeature, .newTabPageRedesignNewUsers)
+        XCTAssertEqual(subfeature.parent, .iOSBrowserConfig)
+        guard case .enabled = flag.defaultValue else {
+            XCTFail("Expected enabled default")
+            return
+        }
+        XCTAssertNil(flag.cohortType)
+        XCTAssertTrue(flag.supportsLocalOverriding)
+    }
 }

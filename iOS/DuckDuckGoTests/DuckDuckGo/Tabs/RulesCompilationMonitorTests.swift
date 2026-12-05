@@ -312,7 +312,7 @@ final class RulesCompilationPolicyTests: XCTestCase {
             tab.specialErrorPageNavigationHandler.delegate = nil
             defer { tab.prepareForDataClearing() }
             let decided = expectation(description: "Readiness checks released navigation")
-            tab.webView(tab.webView, decidePolicyFor: makeAction()) { _ in decided.fulfill() }
+            tab.webView(tab.webView, decidePolicyFor: makeAction(), preferences: WKWebpagePreferences()) { _, _ in decided.fulfill() }
             await fulfillment(of: [extensionStarted], timeout: 2)
             XCTAssertTrue(firing.actualFireCalls.isEmpty)
             let readyAssets = ContentBlockingUpdating.NewContent(
@@ -368,7 +368,7 @@ final class RulesCompilationPolicyTests: XCTestCase {
         tab.specialErrorPageNavigationHandler.delegate = nil
         defer { tab.prepareForDataClearing() }
         let decided = expectation(description: "Stopped navigation cancelled")
-        tab.webView(tab.webView, decidePolicyFor: makeAction()) { policy in
+        tab.webView(tab.webView, decidePolicyFor: makeAction(), preferences: WKWebpagePreferences()) { policy, _ in
             XCTAssertEqual(policy, .cancel)
             decided.fulfill()
         }
@@ -395,7 +395,7 @@ final class RulesCompilationPolicyTests: XCTestCase {
         })
         defer { tab.prepareForDataClearing() }
         let decided = expectation(description: "Navigation released")
-        tab.webView(tab.webView, decidePolicyFor: makeAction()) { _ in decided.fulfill() }
+        tab.webView(tab.webView, decidePolicyFor: makeAction(), preferences: WKWebpagePreferences()) { _, _ in decided.fulfill() }
         await fulfillment(of: [decided], timeout: 2)
 
         assertSetupPixel(firing, outcome: "success", state: "regular", total: "1", extensions: "1", rules: "0")
@@ -408,7 +408,7 @@ final class RulesCompilationPolicyTests: XCTestCase {
             let tab = try await makeReadyTab(monitor: monitor, sitePermissionsEnabled: permissionsEnabled)
             defer { tab.prepareForDataClearing() }
             let decided = expectation(description: "Already-ready navigation released")
-            tab.webView(tab.webView, decidePolicyFor: makeAction()) { _ in decided.fulfill() }
+            tab.webView(tab.webView, decidePolicyFor: makeAction(), preferences: WKWebpagePreferences()) { _, _ in decided.fulfill() }
             await fulfillment(of: [decided], timeout: 2)
 
             assertSetupPixel(firing, outcome: "success", state: "regular", total: "0", extensions: "0", rules: "0")
@@ -432,16 +432,16 @@ final class RulesCompilationPolicyTests: XCTestCase {
         })
         defer { tab.prepareForDataClearing() }
         let nonWebDecided = expectation(description: "Non-web navigation released")
-        tab.webView(tab.webView, decidePolicyFor: makeAction(url: URL(string: "about:blank")!)) { _ in nonWebDecided.fulfill() }
+        tab.webView(tab.webView, decidePolicyFor: makeAction(url: URL(string: "about:blank")!), preferences: WKWebpagePreferences()) { _, _ in nonWebDecided.fulfill() }
         await fulfillment(of: [nonWebDecided], timeout: 2)
         XCTAssertTrue(firing.actualFireCalls.isEmpty)
 
         let mainFrameDecided = expectation(description: "Main frame released")
-        tab.webView(tab.webView, decidePolicyFor: makeAction()) { _ in mainFrameDecided.fulfill() }
+        tab.webView(tab.webView, decidePolicyFor: makeAction(), preferences: WKWebpagePreferences()) { _, _ in mainFrameDecided.fulfill() }
         await fulfillment(of: [started], timeout: 2)
         time = 0.2
         let subframeDecided = expectation(description: "Subframe released")
-        tab.webView(tab.webView, decidePolicyFor: makeAction(isMainFrame: false)) { _ in subframeDecided.fulfill() }
+        tab.webView(tab.webView, decidePolicyFor: makeAction(isMainFrame: false), preferences: WKWebpagePreferences()) { _, _ in subframeDecided.fulfill() }
         await fulfillment(of: [subframeDecided], timeout: 2)
         XCTAssertTrue(firing.actualFireCalls.isEmpty, "Subframe readiness must not emit a zero-wait main-frame sample")
         time = 0.8

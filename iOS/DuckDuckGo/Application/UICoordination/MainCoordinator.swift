@@ -556,8 +556,19 @@ final class MainCoordinator {
         // unavailable (device locked / before first unlock) makes WKWebExtension fail with
         // WKWebExtensionErrorInvalidArchive (domain code 9). Stay pending and retry on unlock.
         // Failsafe-disableable via .webExtensionProtectedDataLoadGate (off → load immediately).
-        if featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate),
-           !UIApplication.shared.isProtectedDataAvailable {
+        let timing = WebExtensionLoadTiming.resolve(
+            applicationState: UIApplication.shared.applicationState,
+            isProtectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+            isProtectedDataGateEnabled: featureFlagger.isFeatureOn(.webExtensionProtectedDataLoadGate)
+        )
+        switch timing {
+        case .now:
+            break
+        case .nextForeground:
+            // The protected-data retry and the foreground callback can both arrive in the background.
+            isWebExtensionLoadPending = true
+            return
+        case .protectedDataAvailable:
             isWebExtensionLoadPending = true
             deferUntilProtectedDataAvailable { [weak self] in
                 self?.loadWebExtensionsIfPending()

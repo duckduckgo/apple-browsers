@@ -539,8 +539,10 @@ jobs:
       - name: Report the baseline size
         if: github.event_name != 'pull_request'
         run: |
-          jq -r '"## iOS app size\n\nDevice Release build `\(.sha)`.\n\n- App bundle: \(.bundleBytes) bytes\n- Main executable: \(.executableBytes) bytes"' \
-            <<< "$IOS_SIZE_REPORT" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '
+            def kb: (. / 1000 | round);
+            "## iOS app size\n\nDevice Release build `\(.sha)`.\n\n- App bundle: \(.bundleBytes | kb) KB\n- Main executable: \(.executableBytes | kb) KB"
+          ' <<< "$IOS_SIZE_REPORT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write the baseline file
         id: baseline
@@ -606,7 +608,7 @@ jobs:
 
           npx --yes -p danger@13.0.4 -p typescript@6 -- \
             danger ci --id ios-app-size --no-publish-check "${danger_output[@]}" \
-              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@227aa56780f63b252ac9bb4c5ab61871cec57dcc
+              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@7f22e5ddd4ed6e3e4565725553572783ad661835
 
   translation-check:
     name: Translated Strings

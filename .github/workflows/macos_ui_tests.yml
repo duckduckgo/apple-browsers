@@ -107,10 +107,13 @@ jobs:
       test-classes: ${{ steps.check.outputs.test-classes }}
 
     steps:
-      # Labels without the prefix are decided without a checkout.
+      # Labels without the prefix, and labels on closed PRs, are decided without a checkout.
       - name: Check out the UI tests
         id: checkout-ui-tests
-        if: github.event_name == 'pull_request' && startsWith(github.event.label.name, env.LABEL_PREFIX)
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.state == 'open' &&
+          startsWith(github.event.label.name, env.LABEL_PREFIX)
         uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
@@ -133,6 +136,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           LABEL: ${{ github.event.label.name }}
+          PR_STATE: ${{ github.event.pull_request.state }}
           LABEL_KIND: ${{ steps.resolve-ui-tests-label.outputs.kind }}
           LABEL_NAME: ${{ steps.resolve-ui-tests-label.outputs.name }}
           LABEL_TEST_CLASSES: ${{ steps.resolve-ui-tests-label.outputs.test-classes }}
@@ -144,7 +148,11 @@ jobs:
           test_classes="$SINGLE_TEST_CLASS"
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            if [[ "$LABEL_KIND" == "all" ]]; then
+            if [[ "$PR_STATE" != "open" ]]; then
+              # GitHub also sends labeled events for closed and merged PRs
+              should_run=false
+              echo "::warning::Skipping the UI tests: the PR is ${PR_STATE}."
+            elif [[ "$LABEL_KIND" == "all" ]]; then
               echo "Running all test classes"
             elif [[ "$LABEL_KIND" == "folder" ]]; then
               test_classes="$LABEL_TEST_CLASSES"

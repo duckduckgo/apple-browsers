@@ -116,7 +116,8 @@ final class UserContentUpdating {
          dockCustomization: DockCustomization,
          reinstallUserDetection: ReinstallingUserDetecting,
          installDateProvider: @escaping () -> Date,
-         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         func onNotificationWithInitial(_ name: Notification.Name) -> AnyPublisher<Notification, Never> {
             return NotificationCenter.default.publisher(for: name)
@@ -182,6 +183,9 @@ final class UserContentUpdating {
                 .combineLatest(onNotificationWithInitial(.autofillUserSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.autofillScriptDebugSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.contentScopeDebugStateDidChange), combine)
+            // regenerate UserScripts on selection tools availability change, so new pages get it in their injected config
+                .combineLatest(selectionToolsAvailability)
+                .map { $0.0 } // drop availability value: $0.1
                 .combineLatest($isDependenciesProviderInitialized.removeDuplicates())
                 .filter { (_, isInitialized) in isInitialized } // only proceed if provider was initialized
                 .sink { (value, _) in

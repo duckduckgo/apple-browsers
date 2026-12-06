@@ -465,14 +465,7 @@ jobs:
         (github.ref == 'refs/heads/main' &&
           (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch)))
       continue-on-error: true
-      env:
-        EVENT_NAME: ${{ github.event_name }}
-      run: |
-        base_sha=""
-        if [[ "$EVENT_NAME" == "pull_request" ]]; then
-          base_sha="$(git rev-parse HEAD^1)"
-        fi
-        bash scripts/measure_app_size.sh DerivedData/Build/Products/Release-iphoneos/DuckDuckGo.app "$base_sha"
+      run: bash scripts/measure_app_size.sh DerivedData/Build/Products/Release-iphoneos/DuckDuckGo.app
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -518,13 +511,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
     defaults:
       run:
         working-directory: .
     env:
       IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
+      IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
       SIZE_CACHE_KEY: ios-release-size-v1-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
+    outputs:
+      baseline: ${{ steps.selected-baseline.outputs.baseline }}
+      measured-base-sha: ${{ steps.selected-baseline.outputs.measured-base-sha }}
 
     steps:
       - name: Look up the exact size report
@@ -536,77 +532,34 @@ jobs:
           path: ${{ runner.temp }}/ios-app-size/size.json
           lookup-only: ${{ github.event_name != 'pull_request' }}
 
-      - name: Report the baseline size
-        if: github.event_name != 'pull_request'
-        run: |
-          jq -r '
-            def kb: (. / 1000 | round);
-            "## iOS app size\n\nDevice Release build `\(.sha)`.\n\n- App bundle: \(.bundleBytes | kb) KB\n- Main executable: \(.executableBytes | kb) KB"
-          ' <<< "$IOS_SIZE_REPORT" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v6
+        with:
+          # A cache miss needs the PR merge, its first parent, and 20 ancestors.
+          fetch-depth: ${{ github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true' && 22 || 1 }}
+          persist-credentials: false
+          sparse-checkout: iOS/scripts/prepare_app_size_report.sh
+          sparse-checkout-cone-mode: false
 
-      - name: Write the baseline file
-        id: baseline
-        if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/ios-app-size"
-          printf '%s\n' "$IOS_SIZE_REPORT" > "$RUNNER_TEMP/ios-app-size/size.json"
+      - name: Prepare the main size report
+        id: main-report
+        if: github.event_name != 'pull_request'
+        env:
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: bash iOS/scripts/prepare_app_size_report.sh main
 
       - name: Cache the baseline for this commit
-        if: steps.baseline.outcome == 'success'
+        if: steps.main-report.outputs.cache-ready == 'true'
         uses: actions/cache/save@v5
         with:
           key: ${{ env.SIZE_CACHE_KEY }}
           path: ${{ runner.temp }}/ios-app-size/size.json
 
-      - name: Check out the tested base
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.release-build.outputs.size-base-sha }}
-          fetch-depth: ${{ steps.cache.outputs.cache-hit == 'true' && 1 || 21 }}
-          persist-credentials: false
-          sparse-checkout: .github/workflows
-
       - name: Find equivalent main baselines
         id: baseline-candidates
         if: github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         env:
-          BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
           BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
-        run: |
-          ancestors="$(git rev-list --first-parent --skip=1 --max-count=20 "$BASE_SHA")"
-          keys=()
-          while IFS= read -r ancestor; do
-            [[ -n "$ancestor" ]] || continue
-
-            # The iOS project builds from iOS, SharedPackages, and root files.
-            # Only ignore the audited macOS app, test, package, and pixel paths.
-            if git diff --quiet --no-renames "$ancestor" "$BASE_SHA" -- . \
-              ':(top,exclude)macOS/DuckDuckGo/**' \
-              ':(top,exclude)macOS/LocalPackages/**' \
-              ':(top,exclude)macOS/PixelDefinitions/**' \
-              ':(top,exclude)macOS/UnitTests/**' \
-              ':(top,exclude)macOS/UITests/**'; then
-              keys+=("ios-release-size-v1-$ancestor-$BUILD_IDENTITY")
-            fi
-          done <<< "$ancestors"
-
-          [[ -n "${keys[0]:-}" ]] || exit 0
-
-          # A cache restore accepts ten keys, including its primary key.
-          {
-            echo 'keys<<EOF'
-            printf '%s\n' "${keys[@]}"
-            echo 'EOF'
-            echo "closest-key=${keys[0]:-}"
-            echo 'closest-restore-keys<<EOF'
-            printf '%s\n' "${keys[@]:1:9}"
-            echo 'EOF'
-            echo "older-key=${keys[10]:-}"
-            echo 'older-restore-keys<<EOF'
-            printf '%s\n' "${keys[@]:11:9}"
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
+        run: bash iOS/scripts/prepare_app_size_report.sh candidates
 
       - name: Restore a recent equivalent main baseline
         id: ancestor-cache
@@ -628,60 +581,58 @@ jobs:
           restore-keys: ${{ steps.baseline-candidates.outputs.older-restore-keys }}
           path: ${{ runner.temp }}/ios-app-size/size.json
 
-      - uses: actions/setup-node@v5
+      - name: Prepare the cached baseline for comparison
+        id: selected-baseline
         if: github.event_name == 'pull_request'
+        env:
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+          BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}
+          ANCESTOR_CACHE_KEY: ${{ steps.ancestor-cache.outputs.cache-matched-key || steps.older-ancestor-cache.outputs.cache-matched-key }}
+        run: bash iOS/scripts/prepare_app_size_report.sh select
+
+  ios-app-size-comparison:
+    name: iOS App Size Comparison
+    needs: [release-build, ios-app-size]
+    if: github.event_name == 'pull_request' && needs.release-build.outputs.size-report != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Check out the tested base
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release-build.outputs.size-base-sha }}
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+
+      - uses: actions/setup-node@v5
         with:
           node-version: 24.22.1
 
       - name: Compare PR sizes with Danger
-        if: github.event_name == 'pull_request'
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_BASE: ${{ github.base_ref }}
-          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
-          BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}
-          ANCESTOR_CACHE_KEY: ${{ steps.ancestor-cache.outputs.cache-matched-key || steps.older-ancestor-cache.outputs.cache-matched-key }}
+          IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
+          IOS_SIZE_BASELINE: ${{ needs.ios-app-size.outputs.baseline }}
+          IOS_SIZE_MEASURED_BASE_SHA: ${{ needs.ios-app-size.outputs.measured-base-sha }}
           IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
+          IOS_SIZE_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          IOS_SIZE_EXPECTED_BASE: ${{ github.base_ref }}
           IOS_SIZE_ALERT_KB: ${{ vars.IOS_SIZE_ALERT_KB }}
           IOS_SIZE_CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
           IOS_SIZE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           DANGER_SKIP_WHEN_EMPTY: 'true'
-        run: |
-          set -euo pipefail
-          pull_request="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
-          if ! jq -e --arg head "$EXPECTED_HEAD" --arg base "$EXPECTED_BASE" \
-            '.state == "open" and .head.sha == $head and .base.ref == $base' <<< "$pull_request" >/dev/null; then
-            echo "The pull request changed since the app was measured."
-            exit 0
-          fi
-
-          measured_base_sha=""
-          if [[ "$CACHE_HIT" == 'true' ]]; then
-            measured_base_sha="$IOS_SIZE_BASE_SHA"
-          elif [[ -n "$ANCESTOR_CACHE_KEY" ]] && grep -Fxq -- "$ANCESTOR_CACHE_KEY" <<< "$BASELINE_CANDIDATES"; then
-            measured_base_sha="${ANCESTOR_CACHE_KEY#ios-release-size-v1-}"
-            measured_base_sha="${measured_base_sha%%-*}"
-          fi
-
-          baseline_path="$RUNNER_TEMP/ios-app-size/size.json"
-          if [[ -n "$measured_base_sha" && -f "$baseline_path" ]]; then
-            IOS_SIZE_BASELINE="$(cat "$baseline_path")"
-            export IOS_SIZE_BASELINE
-            export IOS_SIZE_MEASURED_BASE_SHA="$measured_base_sha"
-          fi
-
-          danger_output=()
-          if [[ "$IOS_SIZE_CAN_COMMENT" != 'true' ]]; then
-            danger_output+=(--text-only)
-          fi
-
-          npx --yes -p danger@13.0.4 -p typescript@6 -- \
-            danger ci --id ios-app-size --no-publish-check "${danger_output[@]}" \
-              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@31d3bfc4a936b52347ad66ca77a9fbe5f556a887
+        run: >-
+          npx --yes -p danger@13.0.4 -p typescript@6 --
+          danger ci --id ios-app-size --no-publish-check
+          ${{ github.event.pull_request.head.repo.full_name != github.repository && '--text-only' || '' }}
+          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@3071bd5d61e25c0d6b9e1fb4fad221966962aef7
 
   translation-check:
     name: Translated Strings

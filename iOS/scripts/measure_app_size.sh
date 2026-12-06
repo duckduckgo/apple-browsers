@@ -8,6 +8,9 @@ fi
 
 app_path=$1
 base_sha=${2:-}
+if [[ $# -eq 1 && "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+    base_sha=$(git rev-parse HEAD^1)
+fi
 : "${GITHUB_OUTPUT:?A GitHub Actions step output file is required.}"
 
 if [[ ! -d "$app_path" || -L "$app_path" ]]; then

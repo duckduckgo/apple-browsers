@@ -255,8 +255,7 @@ struct Launching: LaunchingHandling {
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
-            timeLimit: ContextualOnboardingTimeLimit(featureFlagger: featureFlagger,
-                                                     privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
+            timeLimit: ContextualOnboardingTimeLimit(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
             timeLimitReporter: reportingService.onboardingPixelReporter
         )
 

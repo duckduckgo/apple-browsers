@@ -74,7 +74,7 @@ jobs:
     name: ShellCheck
 
     needs: should-run-checks
-    if: needs.should-run-checks.outputs.should_run == 'true' && github.event.pull_request.number != 8935
+    if: needs.should-run-checks.outputs.should_run == 'true'
 
     runs-on: ubuntu-latest
 
@@ -102,7 +102,7 @@ jobs:
     name: Unit Tests
 
     needs: should-run-checks
-    if: needs.should-run-checks.outputs.should_run == 'true' && github.event.pull_request.number != 8935
+    if: needs.should-run-checks.outputs.should_run == 'true'
 
     runs-on: [image:osx-27-edge, general-purpose]
     timeout-minutes: 60 # temporary (vs original 20) to fix the issue with GHA slowness
@@ -382,12 +382,6 @@ jobs:
       with:
         ref: ${{ inputs.branch || github.ref_name }}
 
-    - name: Check out the exact base to seed the PR size cache
-      if: github.event.pull_request.number == 8935
-      run: |
-        cp scripts/measure_app_size.sh "$RUNNER_TEMP/measure_app_size.sh"
-        git switch --detach HEAD^1
-
     - name: Print macOS version
       run: sw_vers
 
@@ -468,12 +462,7 @@ jobs:
       continue-on-error: true
       env:
         EVENT_NAME: ${{ github.event_name }}
-        SEED_PR_BASELINE: ${{ github.event.pull_request.number == 8935 }}
       run: |
-        if [[ "$SEED_PR_BASELINE" == 'true' ]]; then
-          bash "$RUNNER_TEMP/measure_app_size.sh" DerivedData/Build/Products/Release-iphoneos/DuckDuckGo.app
-          exit
-        fi
         base_sha=""
         if [[ "$EVENT_NAME" == "pull_request" ]]; then
           base_sha="$(git rev-parse HEAD^1)"
@@ -540,17 +529,17 @@ jobs:
         with:
           key: ${{ env.SIZE_CACHE_KEY }}
           path: ${{ runner.temp }}/ios-app-size/size.json
-          lookup-only: ${{ (github.event_name != 'pull_request' || github.event.pull_request.number == 8935) }}
+          lookup-only: ${{ github.event_name != 'pull_request' }}
 
       - name: Report the baseline size
-        if: (github.event_name != 'pull_request' || github.event.pull_request.number == 8935)
+        if: github.event_name != 'pull_request'
         run: |
           jq -r '"## iOS app size\n\nDevice Release build `\(.sha)`.\n\n- App bundle: \(.bundleBytes) bytes\n- Main executable: \(.executableBytes) bytes"' \
             <<< "$IOS_SIZE_REPORT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write the baseline file
         id: baseline
-        if: (github.event_name != 'pull_request' || github.event.pull_request.number == 8935) && steps.cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/ios-app-size"
           printf '%s\n' "$IOS_SIZE_REPORT" > "$RUNNER_TEMP/ios-app-size/size.json"
@@ -563,7 +552,7 @@ jobs:
           path: ${{ runner.temp }}/ios-app-size/size.json
 
       - name: Check out the tested base
-        if: github.event_name == 'pull_request' && github.event.pull_request.number != 8935
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.release-build.outputs.size-base-sha }}
@@ -571,12 +560,12 @@ jobs:
           sparse-checkout: .github/workflows
 
       - uses: actions/setup-node@v5
-        if: github.event_name == 'pull_request' && github.event.pull_request.number != 8935
+        if: github.event_name == 'pull_request'
         with:
           node-version: 24.22.1
 
       - name: Compare PR sizes with Danger
-        if: github.event_name == 'pull_request' && github.event.pull_request.number != 8935
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -612,7 +601,7 @@ jobs:
 
           npx --yes -p danger@13.0.4 -p typescript@6 -- \
             danger ci --id ios-app-size --no-publish-check "${danger_output[@]}" \
-              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@88579f85b31258cc122810281f7bbed2e062f1d6
+              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@227aa56780f63b252ac9bb4c5ab61871cec57dcc
 
   translation-check:
     name: Translated Strings

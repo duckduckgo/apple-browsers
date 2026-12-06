@@ -435,7 +435,7 @@ jobs:
     - name: Temporarily pad a bundled resource for the iOS size warning test
       if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935
       run: |
-        dd if=/dev/zero bs=1048576 count=2 | LC_ALL=C tr '\000' ' ' >> fastlane/metadata/default/release_notes.txt
+        dd if=/dev/zero bs=1048576 count=3 | LC_ALL=C tr '\000' ' ' >> fastlane/metadata/default/release_notes.txt
 
     - name: Build the app
       env:

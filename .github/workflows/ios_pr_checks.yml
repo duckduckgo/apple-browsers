@@ -575,33 +575,57 @@ jobs:
           BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
         run: |
           ancestors="$(git rev-list --first-parent --skip=1 --max-count=20 "$BASE_SHA")"
+          keys=()
+          while IFS= read -r ancestor; do
+            [[ -n "$ancestor" ]] || continue
+
+            # The iOS project builds from iOS, SharedPackages, and root files.
+            # Only ignore the audited macOS app, test, package, and pixel paths.
+            if git diff --quiet --no-renames "$ancestor" "$BASE_SHA" -- . \
+              ':(top,exclude)macOS/DuckDuckGo/**' \
+              ':(top,exclude)macOS/LocalPackages/**' \
+              ':(top,exclude)macOS/PixelDefinitions/**' \
+              ':(top,exclude)macOS/UnitTests/**' \
+              ':(top,exclude)macOS/UITests/**'; then
+              keys+=("ios-release-size-v1-$ancestor-$BUILD_IDENTITY")
+            fi
+          done <<< "$ancestors"
+
+          [[ -n "${keys[0]:-}" ]] || exit 0
+
+          # A cache restore accepts ten keys, including its primary key.
           {
             echo 'keys<<EOF'
-            while IFS= read -r ancestor; do
-              [[ -n "$ancestor" ]] || continue
-
-              # The iOS project builds from iOS, SharedPackages, and root files.
-              # Only ignore the audited macOS app, test, package, and pixel paths.
-              if git diff --quiet --no-renames "$ancestor" "$BASE_SHA" -- . \
-                ':(top,exclude)macOS/DuckDuckGo/**' \
-                ':(top,exclude)macOS/LocalPackages/**' \
-                ':(top,exclude)macOS/PixelDefinitions/**' \
-                ':(top,exclude)macOS/UnitTests/**' \
-                ':(top,exclude)macOS/UITests/**'; then
-                printf 'ios-release-size-v1-%s-%s\n' "$ancestor" "$BUILD_IDENTITY"
-              fi
-            done <<< "$ancestors"
+            printf '%s\n' "${keys[@]}"
+            echo 'EOF'
+            echo "closest-key=${keys[0]:-}"
+            echo 'closest-restore-keys<<EOF'
+            printf '%s\n' "${keys[@]:1:9}"
+            echo 'EOF'
+            echo "older-key=${keys[10]:-}"
+            echo 'older-restore-keys<<EOF'
+            printf '%s\n' "${keys[@]:11:9}"
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - name: Restore an equivalent main baseline
+      - name: Restore a recent equivalent main baseline
         id: ancestor-cache
-        if: steps.baseline-candidates.outputs.keys != ''
+        if: steps.baseline-candidates.outputs.closest-key != ''
         uses: actions/cache/restore@v5
         continue-on-error: true
         with:
-          key: ${{ env.SIZE_CACHE_KEY }}
-          restore-keys: ${{ steps.baseline-candidates.outputs.keys }}
+          key: ${{ steps.baseline-candidates.outputs.closest-key }}
+          restore-keys: ${{ steps.baseline-candidates.outputs.closest-restore-keys }}
+          path: ${{ runner.temp }}/ios-app-size/size.json
+
+      - name: Restore an older equivalent main baseline
+        id: older-ancestor-cache
+        if: steps.ancestor-cache.outputs.cache-matched-key == '' && steps.baseline-candidates.outputs.older-key != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          key: ${{ steps.baseline-candidates.outputs.older-key }}
+          restore-keys: ${{ steps.baseline-candidates.outputs.older-restore-keys }}
           path: ${{ runner.temp }}/ios-app-size/size.json
 
       - uses: actions/setup-node@v5
@@ -618,9 +642,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_BASE: ${{ github.base_ref }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-          CACHE_HIT: ${{ steps.cache.outputs.cache-hit == 'true' || steps.ancestor-cache.outputs.cache-hit == 'true' }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
           BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}
-          ANCESTOR_CACHE_KEY: ${{ steps.ancestor-cache.outputs.cache-matched-key }}
+          ANCESTOR_CACHE_KEY: ${{ steps.ancestor-cache.outputs.cache-matched-key || steps.older-ancestor-cache.outputs.cache-matched-key }}
           IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
           IOS_SIZE_ALERT_KB: ${{ vars.IOS_SIZE_ALERT_KB }}
           IOS_SIZE_CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository }}

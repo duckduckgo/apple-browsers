@@ -7169,6 +7169,30 @@
         }
       }
     },
+    "aichat.default-model-nudge.format" : {
+      "comment" : "Message under the Duck.ai input after the user picked a model other than the default twice. %@ is a link reading Settings that opens Duck.ai Settings at the default model picker; keep the placeholder and position it naturally in the sentence.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can change your default model for all new chats in %@."
+          }
+        }
+      }
+    },
+    "aichat.default-model-nudge.settings" : {
+      "comment" : "Link inserted into the %@ placeholder in aichat.default-model-nudge.format. Opens Duck.ai Settings at the default model picker.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
     "aichat.prompt.over-limit-error" : {
       "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
       "extractionState" : "extracted_with_value",

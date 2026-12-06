@@ -359,6 +359,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func refreshUsageLimits(requestingWebView: WKWebView?) {}
     @MainActor func usageLimits() -> NewTabPageDataModel.OmnibarUsageLimits? { nil }
     @MainActor func dismissUsageLimits() {}
+    @MainActor func defaultModelNudgeInputShown(requestingWebView: WKWebView?) {}
+    @MainActor func defaultModelNudgeInputLeft() {}
+    @MainActor func defaultModelNudgeChatSubmitted(modelId: String?) {}
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome { .handled }
     var usageLimitsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

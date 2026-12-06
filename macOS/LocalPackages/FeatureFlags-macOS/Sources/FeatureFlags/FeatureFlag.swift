@@ -747,6 +747,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220871979531854
     case aiChatNewChatDefaultModel
 
+    /// After a second pick of a non-default model, points Duck.ai users to the default model setting.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221092381002716
+    case aiChatDefaultModelNudge
+
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case aiChatOfferTranslationAndSummarize
@@ -1222,6 +1226,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatLimitExtensionPromo), category: .duckAI)
         case .aiChatNewChatDefaultModel:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatDefaultModel), category: .duckAI)
+        case .aiChatDefaultModelNudge:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge), category: .duckAI)
         case .aiChatOfferTranslationAndSummarize:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
         case .fastTrackingParameterFilter:

@@ -349,6 +349,7 @@ final class WebExtensionSubMenu: NSMenu {
             NSMenuItem(title: "Open Folder in Finder", action: #selector(openFolderInFinder), target: self)
             if let loadStateMenuItem {
                 loadStateMenuItem
+                NSMenuItem(title: "Simulate Update Needing New Permissions", action: #selector(simulateUpdateDisabled), target: self)
             }
             NSMenuItem.separator()
             NSMenuItem(title: "Remove the extension", action: #selector(uninstallExtension), target: self)
@@ -374,6 +375,20 @@ final class WebExtensionSubMenu: NSMenu {
                 try await webExtensionManager.disableExtension(identifier: extensionIdentifier)
             } catch {
                 Logger.webExtensions.error("Failed to disable extension '\(self.extensionIdentifier)': \(error.localizedDescription)")
+            }
+        }
+    }
+
+    @objc func simulateUpdateDisabled() {
+        guard let webExtensionManager = NSApp.delegateTyped.webExtensionManager as? WebExtensionManager else {
+            return
+        }
+
+        Task { @MainActor in
+            do {
+                try await webExtensionManager.simulateUpdateDisabled(identifier: extensionIdentifier)
+            } catch {
+                Logger.webExtensions.error("Failed to simulate update for extension '\(self.extensionIdentifier)': \(error.localizedDescription)")
             }
         }
     }

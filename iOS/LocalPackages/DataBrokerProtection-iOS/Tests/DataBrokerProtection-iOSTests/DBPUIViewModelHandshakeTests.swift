@@ -18,8 +18,10 @@
 
 import XCTest
 import SwiftUI
+import MessageUI
 import DataBrokerProtectionCore
 import DataBrokerProtectionCoreTestsUtils
+import PrivacyConfig
 @testable import DataBrokerProtection_iOS
 
 final class DBPUIViewModelHandshakeTests: XCTestCase {
@@ -30,6 +32,9 @@ final class DBPUIViewModelHandshakeTests: XCTestCase {
     private var userEventsDelegate: MockUserEventsDelegate!
     private var featureFlagger: MockDBPFeatureFlagger!
     private var emailComposer: MockOptOutEmailComposer!
+    private var internalUserDecider: MockInternalUserDecider!
+    private var debugUserDefaults: UserDefaults!
+    private var debugSuiteName: String!
     private var sut: DBPUIViewModel!
 
     override func setUp() {
@@ -40,8 +45,13 @@ final class DBPUIViewModelHandshakeTests: XCTestCase {
         databaseDelegate = MockDatabaseDelegate()
         feedbackFormDelegate = MockOpenFeedbackFormDelegate()
         userEventsDelegate = MockUserEventsDelegate()
-        featureFlagger = MockDBPFeatureFlagger()
+        featureFlagger = MockDBPFeatureFlagger(isEmailOptOutEnabled: true)
         emailComposer = MockOptOutEmailComposer()
+        internalUserDecider = MockInternalUserDecider()
+        debugSuiteName = "DBPUIViewModelHandshakeTests.\(UUID().uuidString)"
+        debugUserDefaults = UserDefaults(suiteName: debugSuiteName)
+        let privacyConfigManager = PrivacyConfigurationManagingMock()
+        privacyConfigManager.internalUserDecider = internalUserDecider
 
         sut = DBPUIViewModel(authenticationDelegate: authenticationDelegate,
                              databaseDelegate: databaseDelegate,
@@ -49,10 +59,13 @@ final class DBPUIViewModelHandshakeTests: XCTestCase {
                              userEventsDelegate: userEventsDelegate,
                              webUISettings: MockWebUIURLSettings(),
                              pixelHandler: MockDataBrokerProtectionPixelsHandler(),
-                             privacyConfigManager: PrivacyConfigurationManagingMock(),
+                             privacyConfigManager: privacyConfigManager,
                              contentScopeProperties: .mock,
                              emailOptOutFeatureFlagger: featureFlagger,
                              emailComposer: emailComposer)
+#if DBP_DEBUG_TOOLS
+        sut.emailOptOutDebugSettings = DBPEmailOptOutDebugSettings(userDefaults: debugUserDefaults)
+#endif
     }
 
     override func tearDown() {
@@ -63,6 +76,9 @@ final class DBPUIViewModelHandshakeTests: XCTestCase {
         userEventsDelegate = nil
         featureFlagger = nil
         emailComposer = nil
+        internalUserDecider = nil
+        debugUserDefaults.removePersistentDomain(forName: debugSuiteName)
+        debugUserDefaults = nil
         super.tearDown()
     }
 
@@ -75,6 +91,93 @@ final class DBPUIViewModelHandshakeTests: XCTestCase {
         XCTAssertEqual(userData, DBPUIHandshakeUserData(isAuthenticatedUser: false,
                                                         isUserEligibleForFreeTrial: true))
     }
+
+#if DBP_DEBUG_TOOLS
+    @MainActor
+    func testCanSendEmail_whenInternalUserForcesItInDebug_isTrueWithoutAMailAccount() async {
+        emailComposer.canSendMail = false
+        internalUserDecider.isInternalUser = true
+        DBPEmailOptOutDebugSettings(userDefaults: debugUserDefaults).isCanSendEmailForced = true
+
+        let canSendEmail = await sut.canSendEmail()
+        XCTAssertTrue(canSendEmail)
+    }
+
+    @MainActor
+    func testCanSendEmail_whenNonInternalUserHasTheDebugOverrideStored_isFalse() async {
+        emailComposer.canSendMail = false
+        internalUserDecider.isInternalUser = false
+        DBPEmailOptOutDebugSettings(userDefaults: debugUserDefaults).isCanSendEmailForced = true
+
+        let canSendEmail = await sut.canSendEmail()
+        XCTAssertFalse(canSendEmail)
+    }
+#endif
+
+    @MainActor
+    func testOpenOptOutEmail_whenUserTapsSendInMail_returnsSent() async {
+        emailComposer.canSendMail = true
+        emailComposer.composeResult = .sent
+
+        let result = await sut.openOptOutEmail(Self.removalEmail)
+
+        XCTAssertEqual(result, DBPUIOpenOptOutEmailResult(sent: true))
+        XCTAssertEqual(emailComposer.composedEmails, [Self.removalEmail])
+    }
+
+    @MainActor
+    func testOpenOptOutEmail_whenUserCancelsSavesOrMailFails_returnsNotSent() async {
+        emailComposer.canSendMail = true
+
+        for composeResult in [MFMailComposeResult.cancelled, .saved, .failed] {
+            emailComposer.composeResult = composeResult
+
+            let result = await sut.openOptOutEmail(Self.removalEmail)
+
+            XCTAssertEqual(result, DBPUIOpenOptOutEmailResult(sent: false), "\(composeResult.rawValue)")
+        }
+    }
+
+#if DBP_DEBUG_TOOLS
+    @MainActor
+    func testOpenOptOutEmail_whenInternalUserSimulatesSendInDebug_returnsSent() async {
+        emailComposer.canSendMail = false
+        emailComposer.simulateSendResult = true
+        internalUserDecider.isInternalUser = true
+        DBPEmailOptOutDebugSettings(userDefaults: debugUserDefaults).isCanSendEmailForced = true
+
+        let result = await sut.openOptOutEmail(Self.removalEmail)
+
+        XCTAssertEqual(result, DBPUIOpenOptOutEmailResult(sent: true))
+        XCTAssertEqual(emailComposer.simulatedEmails, [Self.removalEmail])
+        XCTAssertTrue(emailComposer.composedEmails.isEmpty)
+    }
+#endif
+
+    func testConfirmOptOutEmailSent_passesTheRecordIdsToTheManager() async {
+        await sut.confirmOptOutEmailSent(recordIds: [12, 34])
+
+        XCTAssertEqual(databaseDelegate.confirmedOptOutEmailRecordIds, [[12, 34]])
+    }
+
+    @MainActor
+    func testEmailOptOutTurnedOffWhileTheDashboardIsOpen_neitherOpensMailNorRecordsTheSend() async {
+        featureFlagger.isEmailOptOutEnabled = false
+        emailComposer.canSendMail = true
+        emailComposer.composeResult = .sent
+
+        let result = await sut.openOptOutEmail(Self.removalEmail)
+        await sut.confirmOptOutEmailSent(recordIds: [12, 34])
+
+        XCTAssertEqual(result, DBPUIOpenOptOutEmailResult(sent: false))
+        XCTAssertTrue(emailComposer.composedEmails.isEmpty)
+        XCTAssertTrue(emailComposer.simulatedEmails.isEmpty)
+        XCTAssertTrue(databaseDelegate.confirmedOptOutEmailRecordIds.isEmpty)
+    }
+
+    private static let removalEmail = DBPUIOpenOptOutEmailRequest(to: "support@privatereports.com",
+                                                                  subject: "Removal request",
+                                                                  body: "Please remove my records.")
 }
 
 private final class MockAuthenticationDelegate: DBPIOSInterface.AuthenticationDelegate {
@@ -96,6 +199,11 @@ private final class MockDatabaseDelegate: DBPIOSInterface.DatabaseDelegate {
     func saveProfile(_ profile: DataBrokerProtectionProfile) async throws {}
     func deleteAllUserProfileData() throws {}
     func matchRemovedByUser(with id: Int64) throws {}
+
+    var confirmedOptOutEmailRecordIds: [[Int64]] = []
+    func confirmOptOutEmailSent(recordIds: [Int64]) throws {
+        confirmedOptOutEmailRecordIds.append(recordIds)
+    }
 }
 
 private final class MockOpenFeedbackFormDelegate: DBPUIViewModelOpenFeedbackFormDelegate {
@@ -109,6 +217,23 @@ private final class MockUserEventsDelegate: DBPIOSInterface.UserEventsDelegate {
 
 private final class MockOptOutEmailComposer: DBPOptOutEmailComposing {
     var canSendMail = false
+    var composeResult = MFMailComposeResult.cancelled
+    var simulateSendResult = false
+    private(set) var composedEmails: [DBPUIOpenOptOutEmailRequest] = []
+    private(set) var simulatedEmails: [DBPUIOpenOptOutEmailRequest] = []
+
+    @MainActor
+    func compose(_ email: DBPUIOpenOptOutEmailRequest) async -> MFMailComposeResult {
+        guard canSendMail else { return .failed }
+        composedEmails.append(email)
+        return composeResult
+    }
+
+    @MainActor
+    func simulateSend(_ email: DBPUIOpenOptOutEmailRequest) async -> Bool {
+        simulatedEmails.append(email)
+        return simulateSendResult
+    }
 }
 
 private final class MockWebUIURLSettings: DataBrokerProtectionWebUIURLSettingsRepresentable {

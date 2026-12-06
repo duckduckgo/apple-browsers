@@ -156,6 +156,12 @@ final class UTIPixelReporter {
 
     // MARK: - Attachments
 
+    func reportDefaultModelNudgeSettingsTapped() {
+        withContext {
+            firing.fire(DefaultModelNudgePixel(surface: $0.surface), frequency: .dailyAndCount)
+        }
+    }
+
     func reportAttachmentPrivacy(_ action: AttachmentPrivacyPixel.Action, kind: AttachmentPrivacyPixel.Kind) {
         withContext {
             firing.fire(AttachmentPrivacyPixel(action: action, kind: kind, surface: $0.surface), frequency: .dailyAndCount)

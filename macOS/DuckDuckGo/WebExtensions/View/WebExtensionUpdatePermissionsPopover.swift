@@ -28,8 +28,6 @@ protocol WebExtensionUpdatePermissionsPromptPresenting: AnyObject {
     /// The extension whose prompt is open, if any.
     var presentedIdentifier: String? { get }
 
-    func canPresent(relativeTo view: NSView) -> Bool
-
     func present(extensionName: String,
                  permissions: [String],
                  identifier: String,
@@ -56,10 +54,6 @@ final class DefaultWebExtensionUpdatePermissionsPromptPresenter: WebExtensionUpd
     init(presentingViewController: NSViewController, themeManager: ThemeManager) {
         self.presentingViewController = presentingViewController
         self.themeManager = themeManager
-    }
-
-    func canPresent(relativeTo view: NSView) -> Bool {
-        view.window != nil
     }
 
     func present(extensionName: String,

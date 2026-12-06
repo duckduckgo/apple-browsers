@@ -104,6 +104,11 @@ def error_category(r, failed_spans=()):
     stop = r.get("stop") or {}
     if stop.get("phase") == "build":
         return "stale_build"
+    if stop.get("phase") != "setup":
+        # In the proof, a failed poll or wait is normal: only the spans that raised the error that stopped the run
+        # say where it came from (in setup, SetupFailed wraps the original, so any failed span counts).
+        cls = stop.get("error") or ""
+        failed_spans = [s for s in failed_spans if str(s.get("end_attrs", {}).get("error", "")).startswith(cls + ":")]
     failed = {(s["layer"], s["name"]) for s in failed_spans}
     for span, category in ((("device", "boot"), "sim_boot"), (("device", "install"), "install"),
                            (("driver", "runner start"), "runner"), (("device", "launch"), "launch"),
@@ -138,7 +143,7 @@ def run_params(r, live=(), video=True, base="none"):
         p["total_s"] = r["secs"]
     if outcome == "fail":
         p["fail_kind"] = fail_kind(r)
-    elif outcome in ("error", "unsupported"):
+    elif outcome == "error":
         p["error_category"] = error_category(r, _failed_spans(trace) if trace else ())
     elif outcome == "pass":
         p["error_category"] = problem_category(r.get("problems"))

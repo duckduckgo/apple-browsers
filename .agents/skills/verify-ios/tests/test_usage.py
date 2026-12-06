@@ -137,7 +137,11 @@ class UsageTests(unittest.TestCase):
         self.assertEqual((attempt["outcome"], attempt["error_category"]), ("error", "stale_build"))
 
     def test_error_categories_come_from_the_failed_span(self):
-        span = lambda layer, name: dict(layer=layer, name=name)   # noqa: E731
+        span = lambda layer, name, error="Failed: x": dict(layer=layer, name=name, end_attrs=dict(error=error))  # noqa
+        proof = dict(status="error", stop=dict(phase="proof", error="RuntimeError"))
+        self.assertEqual(usage.error_category(proof, [span("runner", "wait")]), "other", "a failed poll is not the cause")
+        self.assertEqual(usage.error_category(proof, [span("runner", "tap", "RuntimeError: runner unreachable")]),
+                         "runner")
         r = dict(status="error", stop=dict(phase="setup", error="SetupFailed"))
         self.assertEqual(usage.error_category(r, [span("device", "launch"), span("device", "boot")]), "sim_boot")
         self.assertEqual(usage.error_category(r, [span("device", "launch"), span("driver", "runner start")]), "runner")
@@ -147,6 +151,9 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(usage.run_params(dict(device="iphone", status="error", stop=dict(phase="proof",
                                                                                           error="Unsupported")))
                          ["outcome"], "unsupported")
+        self.assertNotIn("error_category", usage.run_params(dict(device="iphone", status="error",
+                                                                stop=dict(phase="proof", error="Unsupported"))),
+                         "Unsupported is a gap in the tool, not infra trouble")
 
     # flows
 

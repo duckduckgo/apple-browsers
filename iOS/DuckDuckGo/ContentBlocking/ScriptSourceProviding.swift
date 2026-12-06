@@ -36,6 +36,10 @@ public protocol ScriptSourceProviding {
     var privacyConfigurationManager: PrivacyConfigurationManaging { get }
     var autofillSourceProvider: AutofillUserScriptSourceProvider { get }
     var contentScopeProperties: ContentScopeProperties { get }
+    /// The page-world Content Scope Scripts source every tab of this update shares.
+    var contentScopeSource: ContentScopeScriptSource { get }
+    /// The isolated Content Scope Scripts source every tab of this update shares.
+    var contentScopeIsolatedSource: ContentScopeScriptSource { get }
     var sessionKey: String { get }
     var messageSecret: String { get }
     var currentCohorts: [ContentScopeExperimentData] { get }
@@ -90,6 +94,10 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let aiChatLocalModel: AIChatLocalModelDependencies?
     let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let isBlankFrameOptimizationEnabled: Bool
+    private let contentScopeSources: ContentScopeScriptSources
+
+    var contentScopeSource: ContentScopeScriptSource { contentScopeSources.contentScope }
+    var contentScopeIsolatedSource: ContentScopeScriptSource { contentScopeSources.contentScopeIsolated }
 
     init(dependencies: Dependencies) {
 
@@ -124,6 +132,26 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         autofillSourceProvider = Self.makeAutofillSource(privacyConfigurationManager: privacyConfigurationManager,
                                                          properties: contentScopeProperties,
                                                          isBlankFrameOptimizationEnabled: dependencies.isBlankFrameOptimizationEnabled)
+        contentScopeSources = ContentScopeScriptSources(privacyConfigurationManager: privacyConfigurationManager,
+                                                        properties: contentScopeProperties,
+                                                        surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
+                                                        disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true,
+                                                        contentScopeExcludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
+                                                                                       PrivacyFeature.aiChatBrowserTools.rawValue],
+                                                        contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                            + [PrivacyFeature.aiChatBrowserTools.rawValue],
+                                                        isBlankFrameOptimized: dependencies.isBlankFrameOptimizationEnabled,
+                                                        onFailure: { error in
+            if let error = error as? UserScriptError {
+                error.fireLoadJSFailedPixelIfNeeded()
+            }
+            fatalError("Failed to build the Content Scope Scripts source: \(error)")
+        })
+    }
+
+    /// Builds the Content Scope Scripts sources now, on the calling thread, rather than when the first tab asks for them.
+    func buildContentScopeSources() {
+        contentScopeSources.build()
     }
 
     private static func generateSessionKey() -> String { UUID().uuidString }

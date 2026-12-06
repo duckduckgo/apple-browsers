@@ -191,15 +191,18 @@ struct UserAssistanceContractTests {
     @MainActor
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func visualizationIsOptedInPerBrokerProtectionWebView() throws {
+    func visualizationIsOptedInPerBrokerProtectionWebView() async throws {
         let manager = PrivacyConfigurationManagingMock()
         manager.currentConfig = Data(#"{"features":{}}"#.utf8)
         let initialConfig = manager.currentConfig
-        let enabled = try DataBrokerUserScript(privacyConfig: manager, prefs: .mock, delegate: AssistanceCommunicationDelegate(),
-                                              executionConfig: BrokerJobExecutionConfig(), shouldContinueActionHandler: { true },
-                                              contentBlocking: nil, visualizeActions: true)
-        let regular = try DataBrokerUserScript(privacyConfig: manager, prefs: .mock, delegate: AssistanceCommunicationDelegate(),
-                                              executionConfig: BrokerJobExecutionConfig(), shouldContinueActionHandler: { true }, contentBlocking: nil)
+        let enabledSources = try await DataBrokerUserScriptSources.make(privacyConfig: manager, prefs: .mock, surrogateTrackerData: nil,
+                                                                        includesTrackerProtection: false, visualizeActions: true)
+        let regularSources = try await DataBrokerUserScriptSources.make(privacyConfig: manager, prefs: .mock, surrogateTrackerData: nil,
+                                                                        includesTrackerProtection: false)
+        let enabled = DataBrokerUserScript(sources: enabledSources, delegate: AssistanceCommunicationDelegate(),
+                                           executionConfig: BrokerJobExecutionConfig(), shouldContinueActionHandler: { true })
+        let regular = DataBrokerUserScript(sources: regularSources, delegate: AssistanceCommunicationDelegate(),
+                                           executionConfig: BrokerJobExecutionConfig(), shouldContinueActionHandler: { true })
         let injectedSetting = #"\"visualizeActions\":\"enabled\""#
         #expect(enabled.contentScopeUserScriptIsolated.source.contains(injectedSetting))
         #expect(regular.contentScopeUserScriptIsolated.source.contains(injectedSetting) == false)

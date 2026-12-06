@@ -20,6 +20,7 @@
 import Common
 import FoundationExtensions
 import Core
+import FaviconCache
 import DDGSync
 import EventHub
 import FeatureFlags_iOS
@@ -1098,9 +1099,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
         DispatchQueue.global(qos: .background).async { [weak self] in
             guard let self = self,
-                  let tabsCacheUrl = FaviconsCacheType.tabs.cacheLocation()?.appendingPathComponent(Favicons.Constants.tabsCachePath),
-                  let contents = try? FileManager.default.contentsOfDirectory(at: tabsCacheUrl, includingPropertiesForKeys: nil, options: []),
-                    !contents.isEmpty else { return }
+                  let cacheUrl = FaviconsCacheType.tabs.cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return }
+
+            let tabsCacheUrl = cacheUrl.appendingPathComponent(Favicons.Constants.tabsCachePath)
+            guard let contents = try? FileManager.default.contentsOfDirectory(at: tabsCacheUrl, includingPropertiesForKeys: nil, options: []),
+                  !contents.isEmpty else { return }
 
             let imageDomainURLs = contents.compactMap({ $0.filename })
 

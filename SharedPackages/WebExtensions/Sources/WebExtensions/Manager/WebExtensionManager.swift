@@ -156,10 +156,6 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
 
-    /// Extensions an update turned off during launch, whose prompt no window has shown yet.
-    @MainActor
-    private var pendingUpdatePermissionsPrompts: Set<String> = []
-
     /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
@@ -883,6 +879,23 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         storePixelsReporter?.backdateInstalls(by: interval)
     }
 
+    /// Debug: turns the extension off as an update needing new permissions would, by forgetting what the user approved.
+    @MainActor
+    public func simulateUpdateDisabled(identifier: String) async throws {
+        try await disableExtension(identifier: identifier)
+
+        guard var installed = installationStore.installedExtension(withUniqueIdentifier: identifier) else {
+            throw WebExtensionError.extensionNotInstalled
+        }
+
+        try permissionController?.forget(identifier)
+        installed.isDisabledByUpdate = true
+        installationStore.update(installed)
+
+        await cacheUpdateDisabledExtensions()
+        notifyUpdate()
+    }
+
     @MainActor
     public func scriptletDebugInfo() -> [ScriptletDebugInfo] {
         guard let config = scriptletConfiguration else { return [] }
@@ -1539,11 +1552,6 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     @MainActor
-    public func claimUpdatePermissionsPrompt(for identifier: String) -> Bool {
-        pendingUpdatePermissionsPrompts.remove(identifier) != nil
-    }
-
-    @MainActor
     public var updateDisabledExtensions: [String: WKWebExtension] {
         guard isUpdatePermissionsPromptEnabled() else {
             return [:]
@@ -2059,7 +2067,6 @@ extension WebExtensionManager {
             if disabled, !installed.isDisabled {
                 reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity)
                 reportUpdateDisabled(replacement)
-                queueUpdatePermissionsPrompt(for: identifier, duringLaunch: application == .startup)
             }
             notifyUpdate()
             if let identity = replacement.storeIdentity {
@@ -2193,12 +2200,6 @@ extension WebExtensionManager {
         }
 
         reportUpdateDisabled(disabled)
-        queueUpdatePermissionsPrompt(for: current.uniqueIdentifier, duringLaunch: isLoadingInstalledExtensions)
-    }
-
-    /// Only an extension turned off before the browser opens shows its prompt unasked.
-    private func queueUpdatePermissionsPrompt(for identifier: String, duringLaunch: Bool) {
-        if duringLaunch { pendingUpdatePermissionsPrompts.insert(identifier) }
     }
 
     private func currentStoreInstallation(_ installed: InstalledWebExtension, generation: UUID?) throws -> InstalledWebExtension {

@@ -42,6 +42,7 @@ struct UTIFooterItem: Equatable, Identifiable {
         case modelSwitch
         case usageWarning
         case highUsage
+        case defaultModelNudge
         case multiTabPromotion
 
         var type: MessageType {
@@ -51,7 +52,7 @@ struct UTIFooterItem: Equatable, Identifiable {
             case .promptTooLong: return .error(.persistent)
             case .voiceUnavailable: return .error(.temporary)
             case .modelSwitch: return .action
-            case .usageWarning, .highUsage, .multiTabPromotion: return .informational
+            case .usageWarning, .highUsage, .defaultModelNudge, .multiTabPromotion: return .informational
             }
         }
     }

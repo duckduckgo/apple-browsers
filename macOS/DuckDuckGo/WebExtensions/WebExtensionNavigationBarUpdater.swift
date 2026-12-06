@@ -67,10 +67,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             for button in buttons {
                 button.isHidden = !buttonsAreVisible
             }
-            if buttonsAreVisible {
-                // A window that opened on a page without buttons could not show the prompt until now.
-                showPendingUpdatePermissionsPrompt()
-            } else {
+            if !buttonsAreVisible {
                 updatePermissionsPromptPresenter?.dismiss()
             }
         }
@@ -182,8 +179,6 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             updatePermissionsPromptPresenter?.dismiss()
         }
 
-        showPendingUpdatePermissionsPrompt()
-
         container.needsDisplay = true
     }
 
@@ -262,7 +257,9 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
     /// Dims the icon and marks it with a warning badge. The extension has no action while it is unloaded.
     private func applyUpdateDisabledAppearance(of webExtension: WKWebExtension, to button: ExtensionButton) {
-        let icon = webExtension.actionIcon(for: Constants.iconSize) ?? webExtension.icon(for: Constants.iconSize)
+        let screenScale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let icon = webExtension.disabledToolbarIcon(for: Constants.iconSize, screenScale: screenScale)
+
         button.image = icon?.withAlpha(Constants.updateDisabledIconOpacity)
         button.toolTip = webExtension.displayActionLabel ?? webExtension.displayName
         button.isEnabled = true
@@ -403,20 +400,6 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
             extensionName: WebExtensionAPICompatibilityLog.sanitizedField(context.webExtension.displayName),
             version: WebExtensionAPICompatibilityLog.sanitizedField(context.webExtension.version)
         )
-    }
-
-    /// Opens unasked, in the first window that can, the prompt of an extension an update turned off during launch.
-    func showPendingUpdatePermissionsPrompt() {
-        guard let presenter = updatePermissionsPromptPresenter, presenter.presentedIdentifier == nil, buttonsAreVisible,
-              let manager = webExtensionManagerProvider() else { return }
-
-        for (identifier, webExtension) in manager.updateDisabledExtensions {
-            guard let button = buttons.first(where: { $0.identifier?.rawValue == identifier }),
-                  presenter.canPresent(relativeTo: button),
-                  manager.claimUpdatePermissionsPrompt(for: identifier) else { continue }
-
-            return showUpdatePermissionsPopover(for: webExtension, identifier: identifier, relativeTo: button, source: .automatic)
-        }
     }
 
     /// A second click on the button closes the popover, like the extension's own popup.

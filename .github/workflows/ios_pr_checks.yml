@@ -563,8 +563,46 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.release-build.outputs.size-base-sha }}
+          fetch-depth: ${{ steps.cache.outputs.cache-hit == 'true' && 1 || 21 }}
           persist-credentials: false
           sparse-checkout: .github/workflows
+
+      - name: Find equivalent main baselines
+        id: baseline-candidates
+        if: github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        env:
+          BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
+          BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
+        run: |
+          ancestors="$(git rev-list --first-parent --skip=1 --max-count=20 "$BASE_SHA")"
+          {
+            echo 'keys<<EOF'
+            while IFS= read -r ancestor; do
+              [[ -n "$ancestor" ]] || continue
+
+              # The iOS project builds from iOS, SharedPackages, and root files.
+              # Only ignore the audited macOS app, test, package, and pixel paths.
+              if git diff --quiet --no-renames "$ancestor" "$BASE_SHA" -- . \
+                ':(top,exclude)macOS/DuckDuckGo/**' \
+                ':(top,exclude)macOS/LocalPackages/**' \
+                ':(top,exclude)macOS/PixelDefinitions/**' \
+                ':(top,exclude)macOS/UnitTests/**' \
+                ':(top,exclude)macOS/UITests/**'; then
+                printf 'ios-release-size-v1-%s-%s\n' "$ancestor" "$BUILD_IDENTITY"
+              fi
+            done <<< "$ancestors"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore an equivalent main baseline
+        id: ancestor-cache
+        if: steps.baseline-candidates.outputs.keys != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          key: ${{ env.SIZE_CACHE_KEY }}
+          restore-keys: ${{ steps.baseline-candidates.outputs.keys }}
+          path: ${{ runner.temp }}/ios-app-size/size.json
 
       - uses: actions/setup-node@v5
         if: github.event_name == 'pull_request'
@@ -580,7 +618,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_BASE: ${{ github.base_ref }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit == 'true' || steps.ancestor-cache.outputs.cache-hit == 'true' }}
+          BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}
+          ANCESTOR_CACHE_KEY: ${{ steps.ancestor-cache.outputs.cache-matched-key }}
           IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
           IOS_SIZE_ALERT_KB: ${{ vars.IOS_SIZE_ALERT_KB }}
           IOS_SIZE_CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -595,10 +635,19 @@ jobs:
             exit 0
           fi
 
+          measured_base_sha=""
+          if [[ "$CACHE_HIT" == 'true' ]]; then
+            measured_base_sha="$IOS_SIZE_BASE_SHA"
+          elif [[ -n "$ANCESTOR_CACHE_KEY" ]] && grep -Fxq -- "$ANCESTOR_CACHE_KEY" <<< "$BASELINE_CANDIDATES"; then
+            measured_base_sha="${ANCESTOR_CACHE_KEY#ios-release-size-v1-}"
+            measured_base_sha="${measured_base_sha%%-*}"
+          fi
+
           baseline_path="$RUNNER_TEMP/ios-app-size/size.json"
-          if [[ "$CACHE_HIT" == 'true' && -f "$baseline_path" ]]; then
+          if [[ -n "$measured_base_sha" && -f "$baseline_path" ]]; then
             IOS_SIZE_BASELINE="$(cat "$baseline_path")"
             export IOS_SIZE_BASELINE
+            export IOS_SIZE_MEASURED_BASE_SHA="$measured_base_sha"
           fi
 
           danger_output=()
@@ -608,7 +657,7 @@ jobs:
 
           npx --yes -p danger@13.0.4 -p typescript@6 -- \
             danger ci --id ios-app-size --no-publish-check "${danger_output[@]}" \
-              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@c2355fb0f009f21345eee70ddaebfc6be6198af7
+              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@31d3bfc4a936b52347ad66ca77a9fbe5f556a887
 
   translation-check:
     name: Translated Strings

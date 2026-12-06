@@ -608,7 +608,7 @@ jobs:
 
           npx --yes -p danger@13.0.4 -p typescript@6 -- \
             danger ci --id ios-app-size --no-publish-check "${danger_output[@]}" \
-              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@d5e0f7fe2ae5214bde2c752fd28662a979e3f226
+              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@bb9d9d54c8b963c7c23241b24826f1803f25bc8c
 
   translation-check:
     name: Translated Strings

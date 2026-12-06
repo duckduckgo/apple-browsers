@@ -164,36 +164,6 @@ final class IPadOmnibarAttachmentController {
         attachmentsStripView?.addAttachment(attachment)
     }
 
-    // MARK: - Shared content
-
-    /// Adds files shared to Ask Duck.ai to the current draft, through the same checks as the picker.
-    /// Returns how many didn't attach: dropped, or shown as an invalid chip.
-    @discardableResult
-    func addSharedFiles(_ files: [DuckAISharedInput.File]) -> Int {
-        let draft = currentDraft
-        var notAttached = 0
-        for file in files {
-            let countBefore = draft.attachments.count
-            let policy = attachmentPolicy
-            switch file.kind {
-            case .image:
-                if policy.canAttachImages, let image = UIImage(data: file.data) {
-                    addAttachment(.image(AIChatImageAttachment(image: image, fileName: file.fileName)), to: draft)
-                }
-            case .pdf:
-                let attachment = UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: file.data,
-                                                                                          fileName: file.fileName,
-                                                                                          mimeType: file.mimeType)
-                addFileAttachment(attachment, sourceURL: nil, to: draft, policy: policy,
-                                  source: UnifiedToggleInputCoordinator.sharedFileAttachmentSource)
-            }
-            if draft.attachments.count == countBefore || draft.attachments.last?.isInvalid == true {
-                notAttached += 1
-            }
-        }
-        return notAttached
-    }
-
     // MARK: - Pasted text
 
     /// A long paste the text view declined becomes a chip in the current draft.
@@ -338,12 +308,11 @@ final class IPadOmnibarAttachmentController {
         attachmentPolicy.canAttachFiles && !allowedFileUTTypes.isEmpty
     }
 
-    private func addFileAttachment(_ fileAttachment: AIChatFileAttachment, sourceURL: URL?, to draft: IPadOmnibarDraft, policy: UTIAttachmentPolicy,
-                                   source: String = "file_picker") {
+    private func addFileAttachment(_ fileAttachment: AIChatFileAttachment, sourceURL: URL?, to draft: IPadOmnibarDraft, policy: UTIAttachmentPolicy) {
         if let validationError = policy.fileValidationError(for: fileAttachment) {
             PixelKit.fire(Pixel.Event.unifiedToggleInputFileValidationFailed,
                           frequency: .dailyAndCount,
-                          options: .parameters(["reason": validationError.reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": source]))
+                          options: .parameters(["reason": validationError.reason.rawValue, "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue, "source": "file_picker"]))
             addAttachment(.invalidFile(
                 UnifiedToggleInputInvalidFileAttachment(
                     id: fileAttachment.id,
@@ -359,7 +328,7 @@ final class IPadOmnibarAttachmentController {
 
         PixelKit.fire(Pixel.Event.unifiedToggleInputFileAttached, frequency: .dailyAndCount, options: .parameters([
             "surface": UnifiedToggleInputPixelSurface.addressBar.rawValue,
-            "source": source,
+            "source": "file_picker",
             UnifiedToggleInputCoordinatorPixelHelper.simplifiedPromptBoxKey: UnifiedToggleInputCoordinatorPixelHelper.simplifiedPromptBoxValue(false)
         ]))
         addAttachment(.file(fileAttachment), to: draft)

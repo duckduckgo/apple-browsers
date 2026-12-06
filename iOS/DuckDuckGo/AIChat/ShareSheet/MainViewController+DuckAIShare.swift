@@ -20,6 +20,7 @@
 import AIChat
 import Core
 import FeatureFlags_iOS
+import os.log
 import UIKit
 
 /// Content shared from Ask Duck.ai in the share sheet: the link lands here, and the new Duck.ai tab's input takes
@@ -48,45 +49,18 @@ extension MainViewController {
                             store: DuckAISharedContentStore,
                             source: AIChatEntryPointSource,
                             instrumentation: DuckAIShareInstrumentation) {
-        switch DuckAIShareRoute.route(isDuckAIEnabled: aiChatSettings.isAIChatEnabled,
-                                      hasNativeChatInput: unifiedToggleInputFeature.isFullTabChatInputAvailable,
-                                      addressBarTakesFiles: viewCoordinator.omniBar.canTakeSharedFiles) {
-        case .askToTurnOnDuckAI:
-            presentTurnOnDuckAIAlert(for: content, store: store, source: source, instrumentation: instrumentation)
-        case .textOnly:
+        // Opens Duck.ai even when it's turned off in Settings: that only hides its entry points, and picking Ask
+        // Duck.ai is as deliberate as the widget, which opens it too.
+        guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
+            // iPad without the full-tab chat input: nothing takes the files, so only the text goes through.
             store.remove(contentID: content.id)
             if !content.files.isEmpty {
                 instrumentation.attachFailed(.notAttached)
             }
             openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
-        case .attach:
-            openNewDuckAITab(with: content, store: store, source: source)
-        case .attachInAddressBar:
-            openAddressBarDuckAI(with: content, store: store, instrumentation: instrumentation)
+            return
         }
-    }
-
-    private func presentTurnOnDuckAIAlert(for content: DuckAISharedContent,
-                                          store: DuckAISharedContentStore,
-                                          source: AIChatEntryPointSource,
-                                          instrumentation: DuckAIShareInstrumentation) {
-        let alert = UIAlertController(title: UserText.duckAIShareDisabledAlertTitle, message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: UserText.duckAIShareDisabledAlertNotNow, style: .cancel) { _ in
-            store.remove(contentID: content.id)
-        })
-        alert.addAction(UIAlertAction(title: UserText.duckAIShareDisabledAlertTurnOn, style: .default) { [weak self] _ in
-            instrumentation.duckAIDisabledPromptTurnedOn()
-            guard let self else { return }
-            self.aiChatSettings.enableAIChat(enable: true)
-            // Without this a setting that won't turn on would ask again forever.
-            guard self.aiChatSettings.isAIChatEnabled else {
-                store.remove(contentID: content.id)
-                return
-            }
-            self.openAIChat(sharedContent: content, store: store, source: source, instrumentation: instrumentation)
-        })
-        present(alert, animated: true)
-        instrumentation.duckAIDisabledPromptShown()
+        openNewDuckAITab(with: content, store: store, source: source)
     }
 
     private func openNewDuckAITab(with content: DuckAISharedContent, store: DuckAISharedContentStore, source: AIChatEntryPointSource) {
@@ -97,32 +71,13 @@ extension MainViewController {
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .loadDuckai)
         let url = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: content.text != nil)
-        loadUrlInNewTab(url, inheritedAttribution: nil, entrance: .fromOutsideTheApp) { tab in
+        loadUrlInNewTab(url, inheritedAttribution: nil, entrance: .fromOutsideTheApp) { [weak self] tab in
             tab.duckAIEntrySource = reportedSource
             tab.newChatInputRequest = DuckAINewChatInputRequest(sharedContent: content)
-        }
-    }
-
-    /// Opens a new tab with the address bar in Duck.ai mode and the files and text waiting in it. Sending opens the chat.
-    private func openAddressBarDuckAI(with content: DuckAISharedContent,
-                                      store: DuckAISharedContentStore,
-                                      instrumentation: DuckAIShareInstrumentation) {
-        // No entry point fires yet: sending from the address bar fires its own, as on any iPad prompt.
-        newTab()
-        Task { @MainActor [weak self] in
-            let input = await Task.detached(priority: .userInitiated) {
-                let input = DuckAISharedInput.load(content, from: store)
-                store.remove(contentID: content.id)
-                return input
-            }.value
-            if input.unreadableFileCount > 0 {
-                instrumentation.attachFailed(.fileUnreadable)
-            }
-            self?.viewCoordinator.omniBar.beginAIChat(with: input) { allFilesAttached in
-                if !allFilesAttached {
-                    instrumentation.attachFailed(.notAttached)
-                }
-            }
+            // The new tab's input was bound while the tab was added, before this request existed.
+            guard let self, let tabController = self.currentTab, tabController.tabModel === tab,
+                  let coordinator = self.unifiedToggleInputCoordinator else { return }
+            self.applyNewChatInputRequest(of: tabController, to: coordinator)
         }
     }
 

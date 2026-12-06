@@ -63,8 +63,6 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private var reasoningPickerController: IPadOmnibarReasoningPickerController?
     private var toolPickerController: IPadOmnibarToolPickerController?
     private var attachmentController: IPadOmnibarAttachmentController?
-    /// Files shared from Ask Duck.ai, waiting for the model list. See `beginAIChat(with:completion:)`.
-    private var pendingSharedInput: (input: DuckAISharedInput, completion: (Bool) -> Void)?
     private var isUpdatedCreateImageEnabled = false
     private let termsOfServiceStore: DuckAiTermsOfServiceStore
     private lazy var termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(
@@ -415,25 +413,6 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         modeToggleTextModel.updateText("")
         modeToggleTextModel.invalidateSearchTextToRestore()
         attachmentController?.bindDraft(draft)
-    }
-
-    /// The address bar has a Duck.ai mode only while the Search / Duck.ai toggle is on.
-    override var canTakeSharedFiles: Bool {
-        attachmentController != nil && dependencies.aiChatAddressBarExperience.shouldShowModeToggle
-    }
-
-    /// Opens Duck.ai mode with the shared files and text waiting, unsent. Waits for the model list, because the
-    /// attachment checks need the selected model. Moves to a model that takes every file when the selected one
-    /// doesn't, and says so.
-    override func beginAIChat(with sharedInput: DuckAISharedInput, completion: @escaping (_ allFilesAttached: Bool) -> Void) {
-        guard canTakeSharedFiles else {
-            completion(false)
-            return
-        }
-        pendingSharedInput = (sharedInput, completion)
-        beginEditing(animated: true, forTextEntryMode: nil)
-        setSelectedTextEntryMode(.aiChat)
-        applyPendingSharedInputIfReady()
     }
 
     override func onClearButtonPressed() {
@@ -857,7 +836,6 @@ extension DefaultOmniBarViewController {
             self.refreshToolPicker()
             self.refreshAttachButton()
             self.promptLengthGate?.refresh()
-            self.applyPendingSharedInputIfReady()
         }
 
         omniBarView.isModelPickerEnabled = true
@@ -1245,39 +1223,4 @@ private extension UIKeyCommand {
         return command
     }
 
-}
-
-// MARK: - Ask Duck.ai shared content
-
-extension DefaultOmniBarViewController {
-
-    private func applyPendingSharedInputIfReady() {
-        guard let pending = pendingSharedInput,
-              let attachmentController,
-              let modelStore = modelPickerController?.modelStore,
-              !modelStore.models.isEmpty else { return }
-        pendingSharedInput = nil
-        let input = pending.input
-        let selectedModelID = modelStore.selectedModel?.id
-        if !input.files.isEmpty,
-           let model = input.capableModel(in: modelStore.models, selectedModelID: selectedModelID),
-           model.id != selectedModelID {
-            modelStore.updateSelectedModel(model.id, isNewChatContext: true)
-            toolPickerController?.handleModelChanged()
-            attachmentController.handleModelChanged()
-            refreshModelPicker()
-            refreshReasoningPicker()
-            refreshToolPicker()
-            ActionMessageView.present(message: String(format: UserText.duckAIShareModelSwitched, model.shortName))
-        }
-        let notAttached = attachmentController.addSharedFiles(input.files)
-        if let text = input.text {
-            omniBarView.aiChatTextView.text = text
-            modeToggleTextModel.updateText(text)
-            aiChatTextDidChange()
-        }
-        refreshAttachButton()
-        promptLengthGate?.refresh()
-        pending.completion(notAttached == 0)
-    }
 }

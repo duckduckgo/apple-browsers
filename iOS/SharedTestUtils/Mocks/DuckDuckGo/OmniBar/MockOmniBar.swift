@@ -42,12 +42,6 @@ final class MockOmniBar: OmniBar {
     func updateQuery(_ query: String?) { }
     func refreshText(forUrl url: URL?, forceFullURL: Bool) { }
     var onBeginEditing: (() -> Void)?
-    var canTakeSharedFiles: Bool = false
-
-    func beginAIChat(with sharedInput: DuckAISharedInput, completion: @escaping (_ allFilesAttached: Bool) -> Void) {
-        completion(false)
-    }
-
     func beginEditing(animated: Bool, forTextEntryMode textEntryMode: TextEntryMode?) {
         onBeginEditing?()
     }

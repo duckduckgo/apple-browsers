@@ -43,14 +43,6 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     func bindIPadDraft(to tab: Tab?) {}
 
-    /// Overridden by `DefaultOmniBarViewController`, whose iPad Duck.ai controls can take shared files.
-    var canTakeSharedFiles: Bool { false }
-
-    /// Overridden by `DefaultOmniBarViewController`. Reports `false`: nothing here can take the files.
-    func beginAIChat(with sharedInput: DuckAISharedInput, completion: @escaping (_ allFilesAttached: Bool) -> Void) {
-        completion(false)
-    }
-
     func consumeAIChatControlValues() -> IPadDuckAIControlValues {
         iPadDuckAIControlValues
     }

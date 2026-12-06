@@ -103,10 +103,6 @@ protocol OmniBar: AnyObject {
     var iPadDuckAIControlValues: IPadDuckAIControlValues { get }
 
     func bindIPadDraft(to tab: Tab?)
-    /// Whether the address bar's Duck.ai mode can take files shared from Ask Duck.ai (iPad).
-    var canTakeSharedFiles: Bool { get }
-    /// Opens the address bar in Duck.ai mode with files and text shared from Ask Duck.ai waiting, unsent (iPad).
-    func beginAIChat(with sharedInput: DuckAISharedInput, completion: @escaping (_ allFilesAttached: Bool) -> Void)
 
     func prepareForMoveTransition()
     func moveTransitionCompleted()

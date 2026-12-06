@@ -24,8 +24,6 @@ import PixelKit
 /// What the Ask Duck.ai share sheet flow reports.
 protocol DuckAIShareInstrumentation {
     func shareReceived(_ content: DuckAISharedContent)
-    func duckAIDisabledPromptShown()
-    func duckAIDisabledPromptTurnedOn()
     func attachFailed(_ reason: DuckAISharePixel.AttachFailure)
 }
 
@@ -41,14 +39,6 @@ struct DuckAISharePixelReporter: DuckAIShareInstrumentation {
         pixelFiring?.fire(DuckAISharePixel.received(content), frequency: .dailyAndCount)
     }
 
-    func duckAIDisabledPromptShown() {
-        pixelFiring?.fire(DuckAISharePixel.duckAIDisabledPromptShown, frequency: .dailyAndCount)
-    }
-
-    func duckAIDisabledPromptTurnedOn() {
-        pixelFiring?.fire(DuckAISharePixel.duckAIDisabledPromptTurnedOn, frequency: .dailyAndCount)
-    }
-
     func attachFailed(_ reason: DuckAISharePixel.AttachFailure) {
         pixelFiring?.fire(DuckAISharePixel.attachFailed(reason), frequency: .dailyAndCount)
     }
@@ -61,21 +51,17 @@ enum DuckAISharePixel: PixelKit.Event {
         case contentUnavailable = "content_unavailable"
         /// A shared file couldn't be read or decoded.
         case fileUnreadable = "file_unreadable"
-        /// No model takes the shared files, the attachment limits turned some away, or nothing on this device
-        /// takes files (iPad with neither the full-tab chat input nor the Search / Duck.ai toggle).
+        /// No model takes the shared files, the attachment limits turned some away, or this iPad has no full-tab
+        /// Duck.ai chat input.
         case notAttached = "not_attached"
     }
 
     case received(DuckAISharedContent)
-    case duckAIDisabledPromptShown
-    case duckAIDisabledPromptTurnedOn
     case attachFailed(AttachFailure)
 
     var name: String {
         switch self {
         case .received: return "aichat_share-sheet_received"
-        case .duckAIDisabledPromptShown: return "aichat_share-sheet_disabled-prompt_shown"
-        case .duckAIDisabledPromptTurnedOn: return "aichat_share-sheet_disabled-prompt_turned-on"
         case .attachFailed: return "aichat_share-sheet_attach_failed"
         }
     }
@@ -86,8 +72,6 @@ enum DuckAISharePixel: PixelKit.Event {
             return ["kind": Self.kind(of: content), "file_count": Self.fileCountBucket(content.files.count)]
         case .attachFailed(let reason):
             return ["reason": reason.rawValue]
-        case .duckAIDisabledPromptShown, .duckAIDisabledPromptTurnedOn:
-            return nil
         }
     }
 

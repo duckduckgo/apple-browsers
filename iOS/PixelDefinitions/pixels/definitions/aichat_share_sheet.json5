@@ -1,6 +1,6 @@
 {
     "aichat_share-sheet_received": {
-        "description": "The app opened from Ask Duck.ai in the share sheet with shared content to attach, and the share sheet feature flag is on. Fires before any Duck.ai-off prompt.",
+        "description": "The app opened from Ask Duck.ai in the share sheet with shared content to attach, and the share sheet feature flag is on.",
         "owners": ["aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -21,22 +21,6 @@
         ],
         "expires": "2027-06-30"
     },
-    "aichat_share-sheet_disabled-prompt_shown": {
-        "description": "Content arrived from Ask Duck.ai in the share sheet while Duck.ai is turned off, so the app asks whether to turn it on.",
-        "owners": ["aataraxiaa"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion"],
-        "expires": "2027-06-30"
-    },
-    "aichat_share-sheet_disabled-prompt_turned-on": {
-        "description": "The user tapped Turn On in the prompt shown when content arrives from Ask Duck.ai in the share sheet while Duck.ai is turned off.",
-        "owners": ["aataraxiaa"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion"],
-        "expires": "2027-06-30"
-    },
     "aichat_share-sheet_attach_failed": {
         "description": "Content from Ask Duck.ai in the share sheet could not all be attached to the new Duck.ai chat.",
         "owners": ["aataraxiaa"],
@@ -47,7 +31,7 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, the attachment limits turned some away, or nothing on this device takes files.",
+                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, the attachment limits turned some away, or this iPad has no full-tab Duck.ai chat input.",
                 "enum": ["content_unavailable", "file_unreadable", "not_attached"]
             }
         ],

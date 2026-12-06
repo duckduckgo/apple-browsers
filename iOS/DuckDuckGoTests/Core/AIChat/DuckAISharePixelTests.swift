@@ -53,18 +53,14 @@ struct DuckAISharePixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Prompt and failure pixels fire under their own names", .timeLimit(.minutes(1)))
-    func promptAndFailureNames() {
+    @Test("Failure pixel fires under its own name with its reason", .timeLimit(.minutes(1)))
+    func failureName() {
         let pixelKit = PixelKitMock()
         let reporter = DuckAISharePixelReporter(pixelFiring: pixelKit)
 
-        reporter.duckAIDisabledPromptShown()
-        reporter.duckAIDisabledPromptTurnedOn()
         reporter.attachFailed(.fileUnreadable)
 
         #expect(pixelKit.actualFireCalls.map(\.pixel.name) == [
-            "aichat_share-sheet_disabled-prompt_shown",
-            "aichat_share-sheet_disabled-prompt_turned-on",
             "aichat_share-sheet_attach_failed"
         ])
         #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": "file_unreadable"])

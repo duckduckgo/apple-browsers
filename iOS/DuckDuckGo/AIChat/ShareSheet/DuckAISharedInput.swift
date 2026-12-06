@@ -21,25 +21,6 @@ import AIChat
 import Core
 import Foundation
 
-/// Where a link from Ask Duck.ai in the share sheet goes.
-enum DuckAIShareRoute: Equatable {
-    /// A new Duck.ai tab with the shared files and text waiting in its input.
-    case attach
-    /// A new tab with the address bar in Duck.ai mode and the shared files and text waiting in it (iPad without
-    /// the full-tab chat input, with the Search / Duck.ai toggle on).
-    case attachInAddressBar
-    /// Ask to turn Duck.ai on first.
-    case askToTurnOnDuckAI
-    /// A new Duck.ai chat with only the shared text as an unsent prompt: nothing on this device can take files.
-    case textOnly
-
-    static func route(isDuckAIEnabled: Bool, hasNativeChatInput: Bool, addressBarTakesFiles: Bool) -> DuckAIShareRoute {
-        guard isDuckAIEnabled else { return .askToTurnOnDuckAI }
-        if hasNativeChatInput { return .attach }
-        return addressBarTakesFiles ? .attachInAddressBar : .textOnly
-    }
-}
-
 /// A share read back from the store into memory, ready for the Duck.ai input.
 struct DuckAISharedInput: Sendable {
 

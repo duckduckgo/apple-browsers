@@ -2701,9 +2701,6 @@ public struct UserText {
 
     // MARK: - Duck.ai share sheet
 
-    public static let duckAIShareDisabledAlertTitle = NSLocalizedString("aichat.shareSheet.disabled.title", value: "Duck.ai is turned off. Turn it on to ask about this?", comment: "Alert shown when the user shares content to Duck.ai from the system share sheet while Duck.ai is turned off in Settings")
-    public static let duckAIShareDisabledAlertTurnOn = NSLocalizedString("aichat.shareSheet.disabled.turnOn", value: "Turn On", comment: "Button in the alert shown when content is shared to Duck.ai while Duck.ai is turned off. Turns Duck.ai on and opens the shared content in a new chat")
-    public static let duckAIShareDisabledAlertNotNow = NSLocalizedString("aichat.shareSheet.disabled.notNow", value: "Not Now", comment: "Button in the alert shown when content is shared to Duck.ai while Duck.ai is turned off. Discards the shared content")
     public static let duckAIShareModelSwitched = NSLocalizedString("aichat.shareSheet.modelSwitched", value: "Switched to %@ to read your files", comment: "Message shown after content shared to Duck.ai from the system share sheet made the app switch to a model that can read it. %@ is the short name of the model, such as '5.6 Luna'")
 
     public static let aiChatHeaderNewVoiceChatTitle = NSLocalizedString("aichat.header.plusMenu.newVoiceChat", value: "New Voice Chat", comment: "Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu")

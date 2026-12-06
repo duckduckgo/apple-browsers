@@ -544,15 +544,6 @@
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Reasoning";
 
-/* Button in the alert shown when content is shared to Duck.ai while Duck.ai is turned off. Discards the shared content */
-"aichat.shareSheet.disabled.notNow" = "Not Now";
-
-/* Alert shown when the user shares content to Duck.ai from the system share sheet while Duck.ai is turned off in Settings */
-"aichat.shareSheet.disabled.title" = "Duck.ai is turned off. Turn it on to ask about this?";
-
-/* Button in the alert shown when content is shared to Duck.ai while Duck.ai is turned off. Turns Duck.ai on and opens the shared content in a new chat */
-"aichat.shareSheet.disabled.turnOn" = "Turn On";
-
 /* Message shown after content shared to Duck.ai from the system share sheet made the app switch to a model that can read it. %@ is the short name of the model, such as '5.6 Luna' */
 "aichat.shareSheet.modelSwitched" = "Switched to %@ to read your files";
 

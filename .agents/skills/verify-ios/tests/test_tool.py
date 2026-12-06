@@ -5,6 +5,7 @@ import json, multiprocessing, os, re, shlex, shutil, signal, struct, subprocess,
 from unittest import mock
 
 TMP = tempfile.mkdtemp(prefix="verify-ios-test-")
+os.environ["APPLE_VERIFY_HOME"] = os.path.join(TMP, "apple-verify")   # the run registry, never the real one
 os.environ["VERIFY_IOS_HOME"] = TMP   # before importing: every path below lives in this temp dir
 os.environ["VERIFY_IOS_REAP"] = "0"   # CLI runs here must never reap the Mac's real simulators; ReaperTests fake simctl
 sys.dont_write_bytecode = True

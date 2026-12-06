@@ -7,6 +7,7 @@ import json, os, shlex, signal, subprocess, sys, time
 from . import env
 from .driver import XCUITestRunner
 from .env import APP, APP_DD, BUNDLE, DEVICE_TYPES, HOME, KEY, ROOT, RUNNER_DD, RUNTIME, SKILL, Failed, Unsupported, run
+from .vt import vtrace
 from .web import SUMMARY_JS, Web
 
 
@@ -111,7 +112,9 @@ class Device:
         found = self._find()
         if found:
             self._udid = found["udid"]
+            vtrace.decision("simulator", "adopt", options=["adopt", "create"], out=self._udid)
             return False
+        vtrace.decision("simulator", "create", options=["adopt", "create"])
         p = run(["xcrun", "simctl", "create", self.name, DEVICE_TYPES[self.device], RUNTIME])
         if p.returncode:
             raise Failed("simctl create failed", stderr=p.stderr.strip())
@@ -128,6 +131,7 @@ class Device:
         return env.load_state().get("devices", {}).get(self.device, {})
 
     # setup / build -------------------------------------------------------------
+    @vtrace.traced("device", "boot", attrs=lambda self: dict(stage="boot", device=self.device))
     def setup(self):
         """Create (or adopt) this worktree's simulator for the device, and boot it."""
         created = self._ensure()
@@ -212,13 +216,16 @@ class Device:
         p = run(["xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "app"])
         return None if p.returncode else env.sha256(os.path.join(p.stdout.strip(), "DuckDuckGo"))
 
+    @vtrace.traced("device", "install", attrs=lambda self, fresh: dict(stage="install", fresh=fresh))
     def install(self, fresh):
         if not os.path.exists(APP):
             raise Failed(f"no app build at {APP}: run `build --app-only`")
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
         if fresh:
             run(["xcrun", "simctl", "uninstall", self.udid, BUNDLE])
-        if fresh or self.installed_sha() != env.sha256(f"{APP}/DuckDuckGo"):
+        changed = fresh or self.installed_sha() != env.sha256(f"{APP}/DuckDuckGo")
+        vtrace.decision("install", "fresh" if fresh else "install" if changed else "skip", options=["skip", "install", "fresh"])
+        if changed:
             p = run(["xcrun", "simctl", "install", self.udid, APP])
             if p.returncode:
                 raise Failed("simctl install failed", stderr=p.stderr.strip())
@@ -232,6 +239,7 @@ class Device:
         except (IndexError, ValueError):
             return dict(ok=False, reason=(p.stdout[-200:] + p.stderr[-200:]).strip())
 
+    @vtrace.traced("device", "launch", attrs=lambda self, fresh=False, **_: dict(stage="launch", fresh=fresh))
     def launch(self, fresh=False, flags=None, language=None, profile=None):
         """Install this worktree's build if it changed, start the runner, launch, and wait for a real ready signal.
 
@@ -268,7 +276,9 @@ class Device:
         since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 1))
         self.driver.launch({"AUTOMATION_TOKEN": self.token}, args)
         self.language = dict(language)
-        if self.web.wait_ready(60) is None:
+        with vtrace.span("device", "ready: contentBlockerReady") as ready:
+            ready["_ok"] = is_ready = self.web.wait_ready(60) is not None
+        if not is_ready:
             raise Failed(f"AutomationServer on [::1]:{self.web_port} never reported /contentBlockerReady true")
         profile_result = self.launch_profile_line(since) if launch_args else None
         if profile_result and not profile_result.startswith("LAUNCH_PROFILE_APPLIED"):

@@ -13,6 +13,7 @@ Failures raise env.Failed carrying the driver's response.
 import json, os, signal, subprocess, time, urllib.error, urllib.request
 
 from .env import RUNNER_DD, SKILL, HOME, Failed, port_listening, process_identity, still_ours, run
+from .vt import vtrace
 
 RUNNER_APP = "com.duckduckgo.verifyios.runner.xctrunner"
 APP_FOREGROUND = 4   # XCUIApplication.State.runningForeground
@@ -63,6 +64,15 @@ class XCUITestRunner:
     # transport -----------------------------------------------------------------
     def call(self, body, timeout=180):
         body = scoped(body)
+        with vtrace.span("runner", body.get("op", "?"), **{k: body[k] for k in ("sel", "state", "timeout", "app") if k in body}) as out:
+            r = self._post(body, timeout)
+            out.update({k: r[k] for k in ("ok", "code", "ms") if k in r})
+            out["_ok"] = bool(r.get("ok"))
+            if r.get("code") == "AMBIGUOUS":   # a locator matched several elements: the proof can't say which it meant
+                vtrace.count("ambiguous", op=body.get("op"))
+            return r
+
+    def _post(self, body, timeout):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/", data=json.dumps({**body, "token": self.token}).encode(),
                                      method="POST", headers={"Content-Type": "application/json"})
         try:
@@ -88,7 +98,15 @@ class XCUITestRunner:
     def start(self):
         """Start the runner if ours isn't already up. Returns the started process records, or [] if it was running."""
         if self.alive():
+            vtrace.decision("runner", "reuse", options=["reuse", "start"])
             return []
+        vtrace.decision("runner", "start", options=["reuse", "start"])
+        with vtrace.span("driver", "runner start", port=self.port) as out:
+            started = self._start()
+            out["processes"] = len(started)
+            return started
+
+    def _start(self):
         if port_listening(self.port):
             raise Failed(f"port {self.port} answers but not with this worktree's runner token; refusing to drive it")
         products = f"{RUNNER_DD}/Build/Products"

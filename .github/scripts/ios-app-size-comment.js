@@ -2,10 +2,10 @@ const markerPattern = /^<!-- ios-app-size-warning run=(\d+) attempt=(\d+) -->\n/
 const botLogin = 'github-actions[bot]';
 
 module.exports = async function updateIOSAppSizeComment({
-    github, context, core, expectedBase, expectedHead, warning, body,
+    github, context, core, runAttempt, expectedBase, expectedHead, warning, body,
 }) {
     const issueNumber = context.payload.pull_request?.number;
-    const { runNumber, runAttempt } = context;
+    const { runNumber } = context;
     if (context.eventName !== 'pull_request' || !issueNumber || !expectedBase || !expectedHead ||
         typeof warning !== 'boolean' || !body || !Number.isSafeInteger(runNumber) ||
         !Number.isSafeInteger(runAttempt)) {

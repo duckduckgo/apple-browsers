@@ -45,11 +45,11 @@ function fixture({ comments = [], pull = {}, failWrite = false } = {}) {
                 payload: { pull_request: { number: 42 } },
                 repo: { owner: 'duckduckgo', repo: 'apple-browsers' },
                 runNumber: 10,
-                runAttempt: 1,
                 runId: 100,
                 serverUrl: 'https://github.com',
             },
             core: { warning: message => warnings.push(message) },
+            runAttempt: 1,
             expectedBase: 'main',
             expectedHead: 'head-sha',
             warning: true,
@@ -88,7 +88,7 @@ test('does not create a comment below the threshold or rewrite an identical reru
     assert.equal(writes.length, 0);
     await updateIOSAppSizeComment(options);
     comments.push({ id: 1, user: bot, body: writes[0].body });
-    await updateIOSAppSizeComment({ ...options, context: { ...options.context, runAttempt: 2 } });
+    await updateIOSAppSizeComment({ ...options, runAttempt: 2 });
     assert.equal(writes.length, 1);
 });
 

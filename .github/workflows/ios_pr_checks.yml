@@ -602,6 +602,7 @@ jobs:
               github,
               context,
               core,
+              runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
               expectedBase: process.env.EXPECTED_BASE,
               expectedHead: process.env.EXPECTED_HEAD,
               warning: process.env.SIZE_ALERT === 'true',

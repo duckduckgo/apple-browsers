@@ -143,6 +143,10 @@ class XCUITestRunner:
         return [ident] if ident and "xcodebuild" in ident["command"] else []
 
     def stop(self, started):
+        with vtrace.span("driver", "runner stop", processes=len(started)):
+            return self._stop(started)
+
+    def _stop(self, started):
         """Stop by recorded processes only. Every signal is preceded by a fresh check that the pid is still the process
         we recorded, so a pid reused by an unrelated process is never signalled. Survivors are returned in `left`."""
         xcb = [s for s in started if "xcodebuild" in s["command"]]
@@ -160,9 +164,11 @@ class XCUITestRunner:
         for x in xcb:   # xcodebuild may take a while to finish the test run after shutdown
             # It can also hang after the test ("Checking for reports corresponding to termination…" when the app was
             # terminated during the run) and ignore SIGTERM: escalate, re-checking ownership before each signal.
-            if _still_running_after(x, 60) and _signal(x, signal.SIGTERM) and _still_running_after(x, 10):
-                _signal(x, signal.SIGKILL)
-                _still_running_after(x, 5)
+            with vtrace.span("driver", "wait for xcodebuild to exit") as out:
+                if _still_running_after(x, 60) and _signal(x, signal.SIGTERM) and _still_running_after(x, 10):
+                    _signal(x, signal.SIGKILL)
+                    _still_running_after(x, 5)
+                    out["killed"] = True
             removed.append(f"xcodebuild:{x['pid']}")
         for h in hubs:   # orphaned DTServiceHub ignores SIGTERM: escalate, re-checking ownership each time
             if _signal(h, signal.SIGTERM) and _still_running_after(h, 1):

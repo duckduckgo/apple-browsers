@@ -9,7 +9,7 @@ import argparse, json, os, shutil, sys, time
 
 sys.dont_write_bytecode = True   # keep __pycache__ out of the repo's skill directory
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-from verify_ios import env, harness, reap  # noqa: E402
+from verify_ios import env, harness, reap, usage  # noqa: E402
 from verify_ios.device import Device, fixture, info  # noqa: E402
 from verify_ios.env import Busy, Failed, Unsupported  # noqa: E402
 
@@ -110,21 +110,11 @@ def build_parser():
     return p
 
 
-def usage_telemetry():
-    """The shared telemetry package in .agents/apple-verify-trace (not a skill: a library the verify skills share)."""
-    shared = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
-                          "apple-verify-trace")
-    if shared not in sys.path:
-        sys.path.insert(0, shared)
-    from telemetry import Telemetry
-    return Telemetry("ios")
-
-
 def dispatch(args):
     if args.cmd == "info":
         return info()
     if args.cmd == "telemetry":
-        t = usage_telemetry()
+        t = usage.tel()   # the shared package in .agents/apple-verify-trace (usage.py)
         return t.show() if args.sub == "show" else t.set_enabled(args.sub == "on")
     if args.cmd == "selftest":
         from verify_ios import selftest
@@ -273,6 +263,9 @@ def main():
         reaped = [dict(problems=[f"reaping failed: {type(e).__name__}: {e}"])]
     if reaped:
         print(f"verify-ios: reaped {json.dumps(reaped)}", file=sys.stderr)
+    usage.REAPED = sum(1 for r in reaped if r.get("deleted")) if reaped else 0
+    usage.start(args.cmd)   # closes and sends flows idle > 2 h; never raises
+    pre = usage.before(args)
     try:
         out = dispatch(args) or {}
         out["ok"] = True
@@ -289,6 +282,7 @@ def main():
     if reaped:
         out["reaped"] = reaped
     out["ms"] = int((time.time() - t0) * 1000)
+    usage.finished(args, code, out, time.time() - t0, pre)   # usage pixels; never raises
     if args.evidence:
         os.makedirs(args.evidence, exist_ok=True)
         with open(os.path.join(args.evidence, "transcript.jsonl"), "a") as f:

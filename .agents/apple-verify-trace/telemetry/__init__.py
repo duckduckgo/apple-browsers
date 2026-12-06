@@ -30,9 +30,16 @@ class Telemetry:
         self.now = now or time.time
         self.stderr = stderr if stderr is not None else sys.stderr
         self.sender = sender.Sender(self.dir, transport, self.now)
-        self.flows = flows.FlowStore(self.dir, self.now)
         self.test = test or self.environ.get(ENV[skill], "").lower() == "test"
+        self.flows = flows.FlowStore(self.dir, self.now, self._idle_s())
         self._common = None
+
+    def _idle_s(self):
+        """flows.IDLE_S; in test mode only, <ENV>_IDLE_S overrides it, so a real check can force an idle close."""
+        try:
+            return int(self.environ.get(ENV[self.skill] + "_IDLE_S")) if self.test else flows.IDLE_S
+        except (TypeError, ValueError):
+            return flows.IDLE_S
 
     # switches
 
@@ -88,14 +95,15 @@ class Telemetry:
 
     def note(self, worktree, proof, kind, active_s=0):
         """A new-proof, check or explore command (proof=None for explore). Closes and sends idle flows."""
-        return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s)))
+        return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s, test=self.test)))
 
     def attempt(self, worktree, proof, proof_hash, build_fp, outcome, runs=(), **flow_extra):
         """One `prove`: records it in its flow, then sends one attempt event per device run in `runs` (dicts of attempt
         params) with attempt_n, transition and flake filled in. Returns that info, or None when off or broken."""
         def call():
             devices = [r.get("device") for r in runs if r.get("device")]
-            return self.flows.record_attempt(worktree, proof, proof_hash, build_fp, outcome, devices, **flow_extra)
+            return self.flows.record_attempt(worktree, proof, proof_hash, build_fp, outcome, devices, test=self.test,
+                                             **flow_extra)
         info = self._flow_call(call)
         if info:
             for run in runs:

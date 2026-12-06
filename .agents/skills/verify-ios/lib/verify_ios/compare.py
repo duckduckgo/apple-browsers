@@ -7,7 +7,7 @@ removed afterwards. Both runs use this checkout's skill and the same proof, devi
 """
 import json, os, shlex, shutil, signal, subprocess, sys, time
 
-from . import env, gallery, harness, page
+from . import env, gallery, harness, page, usage
 from .device import Device
 from .env import ROOT, SKILL, Failed, run
 
@@ -89,6 +89,7 @@ def exit_code(verdicts, problems=False):
 def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=None, video=True):
     """Prove `path` on `ref` in its own worktree, then on this checkout, and write a comparison report.
     Returns (exit code, summary)."""
+    t0 = time.time()
     mod, problems = harness.load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
@@ -96,6 +97,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     try:   # before a base build that can take 20 minutes, so a stale build here fails fast
         Device.check_build_current()
     except Failed as e:
+        usage.stale_refused((e.extra or {}).get("stale"))
         return 2, dict(proof=path, ok=False, code="BUILD_NOT_CURRENT", message=str(e))
     resolved = run(["git", "-C", ROOT, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
     if resolved.returncode:
@@ -118,7 +120,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
         before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems)
         if before:
             harness._restore(old)   # harness.prove handles its own signals
-            code, out = harness.prove(proof, devices, evidence_dir=f"{attempt}/after", video=video)
+            code, out = harness.prove(proof, devices, evidence_dir=f"{attempt}/after", video=video, report_usage=False)
             after, missing = out.get("evidence"), "cancelled" if code == 130 else "error"
         else:
             skipped = dict(status="error", reason=why)
@@ -162,6 +164,10 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
             f.write(report(mod, cmp, devices_out, attempt))
     finally:
         harness._restore(handlers)
+    if after:   # the attempt is this checkout's run; base failing and head passing is the bug reproduced and fixed
+        usage.proved(path, mod, [_result(after, d) for d in devices], time.time() - t0, video=video, base="head",
+                     base_reproduced=any(o["before"].get("status") == "fail" and o["after"].get("status") == "pass"
+                                         for o in devices_out.values()))
     any_problems = problems or any(o[s].get("problems") for o in devices_out.values() for s in ("before", "after"))
     code = exit_code([o["verdict"] for o in devices_out.values()], bool(any_problems))
     return code, dict(proof=proof, evidence=attempt, report=f"{attempt}/report.md", base=sha,

@@ -230,6 +230,24 @@ class FlowTests(Base):
         self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h1", "b1", "pass")), "verified_after_retry")
         self.assertEqual(self.end_state(("h1", "b1", "pass"), ("h2", "b1", "fail")), "not_verified")
         self.assertEqual(self.end_state(("h1", "b1", "error")), "not_verified")
+        self.assertEqual(self.end_state(("h1", "b1", "pass"), ("h1", "b2", "pass")), "verified_first_try")
+        self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h1", None, "error"), ("h2", "b1", "pass")),
+                         "verified_after_proof_fixes", "an infra error in between is skipped, not an app change")
+
+    def test_infra_errors_are_skipped_by_transitions_and_counts(self):
+        st = self.store()
+        self.attempt(st, "h1", "b1", "fail")
+        self.assertEqual(self.attempt(st, "h1", None, "error")["transition"], "app_change")
+        self.assertEqual(self.attempt(st, "h1", "b1", "fail")["transition"], "retry", "compared with the last fail")
+        p = self.close(st)
+        self.assertEqual((p["app_rebuilds"], p["plain_retries"], p["infra_errors"]), (0, 1, 1))
+
+    def test_a_flow_keeps_the_test_mark_of_whoever_opened_it(self):
+        st = self.store()
+        st.note(self.WT, "p", "new_proof", test=True)
+        st.note(self.WT, "q", "new_proof")
+        self.assertEqual(self.close(st)["test"], 1)
+        self.assertEqual(self.close(st, "q")["test"], 0)
 
     def test_flow_params_roll_up_counts(self):
         st = self.store()
@@ -248,7 +266,7 @@ class FlowTests(Base):
                               base_reproduced=1, active_s=306, wall_s=180, devices=["ipad", "iphone"], not_found=3,
                               maps=2))
         self.assertEqual(schema.clean("flow", p)["devices"], "ipad,iphone")
-        self.assertEqual(set(p) - set(schema.EVENTS["flow"]), set(), "every flow param is in the allowlist")
+        self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - {"test"}, set(), "every flow param is in the allowlist")
 
     def test_explore_without_a_flow_records_nothing(self):
         st = self.store()
@@ -296,6 +314,12 @@ class TelemetryTests(Base):
         self.assertRegex(params.pop("engineer"), r"^[0-9a-f]{16}$")
         self.assertEqual(params, dict(kind="selftest", outcome="success", seconds="41", v="1", invoked_by="terminal",
                                       remote="0", chip="m3", ram="32", macos="26", xcode="26"))
+
+    def test_idle_window_override_only_in_test_mode(self):
+        self.assertEqual(self.telemetry({"VERIFY_IOS_TELEMETRY": "test", "VERIFY_IOS_TELEMETRY_IDLE_S": "5"}).flows.idle_s, 5)
+        self.assertEqual(self.telemetry({"VERIFY_IOS_TELEMETRY_IDLE_S": "5"}).flows.idle_s, flows.IDLE_S)
+        self.assertEqual(self.telemetry({"VERIFY_IOS_TELEMETRY": "test", "VERIFY_IOS_TELEMETRY_IDLE_S": "x"}).flows.idle_s,
+                         flows.IDLE_S)
 
     def test_test_mode_marks_events(self):
         self.telemetry({"VERIFY_IOS_TELEMETRY": "test"}).emit("setup", outcome="success")

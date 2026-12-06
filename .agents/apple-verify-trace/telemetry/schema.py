@@ -95,7 +95,8 @@ GAPS = {
 }
 
 FAIL_KINDS = ("check_pixel", "check_wide_event", "check_visible", "check_hidden", "check_url", "check_web_text",
-              "check_focus", "check_eventually", "check_other", "no_checks", "app_not_foreground")
+              "check_focus", "check_eventually", "check_other", "no_checks", "app_not_foreground",
+              "action_failed")   # a proof step (tap, type, a steps.* call) failed before any check did
 ERROR_CATEGORIES = ("stale_build", "sim_boot", "install", "launch", "runner", "telemetry_capture", "evidence",
                     "cleanup", "other")
 TRANSITIONS = ("first", "after_pass", "proof_edit", "app_change", "both", "retry")
@@ -136,7 +137,7 @@ EVENTS = {
         "runtime": Num(10, 99),    # OS major version on the device
         "base": Enum("none", "head", "base"),
         "setup_s": SECONDS, "boot_s": SECONDS, "install_s": SECONDS, "launch_s": SECONDS, "drive_s": SECONDS,
-        "evidence_s": SECONDS, "cleanup_s": SECONDS, "unlogged_s": SECONDS, "total_s": SECONDS,
+        "evidence_s": SECONDS, "cleanup_s": SECONDS, "other_s": SECONDS, "unlogged_s": SECONDS, "total_s": SECONDS,
         "reaped": COUNT, "runner_restarts": COUNT, "slow_simctl": COUNT, "recording_failed": BOOL,
         **GAPS,
     },

@@ -63,7 +63,7 @@ jobs:
         .github/workflows/ios_pr_checks.yml
         .github/workflows/should_run_pr_checks.yml
         .github/actions/**
-        .github/scripts/ios-app-size*.js
+        .github/scripts/ios-app-size.js
         .xcode-version
         SharedPackages/**
         iOS/**
@@ -582,32 +582,41 @@ jobs:
       pull-requests: write
 
     steps:
-      - name: Check out the commenter from the base commit
+      - name: Check out the tested base
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.release-build.outputs.size-base-sha }}
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: .github/workflows
 
-      - name: Update the PR size warning
-        uses: actions/github-script@v8
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+
+      - name: Run the iOS size Danger check
+        continue-on-error: true
+        working-directory: .
         env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_BASE: ${{ github.base_ref }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-          SIZE_ALERT: ${{ needs.ios-app-size.outputs.alert }}
-          SIZE_COMMENT: ${{ needs.ios-app-size.outputs.comment }}
-        with:
-          script: |
-            await require('./.github/scripts/ios-app-size-comment.js')({
-              github,
-              context,
-              core,
-              runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
-              expectedBase: process.env.EXPECTED_BASE,
-              expectedHead: process.env.EXPECTED_HEAD,
-              warning: process.env.SIZE_ALERT === 'true',
-              body: process.env.SIZE_COMMENT,
-            });
+          IOS_SIZE_ALERT: ${{ needs.ios-app-size.outputs.alert }}
+          IOS_SIZE_REPORT: ${{ needs.ios-app-size.outputs.comment }}
+          IOS_SIZE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          pull_request="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          if ! jq -e --arg head "$EXPECTED_HEAD" --arg base "$EXPECTED_BASE" \
+            '.state == "open" and .head.sha == $head and .base.ref == $base' <<< "$pull_request" >/dev/null; then
+            echo "The pull request changed since the app was measured."
+            exit 0
+          fi
+
+          npx --yes -p danger@13.0.4 -p typescript@6 -- \
+            danger ci --id ios-app-size --no-publish-check \
+              --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@2ea1c1b094abc29101c4f2ecf64d25e77d0521c4
 
   translation-check:
     name: Translated Strings

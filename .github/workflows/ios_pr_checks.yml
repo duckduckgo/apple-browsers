@@ -63,6 +63,7 @@ jobs:
         .github/workflows/ios_pr_checks.yml
         .github/workflows/should_run_pr_checks.yml
         .github/actions/**
+        .github/scripts/ios-app-size*.js
         .xcode-version
         SharedPackages/**
         iOS/**
@@ -356,6 +357,10 @@ jobs:
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
+      size-report: ${{ steps.measure-app.outputs.report }}
+      size-sha: ${{ steps.measure-app.outputs.sha }}
+      size-base-sha: ${{ steps.measure-app.outputs.base_sha }}
+      size-cache-identity: ${{ steps.measure-app.outputs.cache_identity }}
 
     steps:
 
@@ -367,11 +372,13 @@ jobs:
           ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
 
     - name: Check out the code
-      if: github.event_name == 'pull_request' || github.event_name == 'push'
+      if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch)
       uses: actions/checkout@v6
+      with:
+        fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
-    - name: Check out the code
-      if: github.event_name != 'pull_request' && github.event_name != 'push'
+    - name: Check out the requested branch
+      if: github.event_name != 'pull_request' && github.event_name != 'push' && (github.event_name != 'schedule' || inputs.branch)
       uses: actions/checkout@v6
       with:
         ref: ${{ inputs.branch || github.ref_name }}
@@ -420,12 +427,6 @@ jobs:
       with:
         enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
 
-    - name: Select iOS Simulator
-      id: select-simulator
-      uses: ./.github/actions/select-ios-simulator
-      with:
-        preferred-versions: "27.0"
-
     - name: Setup Ruby and dependencies
       uses: ./.github/actions/setup-ruby
       with:
@@ -439,14 +440,12 @@ jobs:
         APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
         MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       run: |
-        echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
-        echo "Destination: ${{ steps.select-simulator.outputs.destination }}"
-
         bundle exec fastlane sync_signing
 
         set -o pipefail && xcodebuild \
         -scheme "iOS Browser" \
-        -destination "${{ steps.select-simulator.outputs.destination }}" \
+        -sdk iphoneos \
+        -destination 'generic/platform=iOS' \
         -derivedDataPath "DerivedData" \
         -configuration "Release" \
         -skipPackagePluginValidation \
@@ -454,6 +453,24 @@ jobs:
         COMPILATION_CACHE_ENABLE_CACHING=YES \
         OTHER_CODE_SIGN_FLAGS=--timestamp=none \
         | xcbeautify
+
+    - name: Measure the Release app
+      id: measure-app
+      if: >-
+        (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+        (github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch)))
+      continue-on-error: true
+      uses: actions/github-script@v8
+      with:
+        script: |
+          const { execFileSync } = require('node:child_process');
+          const baseSha = context.eventName === 'pull_request'
+            ? execFileSync('git', ['rev-parse', 'HEAD^1'], { encoding: 'utf8' }).trim()
+            : '';
+          require('./.github/scripts/ios-app-size.js').run(
+            'measure', 'iOS/DerivedData/Build/Products/Release-iphoneos/DuckDuckGo.app', baseSha
+          );
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -491,6 +508,105 @@ jobs:
         echo "changed_files<<EOF" >> $GITHUB_OUTPUT
         echo "$changed_files" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
+
+  ios-app-size:
+    name: iOS App Size
+    needs: release-build
+    if: needs.release-build.outputs.size-report != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .
+    env:
+      SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
+      BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
+      BASE_REF: ${{ github.base_ref }}
+      IOS_SIZE_ALERT_KB: ${{ vars.IOS_SIZE_ALERT_KB }}
+      SIZE_CACHE_KEY: ios-release-size-v1-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
+    outputs:
+      comparison-valid: ${{ steps.report.outputs.comparison_valid }}
+      warnings-enabled: ${{ steps.report.outputs.warnings_enabled }}
+      alert: ${{ steps.report.outputs.alert }}
+      comment: ${{ steps.report.outputs.comment }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Look up the exact size report
+        id: cache
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          key: ${{ env.SIZE_CACHE_KEY }}
+          path: ${{ runner.temp }}/ios-app-size/size.json
+          lookup-only: ${{ github.event_name != 'pull_request' }}
+
+      - name: Write the size summary
+        id: report
+        env:
+          BASELINE_PATH: ${{ github.event_name == 'pull_request' && steps.cache.outputs.cache-hit == 'true' && format('{0}/ios-app-size/size.json', runner.temp) || '' }}
+        run: node .github/scripts/ios-app-size.js compare
+
+      - name: Write the baseline file
+        id: baseline
+        if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-app-size"
+          printf '%s\n' "$SIZE_REPORT" > "$RUNNER_TEMP/ios-app-size/size.json"
+
+      - name: Cache the baseline for this commit
+        if: steps.baseline.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ env.SIZE_CACHE_KEY }}
+          path: ${{ runner.temp }}/ios-app-size/size.json
+
+  ios-app-size-comment:
+    name: Warn about iOS App Size
+    needs: [release-build, ios-app-size]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.ios-app-size.outputs.comparison-valid == 'true' &&
+      needs.ios-app-size.outputs.warnings-enabled == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ios-app-size-comment-${{ github.event.pull_request.number }}
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Check out the commenter from the base commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release-build.outputs.size-base-sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Update the PR size warning
+        uses: actions/github-script@v8
+        env:
+          EXPECTED_BASE: ${{ github.base_ref }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          SIZE_ALERT: ${{ needs.ios-app-size.outputs.alert }}
+          SIZE_COMMENT: ${{ needs.ios-app-size.outputs.comment }}
+        with:
+          script: |
+            await require('./.github/scripts/ios-app-size-comment.js')({
+              github,
+              context,
+              core,
+              expectedBase: process.env.EXPECTED_BASE,
+              expectedHead: process.env.EXPECTED_HEAD,
+              warning: process.env.SIZE_ALERT === 'true',
+              body: process.env.SIZE_COMMENT,
+            });
 
   translation-check:
     name: Translated Strings

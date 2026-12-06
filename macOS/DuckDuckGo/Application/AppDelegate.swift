@@ -1369,7 +1369,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `try?` — telemetry runs in memory rather than failing launch.
         eventHubIntegration = MacOSEventHubIntegration(
             privacyConfigurationManager: privacyConfigurationManager,
-            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"))
+            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"),
+            // Not the lazy `segmentSkipPreferences`, which needs `self`; instances on the same store share every write.
+            segmentSkipPreferences: SegmentSkipPreferences(store: keyValueStore))
         autoconsentManagement.eventHub = eventHubIntegration.eventHub
         autoconsentManagement.pixelFiring = PixelKit.shared
 
@@ -2084,10 +2086,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isEnabled = adBlockingAvailability.isEnabled
         let storage: any KeyedStoring<YouTubeAdBlockingSettings> = UserDefaults.standard.keyedStoring()
         let analyticsEnabled = isEnabled && (storage.youTubeAnalyticsEnabled ?? false)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(
             WebExtensionPixel.dailyAdBlockingState(
                 isEnabled: isEnabled,
-                analyticsEnabled: analyticsEnabled
+                analyticsEnabled: analyticsEnabled,
+                segmentSkipStatus: segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                segmentSkipAnalyticsEnabled: segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn)
             ),
             frequency: .daily
         )

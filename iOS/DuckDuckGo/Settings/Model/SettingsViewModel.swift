@@ -857,9 +857,20 @@ final class SettingsViewModel: ObservableObject {
             get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.setting = $0
+                if self.segmentSkipPreferences.select($0) {
+                    self.pixelFiring?.fire(SegmentSkipPixel.settingsUpdated($0), frequency: .dailyAndCount)
+                }
             }
         )
+    }
+
+    /// Turning Segment Skip on while this is shown grants its analytics consent.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        segmentSkipPreferences.isDisclaimerVisible
+    }
+
+    func segmentSkipPickerOpened() {
+        pixelFiring?.fire(SegmentSkipPixel.settingsClicked, frequency: .dailyAndCount)
     }
 
     func setYouTubeAnalyticsEnabled(_ enabled: Bool) {
@@ -1282,6 +1293,10 @@ extension SettingsViewModel {
         } else {
             try? youTubeAdBlockingStorage.set(adBlockingAvailability.defaultYouTubeAdBlockingEnabled,
                                               for: \YouTubeAdBlockingKeys.shouldHideYouTubeAdBlockingDisclosure)
+        }
+        // Same reasoning for the Segment Skip analytics disclaimer.
+        if isSegmentSkipAvailable {
+            segmentSkipPreferences.pinDisclosure()
         }
 
         self.state = SettingsState(

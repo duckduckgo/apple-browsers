@@ -75,7 +75,8 @@ enum IOSLaunchSettings {
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
-                        appKeyValueStore: dependencies.appKeyValueStore)
+                        appKeyValueStore: dependencies.appKeyValueStore,
+                        keyValueStore: dependencies.keyValueStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }

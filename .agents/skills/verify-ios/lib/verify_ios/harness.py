@@ -20,6 +20,7 @@ from .env import APP, EVIDENCE, ROOT, SKILL, Busy, DeviceLock, Failed, Missed, S
 from . import gallery, page
 from .telemetry import Pixels, WideEvents
 from .video import Video
+from .vt import note_gap, vtrace
 
 TEMPLATE = '''"""What this proves, in one sentence (the user-visible behavior, not the code path)."""
 from verify_ios import steps
@@ -44,6 +45,10 @@ LOCAL_PORT = re.compile(r"(127\.0\.0\.1|localhost|\[::1\]):\d+")   # the fixture
 
 # Runner codes that mean "absent", as opposed to a refusal or an error that must surface.
 ABSENT = {"NOT_FOUND", "TIMEOUT"}
+
+# Actions that use a raw locator: made by the proof itself rather than inside a steps.* call, each is counted
+# (raw_action) to show how far a proof had to go outside the shared steps. Waits made by assertions don't count.
+RAW_ACTIONS = {"tap", "long-press", "type", "clear", "key", "swipe", "scroll-to", "alert", "wait"}
 
 # What a check should do on the base build, for `prove --base`. Checks outside an `on_base` block are "unchanged".
 BASE_OUTCOMES = ("fail", "pass", "unchanged")
@@ -72,20 +77,28 @@ class Ios:
         self.as_base = as_base                   # this is the base-build run of `prove --base`
         self.base_outcome = "unchanged"          # what checks made now should do on the base build (on_base)
         self.tokens = []                         # tokens issued this run, left out of check keys
+        self._checking = 0                       # inside an assertion: its polls and waits aren't gaps or raw actions
 
     # transcript ------------------------------------------------------------------
     def _log(self, action, args, fn):
         t0 = time.time()
         entry = dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), device=self.device, action=action, args=args)
+        if action in RAW_ACTIONS and not self._checking and not vtrace.inside("step"):
+            vtrace.count("raw_action", action=action)
         try:
-            out = fn()
-            entry.update(ok=True, result=_trim(out))
-            after = out.get("after") if isinstance(out, dict) else None
-            if isinstance(after, dict) and after.get("changed") is False:
-                self.warnings.append(f"{action} {args[:1]} changed nothing in the UI tree")
-            return out
+            with vtrace.span("proof", action) as trace:
+                out = fn()
+                entry.update(ok=True, result=_trim(out))
+                after = out.get("after") if isinstance(out, dict) else None
+                if isinstance(after, dict) and after.get("changed") is False:
+                    self.warnings.append(f"{action} {args[:1]} changed nothing in the UI tree")
+                    vtrace.count("no_change", action=action)
+                    trace["changed"] = False
+                return out
         except Exception as e:
             entry.update(ok=False, error=f"{type(e).__name__}: {e}", detail=_trim(getattr(e, "extra", None)))
+            if not self._checking and not (action == "wait" and len(args) > 1 and args[1] == "hidden"):
+                note_gap(e)   # an element that never showed, or Unsupported
             raise
         finally:
             entry["ms"] = int((time.time() - t0) * 1000)
@@ -325,12 +338,15 @@ class Ios:
         end, last = time.time() + timeout, None
         while True:
             error = None
+            self._checking += 1
             try:
                 last = fn()
             except SetupFailed:
                 raise
             except Failed as e:
                 last, error = f"<{e}>", e
+            finally:
+                self._checking -= 1
             if last and not error:
                 return self._record(what, True, last)
             if time.time() > end:
@@ -425,17 +441,21 @@ class Ios:
 
     def unverified(self, what, why):
         """Name behavior this proof could not verify, and why; it appears in the report."""
+        vtrace.count("unverified")   # the count only: its text is free-form
         self.unverified_items.append(dict(what=what, why=why))
 
     def _expect(self, what, fn, record=True):
         """Run `fn`, an assertion that raises Failed when it doesn't hold, and record its outcome as check `what`.
         Returns what `fn` returned, or True (`record=False` leaves the passing record to the caller)."""
+        self._checking += 1
         try:
             out = fn()
         except SetupFailed:
             raise
         except Failed as e:
             return self._fail(what, getattr(e, "extra", None) or str(e), e)
+        finally:
+            self._checking -= 1
         if record:
             self._record(what, True, out)
         return out or True
@@ -630,16 +650,32 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
         return 2, dict(proof=path, ok=False, preflight=problems)
     devices = check_devices(devices or getattr(mod, "DEVICES", list(env.PORT_OFFSET)))
     attempt, proof_path = attempt_dir(path, evidence_root(decision_log, evidence_dir))
+    results = []
+    # The run is listed in ~/.ddg-apple-verify/runs/active/ while it goes, so a monitor can find its traces
+    entry = vtrace.register("verify-ios", ROOT, attempt, {d: f"{attempt}/{d}/{TRACE}" for d in devices},
+                            proof=proof_path, devices=devices)
+    try:
+        _prove_devices(mod, attempt, proof_path, devices, keep, decision_log, evidence_dir, video, as_base, results)
+    finally:
+        statuses = [r["status"] for r in results]
+        vtrace.finish(entry, next((st for st in ("cancelled", "error", "fail", "busy") if st in statuses), "pass"))
+    code = exit_code([r["status"] for r in results], any(r.get("problems") for r in results))
+    return code, dict(proof=proof_path, evidence=attempt, report=f"{attempt}/report.md",
+                      results=[{k: r[k] for k in ("device", "status", "reason", "problems") if r.get(k)} for r in results])
+
+
+def _prove_devices(mod, attempt, proof_path, devices, keep, decision_log, evidence_dir, video, as_base, results):
+    """prove's body: run each device into `results`, then write the manifest, index and report."""
     live, flags, language = getattr(mod, "LIVE", []), getattr(mod, "FLAGS", {}), getattr(mod, "LANGUAGE", env.LANGUAGE)
     profile = getattr(mod, "PROFILE", {})
     started = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    results, build = [], None
+    build = None
     old = _catch(_on_signal)
     try:
         try:
             build = Device.check_build_current()
         except Failed as e:
-            results = [dict(device=d, status="error", reason=f"setup: {e}", checks=[], problems=[], evidence=None) for d in devices]
+            results[:] = [dict(device=d, status="error", reason=f"setup: {e}", checks=[], problems=[], evidence=None) for d in devices]
         else:
             for dev in devices:
                 results.append(_run_device(mod, dev, f"{attempt}/{dev}", keep, flags, language=language, video=video,
@@ -662,9 +698,6 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
             f.write(_report(mod, manifest, results, attempt))
     finally:
         _restore(old)
-    code = exit_code([r["status"] for r in results], any(r.get("problems") for r in results))
-    return code, dict(proof=proof_path, evidence=attempt, report=f"{attempt}/report.md",
-                      results=[{k: r[k] for k in ("device", "status", "reason", "problems") if r.get(k)} for r in results])
 
 
 def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=None, video=True, as_base=False, profile=None):
@@ -674,30 +707,48 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
     except Busy as e:
         return dict(device=device, status="busy", reason=str(e), checks=[], problems=[], evidence=None)
     os.makedirs(evidence, exist_ok=True)
+    with vtrace.activate(f"{evidence}/{TRACE}", "harness", "device run", device=device, base=as_base) as run_out:
+        result = _traced_device_run(mod, device, evidence, keep, flags, device_obj, language, video, as_base, profile, lock)
+        run_out.update(status=result["status"])
+    return result
+
+
+TRACE = "trace.jsonl"   # per device: every step of the run with its timing (.agents/apple-verify-trace/vtrace.py)
+
+
+def _traced_device_run(mod, device, evidence, keep, flags, device_obj, language, video, as_base, profile, lock):
+    """_run_device inside its trace. Each phase is a span whose `stage` the trace summary adds up (vtrace.summarize):
+    setup, drive, evidence, cleanup; boot, install and launch are Device's own spans, inside whichever phase ran them."""
     t0 = time.time()
     status, reason, ios, phase, recording, problems = "error", None, None, "setup", None, []
     try:
         try:
-            ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
-            fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
-            ios.launch()
-            if video:   # a recording that fails is an evidence problem, never a proof failure
-                try:
-                    recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}").start()
-                except Exception as e:
-                    problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
-            ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it
-            ios.pixels = Pixels(ios.d.udid, f"{evidence}/pixels.ndjson")
-            ios.pixels.start()
-            ios.wide_events = WideEvents(ios.d.data_container)
+            with vtrace.span("harness", "setup", stage="setup"):
+                ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
+                fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
+                ios.launch()
+                if video:   # a recording that fails is an evidence problem, never a proof failure
+                    try:
+                        with vtrace.span("harness", "recording start"):
+                            recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}").start()
+                    except Exception as e:
+                        problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
+                ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it
+                with vtrace.span("harness", "pixel stream start"):
+                    ios.pixels = Pixels(ios.d.udid, f"{evidence}/pixels.ndjson")
+                    ios.pixels.start()
+                ios.wide_events = WideEvents(ios.d.data_container)
             phase = "proof"
-            returned = mod.run(ios)
-            if inspect.isawaitable(returned) or inspect.isgenerator(returned):
-                raise Unsupported("run(ios) returned a coroutine or generator: its body never ran")
+            with vtrace.span("proof", "run", stage="drive"):
+                returned = mod.run(ios)
+                if inspect.isawaitable(returned) or inspect.isgenerator(returned):
+                    raise Unsupported("run(ios) returned a coroutine or generator: its body never ran")
             phase = "after"
-            if ios.profile and not ios.profile_applied:
-                raise Failed("PROFILE was never applied: start the proof with steps.fresh_start (ios.reset)")
-            status, reason = _verdict(ios)
+            with vtrace.span("harness", "verdict", stage="drive") as out:
+                if ios.profile and not ios.profile_applied:
+                    raise Failed("PROFILE was never applied: start the proof with steps.fresh_start (ios.reset)")
+                status, reason = _verdict(ios)
+                out["status"] = status
         except _Stop as e:
             status, reason = "cancelled", f"cancelled by {e}"
         except SetupFailed as e:
@@ -705,28 +756,34 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
         except (Failed, AssertionError) as e:
             status = "fail" if phase == "proof" else "error"
             reason = f"{'' if phase == 'proof' else phase + ': '}{type(e).__name__}: {e}"
+            note_gap(e)
         except Exception as e:
             status, reason = "error", f"{phase}: {type(e).__name__}: {e}"
+            note_gap(e)
             with open(f"{evidence}/traceback.txt", "w") as f:
                 f.write(traceback.format_exc())
     finally:
         handlers = _ignore_signals()   # a second Ctrl-C must not interrupt evidence collection or cleanup
         try:
-            if ios:
-                problems += _collect(ios, since=t0)   # the final state first, before anything is undone
-            if recording:
-                problems += recording.stop()       # after the final capture, so the video ends on the final state
-            if ios:
-                problems += ios._run_cleanups()
+            with vtrace.span("harness", "evidence", stage="evidence"):
+                if ios:
+                    problems += _collect(ios, since=t0)   # the final state first, before anything is undone
+                if recording:
+                    with vtrace.span("harness", "recording stop"):
+                        problems += recording.stop()       # after the final capture, so the video ends on the final state
+            with vtrace.span("harness", "cleanup", stage="cleanup"):
+                if ios:
+                    problems += ios._run_cleanups()
         finally:
-            try:
-                if ios and ios.pixels:
-                    ios.pixels.stop()
-            finally:
-                if not keep:
-                    problems += _cleanup(device)
-                lock.release()
-                _restore(handlers)
+            with vtrace.span("harness", "cleanup", stage="cleanup", part="device"):
+                try:
+                    if ios and ios.pixels:
+                        ios.pixels.stop()
+                finally:
+                    if not keep:
+                        problems += _cleanup(device)
+                    lock.release()
+                    _restore(handlers)
         result = dict(device=device, status=status, reason=reason, secs=round(time.time() - t0, 1),
                       checks=ios.checks if ios else [], unverified=ios.unverified_items if ios else [],
                       notes=ios.notes if ios else [], warnings=ios.warnings if ios else [], problems=problems,

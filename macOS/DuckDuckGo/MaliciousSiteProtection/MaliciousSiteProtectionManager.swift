@@ -53,13 +53,13 @@ extension MaliciousSiteProtectionManager {
     struct EmbeddedDataProvider: MaliciousSiteProtection.EmbeddedDataProviding {
 
         private enum Constants {
-            static let embeddedDataRevision = 1898132
-            static let phishingEmbeddedHashPrefixDataSHA = "35adb39ead61870a4f17eafda8de60cb5d00f0f681d330ce3ac025bbc3bd0a39"
-            static let phishingEmbeddedFilterSetDataSHA = "d4bdbf5c44d6cf94c392db45256a625290f1bf7ba5476af36c5e62ba6caa55c3"
-            static let malwareEmbeddedHashPrefixDataSHA = "ff5ce3ccab8084015245f4316869b37478351a1b75f5df50ed97323ca1a14db2"
-            static let malwareEmbeddedFilterSetDataSHA = "072ad15405da0cfcda7fdbcd4b9bd8a87c4d2147f01290a0663719538f18a429"
-            static let scamEmbeddedHashPrefixDataSHA = "bc698cc814cb0bea0523e7affed5e184007e2f470b83e7b1a139782886ea323c"
-            static let scamEmbeddedFilterSetDataSHA = "9749e51111cba6ac3d15dfc4002e5b0584f83158707bf7e185ad9d3f981c3eb3"
+            static let embeddedDataRevision = 1906203
+            static let phishingEmbeddedHashPrefixDataSHA = "78fda8ba811e1d00b3962c8fa864d9e89615112202089f057b2f96254ad80ff9"
+            static let phishingEmbeddedFilterSetDataSHA = "311120c5f34150e056e5e105dbc48b72964afdc91e3d046b8e203542ad4a4d1e"
+            static let malwareEmbeddedHashPrefixDataSHA = "225ed1dd9f29df220856919894fe4b5aa5fcce75796eea39d178a6cba945ee41"
+            static let malwareEmbeddedFilterSetDataSHA = "ecd60c849a1f30e1a13c8fb6b609185cb6b8221468dd900be4e556d539e1d1c8"
+            static let scamEmbeddedHashPrefixDataSHA = "80c7681a32d128b3fa92b062cca84073fb47ebbc4f587ef0fc8b7f515b5146b5"
+            static let scamEmbeddedFilterSetDataSHA = "01ec7c3c2ce22e57a543fc923fecae80285c708dca5c5365a8f914eb26f72f82"
         }
 
         func revision(for dataType: MaliciousSiteProtection.DataManager.StoredDataType) -> Int {

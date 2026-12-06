@@ -105,12 +105,27 @@ def build_parser():
     a.add_argument("what", choices=["screenshot", "logs"])
     a.add_argument("--name")
     a.add_argument("--since")
+    a = sp.add_parser("telemetry", help="show the anonymous usage pixels sent (and queued), or turn them off/on")
+    a.add_argument("sub", nargs="?", default="show", choices=["show", "off", "on"])
     return p
+
+
+def usage_telemetry():
+    """The shared telemetry package in .agents/apple-verify-trace (not a skill: a library the verify skills share)."""
+    shared = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))),
+                          "apple-verify-trace")
+    if shared not in sys.path:
+        sys.path.insert(0, shared)
+    from telemetry import Telemetry
+    return Telemetry("ios")
 
 
 def dispatch(args):
     if args.cmd == "info":
         return info()
+    if args.cmd == "telemetry":
+        t = usage_telemetry()
+        return t.show() if args.sub == "show" else t.set_enabled(args.sub == "on")
     if args.cmd == "selftest":
         from verify_ios import selftest
         evidence_dir = harness.evidence_root(evidence_dir=args.evidence_dir) if args.evidence_dir else None

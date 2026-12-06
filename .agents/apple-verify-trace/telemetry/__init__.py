@@ -1,0 +1,146 @@
+"""Anonymous usage pixels for the verify skills (verify-ios now, verify-macos later): m_dev_apple_verify_<skill>_*.
+
+    from telemetry import Telemetry
+    t = Telemetry("ios")
+    t.emit("setup", kind="selftest", outcome="success", seconds=412)
+    info = t.attempt(worktree, proof_name, proof_hash, build_fp, "fail", runs=[dict(device="iphone", outcome="fail",
+                     fail_kind="check_pixel", total_s=95)])
+
+Every value passes the allowlist in schema.py before it is logged or sent. Off with VERIFY_IOS_TELEMETRY=0 (or
+VERIFY_MACOS_TELEMETRY=0), or `verify-ios telemetry off`; `=test` marks every event test=1. No public method raises.
+"""
+import json, os, sys, time
+
+from . import flows, identity, schema, sender, store
+
+__all__ = ["Telemetry"]
+
+ENV = {"ios": "VERIFY_IOS_TELEMETRY", "macos": "VERIFY_MACOS_TELEMETRY"}
+NOTICE = ("verify-{skill}: sends anonymous usage counts (outcomes, timings, coarse machine info; never paths, names "
+          "or text). See `verify-{skill} telemetry show`; turn off with `verify-{skill} telemetry off` or {env}=0.")
+
+
+class Telemetry:
+    def __init__(self, skill="ios", home=None, transport=None, environ=None, now=None, stderr=None, test=False):
+        if skill not in schema.SKILLS:
+            raise ValueError(f"unknown skill {skill}")
+        self.skill = skill
+        self.environ = os.environ if environ is None else environ
+        self.dir = store.telemetry_dir(skill, home, self.environ)
+        self.now = now or time.time
+        self.stderr = stderr if stderr is not None else sys.stderr
+        self.sender = sender.Sender(self.dir, transport, self.now)
+        self.flows = flows.FlowStore(self.dir, self.now)
+        self.test = test or self.environ.get(ENV[skill], "").lower() == "test"
+        self._common = None
+
+    # switches
+
+    def disabled_by(self):
+        """Why nothing is sent: 'env', 'setting', or None when enabled."""
+        if self.environ.get(ENV[self.skill], "").lower() in ("0", "off", "false", "no"):
+            return "env"
+        if os.path.exists(os.path.join(self.dir, "off")):
+            return "setting"
+        return None
+
+    def enabled(self):
+        return self.disabled_by() is None
+
+    def set_enabled(self, on):
+        """Persist the switch. Turning it off also drops the queue, so nothing collected so far is sent later."""
+        os.makedirs(self.dir, exist_ok=True)
+        path = os.path.join(self.dir, "off")
+        if on:
+            if os.path.exists(path):
+                os.unlink(path)
+        else:
+            with open(path, "w") as f:
+                f.write("telemetry off\n")
+            self.sender.clear_queue()
+            with store.locked(self.dir):
+                store.write_json(self.flows.path, {})
+        return self.show()
+
+    # events
+
+    def emit(self, event, **params):
+        """Send one event. Returns 'sent', 'queued', 'rejected', 'off' or 'error'."""
+        try:
+            if not self.enabled():
+                return "off"
+            self._notice()
+            clean = schema.clean(event, {**self.common(), **params})
+            return self.sender.send(schema.pixel_name(self.skill, event), clean)
+        except Exception:
+            return "error"
+
+    def common(self):
+        if self._common is None:
+            self._common = dict(v=schema.VERSION, invoked_by=identity.invoked_by(self.environ),
+                                remote=identity.remote(self.environ), **identity.machine(self.environ))
+        out = dict(self._common, engineer=identity.engineer_id(self.dir, self.now()))
+        if self.test:
+            out["test"] = 1
+        return out
+
+    # flows
+
+    def note(self, worktree, proof, kind, active_s=0):
+        """A new-proof, check or explore command (proof=None for explore). Closes and sends idle flows."""
+        return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s)))
+
+    def attempt(self, worktree, proof, proof_hash, build_fp, outcome, runs=(), **flow_extra):
+        """One `prove`: records it in its flow, then sends one attempt event per device run in `runs` (dicts of attempt
+        params) with attempt_n, transition and flake filled in. Returns that info, or None when off or broken."""
+        def call():
+            devices = [r.get("device") for r in runs if r.get("device")]
+            return self.flows.record_attempt(worktree, proof, proof_hash, build_fp, outcome, devices, **flow_extra)
+        info = self._flow_call(call)
+        if info:
+            for run in runs:
+                self.emit("attempt", **{**run, **info})
+        return info
+
+    def close(self, worktree, proof):
+        return self._flow_call(lambda: (None, self.flows.close(worktree, proof)))
+
+    def close_idle(self):
+        return self._flow_call(lambda: (None, self.flows.close_idle()))
+
+    def _flow_call(self, call):
+        try:
+            if not self.enabled():
+                return None
+            result, closed = call()
+            for params in closed:
+                self.emit("flow", **params)
+            return result
+        except Exception:
+            return None
+
+    # transparency
+
+    def show(self, last=20):
+        lines = store.read_lines(self.sender.log_path)[-last:]
+        sent = []
+        for ln in lines:
+            try:
+                sent.append(json.loads(ln))
+            except ValueError:
+                pass
+        return dict(enabled=self.enabled(), disabledBy=self.disabled_by(), stateDir=self.dir,
+                    queued=len(self.sender._queued()), openFlows=len(self.flows.open_flows()),
+                    env=f"{ENV[self.skill]}=0 turns it off", lastPayloads=sent)
+
+    def _notice(self):
+        marker = os.path.join(self.dir, "notice-shown")
+        if os.path.exists(marker):
+            return
+        os.makedirs(self.dir, exist_ok=True)
+        with open(marker, "w") as f:
+            f.write("1\n")
+        try:
+            print(NOTICE.format(skill=self.skill, env=ENV[self.skill]), file=self.stderr)
+        except Exception:
+            pass

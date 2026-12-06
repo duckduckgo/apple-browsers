@@ -1,0 +1,410 @@
+"""Tests for the verify skills' usage telemetry. No network: every sender gets an injected transport.
+Run: python3 -m unittest discover -s .agents/apple-verify-trace/tests -p 'test_*.py'
+"""
+import io, json, os, shutil, subprocess, sys, tempfile, unittest, urllib.parse
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from telemetry import Telemetry, flows, identity, schema, sender, store  # noqa: E402
+
+FREE_TEXT = ["/Users/someone/code/app", "Pete's MacBook", "feature/secret-branch", "tap 'Settings' failed",
+             "https://example.com/?q=1", "x" * 300, "pass ", "PASS", "iphone,../etc", "m3 pro", "1e3", "12abc",
+             "0123456789abcdeg", "0123456789ABCDEF", ""]
+
+
+class Clock:
+    def __init__(self, t=1_765_000_000.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+class Transport:
+    """Records URLs; returns `status`, or raises `error`."""
+
+    def __init__(self, status=200, error=None):
+        self.status, self.error, self.urls = status, error, []
+
+    def __call__(self, url, timeout):
+        self.urls.append(url)
+        self.timeout = timeout
+        if self.error:
+            raise self.error
+        return self.status
+
+    def sent(self):
+        out = []
+        for u in self.urls:
+            p = urllib.parse.urlsplit(u)
+            out.append((p.path.rsplit("/", 1)[-1], dict(urllib.parse.parse_qsl(p.query))))
+        return out
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="verify-telemetry-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.dir = os.path.join(self.home, "telemetry")
+        self.clock = Clock()
+        self.net = Transport()
+        self.err = io.StringIO()
+
+    def telemetry(self, environ=None, **kw):
+        t = Telemetry("ios", home=self.home, transport=self.net, environ=environ or {}, now=self.clock, stderr=self.err, **kw)
+        t._common = dict(v=1, invoked_by="terminal", remote=0, chip="m3", ram="32", macos=26, xcode=26)  # no sysctl in tests
+        return t
+
+
+class SchemaTests(unittest.TestCase):
+    def test_free_text_never_passes_any_param(self):
+        """Fails if any string outside an enum (or the engineer id's exact shape) gets through, for any param of any
+        event."""
+        for event, spec in schema.EVENTS.items():
+            for key, rule in {**spec, **schema.COMMON}.items():
+                allowed = set(getattr(rule, "values", ()))
+                for text in FREE_TEXT:
+                    got = schema.clean(event, {key: text}).get(key)
+                    if got is None:
+                        continue
+                    if isinstance(rule, schema.Num):
+                        self.assertRegex(got, r"^\d+$", f"{event}.{key} let {text!r} through")
+                    elif isinstance(rule, schema.EnumList):
+                        self.assertTrue(set(got.split(",")) <= allowed, f"{event}.{key} let {text!r} through")
+                    elif isinstance(rule, schema.RandomId):
+                        self.assertRegex(got, r"^[0-9a-f]{16}$")
+                    else:
+                        self.assertIn(got, allowed, f"{event}.{key} let {text!r} through")
+
+    def test_every_string_value_on_the_wire_is_from_an_enum(self):
+        params = {k: "free text" for k in list(schema.EVENTS["attempt"]) + list(schema.COMMON)}
+        params.update(outcome="pass", device="iphone", total_s=12.6, flake=True, engineer="0123456789abcdef")
+        out = schema.clean("attempt", params)
+        self.assertEqual(out, dict(outcome="pass", device="iphone", total_s="13", flake="1", engineer="0123456789abcdef"))
+
+    def test_unknown_keys_and_events_are_dropped(self):
+        self.assertEqual(schema.clean("attempt", {"proof": "my_proof", "path": "/Users/x", "outcome": "fail"}),
+                         {"outcome": "fail"})
+        self.assertEqual(schema.clean("nope", {"outcome": "fail"}), {})
+        self.assertEqual(schema.clean("flow", "not a dict"), {})
+
+    def test_numbers_are_bounded_and_lists_are_all_or_nothing(self):
+        clean = lambda **p: schema.clean("flow", p)  # noqa: E731
+        self.assertEqual(clean(attempts=-1, wall_s=10**9, maps=float("nan")), {})
+        self.assertEqual(clean(attempts="7"), {"attempts": "7"})
+        self.assertEqual(clean(devices=["ipad", "iphone", "iphone"]), {"devices": "ipad,iphone"})
+        self.assertEqual(clean(devices="iphone,android"), {})
+        self.assertEqual(clean(devices=[]), {})
+        self.assertEqual(clean(attempts=[1]), {})
+
+    def test_pixel_names(self):
+        self.assertEqual(schema.pixel_name("ios", "flow"), "m_dev_apple_verify_ios_flow")
+        self.assertEqual(schema.pixel_name("macos", "setup"), "m_dev_apple_verify_macos_setup")
+        with self.assertRaises(ValueError):
+            schema.pixel_name("android", "flow")
+
+
+class SenderTests(Base):
+    def make(self, net):
+        return sender.Sender(self.dir, net, self.clock)
+
+    def test_sends_a_get_with_a_3s_timeout_and_logs_it(self):
+        s = self.make(self.net)
+        self.assertEqual(s.send("m_dev_apple_verify_ios_setup", {"outcome": "success"}), "sent")
+        self.assertEqual(self.net.urls, ["https://improving.duckduckgo.com/t/m_dev_apple_verify_ios_setup?outcome=success"])
+        self.assertEqual(self.net.timeout, 3)
+        log = [json.loads(ln) for ln in store.read_lines(s.log_path)]
+        self.assertEqual([(e["status"], e["pixel"]) for e in log], [("sent", "m_dev_apple_verify_ios_setup")])
+
+    def test_a_timeout_never_raises_and_queues(self):
+        s = self.make(Transport(error=TimeoutError("timed out")))
+        self.assertEqual(s.send("m_dev_apple_verify_ios_setup", {"outcome": "failure"}), "queued")
+        self.assertEqual(len(s._queued()), 1)
+
+    def test_any_transport_exception_never_raises(self):
+        for error in (OSError("proxy refused"), ValueError("bad"), RuntimeError("x")):
+            self.assertEqual(self.make(Transport(error=error)).send("m_dev_apple_verify_ios_setup", {}), "queued")
+
+    def test_broken_state_dir_never_raises(self):
+        open(os.path.join(self.home, "file"), "w").close()
+        s = sender.Sender(os.path.join(self.home, "file", "telemetry"), self.net, self.clock)
+        self.assertEqual(s.send("m_dev_apple_verify_ios_setup", {}), "error")
+
+    def test_offline_queues_without_trying_then_next_good_send_flushes(self):
+        down = Transport(error=OSError("no route"))
+        s = self.make(down)
+        s.send("m_dev_apple_verify_ios_setup", {"outcome": "failure"})
+        s.send("m_dev_apple_verify_ios_build", {"outcome": "success"})
+        self.assertEqual(len(down.urls), 1, "the second send must not pay the timeout again")
+        self.assertEqual(len(s._queued()), 2)
+        self.clock.t += sender.OFFLINE_S + 1
+        up = Transport()
+        s.transport = up
+        self.assertEqual(s.send("m_dev_apple_verify_ios_attempt", {"outcome": "pass"}), "sent")
+        self.assertEqual([n for n, _ in up.sent()], ["m_dev_apple_verify_ios_attempt", "m_dev_apple_verify_ios_setup",
+                                                     "m_dev_apple_verify_ios_build"])
+        self.assertEqual(s._queued(), [])
+        statuses = [json.loads(ln)["status"] for ln in store.read_lines(s.log_path)]
+        self.assertEqual(statuses, ["queued", "queued", "sent", "flushed", "flushed"])
+
+    def test_flush_stops_at_the_first_failure_and_keeps_the_rest(self):
+        s = self.make(Transport(error=OSError("down")))
+        for i in range(3):
+            s.send("m_dev_apple_verify_ios_build", {"seconds": i})
+        calls = []
+        s.transport = lambda url, timeout: calls.append(url) or (200 if len(calls) == 1 else 503)
+        self.assertEqual(s.flush(), 1)
+        self.assertEqual([q["params"]["seconds"] for q in s._queued()], [1, 2])
+
+    def test_flush_rechecks_the_allowlist_and_drops_foreign_entries(self):
+        s = self.make(self.net)
+        os.makedirs(self.dir)
+        with open(s.queue_path, "w") as f:
+            f.write(json.dumps(dict(t=self.clock.t, name="m_dev_apple_verify_ios_setup",
+                                    params={"outcome": "success", "path": "/Users/x"})) + "\n")
+            f.write(json.dumps(dict(t=self.clock.t, name="some_other_pixel", params={})) + "\n")
+            f.write("not json\n")
+        s.flush()
+        self.assertEqual(self.net.sent(), [("m_dev_apple_verify_ios_setup", {"outcome": "success"})])
+        self.assertEqual(s._queued(), [])
+
+    def test_4xx_is_not_queued_and_queue_and_log_are_capped(self):
+        s = self.make(Transport(status=400))
+        self.assertEqual(s.send("m_dev_apple_verify_ios_setup", {}), "rejected")
+        self.assertEqual(s._queued(), [])
+        s.transport = Transport(error=OSError("down"))
+        big = {"seconds": 1}
+        for _ in range(sender.QUEUE_MAX + 20):
+            s.send("m_dev_apple_verify_ios_build", big)
+        self.assertEqual(len(s._queued()), sender.QUEUE_MAX)
+        self.assertLessEqual(os.path.getsize(s.log_path), sender.LOG_MAX_BYTES)
+        self.clock.t += sender.QUEUE_MAX_AGE_S + 1
+        self.assertEqual(s._queued(), [], "week-old entries expire")
+
+
+class FlowTests(Base):
+    WT = "/tmp/worktree-a"
+
+    def store(self):
+        return flows.FlowStore(self.dir, self.clock)
+
+    def attempt(self, st, h, fp, outcome, proof="p", **kw):
+        self.clock.t += 60
+        info, _ = st.record_attempt(self.WT, proof, h, fp, outcome, **kw)
+        return info
+
+    def test_transitions_after_a_fail(self):
+        st = self.store()
+        got = [self.attempt(st, *a)["transition"] for a in [
+            ("h1", "b1", "fail"), ("h2", "b1", "fail"), ("h2", "b2", "fail"), ("h2", "b2", "fail"),
+            ("h3", "b3", "pass"), ("h3", "b3", "pass")]]
+        self.assertEqual(got, ["first", "proof_edit", "app_change", "retry", "both", "after_pass"])
+        self.assertEqual([self.attempt(st, "h3", "b3", "pass", proof="q")["attempt_n"]], [1])
+
+    def test_flake_is_same_hash_and_build_with_the_other_verdict(self):
+        st = self.store()
+        self.assertEqual(self.attempt(st, "h1", "b1", "fail")["flake"], 0)
+        self.assertEqual(self.attempt(st, "h1", "b1", "error")["flake"], 0, "infra errors are not a verdict")
+        self.assertEqual(self.attempt(st, "h1", "b1", "pass")["flake"], 1)
+        self.assertEqual(self.attempt(st, "h1", "b2", "fail")["flake"], 0, "a new build is not a flake")
+
+    def close(self, st, proof="p"):
+        [params] = st.close(self.WT, proof)
+        return params
+
+    def end_state(self, *attempts):
+        st = flows.FlowStore(tempfile.mkdtemp(dir=self.home), self.clock)
+        for a in attempts:
+            self.attempt(st, *a)
+        return self.close(st)["end_state"]
+
+    def test_end_states(self):
+        self.assertEqual(self.end_state(("h1", "b1", "pass")), "verified_first_try")
+        self.assertEqual(self.end_state(("h1", "b1", "error"), ("h1", "b1", "pass")), "verified_first_try")
+        self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h1", "b2", "pass")), "verified_after_app_fix")
+        self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h2", "b1", "fail"), ("h2", "b2", "pass")),
+                         "verified_after_app_fix")
+        self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h2", "b1", "pass")), "verified_after_proof_fixes")
+        self.assertEqual(self.end_state(("h1", "b1", "fail"), ("h1", "b1", "pass")), "verified_after_retry")
+        self.assertEqual(self.end_state(("h1", "b1", "pass"), ("h2", "b1", "fail")), "not_verified")
+        self.assertEqual(self.end_state(("h1", "b1", "error")), "not_verified")
+
+    def test_flow_params_roll_up_counts(self):
+        st = self.store()
+        st.note(self.WT, "p", "new_proof", active_s=1)
+        st.note(self.WT, "p", "check", active_s=2)
+        st.note(self.WT, None, "explore", active_s=3)   # no proof name: the worktree's latest flow
+        self.attempt(st, "h1", "b1", "fail", devices=["iphone"], gaps={"not_found": 2, "bogus": 9}, active_s=100)
+        self.attempt(st, "h2", "b1", "fail", devices=["ipad"], gaps={"not_found": 1}, active_s=100, maps=2)
+        self.attempt(st, "h2", "b2", "pass", devices=["iphone"], active_s=100, base_reproduced=True)
+        p = self.close(st)
+        self.assertEqual({k: p[k] for k in ("status", "end_state", "reason", "attempts", "checks", "explores",
+                                            "proof_edits", "app_rebuilds", "plain_retries", "flakes", "base_reproduced",
+                                            "active_s", "wall_s", "devices", "not_found", "maps")},
+                         dict(status="success", end_state="verified_after_app_fix", reason="explicit", attempts=3,
+                              checks=1, explores=1, proof_edits=1, app_rebuilds=1, plain_retries=0, flakes=0,
+                              base_reproduced=1, active_s=306, wall_s=180, devices=["ipad", "iphone"], not_found=3,
+                              maps=2))
+        self.assertEqual(schema.clean("flow", p)["devices"], "ipad,iphone")
+        self.assertEqual(set(p) - set(schema.EVENTS["flow"]), set(), "every flow param is in the allowlist")
+
+    def test_explore_without_a_flow_records_nothing(self):
+        st = self.store()
+        st.note(self.WT, None, "explore")
+        self.assertEqual(st.open_flows(), {})
+
+    def test_hashes_and_names_stay_local(self):
+        st = self.store()
+        self.attempt(st, "PROOFHASH", "BUILDFP", "fail", proof="secret_proof_name")
+        with open(st.path) as f:
+            raw = f.read()
+        self.assertNotIn("secret_proof_name", raw)
+        self.assertNotIn(self.WT, raw)
+        p = self.close(st, "secret_proof_name")
+        self.assertNotIn("PROOFHASH", json.dumps(p))
+
+    def test_idle_flow_closes_as_abandoned_on_a_later_call_from_anywhere(self):
+        st = self.store()
+        st.note(self.WT, "p", "new_proof")
+        self.clock.t += flows.IDLE_S - 1
+        self.assertEqual(st.close_idle(), [])
+        self.clock.t += 2
+        closed = st.note("/tmp/another-worktree", "other", "new_proof")
+        self.assertEqual([(c["status"], c["end_state"], c["reason"]) for c in closed],
+                         [("abandoned", "abandoned", "idle")])
+        self.assertEqual(len(st.open_flows()), 1)
+
+    def test_proof_hash_is_the_files_content(self):
+        path = os.path.join(self.home, "proof.py")
+        with open(path, "w") as f:
+            f.write("a")
+        h = flows.proof_hash(path)
+        with open(path, "w") as f:
+            f.write("b")
+        self.assertNotEqual(h, flows.proof_hash(path))
+        self.assertIsNone(flows.proof_hash(os.path.join(self.home, "missing.py")))
+
+
+class TelemetryTests(Base):
+    def test_emit_adds_common_params_and_the_engineer_id(self):
+        t = self.telemetry()
+        self.assertEqual(t.emit("setup", kind="selftest", outcome="success", seconds=41.2, message="free text"), "sent")
+        [(name, params)] = self.net.sent()
+        self.assertEqual(name, "m_dev_apple_verify_ios_setup")
+        self.assertRegex(params.pop("engineer"), r"^[0-9a-f]{16}$")
+        self.assertEqual(params, dict(kind="selftest", outcome="success", seconds="41", v="1", invoked_by="terminal",
+                                      remote="0", chip="m3", ram="32", macos="26", xcode="26"))
+
+    def test_test_mode_marks_events(self):
+        self.telemetry({"VERIFY_IOS_TELEMETRY": "test"}).emit("setup", outcome="success")
+        self.assertEqual(self.net.sent()[0][1]["test"], "1")
+
+    def test_env_opt_out_sends_and_records_nothing(self):
+        t = self.telemetry({"VERIFY_IOS_TELEMETRY": "0"})
+        self.assertEqual(t.emit("setup", outcome="success"), "off")
+        self.assertIsNone(t.attempt("/tmp/wt", "p", "h", "b", "pass", runs=[dict(device="iphone", outcome="pass")]))
+        t.note("/tmp/wt", "p", "new_proof")
+        self.assertEqual(self.net.urls, [])
+        self.assertEqual(self.err.getvalue(), "", "no notice when off")
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "flows.json")))
+        self.assertEqual(t.disabled_by(), "env")
+
+    def test_persisted_off_drops_the_queue_and_on_resumes(self):
+        t = self.telemetry()
+        t.sender.transport = Transport(error=OSError("down"))
+        t.emit("setup", outcome="failure")
+        t.note("/tmp/wt", "p", "new_proof")
+        out = t.set_enabled(False)
+        self.assertEqual((out["enabled"], out["disabledBy"], out["queued"], out["openFlows"]), (False, "setting", 0, 0))
+        t.sender.transport = self.net
+        self.assertEqual(t.emit("setup", outcome="success"), "off")
+        self.assertEqual(self.net.urls, [])
+        self.assertTrue(t.set_enabled(True)["enabled"])
+        self.clock.t += sender.OFFLINE_S + 1
+        self.assertEqual(t.emit("setup", outcome="success"), "sent")
+
+    def test_notice_shows_once(self):
+        t = self.telemetry()
+        t.emit("setup", outcome="success")
+        t.emit("setup", outcome="success")
+        self.assertEqual(self.err.getvalue().count("anonymous usage"), 1)
+        self.assertIn("telemetry off", self.err.getvalue())
+
+    def test_attempt_sends_one_event_per_device_run_with_flow_info(self):
+        t = self.telemetry()
+        t.attempt("/tmp/wt", "p", "h1", "b1", "fail", runs=[dict(device="iphone", outcome="fail", fail_kind="check_url")])
+        self.clock.t += 60
+        t.attempt("/tmp/wt", "p", "h1", "b2", "pass", runs=[dict(device="iphone", outcome="pass"),
+                                                             dict(device="ipad", outcome="pass", total_s=80)])
+        got = [(p["device"], p["attempt_n"], p["transition"], p["flake"]) for _, p in self.net.sent()]
+        self.assertEqual(got, [("iphone", "1", "first", "0"), ("iphone", "2", "app_change", "0"),
+                               ("ipad", "2", "app_change", "0")])
+
+    def test_idle_close_emits_the_flow_event(self):
+        t = self.telemetry()
+        t.note("/tmp/wt", "p", "new_proof")
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        [(name, params)] = self.net.sent()
+        self.assertEqual((name, params["status"], params["end_state"], params["reason"]),
+                         ("m_dev_apple_verify_ios_flow", "abandoned", "abandoned", "idle"))
+
+    def test_engineer_id_rotates_weekly(self):
+        a = identity.engineer_id(self.dir, self.clock.t)
+        self.assertEqual(a, identity.engineer_id(self.dir, self.clock.t + 60))
+        self.assertNotEqual(a, identity.engineer_id(self.dir, self.clock.t + 8 * 86400))
+
+    def test_a_broken_store_never_raises(self):
+        os.makedirs(self.home, exist_ok=True)
+        with open(self.dir, "w") as f:
+            f.write("a file where the dir should be")
+        t = self.telemetry()
+        self.assertEqual(t.emit("setup", outcome="success"), "error")
+        self.assertIsNone(t.attempt("/tmp/wt", "p", "h", "b", "pass"))
+        self.assertIsNone(t.close_idle())
+
+
+class IdentityTests(unittest.TestCase):
+    def test_invoked_by(self):
+        cases = [({}, "terminal"), ({"CLAUDECODE": "1"}, "claude"), ({"CLAUDE_CODE_ENTRYPOINT": "sdk-ts"}, "claude"),
+                 ({"CLAUDECODE": "1", "CODEX_HOME": "/x", "CODEX_COMPANION_SESSION_ID": "y"}, "claude"),
+                 ({"CLAUDECODE": "1", "CODEX_SANDBOX": "seatbelt"}, "codex"), ({"CODEX_THREAD_ID": "t"}, "codex"),
+                 ({"CLAUDECODE": "1", "GITHUB_ACTIONS": "true"}, "ci"), ({"CI": "true"}, "ci"),
+                 ({"CLAUDECODE": "1", "VERIFY_INVOKED_BY": "dstack"}, "dstack"),
+                 ({"VERIFY_INVOKED_BY": "something else"}, "terminal")]
+        for env, want in cases:
+            self.assertEqual(identity.invoked_by(env), want, env)
+
+    def test_machine_buckets(self):
+        self.assertEqual([identity.chip_family(b) for b in ("Apple M3 Pro", "Apple M1", "Apple M4 Max",
+                                                            "Intel(R) Core(TM) i9-9880H", "Apple M12", "")],
+                         ["m3", "m1", "m4", "intel", "other", "other"])
+        gb = 2**30
+        self.assertEqual([identity.ram_bucket(n * gb) for n in (8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192)],
+                         ["le8", "16", "24", "24", "32", "32", "48", "64", "96", "128plus", "128plus"])
+        self.assertIsNone(identity.ram_bucket(0))
+
+    def test_real_machine_info_fits_the_allowlist(self):
+        m = identity.machine()
+        self.assertEqual(schema.clean("setup", m), {k: str(v) for k, v in m.items()})
+
+
+class CliTests(unittest.TestCase):
+    def test_verify_ios_telemetry_show_off_on(self):
+        home = tempfile.mkdtemp(prefix="verify-telemetry-cli-")
+        self.addCleanup(shutil.rmtree, home, True)
+        cli = os.path.join(os.path.dirname(os.path.dirname(HERE)), "skills", "verify-ios", "bin", "verify-ios")
+        env = dict(os.environ, VERIFY_IOS_HOME=home, VERIFY_IOS_REAP="0")
+        env.pop("VERIFY_IOS_TELEMETRY", None)
+        run = lambda sub: json.loads(subprocess.run([cli, "--json", "telemetry", sub], env=env, capture_output=True,  # noqa: E731
+                                                    text=True, check=True).stdout)
+        self.assertTrue(run("show")["enabled"])
+        self.assertEqual(run("off")["disabledBy"], "setting")
+        self.assertFalse(run("show")["enabled"])
+        self.assertTrue(run("on")["enabled"])
+
+
+if __name__ == "__main__":
+    unittest.main()

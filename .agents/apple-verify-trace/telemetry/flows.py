@@ -103,7 +103,7 @@ class FlowStore:
             flows, closed = self._load_and_close()
             key = self._key(flows, worktree, proof)
             if key:
-                f = flows.setdefault(key, self._new(worktree))
+                f = flows.setdefault(key, self._new(worktree, active_s))
                 f["counts"][kind] = f["counts"].get(kind, 0) + 1
                 f["test"] = bool(f.get("test")) or bool(test)
                 self._touch(f, active_s)
@@ -115,7 +115,7 @@ class FlowStore:
         """One `prove` of the proof. Returns (attempt info for its device runs, closed flows' params)."""
         with store.locked(self.dir):
             flows, closed = self._load_and_close()
-            f = flows.setdefault(self._key(flows, worktree, proof), self._new(worktree))
+            f = flows.setdefault(self._key(flows, worktree, proof), self._new(worktree, active_s))
             prev = next((a for a in reversed(f["attempts"]) if a["outcome"] in VERDICTS), None)
             tr = transition(prev, proof_h, build_fp)
             flake = outcome in VERDICTS and any(
@@ -183,9 +183,10 @@ class FlowStore:
         mine = [k for k, f in flows.items() if f.get("wt") == wt]
         return max(mine, key=lambda k: flows[k].get("last", 0)) if mine else None
 
-    def _new(self, worktree):
+    def _new(self, worktree, active_s=0):
+        """A flow's first command is recorded when it ends: it started active_s earlier."""
         t = self.now()
-        return dict(wt=digest(os.path.realpath(worktree)), started=t, last=t, active_s=0, attempts=[], counts={},
+        return dict(wt=digest(os.path.realpath(worktree)), started=t - max(0, active_s or 0), last=t, active_s=0, attempts=[], counts={},
                     devices=[], gaps={}, maps=0, no_map=False)
 
     def _touch(self, f, active_s):

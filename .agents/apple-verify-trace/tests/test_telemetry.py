@@ -242,6 +242,13 @@ class FlowTests(Base):
         p = self.close(st)
         self.assertEqual((p["app_rebuilds"], p["plain_retries"], p["infra_errors"]), (0, 1, 1))
 
+    def test_wall_time_includes_the_first_command(self):
+        st = self.store()
+        self.attempt(st, "h1", "b1", "fail", active_s=100)
+        self.attempt(st, "h2", "b1", "pass", active_s=100)
+        p = self.close(st)
+        self.assertEqual((p["active_s"], p["wall_s"]), (200, 160), "100 s first prove + 60 s apart")
+
     def test_a_flow_keeps_the_test_mark_of_whoever_opened_it(self):
         st = self.store()
         st.note(self.WT, "p", "new_proof", test=True)
@@ -263,7 +270,7 @@ class FlowTests(Base):
                                             "active_s", "wall_s", "devices", "not_found", "maps")},
                          dict(status="success", end_state="verified_after_app_fix", reason="explicit", attempts=3,
                               checks=1, explores=1, proof_edits=1, app_rebuilds=1, plain_retries=0, flakes=0,
-                              base_reproduced=1, active_s=306, wall_s=180, devices=["ipad", "iphone"], not_found=3,
+                              base_reproduced=1, active_s=306, wall_s=181, devices=["ipad", "iphone"], not_found=3,
                               maps=2))
         self.assertEqual(schema.clean("flow", p)["devices"], "ipad,iphone")
         self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - {"test"}, set(), "every flow param is in the allowlist")

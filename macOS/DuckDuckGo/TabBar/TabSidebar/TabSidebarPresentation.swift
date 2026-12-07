@@ -17,7 +17,6 @@
 //
 
 import CoreGraphics
-import UIComponents
 
 /// Where a window's tab sidebar sits.
 enum TabSidebarPresentation: Equatable {

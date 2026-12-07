@@ -24,15 +24,22 @@ extension MainViewController {
     func setTabSidebarEnabled(_ isEnabled: Bool) {
         guard !isInPopUpWindow else { return }
         if isEnabled, tabSidebarViewController == nil {
-            let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel) { [weak self] index in
-                self?.tabBarViewController.closeTabFromSidebar(at: index)
+            let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel,
+                                                   closeTab: { [weak self] index in self?.tabBarViewController.closeTabFromSidebar(at: index) },
+                                                   moveToNewWindow: { [weak self] index, point in
+                guard let self else { return }
+                tabBarViewController.moveToNewWindow(unpinnedIndex: index, droppingPoint: point, burner: tabCollectionViewModel.isBurner)
+            })
+            adapter.contextMenu = { [weak self, weak adapter] id in
+                guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
+                return tabBarViewController.tabSidebarMenu(for: index)
             }
-            adapter.model.contextMenu = { [weak self, weak adapter] id in
-                guard let self, let index = adapter?.tabIndex(of: id) else { return [] }
-                return tabBarViewController.tabSidebarMenuItems(for: index)
-            }
-            adapter.model.sidebarMenu = {
-                [.toggle(UserText.showTabsVertically, isOn: true) { NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false }]
+            adapter.sidebarMenu = {
+                let menu = NSMenu()
+                menu.addItem(BlockMenuItem(title: UserText.showTabsVertically, isChecked: true) {
+                    NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false
+                })
+                return menu
             }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,

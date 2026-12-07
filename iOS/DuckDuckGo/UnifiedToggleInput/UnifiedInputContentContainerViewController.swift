@@ -171,6 +171,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var chromeHeightConstraint: NSLayoutConstraint?
     private var chromeMeasuredHeight: CGFloat = 0
     private var isSyncPromoCardVisible = false
+    private var syncPromoLayoutSize: CGSize?
 
     private var notificationCancellable: AnyCancellable?
 
@@ -592,7 +593,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             markNeedsVisibleRefresh()
             return
         }
-        self.refreshSyncPromoIfActive()
+        // Layout runs on every pass, including system snapshots, and the refresh rebuilds the SwiftUI host.
+        // Other promo inputs refresh it themselves, so layout only needs to on a size change.
+        if syncPromoLayoutSize != size {
+            syncPromoLayoutSize = size
+            self.refreshSyncPromoIfActive()
+        }
         self.updateLayoutForCurrentOrientation()
     }
 

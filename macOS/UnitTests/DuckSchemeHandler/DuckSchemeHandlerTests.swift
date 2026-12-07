@@ -605,4 +605,28 @@ final class DuckSchemeHandlerTests: XCTestCase {
             return WKNavigation()
         }
     }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOnThenGamesFilesAreServed() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        let handler = DuckURLSchemeHandler(featureFlagger: featureFlagger)
+        let task = MockSchemeTask(request: URLRequest(url: URL(string: "duck://games/manifest.json")!))
+
+        handler.webView(WKWebView(), start: task)
+
+        XCTAssertEqual(task.response?.mimeType, "application/json")
+        let manifest = try JSONSerialization.jsonObject(with: try XCTUnwrap(task.data)) as? [String: Any]
+        XCTAssertFalse((manifest?["games"] as? [String] ?? []).isEmpty)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOffThenGamesFilesAreNotServed() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: false])
+        let handler = DuckURLSchemeHandler(featureFlagger: featureFlagger)
+        let task = MockSchemeTask(request: URLRequest(url: URL(string: "duck://games/manifest.json")!))
+
+        handler.webView(WKWebView(), start: task)
+
+        XCTAssertNotEqual(task.response?.mimeType, "application/json")
+    }
 }

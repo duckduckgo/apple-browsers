@@ -23,6 +23,7 @@ import FeatureFlags_macOS
 import Foundation
 import MaliciousSiteProtection
 import Persistence
+import OfflineGames
 import PrivacyConfig
 import WebExtensions
 import WebKit
@@ -88,6 +89,8 @@ final class DuckURLSchemeHandler: NSObject, WKURLSchemeHandler {
             handleDuckPlayer(requestURL: webViewURL, urlSchemeTask: urlSchemeTask, webView: webView)
         case .error:
             handleErrorPage(urlSchemeTask: urlSchemeTask)
+        case .games where featureFlagger.isFeatureOn(.offlineGames):
+            OfflineGame.serve(urlSchemeTask)
         case .newTab where isNTPSpecialPageSupported:
             switch requestURL.type {
             case .favicon:
@@ -574,6 +577,7 @@ private extension URL {
         case duckPlayer
         case releaseNotes
         case error
+        case games
     }
 
     var type: URLType? {
@@ -603,6 +607,8 @@ private extension URL {
             return .webExtensions
         } else if self.isHistory {
             return .history
+        } else if isDuckURLScheme && host == OfflineGame.indexURL.host {
+            return .games
         } else {
             return nil
         }

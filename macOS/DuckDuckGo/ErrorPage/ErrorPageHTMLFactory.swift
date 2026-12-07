@@ -20,21 +20,23 @@ import ContentScopeScripts
 import Foundation
 import MaliciousSiteProtection
 import DDGNavigation
+import OfflineGames
 import PrivacyConfig
 import SpecialErrorPages
 import WebKit
 
 enum ErrorPageHTMLFactory {
 
-    static func html(for error: WKError, header: String? = nil, themeName: ThemeName) -> String {
-        buildHTML(for: error, header: header)
+    /// `offersGames` adds the games card when the page failed for lack of a connection.
+    static func html(for error: WKError, header: String? = nil, themeName: ThemeName, offersGames: Bool = false) -> String {
+        buildHTML(for: error, header: header, offersGames: offersGames)
             .replaceThemePlaceholder(themeName: themeName)
     }
 }
 
 private extension ErrorPageHTMLFactory {
 
-    static func buildHTML(for error: WKError, header: String? = nil) -> String {
+    static func buildHTML(for error: WKError, header: String?, offersGames: Bool) -> String {
         switch error as NSError {
         case is MaliciousSiteError:
             return SpecialErrorPageHTMLTemplate.htmlFromTemplate
@@ -44,10 +46,11 @@ private extension ErrorPageHTMLFactory {
 
         default:
             let configuration: ErrorPageHTMLConfiguration? = error.isWebContentProcessTerminated ? .reportBrokenSite : nil
-            return ErrorPageHTMLTemplate(error: WKError(_nsError: error as NSError),
-                                         header: header ?? UserText.errorPageHeader,
-                                         configuration: configuration)
+            let html = ErrorPageHTMLTemplate(error: WKError(_nsError: error as NSError),
+                                             header: header ?? UserText.errorPageHeader,
+                                             configuration: configuration)
                 .makeHTMLFromTemplate()
+            return offersGames && OfflineGame.isOffline(error) ? html.addingOfflineGameCard(failingURL: error.failingUrl) : html
         }
     }
 }
@@ -61,6 +64,28 @@ private extension ErrorPageHTMLConfiguration {
 }
 
 private extension String {
+
+    /// Adds the game card under the error description. Play opens the games list in this tab.
+    /// `daxReload()` loads the failed site again (this page's own URL is duck://error);
+    /// `daxNetwork()` is how the tab reports the connection, and reloads once it is back.
+    func addingOfflineGameCard(failingURL: URL?) -> String {
+        guard let card = OfflineGame.cardHTML else { return self }
+        // JSONEncoder escapes "/" by default, so the URL cannot end this inline script.
+        func literal(_ value: String) -> String? {
+            (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) }
+        }
+        // Like Tab.reload(): only retry web URLs, never a javascript: one.
+        let reload = failingURL.flatMap { $0.isHttp || $0.isHttps || $0.isDebugURLScheme ? literal($0.absoluteString) : nil }
+            .map { "location.replace(\($0))" } ?? "location.reload()"
+        let script = """
+        <script>
+        window.daxReload = function() { \(reload); };
+        window.daxNetwork = function(online) { if (online) daxReload(); };
+        window.daxPlay = function() { location.href = '\(OfflineGame.indexURL.absoluteString)'; };
+        </script>
+        """
+        return replacingOccurrences(of: "</body>", with: card + script + "</body>")
+    }
 
     func replaceThemePlaceholder(themeName: ThemeName) -> String {
         replacingOccurrences(of: "$THEME_VARIANT$", with: "\(themeName.rawValue)")

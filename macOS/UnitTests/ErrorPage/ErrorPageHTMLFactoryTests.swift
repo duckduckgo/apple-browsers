@@ -115,4 +115,28 @@ class ErrorPageHTMLFactoryTests: XCTestCase {
         XCTAssertTrue(html.contains("text: 'Send \\'feedback\\'\\n\\u003C/script\\u003E\\u2028\\u0026'"))
         XCTAssertTrue(html.contains("onClick: function() {}"))
     }
+
+    func testWhenOfflineAndGamesAreOfferedThenTheGamesCardIsShown() {
+        let error = WKError(_nsError: URLError(.notConnectedToInternet, userInfo: [NSURLErrorFailingURLErrorKey: URL(string: "https://example.com")!]) as NSError)
+        let html = ErrorPageHTMLFactory.html(for: error, themeName: .default, offersGames: true)
+
+        XCTAssertTrue(html.contains("id=\"dax-card\""))
+        XCTAssertTrue(html.contains("window.daxPlay = function() { location.href = 'duck://games/"))
+        XCTAssertTrue(html.contains("location.replace(\"https:\\/\\/example.com\")"))
+    }
+
+    func testWhenGamesAreNotOfferedThenTheOfflinePageHasNoGamesCard() {
+        let error = WKError(_nsError: URLError(.notConnectedToInternet) as NSError)
+        let html = ErrorPageHTMLFactory.html(for: error, themeName: .default, offersGames: false)
+
+        XCTAssertFalse(html.contains("dax-card"))
+        XCTAssertFalse(html.contains("daxPlay"))
+    }
+
+    func testWhenTheErrorIsNotAMissingConnectionThenTheGamesCardIsNotShown() {
+        let error = WKError(_nsError: URLError(.timedOut) as NSError)
+        let html = ErrorPageHTMLFactory.html(for: error, themeName: .default, offersGames: true)
+
+        XCTAssertFalse(html.contains("dax-card"))
+    }
 }

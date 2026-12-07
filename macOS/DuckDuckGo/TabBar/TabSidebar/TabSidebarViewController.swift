@@ -283,6 +283,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Fades the pin with the titles.
     private func setOptionsButtonShown(_ isShown: Bool, animated: Bool) {
         optionsButton.isEnabled = isShown
+        // Faded out, it also leaves the accessibility tree, so VoiceOver can't land on it.
+        optionsButton.setAccessibilityElement(isShown)
         let alpha: CGFloat = isShown ? 1 : 0
         guard animated, optionsButton.alphaValue != alpha, let layer = optionsButton.layer else {
             optionsButton.alphaValue = alpha

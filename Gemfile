@@ -1,4 +1,4 @@
 source 'https://rubygems.org'
 
-gem 'fastlane', '2.225.0'
+gem 'fastlane', '2.242.0'
 gem "httparty"

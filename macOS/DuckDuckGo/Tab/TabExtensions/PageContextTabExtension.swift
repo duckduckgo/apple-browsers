@@ -748,7 +748,7 @@ final class PageContextTabExtension {
     /// CSP-blocked in the sidebar). Mirrors `replaceFaviconURLWithEncodedData`; returns the item
     /// unchanged when no favicon is cached.
     @MainActor
-    private func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
         guard let pageURL = URL(string: selection.url),
               let favicon = faviconManagement.getCachedFavicon(for: pageURL, sizeCategory: .small)?.image,
               let base64Favicon = favicon.base64PNGDataURL else {
@@ -1109,6 +1109,9 @@ protocol PageContextProtocol: AnyObject, NavigationResponder {
     /// Appends a user text selection to the sidebar's selection-context list. See the
     /// implementation in `PageContextTabExtension` for buffering/lifecycle semantics.
     @MainActor func appendSelectionContext(_ selection: AIChatSelectionContextData)
+
+    /// The selection with its page's favicon, so every selection chip in the sidebar looks alike.
+    @MainActor func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData
 
     /// Suppresses this page's auto page-context attachment when a selection-based action
     /// (attach selection, summarize, translate) is what opens the sidebar.

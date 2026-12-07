@@ -24,11 +24,11 @@ enum AssistedOptOutText {
                                                  comment: "Status before an assisted removal begins.")
 
     static let agentInControl = NSLocalizedString("pir.assisted.status.agent", bundle: .module,
-                                                 value: "DuckDuckGo is on it",
+                                                 value: "DuckDuckGo is filling in the form",
                                                  comment: "Status while DuckDuckGo fills in a removal form.")
 
     static let waitingForYou = NSLocalizedString("pir.assisted.status.user", bundle: .module,
-                                                 value: "DuckDuckGo is waiting for you",
+                                                 value: "DuckDuckGo needs your help",
                                                  comment: "Status while the user completes a removal step.")
 
     static let finished = NSLocalizedString("pir.assisted.status.finished", bundle: .module,
@@ -55,15 +55,12 @@ enum AssistedOptOutText {
     }
 
     static let pauseSubtitle = NSLocalizedString("pir.assisted.ready.subtitle", bundle: .module,
-                                                 value: "We'll pause whenever we need your help.",
+                                                 value: "Please don't click the form while we fill it in. We'll pause if we need your help.",
                                                  comment: "Panel subtitle while DuckDuckGo works on the removal.")
 
-    static func userSubtitle(_ brokerName: String) -> String {
-        let format = NSLocalizedString("pir.assisted.user.subtitle", bundle: .module,
-                                      value: "We've paused. %@ needs a real person for this step.",
-                                      comment: "Panel subtitle when user input is needed. %@ is the data broker name.")
-        return String(format: format, brokerName)
-    }
+    static let userSubtitle = NSLocalizedString("pir.assisted.user.subtitle", bundle: .module,
+                                                 value: "We can't continue without your help. See details below.",
+                                                 comment: "Panel subtitle when user input is needed.")
 
     static func submittedTo(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.submitted-to", bundle: .module,
@@ -81,15 +78,12 @@ enum AssistedOptOutText {
                                                  comment: "Shown under the record once its removal request is sent.")
 
     static let whatHappensNext = NSLocalizedString("pir.assisted.next.title", bundle: .module,
-                                                 value: "What happens next",
+                                                 value: "Here's what happens next",
                                                  comment: "Heading after sending a removal request.")
 
-    static func followUp(_ brokerName: String) -> String {
-        let format = NSLocalizedString("pir.assisted.next.detail", bundle: .module,
-                                      value: "%@ will email you to verify the request. We'll check your info is gone on our next scan.",
-                                      comment: "Explains what follows a sent removal request. %@ is the data broker name.")
-        return String(format: format, brokerName)
-    }
+    static let followUp = NSLocalizedString("pir.assisted.next.detail", bundle: .module,
+                                                 value: "We'll check your info is gone on our next scan.",
+                                                 comment: "Explains what follows a sent removal request.")
 
     static let somethingWentWrong = NSLocalizedString("pir.assisted.failed.title", bundle: .module,
                                                  value: "Something went wrong",
@@ -100,7 +94,7 @@ enum AssistedOptOutText {
                                                  comment: "Panel subtitle after an assisted removal stopped on an error.")
 
     static let timedOutSubtitle = NSLocalizedString("pir.assisted.failed.timed-out.subtitle", bundle: .module,
-                                                    value: "This took too long, so we stopped.",
+                                                    value: "This step took too long, so we stopped. Please try again later.",
                                                     comment: "Panel subtitle after an assisted removal ran past its time limit and stopped.")
 
     static func unconfirmedSubtitle(_ brokerName: String) -> String {
@@ -112,7 +106,7 @@ enum AssistedOptOutText {
 
     static func privateEmailNote(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.private-email.note", bundle: .module,
-                                      value: "Using a private email so your real email is hidden from %@.",
+                                      value: "We're using a private email so your real email is hidden from %@.",
                                       comment: "Shown under the record once the removal form gets the private email address generated for it. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
@@ -125,11 +119,11 @@ enum AssistedOptOutText {
     }
 
     static let tryAgainPrompt = NSLocalizedString("pir.assisted.failed.card-title", bundle: .module,
-                                                 value: "Want to try again?",
+                                                 value: "Please try again",
                                                  comment: "Heading of the card shown when an assisted removal stops on an error.")
 
     static let failedInstruction = NSLocalizedString("pir.assisted.failed.instruction", bundle: .module,
-                                                 value: "Trying again starts this record from the beginning.",
+                                                 value: "Trying again will restart this removal request from the beginning. Your other removal requests won't be affected.",
                                                  comment: "Explains what Try Again does after an assisted removal stopped on an error.")
 
     static let tryAgain = NSLocalizedString("pir.assisted.try-again", bundle: .module,
@@ -148,7 +142,7 @@ enum AssistedOptOutText {
     }
 
     static let userInstruction = NSLocalizedString("pir.assisted.user.instruction", bundle: .module,
-                                                 value: "Complete this step on the page. We'll carry on as soon as you're done.",
+                                                 value: "Complete the verification and we'll continue with your removal request.",
                                                  comment: "Instructions while the user has a step to do on the broker page.")
 
     static let cancel = NSLocalizedString("pir.assisted.cancel", bundle: .module,
@@ -156,20 +150,20 @@ enum AssistedOptOutText {
                                                  comment: "Cancels the removal before it begins.")
 
     static let backToDashboard = NSLocalizedString("pir.assisted.back", bundle: .module,
-                                                 value: "Back to dashboard",
+                                                 value: "Back to Dashboard",
                                                  comment: "Closes the finished removal window and returns to the dashboard.")
 
     static let stop = NSLocalizedString("pir.assisted.stop", bundle: .module,
-                                                 value: "Stop",
+                                                 value: "Stop Request",
                                                  comment: "Stops the current removal attempt.")
 
     static let stopConfirmationTitle = NSLocalizedString("pir.assisted.stop-confirmation.title", bundle: .module,
-                                                 value: "Stop removing your info?",
+                                                 value: "Stop This Request?",
                                                  comment: "Title of the confirmation shown before stopping an unfinished removal.")
 
     static func stopConfirmationDetail(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.stop-confirmation.detail", bundle: .module,
-                                      value: "We'll stop filling in %@'s form.",
+                                      value: "We'll stop filling in %@'s form and close this window.",
                                       comment: "Explains what stopping an unfinished removal does. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
@@ -179,7 +173,7 @@ enum AssistedOptOutText {
                                                  comment: "Dismisses the stop confirmation and continues the removal.")
 
     static let stopAndClose = NSLocalizedString("pir.assisted.stop-and-close", bundle: .module,
-                                                 value: "Stop and Close",
+                                                 value: "Stop Request",
                                                  comment: "Confirms stopping the removal, which also closes its window.")
 
     static func readyToRemove(_ brokerName: String) -> String {
@@ -191,7 +185,7 @@ enum AssistedOptOutText {
 
     static func introDescription(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.intro.detail", bundle: .module,
-                                      value: "We'll fill in %@'s opt-out form. If it needs a real person, we'll pause and show you where.",
+                                      value: "We'll fill in %@'s opt-out form. If we need your help, we'll pause and show you where.",
                                       comment: "Explains assisted removal before the user starts. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
@@ -201,7 +195,7 @@ enum AssistedOptOutText {
                                                  comment: "Starts an assisted removal attempt.")
 
     static let stopAnytime = NSLocalizedString("pir.assisted.intro.stop-anytime", bundle: .module,
-                                                 value: "You can stop at any time",
+                                                 value: "Takes about 1 min. You can stop at any time.",
                                                  comment: "Explains that the user can cancel an assisted removal.")
 
     static let completedStep = NSLocalizedString("pir.assisted.step.completed", bundle: .module,

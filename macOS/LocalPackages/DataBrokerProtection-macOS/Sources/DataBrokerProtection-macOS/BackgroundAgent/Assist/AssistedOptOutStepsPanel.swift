@@ -121,7 +121,7 @@ struct AssistedOptOutStepsPanel: View {
     private var subtitle: String {
         switch session.phase {
         case .ready, .queued, .agentInControl: return AssistedOptOutText.pauseSubtitle
-        case .userTurn: return AssistedOptOutText.userSubtitle(session.broker.name)
+        case .userTurn: return AssistedOptOutText.userSubtitle
         case .submitted: return AssistedOptOutText.submittedSubtitle
         case .failed:
             switch session.failure {
@@ -157,7 +157,7 @@ struct AssistedOptOutStepsPanel: View {
                 AssistedOptOutRecordMarker(state: .done)
                     .frame(width: 16, height: 16)
                     .accessibilityHidden(true)
-                Text(AssistedOptOutText.followUp(session.broker.name))
+                Text(AssistedOptOutText.followUp)
                     .font(.system(size: 12.5))
                     .lineSpacing(2)
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))

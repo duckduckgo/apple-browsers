@@ -2567,58 +2567,10 @@
       "comment" : "Closes the finished removal window and returns to the dashboard.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zurück zum Dashboard"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back to dashboard"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volver al panel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retour au tableau de bord"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna alla dashboard"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terug naar het dashboard"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wróć do panelu"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voltar ao painel"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Назад к панели управления"
+            "value" : "Back to Dashboard"
           }
         }
       }
@@ -2714,7 +2666,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Want to try again?"
+            "value" : "Please try again"
           }
         }
       }
@@ -2726,7 +2678,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trying again starts this record from the beginning."
+            "value" : "Trying again will restart this removal request from the beginning. Your other removal requests won't be affected."
           }
         }
       }
@@ -2739,6 +2691,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "We couldn't finish this request."
+          }
+        }
+      }
+    },
+    "pir.assisted.failed.timed-out.subtitle" : {
+      "comment" : "Panel subtitle after an assisted removal ran past its time limit and stopped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This step took too long, so we stopped. Please try again later."
           }
         }
       }
@@ -2762,7 +2726,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll fill in %@'s opt-out form. If it needs a real person, we'll pause and show you where."
+            "value" : "We'll fill in %@'s opt-out form. If we need your help, we'll pause and show you where."
           }
         }
       }
@@ -2786,7 +2750,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can stop at any time"
+            "value" : "Takes about 1 min. You can stop at any time."
           }
         }
       }
@@ -2864,13 +2828,13 @@
       }
     },
     "pir.assisted.next.detail" : {
-      "comment" : "Explains what follows a sent removal request. %@ is the data broker name.",
+      "comment" : "Explains what follows a sent removal request.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ will email you to verify the request. We'll check your info is gone on our next scan."
+            "value" : "We'll check your info is gone on our next scan."
           }
         }
       }
@@ -2879,58 +2843,22 @@
       "comment" : "Heading after sending a removal request.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was passiert als Nächstes"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What happens next"
+            "value" : "Here's what happens next"
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.private-email.note" : {
+      "comment" : "Shown under the record once the removal form gets the private email address generated for it. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qué pasará a continuación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les prochaines étapes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosa succede ora"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wat gebeurt er hierna"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Co dalej"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que acontece a seguir"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что будет дальше"
+            "value" : "We're using a private email so your real email is hidden from %@."
           }
         }
       }
@@ -2942,7 +2870,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll pause whenever we need your help."
+            "value" : "Please don't click the form while we fill it in. We'll pause if we need your help."
           }
         }
       }
@@ -3038,7 +2966,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo is on it"
+            "value" : "DuckDuckGo is filling in the form"
           }
         }
       }
@@ -3179,58 +3107,10 @@
       "comment" : "Status while the user completes a removal step.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo wartet auf dich"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo is waiting for you"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo te está esperando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo t’attend"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo ti sta aspettando"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo wacht op je"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo czeka na Ciebie"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O DuckDuckGo está à tua espera"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo ждёт тебя"
+            "value" : "DuckDuckGo needs your help"
           }
         }
       }
@@ -3371,58 +3251,10 @@
       "comment" : "Stops the current removal attempt.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stopp"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detener"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêter"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrompi"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stoppen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zatrzymaj"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Остановить"
+            "value" : "Stop Request"
           }
         }
       }
@@ -3434,7 +3266,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop and Close"
+            "value" : "Stop Request"
           }
         }
       }
@@ -3446,7 +3278,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll stop filling in %@'s form."
+            "value" : "We'll stop filling in %@'s form and close this window."
           }
         }
       }
@@ -3458,7 +3290,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop removing your info?"
+            "value" : "Stop This Request?"
           }
         }
       }
@@ -3506,19 +3338,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complete this step on the page. We'll carry on as soon as you're done."
+            "value" : "Complete the verification and we'll continue with your removal request."
           }
         }
       }
     },
     "pir.assisted.user.subtitle" : {
-      "comment" : "Panel subtitle when user input is needed. %@ is the data broker name.",
+      "comment" : "Panel subtitle when user input is needed.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We've paused. %@ needs a real person for this step."
+            "value" : "We can't continue without your help. See details below."
           }
         }
       }

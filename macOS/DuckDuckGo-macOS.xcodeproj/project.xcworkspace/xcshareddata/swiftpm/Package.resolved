@@ -1,5 +1,5 @@
 {
-  "originHash" : "eb69819633c3602565c164be3e08e685dd5a120f338b78eddc4007a9bee62740",
+  "originHash" : "c0cef39c664ce364b4a11c55f9bf725ffbb0ee4d16edb124080dd6d288cb747b",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "5b73afdb33ceb86e2731614f01b4dca4c7c75a2c",
-        "version" : "23.21.0"
+        "revision" : "032ab3e092c9f2d9c010e8d577746e98e3522ae3"
       }
     },
     {

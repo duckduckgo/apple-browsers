@@ -39,6 +39,11 @@ import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
 
+private final class MockSubscriptionExpirationReminderSchedulerForMainVC: SubscriptionExpirationReminderScheduling {
+    func scheduleReminder(daysBeforeCancel: Int) async {}
+    func scheduleReminder(timeBeforeCancel: TimeInterval) async {}
+}
+
 private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibilityManaging {
     func isFeatureAvailable() -> Bool { false }
     func isEligibleForNTPAfterIdle() -> Bool { false }
@@ -235,7 +240,9 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 darkReaderFeatureSettings: MockDarkReaderFeatureSettings(),
                 onboardingManager: OnboardingManagerMock(),
                 usageContextProvider: UsageContextProvider(),
-                promptExposureReporter: MockPromptExposureReporter()
+                promptExposureReporter: MockPromptExposureReporter(),
+                wideEvent: WideEventMock(),
+                subscriptionExpirationReminderScheduler: MockSubscriptionExpirationReminderSchedulerForMainVC()
             )
         }
         sut = makeHost(homePageConfiguration)

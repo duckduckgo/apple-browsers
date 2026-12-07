@@ -172,8 +172,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var chromeMeasuredHeight: CGFloat = 0
     private var isSyncPromoCardVisible = false
 
-    private var notificationCancellable: AnyCancellable?
-
     private weak var contentAnimator: UIViewPropertyAnimator?
 
     // MARK: - Initialization
@@ -236,7 +234,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         setupView()
         installComponents()
         setupSubscriptions()
-        observeRemoteMessagesChanges()
         observeAddressBarPositionChanges()
 
         refreshSyncPromoIfActive()
@@ -278,8 +275,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         rebuildDuckAISuggestionsCoordinator()
 
         guard isContentActive,
-              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              homePageMessagesConfiguration.mode == .coordinated else {
+              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration else {
             return
         }
 
@@ -308,7 +304,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         markNeedsVisibleRefresh()
         if active {
             if let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-               homePageMessagesConfiguration.mode == .coordinated,
                !switchBarHandler.isFireTab {
                 homePageMessagesConfiguration.prepareForNTP(openedAfterIdle: escapeHatchModel != nil)
             }
@@ -693,7 +688,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             !dependencies.newTabPageDependencies.homePageMessagesConfiguration.homeMessages.isEmpty
         }
 
-        var searchStateChanged = dependencies.favoritesViewModel.localUpdates
+        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
+        let searchStateChanged = dependencies.favoritesViewModel.localUpdates
             .merge(with: dependencies.favoritesViewModel.externalUpdates)
             // Favorites changes fire on the Core Data context queue; marshal here so the merged
             // inputs (and the view model's `@Published content` mutation) stay on main.
@@ -702,13 +698,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             // so the re-resolve it drives stays synchronous, landing before the host becomes visible.
             .merge(with: activationResolveTrigger)
             .merge(with: customizationStore.favoritesVisibilityPublisher.dropFirst().map { _ in () }.receive(on: DispatchQueue.main))
+            .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
             .eraseToAnyPublisher()
-        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
-        if homePageMessagesConfiguration.mode == .coordinated {
-            searchStateChanged = searchStateChanged
-                .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
-                .eraseToAnyPublisher()
-        }
         let inputsPublisher = makeMergedInputsPublisher(hasFavorites: hasFavorites,
                                                         hasMessages: hasMessages,
                                                         searchStateChanged: searchStateChanged)
@@ -943,18 +934,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private func onAddressBarPositionChanged() {
         isUsingTopBarPosition = !forceBottomBarLayout && (appSettings.currentAddressBarPosition == .top || isLandscapeOrientation)
         updateLayoutForCurrentOrientation()
-    }
-
-    private func observeRemoteMessagesChanges() {
-        guard let configuration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              configuration.mode == .legacy else { return }
-
-        notificationCancellable = NotificationCenter.default.publisher(for: RemoteMessagingStore.Notifications.remoteMessagesDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.refreshVisibleContent(animateContentUpdates: false)
-            }
     }
 
     private func markNeedsVisibleRefresh() {

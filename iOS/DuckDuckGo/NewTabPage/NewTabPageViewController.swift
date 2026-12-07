@@ -131,13 +131,11 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
                                             favoriteDataSource: FavoritesListInteractingAdapter(favoritesListInteracting: interactionModel),
                                             faviconLoader: faviconLoader,
                                             faviconsCache: faviconsCache)
-        let viewModel = newTabPageViewModel
         messagesModel = NewTabPageMessagesModel(homePageMessagesConfiguration: homePageMessagesConfiguration,
                                                 subscriptionDataReporter: subscriptionDataReporting,
                                                 messageActionHandler: remoteMessagingActionHandler,
                                                 imageLoader: remoteMessagingImageLoader,
-                                                pixelReporter: remoteMessagingPixelReporter,
-                                                isOpenedAfterIdle: { [weak viewModel] in viewModel?.openedAfterIdle ?? false })
+                                                pixelReporter: remoteMessagingPixelReporter)
 
         let pageView = NewTabPageView(isFocussedState: isFocussedState,
                                      narrowLayoutInLandscape: narrowLayoutInLandscape,

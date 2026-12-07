@@ -39,6 +39,11 @@ private class MockURLBasedDebugCommands: URLBasedDebugCommands {
 }
 
 @MainActor
+private final class DeniedPromoGate: PromoGating {
+    func tryAcquireRemoteMessageLease(for messageID: String) -> PromoQueueRemoteMessageLease? { nil }
+}
+
+@MainActor
 final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     var variantManager: CapturingVariantManager!
@@ -56,7 +61,11 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         flowProvider = MockOnboardingFlowProvider()
         tutorialSettings = MockTutorialSettings(hasSeenOnboarding: true)
 
-        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { true }, promptExposureReporter: MockPromptExposureReporter())
+        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                                                          subscriptionDataReporter: MockSubscriptionDataReporter(),
+                                                          isStillOnboarding: { true },
+                                                          promoGate: DeniedPromoGate(),
+                                                          promptExposureReporter: MockPromptExposureReporter())
         hvc = NewTabPageViewController(
             isFocussedState: false,
             tab: Tab(),
@@ -104,7 +113,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
     }
 
     func testWhenFocusedContentIsConfiguredBeforeLoadingThenHostedPageIsTransparent() throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
+        let configuration = makeConfiguration()
         let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
         XCTAssertFalse(controller.isViewLoaded)
 
@@ -234,7 +243,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
     }
 
     func testWhenSearchChangesToDuckAIThenLogoGeometryRemainsAvailable() throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
+        let configuration = makeConfiguration()
         let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .search, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: false, resultsPending: false))
@@ -338,7 +347,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         usesRedesign: Bool,
         resetsScrolledContent: Bool = false
     ) throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
+        let configuration = makeConfiguration()
         let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .aiChat, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: true, resultsPending: false))
@@ -552,7 +561,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         XCTAssertTrue(page.view.superview === hvc.view)
     }
 
-    // MARK: - After-idle remote message signal
+    // MARK: - Helpers
 
     /// Builds an NTP the way the focused UTI embedded surface does: a shared messages config and the
     /// after-idle signal passed in (the embedded surface suppresses its own escape hatch, so the
@@ -578,53 +587,12 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tutorialSettings: tutorialSettings)
     }
 
-    private func makeConfiguration(withScheduledMessage: Bool) -> (HomePageConfiguration, MockRemoteMessagingStore) {
-        let store = MockRemoteMessagingStore()
-        if withScheduledMessage {
-            store.scheduledRemoteMessage = RemoteMessageModel(
-                id: "idle-msg", surfaces: .newTabPage, content: nil, matchingRules: [], exclusionRules: [], isMetricsEnabled: false)
-        }
-        let config = HomePageConfiguration(remoteMessagingStore: store,
-                                           subscriptionDataReporter: MockSubscriptionDataReporter(),
-                                           isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        return (config, store)
-    }
-
-    func testWhenOpenedAfterIdleTrueThenMessagesConfigFetchesWithAfterIdleTrigger() {
-        // GIVEN a shared config with a scheduled after-idle message
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-
-        // WHEN an embedded (hatch-suppressed) NTP is built seeded with the after-idle signal
-        _ = makeNewTabPage(openedAfterIdle: true, homePageMessagesConfiguration: config)
-
-        // THEN its first refresh fetches the after-idle message (not .noTrigger) and keeps it in the
-        // shared config the focused-content gate reads
-        XCTAssertEqual(store.capturedTriggerFilter, .specific(.afterIdle))
-        XCTAssertFalse(config.homeMessages.isEmpty)
-    }
-
-    func testWhenOpenedAfterIdleFalseThenMessagesConfigFetchesWithNoTrigger() {
-        // GIVEN
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-
-        // WHEN a non-after-idle NTP is built
-        _ = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: config)
-
-        // THEN it fetches the standard (.noTrigger) message, not the after-idle one
-        XCTAssertEqual(store.capturedTriggerFilter, .noTrigger)
-    }
-
-    func testWhenSetOpenedAfterIdleTrueThenMessagesConfigRefetchesWithAfterIdleTrigger() {
-        // GIVEN a cached NTP originally built without the after-idle signal
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: config)
-        store.capturedTriggerFilter = nil
-
-        // WHEN a later after-idle session pushes the signal into the cached controller
-        controller.setOpenedAfterIdle(true)
-
-        // THEN it re-fetches with the after-idle trigger
-        XCTAssertEqual(store.capturedTriggerFilter, .specific(.afterIdle))
+    private func makeConfiguration() -> HomePageConfiguration {
+        HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                              subscriptionDataReporter: MockSubscriptionDataReporter(),
+                              isStillOnboarding: { false },
+                              promoGate: DeniedPromoGate(),
+                              promptExposureReporter: MockPromptExposureReporter())
     }
 
     func testWhenViewDidAppearWithInitialSpecThenDaxDialogIsCreated() throws {

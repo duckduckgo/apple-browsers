@@ -36,6 +36,7 @@ final class ModalPromptCoordinationManagerTests {
     private let cooldownManagerMock: MockPromptCooldownManager
     private let schedulerMock: MockModalPromptScheduler
     private let presenterMock: MockModalPromptPresenter
+    private let arbiter = PromoQueueLeaseArbiter()
     private var sut: ModalPromptCoordinationManager!
 
     init() {
@@ -44,10 +45,17 @@ final class ModalPromptCoordinationManagerTests {
         presenterMock = MockModalPromptPresenter()
     }
 
+    private func present(_ manager: ModalPromptCoordinationManager, from presenter: ModalPromptPresenter) {
+        guard case .acquired(let lease) = arbiter.acquireModalLease() else {
+            Issue.record("Expected an available modal lease")
+            return
+        }
+        manager.presentModalPromptIfNeeded(from: presenter, with: lease)
+    }
+
     @available(iOS 16, macOS 13, *)
-    @Test("Only confirmed presentations report exposure, with gaps only when coordinated", .timeLimit(.minutes(1)),
-          arguments: [false, true], [false, true])
-    func exposureRequiresConfirmedPresentation(coordinated: Bool, completesPresentation: Bool) {
+    @Test("Only confirmed presentations report exposure", .timeLimit(.minutes(1)), arguments: [false, true])
+    func exposureRequiresConfirmedPresentation(completesPresentation: Bool) {
         let reporter = MockPromptExposureReporter()
         let provider = MockModalPromptProvider()
         provider.modalConfigurationToReturn = ModalPromptConfiguration(exposureID: .subscriptionWinBackOffer, viewController: UIViewController())
@@ -59,23 +67,14 @@ final class ModalPromptCoordinationManagerTests {
             promptExposureReporter: reporter
         )
         let presenter: ModalPromptPresenter = completesPresentation ? presenterMock : NonCompletingModalPromptPresenter()
-        let arbiter = PromoQueueLeaseArbiter()
-        if coordinated {
-            guard case .acquired(let lease) = arbiter.acquireModalLease() else {
-                Issue.record("Expected an available modal lease")
-                return
-            }
-            manager.presentModalPromptIfNeeded(from: presenter, with: lease)
-        } else {
-            manager.presentModalPromptIfNeeded(from: presenter)
-        }
+        present(manager, from: presenter)
         #expect(reporter.shownPrompts.isEmpty)
         #expect(reporter.shownCoordinatedPrompts.isEmpty)
 
         schedulerMock.executeScheduledBlock()
 
         #expect(reporter.shownPrompts == (completesPresentation ? [.subscriptionWinBackOffer] : []))
-        #expect(reporter.shownCoordinatedPrompts == (coordinated && completesPresentation ? [.modal] : []))
+        #expect(reporter.shownCoordinatedPrompts == (completesPresentation ? [.modal] : []))
     }
 
     // MARK: - Cooldown Period Tests
@@ -96,7 +95,7 @@ final class ModalPromptCoordinationManagerTests {
         #expect(!provider.didCallProvideModalPrompt)
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(!presenterMock.didCallPresent)
@@ -120,7 +119,7 @@ final class ModalPromptCoordinationManagerTests {
         #expect(!presenterMock.didCallPresent)
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(provider.didCallProvideModalPrompt)
@@ -151,7 +150,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(firstProvider.didCallProvideModalPrompt)
@@ -183,7 +182,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(firstProvider.didCallProvideModalPrompt)
@@ -218,7 +217,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(firstProvider.didCallProvideModalPrompt)
@@ -254,7 +253,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -288,7 +287,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -311,7 +310,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN
         #expect(schedulerMock.didCallSchedule)
@@ -332,7 +331,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // THEN (before executing scheduled block)
         #expect(!presenterMock.didCallPresent)
@@ -361,7 +360,7 @@ final class ModalPromptCoordinationManagerTests {
         #expect(!cooldownManagerMock.didCallRecordLastPromptPresentationTimestamp)
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -369,8 +368,8 @@ final class ModalPromptCoordinationManagerTests {
     }
 
     @available(iOS 16, *)
-    @Test("Check Session Flag Survives The Legacy Presentation Completion", .timeLimit(.minutes(1)))
-    func whenLegacyPresentationCompletesThenSessionFlagRemainsSet() {
+    @Test("Check Session Flag Survives The Presentation Completion", .timeLimit(.minutes(1)))
+    func whenPresentationCompletesThenSessionFlagRemainsSet() {
         // GIVEN
         cooldownManagerMock.cooldownInfoToReturn = .notInCoolDown
         let provider = MockModalPromptProvider()
@@ -381,13 +380,12 @@ final class ModalPromptCoordinationManagerTests {
             modalPromptScheduling: schedulerMock,
             promptExposureReporter: MockPromptExposureReporter()
         )
-        sut.presentModalPromptIfNeeded(from: presenterMock)
-        // Held up by the in-flight legacy attempt alone: UIKit has not presented anything yet.
+        present(sut, from: presenterMock)
+        // Held up by the in-flight attempt alone: UIKit has not presented anything yet.
         #expect(sut.didPresentModalPromptThisSession)
         #expect(!sut.didActuallyPresentModalPromptThisSession)
 
-        // WHEN the scheduled presentation runs, the completion clears that in-flight attempt — so it has to latch
-        // actual session history in the same breath or suppression collapses exactly as the modal appears.
+        // WHEN the scheduled presentation runs, it has to latch actual session history.
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -414,38 +412,6 @@ final class ModalPromptCoordinationManagerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Check The Close Handler Runs Once The Legacy Prompt Leaves The Screen", .timeLimit(.minutes(1)))
-    func whenLegacyPromptLeavesTheScreenThenCloseHandlerRunsOnce() throws {
-        // GIVEN
-        let attachmentChecker = MockModalPromptRootAttachmentChecker()
-        let closeChecks = MockModalPromptScheduler()
-        sut = makeSUTWatchingClose(attachmentChecker: attachmentChecker, closeChecks: closeChecks)
-        var handlerRunCount = 0
-        sut.presentModalPromptIfNeeded(from: presenterMock)
-
-        // WHEN
-        #expect(sut.runOnceModalPromptCloses { handlerRunCount += 1 })
-
-        // THEN it waits while the prompt is on its way
-        closeChecks.executeScheduledBlock()
-        #expect(handlerRunCount == 0)
-
-        // and while it's on screen
-        schedulerMock.executeScheduledBlock()
-        let root = try #require(presenterMock.capturedViewController)
-        attachmentChecker.markAttached(root)
-        closeChecks.executeScheduledBlock()
-        #expect(handlerRunCount == 0)
-
-        // and runs once it has left
-        attachmentChecker.attachedRoots.removeAll()
-        closeChecks.executeScheduledBlock()
-        #expect(handlerRunCount == 1)
-        closeChecks.executeScheduledBlock()
-        #expect(handlerRunCount == 1)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Check No Close Handler Is Kept When No Prompt Is Pending", .timeLimit(.minutes(1)))
     func whenNoPromptIsPendingThenCloseHandlerIsNotKept() {
         // GIVEN
@@ -453,7 +419,7 @@ final class ModalPromptCoordinationManagerTests {
         sut = makeSUTWatchingClose(attachmentChecker: MockModalPromptRootAttachmentChecker(),
                                    closeChecks: closeChecks,
                                    hasEligiblePrompt: false)
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
 
         // WHEN
         let waits = sut.runOnceModalPromptCloses {}
@@ -466,10 +432,10 @@ final class ModalPromptCoordinationManagerTests {
     @available(iOS 16, macOS 13, *)
     @Test("Check No Close Handler Is Kept For A Prompt UIKit Refused", .timeLimit(.minutes(1)))
     func whenEarlierPromptWasRefusedThenCloseHandlerIsNotKept() {
-        // GIVEN a legacy attempt whose presentation never completes, so its ID stays behind
+        // GIVEN an attempt whose presentation never completes
         let closeChecks = MockModalPromptScheduler()
         sut = makeSUTWatchingClose(attachmentChecker: MockModalPromptRootAttachmentChecker(), closeChecks: closeChecks)
-        sut.presentModalPromptIfNeeded(from: NonCompletingModalPromptPresenter())
+        present(sut, from: NonCompletingModalPromptPresenter())
         schedulerMock.executeScheduledBlock()
         #expect(sut.hasActiveOrPendingModalAttempt)
 
@@ -489,7 +455,7 @@ final class ModalPromptCoordinationManagerTests {
         var isValid = true
         var validityChecks = 0
         var handlerRunCount = 0
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         #expect(sut.runOnceModalPromptCloses(while: {
             validityChecks += 1
             return isValid
@@ -520,7 +486,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -541,7 +507,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -562,7 +528,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -587,7 +553,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN
@@ -610,7 +576,7 @@ final class ModalPromptCoordinationManagerTests {
         )
 
         // WHEN
-        sut.presentModalPromptIfNeeded(from: presenterMock)
+        present(sut, from: presenterMock)
         schedulerMock.executeScheduledBlock()
 
         // THEN

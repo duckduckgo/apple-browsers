@@ -222,7 +222,7 @@ final class MainWindowController: NSWindowController {
             .compactMap { $0.userInfo?[AppearancePreferences.Constants.showTabsAndBookmarksBarOnFullScreenParameter] as? Bool }
             .sink { [weak self] showTabsAndBookmarksBarOnFullScreen in
                 if self?.window?.isFullScreen == true {
-                    self?.mainViewController.setTabSidebarHiddenForFullScreen(!showTabsAndBookmarksBarOnFullScreen)
+                    self?.mainViewController.tabSidebarViewController?.handle(.fullScreen(!showTabsAndBookmarksBarOnFullScreen))
                     if showTabsAndBookmarksBarOnFullScreen {
                         self?.showTabBarAndBookmarksBar()
                     } else {
@@ -263,8 +263,8 @@ final class MainWindowController: NSWindowController {
         let closeFrame = close.convert(close.bounds, to: nil)
         let zoomFrame = zoom.convert(zoom.bounds, to: nil)
         let faviconInset = TabSidebarMetrics.rowHorizontalPadding + TabSidebarMetrics.faviconSize / 2
-        mainViewController.setTabSidebarTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
-                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
+        mainViewController.tabSidebarViewController?.setTrafficLightMetrics(railWidth: zoomFrame.maxX + closeFrame.minX,
+                                                                            expandedListPadding: max(0, closeFrame.midX - faviconInset))
     }
 
     private func subscribeToKeyWindow() {
@@ -524,7 +524,7 @@ extension MainWindowController: NSWindowDelegate {
         isInFullScreen = true
         mainViewController.tabBarViewController.draggingSpace.isHidden = true
         mainViewController.windowWillEnterFullScreen()
-        mainViewController.setTabSidebarHiddenForFullScreen(!appearancePreferences.showTabsAndBookmarksBarOnFullScreen)
+        mainViewController.tabSidebarViewController?.handle(.fullScreen(!appearancePreferences.showTabsAndBookmarksBarOnFullScreen))
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             hideTabBarAndBookmarksBar()
@@ -538,7 +538,7 @@ extension MainWindowController: NSWindowDelegate {
     func windowWillExitFullScreen(_ notification: Notification) {
         isInFullScreen = false
         mainViewController.tabBarViewController.draggingSpace.isHidden = false
-        mainViewController.setTabSidebarHiddenForFullScreen(false)
+        mainViewController.tabSidebarViewController?.handle(.fullScreen(false))
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             showTabBarAndBookmarksBar()

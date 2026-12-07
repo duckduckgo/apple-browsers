@@ -29,19 +29,10 @@ struct TabSidebarItem: Hashable {
     let id: TabIdentifier
     var title: String
     var favicon: NSImage?
-    var isLoading: Bool
+    var isLoading = false
     var audio: AudioState?
     /// The tab's page crashed and reloaded; as the tab bar's crash indicator.
-    var showsCrashIndicator: Bool
-
-    init(id: TabIdentifier, title: String, favicon: NSImage? = nil, isLoading: Bool = false, audio: AudioState? = nil, showsCrashIndicator: Bool = false) {
-        self.id = id
-        self.title = title
-        self.favicon = favicon
-        self.isLoading = isLoading
-        self.audio = audio
-        self.showsCrashIndicator = showsCrashIndicator
-    }
+    var showsCrashIndicator = false
 }
 
 extension TabSidebarItem {
@@ -59,15 +50,9 @@ extension TabSidebarItem {
 }
 
 struct TabSidebarContent: Equatable {
-    var pinned: [TabSidebarItem]
-    var tabs: [TabSidebarItem]
+    var pinned: [TabSidebarItem] = []
+    var tabs: [TabSidebarItem] = []
     var selectedID: TabIdentifier?
-
-    init(pinned: [TabSidebarItem] = [], tabs: [TabSidebarItem] = [], selectedID: TabIdentifier? = nil) {
-        self.pinned = pinned
-        self.tabs = tabs
-        self.selectedID = selectedID
-    }
 
     /// The section holding `id`: pinned tabs reorder among pinned tabs, others among others.
     private func section(of id: TabIdentifier) -> [TabSidebarItem] {
@@ -208,11 +193,7 @@ enum TabSidebarMetrics {
 
     /// The expand/collapse: width, rows and titles morph together on one short, steep ease-out.
     static let unfurlDuration: TimeInterval = 0.14
-    static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.16, 1, 0.3, 1)
-    static var unfurlTiming: CAMediaTimingFunction {
-        let (c1x, c1y, c2x, c2y) = unfurlTimingControlPoints
-        return CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
-    }
+    static let unfurlTiming = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
     /// Titles leave ahead of the morph, so none is left half-clipped by the closing rail.
     static let titleFadeOutDuration: TimeInterval = unfurlDuration * 0.6
 

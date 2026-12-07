@@ -6114,8 +6114,8 @@ extension MainViewController: BrowserChromeDelegate {
                 // Late layout after change here could potentially cause a scroll offset update right before the next one,
                 // which may cause an infitie loop layout loop in certain scenarios.
                 // See https://app.asana.com/1/137249556945/project/414709148257752/task/1208671955053442 for details.
-                // Off-window (e.g. while a tab is attached mid-transition) the chrome can have transient
-                // sizes, so the layout is deferred until the view is back in a window.
+                // Off-window there is nothing on screen to keep in sync, so the layout is deferred until
+                // the view is back in a window.
                 self.view.layoutIfNeededInWindow()
             }
         }

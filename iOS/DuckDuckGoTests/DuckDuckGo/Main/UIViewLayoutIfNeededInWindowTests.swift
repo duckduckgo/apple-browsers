@@ -37,16 +37,15 @@ struct UIViewLayoutIfNeededInWindowTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A view outside a window is laid out once it needs layout in a window", .timeLimit(.minutes(1)))
-    func viewOutsideWindowIsLaidOutAfterJoiningWindow() {
+    @Test("A view outside a window is left marked as needing layout", .timeLimit(.minutes(1)))
+    func viewOutsideWindowIsMarkedForLayout() {
         let view = LayoutCountingView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        view.layoutIfNeeded()
+        #expect(!view.layer.needsLayout())
+
         view.layoutIfNeededInWindow()
 
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        window.addSubview(view)
-        view.layoutIfNeeded()
-
-        #expect(view.layoutCount > 0)
+        #expect(view.layer.needsLayout())
     }
 
     @available(iOS 16, macOS 13, *)

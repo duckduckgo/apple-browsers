@@ -111,10 +111,14 @@ final class TranslationBannerPresenter {
         let model = BannerModel(state: state)
         let banner = SwipeableTranslationBanner(offer: offer,
                                                 model: model,
+                                                isBarAtBottom: isBarAtBottom,
                                                 onTranslate: onTranslate,
                                                 onDismiss: { [weak self] reason in
                                                     // A swipe has already carried the banner off.
                                                     self?.dismissOffer(reason, animated: reason != .swipe)
+                                                },
+                                                onSwipeIntoBar: { [weak self] dragOffset in
+                                                    self?.dismissOffer(.swipe, animated: true, dragOffset: dragOffset)
                                                 },
                                                 onDraggingChanged: { [weak self] isDragging in
                                                     // Never time out under the user's finger.
@@ -169,16 +173,112 @@ final class TranslationBannerPresenter {
         followAddressBar()
         updateClearOfChromeConstraint()
 
-        controller.view.alpha = 0
-        UIView.animate(withDuration: 0.3) { controller.view.alpha = 1 }
+        appear(controller.view, model: model)
         scheduleAutoDismiss()
     }
 
-    func dismiss(animated: Bool) {
+    /// The empty card comes out of the address bar and settles with a little bounce, then its content fades in,
+    /// so the banner reads as the browser's rather than the page's. Reduce Motion fades it in instead.
+    private func appear(_ bannerView: UIView, model: BannerModel) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            bannerView.alpha = 0
+            UIView.animate(withDuration: Animation.reducedMotionFadeInDuration) { bannerView.alpha = 1 }
+            return
+        }
+        bannerView.superview?.layoutIfNeeded()
+        model.showsContent = false
+        bannerView.transform = Self.tuckedTransform(height: bannerView.bounds.height, isBarAtBottom: isBarAtBottom)
+        bannerView.alpha = 0
+        swellAddressBar(Animation.appearSwell)
+        UIView.animate(withDuration: Animation.fadeDuration) { bannerView.alpha = 1 }
+        UIView.animate(withDuration: Animation.springDuration, delay: 0,
+                       usingSpringWithDamping: Animation.springDamping, initialSpringVelocity: 0) {
+            bannerView.transform = .identity
+        }
+        withAnimation(.easeOut(duration: Animation.contentFadeInDuration).delay(Animation.contentFadeInDelay)) {
+            model.showsContent = true
+        }
+    }
+
+    /// The reverse of `appear`: the content fades out, then the empty card goes back into the address bar.
+    private func disappear(_ bannerView: UIView, model: BannerModel?, dragOffset: CGFloat, completion: @escaping () -> Void) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            UIView.animate(withDuration: Animation.reducedMotionFadeOutDuration, animations: { bannerView.alpha = 0 }, completion: { _ in completion() })
+            return
+        }
+        withAnimation(.easeIn(duration: Animation.contentFadeOutDuration)) {
+            model?.showsContent = false
+        }
+        swellAddressBar(Animation.disappearSwell)
+        let tucked = Self.tuckedTransform(height: bannerView.bounds.height, isBarAtBottom: isBarAtBottom, dragOffset: dragOffset)
+        UIView.animate(withDuration: Animation.tuckDuration, delay: Animation.tuckDelay, options: .curveEaseIn,
+                       animations: {
+                           bannerView.transform = tucked
+                           bannerView.alpha = 0
+                       }, completion: { _ in completion() })
+    }
+
+    /// The address bar swells a little and settles as the card comes out of it or goes back in. Added on top of the
+    /// bar's own transform, which the chrome uses to hide and shrink it, and never changes it.
+    private func swellAddressBar(_ swell: Animation.Swell) {
+        guard let layer = addressBar?.layer else { return }
+        let animation = CAKeyframeAnimation(keyPath: "transform.scale")
+        animation.isAdditive = true
+        animation.values = [0, swell.scale - 1, 0]
+        animation.keyTimes = [0, NSNumber(value: swell.peak / swell.duration), 1]
+        animation.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        animation.duration = swell.duration
+        layer.add(animation, forKey: "translationBannerSwell")
+    }
+
+    /// Shrunk toward the address bar, with its bar-side edge tucked behind the bar.
+    /// - Parameter dragOffset: how far a swipe had moved the card when it let go. A card already past the tucked
+    ///   position shrinks where it is, so it never moves back away from the bar.
+    static func tuckedTransform(height: CGFloat, isBarAtBottom: Bool, dragOffset: CGFloat = 0) -> CGAffineTransform {
+        let scale = Animation.tuckedScale.height
+        let towardBar = max(0, isBarAtBottom ? dragOffset : -dragOffset)
+        // Scaling keeps the view's centre and shrinks the drag offset with the card; the shift puts the card's
+        // bar-side edge back, then on to the tucked position or where it was let go, whichever is closer to the bar.
+        let shift = (1 - scale) * height / 2 - scale * towardBar + max(towardBar, Constants.verticalMargin + Animation.tuckDepth)
+        return CGAffineTransform(scaleX: Animation.tuckedScale.width, y: scale)
+            .concatenating(CGAffineTransform(translationX: 0, y: isBarAtBottom ? shift : -shift))
+    }
+
+    /// Timed from the design's animation.
+    private enum Animation {
+        static let tuckedScale = CGSize(width: 0.92, height: 0.5)
+        /// How far the tucked card's edge goes behind the bar.
+        static let tuckDepth: CGFloat = 8
+        static let fadeDuration: TimeInterval = 0.1
+        static let springDuration: TimeInterval = 0.5
+        /// Under 1, so the card overshoots a little before it settles.
+        static let springDamping: CGFloat = 0.75
+        static let contentFadeInDelay: TimeInterval = 0.2
+        static let contentFadeInDuration: TimeInterval = 0.3
+        static let contentFadeOutDuration: TimeInterval = 0.12
+        /// Starts shrinking while the content is still fading out.
+        static let tuckDelay: TimeInterval = 0.08
+        static let tuckDuration: TimeInterval = 0.15
+        static let reducedMotionFadeInDuration: TimeInterval = 0.3
+        static let reducedMotionFadeOutDuration: TimeInterval = 0.2
+
+        struct Swell {
+            let scale: CGFloat
+            /// When the bar is largest, from the start.
+            let peak: TimeInterval
+            let duration: TimeInterval
+        }
+        static let appearSwell = Swell(scale: 1.023, peak: 0.08, duration: 0.32)
+        static let disappearSwell = Swell(scale: 1.018, peak: 0.28, duration: 0.44)
+    }
+
+    /// - Parameter dragOffset: where a swipe toward the address bar left the card, so it goes into the bar from there.
+    func dismiss(animated: Bool, dragOffset: CGFloat = 0) {
         autoDismissTask?.cancel()
         guard let controller = hostingController else { return }
+        let model = self.model
         hostingController = nil
-        model = nil
+        self.model = nil
         nextToBarConstraint = nil
         clearOfChromeConstraint = nil
 
@@ -188,21 +288,17 @@ final class TranslationBannerPresenter {
             controller.removeFromParent()
         }
         if animated {
-            UIView.animate(withDuration: 0.2, animations: {
-                controller.view.alpha = 0
-            }, completion: { _ in
-                remove()
-            })
+            disappear(controller.view, model: model, dragOffset: dragOffset, completion: remove)
         } else {
             remove()
         }
     }
 
-    private func dismissOffer(_ reason: WebPageTranslationPixel.DismissReason, animated: Bool) {
+    private func dismissOffer(_ reason: WebPageTranslationPixel.DismissReason, animated: Bool, dragOffset: CGFloat = 0) {
         if model?.state == .offer {
             onOfferDismissed?(reason)
         }
-        dismiss(animated: animated)
+        dismiss(animated: animated, dragOffset: dragOffset)
     }
 
     /// Moves the banner with the address bar as the bar shows, hides or shrinks.
@@ -243,13 +339,16 @@ final class TranslationBannerPresenter {
 /// What the presented banner shows, so the presenter can change it in place.
 private final class BannerModel: ObservableObject {
     @Published var state: TranslationBannerState
+    /// False while the empty card comes out of or goes back into the address bar.
+    @Published var showsContent = true
 
     init(state: TranslationBannerState) {
         self.state = state
     }
 }
 
-/// The banner follows a vertical drag either way; a long or quick enough drag carries it off and dismisses it.
+/// The banner follows a vertical drag either way; a long or quick enough drag dismisses it. Toward the address bar it
+/// goes back into the bar, as when it times out; away from the bar it carries on off the screen.
 private struct SwipeableTranslationBanner: View {
 
     private enum Constants {
@@ -260,8 +359,10 @@ private struct SwipeableTranslationBanner: View {
 
     let offer: TranslationOffer
     @ObservedObject var model: BannerModel
+    let isBarAtBottom: Bool
     let onTranslate: () -> Void
     let onDismiss: (_ reason: WebPageTranslationPixel.DismissReason) -> Void
+    let onSwipeIntoBar: (_ dragOffset: CGFloat) -> Void
     let onDraggingChanged: (_ isDragging: Bool) -> Void
 
     @State private var dragOffset: CGFloat = 0
@@ -269,7 +370,7 @@ private struct SwipeableTranslationBanner: View {
     @State private var isLeaving = false
 
     var body: some View {
-        TranslationBannerView(offer: offer, state: model.state, onTranslate: onTranslate)
+        TranslationBannerView(offer: offer, state: model.state, showsContent: model.showsContent, onTranslate: onTranslate)
             .offset(y: dragOffset)
             .opacity(isLeaving ? 0 : 1)
             .gesture(
@@ -289,8 +390,13 @@ private struct SwipeableTranslationBanner: View {
                             onDraggingChanged(false)
                             return
                         }
-                        // Carry on in the flick's direction, then remove without a second fade.
                         let direction: CGFloat = predicted == 0 ? (dragOffset < 0 ? -1 : 1) : (predicted < 0 ? -1 : 1)
+                        // Toward the bar: back into it, starting from where the finger left it.
+                        guard direction != (isBarAtBottom ? 1 : -1) else {
+                            onSwipeIntoBar(dragOffset)
+                            return
+                        }
+                        // Carry on in the flick's direction, then remove without a second fade.
                         withAnimation(.easeOut(duration: Constants.exitDuration)) {
                             dragOffset = direction * max(abs(predicted), Constants.minimumExitDistance)
                             isLeaving = true

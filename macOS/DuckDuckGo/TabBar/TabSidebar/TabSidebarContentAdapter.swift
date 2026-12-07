@@ -40,6 +40,7 @@ final class TabSidebarContentAdapter {
     private let moveToNewWindow: (_ unpinnedIndex: Int, _ droppingPoint: NSPoint) -> Void
     private let dragAndDropManager: TabDragAndDropManager
     private let schedule: (@escaping @MainActor () -> Void) -> Void
+    private let instrumentation: TabSidebarInstrumentation
 
     private var collectionCancellables = Set<AnyCancellable>()
     private var pinnedTabsCancellable: AnyCancellable?
@@ -58,12 +59,14 @@ final class TabSidebarContentAdapter {
          closeTab: @escaping (TabIndex) -> Void,
          moveToNewWindow: @escaping (_ unpinnedIndex: Int, _ droppingPoint: NSPoint) -> Void = { _, _ in },
          dragAndDropManager: TabDragAndDropManager = NSApp.delegateTyped.tabDragAndDropManager,
-         schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } }) {
+         schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } },
+         instrumentation: TabSidebarInstrumentation = DefaultTabSidebarInstrumentation()) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.closeTab = closeTab
         self.moveToNewWindow = moveToNewWindow
         self.dragAndDropManager = dragAndDropManager
         self.schedule = schedule
+        self.instrumentation = instrumentation
 
         rebuild()
         subscribeToTabCollection()
@@ -90,11 +93,13 @@ final class TabSidebarContentAdapter {
             // `toIndex` counts within the tab's own section.
             switch tabIndex(of: id) {
             case .unpinned(let fromIndex):
-                guard tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
+                guard fromIndex != toIndex, tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
                 tabCollectionViewModel.moveTab(at: .unpinned(fromIndex), to: .unpinned(toIndex))
+                instrumentation.tabReordered(section: .tabs)
             case .pinned(let fromIndex):
-                guard tabCollectionViewModel.pinnedTabsCollection?.tabs.indices.contains(toIndex) == true else { return }
+                guard fromIndex != toIndex, tabCollectionViewModel.pinnedTabsCollection?.tabs.indices.contains(toIndex) == true else { return }
                 tabCollectionViewModel.moveTab(at: .pinned(fromIndex), to: .pinned(toIndex))
+                instrumentation.tabReordered(section: .pinned)
             case nil:
                 return
             }

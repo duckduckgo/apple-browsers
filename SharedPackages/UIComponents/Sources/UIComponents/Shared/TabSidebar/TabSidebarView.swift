@@ -105,7 +105,7 @@ public struct TabSidebarView: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Rows and tiles keep their own menus; empty space gets the sidebar's.
         .contentShape(Rectangle())
-        .contextMenu { TabSidebarMenuContent(items: model.sidebarMenu()) }
+        .contextMenu { TabSidebarMenuContent { model.sidebarMenu() } }
         .coordinateSpace(name: Self.sidebarCoordinateSpace)
         .environment(\.tabSidebarLoadingColor, loadingColor)
         .background(GeometryReader { geometry in
@@ -171,7 +171,7 @@ public struct TabSidebarView: View {
                     .background(rowFrameReader(for: item.id, in: Self.pinnedListCoordinateSpace))
                     .onDrag {
                         draggingID = item.id
-                        return NSItemProvider(object: item.id as NSString)
+                        return .tabSidebarItem(item.id)
                     }
                 }
             }
@@ -181,7 +181,7 @@ public struct TabSidebarView: View {
                 insertionIndicator(items: model.content.pinned, rowFrames: pinnedRowFrames, gap: pinnedDropGap,
                                    spacing: TabSidebarMetrics.pinnedRowSpacing)
             }
-            .onDrop(of: [UTType.plainText],
+            .onDrop(of: [.tabSidebarItem],
                     delegate: TabSidebarDropDelegate(model: model, items: model.content.pinned, rowFrames: pinnedRowFrames,
                                                      draggingID: $draggingID, gap: $pinnedDropGap))
             .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.pinned.map(\.id))
@@ -313,7 +313,7 @@ public struct TabSidebarView: View {
                 .background(rowFrameReader(for: item.id))
                 .onDrag {
                     draggingID = item.id
-                    return NSItemProvider(object: item.id as NSString)
+                    return .tabSidebarItem(item.id)
                 }
 #else
                 TabSidebarRow(item: item,
@@ -325,7 +325,7 @@ public struct TabSidebarView: View {
                 .background(rowFrameReader(for: item.id))
                 .onDrag {
                     draggingID = item.id
-                    return NSItemProvider(object: item.id as NSString)
+                    return .tabSidebarItem(item.id)
                 }
 #endif
             }
@@ -335,7 +335,7 @@ public struct TabSidebarView: View {
         .overlay(alignment: .topLeading) {
             insertionIndicator(items: model.content.tabs, rowFrames: rowFrames, gap: dropGap, spacing: TabSidebarMetrics.rowSpacing)
         }
-        .onDrop(of: [UTType.plainText],
+        .onDrop(of: [.tabSidebarItem],
                 delegate: TabSidebarDropDelegate(model: model, items: model.content.tabs, rowFrames: rowFrames,
                                                  draggingID: $draggingID, gap: $dropGap))
         .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.tabs.map(\.id))
@@ -455,7 +455,7 @@ private struct TabSidebarRow: View {
         .overlay(alignment: .trailing) { accessories.accessibilityHidden(true) }
         .onHover { isHovered = $0 }
         .contextMenuPreviewShape()
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
+        .contextMenu { TabSidebarMenuContent { model.contextMenu(item.id) } }
         .help(title)
     }
 
@@ -507,7 +507,7 @@ private struct TabSidebarPinnedTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { isHovered = $0 }
         .contextMenuPreviewShape()
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
+        .contextMenu { TabSidebarMenuContent { model.contextMenu(item.id) } }
         .help(title)
     }
 }
@@ -772,10 +772,12 @@ private struct TabSidebarFillBackground: View {
     }
 }
 
+/// Builds its items when the menu renders, so bookmark, fireproof and tab-count state is current when it opens.
 struct TabSidebarMenuContent: View {
-    let items: [TabSidebarMenuItem]
+    let makeItems: () -> [TabSidebarMenuItem]
 
     var body: some View {
+        let items = makeItems()
         ForEach(items.indices, id: \.self) { index in
             switch items[index].kind {
             case let .toggle(title, isOn, action):

@@ -124,7 +124,7 @@ struct TranslationBannerView: View {
                 .buttonStyle(PrimaryButtonStyle(compact: true, fullWidth: false))
                 .fixedSize()
         case .downloading(let fraction), .translating(let fraction):
-            ProgressCircle(progress: Float(fraction))
+            ProgressCircle(progress: Float(fraction), lineCap: .round)
                 .frame(width: Constants.indicatorSize, height: Constants.indicatorSize)
                 .frame(width: Constants.trailingSlot.width, height: Constants.trailingSlot.height)
                 // A new ring for each phase, so it starts empty instead of sweeping back from the download's 100%.

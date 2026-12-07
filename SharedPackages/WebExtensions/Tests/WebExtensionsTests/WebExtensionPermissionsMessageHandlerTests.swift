@@ -73,7 +73,10 @@ final class WebExtensionPermissionsMessageHandlerTests: XCTestCase {
     }
 
     func testWhenTheExtensionAsksFromASafariWebExtensionPage_ThenTheRequestIsGranted() async {
-        controller.recordUserGesture(for: context)
+        handler.extensionContext = { [unowned self] url in
+            url.scheme == "safari-web-extension" && url.host == Self.extensionHost ? context : nil
+        }
+        handler.recordUserGesture(originProtocol: "safari-web-extension", originHost: Self.extensionHost, contentWorld: .defaultClient)
 
         let request = await handler.answer(body: ["action": "request", "permissions": ["privacy"]],
                                            originProtocol: "safari-web-extension", originHost: Self.extensionHost)

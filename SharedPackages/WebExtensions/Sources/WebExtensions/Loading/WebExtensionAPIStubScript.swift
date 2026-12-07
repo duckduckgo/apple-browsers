@@ -698,6 +698,10 @@ public enum WebExtensionAPIStubScript {
         // promise of its creation, which `runtime.getContexts` waits for.
         var offscreenDocumentURL = null;
         var offscreenDocumentCreation = null;
+        // Each document gets its own identifier, as in Chrome, so a lookup by a closed document's
+        // identifier doesn't find its replacement.
+        var offscreenDocumentID = null;
+        var offscreenDocumentCount = 0;
 
         function makeOffscreen() {
             var documentFrame = null;
@@ -729,6 +733,8 @@ public enum WebExtensionAPIStubScript {
                     frame.src = resolveDocumentURL(parameters ? parameters.url : undefined);
                     documentFrame = frame;
                     offscreenDocumentURL = frame.src;
+                    offscreenDocumentCount += 1;
+                    offscreenDocumentID = "offscreen-" + offscreenDocumentCount;
                     (document.body || document.documentElement).appendChild(frame);
 
                     offscreenDocumentCreation = new Promise(function(resolve) {
@@ -758,6 +764,7 @@ public enum WebExtensionAPIStubScript {
                     documentFrame = null;
                     offscreenDocumentURL = null;
                     offscreenDocumentCreation = null;
+                    offscreenDocumentID = null;
                     if (typeof frame.remove === "function") {
                         frame.remove();
                     } else if (frame.parentNode) {
@@ -1207,34 +1214,36 @@ public enum WebExtensionAPIStubScript {
                 });
             }
 
-            // A document closed and replaced while the caller waited is waited for in turn.
-            function waitForOffscreenDocument() {
+            function offscreenContexts(filter) {
+                if (offscreenDocumentURL === null) {
+                    return [];
+                }
+                var context = {
+                    contextType: "OFFSCREEN_DOCUMENT",
+                    contextId: offscreenDocumentID,
+                    documentId: offscreenDocumentID,
+                    tabId: -1,
+                    windowId: -1,
+                    frameId: -1,
+                    documentUrl: offscreenDocumentURL,
+                    documentOrigin: new URL(offscreenDocumentURL).origin,
+                    incognito: false
+                };
+                return matches(context, filter) ? [context] : [];
+            }
+
+            // A document closed and replaced while the caller waited is waited for in turn. The answer is
+            // built in the same step that confirms the document is the one that loaded.
+            function contextsOnceLoaded(filter) {
                 var creation = offscreenDocumentCreation;
                 return Promise.resolve(creation).then(function() {
-                    return offscreenDocumentCreation === creation ? undefined : waitForOffscreenDocument();
+                    return offscreenDocumentCreation === creation ? offscreenContexts(filter) : contextsOnceLoaded(filter);
                 });
             }
 
             return function(filter) {
                 var callback = arguments.length > 1 ? arguments[arguments.length - 1] : undefined;
-                return waitForOffscreenDocument().then(function() {
-                    var contexts = [];
-                    if (offscreenDocumentURL !== null) {
-                        var context = {
-                            contextType: "OFFSCREEN_DOCUMENT",
-                            contextId: "offscreen",
-                            documentId: "offscreen",
-                            tabId: -1,
-                            windowId: -1,
-                            frameId: -1,
-                            documentUrl: offscreenDocumentURL,
-                            documentOrigin: new URL(offscreenDocumentURL).origin,
-                            incognito: false
-                        };
-                        if (matches(context, filter)) {
-                            contexts.push(context);
-                        }
-                    }
+                return contextsOnceLoaded(filter).then(function(contexts) {
                     if (typeof callback === "function") {
                         invokeCallback(callback, contexts);
                     }

@@ -1906,6 +1906,37 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
     }
 
+    func testWhenTheLoadedOffscreenDocumentIsReplacedRightAfter_ThenGetContextsReportsTheOneThatLoaded() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        context.evaluateScript("""
+        frame.listeners.load();
+        Promise.resolve().then(function() {
+            chrome.offscreen.closeDocument();
+            chrome.offscreen.createDocument({ url: 'offscreen-document/index.html', reasons: ['CLIPBOARD'] });
+        });
+        """)
+
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].contextId === 'offscreen-1'")
+    }
+
+    func testWhenAnOffscreenDocumentIsReopened_ThenTheClosedDocumentsIdentifierFindsNothing() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("chrome.offscreen.closeDocument();")
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextIds: ['offscreen-1'] }")
+
+        try assertTrue("contexts.length === 0")
+    }
+
     func testWhenGetContextsFiltersByTab_ThenTheOffscreenDocumentIsLeftOut() throws {
         try installFakeDocument()
         try evaluateStubScript()

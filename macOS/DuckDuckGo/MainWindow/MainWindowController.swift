@@ -222,6 +222,7 @@ final class MainWindowController: NSWindowController {
             .compactMap { $0.userInfo?[AppearancePreferences.Constants.showTabsAndBookmarksBarOnFullScreenParameter] as? Bool }
             .sink { [weak self] showTabsAndBookmarksBarOnFullScreen in
                 if self?.window?.isFullScreen == true {
+                    self?.mainViewController.setTabSidebarHiddenForFullScreen(!showTabsAndBookmarksBarOnFullScreen)
                     if showTabsAndBookmarksBarOnFullScreen {
                         self?.showTabBarAndBookmarksBar()
                     } else {
@@ -523,7 +524,7 @@ extension MainWindowController: NSWindowDelegate {
         isInFullScreen = true
         mainViewController.tabBarViewController.draggingSpace.isHidden = true
         mainViewController.windowWillEnterFullScreen()
-        mainViewController.setTabSidebarHiddenForFullScreen(true)
+        mainViewController.setTabSidebarHiddenForFullScreen(!appearancePreferences.showTabsAndBookmarksBarOnFullScreen)
 
         if !appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             hideTabBarAndBookmarksBar()

@@ -216,7 +216,8 @@ private struct RedesignedFavoritesSection: View {
                 guard !isDraggingFavorite else { return }
                 model.changeExpansion(to: false)
             } label: {
-                Image(uiImage: DesignSystemImages.Glyphs.Size12.chevronUp)
+                Image(uiImage: DesignSystemImages.Glyphs.Size24.chevronUpSmall)
+                    .resizable()
                     .frame(width: Metrics.collapseIconSize, height: Metrics.collapseIconSize)
                     .frame(width: Metrics.collapseIconBackgroundSize, height: Metrics.collapseIconBackgroundSize)
                     .background(Color(designSystemColor: .controlsFillPrimary))
@@ -456,7 +457,7 @@ private enum Metrics {
     static let headerSpacing: CGFloat = 8
     static let headerToGridSpacing: CGFloat = 12
     static let headerIconSize: CGFloat = 16
-    static let collapseIconSize: CGFloat = 12
+    static let collapseIconSize: CGFloat = 16
     static let collapseIconBackgroundSize: CGFloat = 20
     static let compactColumnCount = 5
     static let regularColumnCount = 6

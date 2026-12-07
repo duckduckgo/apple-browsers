@@ -1209,7 +1209,6 @@ extension TabBarViewItem: NSMenuDelegate {
         guard NSApp.delegateTyped.appearancePreferences.isTabSidebarAvailable else { return }
         let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsVerticallyAction(_:)), keyEquivalent: "")
         item.target = self
-        item.state = .off
         menu.addItem(item)
         menu.addItem(.separator())
     }

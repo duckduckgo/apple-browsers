@@ -33,7 +33,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         /// The rail opens on hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
         static let peekOpenDelay: TimeInterval = 0.08
         static let peekCloseDelay: TimeInterval = 0.1
-        /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the pin).
+        /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
     }
 
@@ -315,7 +315,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         return Constants.toolbarButtonInset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
     }
 
-    /// Fades the pin with the titles.
+    /// Fades the options button with the titles.
     private func setOptionsButtonShown(_ isShown: Bool, animated: Bool) {
         optionsButton.isEnabled = isShown
         // Hidden once faded out, so VoiceOver can't land on it.

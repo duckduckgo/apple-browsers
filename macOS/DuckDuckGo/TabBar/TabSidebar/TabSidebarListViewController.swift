@@ -633,8 +633,6 @@ extension TabSidebarPlateButton {
     static func newTab() -> TabSidebarPlateButton {
         let button = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.add, cornerRadius: TabSidebarMetrics.cornerRadius)
         button.restColor = .controlsFillPrimary
-        button.hoverColor = .controlsFillSecondary
-        button.pressedColor = .controlsFillTertiary
         button.setAccessibilityIdentifier("TabSidebar.newTabButton")
         return button
     }

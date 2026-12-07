@@ -87,15 +87,11 @@ final class TabSidebarRowView: NSView {
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.masksToBounds = true
-        clipsToBounds = true
         plateLayer.cornerRadius = TabSidebarMetrics.cornerRadius
         plateLayer.cornerCurve = .circular
         layer?.addSublayer(plateLayer)
         for button in [crashButton, audioButton, closeButton] {
-            button.restColor = nil
             button.hoverColor = .controlsFillPrimary
-            button.pressedColor = .controlsFillTertiary
             button.setAccessibilityElement(false)
         }
         audioButton.action = { [weak self] in self?.send(.toggleMute) }

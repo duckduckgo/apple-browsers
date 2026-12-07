@@ -1,7 +1,7 @@
 {
   "name": "BeenVerified",
   "url": "beenverified.com",
-  "version": "0.12.6",
+  "version": "0.12.7",
   "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts",
   "mirrorSites": [
     {
@@ -325,7 +325,7 @@
         },
         {
           "actionType": "fillForm",
-          "step": "Filling in your details",
+          "step": "Entering your name",
           "selector": "#optout-form",
           "dataSource": "userProfile",
           "elements": [
@@ -346,7 +346,7 @@
         },
         {
           "actionType": "userAssist",
-          "step": "Searching for your record",
+          "step": "Searching for your records",
           "handOffAfterMs": 10000,
           "highlight": "#captcha-widget iframe",
           "completeWhen": [
@@ -359,7 +359,7 @@
         },
         {
           "actionType": "click",
-          "step": "Searching for your record",
+          "step": "Searching for your records",
           "elements": [
             {
               "type": "button",
@@ -371,7 +371,7 @@
         {
           "_comment": "Wait for either form to appear before branching. The condition below runs once without retries.",
           "actionType": "expectation",
-          "step": "Searching for your record",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
@@ -383,7 +383,7 @@
         {
           "_comment": "Highly populated states show a different form.",
           "actionType": "condition",
-          "step": "Searching for your record",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
@@ -395,13 +395,13 @@
             {
               "_comment": "fillForm can't pick a fixed option. The form requires an answer to 'Do you have an account with us?'.",
               "actionType": "executeScript",
-              "step": "Searching for your record",
+              "step": "Searching for your records",
               "script": "const select = root.querySelector(\"#account_type_select\");\nif (!select) throw new Error(\"account_type_select not found\");\n\nObject.getOwnPropertyDescriptor(HTMLSelectElement.prototype, \"value\").set.call(\n  select,\n  \"guest\",\n);\nselect.dispatchEvent(new Event(\"input\", { bubbles: true }));\nselect.dispatchEvent(new Event(\"change\", { bubbles: true }));\n",
               "id": "7b3f1d9e-2c84-4a5b-9e60-4d1f8a2c3b71"
             },
             {
               "actionType": "fillForm",
-              "step": "Searching for your record",
+              "step": "Searching for your records",
               "selector": "#comprehensive-form",
               "dataSource": "userProfile",
               "elements": [
@@ -430,7 +430,7 @@
             },
             {
               "actionType": "fillForm",
-              "step": "Searching for your record",
+              "step": "Searching for your records",
               "selector": "#comprehensive-form",
               "elements": [
                 {
@@ -450,7 +450,7 @@
             },
             {
               "actionType": "userAssist",
-              "step": "Searching for your record",
+              "step": "Searching for your records",
               "handOffAfterMs": 10000,
               "highlight": "#comprehensive-form #captcha-widget iframe",
               "completeWhen": [
@@ -463,7 +463,7 @@
             },
             {
               "actionType": "click",
-              "step": "Searching for your record",
+              "step": "Searching for your records",
               "elements": [
                 {
                   "type": "button",
@@ -478,7 +478,7 @@
         {
           "_comment": "Results page. Low-pop lands here directly, high-pop after the comprehensive form.",
           "actionType": "expectation",
-          "step": "Searching for your record",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
@@ -489,7 +489,7 @@
         },
         {
           "actionType": "click",
-          "step": "Searching for your record",
+          "step": "Selecting your record",
           "elements": [
             {
               "type": "button",
@@ -531,7 +531,7 @@
         {
           "_comment": "BeenVerified shows either the additional-fields form or an email form after the record click. Wait for either before branching.",
           "actionType": "expectation",
-          "step": "Checking you’re human",
+          "step": "Verify you’re human",
           "expectations": [
             {
               "type": "element",
@@ -543,7 +543,7 @@
         {
           "_comment": "Email form: asks for an address and a captcha, then sends a verification email.",
           "actionType": "condition",
-          "step": "Checking you’re human",
+          "step": "Verify you’re human",
           "expectations": [
             {
               "type": "element",
@@ -554,7 +554,7 @@
           "actions": [
             {
               "actionType": "fillForm",
-              "step": "Checking you’re human",
+              "step": "Verify you’re human",
               "selector": "//form[@id='optout-submit-form']",
               "elements": [
                 {
@@ -566,7 +566,7 @@
             },
             {
               "actionType": "userAssist",
-              "step": "Checking you’re human",
+              "step": "Verify you’re human",
               "highlight": "#optout-submit-form #captcha-widget iframe",
               "completeWhen": [
                 {
@@ -578,7 +578,7 @@
             },
             {
               "actionType": "click",
-              "step": "Confirming removal",
+              "step": "Submitting your request",
               "elements": [
                 {
                   "type": "button",
@@ -619,7 +619,7 @@
           "actions": [
             {
               "actionType": "userAssist",
-              "step": "Checking you’re human",
+              "step": "Verify you’re human",
               "highlight": "#additional-fields-form #captcha-widget iframe",
               "completeWhen": [
                 {
@@ -631,7 +631,7 @@
             },
             {
               "actionType": "click",
-              "step": "Confirming removal",
+              "step": "Submitting your request",
               "elements": [
                 {
                   "type": "button",
@@ -642,7 +642,7 @@
             },
             {
               "actionType": "click",
-              "step": "Confirming removal",
+              "step": "Submitting your request",
               "elements": [
                 {
                   "type": "button",

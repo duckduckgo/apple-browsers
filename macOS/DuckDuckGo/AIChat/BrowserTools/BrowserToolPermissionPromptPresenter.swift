@@ -207,13 +207,14 @@ final class BrowserToolPermissionPromptPresenter {
         pixelFiring?.fire(TranslateOfferPixel.badgeShown, frequency: .dailyAndCount)
     }
 
-    /// The Duck.ai menu opens for `tabID`: the user has seen the dot, so it clears for this page.
-    func translateMenuWillOpen(for tabID: TabIdentifier, in collection: TabCollectionViewModel) {
+    /// The Duck.ai menu opens for `tabID`. `dotShowing` is what the tab bar draws: if the user saw the dot, it clears for this page.
+    func translateMenuWillOpen(for tabID: TabIdentifier, dotShowing: Bool) {
         guard translatablePages[tabID] != nil else { return }
-        let dotShowing = showsTranslateDot(for: tabID, in: collection)
         translatablePages[tabID]?.dotShownAtMenuOpen = dotShowing
-        translatablePages[tabID]?.isDotCleared = true
-        refreshTranslateDots()
+        if dotShowing {
+            translatablePages[tabID]?.isDotCleared = true
+            refreshTranslateDots()
+        }
     }
 
     func translate(tabID: TabIdentifier, in collection: TabCollectionViewModel) {

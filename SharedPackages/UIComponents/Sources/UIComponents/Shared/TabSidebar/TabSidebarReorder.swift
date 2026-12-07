@@ -17,9 +17,27 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif
+
+extension UTType {
+    /// A dragged sidebar row; private, so its tab ID never drops into text fields or other apps.
+    static let tabSidebarItem = UTType(exportedAs: "com.duckduckgo.tab-sidebar.item")
+}
+
+extension NSItemProvider {
+    /// Carries a sidebar row's ID under the private drag type only.
+    static func tabSidebarItem(_ id: TabSidebarItem.ID) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.tabSidebarItem.identifier, visibility: .all) { completion in
+            completion(Data(id.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+}
 
 /// Drop geometry from measured row frames, so rows of any height reorder correctly.
 enum TabSidebarReorder {
@@ -99,7 +117,8 @@ struct TabSidebarDropDelegate: DropDelegate {
         guard let draggingID, items.contains(where: { $0.id == draggingID }) else { return nil }
 #if os(macOS)
         // A drag released outside the sidebar leaves draggingID set; trust it only while it's the drag in flight.
-        guard NSPasteboard(name: .drag).string(forType: .string) == draggingID else {
+        let type = NSPasteboard.PasteboardType(UTType.tabSidebarItem.identifier)
+        guard NSPasteboard(name: .drag).data(forType: type) == Data(draggingID.utf8) else {
             self.draggingID = nil
             return nil
         }

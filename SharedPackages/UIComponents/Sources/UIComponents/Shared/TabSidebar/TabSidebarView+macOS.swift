@@ -85,7 +85,9 @@ struct TabSidebarMacRow: View {
         .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
+        .if(!isPinned) { view in
+            view.accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
+        }
         .accessibilityAction(named: strings.moveUp) { model.moveUp(item.id) }
         .accessibilityAction(named: strings.moveDown) { model.moveDown(item.id) }
         .if(item.audio != nil) { view in

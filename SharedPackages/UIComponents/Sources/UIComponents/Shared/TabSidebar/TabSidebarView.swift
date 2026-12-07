@@ -171,7 +171,7 @@ public struct TabSidebarView: View {
                     .background(rowFrameReader(for: item.id, in: Self.pinnedListCoordinateSpace))
                     .onDrag {
                         draggingID = item.id
-                        return NSItemProvider(object: item.id as NSString)
+                        return .tabSidebarItem(item.id)
                     }
                 }
             }
@@ -181,7 +181,7 @@ public struct TabSidebarView: View {
                 insertionIndicator(items: model.content.pinned, rowFrames: pinnedRowFrames, gap: pinnedDropGap,
                                    spacing: TabSidebarMetrics.pinnedRowSpacing)
             }
-            .onDrop(of: [UTType.plainText],
+            .onDrop(of: [.tabSidebarItem],
                     delegate: TabSidebarDropDelegate(model: model, items: model.content.pinned, rowFrames: pinnedRowFrames,
                                                      draggingID: $draggingID, gap: $pinnedDropGap))
             .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.pinned.map(\.id))
@@ -313,7 +313,7 @@ public struct TabSidebarView: View {
                 .background(rowFrameReader(for: item.id))
                 .onDrag {
                     draggingID = item.id
-                    return NSItemProvider(object: item.id as NSString)
+                    return .tabSidebarItem(item.id)
                 }
 #else
                 TabSidebarRow(item: item,
@@ -325,7 +325,7 @@ public struct TabSidebarView: View {
                 .background(rowFrameReader(for: item.id))
                 .onDrag {
                     draggingID = item.id
-                    return NSItemProvider(object: item.id as NSString)
+                    return .tabSidebarItem(item.id)
                 }
 #endif
             }
@@ -335,7 +335,7 @@ public struct TabSidebarView: View {
         .overlay(alignment: .topLeading) {
             insertionIndicator(items: model.content.tabs, rowFrames: rowFrames, gap: dropGap, spacing: TabSidebarMetrics.rowSpacing)
         }
-        .onDrop(of: [UTType.plainText],
+        .onDrop(of: [.tabSidebarItem],
                 delegate: TabSidebarDropDelegate(model: model, items: model.content.tabs, rowFrames: rowFrames,
                                                  draggingID: $draggingID, gap: $dropGap))
         .animation(reduceMotion ? nil : TabSidebarMetrics.rowAnimation, value: model.content.tabs.map(\.id))

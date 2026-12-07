@@ -437,6 +437,15 @@ final class TabSidebarListViewController: NSViewController {
 
 extension TabSidebarListViewController: TabSidebarRowDelegate {
 
+    /// The visible crash indicator of tab `id`, to anchor its explanation.
+    func crashIndicator(for id: TabIdentifier) -> NSView? {
+        collectionView.visibleItems().lazy
+            .compactMap { ($0 as? TabSidebarItemView)?.rowView }
+            .first { $0.item.id == id }
+            .map(\.crashButton)
+            .flatMap { $0.isHidden ? nil : $0 }
+    }
+
     func rowDidRequest(_ action: TabSidebarAction) {
         onAction(action)
     }

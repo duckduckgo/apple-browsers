@@ -31,6 +31,8 @@ final class TabSidebarContentAdapter {
     var contextMenu: (TabIdentifier) -> NSMenu? = { _ in nil }
     /// Menu for the sidebar's empty space.
     var sidebarMenu: () -> NSMenu? = { nil }
+    /// Shows or hides a tab's crash explanation, as the tab bar does from `TabCrashIndicatorModel.isShowingPopover`.
+    var onCrashInfoChange: (TabIdentifier, _ isShown: Bool) -> Void = { _, _ in }
     var isBurner: Bool { tabCollectionViewModel.isBurner }
 
     private let tabCollectionViewModel: TabCollectionViewModel
@@ -43,7 +45,7 @@ final class TabSidebarContentAdapter {
     private var collectionCancellables = Set<AnyCancellable>()
     private var pinnedTabsCancellable: AnyCancellable?
     /// Keyed by tab; holds the view model it observes, which loading or suspending a tab can replace.
-    private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellable: AnyCancellable)] = [:]
+    private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellables: [AnyCancellable])] = [:]
 
     // Changes are coalesced into one update per main-queue turn.
     private var needsRebuild = false
@@ -106,6 +108,10 @@ final class TabSidebarContentAdapter {
         case .toggleMute(let id):
             guard let index = tabIndex(of: id) else { return }
             tabCollectionViewModel.tabViewModel(at: index)?.tab.muteUnmuteTab()
+        case .toggleCrashInfo(let id):
+            viewModel(for: id)?.crashIndicatorModel.isShowingPopover.toggle()
+        case .dismissCrashInfo(let id):
+            viewModel(for: id)?.crashIndicatorModel.isShowingPopover = false
         case .beginDrag, .receiveTab, .endDrag, .openURL, .openText:
             handleDragAndDrop(action)
         }
@@ -256,13 +262,20 @@ final class TabSidebarContentAdapter {
         }
     }
 
-    private func subscribe(to viewModel: any TabBarViewModel) -> AnyCancellable {
+    private func subscribe(to viewModel: any TabBarViewModel) -> [AnyCancellable] {
         let id = viewModel.uuid
-        return Publishers.Merge4(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
-                                 viewModel.isLoadingPublisher.map { _ in () },
-                                 viewModel.faviconPublisher.map { _ in () },
-                                 viewModel.audioStatePublisher.map { _ in () })
+        let crash = viewModel.crashIndicatorModel
+        let changes = Publishers.Merge5(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
+                                        viewModel.isLoadingPublisher.map { _ in () },
+                                        viewModel.faviconPublisher.map { _ in () },
+                                        viewModel.audioStatePublisher.map { _ in () },
+                                        crash.$isShowingIndicator.dropFirst().map { _ in () })
             .sink { [weak self] in self?.setNeedsUpdate(id) }
+        let crashInfo = crash.$isShowingPopover
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] isShown in self?.onCrashInfoChange(id, isShown) }
+        return [changes, crashInfo]
     }
 
     static func item(_ viewModel: any TabBarViewModel) -> TabSidebarItem {
@@ -275,7 +288,8 @@ final class TabSidebarContentAdapter {
                               title: viewModel.title,
                               favicon: viewModel.favicon,
                               isLoading: showsLoading(viewModel),
-                              audio: audio)
+                              audio: audio,
+                              showsCrashIndicator: viewModel.crashIndicatorModel.isShowingIndicator)
     }
 
     /// Same rule as the tab bar's spinner: web pages only, and not once loading has failed.

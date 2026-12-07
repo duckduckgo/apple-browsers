@@ -31,13 +31,16 @@ struct TabSidebarItem: Hashable {
     var favicon: NSImage?
     var isLoading: Bool
     var audio: AudioState?
+    /// The tab's page crashed and reloaded; as the tab bar's crash indicator.
+    var showsCrashIndicator: Bool
 
-    init(id: TabIdentifier, title: String, favicon: NSImage? = nil, isLoading: Bool = false, audio: AudioState? = nil) {
+    init(id: TabIdentifier, title: String, favicon: NSImage? = nil, isLoading: Bool = false, audio: AudioState? = nil, showsCrashIndicator: Bool = false) {
         self.id = id
         self.title = title
         self.favicon = favicon
         self.isLoading = isLoading
         self.audio = audio
+        self.showsCrashIndicator = showsCrashIndicator
     }
 }
 
@@ -98,6 +101,10 @@ enum TabSidebarAction: Equatable {
     case move(TabIdentifier, toIndex: Int)
     case newTab
     case toggleMute(TabIdentifier)
+    /// The crash indicator was clicked: shows its explanation, or hides it if shown.
+    case toggleCrashInfo(TabIdentifier)
+    /// The crash explanation closed.
+    case dismissCrashInfo(TabIdentifier)
     /// A row's drag began; the tab bar's drag manager tracks it from here.
     case beginDrag(TabIdentifier)
     /// A tab from another window was dropped at `toIndex` among tabs.

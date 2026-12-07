@@ -159,4 +159,18 @@ final class TabSidebarContentAdapterTests {
         #expect(tabCollectionViewModel.tabCollection.tabs[1].content.urlForWebView == url)
         #expect(tabCollectionViewModel.selectionIndex == .unpinned(1))
     }
+
+    @available(macOS 13, *)
+    @Test("Clicking the crash indicator toggles its explanation, as on the tab bar", .timeLimit(.minutes(1)))
+    func crashInfoToggles() {
+        var shown: [Bool] = []
+        adapter.onCrashInfoChange = { id, isShown in
+            if id == self.first.uuid { shown.append(isShown) }
+        }
+        adapter.handle(.toggleCrashInfo(first.uuid))
+        #expect(first.crashIndicatorModel.isShowingPopover)
+        adapter.handle(.dismissCrashInfo(first.uuid))
+        #expect(!first.crashIndicatorModel.isShowingPopover)
+        #expect(shown == [true, false])
+    }
 }

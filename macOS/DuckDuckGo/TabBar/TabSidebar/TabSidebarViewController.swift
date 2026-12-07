@@ -196,7 +196,34 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         list.sidebarMenu = { [weak adapter] in adapter?.sidebarMenu() }
         list.setContent(adapter.content, animated: false)
         adapter.onContentChange = { [weak list] content in list?.setContent(content, animated: true) }
+        adapter.onCrashInfoChange = { [weak self] id, isShown in self?.setCrashInfoShown(isShown, for: id) }
         return list
+    }
+
+    private weak var crashInfoViewController: PopoverMessageViewController?
+
+    /// The tab bar's crash explanation, anchored on the row's indicator.
+    private func setCrashInfoShown(_ isShown: Bool, for id: TabIdentifier) {
+        guard isShown else {
+            crashInfoViewController?.dismiss()
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let anchor = listViewController.crashIndicator(for: id) else {
+                self?.adapter.handle(.dismissCrashInfo(id))
+                return
+            }
+            let dismiss: () -> Void = { [weak adapter] in adapter?.handle(.dismissCrashInfo(id)) }
+            let viewController = PopoverMessageViewController(title: UserText.tabCrashPopoverTitle,
+                                                              message: UserText.tabCrashPopoverMessage,
+                                                              autoDismissDuration: nil,
+                                                              maxWidth: TabCrashIndicatorModel.Const.popoverWidth,
+                                                              presentMultiline: true,
+                                                              clickAction: dismiss,
+                                                              onDismiss: dismiss)
+            crashInfoViewController = viewController
+            viewController.show(onParent: self, relativeTo: anchor, behavior: .semitransient)
+        }
     }
 
     private func updateList() {

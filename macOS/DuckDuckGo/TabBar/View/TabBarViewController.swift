@@ -3166,7 +3166,8 @@ extension TabBarViewController: TabBarViewItemDelegate {
     }
 
     func tabBarViewItemDidUpdateCrashInfoPopoverVisibility(_ tabBarViewItem: TabBarViewItem, sender: NSButton, shouldShow: Bool) {
-        guard shouldShow else {
+        // The tab sidebar shows it while the tab bar is hidden.
+        guard shouldShow, !view.isHidden else {
             crashPopoverViewController?.dismiss()
             return
         }

@@ -69,6 +69,8 @@ final class TabSidebarRowView: NSView {
     private let titleView = TabSidebarTitleView()
     private let audioButton = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.audio, cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
     private let closeButton = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.closeSmall, cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
+    /// Anchors the crash explanation.
+    let crashButton = TabSidebarPlateButton(glyph: NSImage(resource: .tabCrash), cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
 
     init() {
         super.init(frame: .zero)
@@ -78,7 +80,7 @@ final class TabSidebarRowView: NSView {
         plateLayer.cornerRadius = TabSidebarMetrics.cornerRadius
         plateLayer.cornerCurve = .circular
         layer?.addSublayer(plateLayer)
-        for button in [audioButton, closeButton] {
+        for button in [crashButton, audioButton, closeButton] {
             button.restColor = nil
             button.hoverColor = .controlsFillPrimary
             button.pressedColor = .controlsFillTertiary
@@ -87,7 +89,9 @@ final class TabSidebarRowView: NSView {
         audioButton.action = { [weak self] in self?.send(.toggleMute) }
         closeButton.action = { [weak self] in self?.send(.close) }
         closeButton.label = strings.closeTab
-        for subview in [faviconView, titleView, audioButton, closeButton] {
+        crashButton.action = { [weak self] in self?.send(.toggleCrashInfo) }
+        crashButton.label = UserText.tabCrashPopoverTitle
+        for subview in [faviconView, titleView, crashButton, audioButton, closeButton] {
             addSubview(subview)
         }
         setAccessibilityElement(true)
@@ -117,7 +121,7 @@ final class TabSidebarRowView: NSView {
         self.state = state
         if self.style != style {
             self.style = style
-            [audioButton, closeButton].forEach { $0.style = style }
+            [crashButton, audioButton, closeButton].forEach { $0.style = style }
             faviconView.style = style
             titleView.textColor = style.color(.textPrimary)
         }
@@ -146,10 +150,11 @@ final class TabSidebarRowView: NSView {
     }
 
     private var showsAudio: Bool { !state.isCompact && item.audio != nil }
+    private var showsCrash: Bool { !state.isCompact && item.showsCrashIndicator }
 
     private var accessoryWidth: CGFloat {
         guard !state.isCompact else { return 0 }
-        let count = CGFloat((showsAudio ? 1 : 0) + (showsClose ? 1 : 0))
+        let count = CGFloat((showsCrash ? 1 : 0) + (showsAudio ? 1 : 0) + (showsClose ? 1 : 0))
         guard count > 0 else { return 0 }
         return count * TabSidebarMetrics.accessoryButtonSize + (count - 1) * TabSidebarMetrics.accessorySpacing
     }
@@ -185,6 +190,8 @@ final class TabSidebarRowView: NSView {
             closeButton.frame = NSRect(x: x, y: buttonY, width: side, height: side)
             if !closeButton.isHidden { x -= side + metrics.accessorySpacing }
             audioButton.frame = NSRect(x: x, y: buttonY, width: side, height: side)
+            if !audioButton.isHidden { x -= side + metrics.accessorySpacing }
+            crashButton.frame = NSRect(x: x, y: buttonY, width: side, height: side)
         }
     }
 
@@ -208,6 +215,7 @@ final class TabSidebarRowView: NSView {
     private func updateAccessoryVisibility() {
         closeButton.isHidden = !showsClose
         audioButton.isHidden = !showsAudio
+        crashButton.isHidden = !showsCrash
         faviconView.alphaValue = state.isCompact && showsClose ? 0 : 1
     }
 
@@ -285,12 +293,16 @@ final class TabSidebarRowView: NSView {
         if item.audio != nil {
             actions.append(NSAccessibilityCustomAction(name: muteLabel) { [weak self] in self?.send(.toggleMute) ?? false })
         }
+        if showsCrash {
+            actions.append(NSAccessibilityCustomAction(name: UserText.tabCrashPopoverTitle) { [weak self] in self?.send(.toggleCrashInfo) ?? false })
+        }
         return actions
     }
 
     private enum RowAction {
         case close
         case toggleMute
+        case toggleCrashInfo
     }
 
     @discardableResult
@@ -298,6 +310,7 @@ final class TabSidebarRowView: NSView {
         switch action {
         case .close: delegate?.rowDidRequest(.close(item.id))
         case .toggleMute: delegate?.rowDidRequest(.toggleMute(item.id))
+        case .toggleCrashInfo: delegate?.rowDidRequest(.toggleCrashInfo(item.id))
         }
         return true
     }

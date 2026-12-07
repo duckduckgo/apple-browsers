@@ -1179,7 +1179,16 @@ class MainViewController: UIViewController {
             .subscribe(on: DispatchQueue.global(qos: .utility))
             .replaceError(with: 0)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.duckAIChatCount = $0 }
+            .sink { [weak self] count in
+                self?.duckAIChatCount = count
+                self?.refreshEscapeHatchChatPreview()
+            }
+    }
+
+    /// Deleting a chat changes the count, and the Return to card would otherwise keep showing its reply.
+    private func refreshEscapeHatchChatPreview() {
+        guard let currentNTPEscapeHatch else { return }
+        escapeHatchModelBuilder.refreshDuckAIGridItem(of: currentNTPEscapeHatch)
     }
 
     /// `false` when Duck.ai is turned off in Settings, since its chats aren't offered then.

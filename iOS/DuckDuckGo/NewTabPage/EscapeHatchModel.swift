@@ -65,6 +65,7 @@ final class EscapeHatchModel: ObservableObject {
 
     @Published private(set) var openTabCount: Int = 0
     @Published private(set) var isTargetTabPresent: Bool = true
+    @Published private(set) var duckAIGridItem: DuckAIGridItem?
     private let afterInactivityOptionAdapter: AfterInactivityOptionAdapter
     private let lastTabShortcutAdapter: LastTabShortcutAdapter
     private var cancellables = [AnyCancellable]()
@@ -75,7 +76,6 @@ final class EscapeHatchModel: ObservableObject {
     let domain: String?
     let targetTab: Tab
     let thumbnail: UIImage?
-    let duckAIGridItem: DuckAIGridItem?
     let duckAIThumbnailLoader: DuckAIThumbnailLoading?
     /// `false` for tab-switcher-only hatches, so the card never appears (it would be empty: no tab to return to).
     let hasReturnToTabCard: Bool
@@ -207,6 +207,11 @@ extension EscapeHatchModel {
     /// Current "After Inactivity" option, shown as the menu row's subtitle. Changing it happens in Settings.
     var afterInactivityOption: AfterInactivityOption {
         afterInactivityOptionAdapter.afterInactivityOption
+    }
+
+    func updateDuckAIGridItem(_ item: DuckAIGridItem?) {
+        guard duckAIGridItem != item else { return }
+        duckAIGridItem = item
     }
 
     var isFireTab: Bool {

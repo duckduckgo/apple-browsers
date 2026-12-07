@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Combine
 import CoreGraphics
 import struct SwiftUI.AnyView
 import struct SwiftUI.Text
@@ -182,6 +183,34 @@ struct EscapeHatchModelTests {
         #expect(router.closeCalls.count == 1)
         #expect(router.closeCalls.first === targetTab)
         #expect(router.burnImmediatelyCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Updating the Duck.ai chat content publishes only when it changes", .timeLimit(.minutes(1)))
+    func updatingDuckAIGridItemPublishesOnlyOnChange() {
+        let chatContent = DuckAIGridItem.text(title: "Chat", snippet: "Reply")
+        let sut = EscapeHatchModel(
+            title: "Chat",
+            subtitle: "Duck.ai",
+            tabType: .aiChat,
+            domain: nil,
+            targetTab: Tab(uid: "chat-tab"),
+            duckAIGridItem: chatContent,
+            tabsSource: StaticEscapeHatchTabsSource(tabs: []),
+            router: SpyRouter(),
+            afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: MockKeyValueFileStore()),
+            lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: MockKeyValueFileStore())
+        )
+        var changeCount = 0
+        let cancellable = sut.objectWillChange.sink { changeCount += 1 }
+
+        sut.updateDuckAIGridItem(chatContent)
+        #expect(changeCount == 0)
+
+        sut.updateDuckAIGridItem(nil)
+        #expect(sut.duckAIGridItem == nil)
+        #expect(changeCount == 1)
+        cancellable.cancel()
     }
 
     @available(iOS 16, *)

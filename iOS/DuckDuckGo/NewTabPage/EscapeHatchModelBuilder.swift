@@ -80,6 +80,11 @@ struct EscapeHatchModelBuilder {
         )
     }
 
+    /// Reads the card's chat content again, so a chat deleted after the card was built stops showing.
+    func refreshDuckAIGridItem(of model: EscapeHatchModel) {
+        model.updateDuckAIGridItem(duckAIGridItem(for: model.targetTab, tabType: model.tabType))
+    }
+
     private func makeCardModel(targetTab: Tab, router: EscapeHatchActionRouter) -> EscapeHatchModel? {
         if targetTab.fireTab {
             guard targetTab.link != nil || targetTab.isAITab else { return nil }
@@ -115,7 +120,7 @@ struct EscapeHatchModelBuilder {
             domain: domain,
             targetTab: targetTab,
             thumbnail: targetTab.fireTab ? nil : previewsSource.preview(for: targetTab),
-            duckAIGridItem: tabType == .aiChat ? duckAIGridContentProvider?.gridItem(for: targetTab, liveVoiceActive: false) : nil,
+            duckAIGridItem: duckAIGridItem(for: targetTab, tabType: tabType),
             duckAIThumbnailLoader: duckAIGridContentProvider,
             tabsSource: tabManager,
             router: router,
@@ -124,5 +129,9 @@ struct EscapeHatchModelBuilder {
             onShortcutHidden: { [instrumentation] in instrumentation.escapeHatchHiddenFromMenu() },
             instrumentation: instrumentation
         )
+    }
+
+    private func duckAIGridItem(for targetTab: Tab, tabType: EscapeHatchModel.TabType) -> DuckAIGridItem? {
+        tabType == .aiChat ? duckAIGridContentProvider?.gridItem(for: targetTab, liveVoiceActive: false) : nil
     }
 }

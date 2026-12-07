@@ -128,7 +128,7 @@ struct TabSidebarListRowTests {
         let sections = collectionView.accessibilityChildren() ?? []
         let first = try #require(sections.first as? NSObject)
         let label = first.perform(#selector(NSView.accessibilityLabel))?.takeUnretainedValue() as? String
-        #expect(label == TabSidebarStrings.current.pinnedTabs)
+        #expect(label == UserText.tabSidebarPinnedTabs)
     }
 
     @available(macOS 13, *)

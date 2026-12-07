@@ -212,7 +212,6 @@ final class TabSidebarFaviconImageView: NSView {
 
     private func updateGlyph() {
         needsDisplay = true
-        glyphView.frame = bounds
         if let tintColor, let template = image?.copy() as? NSImage {
             template.isTemplate = true
             glyphView.image = template

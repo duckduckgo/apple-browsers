@@ -8,8 +8,25 @@
             "appVersion",
             {
                 "key": "segments",
-                "description": "Comma-separated, alphabetically sorted segments the install qualifies for at that moment, from daily, high_volume, single_use, weekly.",
-                "type": "string"
+                "description": "Comma-separated, alphabetically sorted segments the install qualifies for at that moment.",
+                "type": "string",
+                "enum": [
+                    "daily",
+                    "high_volume",
+                    "single_use",
+                    "weekly",
+                    "daily,high_volume",
+                    "daily,single_use",
+                    "daily,weekly",
+                    "high_volume,single_use",
+                    "high_volume,weekly",
+                    "single_use,weekly",
+                    "daily,high_volume,single_use",
+                    "daily,high_volume,weekly",
+                    "daily,single_use,weekly",
+                    "high_volume,single_use,weekly",
+                    "daily,high_volume,single_use,weekly"
+                ]
             }
         ]
     },

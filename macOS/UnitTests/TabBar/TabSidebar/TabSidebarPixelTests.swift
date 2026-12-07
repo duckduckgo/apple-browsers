@@ -125,8 +125,8 @@ struct TabSidebarPixelTests {
 
         adapter.handle(.move(first.uuid, toIndex: 1))
         adapter.handle(.move(pinned.uuid, toIndex: 1))
-        adapter.handle(.move(second.uuid, toIndex: 0))
-        adapter.handle(.move(second.uuid, toIndex: 0))
+        adapter.handle(.move(second.uuid, toIndex: 1))
+        adapter.handle(.move(second.uuid, toIndex: 1))
         adapter.handle(.move(first.uuid, toIndex: 5))
 
         #expect(spy.events == ["reordered:tabs", "reordered:pinned", "reordered:tabs"])

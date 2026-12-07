@@ -61,6 +61,54 @@
         }
       }
     },
+    "tab.context.menu.show-tabs-vertically" : {
+      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Vertically"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand-while-hovering" : {
+      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand While Hovering"
+          }
+        }
+      }
+    },
+    "tab.sidebar.options" : {
+      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar Options"
+          }
+        }
+      }
+    },
+    "tab.sidebar.show-tabs-horizontally" : {
+      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Horizontally"
+          }
+        }
+      }
+    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {

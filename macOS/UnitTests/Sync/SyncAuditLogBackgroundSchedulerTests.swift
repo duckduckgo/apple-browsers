@@ -29,6 +29,11 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
     private var activities: [NativeActivityMock] = []
     private var onSchedule: (() -> Void)?
 
+    override func tearDown() {
+        activities.removeAll()
+        onSchedule = nil
+    }
+
     private func makeActivity(identifier: String) -> NSBackgroundActivityScheduler {
         let activity = NativeActivityMock(identifier: identifier)
         activity.onSchedule = onSchedule
@@ -128,7 +133,7 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
 
         let original = try XCTUnwrap(activities.last)
         enabled = false
-        scheduler.updateEligibility()
+        scheduler.refreshSchedule()
         XCTAssertTrue(original.wasInvalidated)
         response?.resume()
         await fulfillment(of: [completed], timeout: 1)
@@ -136,7 +141,7 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
         XCTAssertEqual(calls, 1)
 
         enabled = true
-        scheduler.updateEligibility()
+        scheduler.refreshSchedule()
         XCTAssertEqual(activities.count, 2)
         try await runActivity(original)
         XCTAssertEqual(calls, 1)
@@ -214,7 +219,7 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
         scheduler.scheduleDebugPoll(after: 30)
         let disabled = try XCTUnwrap(activities.last)
         enabled = false
-        scheduler.updateEligibility()
+        scheduler.refreshSchedule()
         try await runActivity(disabled)
         XCTAssertEqual(calls, 0)
     }
@@ -245,7 +250,7 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
             onSchedule = nil
         }
 
-        for flag in requiredFlags {
+        for flag in Self.requiredFlags {
             try await verifyDisabled {
                 flags.isFeatureOn[flag.rawValue] = false
                 flags.updates.send(())
@@ -341,10 +346,10 @@ final class SyncAuditLogBackgroundSchedulerTests: XCTestCase {
         XCTAssertEqual(activities.count, 1)
     }
 
-    private let requiredFlags: [FeatureFlag] = [.syncLoginAuditLog, .syncLoginNotification, .syncAuditLogBackgroundPolling]
+    private static let requiredFlags: [FeatureFlag] = [.syncLoginAuditLog, .syncLoginNotification, .syncAuditLogBackgroundPolling]
 
     private func makeSettings(flags: MockSyncFeatureFlagger, authorization: UserNotificationAuthorizationServicing) throws -> SyncNotificationSettings {
-        for flag in requiredFlags { flags.isFeatureOn[flag.rawValue] = true }
+        for flag in Self.requiredFlags { flags.isFeatureOn[flag.rawValue] = true }
         let suiteName = "SyncAuditLogBackgroundSchedulerTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         addTeardownBlock { defaults.removePersistentDomain(forName: suiteName) }

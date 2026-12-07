@@ -229,7 +229,7 @@ final class SyncDebugMenu: NSMenu {
         scheduler.scheduleDebugPoll(after: delay)
         Task {
             await showAlert(title: "Background poll request queued",
-                            message: "Earliest start: \(delay) seconds from now. Keep DuckDuckGo running. macOS decides when the poll runs. Normal eligibility rules still apply.")
+                            message: "Requested delay: \(delay) seconds. Keep DuckDuckGo running. macOS decides when the poll runs. Normal eligibility rules still apply.")
         }
     }
 

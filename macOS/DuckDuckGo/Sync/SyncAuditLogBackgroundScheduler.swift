@@ -70,7 +70,7 @@ final class SyncAuditLogBackgroundScheduler {
             syncService.authStatePublisher.asVoid()
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] in self?.updateEligibility() }
+        .sink { [weak self] in self?.refreshSchedule() }
         .store(in: &cancellables)
 
         notificationSettings.authorizationUpdates
@@ -86,10 +86,10 @@ final class SyncAuditLogBackgroundScheduler {
             confirmScreenUnlockedIfUnknown()
         }
         isStarted = true
-        updateEligibility()
+        refreshSchedule()
     }
 
-    func updateEligibility() {
+    func refreshSchedule() {
         guard isStarted, isEnabled() else {
             registrations.removeValue(forKey: .periodic)?.activity.invalidate()
             activePoll?.cancel()

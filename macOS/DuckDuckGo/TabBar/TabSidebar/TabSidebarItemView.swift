@@ -317,6 +317,17 @@ final class TabSidebarRowView: NSView {
         }
     }
 
+    /// Middle-click closes the tab, as in the tab bar.
+    override func otherMouseDown(with event: NSEvent) {
+        guard event.buttonNumber == 2 else {
+            super.otherMouseDown(with: event)
+            return
+        }
+        // Each click of a quick run closes a tab, instead of counting as one multi-click.
+        (NSApp as? Application)?.shouldResetClickCountForNextEventOfTypes = [event.type]
+        send(.close)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         delegate?.rowMenu(for: item.id)
     }

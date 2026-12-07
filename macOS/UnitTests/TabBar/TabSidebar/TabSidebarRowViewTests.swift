@@ -83,6 +83,14 @@ struct TabSidebarRowViewTests {
 @Suite("Tab sidebar row pointer")
 struct TabSidebarRowPointerTests {
 
+    private final class Delegate: TabSidebarRowDelegate {
+        var actions: [TabSidebarAction] = []
+        func rowDidRequest(_ action: TabSidebarAction) { actions.append(action) }
+        func rowMenu(for id: TabIdentifier) -> NSMenu? { nil }
+        func rowMoveAction(for id: TabIdentifier, by offset: Int) -> TabSidebarAction? { nil }
+        func rowDidBeginDrag(_ row: TabSidebarRowView, event: NSEvent) {}
+    }
+
     private func makeRow(in window: NSWindow) -> TabSidebarRowView {
         let row = TabSidebarRowView()
         row.frame = NSRect(x: 0, y: 0, width: 240, height: TabSidebarMetrics.rowHeight)
@@ -111,6 +119,25 @@ struct TabSidebarRowPointerTests {
         row.frame.origin.y = 60
         row.refreshHover(atWindowPoint: inside)
         #expect(!row.isHovered)
+    }
+
+    @available(macOS 13, *)
+    @Test("Middle-click closes the tab; other buttons don't", .timeLimit(.minutes(1)))
+    func middleClickCloses() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let row = makeRow(in: window)
+        let delegate = Delegate()
+        row.delegate = delegate
+
+        func click(_ button: CGMouseButton) throws -> NSEvent {
+            let cgEvent = try #require(CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: .zero, mouseButton: button))
+            return try #require(NSEvent(cgEvent: cgEvent))
+        }
+        row.otherMouseDown(with: try click(CGMouseButton(rawValue: 3)!))
+        #expect(delegate.actions.isEmpty)
+        row.otherMouseDown(with: try click(.center))
+        #expect(delegate.actions == [.close("a")])
     }
 }
 

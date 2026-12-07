@@ -113,9 +113,10 @@ extension MainViewController {
         // Voice and Duck.ai's `hideChatInput` hide the input, and its button with it.
         let isInputShown = tab?.fullTabChatInputContainer?.isHidden == false
         let isBesideInput = container?.floatingButtonCoversPage == true && isInputShown
-        container?.setFloatingButtonsHidden(isBesideInput)
-        guard let coordinator = unifiedToggleInputCoordinator else { return }
-        coordinator.viewController.setFlankingAccessoriesVisible(isBesideInput && coordinator.isAITabCollapsed ? .chats : [])
+        // Only the collapsed input has room for Chats; while it's expanded the floating button stays.
+        let isChatsInInput = isBesideInput && unifiedToggleInputCoordinator?.isAITabCollapsed == true
+        container?.setFloatingButtonsHidden(chats: isChatsInInput, bottom: isBesideInput)
+        unifiedToggleInputCoordinator?.viewController.setFlankingAccessoriesVisible(isChatsInInput ? .chats : [])
     }
 
     /// Loads that skip `addTab`/`loadUrl` (background tabs, links, history) still carry `sidebar=open`.
@@ -465,7 +466,8 @@ final class IPadChatListSidebarContainerView: UIView {
     fileprivate(set) var isOpen = false
     fileprivate(set) var isOverlay = false
     private var tabWidth: CGFloat = 0
-    private var areFloatingButtonsHidden = false
+    private var isFloatingChatsButtonHidden = false
+    private var areFloatingBottomButtonsHidden = false
     private var showsUpgradeButton = false
 
     func setShowsUpgradeButton(_ shows: Bool) {
@@ -479,10 +481,11 @@ final class IPadChatListSidebarContainerView: UIView {
         tabWidth > 0 && tabWidth < Constants.minimumChatWidthForFloatingButton
     }
 
-    /// The input carries Chats in narrow windows, in the slot New Chat would take.
-    func setFloatingButtonsHidden(_ isHidden: Bool) {
-        guard isHidden != areFloatingButtonsHidden else { return }
-        areFloatingButtonsHidden = isHidden
+    /// Narrow windows move Chats into the collapsed input, and New and Upgrade give way to the input at the bottom.
+    func setFloatingButtonsHidden(chats: Bool, bottom: Bool) {
+        guard chats != isFloatingChatsButtonHidden || bottom != areFloatingBottomButtonsHidden else { return }
+        isFloatingChatsButtonHidden = chats
+        areFloatingBottomButtonsHidden = bottom
         applyOpenState(isOpen)
     }
 
@@ -529,10 +532,10 @@ final class IPadChatListSidebarContainerView: UIView {
         newChatButton.alpha = isOpen ? 0 : 1
         upgradeButton.alpha = isOpen ? 0 : 1
         accessibilityElementsHidden = !isOpen
-        showChatsButton.isHidden = areFloatingButtonsHidden
-        showChatsButton.isAccessibilityElement = !isOpen && !areFloatingButtonsHidden
+        showChatsButton.isHidden = isFloatingChatsButtonHidden
+        showChatsButton.isAccessibilityElement = !isOpen && !isFloatingChatsButtonHidden
         // A narrow window's input spans the tab under the button.
-        let hidesNewChatButton = isOverlay || areFloatingButtonsHidden
+        let hidesNewChatButton = isOverlay || areFloatingBottomButtonsHidden
         newChatButton.isHidden = hidesNewChatButton
         newChatButton.isAccessibilityElement = !isOpen && !hidesNewChatButton
         let hidesUpgradeButton = hidesNewChatButton || !showsUpgradeButton

@@ -61,7 +61,7 @@ final class TabSidebarPlateButton: NSView {
     var style: TabSidebarStyle? { didSet { updateColors(animated: false) } }
     var restColor: DesignSystemColor?
     var hoverColor: DesignSystemColor = .controlsFillSecondary
-    var pressedColor: DesignSystemColor = .controlsFillTertiary
+    private let pressedColor: DesignSystemColor = .controlsFillTertiary
     var action: () -> Void = {}
 
     private let plateLayer = CALayer()

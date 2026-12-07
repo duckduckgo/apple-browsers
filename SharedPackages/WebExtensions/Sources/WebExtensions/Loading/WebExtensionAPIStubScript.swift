@@ -403,7 +403,9 @@ public enum WebExtensionAPIStubScript {
                 return wrapper;
             }
             define(onCommitted, "addListener", function(listener) {
-                return addListener.call(onCommitted, wrapperFor(listener));
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = wrapperFor(listener);
+                return addListener.apply(onCommitted, args);
             });
             define(onCommitted, "removeListener", function(listener) {
                 return removeListener.call(onCommitted, wrapperFor(listener));

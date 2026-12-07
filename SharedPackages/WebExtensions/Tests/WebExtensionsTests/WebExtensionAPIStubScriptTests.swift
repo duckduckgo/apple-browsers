@@ -323,6 +323,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("committed[0].transitionType === 'link' && committed[0].transitionQualifiers.length === 0")
         try assertTrue("committed[0].url === 'https://example.com/'")
         try assertTrue("committed[1].transitionType === 'typed' && committed[1].transitionQualifiers[0] === 'from_address_bar'")
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === true")
+        try assertTrue("commitFilters[0].url[0].hostEquals === 'example.com'")
     }
 
     func testWhenRoboFormRemovesItsCommitListener_ThenItNoLongerHearsNavigations() throws {
@@ -2783,8 +2785,12 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     private func installFakeOnCommitted() throws {
         context.evaluateScript("""
         var commitListeners = [];
+        var commitFilters = [];
         chrome.webNavigation.onCommitted = {
-            addListener: function(listener) { commitListeners.push(listener); },
+            addListener: function(listener, filter) {
+                commitListeners.push(listener);
+                commitFilters.push(filter);
+            },
             removeListener: function(listener) {
                 commitListeners = commitListeners.filter(function(item) { return item !== listener; });
             },
@@ -2794,12 +2800,12 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
-    /// Registers `recordCommit`, which collects the details it gets in `committed`.
+    /// Registers `recordCommit` for `example.com`, which collects the details it gets in `committed`.
     private func addRecordingCommitListener() throws {
         context.evaluateScript("""
         var committed = [];
         function recordCommit(details) { committed.push(details); }
-        chrome.webNavigation.onCommitted.addListener(recordCommit);
+        chrome.webNavigation.onCommitted.addListener(recordCommit, { url: [{ hostEquals: 'example.com' }] });
         """)
         try assertNoExceptions()
     }

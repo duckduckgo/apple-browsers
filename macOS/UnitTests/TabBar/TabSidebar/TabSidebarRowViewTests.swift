@@ -40,6 +40,19 @@ struct TabSidebarRowViewTests {
     }
 
     @available(macOS 13, *)
+    @Test("A rail badge hangs past the row's corner without widening its hover area", .timeLimit(.minutes(1)))
+    func railBadgeOverhangKeepsHoverToRow() throws {
+        let rail = row(TabSidebarItem(id: "a", title: "A", audio: .playing), isCompact: true)
+        let parent = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 400))
+        parent.addSubview(rail)
+        rail.updateTrackingAreas()
+
+        let badge = try #require(rail.subviews.first { !$0.isHidden && $0.frame.maxX > rail.bounds.maxX })
+        #expect(badge.frame == NSRect(x: 42, y: -4, width: 14, height: 14))
+        #expect(rail.trackingAreas.allSatisfy { $0.rect == rail.bounds })
+    }
+
+    @available(macOS 13, *)
     @Test("A rail badge shows crash over audio, else audio, else nothing", .timeLimit(.minutes(1)))
     func railBadgePrefersCrash() {
         #expect(TabSidebarItem(id: "a", title: "", audio: .playing, showsCrashIndicator: true).railBadge == .crash)
@@ -55,7 +68,7 @@ struct TabSidebarRowViewTests {
         let anchor = try #require(rail.crashIndicator)
         #expect(!anchor.isHidden)
         #expect(anchor !== rail.crashButton)
-        #expect(anchor.frame.size == CGSize(width: 20, height: 20))
+        #expect(anchor.frame.size == CGSize(width: 14, height: 14))
 
         let expanded = row(TabSidebarItem(id: "a", title: "A", showsCrashIndicator: true), isCompact: false)
         #expect(expanded.crashIndicator === expanded.crashButton)

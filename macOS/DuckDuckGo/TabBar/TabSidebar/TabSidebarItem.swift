@@ -185,6 +185,11 @@ enum TabSidebarMetrics {
     static let listBottomPadding: CGFloat = 8
     static let faviconSize: CGFloat = 16
     static let accessoryButtonSize: CGFloat = 20
+    /// The rail's audio and crash badge, in the row's top-right corner.
+    static let railBadgeSize: CGFloat = 14
+    /// How far the badge hangs past the row's top and right edges.
+    static let railBadgeOverhang: CGFloat = 4
+    static let railBadgeGlyphSize: CGFloat = 10
     static let accessorySpacing: CGFloat = 4
     static let insertionIndicatorHeight: CGFloat = 2
 

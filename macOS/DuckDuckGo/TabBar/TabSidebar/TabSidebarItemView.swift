@@ -117,7 +117,23 @@ final class TabSidebarRowView: NSView {
         fatalError("TabSidebarRowView: Bad initializer")
     }
 
-    private lazy var hoverTrackingArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)
+    private lazy var hoverTrackingArea = makeHoverTrackingArea()
+
+    /// Bounds clipped to the scroll view, not `visibleRect`: an unclipped row's visible rect spans its whole superview.
+    private func makeHoverTrackingArea() -> NSTrackingArea {
+        var rect = bounds
+        if let clipView = enclosingScrollView?.contentView {
+            rect = rect.intersection(convert(clipView.bounds, from: clipView))
+        }
+        return NSTrackingArea(rect: rect.isNull ? .zero : rect, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        removeTrackingArea(hoverTrackingArea)
+        hoverTrackingArea = makeHoverTrackingArea()
+        addTrackingArea(hoverTrackingArea)
+    }
 
     override var isFlipped: Bool { true }
 
@@ -166,7 +182,7 @@ final class TabSidebarRowView: NSView {
 
     private var showsAudio: Bool { !state.isCompact && item.audio != nil }
     private var showsCrash: Bool { !state.isCompact && item.showsCrashIndicator }
-    /// Stays over the rail's close button, as audio stays beside it in the tab bar's compact tabs.
+    /// Stays clickable beside the rail's close button, so mute is always one click away.
     private var showsRailBadge: Bool { state.isCompact && item.railBadge != nil }
 
     /// The visible crash indicator, to anchor its explanation.
@@ -178,14 +194,20 @@ final class TabSidebarRowView: NSView {
     private func configureRailBadge() {
         switch item.railBadge {
         case .crash:
-            railBadge.image = NSImage(resource: .tabCrash)
+            railBadge.image = railBadgeGlyph(.tabCrash)
             railBadge.toolTip = UserText.tabCrashPopoverTitle
         case .audio(let audio):
-            railBadge.image = NSImage(resource: audio == .muted ? .audioMute : .audio)
+            railBadge.image = railBadgeGlyph(audio == .muted ? .audioMute : .audio)
             railBadge.toolTip = muteLabel
         case nil:
             break
         }
+    }
+
+    private func railBadgeGlyph(_ resource: ImageResource) -> NSImage {
+        let glyph = NSImage(resource: resource).copy() as? NSImage ?? NSImage(resource: resource)
+        glyph.size = NSSize(width: TabSidebarMetrics.railBadgeGlyphSize, height: TabSidebarMetrics.railBadgeGlyphSize)
+        return glyph
     }
 
     @objc private func railBadgeAction() {
@@ -225,8 +247,10 @@ final class TabSidebarRowView: NSView {
         if state.isCompact {
             // Centred over the favicon it replaces.
             closeButton.frame = NSRect(x: railFaviconInset + (metrics.faviconSize - side) / 2, y: buttonY, width: side, height: side)
-            // Offset (8, 8) from the 20pt favicon frame, up and to the right.
-            railBadge.frame = faviconView.frame.offsetBy(dx: 8, dy: -8)
+            // Hangs off the row's top-right corner, clear of the close button over the favicon.
+            let badge = TabSidebarMetrics.railBadgeSize
+            let overhang = TabSidebarMetrics.railBadgeOverhang
+            railBadge.frame = NSRect(x: state.railRowWidth + overhang - badge, y: -overhang, width: badge, height: badge)
             railBadge.cornerRadius = railBadge.frame.height / 2
         } else {
             var x = bounds.width - metrics.rowHorizontalPadding - side
@@ -255,11 +279,22 @@ final class TabSidebarRowView: NSView {
         TabSidebarFill.set(plateLayer, to: color, animated: animated)
     }
 
+    /// The badge's overhang stays clickable outside the row's bounds.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if showsRailBadge, let superview, railBadge.frame.contains(convert(point, from: superview)) {
+            return railBadge
+        }
+        return super.hitTest(point)
+    }
+
     private func updateAccessoryVisibility() {
         closeButton.isHidden = !showsClose
         audioButton.isHidden = !showsAudio
         crashButton.isHidden = !showsCrash
         railBadge.isHidden = !showsRailBadge
+        // The rail badge hangs past the row's corner.
+        clipsToBounds = !showsRailBadge
+        layer?.masksToBounds = !showsRailBadge
         faviconView.alphaValue = state.isCompact && showsClose ? 0 : 1
     }
 

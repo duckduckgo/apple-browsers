@@ -19,7 +19,6 @@
 
 import XCTest
 @_spi(Testing) import Persistence
-@_spi(Testing) import WideEvent
 import Bookmarks
 import DDGSync
 @_spi(Testing) import WideEvent

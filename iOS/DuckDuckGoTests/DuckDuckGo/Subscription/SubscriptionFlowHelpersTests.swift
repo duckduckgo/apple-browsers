@@ -24,8 +24,7 @@ import Common
 import PrivacyConfig
 @_spi(Testing) import WideEvent
 @testable import DuckDuckGo
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
 @MainActor
 @Suite("Subscription flow configuration")

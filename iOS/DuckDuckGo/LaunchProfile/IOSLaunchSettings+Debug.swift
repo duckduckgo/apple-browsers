@@ -34,6 +34,7 @@ extension IOSLaunchSettings {
 
     static func debugMenu(appSettings: AppSettings,
                           appDefaults: UserDefaults,
+                          setLaunchArgument: @escaping SetLaunchArgument,
                           aiChatDebugSettings: AIChatDebugSettingsHandling,
                           statistics: StatisticsUserDefaults,
                           customConfigurationURLs urlStore: CustomConfigurationURLStoring,
@@ -44,11 +45,20 @@ extension IOSLaunchSettings {
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
-         daysSinceInstall(statistics)]
+         daysSinceInstall(statistics),
+         disableAnimations(setLaunchArgument: setLaunchArgument)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
         + segmentSkipAnalytics(keyValueStore)
+    }
+
+    /// For this launch only, like a launch argument. UI tests use it to make waits and taps predictable.
+    static func disableAnimations(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.disableAnimations",
+                      summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
+            setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
+        }
     }
 
     /// The same stored flags as the Segment Skip section of the Ad Blocking debug screen.

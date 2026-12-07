@@ -22,9 +22,9 @@ import UITestingSupport
 
 final class BookmarksUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
+    override var additionalLaunchProfile: [String: Any] {
         // Avoid XCTest's repeated animation-idle timeouts in bookmark workflows.
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+        ["debug.disableAnimations": true]
     }
 
     override func setUpWithError() throws {

@@ -62,17 +62,16 @@ final class AppLaunchUITests: UITestCase {
 
     private func assertContextMenusKeepBrowserControlsVisible(floating: Bool, file: StaticString = #filePath, line: UInt = #line) throws {
         let site = try localWebsite()
-        for index in app.launchArguments.indices where ["-ff.floatingUIiOS26", "-ff.floatingUIiOS27"].contains(app.launchArguments[index]) {
-            app.launchArguments[index + 1] = String(floating)
-        }
-        app.launchArguments += [
-            "-ff.fireMode", "true",
-            "-ff.fireButtonRefinements", "true",
-            "-ff.slideToDelete", "false",
-            // Pass a Boolean UserDefaults value so new tabs open without taking keyboard focus.
-            "-com.duckduckgo.ios.keyboard.newtab", "<false/>",
-        ]
-        app.launchEnvironment["UITEST_DISABLE_ANIMATIONS"] = "1"
+        setLaunchProfile([
+            "featureFlags.floatingUIiOS26": floating,
+            "featureFlags.floatingUIiOS27": floating,
+            "featureFlags.fireMode": true,
+            "featureFlags.fireButtonRefinements": true,
+            "featureFlags.slideToDelete": false,
+            // New tabs open without taking keyboard focus.
+            "settings.keyboard.onNewTab": false,
+            "debug.disableAnimations": true,
+        ], file: file, line: line)
         app.launch()
         app.dismissAddressBarEditing(file: file, line: line)
 
@@ -156,7 +155,7 @@ final class AppLaunchUITests: UITestCase {
     }
 
     func testReadinessInPortraitAndLandscape() {
-        app.launchEnvironment["UITEST_DISABLE_ANIMATIONS"] = "1"
+        setLaunchProfile(["debug.disableAnimations": true])
         app.launch()
         app.dismissLaunchKeyboard()
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -179,13 +178,12 @@ final class AppLaunchUITests: UITestCase {
     }
 
     private func assertToolbarActionAfterDismissal(floating: Bool, editing: Bool, file: StaticString = #filePath, line: UInt = #line) {
-        for index in app.launchArguments.indices where ["-ff.floatingUIiOS26", "-ff.floatingUIiOS27"].contains(app.launchArguments[index]) {
-            app.launchArguments[index + 1] = String(floating)
-        }
+        var profile: [String: Any] = ["featureFlags.floatingUIiOS26": floating, "featureFlags.floatingUIiOS27": floating]
         if !editing {
             // The New Tab page raises the keyboard at launch unless the New Tab keyboard setting is off.
-            app.launchArguments += ["-com.duckduckgo.ios.keyboard.newtab", "<false/>"]
+            profile["settings.keyboard.onNewTab"] = false
         }
+        setLaunchProfile(profile, file: file, line: line)
         app.launch()
         XCTAssertTrue(app.searchEntry.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         if editing {
@@ -205,13 +203,13 @@ final class AppLaunchUITests: UITestCase {
     }
 
     func testSlideToDeleteRequiresCompletedDrag() {
-        app.launchArguments += [
-            "-ff.slideToDelete", "true",
-            "-ff.fireMode", "true",
-            "-ff.fireButtonRefinements", "true",
-            "-com.duckduckgo.ios.keyboard.newtab", "<false/>",
-            "-com.duckduckgo.app.currentFireButtonAnimationKey", "none",
-        ]
+        setLaunchProfile([
+            "featureFlags.slideToDelete": true,
+            "featureFlags.fireMode": true,
+            "featureFlags.fireButtonRefinements": true,
+            "settings.keyboard.onNewTab": false,
+            "settings.fireAnimation": "none",
+        ])
         app.launch()
         app.openNewTab()
         app.openTabSwitcher()
@@ -275,7 +273,7 @@ final class AppLaunchUITests: UITestCase {
 
     func testSlideToDeleteLandscapeModalWidthAndRotation() {
         // This case checks the sheet's layout and drag behavior independently of the Fire animation.
-        app.launchArguments += ["-com.duckduckgo.app.currentFireButtonAnimationKey", "none"]
+        setLaunchProfile(["settings.fireAnimation": "none"])
         openFireConfirmationForWidthTest(slideToDelete: true, orientation: .portrait)
         defer { XCUIDevice.shared.orientation = .portrait }
         let slider = app.buttons["alert.forget-data.confirm"]
@@ -321,7 +319,11 @@ final class AppLaunchUITests: UITestCase {
 
     private func openFireConfirmationForWidthTest(slideToDelete: Bool, orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
-        app.launchArguments += ["-ff.slideToDelete", String(slideToDelete), "-ff.fireMode", "true", "-ff.fireButtonRefinements", "true"]
+        setLaunchProfile([
+            "featureFlags.slideToDelete": slideToDelete,
+            "featureFlags.fireMode": true,
+            "featureFlags.fireButtonRefinements": true,
+        ])
         app.launch()
         let dismissInput = app.buttons.matching(NSPredicate(format: "identifier IN %@", [
             "UnifiedToggleInput.Button.Dismiss", "Browser.OmniBar.Button.Dismiss"
@@ -346,18 +348,12 @@ final class AppLaunchUITests: UITestCase {
     }
 
     func testAutoClearOnRelaunchShowsNewTabInTabSwitcher() {
-        for flag in ["-ff.floatingUIiOS26", "-ff.floatingUIiOS27"] {
-            let indices = app.launchArguments.indices.filter { app.launchArguments[$0] == flag }
-            XCTAssertEqual(indices.count, 1, "Expected one launch value for \(flag).")
-            if let index = indices.first {
-                app.launchArguments[index + 1] = "true"
-            }
-        }
-
-        app.launchArguments += [
-            "-ff.fireMode", "true",
-        ]
-        app.launchEnvironment["UITEST_DISABLE_ANIMATIONS"] = "1"
+        setLaunchProfile([
+            "featureFlags.floatingUIiOS26": true,
+            "featureFlags.floatingUIiOS27": true,
+            "featureFlags.fireMode": true,
+            "debug.disableAnimations": true,
+        ])
         app.launch()
         app.dismissLaunchKeyboard()
         let tabSwitcher = app.buttons["Browser.Toolbar.Button.TabSwitcher"]
@@ -371,10 +367,10 @@ final class AppLaunchUITests: UITestCase {
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
-        app.launchArguments += [
-            "-com.duckduckgo.app.autoClearActionKey", "3",
-            "-com.duckduckgo.app.autoClearTimingKey", "0",
-        ]
+        setLaunchProfile([
+            "settings.autoClear.options": ["tabs", "data"],
+            "settings.autoClear.timing": "termination",
+        ])
         app.launch()
 
         let newTabPage = app.browserWindow.scrollViews.firstMatch

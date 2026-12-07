@@ -323,7 +323,11 @@ final class LaunchOptionsHandlerTests {
                 UIView.setAnimationsEnabled(initiallyEnabled)
                 var environment: [String: String] = [:]
                 if testing { environment["UITEST_MODE"] = "1" }
-                if optIn { environment["UITEST_DISABLE_ANIMATIONS"] = "1" }
+                if optIn {
+                    userDefaults.set("true", forKey: LaunchOptionsHandler.disableAnimations)
+                } else {
+                    userDefaults.removeObject(forKey: LaunchOptionsHandler.disableAnimations)
+                }
                 let sut = LaunchOptionsHandler(environment: environment, userDefaults: userDefaults, arguments: [])
                 sut.applyUITestOverrides(featureFlagOverrideStore: userDefaults, configRolloutStore: userDefaults)
                 #expect(UIView.areAnimationsEnabled == (initiallyEnabled && !(testing && optIn)))

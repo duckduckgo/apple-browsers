@@ -35,13 +35,14 @@ class UITestCase: XCTestCase {
     let app = XCUIApplication()
     private var website: LocalUITestWebsite?
 
-    var additionalLaunchArguments: [String] {
-        []
-    }
-
-    var additionalLaunchEnvironment: [String: String] {
+    /// Launch profile keys this class adds to every launch, such as `["debug.disableAnimations": true]`.
+    /// The keys are listed in the `ddg-ios-launch-profile` skill.
+    var additionalLaunchProfile: [String: Any] {
         [:]
     }
+
+    /// The launch profile the next `app.launch()` sends. `configureAppLaunch` resets it.
+    private var launchProfile: [String: Any] = [:]
 
     var launchesAppInSetUp: Bool {
         true
@@ -73,8 +74,15 @@ class UITestCase: XCTestCase {
         return website
     }
 
+    /// Adds launch profile keys for the next launch, on top of the class's profile. Call it before `app.launch()`.
+    /// `relaunchAppPreservingState()` starts again from the class's profile.
+    func setLaunchProfile(_ keys: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
+        launchProfile.merge(keys) { _, new in new }
+        applyLaunchProfile(file: file, line: line)
+    }
+
     /// Relaunches without resetting defaults so tests can exercise multi-launch flows.
-    /// Internal-user mode and subclass launch arguments/environment are applied on every launch.
+    /// Internal-user mode and the class's launch profile are applied on every launch.
     func relaunchAppPreservingState() throws {
         app.terminate()
         try configureAppLaunch(clearingState: false)
@@ -88,23 +96,37 @@ class UITestCase: XCTestCase {
         }
         launchArguments += [
             "isRunningUITests",
-            "-isOnboardingCompleted", "true",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
         ]
-        let subclassArguments = additionalLaunchArguments
-        // Supply the Maestro toolbar defaults only when the class does not select a variant.
-        for flag in ["-ff.floatingUIiOS26", "-ff.floatingUIiOS27"] where !subclassArguments.contains(flag) {
-            launchArguments += [flag, "false"]
-        }
-        launchArguments += subclassArguments
-        if try isInternalUserModeEnabled() {
-            launchArguments += ["-isInternalUser", "true"]
-        }
 
         app.launchArguments = launchArguments
-        app.launchEnvironment = additionalLaunchEnvironment
-        app.launchEnvironment["UITEST_MODE"] = "1"
+        app.launchEnvironment = ["UITEST_MODE": "1"]
+
+        launchProfile = [
+            "onboardingCompleted": true,
+            // Maestro's toolbar: the floating UI stays off unless a test turns it on.
+            "featureFlags.floatingUIiOS26": false,
+            "featureFlags.floatingUIiOS27": false,
+        ]
+        if try isInternalUserModeEnabled() {
+            launchProfile["internalUser"] = true
+        }
+        launchProfile.merge(additionalLaunchProfile) { _, classValue in classValue }
+        applyLaunchProfile()
+    }
+
+    /// Replaces the `-launchProfile` argument with the current profile.
+    private func applyLaunchProfile(file: StaticString = #filePath, line: UInt = #line) {
+        guard JSONSerialization.isValidJSONObject(launchProfile),
+              let json = try? JSONSerialization.data(withJSONObject: launchProfile, options: [.sortedKeys]) else {
+            XCTFail("A launch profile holds only JSON values: \(launchProfile)", file: file, line: line)
+            return
+        }
+        if let index = app.launchArguments.firstIndex(of: "-launchProfile") {
+            app.launchArguments.removeSubrange(index...index + 1)
+        }
+        app.launchArguments += ["-launchProfile", String(decoding: json, as: UTF8.self)]
     }
 
     private func isInternalUserModeEnabled() throws -> Bool {

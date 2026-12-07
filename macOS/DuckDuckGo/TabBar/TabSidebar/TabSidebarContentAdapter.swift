@@ -24,13 +24,14 @@ import Combine
 final class TabSidebarContentAdapter {
 
     private(set) var content = TabSidebarContent() {
-        didSet { onContentChange(content) }
+        didSet {
+            guard content != oldValue else { return }
+            onContentChange(content)
+        }
     }
     var onContentChange: (TabSidebarContent) -> Void = { _ in }
     /// A tab's menu, built when it opens.
     var contextMenu: (TabIdentifier) -> NSMenu? = { _ in nil }
-    /// Menu for the sidebar's empty space.
-    var sidebarMenu: () -> NSMenu? = { nil }
     /// Shows or hides a tab's crash explanation, as the tab bar does from `TabCrashIndicatorModel.isShowingPopover`.
     var onCrashInfoChange: (TabIdentifier, _ isShown: Bool) -> Void = { _, _ in }
     var isBurner: Bool { tabCollectionViewModel.isBurner }
@@ -123,7 +124,7 @@ final class TabSidebarContentAdapter {
         case .endDrag(let id, let isAccepted, let point):
             defer { dragAndDropManager.clear() }
             // Tabs don't leave a Fire window.
-            guard !tabCollectionViewModel.burnerMode.isBurner else { return }
+            guard !isBurner else { return }
             if isAccepted {
                 dragAndDropManager.performDragAndDropIfNeeded()
             } else if let point, case .unpinned(let index) = tabIndex(of: id) {
@@ -215,9 +216,7 @@ final class TabSidebarContentAdapter {
         let content = TabSidebarContent(pinned: pinned.map(Self.item),
                                         tabs: unpinned.map(Self.item),
                                         selectedID: tabCollectionViewModel.selectedTabViewModel?.tab.uuid)
-        if self.content != content {
-            self.content = content
-        }
+        self.content = content
     }
 
     private func updateItems(_ ids: Set<TabIdentifier>) {
@@ -231,9 +230,7 @@ final class TabSidebarContentAdapter {
                 content.tabs[index] = item
             }
         }
-        if self.content != content {
-            self.content = content
-        }
+        self.content = content
     }
 
     private func pinnedViewModels() -> [any TabBarViewModel] {

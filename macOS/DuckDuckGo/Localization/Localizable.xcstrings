@@ -61,6 +61,54 @@
         }
       }
     },
+    "tab.context.menu.show-tabs-vertically" : {
+      "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Vertically"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand-while-hovering" : {
+      "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand While Hovering"
+          }
+        }
+      }
+    },
+    "tab.sidebar.options" : {
+      "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sidebar Options"
+          }
+        }
+      }
+    },
+    "tab.sidebar.show-tabs-horizontally" : {
+      "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tabs Horizontally"
+          }
+        }
+      }
+    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {
@@ -102194,6 +102242,18 @@
         }
       }
     },
+    "preferences.appearance.show-tabs-vertically" : {
+      "comment" : "Appearance setting that replaces the horizontal tab bar with a vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show tabs vertically"
+          }
+        }
+      }
+    },
     "preferences.appearance.sync-app-icon-with-theme" : {
       "comment" : "Checkbox option to sync the app icon with the selected theme",
       "extractionState" : "extracted_with_value",
@@ -121888,6 +121948,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Примечания к релизу"
+          }
+        }
+      }
+    },
+    "tab.sidebar.accessibility.label" : {
+      "comment" : "Accessibility label read by VoiceOver for the vertical list of tabs at the side of the window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.above" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed above it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Above"
+          }
+        }
+      }
+    },
+    "tab.sidebar.close.tabs.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close Tabs Below"
+          }
+        }
+      }
+    },
+    "tab.sidebar.collapse" : {
+      "comment" : "View menu item and button label that narrows the vertical list of tabs at the side of the window to an icon rail",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Collapse Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.expand" : {
+      "comment" : "View menu item and button label that widens the icon rail at the side of the window to the full vertical list of tabs",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expand Tab Sidebar"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.down" : {
+      "comment" : "VoiceOver action that moves a tab one place down in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Down"
+          }
+        }
+      }
+    },
+    "tab.sidebar.move.tab.up" : {
+      "comment" : "VoiceOver action that moves a tab one place up in the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
+    "tab.sidebar.pinned.tabs" : {
+      "comment" : "Accessibility label read by VoiceOver for the grid of pinned tabs at the top of the vertical tab sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pinned Tabs"
           }
         }
       }

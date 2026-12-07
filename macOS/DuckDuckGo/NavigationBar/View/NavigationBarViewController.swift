@@ -71,6 +71,16 @@ final class NavigationBarViewController: NSViewController {
     private(set) var addressBarStack: NSStackView!
 
     private(set) var menuButtons: NSStackView!
+    /// Holds the tab bar's Duck.ai controls and Fire button while tabs show in the sidebar; hidden otherwise.
+    let tabBarButtonsStackView: NSStackView = {
+        let stack = NSStackView()
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.detachesHiddenViews = true
+        stack.isHidden = true
+        return stack
+    }()
     private(set) var addressBarLeftToNavButtonsConstraint: NSLayoutConstraint!
     private(set) var addressBarProportionalWidthConstraint: NSLayoutConstraint!
     private(set) var navigationBarRightToMenuButtonsConstraint: NSLayoutConstraint!
@@ -93,6 +103,11 @@ final class NavigationBarViewController: NSViewController {
     private var webExtensionInstalledCancellable: AnyCancellable?
     private var fireWindowBackgroundView: NSImageView?
     private(set) var goBackButtonWidthConstraint: NSLayoutConstraint!
+    private var isInTabSidebarLayout = false
+    private var navigationButtonsLeadingConstraint: NSLayoutConstraint!
+    /// Divides the tab sidebar's toggle from Back while the toggle sits in the bar's leading corner.
+    private let tabSidebarToggleSeparator = ColorView(frame: .zero, cornerRadius: 0.5)
+    private var tabSidebarToggleSeparatorLeadingConstraint: NSLayoutConstraint!
     private(set) var goBackButtonHeightConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonWidthConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonHeightConstraint: NSLayoutConstraint!
@@ -497,6 +512,9 @@ final class NavigationBarViewController: NSViewController {
         static let logoWidth: CGFloat = 44
         static let homeSeparatorWidth: CGFloat = 23
         static let homeSeparatorHeight: CGFloat = 20
+        /// Either side of the line between the tab sidebar's toggle and Back.
+        static let tabSidebarToggleSeparatorGap: CGFloat = 6
+        static let tabSidebarToggleSeparatorSize = CGSize(width: 1, height: 16)
     }
 
     /// Square, image-only toolbar button with no bezel: `MouseOverButton` draws the hover and pressed fills.
@@ -610,7 +628,7 @@ final class NavigationBarViewController: NSViewController {
         optionsButton = MoreOptionsMenuButton(frame: .zero)
         configureToolbarButton(optionsButton, image: NSImage(resource: .settings), action: #selector(optionsButtonAction(_:)))
 
-        menuButtons = NSStackView(views: [shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
+        menuButtons = NSStackView(views: [tabBarButtonsStackView, shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
                                           networkProtectionButton, overflowButton, optionsButton])
         menuButtons.translatesAutoresizingMaskIntoConstraints = false
         menuButtons.orientation = .horizontal
@@ -624,10 +642,16 @@ final class NavigationBarViewController: NSViewController {
         view.addSubview(backgroundColorView)
         view.addSubview(windowDraggingView)
         view.addSubview(navigationButtons)
+        tabSidebarToggleSeparator.translatesAutoresizingMaskIntoConstraints = false
+        tabSidebarToggleSeparator.alphaValue = 0
+        view.addSubview(tabSidebarToggleSeparator)
         view.addSubview(addressBarStack)
         view.addSubview(menuButtons)
 
         (goBackButtonWidthConstraint, goBackButtonHeightConstraint) = sizeConstraints(for: goBackButton)
+        navigationButtonsLeadingConstraint = navigationButtons.leadingAnchor.constraint(equalTo: view.leadingAnchor,
+                                                                                         constant: LayoutConstants.navigationButtonsLeading)
+        tabSidebarToggleSeparatorLeadingConstraint = tabSidebarToggleSeparator.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         (goForwardButtonWidthConstraint, goForwardButtonHeightConstraint) = sizeConstraints(for: goForwardButton)
         (refreshButtonWidthConstraint, refreshButtonHeightConstraint) = sizeConstraints(for: refreshOrStopButton)
         (homeButtonWidthConstraint, homeButtonHeightConstraint) = sizeConstraints(for: homeButton)
@@ -689,8 +713,11 @@ final class NavigationBarViewController: NSViewController {
             overflowButtonWidthConstraint, overflowButtonHeightConstraint,
             optionsButtonWidthConstraint, optionsButtonHeightConstraint,
 
-            navigationButtons.leadingAnchor.constraint(equalTo: view.leadingAnchor,
-                                                       constant: LayoutConstants.navigationButtonsLeading),
+            navigationButtonsLeadingConstraint,
+            tabSidebarToggleSeparatorLeadingConstraint,
+            tabSidebarToggleSeparator.centerYAnchor.constraint(equalTo: navigationButtons.centerYAnchor),
+            tabSidebarToggleSeparator.widthAnchor.constraint(equalToConstant: LayoutConstants.tabSidebarToggleSeparatorSize.width),
+            tabSidebarToggleSeparator.heightAnchor.constraint(equalToConstant: LayoutConstants.tabSidebarToggleSeparatorSize.height),
             navigationButtons.centerYAnchor.constraint(equalTo: addressBarContainer.centerYAnchor),
 
             logoWidthConstraint,
@@ -737,6 +764,7 @@ final class NavigationBarViewController: NSViewController {
         setupBackgroundViewsAndColors()
         setupAsBurnerWindowIfNeeded(theme: theme)
         menuButtons.spacing = theme.navigationToolbarButtonsSpacing
+        tabBarButtonsStackView.spacing = theme.navigationToolbarButtonsSpacing
 
         setupNavigationButtons()
         setupOverflowMenu()
@@ -1405,12 +1433,14 @@ final class NavigationBarViewController: NSViewController {
 
     private func setupBackgroundViewsAndColors() {
         let colorsProvider = theme.colorsProvider
+        tabSidebarToggleSeparator.backgroundColor = theme.palette.surfaceDecorationSecondary
 
-        if let topCornerRadius = theme.navigationBarStyleProvider.topCornerRadius {
+        if let topCornerRadius = theme.navigationBarStyleProvider.topCornerRadius, !isInTabSidebarLayout {
             backgroundBaseColorView.backgroundColor = colorsProvider.baseBackgroundColor
             backgroundColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.cornerRadius = topCornerRadius
             backgroundColorView.roundedCorners = [.topLeft, .topRight]
+            backgroundColorView.isHidden = false
         } else {
             backgroundBaseColorView.backgroundColor = colorsProvider.navigationBackgroundColor
             backgroundColorView.isHidden = true
@@ -2266,6 +2296,28 @@ final class NavigationBarViewController: NSViewController {
 
 // MARK: - ThemeUpdateListening
 extension NavigationBarViewController: ThemeUpdateListening {
+
+    /// Beside the tab sidebar the bar drops the corners it rounds under the tab bar; the sidebar carries its own toggle.
+    func setTabSidebarLayout(_ isOn: Bool) {
+        guard isOn != isInTabSidebarLayout else { return }
+        isInTabSidebarLayout = isOn
+        setupBackgroundViewsAndColors()
+        if !isOn {
+            setTabSidebarToggleSlot(trailing: nil, animated: false)
+        }
+    }
+
+    /// Makes room in the leading corner for the tab sidebar's toggle, which ends at `trailing`, with a line before Back.
+    /// `nil` gives the corner back. Animates within the caller's animation group.
+    func setTabSidebarToggleSlot(trailing: CGFloat?, animated: Bool) {
+        let gap = LayoutConstants.tabSidebarToggleSeparatorGap
+        if let trailing {
+            tabSidebarToggleSeparatorLeadingConstraint.constant = trailing + gap
+        }
+        let leading = trailing.map { $0 + gap * 2 + LayoutConstants.tabSidebarToggleSeparatorSize.width } ?? LayoutConstants.navigationButtonsLeading
+        (animated ? navigationButtonsLeadingConstraint.animator() : navigationButtonsLeadingConstraint).constant = leading
+        (animated ? tabSidebarToggleSeparator.animator() : tabSidebarToggleSeparator).alphaValue = trailing == nil ? 0 : 1
+    }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {
         setupNavigationButtons()

@@ -33,7 +33,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         /// The rail opens on hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
         static let peekOpenDelay: TimeInterval = 0.08
         static let peekCloseDelay: TimeInterval = 0.1
-        /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the pin).
+        /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
     }
 
@@ -123,12 +123,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         optionsButton.setAccessibilityIdentifier("TabSidebar.OptionsButton")
         toggleButton.setAccessibilityIdentifier("TabSidebar.ToggleButton")
 
-        let titlebarMenu = NSMenu()
-        let showTabsItem = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontally), keyEquivalent: "")
-        showTabsItem.target = self
-        showTabsItem.state = .on
-        titlebarMenu.addItem(showTabsItem)
-        titlebarDraggingView.menu = titlebarMenu
+        titlebarDraggingView.menu = makeSidebarMenu()
 
         addChild(listViewController)
         for subview in [peekBackdropView, titlebarDraggingView, toolbarLineView, listView, optionsButton] {
@@ -162,6 +157,16 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         self.view = view
     }
 
+    /// The titlebar's and the list's empty-space menu.
+    private func makeSidebarMenu() -> NSMenu {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontally), keyEquivalent: "")
+        item.target = self
+        item.state = .on
+        menu.addItem(item)
+        return menu
+    }
+
     @objc private func showTabsHorizontally() {
         appearancePreferences.showTabsInSidebar = false
     }
@@ -184,7 +189,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let list = TabSidebarListViewController(configuration: listConfiguration)
         list.onAction = { [weak adapter] action in adapter?.handle(action) }
         list.contextMenu = { [weak adapter] id in adapter?.contextMenu(id) }
-        list.sidebarMenu = { [weak adapter] in adapter?.sidebarMenu() }
+        list.sidebarMenu = { [weak self] in self?.makeSidebarMenu() }
         list.setContent(adapter.content, animated: false)
         adapter.onContentChange = { [weak list] content in list?.setContent(content, animated: true) }
         adapter.onCrashInfoChange = { [weak self] id, isShown in self?.setCrashInfoShown(isShown, for: id) }
@@ -305,7 +310,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         return Constants.toolbarButtonInset + themeManager.theme.addressBarStyleProvider.addressBarButtonSize
     }
 
-    /// Fades the pin with the titles.
+    /// Fades the options button with the titles.
     private func setOptionsButtonShown(_ isShown: Bool, animated: Bool) {
         optionsButton.isEnabled = isShown
         // Hidden once faded out, so VoiceOver can't land on it.
@@ -320,9 +325,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
         fade.toValue = Float(alpha)
         // The titles' timing: in with the morph's curve, out a little ahead of it.
-        let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
         fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
-        fade.timingFunction = isShown ? CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y) : CAMediaTimingFunction(name: .easeOut)
+        fade.timingFunction = isShown ? TabSidebarMetrics.unfurlTiming : CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeMainThread {
@@ -378,7 +382,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
         mainView.isTabSidebarLayout = true
         updateToggleLeading()
-        applyThemeStyle()
         apply(animated: false)
     }
 
@@ -445,8 +448,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = TabSidebarMetrics.unfurlDuration
-            let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
-            context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
+            context.timingFunction = TabSidebarMetrics.unfurlTiming
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: true)
             navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: true)
         }, completionHandler: { [weak self] in
@@ -491,8 +493,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         NSAnimationContext.runAnimationGroup({ context in
             // The same morph as docking, so the panel's clip and contents move together.
             context.duration = shouldAnimate ? TabSidebarMetrics.unfurlDuration : 0
-            let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
-            context.timingFunction = CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
+            context.timingFunction = TabSidebarMetrics.unfurlTiming
             mainView.layoutTabSidebar(width: displayedWidth, contentLeading: railWidth, isHidden: false, animated: shouldAnimate)
             (shouldAnimate ? peekBackdropView.animator() : peekBackdropView).alphaValue = isPeeking ? 1 : 0
         }, completionHandler: { [weak self] in

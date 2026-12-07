@@ -2344,6 +2344,14 @@ extension NavigationBarViewController: NSMenuDelegate {
         bookmarksMenu.isEnabled = allowsUserInteraction
         menu.addItem(bookmarksMenu)
 
+        let appearancePreferences = NSApp.delegateTyped.appearancePreferences
+        if !isInPopUpWindow && appearancePreferences.isTabSidebarAvailable {
+            let tabsItem = NSMenuItem(title: UserText.showTabsVertically, action: #selector(toggleShowTabsVertically), keyEquivalent: "")
+            tabsItem.target = self
+            tabsItem.state = appearancePreferences.showTabsInSidebar ? .on : .off
+            menu.addItem(tabsItem)
+        }
+
         menu.addItem(NSMenuItem.separator())
 
         HomeButtonMenuFactory.addToMenu(menu, prefs: NSApp.delegateTyped.appearancePreferences, pinningManager: pinningManager)
@@ -2374,6 +2382,11 @@ extension NavigationBarViewController: NSMenuDelegate {
             menu.addItem(withTitle: feedbackTitle, action: #selector(toggleFeedbackPanelPinning), keyEquivalent: "")
                 .withImage(DesignSystemImages.Glyphs.Size12.feedback, visibleOnMacOS27: true)
         }
+    }
+
+    @objc
+    private func toggleShowTabsVertically(_ sender: NSMenuItem) {
+        NSApp.delegateTyped.appearancePreferences.showTabsInSidebar.toggle()
     }
 
     @objc

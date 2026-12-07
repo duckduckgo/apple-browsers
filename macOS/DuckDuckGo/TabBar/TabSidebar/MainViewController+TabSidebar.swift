@@ -27,6 +27,13 @@ extension MainViewController {
             let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel) { [weak self] index in
                 self?.tabBarViewController.closeTabFromSidebar(at: index)
             }
+            adapter.model.contextMenu = { [weak self, weak adapter] id in
+                guard let self, let index = adapter?.tabIndex(of: id) else { return [] }
+                return tabBarViewController.tabSidebarMenuItems(for: index)
+            }
+            adapter.model.sidebarMenu = {
+                [.toggle(UserText.showTabsVertically, isOn: true) { NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false }]
+            }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)

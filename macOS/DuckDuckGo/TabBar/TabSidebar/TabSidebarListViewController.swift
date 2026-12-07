@@ -336,12 +336,12 @@ final class TabSidebarListViewController: NSViewController {
     /// What a drop here would do, as the tab bar decides it.
     func drop(for info: NSDraggingInfo) -> Drop? {
         let location = collectionView.convert(info.draggingLocation, from: nil)
-        let pasteboard = info.draggingPasteboard
-        if let url = pasteboard.url {
+        switch TabDrop.payload(of: info) {
+        case .url(let url):
             return .url(url, gap: gap(in: .tabs, at: location))
-        }
-        if pasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] {
-            guard case .private = info.draggingSourceOperationMask else { return nil }
+        case .text:
+            return info.draggingPasteboard.string(forType: .string).map(Drop.text)
+        case .tab:
             // This list is the session's source; the row only starts it.
             if (info.draggingSource as AnyObject?) === self, let draggingID {
                 // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows.
@@ -351,11 +351,9 @@ final class TabSidebarListViewController: NSViewController {
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))
             }
             return .tab(gap: gap(in: .tabs, at: location))
+        case nil:
+            return nil
         }
-        if let text = pasteboard.string(forType: .string) {
-            return .text(text)
-        }
-        return nil
     }
 
     private func gap(in section: Section, at location: NSPoint) -> Int {
@@ -422,13 +420,8 @@ final class TabSidebarListViewController: NSViewController {
     private func isAway(_ screenPoint: NSPoint) -> Bool {
         guard let window = view.window else { return false }
         let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
-        let sideways = screenPoint.x < frame.minX - Self.dropToOpenSideDistance || screenPoint.x > frame.maxX + Self.dropToOpenSideDistance
-        let lengthways = screenPoint.y < frame.minY - Self.dropToOpenDistance || screenPoint.y > frame.maxY + Self.dropToOpenDistance
-        return sideways || lengthways
+        return TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frame, pastEdges: [.minX, .maxX])
     }
-
-    private static let dropToOpenSideDistance: CGFloat = 10
-    private static let dropToOpenDistance: CGFloat = 100
 
     fileprivate func endDrag() {
         insertionIndicator.isHidden = true

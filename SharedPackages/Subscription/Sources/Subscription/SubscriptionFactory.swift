@@ -110,7 +110,7 @@ public enum SubscriptionFactory {
                                    pixelHandler: SubscriptionPixelHandling,
                                    wideEvent: WideEventManaging,
                                    features: SubscriptionFeatures,
-                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> DefaultSubscriptionManager {
+                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> any SubscriptionManager & SubscriptionTokenHandling {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .mainApp,
                                        keychainType: keychainType,
@@ -140,7 +140,7 @@ public enum SubscriptionFactory {
                                            pixelHandler: SubscriptionPixelHandling,
                                            wideEvent: WideEventManaging,
                                            shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                           isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAppExtension,
                                        keychainType: keychainType,
@@ -166,7 +166,7 @@ public enum SubscriptionFactory {
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionSessionExporting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAgent,
                                        keychainType: keychainType,
@@ -190,7 +190,7 @@ public enum SubscriptionFactory {
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+                                    wideEvent: WideEventManaging) -> any SubscriptionManager {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .pirAgent,
                                        keychainType: keychainType,
@@ -220,7 +220,7 @@ public enum SubscriptionFactory {
                                               pixelHandler: SubscriptionPixelHandling,
                                               wideEvent: WideEventManaging,
                                               shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                              isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnSystemExtension,
                                        tokenStorage: tokenStorage,

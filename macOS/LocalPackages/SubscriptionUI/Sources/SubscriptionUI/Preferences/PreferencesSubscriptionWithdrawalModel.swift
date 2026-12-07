@@ -44,7 +44,7 @@ final class PreferencesSubscriptionWithdrawalModel: ObservableObject {
 
     private static let amountLocale = Locale(identifier: "en_US_POSIX")
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging
     private let isFeatureEnabled: () -> Bool
     private let locale: Locale
     private let userEventHandler: (PreferencesSubscriptionSettingsModel.UserEvent) -> Void
@@ -66,7 +66,7 @@ final class PreferencesSubscriptionWithdrawalModel: ObservableObject {
         return formatter
     }()
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging,
          isFeatureEnabled: @escaping () -> Bool,
          locale: Locale = .current,
          userEventHandler: @escaping (PreferencesSubscriptionSettingsModel.UserEvent) -> Void) {

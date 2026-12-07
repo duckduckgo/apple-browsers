@@ -503,7 +503,7 @@ final class MacPacketTunnelProvider: PacketTunnelProvider {
 
     // MARK: - Initialization
 
-    let subscriptionManager: DefaultSubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting
     let tokenStorage: NetworkProtectionKeychainTokenStore
     private let connectionStatusBox: ConnectionStatusBox
 

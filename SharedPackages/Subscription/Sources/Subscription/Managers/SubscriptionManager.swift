@@ -35,6 +35,8 @@ public protocol SubscriptionManager: SubscriptionStatusProviding,
                                      SubscriptionURLProviding,
                                      SubscriptionAccountManaging,
                                      SubscriptionAccessTokenProviding,
+                                     SubscriptionSessionExporting,
+                                     SubscriptionSessionAdopting,
                                      SubscriptionTokenRefreshing {
 
     // MARK: - Environment and App Store
@@ -121,18 +123,6 @@ public protocol SubscriptionManager: SubscriptionStatusProviding,
 
     /// Adopt a token provided by the FE during a Subscription purchase
     func adopt(accessToken: String, refreshToken: String) async throws
-
-    /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
-    /// stop sharing a refresh token.
-    /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the session can't be exported or the refresh fails.
-    func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff
-
-    /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
-    /// processes stop sharing a refresh token.
-    /// - Parameter handoff: The session to adopt.
-    func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
 
     // MARK: - Sign-out and session cleanup
 

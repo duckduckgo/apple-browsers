@@ -447,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let wideEvent: WideEventManaging
     let freeTrialConversionService: FreeTrialConversionInstrumentationService
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionManager & SubscriptionTokenHandling
 
     public let subscriptionUIHandler: SubscriptionUIHandling
 

@@ -37,14 +37,14 @@ final class DefaultSubscriptionOnboardingAIModelProvider: SubscriptionOnboarding
 
     private let modelsService: AIChatModelsProviding
     private var preferences: AIChatPreferencesPersisting
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let pixelFiring: PixelFiring?
 
     private var models: [AIChatModel] = []
 
     init(modelsService: AIChatModelsProviding? = nil,
          preferences: AIChatPreferencesPersisting = AIChatPreferencesPersistor(),
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding = AppDependencyProvider.shared.subscriptionManager,
          pixelFiring: PixelFiring? = PixelKit.shared) {
         self.modelsService = modelsService ?? AIChatModelsService()
         self.preferences = preferences

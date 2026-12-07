@@ -37,7 +37,7 @@ enum OnboardingIntroFactory {
         onboardingManager: OnboardingManaging,
         keyValueStore: ThrowingKeyValueStoring,
         adBlockingAvailability: AdBlockingAvailabilityProviding,
-        subscriptionManager: any SubscriptionManager
+        subscriptionManager: any SubscriptionStatusProviding
     ) -> OnboardingIntroViewModel {
         OnboardingIntroViewModel(
             pixelReporter: pixelReporter,

@@ -61,15 +61,16 @@ final class SubscriptionFactoryTests: XCTestCase {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
         try tokenStorage.saveTokenContainer(stored)
 
-        let subscriptionManager = SubscriptionFactory.makeVPNSystemExtension(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe),
-                                                                              tokenStorage: tokenStorage,
-                                                                              serviceEnvironment: { .staging },
-                                                                              userDefaults: userDefaults,
-                                                                              userAgent: "test",
-                                                                              pixelHandler: MockPixelHandler(),
-                                                                              wideEvent: WideEventMock(),
-                                                                              shouldSuppressTokenRefreshFailure: { false },
-                                                                              isVPNConnected: { nil })
+        let madeManager = SubscriptionFactory.makeVPNSystemExtension(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe),
+                                                                      tokenStorage: tokenStorage,
+                                                                      serviceEnvironment: { .staging },
+                                                                      userDefaults: userDefaults,
+                                                                      userAgent: "test",
+                                                                      pixelHandler: MockPixelHandler(),
+                                                                      wideEvent: WideEventMock(),
+                                                                      shouldSuppressTokenRefreshFailure: { false },
+                                                                      isVPNConnected: { nil })
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
 
         XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
         let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .local)

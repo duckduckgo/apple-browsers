@@ -392,7 +392,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private var keyStore: NetworkProtectionKeyStore
 
-    public let tokenHandlerProvider: any VPNSubscriptionTokenHandling
+    public let tokenHandlerProvider: any SubscriptionTokenHandling & SubscriptionSessionAdopting
     private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
@@ -496,7 +496,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 wireGuardInterface: WireGuardGoInterface,
                 keychainType: KeychainType,
                 keyStore: NetworkProtectionKeyStore? = nil,
-                tokenHandlerProvider: any VPNSubscriptionTokenHandling,
+                tokenHandlerProvider: any SubscriptionTokenHandling & SubscriptionSessionAdopting,
                 tokenSource: StartupTokenSource,
                 debugEvents: EventMapping<NetworkProtectionError>,
                 providerEvents: EventMapping<Event>,

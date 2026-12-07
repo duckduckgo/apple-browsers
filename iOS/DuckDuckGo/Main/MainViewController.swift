@@ -6114,7 +6114,9 @@ extension MainViewController: BrowserChromeDelegate {
                 // Late layout after change here could potentially cause a scroll offset update right before the next one,
                 // which may cause an infitie loop layout loop in certain scenarios.
                 // See https://app.asana.com/1/137249556945/project/414709148257752/task/1208671955053442 for details.
-                self.view.layoutIfNeeded()
+                // Off-window (e.g. while a tab is attached mid-transition) the chrome can have transient
+                // sizes, so the layout is deferred until the view is back in a window.
+                self.view.layoutIfNeededInWindow()
             }
         }
     }
@@ -10989,4 +10991,17 @@ private struct NewTabURLRequest {
     let fromExternalLink: Bool
     let voiceMode: Bool
     let completion: ((Tab) -> Void)?
+}
+
+extension UIView {
+
+    /// Lays the view out now while it is in a window. Otherwise it only marks the view as needing
+    /// layout, and UIKit lays it out once it is back in a window.
+    func layoutIfNeededInWindow() {
+        guard window != nil else {
+            setNeedsLayout()
+            return
+        }
+        layoutIfNeeded()
+    }
 }

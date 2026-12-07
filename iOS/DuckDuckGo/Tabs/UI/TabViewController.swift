@@ -890,6 +890,9 @@ class TabViewController: UIViewController {
     }
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
+    /// The site whose banner the user let go by without translating. Its other pages don't get the banner until the
+    /// tab goes to another site.
+    private var declinedTranslationSite: String?
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
     // Never pruned; each entry is tiny, and a tab rarely translates many pages.
     private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
@@ -2236,6 +2239,7 @@ class TabViewController: UIViewController {
         guard let newURL = newURL else { return }
 
         forgetRevertedTranslationIfLeavingPage(for: newURL)
+        forgetDeclinedTranslationIfLeavingSite(for: newURL)
         forgetTranslationIfLeavingPage(for: newURL)
 
         if url == nil {
@@ -3297,20 +3301,25 @@ extension TabViewController: WKNavigationDelegate {
             guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
-            guard pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
+            let userSkipped = declinedTranslationSite != nil && translationSite(for: pageOffer.url) == declinedTranslationSite
+            guard pageOffer.showsBanner, !userSkipped,
+                  Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
             // Some pages redirect right after loading; showing the banner at once would flash it.
             let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
             try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
-            showTranslationBanner(pageOffer.offer)
+            if showTranslationBanner(pageOffer.offer) {
+                // Until the user translates, it counts as declined, whether the banner times out or is swiped away.
+                declinedTranslationSite = translationSite(for: pageOffer.url)
+            }
         }
     }
 
-    /// One prompt at a time, and only on the tab the user is looking at.
-    private func showTranslationBanner(_ offer: TranslationOffer) {
+    /// One prompt at a time, and only on the tab the user is looking at. Returns whether it showed.
+    private func showTranslationBanner(_ offer: TranslationOffer) -> Bool {
         guard delegate?.tabIsShowingOtherPrompt(self) != true, let addressBar = translationBannerAddressBar() else {
-            return
+            return false
         }
         // The banner keeps the offer until translatePage knows whether a download is needed: it then shows the
         // progress, or closes for the download sheet without flashing a progress state first.
@@ -3320,6 +3329,7 @@ extension TabViewController: WKNavigationDelegate {
             isTranslating = true
             self?.translatePage(offer)
         }
+        return true
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3361,6 +3371,7 @@ extension TabViewController: WKNavigationDelegate {
     /// Translates at once when the pair is installed or already downloading; otherwise asks first, since the user decides on the download.
     private func translatePage(_ offer: TranslationOffer) {
         guard let pageTranslator else { return }
+        declinedTranslationSite = nil
         let pageLoad = pageLoads
         Task { [weak self] in
             let needsDownload = await pageTranslator.needsDownload(offer.pairID)
@@ -3407,6 +3418,11 @@ extension TabViewController: WKNavigationDelegate {
         return !isSamePage(url, as: reverted)
     }
 
+    /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
+    private func translationSite(for url: URL) -> String? {
+        trackerAnimationDomain(for: url)
+    }
+
     private func startTranslation(_ offer: TranslationOffer, downloading: Bool) {
         guard let bridge = pageTranslationBridge, let pageTranslator else { return }
         showTranslationProgress(offer, downloading: downloading)
@@ -3434,6 +3450,13 @@ extension TabViewController: WKNavigationDelegate {
     private func forgetRevertedTranslationIfLeavingPage(for newURL: URL) {
         if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
             self.revertedTranslationURL = nil
+        }
+    }
+
+    /// Going to another site lets the declined site's banner come back on the way back.
+    private func forgetDeclinedTranslationIfLeavingSite(for newURL: URL) {
+        if let declinedTranslationSite, translationSite(for: newURL) != declinedTranslationSite {
+            self.declinedTranslationSite = nil
         }
     }
 

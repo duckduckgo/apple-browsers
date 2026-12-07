@@ -167,8 +167,7 @@ struct AssistedOptOutStatus: View {
     var body: some View {
         switch session.phase {
         case .ready:
-            pill(Text(AssistedOptOutText.notStarted)
-                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette)))
+            EmptyView()
         case .queued, .agentInControl:
             AssistedOptOutAgentPill()
         case .userTurn:

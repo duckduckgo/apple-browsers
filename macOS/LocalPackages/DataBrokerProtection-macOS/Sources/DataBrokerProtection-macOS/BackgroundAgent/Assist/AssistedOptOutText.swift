@@ -19,10 +19,6 @@
 import Foundation
 
 enum AssistedOptOutText {
-    static let notStarted = NSLocalizedString("pir.assisted.status.not-started", bundle: .module,
-                                                 value: "Not started",
-                                                 comment: "Status before an assisted removal begins.")
-
     static let agentInControl = NSLocalizedString("pir.assisted.status.agent", bundle: .module,
                                                  value: "DuckDuckGo is filling in the form",
                                                  comment: "Status while DuckDuckGo fills in a removal form.")

@@ -84,6 +84,7 @@ struct TabSidebarMacRow: View {
         }
         .buttonStyle(TabSidebarPlateStyle(state: [isSelected, isHovered], fill: fill))
         .accessibilityLabel(title)
+        .accessibilityIdentifier(isPinned ? "TabSidebar.pinnedTab" : "TabSidebar.tab")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .if(!isPinned) { view in
             view.accessibilityAction(named: strings.closeTab) { model.send(.close(item.id)) }
@@ -176,6 +177,7 @@ struct TabSidebarMacNewTabButton: View {
     var body: some View {
         TabSidebarMacControlButton(icon: TabSidebarMacGlyph.add, label: label, shape: TabSidebarMetrics.shape, action: action)
             .frame(height: TabSidebarMetrics.rowHeight)
+            .accessibilityIdentifier("TabSidebar.newTabButton")
     }
 }
 

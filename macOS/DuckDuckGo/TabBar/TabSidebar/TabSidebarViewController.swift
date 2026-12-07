@@ -545,6 +545,7 @@ private struct TabSidebarRootView: View {
             .environment(\.designSystemPalette, palette)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(UserText.tabSidebarAccessibilityLabel)
+            .accessibilityIdentifier("TabSidebar")
     }
 }
 

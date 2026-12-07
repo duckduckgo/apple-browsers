@@ -63,6 +63,8 @@ public class Tab: NSObject, NSCoding {
     
     let uid: String
     private(set) var linkPreviewDomains = Set<String>()
+    /// Not persisted: opened documents are temporary copies, gone after relaunch.
+    private(set) var openedDocumentURLs = Set<URL>()
     let favoritesExpansionState = FavoritesExpansionState(store: FavoritesExpansionStore())
     /// Set only for decoded tabs and cleared when their restoring main-frame navigation commits.
     ///
@@ -93,6 +95,7 @@ public class Tab: NSObject, NSCoding {
             if link != nil {
                 wasInputFocusedBeforeTabSwitch = false
             }
+            recordOpenedDocument(link?.url)
             notifyObservers()
         }
     }
@@ -209,6 +212,9 @@ public class Tab: NSObject, NSCoding {
                 aichatDebugSettings: AIChatDebugSettingsHandling = AIChatDebugSettings()) {
         self.uid = uid ?? UUID().uuidString
         self.link = link
+        if let url = link?.url, url.isFileURL {
+            self.openedDocumentURLs = [url]
+        }
         self.viewed = viewed
         self.isDesktop = desktop
         self.lastViewedDate = lastViewedDate
@@ -305,6 +311,11 @@ public class Tab: NSObject, NSCoding {
     func recordLinkPreviewDomain(for url: URL?) {
         guard let host = url?.host, linkPreviewDomains.insert(host).inserted else { return }
         notifyObservers()
+    }
+
+    private func recordOpenedDocument(_ url: URL?) {
+        guard let url, url.isFileURL else { return }
+        openedDocumentURLs.insert(url)
     }
 
     public override func isEqual(_ other: Any?) -> Bool {

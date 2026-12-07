@@ -37,36 +37,37 @@ struct OpenedDocumentsFireWorker: FireExecutorWorker {
 
     @MainActor
     func burnNormalModeData() async {
-        removeCopiesNotShown(by: tabManager.allTabsModel.tabs)
+        removeCopiesNotShownInOpenTabs()
     }
 
     @MainActor
     func burnFireModeData() async {
-        removeCopiesNotShown(by: tabManager.allTabsModel.tabs)
+        removeCopiesNotShownInOpenTabs()
     }
 
-    /// The burned tab may have navigated away from its PDF, so its current URL can't identify the copy.
+    /// Like site data, a burned tab's documents are deleted even when another tab shows them.
     @MainActor
     func burnTabData(tabViewModel: TabViewModel, domains: [String]) async {
-        removeCopiesNotShown(by: tabManager.allTabsModel.tabs.filter { $0.uid != tabViewModel.tab.uid })
-    }
-
-    /// Clearing data can keep tabs open, and deleting the copy a tab shows would break its reload.
-    @MainActor
-    private func removeCopiesNotShown(by tabs: [Tab]) {
-        let directory = OpenedDocuments.directory.resolvingSymlinksInPath()
-        guard let copyDirectories = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
-        let shownCopyDirectories = self.copyDirectories(shownBy: tabs)
-        for copyDirectory in copyDirectories where !shownCopyDirectories.contains(copyDirectory.resolvingSymlinksInPath().path) {
+        let openedDirectory = OpenedDocuments.directory.resolvingSymlinksInPath().path
+        let copyDirectories = tabViewModel.tab.openedDocumentURLs
+            .map { $0.deletingLastPathComponent().resolvingSymlinksInPath() }
+            .filter { $0.deletingLastPathComponent().path == openedDirectory }
+        for copyDirectory in Set(copyDirectories) {
             try? fileManager.removeItem(at: copyDirectory)
         }
     }
 
+    /// Clearing data can keep tabs open, and deleting the copy a tab shows would break its reload.
     @MainActor
-    private func copyDirectories(shownBy tabs: [Tab]) -> Set<String> {
-        Set(tabs
+    private func removeCopiesNotShownInOpenTabs() {
+        let directory = OpenedDocuments.directory.resolvingSymlinksInPath()
+        guard let copyDirectories = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        let shownCopyDirectories = Set(tabManager.allTabsModel.tabs
             .compactMap { $0.link?.url }
             .filter(\.isFileURL)
             .map { $0.resolvingSymlinksInPath().deletingLastPathComponent().path })
+        for copyDirectory in copyDirectories where !shownCopyDirectories.contains(copyDirectory.resolvingSymlinksInPath().path) {
+            try? fileManager.removeItem(at: copyDirectory)
+        }
     }
 }

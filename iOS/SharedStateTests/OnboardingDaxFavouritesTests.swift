@@ -265,6 +265,8 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
+        configuration.prepareForNTP(openedAfterIdle: false)
+        XCTAssertFalse(configuration.homeMessages.isEmpty)
         let host = makeHost(configuration)
 
         host.loadViewIfNeeded()

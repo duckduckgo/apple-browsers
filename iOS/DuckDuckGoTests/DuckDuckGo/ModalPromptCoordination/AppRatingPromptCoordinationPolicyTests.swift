@@ -27,7 +27,8 @@ import Testing
 @Suite("App Rating Prompt - Coordination Policy")
 struct AppRatingPromptCoordinationPolicyTests {
 
-    @Test("Coordination follows the rating prompt flag", arguments: [true, false])
+    @available(iOS 16, macOS 13, *)
+    @Test("Coordination follows the rating prompt flag", .timeLimit(.minutes(1)), arguments: [true, false])
     func coordinationFollowsRatingPromptFlag(_ isRatingFlagOn: Bool) {
         let policy = makePolicy(enabledFlags: isRatingFlagOn ? [.appRatingPromptCoordination] : [])
 

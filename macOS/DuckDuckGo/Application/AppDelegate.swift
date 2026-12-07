@@ -372,6 +372,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The bonus offer bridge handler and message log, shared by every Duck.ai tab.
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    let selectionSkillActions: SelectionSkillActions
+    let selectionToolsConfigs: SelectionToolsConfigs
     let aiChatSessionStore: AIChatSessionStoring
 
     let aiChatBrowserToolsService: AIChatBrowserToolsService
@@ -905,6 +907,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             featureFlagger: featureFlagger
         )
+        selectionSkillActions = SelectionSkillActions(aiChatMenuConfiguration: aiChatMenuConfiguration)
+        selectionToolsConfigs = SelectionToolsConfigs(
+            featureFlagger: featureFlagger,
+            aiChatMenuConfiguration: aiChatMenuConfiguration,
+            preferences: DefaultAIChatPreferencesStorage(),
+            privacyConfigurationManager: privacyConfigurationManager,
+            skillActions: selectionSkillActions
+        )
 
         appearancePreferences = AppearancePreferences(
             keyValueStore: keyValueStore,
@@ -1280,7 +1290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
                 installDateProvider: { AppDelegate.firstLaunchDate },
-                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+                selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1318,7 +1329,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
-            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+            selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,
@@ -1369,7 +1381,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `try?` — telemetry runs in memory rather than failing launch.
         eventHubIntegration = MacOSEventHubIntegration(
             privacyConfigurationManager: privacyConfigurationManager,
-            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"))
+            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"),
+            // Not the lazy `segmentSkipPreferences`, which needs `self`; instances on the same store share every write.
+            segmentSkipPreferences: SegmentSkipPreferences(store: keyValueStore))
         autoconsentManagement.eventHub = eventHubIntegration.eventHub
         autoconsentManagement.pixelFiring = PixelKit.shared
 
@@ -2084,10 +2098,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isEnabled = adBlockingAvailability.isEnabled
         let storage: any KeyedStoring<YouTubeAdBlockingSettings> = UserDefaults.standard.keyedStoring()
         let analyticsEnabled = isEnabled && (storage.youTubeAnalyticsEnabled ?? false)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(
             WebExtensionPixel.dailyAdBlockingState(
                 isEnabled: isEnabled,
-                analyticsEnabled: analyticsEnabled
+                analyticsEnabled: analyticsEnabled,
+                segmentSkipStatus: segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                segmentSkipAnalyticsEnabled: segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn)
             ),
             frequency: .daily
         )
@@ -2622,6 +2639,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,

@@ -97,6 +97,18 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     @MainActor
     func dismissUsageLimits()
 
+    /// The page showed its Duck.ai input, which starts a prompt the default model nudge can show in.
+    @MainActor
+    func defaultModelNudgeInputShown(requestingWebView: WKWebView?)
+
+    /// The page loaded or left Duck.ai mode, which ends its prompt.
+    @MainActor
+    func defaultModelNudgeInputLeft()
+
+    /// A chat was sent on `modelId`, which counts toward the nudge's streak.
+    @MainActor
+    func defaultModelNudgeChatSubmitted(modelId: String?)
+
     /// `modelId` is set when the user picked a model, primary or from the chevron menu.
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome

@@ -2064,6 +2064,23 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(json, ["modelId": "claude-haiku-4-5"])
     }
 
+    // MARK: - Push Message: submitOpenSettingsAction
+
+    func testOpenSettingsActionWithoutParamsPushesNoParams() {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(nil)
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertNil(message.params)
+    }
+
+    func testOpenSettingsActionAtDefaultModelPickerPushesSectionAndAction() throws {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(.defaultModelPicker)
+
+        let params = try XCTUnwrap(message.params as? AIChatOpenSettingsParams)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String])
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertEqual(json, ["section": "chats", "action": "openDefaultModelPicker"])
+    }
+
     // MARK: - Push Message: submitNativeInputFocused (native input focus → FE closes its dialogs)
 
     @MainActor

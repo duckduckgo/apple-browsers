@@ -220,6 +220,17 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func segmentSkipAnalyticsFlagsAreReadBackBySegmentSkipPreferences() throws {
+        let outcome = try apply(#"{"debug.segmentSkip.analyticsEnabled": true, "debug.segmentSkip.shouldHideDisclosure": true}"#)
+
+        #expect(outcome.isSuccess)
+        let preferences = SegmentSkipPreferences(store: keyValueStore)
+        #expect(preferences.analyticsEnabled == true)
+        #expect(!preferences.isDisclaimerVisible)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func askToTranslatePagesCanBeTurnedOff() throws {
         let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
 

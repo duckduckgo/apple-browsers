@@ -161,7 +161,8 @@ final class AuditLogPollingIntegrationTests: XCTestCase {
     func testSchedulerInitializesPollingAndNextSyncUsesSavedCursorWithoutAdvancingReviewDate() async throws {
         let date = Date(timeIntervalSince1970: 100)
         accountManager.fetchAuditLogStub = AuditLogPage(entries: [
-            .decoded(AuditLogEvent(id: "newest", type: .login, occurredAt: date, device: .mock, actor: nil, hasDeviceInfo: false))
+            .decoded(AuditLogEvent(id: "newest", type: .login, occurredAt: date, device: .mock, actor: nil,
+                                   hasDeviceInfo: false, snapshotDecryptionFailure: nil))
         ], after: "initial", before: "history")
         let service = makeService()
         try await requestSync(service, expectingCursor: "initial")
@@ -270,7 +271,8 @@ final class AuditLogPollingIntegrationTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 100)
         accountManager.fetchAuditLogError = nil
         accountManager.fetchAuditLogStub = AuditLogPage(entries: [
-            .decoded(AuditLogEvent(id: "newest", type: .login, occurredAt: date, device: .mock, actor: nil, hasDeviceInfo: false))
+            .decoded(AuditLogEvent(id: "newest", type: .login, occurredAt: date, device: .mock, actor: nil,
+                                   hasDeviceInfo: false, snapshotDecryptionFailure: nil))
         ], after: "initial", before: nil)
 
         let completed = try await service.pollAuditLog()

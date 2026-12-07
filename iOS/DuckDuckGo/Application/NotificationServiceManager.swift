@@ -22,6 +22,7 @@ import Subscription
 import UIKit
 import NotificationCenter
 import Core
+import DDGSync
 import DataBrokerProtection_iOS
 import PixelKit
 
@@ -108,8 +109,11 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 extension NotificationServiceManager {
 
     @MainActor
-    static func handleSyncNotification(request: UNNotificationRequest, handleAppAction: (AppAction) -> Void) -> Bool {
+    static func handleSyncNotification(request: UNNotificationRequest,
+                                       pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
+                                       handleAppAction: (AppAction) -> Void) -> Bool {
         guard let activity = SyncLoginNotificationService.activity(for: request) else { return false }
+        pixelFiring?.fire(SyncAuditLogPixel.notificationTapped)
         // AppStateMachine retains actions received before the foreground/scene is ready.
         handleAppAction(.handleUserActivity(activity))
         return true

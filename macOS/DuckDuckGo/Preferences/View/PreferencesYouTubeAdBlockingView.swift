@@ -130,10 +130,12 @@ extension Preferences {
                 VStack(alignment: .leading, spacing: 13) {
                     TextMenuItemCaption(UserText.segmentSkipDescription)
 
-                    VStack(alignment: .leading, spacing: 1) {
-                        SegmentSkipDisclaimerView()
-                        TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
-                            model.openSegmentSkipLearnMoreURL()
+                    if model.isSegmentSkipDisclaimerVisible {
+                        VStack(alignment: .leading, spacing: 1) {
+                            SegmentSkipDisclaimerView()
+                            TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
+                                model.openSegmentSkipLearnMoreURL()
+                            }
                         }
                     }
                 }
@@ -241,12 +243,13 @@ extension Preferences {
             }
             .onAppear {
                 model.markDisclosureHiddenIfExistingUser()
+                model.pinSegmentSkipDisclosure()
             }
         }
     }
 }
 
-/// Kept separate so it can later be shown only under specific feature flags.
+/// Shown only while turning Segment Skip on would grant its analytics consent.
 private struct SegmentSkipDisclaimerView: View {
     var body: some View {
         TextMenuItemCaption(UserText.segmentSkipDisclaimer)

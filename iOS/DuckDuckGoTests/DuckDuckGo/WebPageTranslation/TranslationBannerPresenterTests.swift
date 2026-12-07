@@ -48,6 +48,27 @@ final class TranslationBannerPresenterTests: XCTestCase {
         XCTAssertFalse(presenter.isPresented)
     }
 
+    func testOfferTimeoutReportsTheDismissal() async throws {
+        let presenter = makePresenter(autoDismissDelay: 0.1, isVoiceOverRunning: false)
+        var reasons: [WebPageTranslationPixel.DismissReason] = []
+        presenter.onOfferDismissed = { reasons.append($0) }
+        presenter.present(offer, in: host, nextTo: addressBar)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(reasons, [.timeout])
+    }
+
+    func testDismissingFromCodeOrAfterTranslatingReportsNothing() async throws {
+        let presenter = makePresenter(translatedDismissDelay: 0.1)
+        var reasons: [WebPageTranslationPixel.DismissReason] = []
+        presenter.onOfferDismissed = { reasons.append($0) }
+        presenter.present(offer, in: host, nextTo: addressBar)
+        presenter.dismiss(animated: false)
+        presenter.present(offer, state: .translating(0.9), in: host, nextTo: addressBar)
+        presenter.update(.translated)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(reasons, [])
+    }
+
     func testDoesNotAutoDismissWithVoiceOver() async throws {
         let presenter = makePresenter(autoDismissDelay: 0.1, isVoiceOverRunning: true)
         presenter.present(offer, in: host, nextTo: addressBar)

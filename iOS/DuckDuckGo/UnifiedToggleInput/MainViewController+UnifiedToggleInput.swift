@@ -602,6 +602,7 @@ extension MainViewController {
         ])
         inputVC.didMove(toParent: self)
         viewCoordinator.unifiedToggleInputViewController = inputVC
+        newChatHintsPresenter?.pinToInputCard()
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {

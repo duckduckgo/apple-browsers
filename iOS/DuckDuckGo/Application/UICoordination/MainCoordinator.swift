@@ -232,7 +232,10 @@ final class MainCoordinator {
                                                                          privacyConfig: privacyConfigurationManager,
                                                                          appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
-        let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
+        let translationInstrumentation = WebPageTranslationInstrumentation()
+        let pageTranslator = translationModels.map {
+            PageTranslator(modelsProvider: $0, report: { translationInstrumentation.report($0) })
+        }
 
         tabManager = TabManager(tabsModelProvider: tabsModelProvider,
                                 previewsSource: previewsSource,
@@ -715,11 +718,13 @@ final class MainCoordinator {
         }
         let capability = WebPageTranslationCapability.create(featureFlagger: featureFlagger)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfig)
-        return PageTranslationOfferProvider(detector: PageLanguageDetector(),
+        let instrumentation = WebPageTranslationInstrumentation()
+        return PageTranslationOfferProvider(detector: PageLanguageDetector(report: { instrumentation.report($0) }),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
                                             settings: settings,
-                                            asksToTranslate: { appSettings.askToTranslatePages })
+                                            asksToTranslate: { appSettings.askToTranslatePages },
+                                            instrumentation: instrumentation)
     }
 
     // MARK: - Public API
@@ -843,11 +848,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 

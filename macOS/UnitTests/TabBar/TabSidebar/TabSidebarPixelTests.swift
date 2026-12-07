@@ -19,7 +19,6 @@
 import Foundation
 @_spi(Testing) import PixelKit
 import Testing
-import UIComponents
 
 @testable import DuckDuckGo_Privacy_Browser
 

@@ -2702,7 +2702,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This step took too long, so we stopped. Please try again later."
+            "value" : "This step took too long, so we stopped."
           }
         }
       }
@@ -2828,13 +2828,13 @@
       }
     },
     "pir.assisted.next.detail" : {
-      "comment" : "Explains what follows a sent removal request.",
+      "comment" : "Explains what follows a sent removal request. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll check your info is gone on our next scan."
+            "value" : "Removal can take a few weeks. We'll keep checking %@ and update your dashboard."
           }
         }
       }

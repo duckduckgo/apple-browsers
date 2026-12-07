@@ -77,9 +77,12 @@ enum AssistedOptOutText {
                                                  value: "Here's what happens next",
                                                  comment: "Heading after sending a removal request.")
 
-    static let followUp = NSLocalizedString("pir.assisted.next.detail", bundle: .module,
-                                                 value: "We'll check your info is gone on our next scan.",
-                                                 comment: "Explains what follows a sent removal request.")
+    static func followUp(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.next.detail", bundle: .module,
+                                      value: "Removal can take a few weeks. We'll keep checking %@ and update your dashboard.",
+                                      comment: "Explains what follows a sent removal request. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
 
     static let somethingWentWrong = NSLocalizedString("pir.assisted.failed.title", bundle: .module,
                                                  value: "Something went wrong",
@@ -90,7 +93,7 @@ enum AssistedOptOutText {
                                                  comment: "Panel subtitle after an assisted removal stopped on an error.")
 
     static let timedOutSubtitle = NSLocalizedString("pir.assisted.failed.timed-out.subtitle", bundle: .module,
-                                                    value: "This step took too long, so we stopped. Please try again later.",
+                                                    value: "This step took too long, so we stopped.",
                                                     comment: "Panel subtitle after an assisted removal ran past its time limit and stopped.")
 
     static func unconfirmedSubtitle(_ brokerName: String) -> String {

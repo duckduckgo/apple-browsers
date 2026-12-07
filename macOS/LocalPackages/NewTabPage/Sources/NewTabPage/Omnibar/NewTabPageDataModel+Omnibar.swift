@@ -330,10 +330,47 @@ public extension NewTabPageDataModel {
         var promptSuggestions: OmnibarPromptSuggestions?
     }
 
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable {
+        case image, file, createImage
+    }
+
+    /// The chip the sent text came from, even when the user edited it afterwards. Decoding never throws, so a
+    /// malformed reference can't fail the chat that carries it; `chipSet` and `id` are nil then.
+    struct OmnibarPromptSuggestionRef: Codable, Equatable {
+        public let set: String?
+        public let id: String?
+
+        public init(set: String?, id: String?) {
+            self.set = set
+            self.id = id
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            set = try? container?.decode(String.self, forKey: .set)
+            id = try? container?.decode(String.self, forKey: .id)
+        }
+
+        var chipSet: OmnibarPromptSuggestionSet? { self.set.flatMap(OmnibarPromptSuggestionSet.init(rawValue:)) }
+    }
+
+    /// Params of `omnibar_promptSuggestionsShown`.
+    struct OmnibarPromptSuggestionsShownAction: Codable, Equatable {
+        let set: OmnibarPromptSuggestionSet
+    }
+
     struct OmnibarPromptSuggestions: Codable, Equatable {
         public let image: [OmnibarPromptSuggestion]
         public let file: [OmnibarPromptSuggestion]
         public let createImage: [OmnibarPromptSuggestion]
+
+        public func chips(for set: OmnibarPromptSuggestionSet) -> [OmnibarPromptSuggestion] {
+            switch set {
+            case .image: image
+            case .file: file
+            case .createImage: createImage
+            }
+        }
 
         public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
             self.image = image
@@ -674,6 +711,8 @@ public extension NewTabPageDataModel {
         var suggestedPromptId: String?
         /// Long pastes the page turned into attachments. Omitted when there are none.
         var textPasted: [OmnibarPromptPastedText]?
+        /// Set when the sent text came from a prompt suggestion chip.
+        var promptSuggestion: OmnibarPromptSuggestionRef?
     }
 
     // MARK: - omnibar_getOpenTabs / omnibar_getTabContent (attach tabs)

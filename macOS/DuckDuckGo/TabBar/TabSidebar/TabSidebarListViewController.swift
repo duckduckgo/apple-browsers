@@ -456,8 +456,10 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
         draggingID = row.item.id
         onAction(.beginDrag(row.item.id))
         let item = NSDraggingItem(pasteboardWriter: TabBarViewItemPasteboardWriter())
-        item.setDraggingFrame(row.bounds, contents: row.snapshotImage())
-        row.beginDraggingSession(with: [item], event: event, source: self)
+        item.setDraggingFrame(row.bounds, contents: row.dragImage())
+        let session = row.beginDraggingSession(with: [item], event: event, source: self)
+        // As the tab bar: a tab dropped away opens a window, so its image doesn't slide back.
+        session.animatesToStartingPositionsOnCancelOrFail = false
     }
 }
 
@@ -479,8 +481,9 @@ extension TabSidebarListViewController: NSDraggingSource {
     }
 }
 
-private extension NSView {
-    func snapshotImage() -> NSImage {
+extension TabSidebarRowView {
+    /// The row as drawn, layers included, for its drag.
+    func dragImage() -> NSImage {
         let image = NSImage(size: bounds.size)
         if let rep = bitmapImageRepForCachingDisplay(in: bounds) {
             cacheDisplay(in: bounds, to: rep)

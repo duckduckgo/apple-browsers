@@ -113,3 +113,39 @@ struct TabSidebarListDropTests {
         #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: other.list)) == .tab(gap: 1))
     }
 }
+
+@MainActor
+@Suite("Tab sidebar list rows")
+struct TabSidebarListRowTests {
+
+    @available(macOS 13, *)
+    @Test("A row's drag image carries its plate and loading ring", .timeLimit(.minutes(1)))
+    func dragImageCarriesLayers() throws {
+        var tabs = TabSidebarListHost.tabs
+        tabs[1].isLoading = true
+        let host = TabSidebarListHost(tabs: tabs)
+        defer { host.close() }
+
+        func pixels(_ id: TabIdentifier) throws -> NSBitmapImageRep {
+            let image = try #require(host.row(id)?.dragImage())
+            return try #require(image.representations.first as? NSBitmapImageRep)
+        }
+        // t1 is selected: its plate fills the corner area; t3 has none.
+        let selected = try pixels("t1"), plain = try pixels("t3")
+        #expect((selected.colorAt(x: 8, y: 36)?.alphaComponent ?? 0) > 0.5)
+        #expect((plain.colorAt(x: 8, y: 36)?.alphaComponent ?? 1) < 0.01)
+
+        // t2's ring: the ring frame differs from t4's resting favicon frame.
+        let loading = try pixels("t2"), resting = try pixels("t4")
+        var differing = 0
+        for x in 20..<64 {
+            for y in 16..<56 where loading.colorAt(x: x, y: y) != resting.colorAt(x: x, y: y) { differing += 1 }
+        }
+        #expect(differing > 50)
+        if let directory = ProcessInfo.processInfo.environment["TABSIDEBAR_SNAPSHOT_DIR"] {
+            for (name, rep) in [("drag-selected", selected), ("drag-loading", loading)] {
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
+            }
+        }
+    }
+}

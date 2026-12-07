@@ -241,7 +241,7 @@ class Device:
         more launch profile keys (settings, tabs, Duck.ai options), for a fresh install.
         """
         t0 = time.time()
-        flags = env.launch_flags(flags or {})
+        flags = {**env.PINNED_FLAGS, **(flags or {})}
         language = language or env.LANGUAGE
         if not self.booted():
             self.setup()

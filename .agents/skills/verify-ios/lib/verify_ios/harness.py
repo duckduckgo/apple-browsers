@@ -838,7 +838,7 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
         dirty=bool(_git("status", "--porcelain")), worktree=ROOT,
         appBuild=build,   # source fingerprint and sha256 the build was made from, checked before running
         launched={r["device"]: ((r.get("launched") or {}).get("build") or {}).get("runningSha") for r in results if r.get("device") != "-"},
-        flags=env.launch_flags(flags),
+        flags={**env.PINNED_FLAGS, **flags},
         profile=profile or {},
         # a launch condition: internal-only behaviour is on for the whole run, not only for the keys that needed it
         internalUser=flat_profile(profile).get("internalUser") is True,

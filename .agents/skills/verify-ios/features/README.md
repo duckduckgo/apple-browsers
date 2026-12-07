@@ -19,7 +19,7 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - Every proof starts from a known state with `steps.fresh_start(ios)`: reinstalled app, onboarding skipped, one
   blank tab with the address bar not focused, no site data or permissions, daily pixel state cleared.
 - Feature flags are pinned, never taken from the live privacy configuration: every launch pins
-  `env.PINNED_FLAGS` (`newTabPageRedesign: true`, and `newTabPageRedesignNewUsers` for fresh installs; the iPhone new-tab page's Duck.ai button `Browser.OmniBar.Button.AIChat`
+  `env.PINNED_FLAGS` (`newTabPageRedesign: true`; the iPhone new-tab page's Duck.ai button `Browser.OmniBar.Button.AIChat`
   exists only with it). The unified toggle input (`UnifiedToggleInput.*`, `AIChat.Toolbar.Button.Submit`) is not
   flag-gated: it is on for every iPhone and off on iPad. A proof that needs another flag sets `FLAGS`.
 - Pages to drive come from the local fixture (`ios.fixture_url(token)`), with a fresh token per run.

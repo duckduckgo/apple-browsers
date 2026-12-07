@@ -156,9 +156,7 @@ plus `nth=<n>` when several match (otherwise the action fails with AMBIGUOUS; it
   lists them. `reset` clears daily pixel state. Debug builds send nothing: pixels are dry-run, wide-event POSTs are
   mocked. A dead pixel stream fails the assertion; it never passes `expect_no_pixel`.
 - Feature flags: proofs must not depend on the live privacy configuration. Every launch pins `env.PINNED_FLAGS`
-  (`newTabPageRedesign: true`, which the iPhone ids assume, and `newTabPageRedesignNewUsers`, which a fresh install
-  reads instead and which follows `newTabPageRedesign` unless a proof sets it); a proof pins more with `FLAGS`. The
-  manifest records them.
+  (`newTabPageRedesign: true`, which the iPhone ids assume); a proof pins more with `FLAGS`. The manifest records them.
   `check` rejects an unknown flag, and a flag declared `supportsLocalOverriding: false`, which the app wouldn't honour.
 - Use a fresh token per run; the fixture page (`fixture/`) shows it, writes localStorage, and has a link, a disabled
   button, two buttons sharing one label, a location button and a long list. The simulator reaches the host at

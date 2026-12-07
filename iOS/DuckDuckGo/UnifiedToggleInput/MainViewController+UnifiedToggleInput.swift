@@ -739,6 +739,7 @@ extension MainViewController {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) {
                 self?.recomputeNavigationBarContainerHeightIfNeeded()
             }
+            self?.refreshFocusedNewTabPagePose()
         }
     }
 

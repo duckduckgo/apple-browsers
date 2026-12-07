@@ -65,9 +65,9 @@ private struct RedesignedFavoritesSection: View {
 
     private var collapsedCapacity: Int { columns.count }
 
-    /// The Add tile only nudges toward a first full row, so it hides once favorites fill one.
+    /// The Add tile hides when favorites exactly fill a row, so none of them is collapsed behind it.
     private var showsAddFavorite: Bool {
-        onAddFavorite != nil && model.allFavorites.count < collapsedCapacity
+        onAddFavorite != nil && model.allFavorites.count != collapsedCapacity
     }
 
     private var hasOverflow: Bool { model.allFavorites.count > collapsedCapacity }
@@ -192,6 +192,7 @@ private struct RedesignedFavoritesSection: View {
         favorites
         if showsAddFavorite {
             addFavoriteButton
+                .revealed(!hasOverflow || isExpanded, animation: expansionAnimation, value: isExpanded)
         }
         if hasOverflow {
             expansionButton(expands: false)

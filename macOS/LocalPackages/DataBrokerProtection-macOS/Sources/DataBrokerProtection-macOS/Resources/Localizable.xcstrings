@@ -2647,6 +2647,18 @@
         }
       }
     },
+    "pir.assisted.confirming.subtitle" : {
+      "comment" : "Panel subtitle after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We're waiting for %@ to confirm it got your request."
+          }
+        }
+      }
+    },
     "pir.assisted.experimental-note" : {
       "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.",
       "extractionState" : "manual",
@@ -3051,6 +3063,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DuckDuckGo needs your help"
+          }
+        }
+      }
+    },
+    "pir.assisted.status.waiting-for-broker" : {
+      "comment" : "Status after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for %@"
           }
         }
       }

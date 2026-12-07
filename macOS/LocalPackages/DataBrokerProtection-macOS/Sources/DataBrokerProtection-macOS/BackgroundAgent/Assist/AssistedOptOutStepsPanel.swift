@@ -120,6 +120,7 @@ struct AssistedOptOutStepsPanel: View {
 
     private var subtitle: String {
         switch session.phase {
+        case .agentInControl where session.isOnLastStep: return AssistedOptOutText.confirmingSubtitle(session.broker.name)
         case .ready, .queued, .agentInControl: return AssistedOptOutText.pauseSubtitle
         case .userTurn: return AssistedOptOutText.userSubtitle
         case .submitted: return AssistedOptOutText.submittedSubtitle

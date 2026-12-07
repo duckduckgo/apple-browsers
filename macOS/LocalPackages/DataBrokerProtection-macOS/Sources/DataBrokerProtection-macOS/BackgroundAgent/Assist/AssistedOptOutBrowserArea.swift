@@ -169,7 +169,8 @@ struct AssistedOptOutStatus: View {
         case .ready:
             EmptyView()
         case .queued, .agentInControl:
-            AssistedOptOutAgentPill()
+            AssistedOptOutAgentPill(text: session.isOnLastStep ? AssistedOptOutText.waitingForBroker(session.broker.name)
+                                                             : AssistedOptOutText.agentInControl)
         case .userTurn:
             pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
         case .submitted:
@@ -209,6 +210,8 @@ private struct AssistedOptOutAgentPill: View {
     private static let pulseCycle: TimeInterval = 2.4
     private static let pulseActiveFraction = 0.7
 
+    let text: String
+
     @Environment(\.designSystemPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -220,7 +223,7 @@ private struct AssistedOptOutAgentPill: View {
                 .frame(width: 18, height: 18)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            Text(AssistedOptOutText.agentInControl)
+            Text(text)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(Color(designSystemColor: .accentTextSecondary, palette: palette))
         }

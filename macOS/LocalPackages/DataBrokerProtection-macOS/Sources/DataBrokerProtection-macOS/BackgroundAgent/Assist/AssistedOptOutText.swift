@@ -23,6 +23,13 @@ enum AssistedOptOutText {
                                                  value: "DuckDuckGo is filling in the form",
                                                  comment: "Status while DuckDuckGo fills in a removal form.")
 
+    static func waitingForBroker(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.status.waiting-for-broker", bundle: .module,
+                                      value: "Waiting for %@",
+                                      comment: "Status after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
+
     static let waitingForYou = NSLocalizedString("pir.assisted.status.user", bundle: .module,
                                                  value: "DuckDuckGo needs your help",
                                                  comment: "Status while the user completes a removal step.")
@@ -53,6 +60,13 @@ enum AssistedOptOutText {
     static let pauseSubtitle = NSLocalizedString("pir.assisted.ready.subtitle", bundle: .module,
                                                  value: "Please don't click the form while we fill it in. We'll pause if we need your help.",
                                                  comment: "Panel subtitle while DuckDuckGo works on the removal.")
+
+    static func confirmingSubtitle(_ brokerName: String) -> String {
+        let format = NSLocalizedString("pir.assisted.confirming.subtitle", bundle: .module,
+                                      value: "We're waiting for %@ to confirm it got your request.",
+                                      comment: "Panel subtitle after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.")
+        return String(format: format, brokerName)
+    }
 
     static let userSubtitle = NSLocalizedString("pir.assisted.user.subtitle", bundle: .module,
                                                  value: "We can't continue without your help. See details below.",

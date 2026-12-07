@@ -42,6 +42,18 @@ struct AssistedOptOutSessionTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func lastStepIsTheWaitForTheBrokerToConfirm() {
+        let session = makeSession()
+        session.begin()
+        session.attemptWillRun(fillForm(["firstName"], step: "Search"))
+        #expect(!session.isOnLastStep)
+
+        session.attemptWillRun(fillForm(["firstName"], step: "Confirm"))
+        #expect(session.isOnLastStep)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
         ("Search", false, AssistedOptOutFailure.stopped),
         ("Confirm", false, .unconfirmed),

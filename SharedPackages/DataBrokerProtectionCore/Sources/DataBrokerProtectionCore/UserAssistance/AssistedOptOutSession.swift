@@ -79,6 +79,11 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     /// The run is over and nothing is running, whether it submitted or failed.
     public var isFinished: Bool { phase == .submitted || phase == .failed }
 
+    /// The broker's last step, where the request is already sent and the run waits for the broker to confirm it.
+    public var isOnLastStep: Bool {
+        currentStepIndex == steps.titles.indices.last
+    }
+
     public var currentStepTitle: String? {
         steps.titles.indices.contains(currentStepIndex) ? steps.titles[currentStepIndex] : nil
     }
@@ -145,7 +150,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
         if timedOut {
             failure = .timedOut
         } else {
-            failure = currentStepIndex == steps.titles.indices.last ? .unconfirmed : .stopped
+            failure = isOnLastStep ? .unconfirmed : .stopped
         }
         phase = .failed
     }

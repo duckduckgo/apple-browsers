@@ -2357,12 +2357,14 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny])
     }
 
-    func testWhenSitePermissionsAreDisabledThenWebKitKeepsItsGeolocationFlow() {
+    func testWhenSitePermissionsOrTheReducedReloadAreOffThenWebKitKeepsItsGeolocationFlow() {
         let enabled = makeSUT()
         let disabled = makeSUT(featureEnabled: false)
+        let withoutReducedReload = makeSUT(reducedReloadEnabled: false)
         defer {
             enabled.closeSitePermissions()
             disabled.closeSitePermissions()
+            withoutReducedReload.closeSitePermissions()
         }
         var selectors = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
         if #available(iOS 27.0, *) {
@@ -2372,6 +2374,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         for selector in selectors {
             XCTAssertTrue(enabled.responds(to: selector), "\(selector)")
             XCTAssertFalse(disabled.responds(to: selector), "\(selector)")
+            XCTAssertFalse(withoutReducedReload.responds(to: selector), "\(selector)")
         }
         XCTAssertTrue(disabled.responds(to: #selector(WKUIDelegate.webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:))))
     }
@@ -2415,6 +2418,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
     }
 
     private func makeSUT(featureEnabled: Bool = true,
+                         reducedReloadEnabled: Bool = true,
                          fireTab: Bool = false,
                          hasCommittedMainFrame: Bool = true,
                          systemAuthorizationStatus: AVAuthorizationStatus = .authorized,
@@ -2426,7 +2430,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                          eventHandler: @escaping (SitePermissionsEvent) -> Void = { _ in },
                          revokePermissionsInOtherTabs: @escaping (SitePermissionKey, Set<SitePermissionType>, String) -> Void = { _, _, _ in }
     ) -> TabViewController {
-        let featureFlagger = MockFeatureFlagger()
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: reducedReloadEnabled ? [.tabTerminationReducedReload] : [])
         let locationManager = MockLocationManager()
         locationManager.authorizationStatusValue = .denied
         let sut = TabViewController.fake(

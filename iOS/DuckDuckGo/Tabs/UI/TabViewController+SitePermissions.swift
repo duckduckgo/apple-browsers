@@ -619,19 +619,25 @@ extension TabViewController {
         reducedTerminationReloadScope != nil && !frame.isMainFrame ? .deny : .prompt
     }
 
-    /// WebKit reads which delegate methods exist when `uiDelegate` is set. Without site permissions (iOS 15), hide the
-    /// geolocation ones so WebKit keeps its own geolocation flow unchanged.
+    /// Before iOS 16 (no site permissions) or with `tabTerminationReducedReload` off, returns false for the geolocation
+    /// methods, so WebKit uses its default implementation (`.prompt`).
     override func responds(to aSelector: Selector!) -> Bool {
-        if !isSitePermissionsEnabled, let aSelector, Self.geolocationPermissionSelectors.contains(aSelector) {
+        var shouldHandleGeolocation: Bool {
+            isSitePermissionsEnabled && featureFlagger.isFeatureOn(.tabTerminationReducedReload)
+        }
+        if let aSelector, Self.geolocationPermissionSelectors.contains(aSelector), !shouldHandleGeolocation {
             return false
         }
         return super.responds(to: aSelector)
     }
 
-    private static let geolocationPermissionSelectors: Set<Selector> = [
-        NSSelectorFromString("webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"),
-        NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"),
-    ]
+    private static let geolocationPermissionSelectors: Set<Selector> = {
+        var selectors: Set<Selector> = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
+        if #available(iOS 27.0, *) {
+            selectors.insert(#selector(WKUIDelegate.webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:)))
+        }
+        return selectors
+    }()
 
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {
         sitePermissionsState.cancelGrantAnimation = { [weak self] in

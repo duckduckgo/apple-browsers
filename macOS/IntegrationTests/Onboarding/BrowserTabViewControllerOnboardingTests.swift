@@ -94,6 +94,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var openAIChatInSidebar: Bool = true
     var shouldAutomaticallySendPageContext: Bool = true
     var showSearchAndDuckAIToggle: Bool = true
+    var showSelectionTools: Bool = true
+    var showSelectionToolsExpanded: Bool = true
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -108,6 +110,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     let openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
 
     func reset() {
         isAIFeaturesEnabled = true
@@ -119,6 +123,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = true
         shouldAutomaticallySendPageContext = true
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false
@@ -818,6 +824,8 @@ final class BrowserTabViewControllerDelegateSpy: BrowserTabViewControllerDelegat
         didCallCloseWindowIfNeeded = true
         return false
     }
+
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {}
 
 }
 

@@ -2628,6 +2628,7 @@ struct AIChatConversationSourcePixelTests {
         "contextual-summarize",
         "contextual-translate",
         "contextual-attach-selection",
+        "contextual-selection-skill",
         "serp",
         "sidebar-handoff",
         "settings",

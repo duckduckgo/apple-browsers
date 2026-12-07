@@ -1,15 +1,16 @@
 """The allowlist for the verify skills' usage pixels: every event, every param, every value it may carry.
 
-Each param is an enum, a bounded integer, a comma list of enum values, or (only `engineer`) the exact shape of the
-weekly random id. `clean()` drops any key not listed for the event and any value that doesn't fit its spec, so free
-text (paths, names, messages, selectors, URLs) can never reach the wire. `skill` (ios | macos) only picks the prefix:
-both skills share these params.
+Each param is an enum, a bounded integer or a comma list of enum values. There is no id of any kind, and no param
+describes the machine beyond the Xcode major version and the simulator's iOS major version. `clean()` drops any key
+not listed for the event and any value that doesn't fit its spec, so free text (paths, names, messages, selectors,
+URLs) can never reach the wire. `skill` (ios | macos) only picks the prefix: both skills share these params.
 """
 import re
 
 PREFIX = "m_dev_apple_verify_"
 SKILLS = ("ios", "macos")
-VERSION = 1   # bump when a param's meaning changes, so dashboards can split old from new
+VERSION = 2   # bump when a param's meaning changes, so dashboards can split old from new.
+#               2: engineer, chip, ram and macos removed; first_this_week added
 
 
 class Enum:
@@ -56,28 +57,18 @@ class EnumList:
         return ",".join(sorted(set(items)))
 
 
-class RandomId:
-    """Only the weekly engineer id: 16 lowercase hex characters, made by identity.engineer_id()."""
-
-    def clean(self, v):
-        return v if isinstance(v, str) and re.fullmatch(r"[0-9a-f]{16}", v) else None
-
-
 BOOL = Num(0, 1)
 COUNT = Num(0, 10_000)
 SECONDS = Num(0, 7 * 24 * 3600)
 DEVICES = ("iphone", "ipad", "mac")
 
-# On every event: who and on what, coarsely.
+# On every event: what started it and which toolchain, never who.
 COMMON = {
     "v": Num(1, 1000),
     "test": BOOL,
-    "engineer": RandomId(),
+    "first_this_week": Num(1, 1),                    # the first event this Mac sends in an ISO week; absent otherwise
     "invoked_by": Enum("dstack", "claude", "codex", "terminal", "ci"),
     "remote": BOOL,                                  # over SSH
-    "chip": Enum("m1", "m2", "m3", "m4", "m5", "m6", "intel", "other"),
-    "ram": Enum("le8", "16", "24", "32", "48", "64", "96", "128plus"),
-    "macos": Num(10, 99),                            # major version
     "xcode": Num(10, 99),                            # major version
 }
 

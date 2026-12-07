@@ -1,7 +1,7 @@
 """Tests for the verify skills' usage telemetry. No network: every sender gets an injected transport.
 Run: python3 -m unittest discover -s .agents/apple-verify-trace/tests -p 'test_*.py'
 """
-import io, json, os, shutil, subprocess, sys, tempfile, unittest, urllib.parse
+import glob, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, urllib.parse
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,14 +54,13 @@ class Base(unittest.TestCase):
 
     def telemetry(self, environ=None, **kw):
         t = Telemetry("ios", home=self.home, transport=self.net, environ=environ or {}, now=self.clock, stderr=self.err, **kw)
-        t._common = dict(v=1, invoked_by="terminal", remote=0, chip="m3", ram="32", macos=26, xcode=26)  # no sysctl in tests
+        t._common = dict(v=1, invoked_by="terminal", remote=0, xcode=26)  # no xcode-select in tests
         return t
 
 
 class SchemaTests(unittest.TestCase):
     def test_free_text_never_passes_any_param(self):
-        """Fails if any string outside an enum (or the engineer id's exact shape) gets through, for any param of any
-        event."""
+        """Fails if any string outside an enum gets through, for any param of any event."""
         for event, spec in schema.EVENTS.items():
             for key, rule in {**spec, **schema.COMMON}.items():
                 allowed = set(getattr(rule, "values", ()))
@@ -73,16 +72,15 @@ class SchemaTests(unittest.TestCase):
                         self.assertRegex(got, r"^\d+$", f"{event}.{key} let {text!r} through")
                     elif isinstance(rule, schema.EnumList):
                         self.assertTrue(set(got.split(",")) <= allowed, f"{event}.{key} let {text!r} through")
-                    elif isinstance(rule, schema.RandomId):
-                        self.assertRegex(got, r"^[0-9a-f]{16}$")
                     else:
                         self.assertIn(got, allowed, f"{event}.{key} let {text!r} through")
 
     def test_every_string_value_on_the_wire_is_from_an_enum(self):
         params = {k: "free text" for k in list(schema.EVENTS["attempt"]) + list(schema.COMMON)}
-        params.update(outcome="pass", device="iphone", total_s=12.6, flake=True, engineer="0123456789abcdef")
+        params.update(outcome="pass", device="iphone", total_s=12.6, flake=True, engineer="0123456789abcdef",
+                      chip="m3", ram="32", macos=26)
         out = schema.clean("attempt", params)
-        self.assertEqual(out, dict(outcome="pass", device="iphone", total_s="13", flake="1", engineer="0123456789abcdef"))
+        self.assertEqual(out, dict(outcome="pass", device="iphone", total_s="13", flake="1"))
 
     def test_unknown_keys_and_events_are_dropped(self):
         self.assertEqual(schema.clean("attempt", {"proof": "my_proof", "path": "/Users/x", "outcome": "fail"}),
@@ -313,14 +311,13 @@ class FlowTests(Base):
 
 
 class TelemetryTests(Base):
-    def test_emit_adds_common_params_and_the_engineer_id(self):
+    def test_emit_adds_common_params_and_no_id(self):
         t = self.telemetry()
         self.assertEqual(t.emit("setup", kind="selftest", outcome="success", seconds=41.2, message="free text"), "sent")
         [(name, params)] = self.net.sent()
         self.assertEqual(name, "m_dev_apple_verify_ios_setup")
-        self.assertRegex(params.pop("engineer"), r"^[0-9a-f]{16}$")
         self.assertEqual(params, dict(kind="selftest", outcome="success", seconds="41", v="1", invoked_by="terminal",
-                                      remote="0", chip="m3", ram="32", macos="26", xcode="26"))
+                                      remote="0", xcode="26", first_this_week="1"))
 
     def test_idle_window_override_only_in_test_mode(self):
         self.assertEqual(self.telemetry({"VERIFY_IOS_TELEMETRY": "test", "VERIFY_IOS_TELEMETRY_IDLE_S": "5"}).flows.idle_s, 5)
@@ -382,10 +379,30 @@ class TelemetryTests(Base):
         self.assertEqual((name, params["status"], params["end_state"], params["reason"]),
                          ("m_dev_apple_verify_ios_flow", "abandoned", "abandoned", "idle"))
 
-    def test_engineer_id_rotates_weekly(self):
-        a = identity.engineer_id(self.dir, self.clock.t)
-        self.assertEqual(a, identity.engineer_id(self.dir, self.clock.t + 60))
-        self.assertNotEqual(a, identity.engineer_id(self.dir, self.clock.t + 8 * 86400))
+    def test_first_this_week_is_on_the_first_event_of_each_iso_week_only(self):
+        t = self.telemetry()
+        t.emit("setup", outcome="success")
+        self.clock.t += 60
+        t.emit("setup", outcome="success")
+        self.clock.t += 7 * 86400
+        t.emit("setup", outcome="success")
+        t.emit("setup", outcome="success")
+        self.assertEqual([p.get("first_this_week") for _, p in self.net.sent()], ["1", None, "1", None])
+        self.assertEqual(os.listdir(self.dir).count("week.json"), 1)
+        self.assertEqual(store.read_json(os.path.join(self.dir, "week.json"), None), dict(week=identity.week(self.clock.t)))
+
+    def test_test_events_never_carry_or_use_up_the_weekly_flag(self):
+        self.telemetry({"VERIFY_IOS_TELEMETRY": "test"}).emit("setup", outcome="success")
+        self.telemetry().emit("setup", outcome="success")
+        self.assertEqual([p.get("first_this_week") for _, p in self.net.sent()], [None, "1"])
+
+    def test_old_engineer_id_file_is_deleted(self):
+        os.makedirs(self.dir)
+        old = os.path.join(self.dir, "engineer.json")
+        store.write_json(old, dict(week="2026-W49", id="0123456789abcdef"))
+        self.telemetry().emit("setup", outcome="success")
+        self.assertFalse(os.path.exists(old))
+        self.assertNotIn("engineer", self.net.sent()[0][1])
 
     def test_a_broken_store_never_raises(self):
         os.makedirs(self.home, exist_ok=True)
@@ -408,18 +425,90 @@ class IdentityTests(unittest.TestCase):
         for env, want in cases:
             self.assertEqual(identity.invoked_by(env), want, env)
 
-    def test_machine_buckets(self):
-        self.assertEqual([identity.chip_family(b) for b in ("Apple M3 Pro", "Apple M1", "Apple M4 Max",
-                                                            "Intel(R) Core(TM) i9-9880H", "Apple M12", "")],
-                         ["m3", "m1", "m4", "intel", "other", "other"])
-        gb = 2**30
-        self.assertEqual([identity.ram_bucket(n * gb) for n in (8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192)],
-                         ["le8", "16", "24", "24", "32", "32", "48", "64", "96", "128plus", "128plus"])
-        self.assertIsNone(identity.ram_bucket(0))
+    def test_toolchain_is_only_the_xcode_major(self):
+        self.assertLessEqual(set(identity.toolchain()), {"xcode"})
+        self.assertEqual(identity.toolchain({"DEVELOPER_DIR": "/nonexistent/Contents/Developer"}), {})
 
-    def test_real_machine_info_fits_the_allowlist(self):
-        m = identity.machine()
-        self.assertEqual(schema.clean("setup", m), {k: str(v) for k, v in m.items()})
+
+IDENTITY_VARS = ("CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_ACCOUNT_UUID", "CLAUDE_CODE_ORGANIZATION_UUID", "USER", "HOME")
+SENTINELS = {"CLAUDE_CODE_USER_EMAIL": "someone@example.com", "CLAUDE_CODE_ACCOUNT_UUID": "6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+             "CLAUDE_CODE_ORGANIZATION_UUID": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "USER": "someone",
+             "HOME": "/Users/someone"}
+ID_LIKE = [(re.compile(r"[0-9a-fA-F]{8,}"), "a hex id"),
+           (re.compile(r"[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}"), "a uuid"),
+           (re.compile(r"[^@\s]+@[^@\s]+"), "an email"), (re.compile(r"/|\\|~"), "a path")]
+TELEMETRY_SOURCES = [*glob.glob(os.path.join(os.path.dirname(HERE), "telemetry", "*.py")),
+                     os.path.join(os.path.dirname(os.path.dirname(HERE)), "skills", "verify-ios", "lib", "verify_ios",
+                                  "usage.py"),
+                     os.path.join(os.path.dirname(os.path.dirname(HERE)), "skills", "verify-ios", "bin", "verify-ios")]
+
+
+def assert_anonymous(test, name, params, environ=SENTINELS):
+    """Fails if a sent value looks like an id, an email or a path, or carries any identity variable's value. Shared with
+    the verify-ios usage tests, which run every command's real params through it."""
+    for k, v in params.items():
+        for pattern, what in ID_LIKE:
+            test.assertIsNone(pattern.search(v), f"{name}: {k}={v!r} looks like {what}")
+        for var in IDENTITY_VARS:
+            val = environ.get(var)
+            if val and (val in v if len(val) >= 6 else val == v):   # a short $USER is only caught whole, not inside an enum
+                test.fail(f"{name}: {k} carries ${var}")
+    test.assertFalse({"engineer", "chip", "ram", "macos"} & set(params), f"{name}: a removed param is back")
+
+
+class AnonymityTests(Base):
+    """No event can single a person out: no id, nothing read from the identity variables, and nothing id-shaped."""
+
+    def sample(self, rule):
+        if isinstance(rule, schema.Num):
+            return rule.hi
+        values = sorted(rule.values)
+        return values if isinstance(rule, schema.EnumList) else values[0]
+
+    def test_every_event_with_every_param_at_its_widest_is_anonymous(self):
+        env = dict(SENTINELS, CLAUDECODE="1", DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer")
+        t = Telemetry("ios", home=self.home, transport=self.net, environ=env, now=self.clock, stderr=self.err)
+        for event, spec in schema.EVENTS.items():
+            params = {k: self.sample(r) for k, r in spec.items()}
+            t.emit(event, **params)
+            # and every param handed each identity value, or an id, in case a caller ever passes one through
+            for bad in [*SENTINELS.values(), "0123456789abcdef", 1234567890]:
+                t.emit(event, **{k: bad for k in spec})
+        t.attempt("/Users/someone/wt", "someone_proof", "0123456789abcdef", "fedcba9876543210", "pass",
+                  runs=[dict(device="iphone", outcome="pass", runtime=26)])
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        sent = self.net.sent()
+        self.assertGreater(len(sent), 8 * len(schema.EVENTS))
+        self.assertEqual(sum("first_this_week" in p for _, p in sent), 1)
+        for name, params in sent:
+            assert_anonymous(self, name, params, env)
+
+    def test_the_check_catches_ids(self):
+        for bad in ("0123456789abcdef", SENTINELS["CLAUDE_CODE_ACCOUNT_UUID"], "a@b.co", "/Users/x", "someone-wt"):
+            with self.assertRaises(AssertionError, msg=bad):
+                assert_anonymous(self, "x", {"k": bad})
+
+    def test_no_allowlisted_value_can_look_like_an_id(self):
+        for event, spec in schema.EVENTS.items():
+            for key, rule in {**spec, **schema.COMMON}.items():
+                self.assertNotIsInstance(rule, (str, type(None)))
+                if isinstance(rule, schema.Num):
+                    self.assertLess(rule.hi, 10**7, f"{event}.{key}: a number this wide could carry an id")
+                else:
+                    for v in rule.values:
+                        assert_anonymous(self, f"{event}.{key}", {key: v})
+
+    def test_the_code_never_reads_the_identity_variables(self):
+        self.assertEqual(len(TELEMETRY_SOURCES), len([p for p in TELEMETRY_SOURCES if os.path.exists(p)]))
+        for path in TELEMETRY_SOURCES:
+            with open(path) as f:
+                src = f.read()
+            for var in IDENTITY_VARS:
+                self.assertNotRegex(src, rf"['\"]{var}['\"]", f"{os.path.basename(path)} names ${var}")
+            for call in ("getpass", "getuser", "getlogin", "gethostname", "uuid", "pwd.", "sysctl", "ioreg",
+                         "IOPlatform", "platform.node", "mac_ver"):
+                self.assertNotIn(call, src, f"{os.path.basename(path)} reads {call}")
 
 
 class CliTests(unittest.TestCase):

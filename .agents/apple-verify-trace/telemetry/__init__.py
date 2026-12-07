@@ -6,7 +6,8 @@
     info = t.attempt(worktree, proof_name, proof_hash, build_fp, "fail", runs=[dict(device="iphone", outcome="fail",
                      fail_kind="check_pixel", total_s=95)])
 
-Every value passes the allowlist in schema.py before it is logged or sent. Off with VERIFY_IOS_TELEMETRY=0 (or
+Every value passes the allowlist in schema.py before it is logged or sent. No event carries an id: distinct Macs per
+week are counted from `first_this_week` (see identity.py). Off with VERIFY_IOS_TELEMETRY=0 (or
 VERIFY_MACOS_TELEMETRY=0), or `verify-ios telemetry off`; `=test` marks every event test=1. No public method raises.
 """
 import json, os, sys, time
@@ -16,8 +17,11 @@ from . import flows, identity, schema, sender, store
 __all__ = ["Telemetry"]
 
 ENV = {"ios": "VERIFY_IOS_TELEMETRY", "macos": "VERIFY_MACOS_TELEMETRY"}
-NOTICE = ("verify-{skill}: sends anonymous usage counts (outcomes, timings, coarse machine info; never paths, names "
-          "or text). See `verify-{skill} telemetry show`; turn off with `verify-{skill} telemetry off` or {env}=0.")
+ABOUT = ("Anonymous: no id is stored or sent. first_this_week=1 marks the first event this Mac sends in an ISO week; "
+         "the only state behind it is that week's name. The machine is described only by the Xcode and simulator iOS "
+         "major versions. Never paths, names or text.")
+NOTICE = ("verify-{skill}: sends anonymous usage counts (outcomes, timings, Xcode and iOS major versions; no id, "
+          "and never paths, names or text). See `verify-{skill} telemetry show`; turn off with `verify-{skill} telemetry off` or {env}=0.")
 
 
 class Telemetry:
@@ -85,10 +89,12 @@ class Telemetry:
     def common(self):
         if self._common is None:
             self._common = dict(v=schema.VERSION, invoked_by=identity.invoked_by(self.environ),
-                                remote=identity.remote(self.environ), **identity.machine(self.environ))
-        out = dict(self._common, engineer=identity.engineer_id(self.dir, self.now()))
+                                remote=identity.remote(self.environ), **identity.toolchain(self.environ))
+        out = dict(self._common)
         if self.test:
-            out["test"] = 1
+            out["test"] = 1   # test events leave the weekly flag for the first real event
+        elif identity.first_this_week(self.dir, self.now()):
+            out["first_this_week"] = 1
         return out
 
     # flows
@@ -137,7 +143,7 @@ class Telemetry:
                 sent.append(json.loads(ln))
             except ValueError:
                 pass
-        return dict(enabled=self.enabled(), disabledBy=self.disabled_by(), stateDir=self.dir,
+        return dict(enabled=self.enabled(), disabledBy=self.disabled_by(), about=ABOUT, stateDir=self.dir,
                     queued=len(self.sender._queued()), openFlows=len(self.flows.open_flows()),
                     env=f"{ENV[self.skill]}=0 turns it off", lastPayloads=sent)
 

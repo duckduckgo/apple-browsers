@@ -12,6 +12,9 @@ from verify_ios import env, gallery, harness, telemetry as app_telemetry, usage 
 usage.tel()   # puts the shared package on sys.path
 from telemetry import Telemetry, schema  # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(env.SKILL)), "apple-verify-trace", "tests"))
+from test_telemetry import assert_anonymous  # noqa: E402
+
 CLI = os.path.join(env.SKILL, "bin", "verify-ios")
 
 
@@ -72,6 +75,8 @@ class UsageTests(unittest.TestCase):
         self.proof = os.path.join(self.dir, "scenario.py")
 
     def tearDown(self):
+        for name, params in self.net.sent():   # every pixel any test made a real command send
+            assert_anonymous(self, name, params, os.environ)
         (harness.Device, harness.fixture, harness.Pixels, harness.WideEvents, harness.fixture_release, harness.Video,
          gallery.compose, usage.build_fingerprint, usage.REAPED) = self.saved
         usage.use(None)

@@ -83,9 +83,8 @@ struct TabSidebarRowViewTests {
     @available(macOS 13, *)
     @Test("Rail rows offer the mute and crash actions to VoiceOver", .timeLimit(.minutes(1)))
     func railRowsExposeBadgeActions() {
-        let strings = TabSidebarStrings.current
         let muted = actionNames(row(TabSidebarItem(id: "a", title: "A", audio: .muted), isCompact: true))
-        #expect(muted.contains(strings.unmuteTab))
+        #expect(muted.contains(UserText.unmuteTab))
 
         let crashed = actionNames(row(TabSidebarItem(id: "a", title: "A", showsCrashIndicator: true), isCompact: true))
         #expect(crashed.contains(UserText.tabCrashPopoverTitle))

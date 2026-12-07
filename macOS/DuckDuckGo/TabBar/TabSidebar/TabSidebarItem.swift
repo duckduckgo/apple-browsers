@@ -75,19 +75,6 @@ struct TabSidebarContent: Equatable {
     }
 }
 
-struct TabSidebarStrings {
-    var newTab = UserText.mainMenuFileNewTab
-    var closeTab = UserText.closeTab
-    var muteTab = UserText.muteTab
-    var unmuteTab = UserText.unmuteTab
-    var moveUp = UserText.tabSidebarMoveTabUp
-    var moveDown = UserText.tabSidebarMoveTabDown
-    var pinnedTabs = UserText.tabSidebarPinnedTabs
-    var untitled = UserText.tabUntitledTitle
-
-    static var current: TabSidebarStrings { TabSidebarStrings() }
-}
-
 enum TabSidebarLayout: Equatable {
     case expanded
     case compact

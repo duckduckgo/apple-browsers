@@ -17,7 +17,6 @@
 //
 
 import PixelKit
-import UIComponents
 
 /// Reports what people do with the tab sidebar. Callers report only their own users' actions, never app-driven changes.
 protocol TabSidebarInstrumentation {

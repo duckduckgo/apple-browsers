@@ -20,10 +20,8 @@ import AppKit
 import Combine
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import SwiftUI
-import UIComponents
 
-/// Hosts the shared `TabSidebarView` down a window's full height, expanded or as a rail of favicons, with the traffic lights at its top.
+/// Shows the tab list down a window's full height, expanded or as a rail of favicons, with the traffic lights at its top.
 /// Lives between `install(in:parent:)` and `uninstall()`; the window's tab bar takes over again after that.
 @MainActor
 final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
@@ -70,15 +68,16 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
     /// The toolbar's bottom line, carried across the sidebar in the toolbar divider's colour.
     private let toolbarLineView = ColorView(frame: .zero)
-    private lazy var hostingView = NSHostingView(rootView: makeRootView())
+    private lazy var listViewController = makeListViewController()
+    private var listView: NSView { listViewController.view }
     private let resizeHandle = TabSidebarResizeHandle()
     /// The panel's own material while the rail opens over the page.
     private let peekBackdropView = TabSidebarBackdropView(blendingMode: .withinWindow)
     /// The rail is open over the page (the pointer rests on it). The presentation stays compact throughout.
     private var isPeeking = false
     private var pendingHover: DispatchWorkItem?
-    /// The list keeps its width while the sidebar's clip animates, so SwiftUI doesn't lay out every frame.
-    private lazy var hostingWidthConstraint = hostingView.widthAnchor.constraint(equalToConstant: width)
+    /// The list keeps its width while the sidebar's clip animates, so it doesn't lay out every frame.
+    private lazy var listWidthConstraint = listView.widthAnchor.constraint(equalToConstant: width)
     /// Bumped by each presentation change, so a superseded collapse doesn't narrow the list when it ends.
     private var animationGeneration = 0
     /// The layout and expanded width when the current edge drag began.
@@ -136,7 +135,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         titlebarMenu.addItem(showTabsItem)
         titlebarDraggingView.menu = titlebarMenu
 
-        for subview in [peekBackdropView, titlebarDraggingView, toolbarLineView, hostingView, optionsButton] {
+        addChild(listViewController)
+        for subview in [peekBackdropView, titlebarDraggingView, toolbarLineView, listView, optionsButton] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -150,19 +150,19 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             titlebarDraggingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             titlebarDraggingView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             titlebarDraggingView.topAnchor.constraint(equalTo: view.topAnchor),
-            titlebarDraggingView.bottomAnchor.constraint(equalTo: hostingView.topAnchor),
+            titlebarDraggingView.bottomAnchor.constraint(equalTo: listView.topAnchor),
 
             toolbarLineView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             toolbarLineView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            toolbarLineView.bottomAnchor.constraint(equalTo: hostingView.topAnchor),
+            toolbarLineView.bottomAnchor.constraint(equalTo: listView.topAnchor),
             toolbarLineView.heightAnchor.constraint(equalToConstant: 1),
 
-            hostingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            hostingWidthConstraint,
-            hostingView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            listView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            listWidthConstraint,
+            listView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             // On the list's trailing edge, which holds still while the sidebar's clip animates.
-            optionsButton.trailingAnchor.constraint(equalTo: hostingView.trailingAnchor, constant: -Constants.toolbarButtonInset),
+            optionsButton.trailingAnchor.constraint(equalTo: listView.trailingAnchor, constant: -Constants.toolbarButtonInset),
         ] + toolbarButtonSizeConstraints)
         self.view = view
     }
@@ -181,18 +181,26 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         applyThemeStyle()
     }
 
-    private func makeRootView() -> TabSidebarRootView {
-        TabSidebarRootView(model: adapter.model,
-                           strings: Self.strings,
-                           layout: displayedLayout,
-                           railWidth: railWidth,
-                           expandedListPadding: expandedListPadding,
-                           palette: themeManager.theme.name.designColorPalette,
-                           loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary)
+    private var listConfiguration: TabSidebarListViewController.Configuration {
+        TabSidebarListViewController.Configuration(layout: displayedLayout,
+                                                   railWidth: railWidth,
+                                                   expandedListPadding: expandedListPadding,
+                                                   style: TabSidebarStyle(palette: themeManager.theme.name.designColorPalette,
+                                                                          loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary))
     }
 
-    private func updateRootView() {
-        hostingView.rootView = makeRootView()
+    private func makeListViewController() -> TabSidebarListViewController {
+        let list = TabSidebarListViewController(configuration: listConfiguration)
+        list.onAction = { [weak adapter] action in adapter?.handle(action) }
+        list.contextMenu = { [weak adapter] id in adapter?.contextMenu(id) }
+        list.sidebarMenu = { [weak adapter] in adapter?.sidebarMenu() }
+        list.setContent(adapter.content, animated: false)
+        adapter.onContentChange = { [weak list] content in list?.setContent(content, animated: true) }
+        return list
+    }
+
+    private func updateList() {
+        listViewController.setConfiguration(listConfiguration, animated: true)
         updateToggleButton()
     }
 
@@ -252,7 +260,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Each glyph shows what a click does: the open sidebar closes; a rail or the hover panel docks open.
     private func updateToggleButton() {
         let isDocked = presentation == .expanded
-        let image = TabSidebarMacIcon.sidebar(opens: !isDocked).copy() as? NSImage
+        let glyph = isDocked ? DesignSystemImages.Glyphs.Size16.sidebarLeftClose : DesignSystemImages.Glyphs.Size16.sidebarLeftOpen
+        let image = glyph.copy() as? NSImage
         image?.isTemplate = true
         toggleButton.image = image
         let title = isDocked ? UserText.collapseTabSidebar : UserText.expandTabSidebar
@@ -290,17 +299,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         layer.add(fade, forKey: "unfurlFade")
     }
 
-    private static var strings: TabSidebarStrings {
-        TabSidebarStrings(newTab: UserText.mainMenuFileNewTab,
-                          closeTab: UserText.closeTab,
-                          muteTab: UserText.muteTab,
-                          unmuteTab: UserText.unmuteTab,
-                          moveUp: UserText.tabSidebarMoveTabUp,
-                          moveDown: UserText.tabSidebarMoveTabDown,
-                          pinnedTabs: UserText.tabSidebarPinnedTabs,
-                          untitled: UserText.tabUntitledTitle)
-    }
-
     func applyThemeStyle(theme: ThemeStyleProviding) {
         mainView?.tabSidebarBackdropView.tint = theme.palette.surfaceBackdrop
         mainView?.pageCardView.color = theme.palette.shadowPrimary
@@ -308,7 +306,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         peekBackdropView.tint = theme.palette.surfaceBackdrop
         toolbarLineView.backgroundColor = theme.palette.unifiedInputFieldFillSecondary
         styleToolbarButtons(theme: theme)
-        updateRootView()
+        updateList()
     }
 
     // MARK: - Install
@@ -331,7 +329,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             optionsButton.centerYAnchor.constraint(equalTo: navigationBar.goBackButton.centerYAnchor),
 
             // The tabs start below the navigation bar's row, which the traffic lights share.
-            hostingView.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
+            listView.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
 
             resizeHandle.centerXAnchor.constraint(equalTo: mainView.tabSidebarContainerView.trailingAnchor),
             resizeHandle.topAnchor.constraint(equalTo: mainView.divider.bottomAnchor),
@@ -354,10 +352,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         railWidth = newWidth
         expandedListPadding = padding
         updateToggleLeading()
-        updateRootView()
+        updateList()
         navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: false)
         guard mainView != nil else { return }
-        hostingWidthConstraint.constant = width
+        listWidthConstraint.constant = width
         mainView?.layoutTabSidebar(width: width, isHidden: presentation == .hiddenInFullScreen, animated: false)
     }
 
@@ -401,11 +399,11 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let generation = animationGeneration
         let isHidden = presentation == .hiddenInFullScreen
         resizeHandle.isHidden = isHidden
-        updateRootView()
+        updateList()
 
         let shouldAnimate = animated && mainView.window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Expanding widens the list first; collapsing keeps it wide until the clip has closed over it.
-        hostingWidthConstraint.constant = shouldAnimate ? max(width, hostingWidthConstraint.constant) : width
+        listWidthConstraint.constant = shouldAnimate ? max(width, listWidthConstraint.constant) : width
         setOptionsButtonShown(presentation == .expanded, animated: shouldAnimate)
         guard shouldAnimate else {
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: false)
@@ -421,7 +419,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread {
                 guard let self, self.animationGeneration == generation else { return }
-                self.hostingWidthConstraint.constant = self.width
+                self.listWidthConstraint.constant = self.width
             }
         })
     }
@@ -453,11 +451,11 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         animationGeneration += 1
         let generation = animationGeneration
         resizeHandle.isHidden = isPeeking
-        updateRootView()
+        updateList()
         if isPeeking {
             mainView.setTabSidebarPeeking(true)
         }
-        hostingWidthConstraint.constant = max(displayedWidth, hostingWidthConstraint.constant)
+        listWidthConstraint.constant = max(displayedWidth, listWidthConstraint.constant)
         let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setOptionsButtonShown(isPeeking, animated: shouldAnimate)
         NSAnimationContext.runAnimationGroup({ context in
@@ -470,7 +468,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread {
                 guard let self, self.animationGeneration == generation else { return }
-                self.hostingWidthConstraint.constant = self.displayedWidth
+                self.listWidthConstraint.constant = self.displayedWidth
                 if !self.isPeeking {
                     mainView.setTabSidebarPeeking(false)
                 }
@@ -503,7 +501,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             appearancePreferences.isTabSidebarCompact = state.layout == .compact
             apply(animated: true)
         } else {
-            hostingWidthConstraint.constant = width
+            listWidthConstraint.constant = width
             mainView?.layoutTabSidebar(width: width, isHidden: false, animated: false)
         }
         if isFinished, state.layout == .expanded {
@@ -521,30 +519,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         } else if state.layout == .expanded, expandedWidth != start.width {
             instrumentation.sidebarResized()
         }
-    }
-}
-
-// MARK: - SwiftUI root
-
-private struct TabSidebarRootView: View {
-    let model: TabSidebarModel
-    let strings: TabSidebarStrings
-    let layout: TabSidebarLayout
-    let railWidth: CGFloat
-    let expandedListPadding: CGFloat?
-    let palette: ColorPalette
-    let loadingColor: DesignSystemColor
-
-    var body: some View {
-        TabSidebarView(model: model,
-                       strings: strings,
-                       layout: layout,
-                       compactWidth: railWidth,
-                       expandedListPadding: expandedListPadding,
-                       loadingColor: loadingColor)
-            .environment(\.designSystemPalette, palette)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(UserText.tabSidebarAccessibilityLabel)
     }
 }
 

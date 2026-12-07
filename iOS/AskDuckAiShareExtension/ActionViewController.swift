@@ -32,6 +32,12 @@ final class ActionViewController: UIViewController {
 
     private var hasStarted = false
 
+    /// The containing app's: this extension's bundle identifier without its last component.
+    private static var appBundleIdentifier: String {
+        let identifier = Bundle.main.bundleIdentifier ?? ""
+        return identifier.components(separatedBy: ".").dropLast().joined(separator: ".")
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         guard !hasStarted else { return }
@@ -46,7 +52,7 @@ final class ActionViewController: UIViewController {
         SharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
             guard let self else { return }
             if let contentID {
-                self.openApp(DuckAIShareDeepLink.url(contentID: contentID))
+                self.openApp(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier))
             }
             self.done()
         }

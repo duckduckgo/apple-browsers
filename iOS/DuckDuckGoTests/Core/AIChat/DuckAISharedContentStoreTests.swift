@@ -166,14 +166,28 @@ final class DuckAISharedContentStoreTests {
 struct DuckAIShareDeepLinkTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("The share link carries the content id and the share sheet source", .timeLimit(.minutes(1)))
+    @Test("The share link uses the app's own scheme and arrives as a Duck.ai link with the content id", .timeLimit(.minutes(1)))
     func linkRoundTrips() throws {
         let id = UUID()
 
-        let url = DuckAIShareDeepLink.url(contentID: id)
+        let url = DuckAIShareDeepLink.url(contentID: id, appBundleIdentifier: "com.duckduckgo.mobile.ios.alpha")
+        let normalized = DuckAIShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios.alpha")
 
-        #expect(url.absoluteString == "ddgOpenAIChat://?share=\(id.uuidString)&source=shareSheet")
-        #expect(DuckAIShareDeepLink.contentID(from: url) == id)
+        #expect(url.absoluteString == "com.duckduckgo.mobile.ios.alpha.duckai-share://?share=\(id.uuidString)&source=shareSheet")
+        #expect(normalized.absoluteString == "ddgOpenAIChat://?share=\(id.uuidString)&source=shareSheet")
+        #expect(DuckAIShareDeepLink.contentID(from: normalized) == id)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Another build's share link and other links are left as they are", .timeLimit(.minutes(1)), arguments: [
+        "com.duckduckgo.mobile.ios.duckai-share://?share=6F1D8C1A-1C4A-4A57-9B0A-2C1E4E6C7B11",
+        "ddgOpenAIChat://?source=quickActions",
+        "https://duck.ai"
+    ])
+    func otherLinksAreNotNormalized(urlString: String) throws {
+        let url = try #require(URL(string: urlString))
+
+        #expect(DuckAIShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios.alpha") == url)
     }
 
     @available(iOS 16, macOS 13, *)

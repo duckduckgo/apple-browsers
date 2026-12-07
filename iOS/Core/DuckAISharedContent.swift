@@ -93,24 +93,36 @@ public enum DuckAIShareItem: Equatable {
     }
 }
 
-/// The link the share extension opens the app with.
+/// The link the share extension opens the app with. Its scheme is the app's bundle identifier plus a suffix, so the
+/// share opens the build whose extension made it, and whose app group holds its files, when several are installed:
+/// every build answers `ddgOpenAIChat://`.
 public enum DuckAIShareDeepLink {
 
     static let contentIDParameter = "share"
     /// Same key as `WidgetSourceType.sourceKey`, so entry-point attribution reads it like any other deep link.
     static let sourceParameter = "source"
     public static let sourceValue = "shareSheet"
+    static let schemeSuffix = ".duckai-share"
 
-    /// `ddgOpenAIChat://?share=<id>&source=shareSheet`
-    public static func url(contentID: UUID) -> URL {
+    /// `<app bundle id>.duckai-share://?share=<id>&source=shareSheet`. The app registers the same scheme in Info.plist.
+    public static func url(contentID: UUID, appBundleIdentifier: String) -> URL {
         var components = URLComponents()
-        components.scheme = AppDeepLinkSchemes.openAIChat.rawValue
+        components.scheme = appBundleIdentifier + schemeSuffix
         components.host = ""
         components.queryItems = [
             URLQueryItem(name: contentIDParameter, value: contentID.uuidString),
             URLQueryItem(name: sourceParameter, value: sourceValue)
         ]
         return components.url ?? AppDeepLinkSchemes.openAIChat.url
+    }
+
+    /// This build's share link as the `ddgOpenAIChat://` link the app routes; any other URL unchanged.
+    public static func normalized(_ url: URL, appBundleIdentifier: String?) -> URL {
+        guard let appBundleIdentifier,
+              url.scheme?.lowercased() == (appBundleIdentifier + schemeSuffix).lowercased(),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.scheme = AppDeepLinkSchemes.openAIChat.rawValue
+        return components.url ?? url
     }
 
     /// The content a Duck.ai deep link carries. Nil when the link has none, or its value isn't a UUID, which keeps

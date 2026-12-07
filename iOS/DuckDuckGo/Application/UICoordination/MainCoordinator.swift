@@ -217,7 +217,7 @@ final class MainCoordinator {
         let dailyActivityStore = DefaultBrowserPromptUserActivityKeyValueFilesStore(keyValueFilesStore: keyValueStore)
         let daxGreetingActivity = DaxGreetingActivityStore(
             readLastActiveDate: { dailyActivityStore.currentActivity().lastActiveDate },
-            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable })
+            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable })
         self.daxGreetingActivity = daxGreetingActivity
         self.privacyStats = DeferredPrivacyStats()
         let toggleModeStorage: ToggleModeStoring = ToggleModeStorage()

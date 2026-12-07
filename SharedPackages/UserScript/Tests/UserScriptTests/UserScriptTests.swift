@@ -65,16 +65,16 @@ class UserScriptTests: XCTestCase {
 
     /// Records where `source` is read, like conformers whose `source` is a lazily built, non-thread-safe property.
     final class SourceThreadRecordingUserScript: NSObject, UserScript, @unchecked Sendable {
-        private let lock = NSLock()
-        private var sourceReadOffMainThread = false
+        private nonisolated let lock = NSLock()
+        private nonisolated(unsafe) var sourceReadOffMainThread = false
 
-        var wasSourceReadOffMainThread: Bool {
+        nonisolated var wasSourceReadOffMainThread: Bool {
             lock.lock()
             defer { lock.unlock() }
             return sourceReadOffMainThread
         }
 
-        var source: String {
+        nonisolated var source: String {
             if !Thread.isMainThread {
                 lock.lock()
                 sourceReadOffMainThread = true
@@ -82,14 +82,15 @@ class UserScriptTests: XCTestCase {
             }
             return "var val = 'recorded';\n"
         }
-        let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
-        let forMainFrameOnly = true
-        let messageNames: [String] = []
+        nonisolated let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
+        nonisolated let forMainFrameOnly = true
+        nonisolated let messageNames: [String] = []
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         }
     }
 
+    @MainActor
     func testWhenWKUserScriptIsMadeFromBackgroundTaskThenSourceIsReadOnMainThread() async {
         let userScript = SourceThreadRecordingUserScript()
 

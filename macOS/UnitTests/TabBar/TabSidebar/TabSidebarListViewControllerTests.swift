@@ -123,7 +123,7 @@ struct TabSidebarListRowTests {
     func pinnedSectionIsNamed() throws {
         let host = TabSidebarListHost()
         defer { host.close() }
-        let collectionView = try #require(host.rows().first?.enclosingScrollView?.documentView)
+        let collectionView = try #require(host.rows().first?.enclosingScrollView?.documentView?.subviews.first { $0 is NSCollectionView })
 
         let sections = collectionView.accessibilityChildren() ?? []
         let first = try #require(sections.first as? NSObject)

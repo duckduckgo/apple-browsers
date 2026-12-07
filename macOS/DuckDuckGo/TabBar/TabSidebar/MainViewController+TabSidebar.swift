@@ -43,6 +43,9 @@ extension MainViewController {
             tabBarViewController.hideTabPreview()
             tabBarViewController.view.isHidden = true
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
+            if view.window?.isFullScreen == true {
+                sidebar.handle(.fullScreen(true))
+            }
             moveTabBarButtons(toNavigationBar: true)
             navigationBarViewController.setTabSidebarLayout(true)
         } else if !isEnabled, let sidebar = tabSidebarViewController {

@@ -958,6 +958,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         let source = trailingButtonsStackView
         let target = stack ?? rightSideStackView!
         guard target !== source else { return }
+        let wasHighlighted = ViewHighlighter.isViewHighlighted(fireButton)
+        if wasHighlighted { stopFireButtonPulseAnimation() }
+        defer { if wasHighlighted { startFireButtonPulseAnimation() } }
         let movable: [NSView] = [duckAIChromeControlContainer, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
         let views = source.arrangedSubviews.filter(movable.contains)
         externalTrailingButtonsStackView = stack
@@ -3378,8 +3381,7 @@ extension TabBarViewController: TabBarViewItemDelegate {
     @discardableResult
     func tryPresentWarnBeforeCloseForFloatingAIChatIfNeeded(for tabIndex: TabIndex) -> Bool {
         guard let tabID = tabCollectionViewModel.tabBarViewModel(at: tabIndex)?.uuid,
-              shouldWarnBeforeClosingFloatingAIChat(tabID: tabID),
-              let tabBarViewItem = tabBarViewItem(for: tabIndex) else {
+              shouldWarnBeforeClosingFloatingAIChat(tabID: tabID) else {
             return false
         }
 
@@ -3394,8 +3396,9 @@ extension TabBarViewController: TabBarViewItemDelegate {
             .dismiss: { [weak self] in
                 self?.dismissAIChatCloseWarningPresenter()
             }],
-            anchorViewProvider: {
-                tabBarViewItem.view
+            // With tabs in the sidebar there's no cell, and the balloon falls back to the top centre.
+            anchorViewProvider: { [weak self] in
+                self?.tabBarViewItem(for: tabIndex)?.view
             }
         )
 
@@ -3563,7 +3566,8 @@ private extension TabBarViewController {
 extension TabBarViewController {
 
     func startFireButtonPulseAnimation() {
-        ViewHighlighter.highlight(view: fireButton, inParent: view)
+        // The pulse must live in the Fire button's container: the tab bar is hidden while the button sits in the navigation bar.
+        ViewHighlighter.highlight(view: fireButton, inParent: externalTrailingButtonsStackView?.superview ?? view)
     }
 
     func stopFireButtonPulseAnimation() {

@@ -17,6 +17,9 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Drop geometry from measured row frames, so rows of any height reorder correctly.
 enum TabSidebarReorder {
@@ -65,8 +68,7 @@ struct TabSidebarDropDelegate: DropDelegate {
     @Binding var gap: Int?
 
     func validateDrop(info: DropInfo) -> Bool {
-        guard let draggingID else { return false }
-        return items.contains { $0.id == draggingID }
+        draggedItemID() != nil
     }
 
     func dropEntered(info: DropInfo) {
@@ -87,9 +89,22 @@ struct TabSidebarDropDelegate: DropDelegate {
             gap = nil
             draggingID = nil
         }
-        guard let draggingID else { return false }
-        model.drop(draggingID, atGap: insertionGap(at: info.location))
+        guard let draggedID = draggedItemID() else { return false }
+        model.drop(draggedID, atGap: insertionGap(at: info.location))
         return true
+    }
+
+    /// The row being dragged, if this drag is that row's.
+    private func draggedItemID() -> TabSidebarItem.ID? {
+        guard let draggingID, items.contains(where: { $0.id == draggingID }) else { return nil }
+#if os(macOS)
+        // A drag released outside the sidebar leaves draggingID set; trust it only while it's the drag in flight.
+        guard NSPasteboard(name: .drag).string(forType: .string) == draggingID else {
+            self.draggingID = nil
+            return nil
+        }
+#endif
+        return draggingID
     }
 
     private func insertionGap(at location: CGPoint) -> Int {

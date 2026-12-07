@@ -245,7 +245,8 @@ final class MainWindowController: NSWindowController {
         guard isEnabled != isTabSidebarMode else { return }
         isTabSidebarMode = isEnabled
         mainViewController.setTabSidebarEnabled(isEnabled)
-        if window?.toolbar != nil || !isInFullScreen {
+        // In full screen the toolbar is gone only when the full-screen setting hides the tab bar; otherwise rebuild it for the new layout.
+        if !isInFullScreen || appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
             setupToolbar()
         }
         applyThemeStyle()

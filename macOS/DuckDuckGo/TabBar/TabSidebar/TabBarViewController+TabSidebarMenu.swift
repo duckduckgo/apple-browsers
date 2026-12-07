@@ -114,8 +114,9 @@ extension TabBarViewController {
         return items
     }
 
-    /// Closes a tab and its floating Duck.ai chat, as the tab bar's close button does.
+    /// Closes a tab and its floating Duck.ai chat, warning first as the tab bar's close button does.
     func closeTabFromSidebar(at index: TabIndex) {
+        if tryPresentWarnBeforeCloseForFloatingAIChatIfNeeded(for: index) { return }
         if let tabID = tabCollectionViewModel.tabBarViewModel(at: index)?.uuid {
             aiChatCoordinator?.closeFloatingWindow(for: tabID)
         }

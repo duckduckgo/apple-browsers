@@ -18,7 +18,7 @@
 
 import Foundation
 import DDGError
-import JWTKit
+import AuthJWT
 import Common
 import FoundationExtensions
 
@@ -98,7 +98,7 @@ public struct JWTAccessToken: JWTPayload, Equatable {
     public let email: String?
     let entitlements: [EntitlementPayload]
 
-    public func verify(using signer: JWTKit.JWTSigner) throws {
+    public func verify(using algorithm: some JWTAlgorithm) async throws {
         try self.exp.verifyNotExpired()
         if self.scope != "privacypro" {
             throw TokenPayloadError.invalidTokenScope
@@ -133,7 +133,7 @@ public struct JWTRefreshToken: JWTPayload, Equatable {
     let scope: String
     let api: String
 
-    public func verify(using signer: JWTKit.JWTSigner) throws {
+    public func verify(using algorithm: some JWTAlgorithm) async throws {
         try self.exp.verifyNotExpired()
         if self.scope != "refresh" {
             throw TokenPayloadError.invalidTokenScope
@@ -179,7 +179,7 @@ public enum SubscriptionEntitlement: String, Codable, Equatable, CustomDebugStri
     }
 }
 
-public struct EntitlementPayload: Codable, Equatable {
+public struct EntitlementPayload: Codable, Equatable, Sendable {
     public let product: SubscriptionEntitlement // Can expand in future
     public let name: String
 }

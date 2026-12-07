@@ -20,7 +20,7 @@ import XCTest
 import Common
 import FoundationExtensions
 @_spi(Testing) @testable import Networking
-import JWTKit
+import AuthJWT
 
 final class OAuthClientBackupTests: XCTestCase {
 
@@ -37,7 +37,7 @@ final class OAuthClientBackupTests: XCTestCase {
 
     override func setUp() async throws {
         mockOAuthService = MockOAuthService()
-        mockOAuthService.getJWTSignersResponse = .success(JWTSigners())
+        mockOAuthService.getJWTKeysResponse = .success(JWTKeyCollection())
         mockOAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         primaryStorage = MockTokenStorage()
         backupStorage = MockTokenStorage()

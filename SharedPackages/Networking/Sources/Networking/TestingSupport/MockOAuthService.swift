@@ -17,7 +17,7 @@
 //
 
 import Foundation
-import JWTKit
+import AuthJWT
 
 @_spi(Testing)
 public final class MockOAuthService: OAuthService {
@@ -114,9 +114,9 @@ public final class MockOAuthService: OAuthService {
         }
     }
 
-    public var getJWTSignersResponse: Result<JWTKit.JWTSigners, Error>?
-    public func getJWTSigners() async throws -> JWTKit.JWTSigners {
-        switch getJWTSignersResponse! {
+    public var getJWTKeysResponse: Result<JWTKeyCollection, Error>?
+    public func getJWTKeys() async throws -> JWTKeyCollection {
+        switch getJWTKeysResponse! {
         case .success(let result):
             return result
         case .failure(let error):

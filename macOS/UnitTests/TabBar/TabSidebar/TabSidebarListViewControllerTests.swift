@@ -119,6 +119,19 @@ struct TabSidebarListDropTests {
 struct TabSidebarListRowTests {
 
     @available(macOS 13, *)
+    @Test("VoiceOver reads the pinned section by name", .timeLimit(.minutes(1)))
+    func pinnedSectionIsNamed() throws {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+        let collectionView = try #require(host.rows().first?.enclosingScrollView?.documentView)
+
+        let sections = collectionView.accessibilityChildren() ?? []
+        let first = try #require(sections.first as? NSObject)
+        let label = first.perform(#selector(NSView.accessibilityLabel))?.takeUnretainedValue() as? String
+        #expect(label == TabSidebarStrings.current.pinnedTabs)
+    }
+
+    @available(macOS 13, *)
     @Test("A row's drag image carries its plate and loading ring", .timeLimit(.minutes(1)))
     func dragImageCarriesLayers() throws {
         var tabs = TabSidebarListHost.tabs

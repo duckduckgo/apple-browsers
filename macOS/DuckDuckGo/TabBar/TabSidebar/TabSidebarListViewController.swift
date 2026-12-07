@@ -95,6 +95,7 @@ final class TabSidebarListViewController: NSViewController {
         collectionView.register(TabSidebarNewTabFooter.self, forSupplementaryViewOfKind: TabSidebarListLayout.newTabKind,
                                 withIdentifier: TabSidebarNewTabFooter.identifier)
         collectionView.setAccessibilityElement(false)
+        collectionView.pinnedTabsLabel = strings.pinnedTabs
 
         scrollView.documentView = collectionView
         scrollView.drawsBackground = false
@@ -206,6 +207,7 @@ final class TabSidebarListViewController: NSViewController {
         snapshot.appendSections([Section.pinned.rawValue, Section.tabs.rawValue])
         snapshot.appendItems(content.pinned.map(\.id), toSection: Section.pinned.rawValue)
         snapshot.appendItems(content.tabs.map(\.id), toSection: Section.tabs.rawValue)
+        collectionView.hasPinnedSection = !content.pinned.isEmpty
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             dataSource.apply(snapshot, animatingDifferences: false)
             listLayout.invalidateLayout()
@@ -532,7 +534,20 @@ private final class TabSidebarListRootView: NSView {
 }
 
 private final class TabSidebarCollectionView: NSCollectionView {
+    var pinnedTabsLabel = ""
+    var hasPinnedSection = false
+
     override var isFlipped: Bool { true }
+
+    /// Each section reaches VoiceOver as a list; the pinned one, first, is named, as the SwiftUI list's group was.
+    override func accessibilityChildren() -> [Any]? {
+        let children = super.accessibilityChildren()
+        let setLabel = #selector(NSView.setAccessibilityLabel(_:))
+        if hasPinnedSection, let section = children?.first as? NSObject, section.responds(to: setLabel) {
+            section.perform(setLabel, with: pinnedTabsLabel)
+        }
+        return children
+    }
 }
 
 final class TabSidebarFlippedView: NSView {

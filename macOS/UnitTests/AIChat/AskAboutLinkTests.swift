@@ -818,6 +818,7 @@ private final class LinkedPageContextSpy: PageContextProtocol {
     var linkedPageDomains = Set<String>()
 
     func appendSelectionContext(_ selection: AIChatSelectionContextData) {}
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData { selection }
     func suppressAutoPageContextForSelectionAction() {}
     func requestPageContextAttachment() {}
     func isPageAttachable(at url: URL) -> Bool { true }

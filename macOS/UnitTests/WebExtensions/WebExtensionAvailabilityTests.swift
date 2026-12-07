@@ -184,6 +184,10 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func disableExtension(identifier: String) async throws {}
     func enableExtension(identifier: String) async throws {}
     func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
+    var updateDisabledExtensions: [String: WKWebExtension] { [:] }
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
     func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }

@@ -7169,6 +7169,30 @@
         }
       }
     },
+    "aichat.default-model-nudge.format" : {
+      "comment" : "Message under the Duck.ai input after the user picked a model other than the default twice. %@ is a link reading Settings that opens Duck.ai Settings at the default model picker; keep the placeholder and position it naturally in the sentence.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can change your default model for all new chats in %@."
+          }
+        }
+      }
+    },
+    "aichat.default-model-nudge.settings" : {
+      "comment" : "Link inserted into the %@ placeholder in aichat.default-model-nudge.format. Opens Duck.ai Settings at the default model picker.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
     "aichat.prompt.over-limit-error" : {
       "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
       "extractionState" : "extracted_with_value",
@@ -9599,6 +9623,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Искать в интернете"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.ask" : {
+      "comment" : "Button on the Duck.ai toolbar over text the user selected on a web page: opens Duck.ai in the sidebar with the selected text attached, so the user can type a question about it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask Duck.ai…"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.hide-tools" : {
+      "comment" : "Menu item in the Duck.ai toolbar on selected text. Turns the toolbar off on every page until it is turned back on in AI Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hide selection tools"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.label" : {
+      "comment" : "Accessible name of the toolbar that appears above text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai actions"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.more" : {
+      "comment" : "Tooltip and accessible name of the Duck.ai toolbar's '…' button on selected text, which opens a menu of further actions and options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "More Duck.ai actions"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.open-ai-settings" : {
+      "comment" : "Menu item in the Duck.ai toolbar on selected text, which opens the AI Features settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open AI Settings"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.sent" : {
+      "comment" : "Brief confirmation shown in the Duck.ai toolbar on selected text after an action has been sent to the Duck.ai sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent to Duck.ai"
           }
         }
       }
@@ -44234,6 +44330,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывать переключатель «Поиск или Duck.ai», если выделена адресная строка"
+          }
+        }
+      }
+    },
+    "duckai.show-selection-tools-expanded.toggle" : {
+      "comment" : "Settings toggle, nested under \"Show text selection tools\": when on, the Duck.ai toolbar on selected text opens with all its actions; when off, it opens as a small Duck.ai icon that expands on hover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show text selection tools expanded"
+          }
+        }
+      }
+    },
+    "duckai.show-selection-tools.toggle" : {
+      "comment" : "Settings toggle for the Duck.ai toolbar that appears next to text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show text selection tools"
           }
         }
       }
@@ -139017,6 +139137,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расширение браузера"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.accept" : {
+      "comment" : "Button that grants an updated extension its new permissions and turns it back on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept Permissions"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.message" : {
+      "comment" : "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An update turned %@ off. To turn it back on, accept its new permissions:"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.title" : {
+      "comment" : "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs new permissions"
           }
         }
       }

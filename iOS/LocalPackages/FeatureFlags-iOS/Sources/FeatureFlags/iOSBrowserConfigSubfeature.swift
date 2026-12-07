@@ -71,6 +71,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219446662051332
     case webContentFreezeTelemetry
 
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217244101759205?focus=true
     case tabLRUEviction
 
@@ -170,9 +173,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219783104084617?focus=true
-    case singleTabBurnOptimization
-
     /// https://app.asana.com/1/137249556945/project/481882893211075/task/1219652686297425
     case deferredMemoryCacheDelete
 
@@ -205,4 +205,7 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
     case compactBottomAddressBarSpacing
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
+    case backgroundTabPreviews
 }

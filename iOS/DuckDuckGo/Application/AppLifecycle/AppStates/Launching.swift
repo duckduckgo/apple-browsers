@@ -59,6 +59,7 @@ struct Launching: LaunchingHandling {
     private let didFinishLaunchingStartTime = CFAbsoluteTimeGetCurrent()
 
     private let configuration: AppConfiguration
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
     private let services: AppServices
     private let mainCoordinator: MainCoordinator
     private let launchTaskManager = LaunchTaskManager()
@@ -68,7 +69,10 @@ struct Launching: LaunchingHandling {
 
     // MARK: - Handle application(_:didFinishLaunchingWithOptions:) logic here
 
-    init() throws {
+    init(startupFailureInstrumentation: any StartupFailureInstrumentation) throws {
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+        startupFailureInstrumentation.recordUserReturnedToApp()
         let launchBackgroundTask = LaunchBackgroundTask(featureFlagger: featureFlagger)
         defer { launchBackgroundTask.end() }
 
@@ -148,6 +152,7 @@ struct Launching: LaunchingHandling {
                                       keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                       faviconStoring: favicons,
                                       duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+        syncService.registerAuditLogBackgroundTask(featureFlagger: featureFlagger)
         launchBreadcrumb.mark(.sync)
 
         let webExtensionManagerHolder = WebExtensionManagerHolder()
@@ -186,6 +191,8 @@ struct Launching: LaunchingHandling {
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -194,6 +201,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
@@ -452,7 +460,10 @@ struct Launching: LaunchingHandling {
         )
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
-            inactivityStateStore: inactivityStateStore
+            inactivityStateStore: inactivityStateStore,
+            handleAppAction: { action in
+                (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
+            }
         )
 
         let vpnService = VPNService(mainCoordinator: mainCoordinator,
@@ -519,6 +530,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,
@@ -667,6 +679,7 @@ struct Launching: LaunchingHandling {
 
     private var appDependencies: AppDependencies {
         .init(
+            startupFailureInstrumentation: startupFailureInstrumentation,
             mainCoordinator: mainCoordinator,
             services: services,
             launchTaskManager: launchTaskManager,

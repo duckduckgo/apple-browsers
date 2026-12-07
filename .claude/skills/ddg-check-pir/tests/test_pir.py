@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
@@ -387,6 +388,35 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("backend do not match", result["reason"])
         self.assertTrue(result["cleanup"]["stopped"])
         self.assertTrue(all(method == "GET" for method, *_ in self.calls))
+
+    def test_target_applies_only_to_macos_vm_commands_and_ssh_host_names(self):
+        evidence = str(self.directory / "evidence")
+        for argv, message in ((["selftest", "--platform", "ios", "--target", "vm"], "--target applies only"),
+                              (["scheduler", "observe", "--platform", "macos", "--target", "vm-1", "--since",
+                                "2026-01-01T00:00:00Z", "--job", "a.com", "1"], "--target applies only"),
+                              (["selftest", "--platform", "macos", "--target=-oProxyCommand=x"], "ssh Host name"),
+                              (["selftest", "--platform", "macos", "--target", "vm 1"], "ssh Host name"),
+                              (["selftest", "--platform", "macos", "--target", "../vm-1"], "ssh Host name")):
+            with self.subTest(argv=argv), self.assertRaisesRegex(ValueError, message):
+                pir.execute(pir.parser().parse_args([*argv, "--evidence-dir", evidence]), self.Runtime)
+        self.assertEqual(self.instances, [])
+
+    def test_macos_target_runs_in_the_vm_runtime_and_is_kept_in_the_rerun(self):
+        self.auth_diagnostics["pirEndpoint"] = "https://dbp-staging.duckduckgo.com"
+        fake_vm = types.ModuleType("vm")
+        fake_vm.VMRuntime = self.Runtime
+        args = pir.parser().parse_args(["selftest", "--platform", "macos", "--target", "vm-1",
+                                        "--evidence-dir", str(self.directory / "evidence")])
+
+        def client(evidence, port, instance, redactor):
+            return self.original_client(evidence, self.server_port, instance, redactor)
+        with patch.dict(sys.modules, vm=fake_vm), patch.object(pir, "Client", side_effect=client), \
+                contextlib.redirect_stdout(io.StringIO()):
+            result = pir.execute(args)
+        self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(self.instances[-1].kwargs["target"], "vm-1")
+        self.assertTrue(result["cleanup"]["stopped"])
+        self.assertIn("--target vm-1", result["rerun"])
 
     def test_redaction_handles_nested_echoes_without_changing_json_types(self):
         for token in (self.token, "true", "42"):

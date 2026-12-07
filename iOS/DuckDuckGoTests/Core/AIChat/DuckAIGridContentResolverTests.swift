@@ -28,6 +28,13 @@ final class DuckAIGridContentResolverTests: XCTestCase {
 
     // MARK: - Inner gates: gridItem(forChatID:)
 
+    func testChatTypeChipsShowOnlyWhileVoiceCannotContinueChats() {
+        XCTAssertTrue(DuckAIGridContentResolver(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []),
+                                                storageHandler: nil).showsTypeChips)
+        XCTAssertFalse(DuckAIGridContentResolver(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatVoiceInExistingChat]),
+                                                 storageHandler: nil).showsTypeChips)
+    }
+
     func testWhenStorageHandlerIsNilThenReturnsNil() {
         let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: nil)

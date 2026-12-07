@@ -150,7 +150,17 @@ final class UTIPixelReporter {
         }
     }
 
+    func reportVoiceInChatUnavailableTapped(reason: AIChatVoiceInChatAvailability.Reason) {
+        firing.fire(AIChatVoiceInChatPixel.unavailableTapped(reason: reason), frequency: .dailyAndCount)
+    }
+
     // MARK: - Attachments
+
+    func reportDefaultModelNudgeSettingsTapped() {
+        withContext {
+            firing.fire(DefaultModelNudgePixel(surface: $0.surface), frequency: .dailyAndCount)
+        }
+    }
 
     func reportAttachmentPrivacy(_ action: AttachmentPrivacyPixel.Action, kind: AttachmentPrivacyPixel.Kind) {
         withContext {

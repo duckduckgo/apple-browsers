@@ -1,5 +1,5 @@
 //
-//  SyncSettingsViewControllerErrorTests.swift
+//  SyncSettingsViewControllerTests.swift
 //  DuckDuckGo
 //
 //  Copyright © 2024 DuckDuckGo. All rights reserved.
@@ -21,16 +21,19 @@ import XCTest
 @testable import DuckDuckGo
 import Core
 import Combine
+import FeatureFlags_iOS
 @testable import DDGSync
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
 import Common
 import FoundationExtensions
-import SyncUI_iOS
+@testable import SyncUI_iOS
 import SecureStorage
+import SwiftUI
+import UIKit
 
-final class SyncSettingsViewControllerErrorTests: XCTestCase {
+final class SyncSettingsViewControllerTests: XCTestCase {
 
     var cancellables: Set<AnyCancellable>!
     var vc: SyncSettingsViewController!
@@ -141,9 +144,481 @@ final class SyncSettingsViewControllerErrorTests: XCTestCase {
     }
 
     @MainActor
+    private func makeNotificationDestinationController() -> SyncSettingsViewController {
+        SyncSettingsViewController(syncService: ddgSyncing, syncBookmarksAdapter: syncBookmarksAdapter,
+                                   syncCredentialsAdapter: syncCredentialsAdapter, syncCreditCardsAdapter: syncCreditCardsAdapter,
+                                   syncPausedStateManager: errorHandler, featureFlagger: featureFlagger,
+                                   syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                   syncPromoStorage: MockKeyValueStore().keyedStoring(),
+                                   syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }))
+    }
+
+    @MainActor
+    private func setPendingLoginEvents(_ events: [SyncLoginEvent]) async {
+        let updated = expectation(description: "Pending login events updated")
+        vc.viewModel.$pendingLoginEvents.filter { $0.map(\.id) == events.map(\.id) }.prefix(1)
+            .sink { _ in updated.fulfill() }
+            .store(in: &cancellables)
+        ddgSyncing.pendingLoginEventsStub = events
+        await fulfillment(of: [updated], timeout: 1)
+    }
+
+    @MainActor
+    func testNewDeviceCardUsesPendingNamesAndOnlyRequiresAuditLogFlag() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        vc = makeNotificationDestinationController()
+        await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Dave’s iPhone")])
+        XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
+        XCTAssertEqual(vc.viewModel.newDevicesCardTitle, "New synced device")
+        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Dave’s iPhone has been added to Sync & Backup.")
+        await setPendingLoginEvents([
+            .init(id: "first", occurredAt: Date(), deviceName: "Dave’s iPhone"),
+            .init(id: "second", occurredAt: Date(), deviceName: "MacBook Pro"),
+            .init(id: "third", occurredAt: Date(), deviceName: "iPad")])
+        XCTAssertEqual(vc.viewModel.newDevicesCardTitle, "New synced devices")
+        for name in ["Dave’s iPhone", "MacBook Pro", "iPad"] {
+            XCTAssertTrue(vc.viewModel.newDevicesCardMessage.contains(name))
+        }
+        XCTAssertTrue(vc.viewModel.newDevicesCardMessage.hasSuffix("have been added to Sync & Backup."))
+    }
+
+    @MainActor
+    func testCardDeduplicatesNamesAndLimitsDisplayButDismissesAllEvents() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        vc = makeNotificationDestinationController()
+        await setPendingLoginEvents((0..<2).map { .init(id: "duplicate-\($0)", occurredAt: Date(), deviceName: "Phone") })
+        XCTAssertEqual(vc.viewModel.newDevicesCardTitle, "New synced device")
+        XCTAssertEqual(vc.viewModel.newDevicesCardMessage, "Phone has been added to Sync & Backup.")
+        let events = (0..<10).map { SyncLoginEvent(id: "event-\($0)", occurredAt: Date(), deviceName: "Device \($0)") }
+        await setPendingLoginEvents(Array(events.prefix(8)))
+        XCTAssertFalse(vc.viewModel.newDevicesCardMessage.contains("more"))
+        await setPendingLoginEvents(events + [.init(id: "duplicate", occurredAt: Date(), deviceName: "Device 0")])
+        XCTAssertTrue(vc.viewModel.newDevicesCardMessage.contains("2 more"))
+        XCTAssertFalse(vc.viewModel.newDevicesCardMessage.contains("Device 8"))
+        let ids = Set(vc.viewModel.pendingLoginEvents.map(\.id))
+        vc.viewModel.dismissPendingLoginEvents(withIDs: ids)
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [ids])
+        XCTAssertTrue(ddgSyncing.pendingLoginEventsStub.isEmpty)
+    }
+
+    @MainActor
+    func testNewDeviceCardTracksRuntimeAuditFlagAndEmptyState() async {
+        await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Phone")])
+        XCTAssertFalse(vc.viewModel.isNewDevicesCardVisible)
+        let enabled = expectation(description: "Audit flag enabled")
+        vc.viewModel.$isDeviceActivityAvailable.filter { $0 }.prefix(1)
+            .sink { _ in enabled.fulfill() }.store(in: &cancellables)
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [enabled], timeout: 1)
+        XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
+
+        let disabled = expectation(description: "Audit flag disabled")
+        vc.viewModel.$isDeviceActivityAvailable.filter { !$0 }.prefix(1)
+            .sink { _ in disabled.fulfill() }.store(in: &cancellables)
+        featureFlagger.enabledFeatureFlags = [.syncLoginNotification]
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [disabled], timeout: 1)
+        XCTAssertFalse(vc.viewModel.isNewDevicesCardVisible)
+        await setPendingLoginEvents([])
+        XCTAssertTrue(vc.viewModel.pendingLoginEvents.isEmpty)
+    }
+
+    @MainActor
+    func testCardDismissalRemovesOnlyDisplayedIDsWithoutReviewingActivity() async throws {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        vc = makeNotificationDestinationController()
+        let first = SyncLoginEvent(id: "first", occurredAt: Date(timeIntervalSince1970: 100), deviceName: "Phone")
+        let later = SyncLoginEvent(id: "later", occurredAt: first.occurredAt, deviceName: "Another phone")
+        await setPendingLoginEvents([first])
+        let displayedIDs = Set(vc.viewModel.pendingLoginEvents.map(\.id))
+        await setPendingLoginEvents([first, later])
+        let updated = expectation(description: "Only the later login remains")
+        vc.viewModel.$pendingLoginEvents.filter { $0.map(\.id) == ["later"] }.prefix(1)
+            .sink { _ in updated.fulfill() }.store(in: &cancellables)
+        vc.viewModel.dismissPendingLoginEvents(withIDs: displayedIDs)
+        await fulfillment(of: [updated], timeout: 1)
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [["first"]])
+        XCTAssertNil(try ddgSyncing.auditLogReviewState(for: "account")?.reviewedThrough)
+        XCTAssertFalse(vc.viewModel.isDeviceActivityPresented)
+    }
+
+    @MainActor
+    func testOpeningDeviceActivityDismissesCardWithoutReviewingActivity() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        vc = makeNotificationDestinationController()
+        await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Phone")])
+        vc.viewModel.showDeviceActivity()
+        XCTAssertTrue(vc.viewModel.isDeviceActivityPresented)
+        vc.viewModel.deviceActivityDidOpen()
+        await setPendingLoginEvents([.init(id: "later", occurredAt: Date(), deviceName: "Later phone")])
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [["first"]])
+        XCTAssertEqual(vc.viewModel.pendingLoginEvents.map(\.id), ["later"])
+        XCTAssertNil(try? ddgSyncing.auditLogReviewState(for: "account"))
+    }
+
+    @MainActor
+    func testNotificationOpensActivityBeforePendingLoginPublisherDelivers() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        ddgSyncing.pendingLoginEventsStub = [.init(id: "first", occurredAt: Date(), deviceName: "Phone")]
+        vc = makeNotificationDestinationController()
+        vc.showDeviceActivity()
+        XCTAssertTrue(vc.viewModel.pendingLoginEvents.isEmpty)
+        vc.viewModel.deviceActivityDidOpen()
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [["first"]])
+        XCTAssertTrue(ddgSyncing.pendingLoginEventsStub.isEmpty)
+
+        await setPendingLoginEvents([.init(id: "later", occurredAt: Date(), deviceName: "Later phone")])
+        XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
+    }
+
+    @MainActor
+    func testReviewActivityNavigatesFromTheVisibleCard() async throws {
+        try await assertOpeningDeviceActivityDismissesCard(fromNotification: false)
+    }
+
+    @MainActor
+    func testNotificationNavigationDismissesCardWhenDestinationAppears() async throws {
+        try await assertOpeningDeviceActivityDismissesCard(fromNotification: true)
+    }
+
+    @MainActor
+    private func assertOpeningDeviceActivityDismissesCard(fromNotification: Bool) async throws {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        ddgSyncing.account = SyncAccount(deviceId: "this", deviceName: "Phone", deviceType: "phone", userId: "account",
+                                         primaryKey: Data(), secretKey: Data(), token: "token", state: .active)
+        vc = makeNotificationDestinationController()
+        await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Phone")])
+        let appeared = expectation(description: "Settings appeared")
+        let host = UIHostingController(rootView: NavigationView {
+            vc.rootView.onAppear { appeared.fulfill() }
+        }.navigationViewStyle(.stack))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousKeyWindow?.makeKey()
+        }
+        await fulfillment(of: [appeared], timeout: 3)
+        XCTAssertEqual(ddgSyncing.auditLogPageReadCount, 0)
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+        let loaded = expectation(description: "Device Activity appeared and loaded its page")
+        let activityModel = try XCTUnwrap(vc.viewModel.deviceActivityViewModel)
+        activityModel.$hasLoaded.filter { $0 }.prefix(1)
+            .sink { _ in loaded.fulfill() }.store(in: &cancellables)
+        if fromNotification {
+            vc.showDeviceActivity()
+        } else {
+            // The card and the settings row use the same presentation action.
+            vc.viewModel.showDeviceActivity()
+        }
+        await fulfillment(of: [loaded], timeout: 3)
+        XCTAssertEqual(ddgSyncing.auditLogPageReadCount, 1)
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [["first"]])
+        XCTAssertNil(try ddgSyncing.auditLogReviewState(for: "account")?.reviewedThrough)
+        await setPendingLoginEvents([.init(id: "later", occurredAt: Date(), deviceName: "Later phone")])
+        XCTAssertEqual(vc.viewModel.pendingLoginEvents.map(\.id), ["later"])
+    }
+
+    @MainActor
+    func testFailedDismissalKeepsCardAndLogoutHidesIt() async {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        vc = makeNotificationDestinationController()
+        await setPendingLoginEvents([.init(id: "first", occurredAt: Date(), deviceName: "Phone")])
+        ddgSyncing.dismissPendingLoginEventsError = URLError(.cannotWriteToFile)
+        vc.viewModel.dismissPendingLoginEvents(withIDs: ["first"])
+        XCTAssertTrue(vc.viewModel.isNewDevicesCardVisible)
+        XCTAssertEqual(ddgSyncing.pendingLoginEventsStub.count, 1)
+        let loggedOut = expectation(description: "Sync disabled")
+        vc.viewModel.$isSyncEnabled.filter { !$0 }.prefix(1)
+            .sink { _ in loggedOut.fulfill() }.store(in: &cancellables)
+        ddgSyncing.authState = .inactive
+        await fulfillment(of: [loggedOut], timeout: 1)
+        XCTAssertFalse(vc.viewModel.isNewDevicesCardVisible)
+        await setPendingLoginEvents([])
+        XCTAssertTrue(vc.viewModel.pendingLoginEvents.isEmpty)
+    }
+
+    @MainActor
+    func testNotificationDestinationOpensImmediatelyAfterInitializationWithFlagEnabled() {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        let controller = makeNotificationDestinationController()
+        controller.showDeviceActivity()
+        XCTAssertTrue(controller.viewModel.isDeviceActivityAvailable)
+        XCTAssertTrue(controller.viewModel.isDeviceActivityPresented)
+    }
+
+    @MainActor
+    func testNotificationDestinationKeepsAlreadyOpenActivityInPlace() {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        let controller = makeNotificationDestinationController()
+        let navigation = UINavigationController(rootViewController: controller)
+        let activity = UIViewController()
+        navigation.pushViewController(activity, animated: false)
+        controller.viewModel.isDeviceActivityPresented = true
+        controller.showDeviceActivity()
+        XCTAssertTrue(navigation.topViewController === activity)
+        XCTAssertTrue(controller.viewModel.isDeviceActivityPresented)
+    }
+
+    @MainActor
+    func testNotificationDestinationDismissesSheetBeforeReturningToSync() async throws {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        let controller = makeNotificationDestinationController()
+        let navigation = UINavigationController(rootViewController: controller)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        let details = UIViewController()
+        navigation.pushViewController(details, animated: false)
+        let sheet = UIViewController()
+        let presented = expectation(description: "Device sheet presented")
+        navigation.present(sheet, animated: false) { presented.fulfill() }
+        await fulfillment(of: [presented], timeout: 2)
+        let opened = expectation(description: "Activity opens after dismissal")
+        controller.viewModel.$isDeviceActivityPresented.filter { $0 }.prefix(1)
+            .sink { _ in opened.fulfill() }.store(in: &cancellables)
+        controller.showDeviceActivity()
+        await fulfillment(of: [opened], timeout: 2)
+        XCTAssertNil(navigation.presentedViewController)
+        XCTAssertFalse(navigation.viewControllers.contains(details))
+        XCTAssertTrue(controller.viewModel.isDeviceActivityPresented)
+    }
+
+    @MainActor
+    func testNotificationDestinationDismissesPairingScannerAndCodeSheet() async throws {
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        let controller = makeNotificationDestinationController()
+        let navigation = UINavigationController(rootViewController: controller)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+
+        let scanner = UINavigationController(rootViewController: UIViewController())
+        scanner.modalPresentationStyle = .fullScreen
+        await withCheckedContinuation { continuation in
+            navigation.present(scanner, animated: false) { continuation.resume() }
+        }
+        let codeSheet = UIViewController()
+        codeSheet.modalPresentationStyle = .pageSheet
+        await withCheckedContinuation { continuation in
+            scanner.present(codeSheet, animated: false) { continuation.resume() }
+        }
+        XCTAssertTrue(navigation.presentedViewController === scanner)
+        XCTAssertTrue(scanner.presentedViewController === codeSheet)
+        XCTAssertTrue(codeSheet.viewIfLoaded?.window === window)
+
+        let opened = expectation(description: "Activity opens after both pairing screens are dismissed")
+        controller.viewModel.$isDeviceActivityPresented.filter { $0 }.prefix(1)
+            .sink { _ in
+                XCTAssertNil(navigation.presentedViewController)
+                XCTAssertNil(scanner.viewIfLoaded?.window)
+                XCTAssertNil(codeSheet.viewIfLoaded?.window)
+                opened.fulfill()
+            }.store(in: &cancellables)
+        controller.showDeviceActivity()
+        await fulfillment(of: [opened], timeout: 2)
+    }
+
+    @MainActor
+    func testNotificationDestinationOpensOnlyWhenDeviceActivityIsAvailable() async {
+        vc.showDeviceActivity()
+        XCTAssertFalse(vc.viewModel.isDeviceActivityPresented)
+        let enabled = expectation(description: "Audit log enabled")
+        vc.viewModel.$isDeviceActivityAvailable.filter { $0 }.prefix(1)
+            .sink { _ in enabled.fulfill() }.store(in: &cancellables)
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [enabled], timeout: 1)
+        vc.showDeviceActivity()
+        XCTAssertTrue(vc.viewModel.isDeviceActivityPresented)
+        vc.showDeviceActivity()
+        XCTAssertTrue(vc.viewModel.isDeviceActivityPresented)
+        let disabled = expectation(description: "Audit log disabled")
+        vc.viewModel.$isDeviceActivityAvailable.filter { !$0 }.prefix(1)
+            .sink { _ in disabled.fulfill() }.store(in: &cancellables)
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [disabled], timeout: 1)
+        XCTAssertFalse(vc.viewModel.isDeviceActivityPresented)
+    }
+
+    @MainActor
     func testWhenSyncSettingsAreShownThenSyncUIVersionIsV2() {
         XCTAssertEqual(vc.syncUIVersion, "v2")
         XCTAssertEqual(vc.uiVersionParameters, [PixelParameters.uiVersion: "v2"])
+    }
+
+    @MainActor
+    func testDeviceActivityAvailabilityTracksAuditLogFeatureFlagUpdates() async {
+        XCTAssertNotNil(vc.viewModel.deviceActivityViewModel)
+        XCTAssertTrue(vc.rootView.model === vc.viewModel)
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+        XCTAssertFalse(vc.viewModel.isDeviceActivityAvailable)
+
+        let enabled = expectation(description: "Device Activity is enabled when the audit log flag turns on")
+        vc.viewModel.$isDeviceActivityAvailable
+            .filter { $0 }
+            .prefix(1)
+            .sink { _ in enabled.fulfill() }
+            .store(in: &cancellables)
+
+        // Login notifications remain disabled; history is gated only by the audit-log flag.
+        featureFlagger.enabledFeatureFlags = [.syncLoginAuditLog]
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [enabled], timeout: 1.0)
+        XCTAssertTrue(vc.viewModel.isDeviceActivityAvailable)
+
+        let disabled = expectation(description: "Device Activity is hidden when the audit log flag turns off")
+        vc.viewModel.$isDeviceActivityAvailable
+            .filter { !$0 }
+            .prefix(1)
+            .sink { _ in disabled.fulfill() }
+            .store(in: &cancellables)
+
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [disabled], timeout: 1.0)
+        XCTAssertFalse(vc.viewModel.isDeviceActivityAvailable)
+    }
+
+    @MainActor
+    func testSyncNotificationUIRequiresBothFlagsAndTracksRuntimeChanges() async {
+        XCTAssertNotNil(vc.viewModel.notificationSettingsViewModel)
+        for flags: [FeatureFlag] in [[], [.syncLoginAuditLog], [.syncLoginNotification],
+                                    [.syncLoginAuditLog, .syncLoginNotification], []] {
+            let updated = expectation(description: "Notification settings flags applied")
+            vc.viewModel.$areSyncNotificationsAvailable.dropFirst().prefix(1)
+                .sink { _ in updated.fulfill() }.store(in: &cancellables)
+            featureFlagger.enabledFeatureFlags = flags
+            featureFlagger.triggerUpdate()
+            await fulfillment(of: [updated], timeout: 1)
+            XCTAssertEqual(vc.viewModel.areSyncNotificationsAvailable,
+                           flags.contains(.syncLoginAuditLog) && flags.contains(.syncLoginNotification))
+        }
+    }
+
+    @MainActor
+    func testDeviceActivityViewReviewsHistoryAfterThreeSeconds() async throws {
+        let activeScene = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let accountID = UUID().uuidString
+        let entries = (0..<40).map { index in
+            DeviceActivityEntry(id: "\(accountID)-event-\(index)",
+                                action: .synced,
+                                date: Date(timeIntervalSince1970: 1_000 - Double(index)),
+                                deviceName: "Device \(index)",
+                                deviceType: "phone")
+        }
+        var isBaselineFetch = true
+        var reviewState: DeviceActivityReviewState?
+        let model = DeviceActivityViewModel(accountIdentifier: { accountID }, makePageFetcher: {
+            {
+                if isBaselineFetch {
+                    return DeviceActivityPage(entries: [DeviceActivityEntry(id: "baseline",
+                                                                           action: .synced,
+                                                                           date: Date(timeIntervalSince1970: 100),
+                                                                           deviceName: "Baseline",
+                                                                           deviceType: "phone")], hasMore: false)
+                }
+                return DeviceActivityPage(entries: entries, hasMore: false)
+            }
+        }, loadReviewState: { _ in reviewState }, saveReviewState: { _, value in reviewState = value })
+        await model.loadIfNeeded()
+        isBaselineFetch = false
+        model.cancelAndClear()
+
+        let previousKeyWindow = activeScene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: activeScene)
+        window.rootViewController = UIHostingController(rootView: NavigationView {
+            DeviceActivityView(model: model)
+        })
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousKeyWindow?.makeKey()
+        }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        attachScreenshot(of: window, named: "Device Activity unseen highlight")
+
+        let firstEntry = try XCTUnwrap(entries.first)
+        XCTAssertFalse(model.isSeen(firstEntry))
+        let deadline = Date().addingTimeInterval(8)
+        while !model.isSeen(firstEntry), Date() < deadline {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+
+        XCTAssertTrue(model.isSeen(firstEntry))
+        XCTAssertTrue(entries.allSatisfy { model.isSeen($0) })
+        XCTAssertEqual(reviewState?.reviewedThrough, entries.first?.date)
+        attachScreenshot(of: window, named: "Device Activity after three seconds on screen")
+    }
+
+    @MainActor
+    func testDeviceActivityViewReviewsHistoryAfterEmptyPages() async throws {
+        let activeScene = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let entry = DeviceActivityEntry(id: "event", action: .synced, date: Date(timeIntervalSince1970: 101),
+                                        deviceName: "iPhone", deviceType: "phone")
+        var requests = 0
+        var reviewState = DeviceActivityReviewState(reviewedThrough: Date(timeIntervalSince1970: 100), isInitialized: true)
+        let model = DeviceActivityViewModel(accountIdentifier: { "account" }, makePageFetcher: {
+            {
+                requests += 1
+                if requests <= 5 { return DeviceActivityPage(entries: [], hasMore: true) }
+                return DeviceActivityPage(entries: [entry], hasMore: false)
+            }
+        }, loadReviewState: { _ in reviewState }, saveReviewState: { _, value in reviewState = value }, sleep: { duration in
+            // Skip only empty-page pacing; keep the real review delay in this hosted view test.
+            if duration == 2_000_000_000 { return }
+            try await Task.sleep(nanoseconds: duration)
+        })
+        let previousKeyWindow = activeScene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: activeScene)
+        window.rootViewController = UIHostingController(rootView: NavigationView {
+            DeviceActivityView(model: model)
+        })
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousKeyWindow?.makeKey()
+        }
+
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(requests, 6)
+        XCTAssertEqual(model.entries, [entry])
+        XCTAssertFalse(model.isLoading)
+        XCTAssertNil(model.error)
+        attachScreenshot(of: window, named: "Device Activity loaded automatically after empty pages")
+        XCTAssertFalse(model.isSeen(entry))
+        let deadline = Date().addingTimeInterval(8)
+        while !model.isSeen(entry), Date() < deadline {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertTrue(model.isSeen(entry))
+        XCTAssertEqual(reviewState.reviewedThrough, entry.date)
+    }
+
+    @MainActor
+    private func attachScreenshot(of window: UIWindow, named name: String) {
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor

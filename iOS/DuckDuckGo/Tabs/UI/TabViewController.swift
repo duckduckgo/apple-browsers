@@ -178,6 +178,7 @@ class TabViewController: UIViewController {
     var webViewTopAnchorConstraint: NSLayoutConstraint?
     var webViewBottomAnchorConstraint: NSLayoutConstraint?
     private var webViewLayoutConstraints: [NSLayoutConstraint] = []
+    private var isWebViewLentForPreview = false
     private var fullscreenStateObserver: NSKeyValueObservation?
     private var webViewBackgroundsBeforeFullscreen: (webView: UIColor?, scrollView: UIColor?)?
     var daxContextualOnboardingController: UIViewController? {
@@ -1195,6 +1196,7 @@ class TabViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        returnWebViewLentForPreview()
         setSitePermissionsGeolocationActive(true)
         installDuckAISwipeNewChatIfNeeded()
         
@@ -2764,6 +2766,8 @@ class TabViewController: UIViewController {
     }
 
     func dismiss() {
+        // A tab closed mid-snapshot would otherwise leave its web view running behind the current tab.
+        returnWebViewLentForPreview()
         browserToolsWillLeaveScreen()
         closeDelegateSessionFindInPage()
         setSitePermissionsGeolocationActive(false)
@@ -3796,6 +3800,57 @@ extension TabViewController: WKNavigationDelegate {
                 completion(image)
             }
         }
+    }
+
+    /// Captures a preview of a tab that isn't on screen. WebKit draws a web view only while it's in a window, so the
+    /// web view alone sits at the back of `host` until the snapshot is taken. Moving this controller's view instead
+    /// would make UIKit send it appearance calls, and `viewDidAppear` would mark the tab as viewed.
+    func preparePreviewOffScreen(in host: UIView, completion: @escaping (UIImage?) -> Void) {
+        guard isViewLoaded, let webView, webView.window == nil, webView.superview === webViewContainer else {
+            completion(nil)
+            return
+        }
+
+        isWebViewLentForPreview = true
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        // Clear of the safe area, or WebKit pads the page under the status bar and the preview starts blank.
+        webView.frame = host.bounds.inset(by: host.safeAreaInsets)
+        webView.accessibilityElementsHidden = true
+        host.insertSubview(webView, at: 0)
+
+        // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
+        Self.waitForNextFrame(in: webView) { [weak self] in
+            guard let self else { completion(nil); return }
+            preparePreview { [weak self, weak host] image in
+                guard let self else { completion(nil); return }
+                // Dropped if the tab was shown or closed, or the host was cleared, before the capture finished:
+                // the image may be blank, or be saved after the closed tab's preview was deleted.
+                let wasCapturedInHost = isWebViewLentForPreview && host != nil && webView.superview === host
+                returnWebViewLentForPreview()
+                completion(wasCapturedInHost ? image : nil)
+            }
+        }
+    }
+
+    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping () -> Void) {
+        var isDone = false
+        let finish = {
+            guard !isDone else { return }
+            isDone = true
+            next()
+        }
+        webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: finish)
+    }
+
+    /// Also runs when the tab appears or is dismissed before its preview is taken.
+    private func returnWebViewLentForPreview() {
+        guard isWebViewLentForPreview else { return }
+        isWebViewLentForPreview = false
+        webView.accessibilityElementsHidden = false
+        webViewContainer.addSubview(webView)
+        pinWebViewToContainer()
     }
 
     func preparePreviewForTabTransition(completion: @escaping (UIImage?) -> Void) {

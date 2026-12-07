@@ -749,7 +749,7 @@ extension AIChatHistoryViewController: UITableViewDataSource {
         let cell = tableView.dequeueReusableCell(withIdentifier: AIChatHistoryCell.reuseIdentifier, for: indexPath)
         guard let chatCell = cell as? AIChatHistoryCell else { return cell }
         chatCell.titleLabel.text = viewModel.title(forRowAt: indexPath)
-        chatCell.iconImageView.image = viewModel.icon(forRowAt: indexPath)
+        chatCell.setIcon(viewModel.icon(forRowAt: indexPath))
         let chatId = viewModel.chatId(forRowAt: indexPath)
         chatCell.onFireTapped = { [weak self] fireButton in
             guard let self, let chatId, !self.isEditingChats else { return }
@@ -872,7 +872,7 @@ extension AIChatHistoryViewController: UITableViewDelegate {
         // Refresh the icon while the cell is still at its source position — `moveRow` keeps the
         // same instance, so it'd otherwise carry the pre-toggle icon.
         if let cell = tableView.cellForRow(at: move.source) as? AIChatHistoryCell {
-            cell.iconImageView.image = viewModel.icon(forRowAt: move.destination)
+            cell.setIcon(viewModel.icon(forRowAt: move.destination))
         }
         tableView.performBatchUpdates({
             self.tableView.moveRow(at: move.source, to: move.destination)

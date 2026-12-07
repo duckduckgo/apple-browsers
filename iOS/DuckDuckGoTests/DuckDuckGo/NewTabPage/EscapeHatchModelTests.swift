@@ -186,31 +186,55 @@ struct EscapeHatchModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Updating the Duck.ai chat content publishes only when it changes", .timeLimit(.minutes(1)))
-    func updatingDuckAIGridItemPublishesOnlyOnChange() {
+    @Test("Refreshing unchanged Duck.ai chat content publishes nothing", .timeLimit(.minutes(1)))
+    func unchangedDuckAIGridItemDoesNotPublish() {
         let chatContent = DuckAIGridItem.text(title: "Chat", snippet: "Reply")
-        let sut = EscapeHatchModel(
-            title: "Chat",
-            subtitle: "Duck.ai",
-            tabType: .aiChat,
-            domain: nil,
-            targetTab: Tab(uid: "chat-tab"),
-            duckAIGridItem: chatContent,
-            tabsSource: StaticEscapeHatchTabsSource(tabs: []),
-            router: SpyRouter(),
-            afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: MockKeyValueFileStore()),
-            lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: MockKeyValueFileStore())
-        )
+        let sut = makeAIChatSUT(duckAIGridItem: chatContent)
         var changeCount = 0
         let cancellable = sut.objectWillChange.sink { changeCount += 1 }
 
         sut.updateDuckAIGridItem(chatContent)
+
         #expect(changeCount == 0)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Deleting the target chat hides the Return to card", .timeLimit(.minutes(1)))
+    func deletingTargetChatHidesCard() {
+        let sut = makeAIChatSUT(duckAIGridItem: .text(title: "Chat", snippet: "Reply"))
+        #expect(sut.isReturnToTabCardVisible == true)
 
         sut.updateDuckAIGridItem(nil)
+
         #expect(sut.duckAIGridItem == nil)
-        #expect(changeCount == 1)
-        cancellable.cancel()
+        #expect(sut.isReturnToTabCardVisible == false)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A chat card that never had content stays visible", .timeLimit(.minutes(1)))
+    func chatCardWithoutContentStaysVisible() {
+        let sut = makeAIChatSUT(duckAIGridItem: nil)
+
+        sut.updateDuckAIGridItem(nil)
+
+        #expect(sut.isReturnToTabCardVisible == true)
+    }
+
+    private func makeAIChatSUT(duckAIGridItem: DuckAIGridItem?) -> EscapeHatchModel {
+        let targetTab = Tab(uid: "chat-tab")
+        return EscapeHatchModel(
+            title: "Chat",
+            subtitle: "Duck.ai",
+            tabType: .aiChat,
+            domain: nil,
+            targetTab: targetTab,
+            duckAIGridItem: duckAIGridItem,
+            tabsSource: StaticEscapeHatchTabsSource(tabs: [targetTab]),
+            router: SpyRouter(),
+            afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: MockKeyValueFileStore()),
+            lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: MockKeyValueFileStore())
+        )
     }
 
     @available(iOS 16, *)

@@ -66,6 +66,7 @@ final class EscapeHatchModel: ObservableObject {
     @Published private(set) var openTabCount: Int = 0
     @Published private(set) var isTargetTabPresent: Bool = true
     @Published private(set) var duckAIGridItem: DuckAIGridItem?
+    @Published private(set) var isTargetChatDeleted = false
     private let afterInactivityOptionAdapter: AfterInactivityOptionAdapter
     private let lastTabShortcutAdapter: LastTabShortcutAdapter
     private var cancellables = [AnyCancellable]()
@@ -211,6 +212,10 @@ extension EscapeHatchModel {
 
     func updateDuckAIGridItem(_ item: DuckAIGridItem?) {
         guard duckAIGridItem != item else { return }
+        // A chat whose content disappears was deleted, so the card stops offering to return to it.
+        if duckAIGridItem != nil, item == nil {
+            isTargetChatDeleted = true
+        }
         duckAIGridItem = item
     }
 
@@ -229,10 +234,10 @@ extension EscapeHatchModel {
         lastTabShortcutAdapter.isEnabled
     }
 
-    /// The card shows only while its target tab is open and the user hasn't hidden the shortcut; otherwise
-    /// the view collapses the card and expands the tab-switcher pill.
+    /// The card shows only while its target tab is open, its chat (if any) still exists and the user hasn't hidden
+    /// the shortcut; otherwise the view collapses the card and expands the tab-switcher pill.
     var isReturnToTabCardVisible: Bool {
-        hasReturnToTabCard && isTargetTabPresent && isLastTabShortcutEnabled
+        hasReturnToTabCard && isTargetTabPresent && !isTargetChatDeleted && isLastTabShortcutEnabled
     }
 
     /// Fire tabs have no soft-close semantics, so swipe defaults to burn-immediately.

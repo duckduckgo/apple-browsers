@@ -1185,7 +1185,7 @@ class MainViewController: UIViewController {
             }
     }
 
-    /// Deleting a chat changes the count, and the Return to card would otherwise keep showing its reply.
+    /// Deleting a chat changes the count, and the Return to card would otherwise keep offering the deleted chat.
     private func refreshEscapeHatchChatPreview() {
         guard let currentNTPEscapeHatch else { return }
         escapeHatchModelBuilder.refreshDuckAIGridItem(of: currentNTPEscapeHatch)

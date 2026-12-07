@@ -66,7 +66,6 @@ final class AppLaunchUITests: UITestCase {
             app.launchArguments[index + 1] = String(floating)
         }
         app.launchArguments += [
-            "-ff.fireMode", "true",
             "-ff.fireButtonRefinements", "true",
             "-ff.slideToDelete", "false",
             // Pass a Boolean UserDefaults value so new tabs open without taking keyboard focus.
@@ -207,7 +206,6 @@ final class AppLaunchUITests: UITestCase {
     func testSlideToDeleteRequiresCompletedDrag() {
         app.launchArguments += [
             "-ff.slideToDelete", "true",
-            "-ff.fireMode", "true",
             "-ff.fireButtonRefinements", "true",
             "-com.duckduckgo.ios.keyboard.newtab", "<false/>",
             "-com.duckduckgo.app.currentFireButtonAnimationKey", "none",
@@ -321,7 +319,7 @@ final class AppLaunchUITests: UITestCase {
 
     private func openFireConfirmationForWidthTest(slideToDelete: Bool, orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
-        app.launchArguments += ["-ff.slideToDelete", String(slideToDelete), "-ff.fireMode", "true", "-ff.fireButtonRefinements", "true"]
+        app.launchArguments += ["-ff.slideToDelete", String(slideToDelete), "-ff.fireButtonRefinements", "true"]
         app.launch()
         let dismissInput = app.buttons.matching(NSPredicate(format: "identifier IN %@", [
             "UnifiedToggleInput.Button.Dismiss", "Browser.OmniBar.Button.Dismiss"
@@ -354,9 +352,6 @@ final class AppLaunchUITests: UITestCase {
             }
         }
 
-        app.launchArguments += [
-            "-ff.fireMode", "true",
-        ]
         app.launchEnvironment["UITEST_DISABLE_ANIMATIONS"] = "1"
         app.launch()
         app.dismissLaunchKeyboard()

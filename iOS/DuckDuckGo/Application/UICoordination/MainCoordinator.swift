@@ -177,7 +177,7 @@ final class MainCoordinator {
         self.eventHub = eventHub
         self.onboardingManager = onboardingManager
         self.voiceSessionStateManager = VoiceSessionStateManager()
-        FireModeCapability.resolve(using: featureFlagger)
+        FireModeCapability.resolve()
         UnifiedToggleInputFeature.resolve(using: featureFlagger)
         BrowserToolbarView.usesCompactBottomSpacing = featureFlagger.isFeatureOn(.compactBottomAddressBarSpacing)
         let fireModeCapability = FireModeCapability.create()

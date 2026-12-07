@@ -162,6 +162,7 @@ final class OverlayWindowManager: OverlayWindowManaging {
     }
 
     func showAuthenticationCover(_ cover: AuthenticationViewController, isInteractive: Bool) {
+        UIView.performWithoutAnimation { _ = window.endEditing(true) }
         activeReasons.insert(.authentication)
         let coverWindow = overlayWindow ?? obtainBlankSnapshotWindow() ?? makeOverlayWindow(with: cover)
         overlayWindow = coverWindow
@@ -171,7 +172,6 @@ final class OverlayWindowManager: OverlayWindowManaging {
         }
 
         if isInteractive {
-            window.endEditing(true)
             windowPresenter.revealInteractiveWindow(coverWindow)
         } else {
             windowPresenter.revealPassiveWindow(coverWindow)

@@ -18,7 +18,6 @@
 
 import Foundation
 import Testing
-import UIComponents
 
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -45,7 +44,7 @@ final class TabSidebarContentAdapterTests {
         }
     }
 
-    private var content: TabSidebarContent { adapter.model.content }
+    private var content: TabSidebarContent { adapter.content }
 
     /// Content updates are coalesced onto the main queue, so wait for them.
     private func waitUntil(_ condition: () -> Bool) async {
@@ -100,25 +99,25 @@ final class TabSidebarContentAdapterTests {
     @available(macOS 13, *)
     @Test("Selecting a row selects its tab", .timeLimit(.minutes(1)))
     func selectRoutes() {
-        adapter.model.send(.select(third.uuid))
+        adapter.handle(.select(third.uuid))
         #expect(tabCollectionViewModel.selectionIndex == .unpinned(2))
 
-        adapter.model.send(.select(pinned.uuid))
+        adapter.handle(.select(pinned.uuid))
         #expect(tabCollectionViewModel.selectionIndex == .pinned(0))
     }
 
     @available(macOS 13, *)
     @Test("Closing a row closes that tab through the window", .timeLimit(.minutes(1)))
     func closeRoutes() {
-        adapter.model.send(.close(third.uuid))
-        adapter.model.send(.close(pinned.uuid))
+        adapter.handle(.close(third.uuid))
+        adapter.handle(.close(pinned.uuid))
         #expect(closedIndexes == [.unpinned(2), .pinned(0)])
     }
 
     @available(macOS 13, *)
     @Test("Moving a row moves its tab to that index", .timeLimit(.minutes(1)))
     func moveRoutes() async {
-        adapter.model.send(.move(first.uuid, toIndex: 2))
+        adapter.handle(.move(first.uuid, toIndex: 2))
         #expect(tabCollectionViewModel.tabCollection.tabs.map(\.uuid) == [second.uuid, third.uuid, first.uuid])
 
         await waitUntil { content.tabs.last?.id == first.uuid }
@@ -128,26 +127,36 @@ final class TabSidebarContentAdapterTests {
     @available(macOS 13, *)
     @Test("Moving a tab that isn't selected keeps the selected tab selected", .timeLimit(.minutes(1)))
     func moveKeepsSelection() {
-        adapter.model.send(.move(first.uuid, toIndex: 2))
+        adapter.handle(.move(first.uuid, toIndex: 2))
         #expect(tabCollectionViewModel.selectedTabViewModel?.tab.uuid == second.uuid)
 
-        adapter.model.send(.move(second.uuid, toIndex: 2))
+        adapter.handle(.move(second.uuid, toIndex: 2))
         #expect(tabCollectionViewModel.selectedTabViewModel?.tab.uuid == second.uuid)
     }
 
     @available(macOS 13, *)
     @Test("Moves to an index outside the list are ignored", .timeLimit(.minutes(1)))
     func invalidMoveIgnored() {
-        adapter.model.send(.move(first.uuid, toIndex: 3))
-        adapter.model.send(.move(pinned.uuid, toIndex: 0))
+        adapter.handle(.move(first.uuid, toIndex: 3))
+        adapter.handle(.move(pinned.uuid, toIndex: 0))
         #expect(tabCollectionViewModel.tabCollection.tabs.map(\.uuid) == [first.uuid, second.uuid, third.uuid])
     }
 
     @available(macOS 13, *)
     @Test("New tab opens and selects a tab", .timeLimit(.minutes(1)))
     func newTabRoutes() {
-        adapter.model.send(.newTab)
+        adapter.handle(.newTab)
         #expect(tabCollectionViewModel.tabCollection.tabs.count == 4)
         #expect(tabCollectionViewModel.selectedTabViewModel?.tab.content == .newtab)
+    }
+
+    @available(macOS 13, *)
+    @Test("A dropped link opens in a new tab at the drop position", .timeLimit(.minutes(1)))
+    func droppedLinkOpensAtIndex() throws {
+        let url = try #require(URL(string: "https://example.com/dropped"))
+        adapter.handle(.openURL(url, atIndex: 1))
+        #expect(tabCollectionViewModel.tabCollection.tabs.count == 4)
+        #expect(tabCollectionViewModel.tabCollection.tabs[1].content.urlForWebView == url)
+        #expect(tabCollectionViewModel.selectionIndex == .unpinned(1))
     }
 }

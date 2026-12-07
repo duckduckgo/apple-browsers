@@ -2532,7 +2532,7 @@ class TabViewController: UIViewController {
 
     private func showOfflineGameButton() {
         actionableErrorPage = .offlineGame
-        errorActionButton.setTitle(OfflineGame.playTitle, for: .normal)
+        errorActionButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
         errorActionButton.isHidden = false
         error.layoutIfNeeded()
     }

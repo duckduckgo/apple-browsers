@@ -4021,6 +4021,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Button on the no-connection error page that opens games that work offline */
+"offline-games.play" = "Play a game";
+
+/* Title of the screen that lists games that work offline */
+"offline-games.title" = "Games";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 

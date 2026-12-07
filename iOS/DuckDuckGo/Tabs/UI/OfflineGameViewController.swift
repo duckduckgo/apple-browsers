@@ -1,5 +1,6 @@
 //
 //  OfflineGameViewController.swift
+//  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -16,24 +17,19 @@
 //  limitations under the License.
 //
 
-#if os(iOS)
+import OfflineGames
 import UIKit
 import WebKit
 
-extension OfflineGame {
-
-    public static let playTitle = "Play a game"
-}
-
 /// Shows the games list full screen. Done dismisses it, then calls `onClose`; present it inside a
 /// navigation controller so Done has a bar to sit in.
-public final class OfflineGameViewController: UIViewController {
+final class OfflineGameViewController: UIViewController {
 
-    public var onClose: (() -> Void)?
+    var onClose: (() -> Void)?
 
-    public override func viewDidLoad() {
+    override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Games"
+        title = UserText.offlineGamesTitle
         // The games' canvas colour, so nothing flashes before the page draws.
         view.backgroundColor = UIColor(red: 0x1c / 255, green: 0x1c / 255, blue: 0x1c / 255, alpha: 1)
         navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
@@ -51,10 +47,9 @@ public final class OfflineGameViewController: UIViewController {
         webView.load(URLRequest(url: OfflineGame.indexURL))
     }
 
-    public override func viewWillAppear(_ animated: Bool) {
+    override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // The games page is always dark, so the bar must be too, whatever the system theme.
         navigationController?.overrideUserInterfaceStyle = .dark
     }
 }
-#endif

@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import OfflineGames
 import WebKit
 import XCTest
 @testable import Core
@@ -32,7 +31,7 @@ final class OfflineGamesTabTests: XCTestCase {
         failWithoutConnection(sut)
 
         XCTAssertFalse(sut.errorActionButton.isHidden)
-        XCTAssertEqual(sut.errorActionButton.title(for: .normal), OfflineGame.playTitle)
+        XCTAssertEqual(sut.errorActionButton.title(for: .normal), UserText.offlineGamesPlayButton)
     }
 
     @MainActor

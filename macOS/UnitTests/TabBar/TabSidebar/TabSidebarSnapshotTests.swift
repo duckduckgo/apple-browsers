@@ -19,8 +19,6 @@
 import AppKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import SwiftUI
-import UIComponents
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -83,6 +81,7 @@ final class TabSidebarSnapshotTests: XCTestCase {
         container.cacheDisplay(in: bounds, to: rep)
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         window.close()
+        TabSidebarSnapshotRenderer.didFinishRendering()
         return (png, window.backingScaleFactor)
     }
 
@@ -244,25 +243,53 @@ struct TabSidebarSnapshotState {
 @MainActor
 enum TabSidebarSnapshotRenderer {
 
-    private static let strings = TabSidebarStrings(newTab: UserText.mainMenuFileNewTab,
-                                                   closeTab: UserText.closeTab,
-                                                   muteTab: UserText.muteTab,
-                                                   unmuteTab: UserText.unmuteTab,
-                                                   moveUp: UserText.tabSidebarMoveTabUp,
-                                                   moveDown: UserText.tabSidebarMoveTabDown,
-                                                   pinnedTabs: UserText.tabSidebarPinnedTabs,
-                                                   untitled: UserText.tabUntitledTitle)
+    private static var controllers: [TabSidebarListViewController] = []
+
+    static func didFinishRendering() {
+        controllers.removeAll()
+    }
 
     static func makeListView(for state: TabSidebarSnapshotState) -> NSView {
-        let model = TabSidebarModel(content: TabSidebarContent(pinned: state.pinned.map(item), tabs: state.tabs.map(item), selectedID: state.selectedID))
-        let view = TabSidebarView(model: model,
-                                  strings: strings,
-                                  layout: state.isCompact ? .compact : .expanded,
-                                  compactWidth: TabSidebarSnapshotState.railWidth,
-                                  expandedListPadding: TabSidebarSnapshotState.expandedListPadding,
-                                  loadingColor: state.isBurner ? .accentFirePrimary : .accentPrimary)
-            .environment(\.designSystemPalette, state.theme.designColorPalette)
-        return NSHostingView(rootView: view)
+        let style = TabSidebarStyle(palette: state.theme.designColorPalette, loadingColor: state.isBurner ? .accentFirePrimary : .accentPrimary)
+        let configuration = TabSidebarListViewController.Configuration(layout: state.isCompact ? .compact : .expanded,
+                                                                       railWidth: TabSidebarSnapshotState.railWidth,
+                                                                       expandedListPadding: TabSidebarSnapshotState.expandedListPadding,
+                                                                       style: style)
+        let controller = TabSidebarListViewController(configuration: configuration)
+        controller.setContent(TabSidebarContent(pinned: state.pinned.map(item), tabs: state.tabs.map(item), selectedID: state.selectedID), animated: false)
+        controllers.append(controller)
+        let view = controller.view
+        if let rotation = ringRotations[state.name] {
+            setRingRotation(rotation, in: view)
+        }
+        return view
+    }
+
+    /// SwiftUI's ring angle in each baseline loading state, as `ringphase.swift` measured it (TABSIDEBAR_RING_PHASES).
+    private static let ringRotations: [String: CGFloat] = {
+        guard let path = ProcessInfo.processInfo.environment["TABSIDEBAR_RING_PHASES"],
+              let text = try? String(contentsOfFile: path, encoding: .utf8) else { return [:] }
+        var rotations: [String: CGFloat] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            if parts.count == 2, let degrees = Double(parts[1]) { rotations[String(parts[0])] = CGFloat(degrees) }
+        }
+        return rotations
+    }()
+
+    /// Turns every ring to `degrees` clockwise; layout runs later, so the turn is applied after the view settles.
+    private static func setRingRotation(_ degrees: CGFloat, in view: NSView) {
+        DispatchQueue.main.async {
+            var views: [NSView] = [view]
+            while let next = views.popLast() {
+                views.append(contentsOf: next.subviews)
+                guard next is TabSidebarLoadingView else { continue }
+                for layer in next.layer?.sublayers ?? [] where layer is CAGradientLayer {
+                    layer.removeAllAnimations()
+                    layer.transform = CATransform3DMakeRotation(degrees * .pi / 180, 0, 0, 1)
+                }
+            }
+        }
     }
 
     /// A row's centre from the top-left, by the layout's metrics: list padding 8, pinned rows 36 + 8, separator 17, rows 36 + 2.
@@ -282,6 +309,6 @@ enum TabSidebarSnapshotRenderer {
         case .muted: .muted
         case nil: nil
         }
-        return TabSidebarItem(id: row.id, title: row.title, favicon: row.favicon.map { Image(nsImage: $0) }, isLoading: row.isLoading, audio: audio)
+        return TabSidebarItem(id: row.id, title: row.title, favicon: row.favicon, isLoading: row.isLoading, audio: audio)
     }
 }

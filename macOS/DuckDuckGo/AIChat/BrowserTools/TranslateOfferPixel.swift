@@ -29,30 +29,15 @@ enum TranslateOfferPixel: PixelKit.Event {
     /// Event Trigger: The user picked Translate and Summarize in the Duck.ai button's menu. `badge` is whether the dot showed when the menu opened.
     case translateClicked(badge: Bool)
 
-    /// Event Trigger: The Translate Pages mode changed in Settings, including a reset.
-    case settingChanged(TranslatePagesMode, via: SettingChangeSource)
-
-    enum SettingChangeSource: String {
-        case dropdown
-        case reset
-        case resetAll = "reset_all"
-    }
-
     var name: String {
         switch self {
         case .badgeShown: "aichat_translate_offer_badge_shown_macos"
         case .translateClicked: "aichat_translate_offer_translate_clicked_macos"
-        case .settingChanged: "aichat_translate_pages_setting_changed"
         }
     }
 
-    /// The dot and menu pixels follow the current naming rule; the setting pixel keeps its shipped `m_mac_` name.
-    var namePrefix: PixelKitNamePrefix {
-        switch self {
-        case .badgeShown, .translateClicked: .none
-        case .settingChanged: .platformDefault
-        }
-    }
+    /// Both pixels follow the current naming rule, with no `m_mac_` prefix.
+    var namePrefix: PixelKitNamePrefix { .none }
 
     var parameters: [String: String]? {
         switch self {
@@ -60,8 +45,6 @@ enum TranslateOfferPixel: PixelKit.Event {
             return nil
         case .translateClicked(let badge):
             return ["badge": String(badge)]
-        case .settingChanged(let mode, let source):
-            return ["value": mode == .neverAsk ? "never_ask" : "always_ask", "via": source.rawValue]
         }
     }
 

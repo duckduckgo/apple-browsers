@@ -139988,6 +139988,198 @@
           }
         }
       }
+    },
+    "aichat.promptSuggestions.image.remove-background" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove the background"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.clean-up" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean up image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.describe" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.sketch" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn into a sketch"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.summarize" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarize this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.key-points" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "List the key points"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.translate" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.action-items" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find action items"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design a sticker"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design your space"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card for a [30th] birthday"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Draw a sticker of [a duck wearing sunglasses]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic strip of [a duck shredding paperwork]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Redesign my living room in [a cozy, minimal style]"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -326,6 +326,45 @@ public extension NewTabPageDataModel {
         var enablePerTabModelPick: Bool?
         /// With per-tab picks, the model a tab uses for Create Image when its own model can't create images.
         var imageGenerationModelId: String?
+        /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
+        var promptSuggestions: OmnibarPromptSuggestions?
+    }
+
+    struct OmnibarPromptSuggestions: Codable, Equatable {
+        public let image: [OmnibarPromptSuggestion]
+        public let file: [OmnibarPromptSuggestion]
+        public let createImage: [OmnibarPromptSuggestion]
+
+        public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
+            self.image = image
+            self.file = file
+            self.createImage = createImage
+        }
+    }
+
+    struct OmnibarPromptSuggestion: Codable, Equatable {
+        public let id: String
+        public let label: String
+        public let text: String
+        public let selection: Selection?
+
+        public init(id: String, label: String, text: String, selection: Selection? = nil) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.selection = selection
+        }
+
+        /// A UTF-16 range in `text`.
+        public struct Selection: Codable, Equatable {
+            public let start: Int
+            public let length: Int
+
+            public init(start: Int, length: Int) {
+                self.start = start
+                self.length = length
+            }
+        }
     }
 
     /// Mirrors `AIChatPromptLimits`: lengths are UTF-16 units, and the cap covers typed text plus every paste.

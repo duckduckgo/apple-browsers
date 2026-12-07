@@ -522,6 +522,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enables the Duck.ai suggested-prompt chips below the New Tab Page omnibar's Duck.ai input
     case aiChatNtpSuggestedPrompts
 
+    /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
+    case aiChatPromptSuggestions
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213279513677422
     case aiChatSidebarFloating
 
@@ -1100,6 +1103,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpSuggestionsDeletion), category: .duckAI)
         case .aiChatNtpSuggestedPrompts:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.ntpSuggestedPrompts), category: .duckAI)
+        case .aiChatPromptSuggestions:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.promptSuggestions), category: .duckAI)
         case .aiChatSidebarFloating:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarFloating), category: .duckAI)
         case .sidebarSuggestedPrompts:

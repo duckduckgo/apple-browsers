@@ -130,6 +130,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     @Published private var hasExcessChats = false
     private var aiChatsProviderCancellable: AnyCancellable?
     private var chatCountCancellable: AnyCancellable?
+    private let promptSuggestionsProvider: AIChatPromptSuggestionsProvider
     private var customizeResponsesChangeObserver: NSObjectProtocol?
     private var attachmentPrivacyChangeObserver: NSObjectProtocol?
 
@@ -156,6 +157,9 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          aiChatTabOpener: AIChatTabOpening? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
+        promptSuggestionsProvider = AIChatPromptSuggestionsProvider(keyValueStore: keyValueStore,
+                                                                    featureFlagger: featureFlagger,
+                                                                    chatsObserver: duckAiStorageHandlerProvider(.regular) as? DuckAiNativeChatsObserving)
         self.aiChatShortcutSettingProvider = aiChatShortcutSettingProvider
         self.featureFlagger = featureFlagger
         self.remoteSettings = remoteSettings
@@ -909,6 +913,14 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             hideSuggestedPrompts(ifReached: newValue)
             suggestedPromptsChangedSubject.send(())
         }
+    }
+
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? {
+        promptSuggestionsProvider.promptSuggestions
+    }
+
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> {
+        promptSuggestionsProvider.changesPublisher
     }
 
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {

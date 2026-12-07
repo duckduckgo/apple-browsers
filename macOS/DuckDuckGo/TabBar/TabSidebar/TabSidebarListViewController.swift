@@ -441,9 +441,8 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
     func crashIndicator(for id: TabIdentifier) -> NSView? {
         collectionView.visibleItems().lazy
             .compactMap { ($0 as? TabSidebarItemView)?.rowView }
-            .first { $0.item.id == id }
-            .map(\.crashButton)
-            .flatMap { $0.isHidden ? nil : $0 }
+            .first { $0.item.id == id }?
+            .crashIndicator
     }
 
     func rowDidRequest(_ action: TabSidebarAction) {

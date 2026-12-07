@@ -56,6 +56,8 @@ final class TabSidebarListViewController: NSViewController {
     private let listLayout = TabSidebarListLayout()
     private lazy var collectionView = TabSidebarCollectionView()
     private let scrollView = NSScrollView()
+    /// Holds the collection view: AppKit sizes a collection view that is the document itself, and flashes the scrollers each time.
+    private let documentView = TabSidebarFlippedView()
     /// The list at its own width: the rail's when compact, however wide the host's clip still is.
     private let listContainer = TabSidebarFlippedView()
     private let stickyLine = TabSidebarColorView()
@@ -97,7 +99,8 @@ final class TabSidebarListViewController: NSViewController {
         collectionView.setAccessibilityElement(false)
         collectionView.pinnedTabsLabel = UserText.tabSidebarPinnedTabs
 
-        scrollView.documentView = collectionView
+        documentView.addSubview(collectionView)
+        scrollView.documentView = documentView
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
@@ -105,6 +108,9 @@ final class TabSidebarListViewController: NSViewController {
         scrollView.contentView.drawsBackground = false
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(listDidScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+        scrollView.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(sizeDocumentView), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+        listLayout.onContentHeightChange = { [weak self] in self?.sizeDocumentView() }
 
         insertionIndicator.isHidden = true
         insertionIndicator.wantsLayer = true
@@ -276,11 +282,21 @@ final class TabSidebarListViewController: NSViewController {
         listContainer.frame = frame
         updateNewTabPlacement()
         scrollView.tile()
+        collectionView.layoutSubtreeIfNeeded()
         let maxTop = max(0, collectionView.frame.height - scrollView.contentView.bounds.height)
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: min(top, maxTop)))
         scrollView.reflectScrolledClipView(scrollView.contentView)
         // Hosts size the list after it appears (unfurl, window resize); keep the selected tab in view.
         scrollToSelection(animated: false)
+    }
+
+    /// The list fills the clip's width, and its height or the content's, whichever is taller, as AppKit would size it.
+    @objc private func sizeDocumentView() {
+        let clip = scrollView.contentView.bounds.size
+        let size = NSSize(width: clip.width, height: max(listLayout.collectionViewContentSize.height, clip.height))
+        guard documentView.frame.size != size else { return }
+        documentView.setFrameSize(size)
+        collectionView.setFrameSize(size)
     }
 
     /// New Tab follows the last tab until the list overflows, then sticks to the foot under a line.
@@ -642,6 +658,8 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
     private var supplementaryAttributes: [String: NSCollectionViewLayoutAttributes] = [:]
     private var contentHeight: CGFloat = 0
     private var width: CGFloat = 0
+    /// The list sizes the collection view to its content, as AppKit only does for a scroll view's document.
+    var onContentHeightChange: () -> Void = {}
 
     /// The list's height without New Tab: paddings, rows and the line.
     var listContentHeight: CGFloat {
@@ -701,7 +719,10 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
             supplementaryAttributes[Self.newTabKind] = newTab
             y += metrics.rowHeight + metrics.newTabPadding
         }
-        contentHeight = y
+        if contentHeight != y {
+            contentHeight = y
+            onContentHeightChange()
+        }
     }
 
     override var collectionViewContentSize: NSSize {

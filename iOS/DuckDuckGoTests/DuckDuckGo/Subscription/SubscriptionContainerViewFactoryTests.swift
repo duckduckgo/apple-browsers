@@ -31,7 +31,11 @@ import PrivacyConfig
 @Suite("Subscription container view factory view model")
 struct SubscriptionContainerViewFactoryTests {
 
-    private let subscriptionManager = SubscriptionManagerMock()
+    private let subscriptionManager: SubscriptionManagerMock = {
+        let manager = SubscriptionManagerMock()
+        manager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        return manager
+    }()
 
     private func makeContext() -> SubscriptionFlowContext {
         let userScriptsDependencies = DefaultScriptSourceProvider.Dependencies.makeMock(privacyConfig: MockPrivacyConfigurationManager())

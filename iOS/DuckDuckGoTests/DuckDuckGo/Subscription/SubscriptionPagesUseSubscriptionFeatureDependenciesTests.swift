@@ -26,7 +26,11 @@ import Testing
 @Suite("Subscription pages use subscription feature dependencies")
 struct SubscriptionPagesUseSubscriptionFeatureDependenciesTests {
 
-    private let subscriptionManager = SubscriptionManagerMock()
+    private let subscriptionManager: SubscriptionManagerMock = {
+        let manager = SubscriptionManagerMock()
+        manager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        return manager
+    }()
     private let wideEvent = WideEventMock()
 
     private func makeDependencies() -> SubscriptionPagesUseSubscriptionFeatureDependencies {

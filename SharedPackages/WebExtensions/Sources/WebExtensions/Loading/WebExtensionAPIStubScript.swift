@@ -273,6 +273,18 @@ public enum WebExtensionAPIStubScript {
                         && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
                 },
                 apply: sendChromeIdentifierWithFeatureFlagsRequest
+            },
+            {
+                // RoboForm offers to save a login when the page it was typed into navigates with
+                // Chrome's `transitionType` `link` or `form_submit`. WebKit's `webNavigation.onCommitted`
+                // sends no `transitionType`, so RoboForm never offers to save.
+                name: "RoboForm",
+                matches: function(manifest) {
+                    var connectable = manifest.externally_connectable;
+                    return Boolean(connectable) && Array.isArray(connectable.matches)
+                        && connectable.matches.indexOf("https://*.roboform.com/*") !== -1;
+                },
+                apply: reportLinkTransitionOnCommit
             }
         ];
 
@@ -359,6 +371,48 @@ public enum WebExtensionAPIStubScript {
             };
         }
 
+        // `webNavigation.onCommitted` listeners get `transitionType` `link` and empty `transitionQualifiers`
+        // when WebKit leaves them out. WebKit doesn't say how a navigation started, and `link` is what
+        // Chrome reports for most navigations a page starts, including the ones scripts start after a
+        // login. Each listener is registered through one wrapper, so removing it finds that wrapper.
+        function reportLinkTransitionOnCommit() {
+            var onCommitted = api.webNavigation && api.webNavigation.onCommitted;
+            if (!onCommitted || typeof onCommitted.addListener !== "function"
+                || typeof onCommitted.removeListener !== "function" || typeof onCommitted.hasListener !== "function") {
+                return;
+            }
+            var addListener = onCommitted.addListener;
+            var removeListener = onCommitted.removeListener;
+            var hasListener = onCommitted.hasListener;
+            var wrappers = new WeakMap();
+            function wrapperFor(listener) {
+                if (typeof listener !== "function") {
+                    return listener;
+                }
+                var wrapper = wrappers.get(listener);
+                if (wrapper === undefined) {
+                    wrapper = function(details) {
+                        if (details && typeof details === "object" && details.transitionType === undefined) {
+                            details.transitionType = "link";
+                            details.transitionQualifiers = details.transitionQualifiers || [];
+                        }
+                        return listener.apply(this, arguments);
+                    };
+                    wrappers.set(listener, wrapper);
+                }
+                return wrapper;
+            }
+            define(onCommitted, "addListener", function(listener) {
+                return addListener.call(onCommitted, wrapperFor(listener));
+            });
+            define(onCommitted, "removeListener", function(listener) {
+                return removeListener.call(onCommitted, wrapperFor(listener));
+            });
+            define(onCommitted, "hasListener", function(listener) {
+                return hasListener.call(onCommitted, wrapperFor(listener));
+            });
+        }
+
         // The bytes of the manifest `key` (base64-encoded DER), or `null` when there is none.
         function decodedManifestKey(manifest) {
             if (typeof manifest.key !== "string" || manifest.key === "" || typeof globalThis.atob !== "function") {
@@ -393,27 +447,6 @@ public enum WebExtensionAPIStubScript {
                 })
                 .catch(function() { return null; });
         }
-
-        (function applyExtensionFixes() {
-            var manifest = null;
-            try {
-                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
-            } catch (error) {
-                return;
-            }
-            if (manifest === null || typeof manifest !== "object") {
-                return;
-            }
-            extensionFixes.forEach(function(fix) {
-                try {
-                    if (fix.matches(manifest)) {
-                        fix.apply(manifest);
-                    }
-                } catch (error) {
-                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
-                }
-            });
-        })();
 
         // Namespaces WebKit does not define at all. Without a "kind" the namespace becomes a
         // generic nestable stub; "offscreen", "privacy" and "idle" are purpose-shaped (see
@@ -491,6 +524,28 @@ public enum WebExtensionAPIStubScript {
         }
 
         retain(api);
+
+        // Runs once `retain` works, since a fix may decorate a WebKit namespace object.
+        (function applyExtensionFixes() {
+            var manifest = null;
+            try {
+                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
+            } catch (error) {
+                return;
+            }
+            if (manifest === null || typeof manifest !== "object") {
+                return;
+            }
+            extensionFixes.forEach(function(fix) {
+                try {
+                    if (fix.matches(manifest)) {
+                        fix.apply(manifest);
+                    }
+                } catch (error) {
+                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
+                }
+            });
+        })();
 
         // Reports a stub call through `WebExtensionAPICompatibilityScript`, which runs first in the same
         // pages. Without it, nothing is reported.

@@ -1217,4 +1217,6 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case darkReader
     case protonPass
     case dashlane
+    case nordPass
+    case roboForm
 }

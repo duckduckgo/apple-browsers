@@ -78,3 +78,35 @@ struct TabSidebarRowViewTests {
         #expect(crashed.contains(UserText.tabCrashPopoverTitle))
     }
 }
+
+@MainActor
+@Suite("Tab sidebar loading ring")
+struct TabSidebarLoadingViewTests {
+
+    private func animationCount(_ layer: CALayer?) -> Int {
+        guard let layer else { return 0 }
+        return (layer.animationKeys()?.count ?? 0) + (layer.sublayers ?? []).map(animationCount).reduce(0, +)
+    }
+
+    private func removeAnimations(_ layer: CALayer?) {
+        layer?.removeAllAnimations()
+        layer?.sublayers?.forEach(removeAnimations)
+    }
+
+    @available(macOS 13, *)
+    @Test("A running ring restarts its motion when Reduce Motion changes", .timeLimit(.minutes(1)))
+    func reduceMotionChangeRestartsRing() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = TabSidebarLoadingView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
+        view.style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
+        window.contentView?.addSubview(view)
+        view.configure(favicon: nil, isLoading: true, animated: false)
+        #expect(animationCount(view.layer) > 0)
+
+        removeAnimations(view.layer)
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #expect(animationCount(view.layer) > 0)
+    }
+}

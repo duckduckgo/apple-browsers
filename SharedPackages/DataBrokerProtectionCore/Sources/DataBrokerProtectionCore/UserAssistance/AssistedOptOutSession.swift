@@ -42,8 +42,12 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     @Published public private(set) var currentStepIndex = 0
     @Published public private(set) var webView: WKWebView?
     @Published public private(set) var failure: AssistedOptOutFailure?
-    /// Whether the run has filled a form with the private email PIR generated for this opt-out.
-    @Published public private(set) var usesPrivateEmail = false
+    /// The step whose form got the private email PIR generated for this opt-out.
+    @Published public private(set) var privateEmailStepIndex: Int?
+
+    public var isOnPrivateEmailStep: Bool {
+        privateEmailStepIndex == currentStepIndex
+    }
 
     /// Whether the attempt's window is in front, meaning the user is looking at it.
     @Published public var isWindowKey = false
@@ -99,7 +103,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
             userTurnDuration = 0
             currentStepIndex = 0
             failure = nil
-            usesPrivateEmail = false
+            privateEmailStepIndex = nil
         }
         startedAt = now()
         instrumentation?.started()
@@ -166,7 +170,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
             currentStepIndex = index
         }
         if (action as? FillFormAction)?.fillsEmail == true {
-            usesPrivateEmail = true
+            privateEmailStepIndex = currentStepIndex
         }
         if action.id != userTurnActionID {
             endUserTurn()

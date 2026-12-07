@@ -24,18 +24,21 @@ import Testing
 struct AssistedOptOutSessionTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func privateEmailShowsOnceAFormGetsTheEmailAndClearsOnRetry() {
+    func privateEmailShowsOnlyDuringTheStepThatGetsTheEmailAndClearsOnRetry() {
         let session = makeSession()
         session.begin()
         session.attemptWillRun(fillForm(["firstName", "lastName"], step: "Search"))
-        #expect(!session.usesPrivateEmail)
+        #expect(!session.isOnPrivateEmailStep)
 
         session.attemptWillRun(fillForm(["email"], step: "Search"))
-        #expect(session.usesPrivateEmail)
+        #expect(session.isOnPrivateEmailStep)
+
+        session.attemptWillRun(fillForm(["firstName"], step: "Confirm"))
+        #expect(!session.isOnPrivateEmailStep)
 
         session.markFailed()
         session.begin()
-        #expect(!session.usesPrivateEmail)
+        #expect(session.privateEmailStepIndex == nil)
     }
 
     @available(iOS 16, macOS 13, *)

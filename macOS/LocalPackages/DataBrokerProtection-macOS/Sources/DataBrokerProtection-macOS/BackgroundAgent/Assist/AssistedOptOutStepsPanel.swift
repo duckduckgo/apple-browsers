@@ -70,7 +70,7 @@ struct AssistedOptOutStepsPanel: View {
                     .padding(.top, 14)
             } else {
                 AssistedOptOutRecordCard(session: session)
-                if session.usesPrivateEmail, session.phase == .agentInControl || session.phase == .userTurn {
+                if session.isOnPrivateEmailStep, session.phase == .agentInControl || session.phase == .userTurn {
                     privateEmailNote
                         .padding(.top, 10)
                 }
@@ -157,7 +157,7 @@ struct AssistedOptOutStepsPanel: View {
                 AssistedOptOutRecordMarker(state: .done)
                     .frame(width: 16, height: 16)
                     .accessibilityHidden(true)
-                Text(AssistedOptOutText.followUp)
+                Text(AssistedOptOutText.followUp(session.broker.name))
                     .font(.system(size: 12.5))
                     .lineSpacing(2)
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))

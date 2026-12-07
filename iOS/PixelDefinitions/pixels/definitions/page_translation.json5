@@ -204,5 +204,95 @@
             "underlyingErrorCode",
             "underlyingErrorDomain"
         ]
+    },
+    "page-translation_download_completed": {
+        "description": "A language pack downloaded and installed for a page translation the user started. Sent once per download, as a timing sample.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the start of the download to the pack being installed, as the bucket's lower bound in seconds: 0 is under 2s, 60 is 60s or more.",
+                "type": "string",
+                "enum": ["0", "2", "5", "10", "30", "60"]
+            }
+        ]
+    },
+    "page-translation_viewport_translated": {
+        "description": "The visible part of a page finished translating. Sent once per translation, as a timing sample against the 2s viewport target. Timing starts once the language pack is ready, so a download isn't included.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the language pack being ready to the visible part being written, as the bucket's lower bound in seconds: 0 is under 1s, 10 is 10s or more.",
+                "type": "string",
+                "enum": ["0", "1", "2", "3", "5", "10"]
+            },
+            {
+                "key": "engine",
+                "description": "cold: the translation model was loaded first, and the first batch's time includes it. warm: the model was already in memory.",
+                "type": "string",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "type": "string",
+                "enum": ["0", "100", "500", "2000"]
+            }
+        ]
+    },
+    "page-translation_page_translated": {
+        "description": "A whole page finished translating. Sent once per translation, as a timing sample against the 5s full-page target. Timing starts once the language pack is ready, so a download isn't included. Not sent when nothing was written or the translation was cancelled.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration",
+                "description": "Time from the language pack being ready to the last batch being written, as the bucket's lower bound in seconds: 0 is under 5s, 60 is 60s or more.",
+                "type": "string",
+                "enum": ["0", "5", "10", "20", "30", "60"]
+            },
+            {
+                "key": "engine",
+                "description": "cold: the translation model was loaded first, and the first batch's time includes it. warm: the model was already in memory.",
+                "type": "string",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "type": "string",
+                "enum": ["0", "100", "500", "2000"]
+            },
+            {
+                "key": "coverage",
+                "description": "Percent of extracted units that were written, as the bucket's lower bound: 100 is all of them, 90 is 90-99%, 0 is under 90%. Below 100 means some text on the page wasn't translated.",
+                "type": "string",
+                "enum": ["0", "90", "100"]
+            }
+        ]
     }
 }

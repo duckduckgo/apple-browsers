@@ -158,7 +158,7 @@ class Telemetry:
                 self.emit("flow", **params)
                 for t in spent:
                     self.emit("tokens", **t, status=params.get("status"), end_state=params.get("end_state"),
-                              test=params.get("test"))
+                              coverage=params.get("tokens"), test=params.get("test"))
             return result
         except Exception:
             return None

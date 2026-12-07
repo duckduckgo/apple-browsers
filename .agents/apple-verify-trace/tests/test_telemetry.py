@@ -593,7 +593,7 @@ class TokenTests(Base):
         self.assertEqual(sent["flow"][0]["tokens"], "full")
         self.assertEqual(sent["tokens"], [dict(sent["tokens"][0], agent="claude", model="opus-5.5", input_k="3",
                                                output_k="5", cache_read_k="2000", cache_write_k="40", status="success",
-                                               end_state="verified_first_try")])
+                                               end_state="verified_first_try", coverage="full")])
         for name, params in self.net.sent():
             assert_anonymous(self, name, params, dict(SENTINELS, CLAUDE_CODE_SESSION_ID=self.SID))
 

@@ -143,6 +143,7 @@ EVENTS = {
         "input_k": KTOKENS, "output_k": KTOKENS, "cache_read_k": KTOKENS, "cache_write_k": KTOKENS,
         "status": Enum("success", "failure", "abandoned"),
         "end_state": Enum(*END_STATES),
+        "coverage": Enum("partial", "full"),   # the flow's `tokens`: cost per flow is only whole for full
     },
     # Once per device run, straight away.
     "attempt": {

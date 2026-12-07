@@ -297,6 +297,20 @@ final class TabTests: XCTestCase {
 
     @available(macOS 15.4, *)
     @MainActor
+    func testWhenExtensionPageClicksADownloadLinkThenTheLinkIsDownloadedRatherThanOpened() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView)
+        let url = URL(string: "blob:webkit-extension://example/0D6A3D0E-6E0B-4E9B-9C8D-1F2A3B4C5D6E")!
+        let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame, shouldPerformDownload: true)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .download)
+        XCTAssertEqual(tab.content, .none)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
     func testWhenExtensionPageNavigatesInternallyThenNavigationIsAllowed() async {
         tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
         let frame = WKFrameInfo.mock(for: tab.webView)
@@ -921,6 +935,12 @@ final class TabTests: XCTestCase {
         XCTAssertFalse(tab.canReportBrokenSite)
     }
 
+    @MainActor func testOpeningSettingsAgainClearsSyncSourceAndPreservesPane() {
+        tab = Tab(content: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: .typedURLDuckCom)))
+        tab.setContent(.settings(pane: nil))
+        XCTAssertEqual(tab.content, .settings(pane: .sync))
+    }
+
     @MainActor func testCanReportBrokenSiteIsFalseForSettingsContent() {
         tab = Tab(content: .settings(pane: nil))
         XCTAssertFalse(tab.canReportBrokenSite)
@@ -1012,6 +1032,10 @@ private final class StubWebExtensionManager: WebExtensionManaging {
     func disableExtension(identifier: String) async throws {}
     func enableExtension(identifier: String) async throws {}
     func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
+    var updateDisabledExtensions: [String: WKWebExtension] { [:] }
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
     func isRemotelyDisabled(identifier: String) -> Bool { false }
     func extensionName(for identifier: String) -> String? { nil }
     func extensionVersion(for identifier: String) -> String? { nil }

@@ -60,6 +60,8 @@ struct SubscriptionContainerViewFactoryTests {
                                                             performanceOptimizedPaywallsProvider: PerformanceOptimizedPaywallsProviderStub(),
                                                             onboardingKeyValueStore: MockThrowingKeyValueStore(),
                                                             meetsPIRLocaleRequirement: { false },
+                                                            subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(featureFlagger: PrivacyConfig.MockFeatureFlagger()),
+                                                            onFlowEvent: nil,
                                                             onRequestDuckAIChat: nil)
 
         let viewModel = makeViewModel(for: .subscribe(redirectURLComponents: nil, landingURL: landingURL, dependencies: dependencies))

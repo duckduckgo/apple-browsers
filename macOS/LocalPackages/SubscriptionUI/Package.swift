@@ -15,6 +15,7 @@ let package = Package(
     dependencies: [
         .package(path: "../../../SharedPackages/WideEvent"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/Subscription"),
         .package(path: "../../../SharedPackages/Networking"),
         .package(path: "../PreferencesUI-macOS"),
         .package(path: "../SwiftUIExtensions"),
@@ -27,7 +28,7 @@ let package = Package(
                 .product(name: "WideEvent", package: "WideEvent"),
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
                 .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "PreferencesUI-macOS", package: "PreferencesUI-macOS"),
                 .product(name: "SwiftUIExtensions", package: "SwiftUIExtensions"),

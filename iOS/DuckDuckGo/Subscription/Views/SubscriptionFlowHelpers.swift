@@ -48,6 +48,8 @@ struct SubscriptionPurchaseDependencies {
     let performanceOptimizedPaywallsProvider: any PerformanceOptimizedPaywallsProviding
     let onboardingKeyValueStore: ThrowingKeyValueStoring?
     let meetsPIRLocaleRequirement: () -> Bool
+    let subscriptionExperimentAttributionProvider: any SubscriptionExperimentAttributionProviding
+    let onFlowEvent: ((SubscriptionFlowEvent) -> Void)?
     let onRequestDuckAIChat: ((String?) -> Bool)?
 }
 

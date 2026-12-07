@@ -10,7 +10,7 @@
             "pixelSource",
             {
                 "key": "source",
-                "description": "What triggered the sidebar to open. 'ask-about-page' and 'open-sidebar' are the same item in the tab-bar Ask Duck.ai menu: 'ask-about-page' on a web page that can be attached, 'open-sidebar' on a page that can't, such as the New Tab Page, where the item reads Open Sidebar.",
+                "description": "What triggered the sidebar to open. 'ask-about-page' and 'open-sidebar' are the same item in the tab-bar Ask Duck.ai menu: 'ask-about-page' on a web page that can be attached, 'open-sidebar' on a page that can't, such as the New Tab Page, where the item reads Open Sidebar. 'summarization', 'translation' and 'attach-selection' are those actions on selected text from any surface; 'selection-skill' is any other Duck.ai action on selected text, such as Explain or Tone.",
                 "type": "string",
                 "enum": [
                     "address-bar-button",
@@ -18,11 +18,14 @@
                     "serp",
                     "context-menu",
                     "translation",
+                    "translate-offer",
                     "attach-selection",
                     "tabbar-button",
                     "ask-about-page",
                     "open-sidebar",
-                    "main-menu-ask-about-page"
+                    "main-menu-ask-about-page",
+                    "ask-about-link",
+                    "selection-skill"
                 ]
             },
             {
@@ -39,7 +42,7 @@
         ]
     },
     "m_mac_aichat_translate_text": {
-        "description": "Fired when the AI Chat translation action was triggered",
+        "description": "Fired when the AI Chat translation action was triggered, on selected text or on the whole page",
         "owners": ["miasma13"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_standard"],
@@ -49,9 +52,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "How the user triggered translation",
+                "description": "How the user triggered translation: on selected text via the context menu, the keyboard shortcut or the selection toolbar, or on the whole page via a translation offer",
                 "type": "string",
-                "enum": ["context-menu", "keyboard-shortcut"]
+                "enum": ["context-menu", "keyboard-shortcut", "selection-toolbar", "translate-offer"]
             }
         ]
     },
@@ -73,9 +76,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "How the user triggered summarization",
+                "description": "How the user triggered summarization: via the context menu, the keyboard shortcut or the selection toolbar",
                 "type": "string",
-                "enum": ["context-menu", "keyboard-shortcut"]
+                "enum": ["context-menu", "keyboard-shortcut", "selection-toolbar"]
             }
         ]
     },
@@ -97,9 +100,9 @@
             "channel",
             {
                 "key": "source",
-                "description": "How the user attached the selection",
+                "description": "How the user attached the selection: via the context menu, the keyboard shortcut or the selection toolbar's Ask Duck.ai button",
                 "type": "string",
-                "enum": ["context-menu", "keyboard-shortcut"]
+                "enum": ["context-menu", "keyboard-shortcut", "selection-toolbar"]
             }
         ]
     },
@@ -650,5 +653,51 @@
         "owners": ["jotaemepereira"],
         "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "m_mac_aichat_duckai_screenshot_taken": {
+        "description": "Fired when Duck.ai's captureScreenshot bridge request returns a screenshot",
+        "owners": ["moon0326"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "kind",
+                "type": "string",
+                "description": "What was captured: a dragged region, a whole display, or a window",
+                "enum": ["selection", "screen", "window"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the Duck.ai page that asked is shown: the sidebar, or Duck.ai in a tab",
+                "enum": ["sidebar", "duckai"]
+            }
+        ]
+    },
+    "m_mac_aichat_duckai_screenshot_failed": {
+        "description": "Fired when Duck.ai's captureScreenshot bridge request fails. Not fired when the user cancels or Screen Recording is off, which aichat_screenshot_permission_needed_macos_u reports",
+        "owners": ["moon0326"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "unavailable: capture could not start; failed: the capture or its processing failed",
+                "enum": ["unavailable", "failed"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the Duck.ai page that asked is shown: the sidebar, or Duck.ai in a tab",
+                "enum": ["sidebar", "duckai"]
+            }
+        ]
     }
 }

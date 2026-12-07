@@ -22,6 +22,7 @@ import SwiftUI
 import UIKit
 import WebKit
 import BareBonesBrowserKit
+import BrowserServicesKit
 import Core
 import DataBrokerProtection_iOS
 import AIChat
@@ -35,6 +36,7 @@ extension DebugScreensViewModel {
 
     /// Just add your view or debug building logic to this array. In the UI this will be ordered by the title.
     /// Note that the storyboard is not passed to the controller builder - ideally we'll mirgate away from that to SwiftUI entirely
+    /// A screen option that stores a value also needs a launch profile key (see .claude/skills/ddg-ios-launch-profile).
     var screens: [DebugScreen] {
         return [
             // MARK: Actions
@@ -95,6 +97,9 @@ extension DebugScreensViewModel {
                 controller.presentShareSheet(withItems: [DiagnosticReportDataSource(delegate: Delegate(), tabManager: d.tabManager, fireproofing: d.fireproofing)], fromView: controller.view)
             }),
             resetModalPromptsCooldownPeriodScreen,
+            .action(title: "Force Show Declared Age", { _ in
+                self.forceShowDeclaredAge()
+            }),
 
             // MARK: SwiftUI Views
             .view(title: "DuckUI", { _ in
@@ -102,6 +107,9 @@ extension DebugScreensViewModel {
             }),
             .view(title: "Ad Blocking", { d in
                 AdBlockingDebugView(keyValueStore: d.keyValueStore)
+            }),
+            .view(title: "Segment Skip", { d in
+                SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
             }),
             .view(title: "AI Chat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
@@ -112,9 +120,6 @@ extension DebugScreensViewModel {
             }),
             .view(title: "Duck.ai Toggle Prompt", { _ in
                 DuckAIToggleDebugView()
-            }),
-            .view(title: "Search Token", { _ in
-                SearchTokenDebugView()
             }),
             .view(title: "Data Audit", { _ in
                 DataAuditDebugScreen()
@@ -133,6 +138,10 @@ extension DebugScreensViewModel {
             }),
             .view(title: "DuckPlayer", { _ in
                 DuckPlayerDebugSettingsView()
+            }),
+            .view(title: "At-Risk Segments", { d in
+                d.atRiskSegmentDebugSupport.map { AnyView(AtRiskSegmentsDebugView(support: $0)) }
+                    ?? AnyView(Text(verbatim: "Not available"))
             }),
             .view(title: "Idle Return NTP", { _ in
                 IdleReturnNTPDebugView()
@@ -308,7 +317,7 @@ extension DebugScreensViewModel {
                         controller.presentingViewController?.dismiss(animated: true)
                     }
 
-                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, flowType: AIChatOnboardingFlowType) {}
+                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, modelId: String?, flowType: AIChatOnboardingFlowType) {}
 
                     func searchFromOnboarding(for query: String) {}
 
@@ -367,6 +376,16 @@ extension DebugScreensViewModel {
         return .action(title: "Reset Prompts Cooldown Period") { _ in
             cooldownResetter.resetModalCooldown()
         }
+    }
+
+    @MainActor
+    private func forceShowDeclaredAge() {
+        guard let controller = UIApplication.shared.firstKeyWindow?.rootViewController?.presentedViewController else { return }
+
+        let requester = DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: dependencies.keyValueStore.throwingKeyedStoring())
+        let prompt = DeclaredAgePrompt(requester: requester, featureFlagger: AppDependencyProvider.shared.featureFlagger)
+        prompt.anchorProvider = { controller }
+        prompt.present()
     }
 
     private var webExtensionsDebugScreen: DebugScreen? {

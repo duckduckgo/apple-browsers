@@ -22,10 +22,13 @@ import XCTest
 
 final class DuckAIPromptPixelFiringTests: XCTestCase {
 
+    private static let sampleNewChatModel = DuckAINewChatModelPixelParameters(sentModelId: "terra", sentReasoningEffort: "none", isModelPicked: true, pickedReasoningEffort: nil, newChatDefault: nil)
+
     /// Add a row whenever a case is added: associated values rule out `CaseIterable`, so nothing
     /// makes a gap here fail to compile.
     private static let addressBarMapping: [(event: DuckAIPromptPixelEvent, pixel: AIChatPixel?)] = [
-        (.promptSubmitted, .aiChatAddressBarAIChatSubmitPrompt),
+        (.promptSubmitted(newChatModel: nil), .aiChatAddressBarAIChatSubmitPrompt(newChatModel: nil)),
+        (.promptSubmitted(newChatModel: sampleNewChatModel), .aiChatAddressBarAIChatSubmitPrompt(newChatModel: sampleNewChatModel)),
         (.urlSubmitted, .aiChatAddressBarAIChatSubmitURL),
         (.imageGenerationSubmitted, .aiChatAddressBarImageGenerationSubmitted),
         (.webSearchSubmitted, .aiChatAddressBarWebSearchSubmitted),
@@ -45,6 +48,11 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.screenshotFailed(reason: .unavailable), .aiChatAddressBarScreenshotFailed(reason: .unavailable)),
         (.fileAttached, .aiChatAddressBarFileAttached),
         (.fileRemoved, .aiChatAddressBarFileRemoved),
+        (.pastedTextAttached, .aiChatAddressBarPastedTextAttached),
+        (.pastedTextRemoved, .aiChatAddressBarPastedTextRemoved),
+        (.pastedTextEdited, .aiChatAddressBarPastedTextEdited),
+        (.pastedTextDialogOpened, .aiChatAddressBarPastedTextDialogOpened),
+        (.submittedWithPastedText(count: 2), .aiChatAddressBarSubmitWithPastedText(pastedTextCount: 2)),
         (.fileValidationFailed(reason: "tooLarge"), .aiChatAddressBarFileValidationFailed(reason: "tooLarge")),
         (.tabAttachmentRemoved, .aiChatAddressBarAttachTabRemoved),
         (.tabPickerShown, .aiChatAddressBarAttachTabsPickerShown),
@@ -78,7 +86,8 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
     /// `nil` where `DuckAIPromptSurface` turns the feature off for the Prompt Bar — page context,
     /// Customize Responses and the subscription upsell. Same rule as above: add a row per case.
     private static let promptBarMapping: [(event: DuckAIPromptPixelEvent, pixel: PromptBarPixel?)] = [
-        (.promptSubmitted, .submitPrompt),
+        (.promptSubmitted(newChatModel: nil), .submitPrompt(newChatModel: nil)),
+        (.promptSubmitted(newChatModel: sampleNewChatModel), .submitPrompt(newChatModel: sampleNewChatModel)),
         (.urlSubmitted, .submitURL),
         (.imageGenerationSubmitted, .imageGenerationSubmitted),
         (.webSearchSubmitted, .webSearchSubmitted),
@@ -98,6 +107,11 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.screenshotFailed(reason: .failed), .screenshotFailed(reason: .failed)),
         (.fileAttached, .fileAttached),
         (.fileRemoved, .fileRemoved),
+        (.pastedTextAttached, .pastedTextAttached),
+        (.pastedTextRemoved, .pastedTextRemoved),
+        (.pastedTextEdited, .pastedTextEdited),
+        (.pastedTextDialogOpened, .pastedTextDialogOpened),
+        (.submittedWithPastedText(count: 2), .submitWithPastedText(pastedTextCount: 2)),
         (.fileValidationFailed(reason: "tooLarge"), .fileValidationFailed(reason: "tooLarge")),
         (.tabAttachmentRemoved, nil),
         (.tabPickerShown, nil),
@@ -158,6 +172,61 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
             XCTAssertEqual(pixel.name, name)
             XCTAssertEqual(pixel.parameters, parameters, name)
         }
+    }
+
+    func testPastedTextPixelNamesAndParameters() {
+        let addressBar: [(AIChatPixel, String, [String: String]?)] = [
+            (.aiChatAddressBarPastedTextAttached, "aichat_addressbar_pasted_text_attached", nil),
+            (.aiChatAddressBarPastedTextRemoved, "aichat_addressbar_pasted_text_removed", nil),
+            (.aiChatAddressBarPastedTextEdited, "aichat_addressbar_pasted_text_edited", nil),
+            (.aiChatAddressBarPastedTextDialogOpened, "aichat_addressbar_pasted_text_dialog_opened", nil),
+            (.aiChatAddressBarSubmitWithPastedText(pastedTextCount: 1), "aichat_addressbar_submit_with_pasted_text", ["pasted_text_count": "1"])
+        ]
+        for (pixel, name, parameters) in addressBar {
+            XCTAssertEqual(pixel.name, name)
+            XCTAssertEqual(pixel.parameters, parameters, name)
+        }
+
+        let promptBar: [(PromptBarPixel, String, [String: String]?)] = [
+            (.pastedTextAttached, "aichat_promptbar_pasted_text_attached", nil),
+            (.pastedTextRemoved, "aichat_promptbar_pasted_text_removed", nil),
+            (.pastedTextEdited, "aichat_promptbar_pasted_text_edited", nil),
+            (.pastedTextDialogOpened, "aichat_promptbar_pasted_text_dialog_opened", nil),
+            (.submitWithPastedText(pastedTextCount: 1), "aichat_promptbar_submit_with_pasted_text", ["pasted_text_count": "1"])
+        ]
+        for (pixel, name, parameters) in promptBar {
+            XCTAssertEqual(pixel.name, name)
+            XCTAssertEqual(pixel.parameters, parameters, name)
+        }
+    }
+
+    func testPastedTextCountIsBucketed() {
+        let buckets = [0: "1", 1: "1", 2: "2-3", 3: "2-3", 4: "4+", 9: "4+"]
+        for (count, bucket) in buckets {
+            XCTAssertEqual(AIChatPastedTextCountBucket(count: count).rawValue, bucket, "\(count)")
+            XCTAssertEqual(AIChatPixel.aiChatAddressBarSubmitWithPastedText(pastedTextCount: count).parameters, ["pasted_text_count": bucket])
+            XCTAssertEqual(PromptBarPixel.submitWithPastedText(pastedTextCount: count).parameters, ["pasted_text_count": bucket])
+        }
+    }
+
+    func testWhenPromptIsSubmittedWithoutNewChatModel_ThenNoModelParametersAreSent() {
+        XCTAssertNil(AIChatPixel.aiChatAddressBarAIChatSubmitPrompt(newChatModel: nil).parameters)
+        XCTAssertNil(PromptBarPixel.submitPrompt(newChatModel: nil).parameters)
+        XCTAssertEqual(NewTabPagePixel.promptSubmitted(hasPastedText: false, newChatModel: nil).parameters, ["has_pasted_text": "false"])
+    }
+
+    func testWhenPromptIsSubmittedWithNewChatModel_ThenEverySurfaceSendsTheModelParameters() throws {
+        let newChatModel = try XCTUnwrap(DuckAINewChatModelPixelParameters(sentModelId: "luna",
+                                                                           sentReasoningEffort: "high",
+                                                                           isModelPicked: true,
+                                                                           pickedReasoningEffort: "high",
+                                                                           newChatDefault: nil))
+        let expected = ["model_source": "picked", "model_id": "luna", "reasoning_effort": "high"]
+
+        XCTAssertEqual(AIChatPixel.aiChatAddressBarAIChatSubmitPrompt(newChatModel: newChatModel).parameters, expected)
+        XCTAssertEqual(PromptBarPixel.submitPrompt(newChatModel: newChatModel).parameters, expected)
+        XCTAssertEqual(NewTabPagePixel.promptSubmitted(hasPastedText: true, newChatModel: newChatModel).parameters,
+                       expected.merging(["has_pasted_text": "true"]) { current, _ in current })
     }
 
     func testPickerImpressionPixelNames() {

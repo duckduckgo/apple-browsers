@@ -322,6 +322,86 @@ public extension NewTabPageDataModel {
         var enablePastedText: Bool?
         /// The paste length that becomes a chip and the cap on typed text plus pastes; absent makes the page use its built-in defaults.
         var pastedTextLimits: OmnibarPastedTextLimits?
+        /// When true, each tab keeps its own model and effort pick, and `selectedModelId` and `selectedReasoningEffort` are the new-chat default.
+        var enablePerTabModelPick: Bool?
+        /// With per-tab picks, the model a tab uses for Create Image when its own model can't create images.
+        var imageGenerationModelId: String?
+        /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
+        var promptSuggestions: OmnibarPromptSuggestions?
+    }
+
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable {
+        case image, file, createImage
+    }
+
+    /// The chip the sent text came from, even when the user edited it afterwards. Decoding never throws, so a
+    /// malformed reference can't fail the chat that carries it; `chipSet` and `id` are nil then.
+    struct OmnibarPromptSuggestionRef: Codable, Equatable {
+        public let set: String?
+        public let id: String?
+
+        public init(set: String?, id: String?) {
+            self.set = set
+            self.id = id
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            set = try? container?.decode(String.self, forKey: .set)
+            id = try? container?.decode(String.self, forKey: .id)
+        }
+
+        var chipSet: OmnibarPromptSuggestionSet? { self.set.flatMap(OmnibarPromptSuggestionSet.init(rawValue:)) }
+    }
+
+    /// Params of `omnibar_promptSuggestionsShown`.
+    struct OmnibarPromptSuggestionsShownAction: Codable, Equatable {
+        let set: OmnibarPromptSuggestionSet
+    }
+
+    struct OmnibarPromptSuggestions: Codable, Equatable {
+        public let image: [OmnibarPromptSuggestion]
+        public let file: [OmnibarPromptSuggestion]
+        public let createImage: [OmnibarPromptSuggestion]
+
+        public func chips(for set: OmnibarPromptSuggestionSet) -> [OmnibarPromptSuggestion] {
+            switch set {
+            case .image: image
+            case .file: file
+            case .createImage: createImage
+            }
+        }
+
+        public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
+            self.image = image
+            self.file = file
+            self.createImage = createImage
+        }
+    }
+
+    struct OmnibarPromptSuggestion: Codable, Equatable {
+        public let id: String
+        public let label: String
+        public let text: String
+        public let selection: Selection?
+
+        public init(id: String, label: String, text: String, selection: Selection? = nil) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.selection = selection
+        }
+
+        /// A UTF-16 range in `text`.
+        public struct Selection: Codable, Equatable {
+            public let start: Int
+            public let length: Int
+
+            public init(start: Int, length: Int) {
+                self.start = start
+                self.length = length
+            }
+        }
     }
 
     /// Mirrors `AIChatPromptLimits`: lengths are UTF-16 units, and the cap covers typed text plus every paste.
@@ -337,6 +417,30 @@ public extension NewTabPageDataModel {
 
     struct OmnibarSetImageGenerationActive: Codable, Equatable {
         let active: Bool
+        /// With per-tab picks, the model the tab was on when Create Image turned on.
+        var modelId: String?
+    }
+
+    // MARK: - omnibar_selectModel
+
+    struct OmnibarSelectModelAction: Codable, Equatable {
+        let modelId: String
+        let previousModelId: String?
+
+        public init(modelId: String, previousModelId: String?) {
+            self.modelId = modelId
+            self.previousModelId = previousModelId
+        }
+    }
+
+    // MARK: - omnibar_selectReasoningEffort
+
+    struct OmnibarSelectReasoningEffortAction: Codable, Equatable {
+        let reasoningEffort: String
+
+        public init(reasoningEffort: String) {
+            self.reasoningEffort = reasoningEffort
+        }
     }
 
     // MARK: - omnibar_captureScreenshot
@@ -607,6 +711,8 @@ public extension NewTabPageDataModel {
         var suggestedPromptId: String?
         /// Long pastes the page turned into attachments. Omitted when there are none.
         var textPasted: [OmnibarPromptPastedText]?
+        /// Set when the sent text came from a prompt suggestion chip.
+        var promptSuggestion: OmnibarPromptSuggestionRef?
     }
 
     // MARK: - omnibar_getOpenTabs / omnibar_getTabContent (attach tabs)

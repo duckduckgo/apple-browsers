@@ -47,8 +47,16 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
         featureFlagger.isFeatureOn(.dbpExtractedProfileRefresh)
     }
 
+    public var isUserAssistanceOn: Bool {
+        featureFlagger.isFeatureOn(.dbpUserAssistance)
+    }
+
     public var isChallengeSolverOn: Bool {
         featureFlagger.isFeatureOn(.dbpChallengeSolver)
+    }
+
+    public var isEmailOptOutEnabled: Bool {
+        false
     }
 
     public var isSchedulerDeferralHandlingEnabled: Bool {
@@ -69,7 +77,8 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
                 actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
             ),
             experimentManager: nil,
-            for: FeatureFlag.self
+            for: FeatureFlag.self,
+            clearOverridesForNonInternalUser: false
         )
         self.featureFlagger = featureFlagger
     }

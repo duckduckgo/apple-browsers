@@ -28,7 +28,7 @@ struct TranslationManifestTests {
     private let fixture: Data
 
     init() throws {
-        let url = try #require(Bundle.module.url(forResource: "models", withExtension: "json", subdirectory: "Resources"))
+        let url = try #require(Bundle.module.url(forResource: "models", withExtension: "json", subdirectory: "Fixtures"))
         fixture = try Data(contentsOf: url)
     }
 
@@ -51,36 +51,77 @@ struct TranslationManifestTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a bundle's files come from baseUrl and are named without .zst", .timeLimit(.minutes(1)))
-    func bundleUsesBaseURLAndStripsZst() throws {
+    @Test("a bundle's files come from baseUrl and are named after their role, keeping their extension", .timeLimit(.minutes(1)))
+    func bundleNamesFilesByRole() throws {
         let bundle = try #require(try TranslationManifest.decode(fixture).bundle(for: "fr-en"))
-        let model = try #require(bundle.files.first { $0.name == "model.fren.intgemm.alphas.bin" })
+        let model = try #require(bundle.files.first { $0.name == "model.bin" })
 
         #expect(bundle.id == "fr-en")
         #expect(bundle.version == "3.0")
-        #expect(bundle.files.map(\.name) == bundle.files.map(\.name).sorted())
+        #expect(bundle.files.map(\.name) == ["lexicalShortlist.bin", "model.bin", "vocab.spm"])
         #expect(model.url == URL(string: "https://models.test/translations/models/fr-en/3.0/base-memory/model.fren.intgemm.alphas.bin.zst"))
         #expect(model.size == 300)
         #expect(model.sha256 == "aa")
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("a file's name is its last path component, so it can't leave the bundle folder", .timeLimit(.minutes(1)))
-    func bundleNameNeverEscapesFolder() throws {
-        let json = #"""
-        {"schemaVersion": 1, "baseUrl": "https://models.test/", "models": {"fr-en": {
-          "sourceLanguage": "fr", "targetLanguage": "en", "version": "1", "totalBytes": 1,
-          "files": {"model": {"path": "a/../../evil.bin.zst", "bytes": 1, "sha256": "aa", "decompressedSize": 1, "decompressedHash": "bb"}}}}}
-        """#
-
-        let bundle = try #require(try TranslationManifest.decode(Data(json.utf8)).bundle(for: "fr-en"))
-
-        #expect(bundle.files.map(\.name) == ["evil.bin"])
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("a pair the manifest doesn't list has no bundle", .timeLimit(.minutes(1)))
     func unknownPairHasNoBundle() throws {
         #expect(try TranslationManifest.decode(fixture).bundle(for: "xx-en") == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pair with one vocabulary passes it for both languages", .timeLimit(.minutes(1)))
+    func modelSpecUsesSharedVocab() throws {
+        let folder = try Self.folder(containing: ["model.bin", "vocab.spm", "lexicalShortlist.bin"])
+        let spec = Self.pair(files: ["model": "a/model.bin", "vocab": "a/vocab.spm", "lexicalShortlist": "a/lex.bin"])
+            .modelSpec(in: folder)
+
+        #expect(spec.sourceLang == "fr")
+        #expect(spec.targetLang == "en")
+        #expect(spec.modelPath == folder.appendingPathComponent("model.bin").path)
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab.spm").path])
+        #expect(spec.shortlistPath == folder.appendingPathComponent("lexicalShortlist.bin").path)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pair with split vocabularies passes the source's first", .timeLimit(.minutes(1)))
+    func modelSpecUsesSplitVocabs() throws {
+        let folder = try Self.folder(containing: ["model.bin", "srcVocab.spm", "trgVocab.spm", "lexicalShortlist.bin"])
+        let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
+            .modelSpec(in: folder)
+
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("srcVocab.spm").path, folder.appendingPathComponent("trgVocab.spm").path])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("the vocabularies come from the installed files, not the manifest entry", .timeLimit(.minutes(1)))
+    func modelSpecIgnoresManifestFileNames() throws {
+        let folder = try Self.folder(containing: ["model.npz", "vocab.spm", "lexicalShortlist.bin"])
+        let spec = Self.pair(files: ["model": "model.bin", "srcVocab": "src.spm", "trgVocab": "trg.spm", "lexicalShortlist": "lex.bin"])
+            .modelSpec(in: folder)
+
+        #expect(spec.modelPath == folder.appendingPathComponent("model.npz").path)
+        #expect(spec.vocabPaths == [folder.appendingPathComponent("vocab.spm").path])
+    }
+
+    /// A temporary folder holding an empty file for each name.
+    private static func folder(containing names: [String]) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in names {
+            try Data().write(to: folder.appendingPathComponent(name))
+        }
+        return folder
+    }
+
+    private static func pair(files: [String: String]) -> TranslationManifest.Pair {
+        TranslationManifest.Pair(sourceLanguage: "fr",
+                                 targetLanguage: "en",
+                                 version: "1.0",
+                                 totalBytes: 0,
+                                 files: files.mapValues {
+                                     TranslationManifest.File(path: $0, bytes: 0, sha256: "", decompressedSize: 0, decompressedHash: "")
+                                 })
     }
 }

@@ -114,12 +114,14 @@ struct DefaultColorPalette: ColorPaletteDefinition {
 
     // Text
     private static let accentTextPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60, darkColor: RebrandingColor.Pondwater.pondwater40)
+    private static let accentTextTertiary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater80, darkColor: RebrandingColor.Pondwater.pondwater60)
     private static let textSelectionFill = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.2), darkColor: RebrandingColor.Pondwater.pondwater40.opacity(0.2))
 
     // Brand
     private static let accentPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60, darkColor: RebrandingColor.Pondwater.pondwater40)
     private static let accentGlowSecondary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.12), darkColor: RebrandingColor.Pondwater.pondwater40.opacity(0.12))
     private static let accentGlowPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.2), darkColor: RebrandingColor.Pondwater.pondwater40.opacity(0.2))
+    private static let accentAltPrimary = DynamicColor(lightHex: 0xD6EEFF, darkHex: 0x184775)
     private static let accentAltGlowPrimary = DynamicColor(lightColor: Color(0xA1CFF7).opacity(0.16), darkColor: Color(0xA1CFF7).opacity(0.12))
     private static let accentAltContentPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater90, darkColor: RebrandingColor.Pondwater.pondwater0)
 
@@ -133,6 +135,11 @@ struct DefaultColorPalette: ColorPaletteDefinition {
     // Alert
     private static let alertGreen = DynamicColor(staticColor: RebrandingColor.Green.green40)
     private static let alertYellow = DynamicColor(staticColor: RebrandingColor.Pollen.pollen50)
+
+    // Status
+    private static let statusGreen = DynamicColor(staticColor: RebrandingColor.Green.green40)
+    private static let statusRed = DynamicColor(lightColor: RebrandingColor.Red.red50, darkColor: Color(0xFF5359))
+    private static let statusYellowPrimary = DynamicColor(staticColor: RebrandingColor.Pollen.pollen50)
     private static let shieldPrivacy = DynamicColor(lightColor: RebrandingColor.Lilypad.lilypad70, darkColor: RebrandingColor.Lilypad.lilypad50)
 
     // Destructive
@@ -221,6 +228,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .accentPrimary: return accentPrimary
         case .accentGlowPrimary: return accentGlowPrimary
         case .accentGlowSecondary: return accentGlowSecondary
+        case .accentAltPrimary: return accentAltPrimary
         case .accentAltGlowPrimary: return accentAltGlowPrimary
         case .accentAltContentPrimary: return accentAltContentPrimary
         case .accentBrandPrimary: return accentBrandPrimary
@@ -228,6 +236,9 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .accentBrandContentPrimary: return accentBrandContentPrimary
         case .alertGreen: return alertGreen
         case .alertYellow: return alertYellow
+        case .statusGreen: return statusGreen
+        case .statusRed: return statusRed
+        case .statusYellowPrimary: return statusYellowPrimary
         case .shieldPrivacy: return shieldPrivacy
         // VPN pill + header animation, per the Figma spec. Backgrounds and foregrounds (text/icon)
         // vary by light/dark mode, with a darker interaction (hover/press) variant of each.
@@ -249,6 +260,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
             return DynamicColor(lightColor: RebrandingColor.Pollen.pollen90, darkColor: RebrandingColor.Pollen.pollen10)
         case .border: return border
         case .accentTextPrimary: return accentTextPrimary
+        case .accentTextTertiary: return accentTextTertiary
         case .textPlaceholder: return textPlaceholder
         case .textSecondary: return textSecondary
         case .textTertiary: return textTertiary
@@ -304,6 +316,14 @@ struct DefaultColorPalette: ColorPaletteDefinition {
 
     static func dynamicColor(for singleUseColor: SingleUseColor) -> DynamicColor {
         switch singleUseColor {
+        case .autofillSelectedRowBackground:
+            return DynamicColor(lightColor: .gray40, darkColor: .gray80)
+        case .syncScreenBackground:
+            return DynamicColor(staticColor: .gray90)
+        case .purchaseProgressShadow:
+            return DynamicColor(lightColor: .gray50, darkColor: .gray100)
+        case .fallbackFaviconBackground:
+            return DynamicColor(staticColor: .gray70)
         case .controlWidgetBackground:
             return DynamicColor(staticColor: .x818387)
         case .unifiedFeedbackFieldBackground:

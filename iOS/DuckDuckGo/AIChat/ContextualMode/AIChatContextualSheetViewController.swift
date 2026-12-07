@@ -24,7 +24,6 @@ import FoundationExtensions
 import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Lottie
 import MetricBuilder
 import OSLog
 import PrivacyConfig
@@ -55,6 +54,9 @@ protocol AIChatContextualSheetViewControllerDelegate: AnyObject {
 
     /// Called when the user requests to open sync settings
     func aiChatContextualSheetViewControllerDidRequestOpenSyncSettings(_ viewController: AIChatContextualSheetViewController)
+
+    /// Called when the user taps the settings button on the Fire confirmation, after it has closed
+    func aiChatContextualSheetViewControllerDidRequestOpenDataClearingSettings(_ viewController: AIChatContextualSheetViewController)
 
     /// Called when the user taps the "Attach Page" button and context needs to be collected
     func aiChatContextualSheetViewControllerDidRequestAttachPage(_ viewController: AIChatContextualSheetViewController)
@@ -182,6 +184,7 @@ final class AIChatContextualSheetViewController: UIViewController {
     private let webViewControllerFactory: WebViewControllerFactory
     private let pixelHandler: AIChatContextualModePixelFiring
     private let appSettings: AppSettings
+    private lazy var fireButtonAnimator = FireButtonAnimator(appSettings: appSettings)
     private let featureFlagger: FeatureFlagger
     private let suggestionsReader: AIChatSuggestionsReading?
     private let persistentUTIHost: AIChatContextualUTIHost?
@@ -519,7 +522,7 @@ final class AIChatContextualSheetViewController: UIViewController {
 
     /// Set while a window resize moves the surface between the sheet and the sidebar. The chat carries on, so leaving
     /// one presentation and arriving in the other neither closes nor opens it. Arriving clears it, in `viewDidAppear`.
-    private(set) var isChangingSurface = false
+    @Published private(set) var isChangingSurface = false
 
     func beginSurfaceChange() {
         isChangingSurface = true
@@ -912,6 +915,14 @@ private extension AIChatContextualSheetViewController {
             onConfirm: { _ in },
             onCancel: { [weak self] in
                 self?.dismissFireConfirmation()
+            },
+            onOpenSettings: { [weak self] in
+                guard let self else { return }
+                // The confirmation must close first: dismissing the chat sheet while it's up would only close the confirmation.
+                self.isShowingFireConfirmation = false
+                self.dismiss(animated: true) {
+                    self.delegate?.aiChatContextualSheetViewControllerDidRequestOpenDataClearingSettings(self)
+                }
             }
         )
 
@@ -977,42 +988,11 @@ private extension AIChatContextualSheetViewController {
     func handleDeleteChatConfirmed() {
         pixelHandler.fireFireButtonConfirmed()
         isShowingFireConfirmation = false
-        dismiss(animated: true) { [weak self] in
-            self?.playFireAnimationAndDismiss()
-        }
-    }
-
-    func playFireAnimationAndDismiss() {
-        let animationType = appSettings.currentFireButtonAnimation
-        guard let composition = animationType.composition else {
+        fireButtonAnimator.animate(dismissing: presentedViewController) { [weak self] in
+            guard let self else { return }
             delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-            return
-        }
-
-        guard let window = view.window,
-              let snapshot = window.snapshotView(afterScreenUpdates: false) else {
-            delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-            return
-        }
-
-        window.addSubview(snapshot)
-
-        let animationView = LottieAnimationView(animation: composition)
-        animationView.contentMode = .scaleAspectFill
-        animationView.animationSpeed = CGFloat(animationType.speed)
-        animationView.frame = window.frame
-        window.addSubview(animationView)
-
-        let speed = animationType.speed
-        let duration = Double(composition.duration) / speed
-        let delay = duration * animationType.transition
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            snapshot.removeFromSuperview()
-        }
-
-        self.delegate?.aiChatContextualSheetViewControllerDidConfirmDeleteChat(self)
-        animationView.play(fromProgress: 0, toProgress: 1) { [weak animationView] _ in
-            animationView?.removeFromSuperview()
+        } onTransitionCompleted: {
+        } completion: {
         }
     }
 }

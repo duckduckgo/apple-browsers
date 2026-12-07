@@ -24,6 +24,8 @@ public typealias DBPFeatureFlagging = ForegroundRunningFeatureFlagging
     & OptOutRetryErrorFeatureFlagging
     & ExtractedProfileRefreshFeatureFlagging
     & ChallengeSolverFeatureFlagging
+    & UserAssistanceFeatureFlagging
+    & EmailOptOutFeatureFlagging
 
 public protocol ForegroundRunningFeatureFlagging {
     var isForegroundRunningOnAppActiveFeatureOn: Bool { get }
@@ -45,6 +47,11 @@ public protocol ExtractedProfileRefreshFeatureFlagging {
     var isExtractedProfileRefreshOn: Bool { get }
 }
 
+/// Gates user-assisted opt-outs. When off, opt-outs that need the user wait and no "Needs you" list is shown.
+public protocol UserAssistanceFeatureFlagging {
+    var isUserAssistanceOn: Bool { get }
+}
+
 public protocol ChallengeSolverFeatureFlagging {
     var isChallengeSolverOn: Bool { get }
 }
@@ -57,4 +64,8 @@ public struct DisabledOptOutRetryErrorFeatureFlagger: OptOutRetryErrorFeatureFla
 
 public protocol FreemiumPIRFeatureFlagging {
     var isFreemiumPIREnabled: Bool { get }
+}
+
+public protocol EmailOptOutFeatureFlagging {
+    var isEmailOptOutEnabled: Bool { get }
 }

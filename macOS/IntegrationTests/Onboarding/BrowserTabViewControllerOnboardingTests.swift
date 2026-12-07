@@ -94,6 +94,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var openAIChatInSidebar: Bool = true
     var shouldAutomaticallySendPageContext: Bool = true
     var showSearchAndDuckAIToggle: Bool = true
+    var showSelectionTools: Bool = true
+    var showSelectionToolsExpanded: Bool = true
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -108,6 +110,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     let openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
 
     func reset() {
         isAIFeaturesEnabled = true
@@ -119,6 +123,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = true
         shouldAutomaticallySendPageContext = true
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false
@@ -136,6 +142,7 @@ final class MockAIChatConfig: AIChatMenuVisibilityConfigurable {
     var shouldDisplaySummarizationMenuItem = false
     var shouldDisplayTranslationMenuItem = false
     var shouldDisplaySelectionContextMenuItem = false
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool { false }
     var shouldAutomaticallySendPageContext = false
     var shouldDisplayAddressBarShortcutWhenTyping: Bool = false
     var shouldAutomaticallySendPageContextTelemetryValue: Bool?
@@ -155,7 +162,6 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
     var cancellables: Set<AnyCancellable> = []
     lazy var expectation: XCTestExpectation! = XCTestExpectation(description: "CapturingDialogFactory.makeView called")
     var dialogTypeForTabExpectation: XCTestExpectation!
-    var upsellMetrics: SpyUpsellMetricsReporter!
 
     @MainActor override func setUp() {
         autoreleasepool {
@@ -164,7 +170,6 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
                 FeatureFlag.contextualOnboarding.rawValue: true
             ]
             pixelReporter = CapturingOnboardingPixelReporter()
-            upsellMetrics = SpyUpsellMetricsReporter()
             dialogProvider = MockDialogsProvider()
             factory = CapturingDialogFactory(expectation: expectation)
             schemeHandler = TestSchemeHandler { _ in
@@ -182,7 +187,6 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
                 onboardingPixelReporter: pixelReporter,
                 onboardingDialogTypeProvider: dialogProvider,
                 onboardingDialogFactory: factory,
-                subscriptionUpsellMetrics: upsellMetrics,
                 featureFlagger: featureFlagger,
                 defaultBrowserPreferences: DefaultBrowserPreferences(defaultBrowserProvider: MockDefaultBrowserProvider()),
                 downloadsPreferences: DownloadsPreferences(persistor: MockDownloadsPreferencesPersistor()),
@@ -232,7 +236,6 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
             schemeHandler = nil
             expectation = nil
             pixelReporter = nil
-            upsellMetrics = nil
         }
     }
 
@@ -432,6 +435,19 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         XCTAssertTrue(delegate.didCallHighlightFireButton)
     }
 
+    func testWhenThatsDuckAIIsShownAfterTheWaitThenPixelReporterMeasuresTheTrigger() throws {
+        // GIVEN the wait for the first answer only happens while onboarding is ongoing
+        dialogProvider.state = .ongoing
+        dialogProvider.dialog = .thatsDuckAI
+
+        // WHEN no answer arrives, the 2-second failsafe shows the dialog
+        tab.navigateFromOnboarding(to: try XCTUnwrap(URL(string: "https://duck.ai")))
+
+        // THEN
+        wait(for: [expectation], timeout: 5.0)
+        XCTAssertEqual(pixelReporter.thatsDuckAITrigger, .timeout)
+    }
+
     func testWhenThatsDuckAIIsShownThenAskDelegateToHighlightFireButton() throws {
         // GIVEN
         dialogProvider.dialog = .thatsDuckAI
@@ -572,7 +588,7 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenUpsellCTACompletesBeforeNavigationThenDismissalIsNotReported() throws {
+    func testWhenUpsellCTACompletesBeforeNavigationThenItIsNotPresentedAgain() throws {
         presentDialog(.subscriptionUpsell)
         let presentationsBefore = factory.makeViewCallCount
 
@@ -580,36 +596,6 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         factory.performOnDismiss()
 
         XCTAssertEqual(factory.makeViewCallCount, presentationsBefore)
-        XCTAssertTrue(upsellMetrics.reported.isEmpty)
-    }
-
-    @MainActor
-    func testWhenNavigationRemovesAVisibleUpsellThenDismissalIsReported() throws {
-        presentDialog(.subscriptionUpsell)
-        let destination = try XCTUnwrap(URL(string: "https://example.com"))
-
-        dialogProvider.dialog = nil
-        let expectation = self.expectation(description: "dialogTypeForTab")
-        dialogProvider.dialogTypeForTabExpectation = expectation
-        tab.navigateFromOnboarding(to: destination)
-        wait(for: [expectation], timeout: 5.0)
-
-        XCTAssertEqual(upsellMetrics.reported, [.upsellDismissed])
-        XCTAssertNil(dialogProvider.lastDialog)
-    }
-
-    @MainActor
-    func testWhenAnEarlierDialogIsRemovedByNavigationThenNoDismissalIsReported() throws {
-        presentDialog(.tryFireButton)
-        let destination = try XCTUnwrap(URL(string: "https://example.com"))
-
-        dialogProvider.dialog = nil
-        let expectation = self.expectation(description: "dialogTypeForTab")
-        dialogProvider.dialogTypeForTabExpectation = expectation
-        tab.navigateFromOnboarding(to: destination)
-        wait(for: [expectation], timeout: 5.0)
-
-        XCTAssertTrue(upsellMetrics.reported.isEmpty)
     }
 
     @MainActor
@@ -755,6 +741,8 @@ class MockDialogsProvider: ContextualOnboardingDialogTypeProviding, ContextualOn
         }
     }
 
+    var isWaitingForDuckAIChatDeletion = false
+
     func fireButtonUsed() {}
 
     func turnOffFeature() {
@@ -837,6 +825,8 @@ final class BrowserTabViewControllerDelegateSpy: BrowserTabViewControllerDelegat
         return false
     }
 
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {}
+
 }
 
 private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
@@ -849,6 +839,7 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     var manuallyDismissedDialog: ContextualDialogType?
     var shownDialog: ContextualDialogType?
     var gotItPressedDialog: ContextualDialogType?
+    var thatsDuckAITrigger: ThatsDuckAITrigger?
 
     func measureFireButtonSkipped() {
         measureFireButtonSkippedCalled = true
@@ -897,6 +888,19 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     func measureGotItPressed(dialogType: ContextualDialogType) {
         gotItPressedDialog = dialogType
     }
+
+    func measureSubscriptionUpsellAccepted() {
+    }
+
+    func measureSubscriptionUpsellDeclined() {
+    }
+
+    func measureTryDuckAIPressed() {
+    }
+
+    func measureThatsDuckAITriggered(by trigger: ThatsDuckAITrigger) {
+        thatsDuckAITrigger = trigger
+    }
 }
  private class DockCustomizerMock: DockCustomization {
 
@@ -916,11 +920,3 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
 
      func resetData() { }
  }
-
-final class SpyUpsellMetricsReporter: OnboardingSubscriptionUpsellMetricsReporting {
-    var reported: [OnboardingSubscriptionUpsellMetric] = []
-
-    func report(_ metric: OnboardingSubscriptionUpsellMetric) {
-        reported.append(metric)
-    }
-}

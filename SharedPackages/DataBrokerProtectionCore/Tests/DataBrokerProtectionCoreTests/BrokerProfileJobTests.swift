@@ -21,12 +21,6 @@ import DataBrokerProtectionCoreTestsUtils
 import XCTest
 
 final class BrokerProfileJobTests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-
-        MockDataBrokerProtectionPixelsHandler.lastPixelsFired = []
-    }
-
     lazy var mockOptOutQueryData: [BrokerProfileQueryData] = {
         let brokerId: Int64 = 1
 
@@ -564,7 +558,6 @@ final class BrokerProfileJobTests: XCTestCase {
         XCTAssertTrue(hasScanStarted(in: database.scanEvents, brokerId: brokerId, profileQueryId: otherProfileQueryId))
         XCTAssertEqual(database.scanEvents.filter { $0.type == .scanStarted }.count, 4)
         XCTAssertEqual(delegate.successIdentifiers.count, 4)
-        XCTAssertFalse(wasPixelFired(.freemiumPIRMaintenanceScanSkipped))
     }
 
     func testWhenAuthenticatedScheduledScanContainsMaintenanceScan_thenScanJobRuns() async {
@@ -597,7 +590,6 @@ final class BrokerProfileJobTests: XCTestCase {
         XCTAssertTrue(mockDependencies.mockScanRunner.wasScanCalled)
         XCTAssertTrue(hasScanStarted(in: database.scanEvents, brokerId: brokerId, profileQueryId: profileQueryId))
         XCTAssertEqual(delegate.successIdentifiers.count, 1)
-        XCTAssertFalse(wasPixelFired(.freemiumPIRMaintenanceScanSkipped))
     }
 
     func testWhenJobErrors_thenIsFreeScanIsComputedOnceAndForwardedToErrorDelegate() async {
@@ -747,6 +739,20 @@ final class BrokerProfileJobTests: XCTestCase {
             XCTAssertNil(sorted[11].preferredRunDate)
         }
 
+    func testOptOutByUserEmail_GivesScanConfirmationPriorityBeforeRetry() {
+        let now = Date()
+        let jobs: [BrokerJobData] = [
+            ScanJobData.mock(historyEvents: [HistoryEvent.mock(type: .error(error: .unknown("failed")))], preferredRunDate: now.addingTimeInterval(-100)),
+            ScanJobData.mock(historyEvents: [HistoryEvent.mock(type: .optOutByUserEmail)], preferredRunDate: now)
+        ]
+
+        let sorted = jobs.sorted(by: BrokerJobDataComparators.byPriorityForBackgroundTask)
+
+        XCTAssertEqual((sorted[0] as? ScanJobData)?.scanType(), .confirmOptOut)
+        XCTAssertEqual(sorted[0].preferredRunDate, now)
+        XCTAssertEqual((sorted[1] as? ScanJobData)?.scanType(), .retry)
+    }
+
     func testExcludingOptOutsWithEmailConfirmationBeingHalted() {
         let now = Date()
         let brokerId: Int64 = 1
@@ -873,7 +879,6 @@ private extension BrokerProfileJobTests {
         XCTAssertFalse(hasScanStarted(in: database.scanEvents, brokerId: brokerId, profileQueryId: profileQueryId))
         XCTAssertTrue(delegate.successIdentifiers.isEmpty)
         XCTAssertTrue(delegate.errorIdentifiers.isEmpty)
-        XCTAssertTrue(wasPixelFired(.freemiumPIRMaintenanceScanSkipped))
     }
 
     func run(_ job: BrokerProfileJob) async {
@@ -944,12 +949,6 @@ private extension BrokerProfileJobTests {
             $0.brokerId == brokerId &&
             $0.profileQueryId == profileQueryId &&
             $0.type == .scanStarted
-        }
-    }
-
-    func wasPixelFired(_ pixel: DataBrokerProtectionSharedPixels) -> Bool {
-        MockDataBrokerProtectionPixelsHandler.lastPixelsFired.contains {
-            $0.name == pixel.name
         }
     }
 

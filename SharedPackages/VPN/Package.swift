@@ -19,6 +19,7 @@ let package = Package(
         .package(path: "../Persistence"),
         .package(path: "../PixelKit"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../Subscription"),
         .package(path: "../Networking"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
     ],
@@ -34,7 +35,7 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "PixelKit", package: "PixelKit")
             ],
             swiftSettings: [
@@ -48,7 +49,8 @@ let package = Package(
             name: "VPNTestUtils",
             dependencies: [
                 "VPN",
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
 
         .testTarget(

@@ -98,19 +98,21 @@ enum WebExtensionPixel: PixelKit.Event {
     case adBlockingScriptletsNotFetched(extensionLoaded: Bool)
     // MARK: - Daily State
 
-    case dailyAdBlockingState(isEnabled: Bool, analyticsEnabled: Bool)
+    case dailyAdBlockingState(isEnabled: Bool, analyticsEnabled: Bool, segmentSkipStatus: String, segmentSkipAnalyticsEnabled: Bool)
     case bitwardenDailyActive(isDefault: Bool)
 
     // MARK: - Default Password Manager
 
     case defaultPasswordManagerSet(extension: WebExtensionPixelExtension)
     case apiCompatibilityGaps(extension: ExtensionsCatalogSubfeature, version: String, missingAPICount: Int, unsupportedURLCount: Int)
+    case updateDisabled(extension: ExtensionsCatalogSubfeature, version: String)
 
     // MARK: - Extension Management
 
     case enabled(extension: WebExtensionPixelExtension)
     case disabled(extension: WebExtensionPixelExtension)
     case remotelyDisabled(extension: WebExtensionPixelExtension)
+    case killSwitchDisabled(count: Int)
     case retained14Days(extension: WebExtensionPixelExtension)
     case churned14Days(extension: WebExtensionPixelExtension)
     case installedCount(installed: Int, enabled: Int)
@@ -122,6 +124,13 @@ enum WebExtensionPixel: PixelKit.Event {
     /// An extension's toolbar button, when the click performs its action rather than closing its popup.
     case toolbarClicked(extension: WebExtensionPixelExtension)
 
+    // MARK: - Update permissions prompt
+
+    case updatePermissionsPromptShown(extension: WebExtensionPixelExtension, source: WebExtensionUpdatePermissionsPromptSource)
+    case updatePermissionsAccepted(extension: WebExtensionPixelExtension)
+    case updatePermissionsRemoveClicked(extension: WebExtensionPixelExtension)
+    case updatePermissionsAcceptFailed(extension: WebExtensionPixelExtension, error: Error)
+
     // MARK: - Native messaging in the App Store build
 
     case nativeMessagingBlocked(extension: WebExtensionPixelExtension)
@@ -130,7 +139,7 @@ enum WebExtensionPixel: PixelKit.Event {
 
     // MARK: - CPM messaging breakage
 
-    case cpmMessagingBreakage(lastStage: String?, tabs: String)
+    case cpmMessagingBreakage(tabs: String)
     case cpmMessagingBreakagePersistent
 
     // MARK: - PixelKit.Event
@@ -153,6 +162,8 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_update_success_macos"
         case .updateInstallFailed:
             return "web_extension_update_failure_macos"
+        case .updateDisabled:
+            return "web_extension_update_disabled_macos"
         case .installed:
             return "m_mac_web_extension_installed"
         case .installError:
@@ -262,10 +273,20 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_churned_14d_macos"
         case .remotelyDisabled:
             return "web_extension_remotely_disabled_macos"
+        case .killSwitchDisabled:
+            return "web_extension_kill_switch_disabled_macos"
         case .installedCount:
             return "web_extension_installed_count_macos"
         case .toolbarClicked:
             return "web_extension_toolbar_clicked_macos"
+        case .updatePermissionsPromptShown:
+            return "web_extension_update_permissions_prompt_shown_macos"
+        case .updatePermissionsAccepted:
+            return "web_extension_update_permissions_accepted_macos"
+        case .updatePermissionsRemoveClicked:
+            return "web_extension_update_permissions_remove_clicked_macos"
+        case .updatePermissionsAcceptFailed:
+            return "web_extension_update_permissions_accept_failed_macos"
         case .nativeMessagingBlocked:
             return "web_extension_native_messaging_blocked_macos"
         case .nativeMessagingAlertShown:
@@ -319,10 +340,12 @@ enum WebExtensionPixel: PixelKit.Event {
             return ["extension_type": extensionType]
         case .scriptletInstalled(let extensionType, let version):
             return ["extension_type": extensionType, "version": version]
-        case .dailyAdBlockingState(let isEnabled, let analyticsEnabled):
+        case .dailyAdBlockingState(let isEnabled, let analyticsEnabled, let segmentSkipStatus, let segmentSkipAnalyticsEnabled):
             return [
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipStatus,
+                "segment_skip_analytics_enabled": segmentSkipAnalyticsEnabled ? "true" : "false"
             ]
         case .adBlockingScriptletsNotFetched(let extensionLoaded):
             return ["extension_loaded": extensionLoaded ? "true" : "false"]
@@ -339,23 +362,30 @@ enum WebExtensionPixel: PixelKit.Event {
              .detailsOpened(let pixelExtension),
              .publisherLinkClicked(let pixelExtension),
              .toolbarClicked(let pixelExtension),
+             .updatePermissionsAccepted(let pixelExtension),
+             .updatePermissionsRemoveClicked(let pixelExtension),
+             .updatePermissionsAcceptFailed(let pixelExtension, _),
              .nativeMessagingBlocked(let pixelExtension),
              .nativeMessagingAlertLearnMoreClicked(let pixelExtension):
             return [Self.extensionParameterKey: pixelExtension.parameterValue]
         case .nativeMessagingAlertShown(let pixelExtension, let source):
             return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
+        case .updatePermissionsPromptShown(let pixelExtension, let source):
+            return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
         case .installedCount(let installed, let enabled):
             return ["count": Self.countBucket(installed), "enabled_count": Self.countBucket(enabled)]
+        case .killSwitchDisabled(let count):
+            return ["count": Self.countBucket(count)]
+        case .updateDisabled(let catalogEntry, let version):
+            return [Self.extensionParameterKey: catalogEntry.rawValue, "extension_version": version]
         case .apiCompatibilityGaps(_, let version, let missingAPICount, let unsupportedURLCount):
             return ["extension_version": version,
                     "missing_api_count": String(missingAPICount),
                     "unsupported_url_count": String(unsupportedURLCount)]
         case .bitwardenDailyActive(let isDefault):
             return ["is_default": isDefault ? "true" : "false"]
-        case .cpmMessagingBreakage(let lastStage, let tabs):
-            var parameters = ["tabs": tabs]
-            parameters["last_stage"] = lastStage
-            return parameters
+        case .cpmMessagingBreakage(let tabs):
+            return ["tabs": tabs]
         case .reloadError(let parameters):
             return parameters
         default:
@@ -366,10 +396,11 @@ enum WebExtensionPixel: PixelKit.Event {
     var namePrefix: PixelKitNamePrefix {
         switch self {
         case .updateCheck, .updateDownloadFailed, .updateVerificationFailed, .updateVerified,
-             .updateApplied, .updateInstallFailed,
+             .updateApplied, .updateInstallFailed, .updateDisabled,
              .cpmMessagingBreakage, .cpmMessagingBreakagePersistent, .reloadError, .bitwardenDailyActive, .defaultPasswordManagerSet, .apiCompatibilityGaps,
-             .enabled, .disabled, .remotelyDisabled, .retained14Days, .churned14Days, .installedCount,
+             .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .retained14Days, .churned14Days, .installedCount,
              .getClicked, .detailsOpened, .publisherLinkClicked, .learnMoreClicked, .learnMoreRemoteDisableClicked, .toolbarClicked,
+             .updatePermissionsPromptShown, .updatePermissionsAccepted, .updatePermissionsRemoveClicked, .updatePermissionsAcceptFailed,
              .nativeMessagingBlocked, .nativeMessagingAlertShown, .nativeMessagingAlertLearnMoreClicked:
             return .none
         default:
@@ -388,6 +419,16 @@ enum NativeMessagingAlertSource: String {
     case permissionRequest = "permission_request"
     /// The toolbar button of an extension that requires native messaging, such as 1Password.
     case toolbarClick = "toolbar_click"
+}
+
+/// What showed the prompt asking to accept the permissions an update added.
+enum WebExtensionUpdatePermissionsPromptSource: String {
+    /// Opened unasked, once, for an extension an update turned off during launch.
+    case automatic
+    /// A click on the toolbar button of the extension the update turned off.
+    case toolbarClick = "toolbar_click"
+    /// Shown again after Accept, because the access the extension needs changed since it was first shown.
+    case permissionsChanged = "permissions_changed"
 }
 
 @available(macOS 15.4, *)
@@ -457,6 +498,8 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixel = .updateApplied(extension: pixelExtension)
         case .updateInstallFailed(let pixelExtension, let outcome):
             pixel = .updateInstallFailed(extension: pixelExtension, outcome: outcome)
+        case .updateDisabled(let catalogEntry, let version):
+            pixel = .updateDisabled(extension: catalogEntry, version: version)
         case .installed(let pixelExtension):
             pixel = .installed(extension: pixelExtension)
         case .installError(let pixelExtension, let error):
@@ -507,8 +550,8 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixel = macPixel
         case .adBlockingScriptletsNotFetched(let extensionLoaded):
             pixel = .adBlockingScriptletsNotFetched(extensionLoaded: extensionLoaded)
-        case .cpmMessagingBreakage(let lastStage, let tabs):
-            pixel = .cpmMessagingBreakage(lastStage: lastStage.pixelValue, tabs: tabs.rawValue)
+        case .cpmMessagingBreakage(let tabs):
+            pixel = .cpmMessagingBreakage(tabs: tabs.rawValue)
         case .cpmMessagingBreakagePersistent:
             pixel = .cpmMessagingBreakagePersistent
         case .defaultPasswordManagerSet(let pixelExtension):
@@ -528,6 +571,8 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             pixel = .churned14Days(extension: pixelExtension)
         case .remotelyDisabled(let pixelExtension):
             pixel = .remotelyDisabled(extension: pixelExtension)
+        case .killSwitchDisabled(let count):
+            pixel = .killSwitchDisabled(count: count)
         case .installedCount(let installed, let enabled):
             pixel = .installedCount(installed: installed, enabled: enabled)
         case .nativeMessagingBlocked(let pixelExtension):
@@ -539,9 +584,9 @@ struct MacOSWebExtensionPixelFiring: WebExtensionPixelFiring {
             frequency = .dailyAndCount
         case .bitwardenDailyActive, .apiCompatibilityGaps, .installedCount:
             frequency = .daily
-        case .enabled, .disabled, .remotelyDisabled, .cpmMessagingBreakage, .cpmMessagingBreakagePersistent:
+        case .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .cpmMessagingBreakage, .cpmMessagingBreakagePersistent:
             frequency = .dailyAndCount
-        case .defaultPasswordManagerSet, .retained14Days, .churned14Days, .nativeMessagingBlocked:
+        case .defaultPasswordManagerSet, .retained14Days, .churned14Days, .nativeMessagingBlocked, .updateDisabled:
             frequency = .standard
         default:
             frequency = Self.frequency(of: event)

@@ -17,6 +17,8 @@
 //
 
 import AIChat
+import PrivacyConfig
+@_spi(Testing) import PixelKit
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -25,19 +27,35 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
 
     private var manager: PermissionManagerMock!
     private var permissions: BrowserToolSitePermissions!
+    private var catalog: BrowserToolCatalog!
+    private var pixels: PixelKitMock!
     private var model: BrowserToolPermissionsPreferences!
+    private var configuration: FakeConfiguration!
+    private var featureFlagger: MockFeatureFlagger!
 
     override func setUp() {
         super.setUp()
         manager = PermissionManagerMock()
         permissions = BrowserToolSitePermissions(permissionManager: manager)
         let tools = [FakeTool(name: "pinTab", permissionMode: .auto), FakeTool(name: "listOpenTabs", permissionMode: .ask)]
-        let catalog = BrowserToolCatalog(tools: tools, configuration: FakeConfiguration())
-        model = BrowserToolPermissionsPreferences(catalog: catalog, permissions: permissions, permissionManager: manager)
+        configuration = FakeConfiguration()
+        featureFlagger = MockFeatureFlagger()
+        catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
+        pixels = PixelKitMock()
+        model = makeModel()
+    }
+
+    private func makeModel(source: BrowserToolsPixel.PermissionSource = .settings) -> BrowserToolPermissionsPreferences {
+        BrowserToolPermissionsPreferences(catalog: catalog, permissions: permissions, permissionManager: manager,
+                                          source: source, pixelFiring: pixels, featureFlagger: featureFlagger)
     }
 
     override func tearDown() {
         model = nil
+        featureFlagger = nil
+        configuration = nil
+        pixels = nil
+        catalog = nil
         permissions = nil
         manager = nil
         super.tearDown()
@@ -79,6 +97,17 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
         XCTAssertEqual(model.rows.map { model.state(of: $0) }, [.ask, .allow])
     }
 
+    func testWhenAToolFlagChangesWhileOpenThenTheRowsFollow() {
+        let hidden = expectation(description: "row hidden")
+        let cancellable = model.$rows.dropFirst().sink { if $0.map(\.name) == ["listOpenTabs"] { hidden.fulfill() } }
+
+        configuration.disabledTools = ["pinTab"]
+        featureFlagger.triggerUpdate()
+
+        wait(for: [hidden], timeout: 2)
+        cancellable.cancel()
+    }
+
     func testWhenTheChoiceChangesElsewhereThenTheRowsFollow() {
         let expectation = expectation(description: "reloaded")
         let cancellable = model.$storedStates.first { $0["listOpenTabs"] == .allow }.sink { _ in expectation.fulfill() }
@@ -88,6 +117,49 @@ final class BrowserToolPermissionsPreferencesTests: XCTestCase {
 
         XCTAssertEqual(model.state(of: model.rows[0]), .allow)
         cancellable.cancel()
+    }
+
+    // MARK: - Pixels
+
+    func testWhenAChoiceChangesInSettingsThenThePermissionChangedPixelFires() {
+        model.setState(.allow, of: model.rows[0])
+
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.name), ["aichat_tools_permission_changed_macos"])
+        XCTAssertEqual(pixels.actualFireCalls[0].pixel.parameters,
+                       ["tool": "list_open_tabs", "from": "ask", "to": "allow", "source": "settings"])
+    }
+
+    func testWhenAChoiceChangesInThePanelThenThePixelNamesThePanel() {
+        model = makeModel(source: .panel)
+
+        model.setState(.deny, of: model.rows[1])
+
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.parameters), [["tool": "pin_tab", "from": "allow", "to": "deny", "source": "panel"]])
+    }
+
+    func testWhenTheSameChoiceIsPickedAgainThenNoPixelFires() {
+        model.setState(.ask, of: model.rows[0])
+
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+    }
+
+    func testWhenOneToolIsResetThenThePixelReportsTheChangeToItsDefault() {
+        permissions.setState(.deny, forToolNamed: "pinTab")
+        model.reload()
+
+        model.reset(model.rows[1])
+
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.parameters), [["tool": "pin_tab", "from": "deny", "to": "allow", "source": "settings"]])
+    }
+
+    func testWhenEveryToolIsResetThenTheResetPixelFires() {
+        permissions.setState(.deny, forToolNamed: "listOpenTabs")
+        model.reload()
+
+        model.resetAll()
+
+        XCTAssertEqual(pixels.actualFireCalls.map(\.pixel.name), ["aichat_tools_permissions_reset_macos"])
+        XCTAssertNil(pixels.actualFireCalls[0].pixel.parameters)
     }
 
 }
@@ -110,6 +182,7 @@ private final class FakeTool: BrowserTool {
 
 @MainActor
 private final class FakeConfiguration: BrowserToolsConfiguration {
+    var disabledTools: Set<String> = []
     var isEnabled: Bool { true }
-    func isToolEnabled(named name: String) -> Bool { true }
+    func isToolEnabled(named name: String) -> Bool { !disabledTools.contains(name) }
 }

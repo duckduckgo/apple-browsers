@@ -345,7 +345,11 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var isImageGenerationEnabled: Bool = false
     var isUpdatedCreateImageEnabled: Bool = false
     @MainActor var imageGenerationModelId: String? { nil }
-    @MainActor func activateImageGeneration() -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? { nil }
+    @MainActor func activateImageGeneration(fromModelId: String?) -> NewTabPageDataModel.OmnibarCreateImageModelSwitch? { nil }
+    var isModelPickPerTab: Bool { false }
+    @MainActor var preferredImageGenerationModelId: String? { nil }
+    func modelPicked(modelId: String, previousModelId: String?) {}
+    func reasoningEffortPicked(_ reasoningEffort: String) {}
     var isWebSearchEnabled: Bool = false
     var isCustomizeResponsesEnabled: Bool = false
     @MainActor
@@ -355,14 +359,21 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func refreshUsageLimits(requestingWebView: WKWebView?) {}
     @MainActor func usageLimits() -> NewTabPageDataModel.OmnibarUsageLimits? { nil }
     @MainActor func dismissUsageLimits() {}
+    @MainActor func defaultModelNudgeInputShown(requestingWebView: WKWebView?) {}
+    @MainActor func defaultModelNudgeInputLeft() {}
+    @MainActor func defaultModelNudgeChatSubmitted(modelId: String?) {}
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome { .handled }
     var usageLimitsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var userDefaultModelChangesPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     @MainActor var showAttachmentPrivacyDisclaimer: Bool { false }
     @MainActor
     func attachmentPrivacyDisclaimerShown(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind) {}
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     @MainActor func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo? { nil }
+    @MainActor func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {}
+    @MainActor func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
+    @MainActor func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
     @MainActor func launcherPromoShown() {}
     @MainActor func selectLauncherPromoCta() {}
     @MainActor func dismissLauncherPromo() {}
@@ -371,7 +382,7 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var isAttachTabsEnabled: Bool = false
     var isAttachTabsEnabledPublisher: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
     var selectedModelId: String?
-    var selectedModelIdPublisher: AnyPublisher<String?, Never> {Just(nil).eraseToAnyPublisher() }
+    var selectedModelIdPublisher: AnyPublisher<String?, Never> { Just(nil).eraseToAnyPublisher() }
     var selectedModelShortName: String?
     var isReasoningEffortEnabled: Bool = false
     var selectedReasoningEffort: String?
@@ -389,6 +400,8 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

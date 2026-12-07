@@ -36,8 +36,10 @@ final class WebExtensionPageStubUserScriptTests: XCTestCase {
         super.tearDown()
     }
 
-    func testThatSourceIsTheThirdPartyScriptsInLoaderOrder() {
-        XCTAssertEqual(script.source, WebExtensionLoader.thirdPartyScriptSources.joined(separator: "\n"))
+    func testThatSourceIsTheThirdPartyScriptsInLoaderOrderThenTheWebsiteScript() {
+        let expected = (WebExtensionLoader.thirdPartyScriptSources + [WebExtensionExternallyConnectableScript.source])
+            .joined(separator: "\n")
+        XCTAssertEqual(script.source, expected)
         XCTAssertTrue(script.source.contains(WebExtensionAPICompatibilityScript.source))
         XCTAssertTrue(script.source.contains(WebExtensionAPIStubScript.source))
     }
@@ -54,21 +56,22 @@ final class WebExtensionPageStubUserScriptTests: XCTestCase {
         XCTAssertTrue(script.requiresRunInPageContentWorld)
     }
 
-    func testThatScriptListensForCompatibilityReportsIdleRequestsPrivacySettingsAndPermissions() {
+    func testThatScriptListensForExtensionPageRequestsAndWebsiteMessagesToExtensions() {
         XCTAssertEqual(script.messageNames, [WebExtensionAPICompatibilityScript.messageHandlerName,
                                              WebExtensionAPIStubScript.downloadMessageHandlerName,
                                              WebExtensionAPIStubScript.idleMessageHandlerName,
                                              WebExtensionAPIStubScript.clipboardReadMessageHandlerName,
                                              WebExtensionAPIStubScript.privacyMessageHandlerName,
-                                             WebExtensionAPIStubScript.permissionsMessageHandlerName])
+                                             WebExtensionAPIStubScript.permissionsMessageHandlerName,
+                                             WebExtensionExternallyConnectableScript.messageHandlerName])
     }
 
-    func testThatScriptIsCreatedForInternalUsers() {
-        XCTAssertNotNil(WebExtensionPageStubUserScript.make(isInternalUser: true, managerProvider: { nil }))
+    func testThatScriptIsCreatedWhenExtensionManagementIsAvailable() {
+        XCTAssertNotNil(WebExtensionPageStubUserScript.make(isExtensionManagementAvailable: true, managerProvider: { nil }))
     }
 
-    func testThatScriptIsNotCreatedForOtherUsers() {
-        XCTAssertNil(WebExtensionPageStubUserScript.make(isInternalUser: false, managerProvider: { nil }))
+    func testThatScriptIsNotCreatedWhenExtensionManagementIsUnavailable() {
+        XCTAssertNil(WebExtensionPageStubUserScript.make(isExtensionManagementAvailable: false, managerProvider: { nil }))
     }
 
     func testGestureScriptRunsAtDocumentStartInAllFramesInTheIsolatedWorld() {

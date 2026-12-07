@@ -50,6 +50,7 @@ public enum DesignSystemColor {
     case textSecondary
     case textTertiary
     case accentTextPrimary
+    case accentTextTertiary
     case textSelectionFill
     case textPlaceholder
 
@@ -68,6 +69,7 @@ public enum DesignSystemColor {
     case accentTertiary
 
     // Brand Alt
+    case accentAltPrimary
     case accentAltGlowPrimary
     case accentAltContentPrimary
 
@@ -86,6 +88,11 @@ public enum DesignSystemColor {
     // Alert
     case alertGreen
     case alertYellow
+
+    // Status
+    case statusGreen
+    case statusRed
+    case statusYellowPrimary
 
     // Shield
     case shieldPrivacy

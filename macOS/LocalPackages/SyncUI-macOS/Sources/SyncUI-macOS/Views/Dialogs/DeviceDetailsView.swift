@@ -41,7 +41,7 @@ struct DeviceDetailsView: View {
         switch device.kind {
         case .current, .desktop:
             return Image(.desktopSyncAddedFeature128)
-        case .mobile:
+        case .mobile, .tablet:
             return Image(.mobileSyncAddedFeature128)
         case .thirdParty, .unknown:
             return Image(.browserV2SyncedFeature128)

@@ -18,6 +18,7 @@
 //
 
 import DesignResourcesKit
+import DesignResourcesKitIcons
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -34,7 +35,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
     func test_emptyInput_whenAIVoiceChatBecomesInactive_showsDisabledSubmitButton() {
         let sut = UnifiedToggleInputToolbarView()
         sut.isSubmitEnabled = false
-        sut.isAIVoiceChatActive = true
+        sut.voiceButton = .available
 
         guard let submitButton = findButton(accessibilityLabel: UserText.aiChatToolbarSubmitButtonAccessibilityLabel, in: sut) else {
             XCTFail("Expected to find submit button")
@@ -42,7 +43,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         }
         XCTAssertTrue(submitButton.isEnabled)
 
-        sut.isAIVoiceChatActive = false
+        sut.voiceButton = .hidden
 
         XCTAssertFalse(submitButton.isEnabled)
     }
@@ -198,7 +199,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
     /// Voice is a way into a chat the allowance can't pay for either, so it greys out with submit.
     func test_isInputBlockedByUsageLimit_disablesTheVoiceButton() {
         let sut = UnifiedToggleInputToolbarView()
-        sut.isAIVoiceChatActive = true
+        sut.voiceButton = .available
 
         let submitButton = findButton(accessibilityLabel: UserText.aiChatToolbarSubmitButtonAccessibilityLabel, in: sut)
         XCTAssertTrue(submitButton?.isEnabled ?? false, "Voice is live on an empty input")
@@ -206,6 +207,77 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         sut.isInputBlockedByUsageLimit = true
 
         XCTAssertFalse(submitButton?.isEnabled ?? true)
+    }
+
+    // MARK: - Voice unavailable in this chat
+
+    func testUnavailableVoiceShowsTheVoiceGlyphDimmedButStaysTappable() throws {
+        let sut = UnifiedToggleInputToolbarView()
+        var voiceTaps = 0
+        var submitTaps = 0
+        sut.onVoiceTapped = { voiceTaps += 1 }
+        sut.onSubmitTapped = { submitTaps += 1 }
+
+        sut.voiceButton = .unavailable(message: "Unavailable in chats with files")
+
+        let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
+        XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.voice)
+        XCTAssertTrue(submitButton.isEnabled)
+        XCTAssertEqual(submitButton.alpha, 0.3, accuracy: 0.001, "The voice style at 30%, like the design's greyed-out voice")
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            XCTAssertEqual(submitButton.backgroundColor?.resolvedColor(with: traits),
+                           UIColor(singleUseColor: .unifiedToggleInputStopButtonBackground).resolvedColor(with: traits),
+                           "Available voice's fill, not the inactive submit fill")
+        }
+        XCTAssertEqual(submitButton.accessibilityLabel, UserText.aiChatToolbarSubmitButtonAccessibilityLabel)
+        XCTAssertTrue(submitButton.accessibilityTraits.contains(.notEnabled))
+        XCTAssertEqual(submitButton.accessibilityHint, "Unavailable in chats with files")
+
+        submitButton.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(voiceTaps, 1, "The tap goes to voice, which says why it can't start")
+        XCTAssertEqual(submitTaps, 0)
+    }
+
+    func testTypingTurnsUnavailableVoiceIntoSend() throws {
+        let sut = UnifiedToggleInputToolbarView()
+        sut.voiceButton = .unavailable(message: "Unavailable in chats with files")
+
+        sut.isSubmitEnabled = true
+
+        let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
+        XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.arrowUp)
+        XCTAssertEqual(submitButton.alpha, 1, "Send isn't dimmed")
+        XCTAssertFalse(submitButton.accessibilityTraits.contains(.notEnabled))
+        XCTAssertNil(submitButton.accessibilityHint)
+    }
+
+    func testAvailableVoiceKeepsTodaysLook() throws {
+        let sut = UnifiedToggleInputToolbarView()
+
+        sut.voiceButton = .available
+
+        let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
+        XCTAssertEqual(submitButton.currentImage, DesignSystemImages.Glyphs.Size24.voice)
+        XCTAssertTrue(submitButton.isEnabled)
+        XCTAssertEqual(submitButton.alpha, 1)
+        XCTAssertFalse(submitButton.accessibilityTraits.contains(.notEnabled))
+        XCTAssertNil(submitButton.accessibilityHint)
+    }
+
+    func testWhileGeneratingTheStopButtonReplacesVoice() throws {
+        for voiceButton: UnifiedToggleInputVoiceButton in [.available, .unavailable(message: "m")] {
+            let sut = UnifiedToggleInputToolbarView()
+            sut.voiceButton = voiceButton
+
+            sut.isGenerating = true
+
+            let submitButton = try XCTUnwrap(findButton(accessibilityIdentifier: Self.submitButtonIdentifier, in: sut))
+            let stopButton = try XCTUnwrap(findButton(accessibilityIdentifier: "AIChat.Toolbar.Button.StopGenerating", in: sut))
+            XCTAssertTrue(submitButton.isHidden)
+            XCTAssertFalse(stopButton.isHidden)
+        }
     }
 
     // MARK: - Terms of Service submit button
@@ -255,7 +327,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
     func testWhenTheTermsLabelShowsOnAnEmptyInputThenItReplacesTheVoiceButtonDisabledUntilTyping() throws {
         let sut = UnifiedToggleInputToolbarView()
         sut.isSubmitEnabled = false
-        sut.isAIVoiceChatActive = true
+        sut.voiceButton = .available
 
         sut.termsOfServiceSendButton = .ask
 
@@ -273,7 +345,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
     func testWhenTheTermsLabelGoesAwayOnAnEmptyInputThenTheVoiceButtonReturns() throws {
         let sut = UnifiedToggleInputToolbarView()
         sut.isSubmitEnabled = false
-        sut.isAIVoiceChatActive = true
+        sut.voiceButton = .available
         sut.termsOfServiceSendButton = .create
 
         sut.termsOfServiceSendButton = nil
@@ -456,6 +528,65 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         XCTAssertEqual(fit.level(forToolbarWidth: 100), .mergedTools)
     }
 
+    func testWhenTheToolsCannotMergeThenTheRowStopsAtTheModelIcon() {
+        let fit = UnifiedToggleInputToolbarView.RowFit(showsToolsButton: false, showsModeChip: true, allowsMergedTools: false,
+                                                       modelChipWidth: 120, showsReturnKey: true, submitButtonWidth: 120)
+
+        XCTAssertEqual(fit.level(forToolbarWidth: 100), .modelIcon)
+    }
+
+    func testWhenTheSimplifiedPromptBoxIsTooNarrowThenTheChipKeepsItsClearButton() throws {
+        let sut = makeFittingToolbar()
+        sut.usesSimplifiedPromptBox = true
+        sut.isToolsButtonHidden = true
+        sut.selectedTool = .webSearch
+        layOut(sut, width: 200)
+
+        XCTAssertEqual(sut.compactLevel, .modelIcon)
+        XCTAssertFalse(try XCTUnwrap(findButton(accessibilityLabel: UserText.aiChatToolbarClearSelectedToolAccessibilityLabel, in: sut)).isHidden)
+        XCTAssertTrue(try XCTUnwrap(findButton(accessibilityIdentifier: Self.selectedToolMenuIdentifier, in: sut)).isHidden)
+    }
+
+    func testTheSimplifiedPromptBoxShowsTheCircledPlusAddButton() {
+        let sut = UnifiedToggleInputToolbarView()
+
+        sut.usesSimplifiedPromptBox = true
+
+        let image = sut.imageButton.configuration?.image ?? sut.imageButton.image(for: .normal)
+        XCTAssertEqual(image?.pngData(), DesignSystemImages.Glyphs.Size24.addCircle.pngData())
+        XCTAssertEqual(sut.imageButton.accessibilityLabel, UserText.aiChatToolbarAddButtonAccessibilityLabel)
+    }
+
+    func testTheSimplifiedChipsClearButtonKeepsAFullSizeTapArea() throws {
+        let sut = makeFittingToolbar()
+        sut.usesSimplifiedPromptBox = true
+        sut.isToolsButtonHidden = true
+        sut.selectedTool = .webSearch
+        layOut(sut, width: 1000)
+        let clear = try XCTUnwrap(findButton(accessibilityLabel: UserText.aiChatToolbarClearSelectedToolAccessibilityLabel, in: sut))
+        let justOutsideTheButton = CGPoint(x: clear.bounds.midX, y: clear.bounds.minY - 8)
+
+        XCTAssertTrue(clear.point(inside: justOutsideTheButton, with: nil), "The ✕ is the only way to turn a tool off, so it takes taps up to 44pt")
+
+        sut.usesSimplifiedPromptBox = false
+        layOut(sut, width: 1000)
+        XCTAssertFalse(clear.point(inside: justOutsideTheButton, with: nil), "Flag off keeps today's tap area")
+    }
+
+    func testTheSimplifiedChipKeepsTodaysClearButtonAndIsSixtyEightPointsWide() throws {
+        let sut = makeFittingToolbar()
+        sut.usesSimplifiedPromptBox = true
+        sut.isToolsButtonHidden = true
+        sut.selectedTool = .webSearch
+        layOut(sut, width: 1000)
+
+        XCTAssertEqual(UnifiedToggleInputToolbarView.RowFit.simplifiedToolChipWidth, 68)
+        let clear = try XCTUnwrap(findButton(accessibilityLabel: UserText.aiChatToolbarClearSelectedToolAccessibilityLabel, in: sut))
+        XCTAssertEqual(clear.bounds.size, CGSize(width: 24, height: 24))
+        XCTAssertEqual(clear.image(for: .normal)?.pngData(), DesignSystemImages.Glyphs.Size16.close.pngData())
+        XCTAssertEqual(try XCTUnwrap(clear.superview?.superview).bounds.width, 68, accuracy: 0.5)
+    }
+
     func testWhenControlsAreHiddenThenTheyTakeNoRoom() {
         let everything = UnifiedToggleInputToolbarView.RowFit(showsModeChip: true, modelChipWidth: 120)
         let noModeChip = UnifiedToggleInputToolbarView.RowFit(modelChipWidth: 120)
@@ -581,7 +712,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
     func testWhenTextIsTypedWithTheTermsUnacceptedThenTheLevelIsTheSame() {
         let sut = makeFittingToolbar()
         sut.reservesTermsOfServiceSendButton = true
-        sut.isAIVoiceChatActive = true
+        sut.voiceButton = .available
         sut.isSubmitEnabled = false
         let container = layOut(sut, width: sut.rowFit.minimumToolbarWidth(at: .full))
         XCTAssertEqual(sut.compactLevel, .full, "The empty input already counts the Ask label")

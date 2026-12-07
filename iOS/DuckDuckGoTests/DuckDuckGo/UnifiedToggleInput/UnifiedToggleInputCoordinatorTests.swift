@@ -18,12 +18,14 @@
 //
 
 import AIChat
+import AIChatTestingUtilities
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
 import Core
+import JavaScriptCore
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import UserScript
 import WebKit
@@ -156,16 +158,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             attachmentPasteEnabled: true
         )
         XCTAssertNotNil(coordinator.viewController.attachmentPasteHandler)
-    }
-
-    func test_attachmentPasteHandlerNotWiredWhenDisabled() {
-        let coordinator = UnifiedToggleInputCoordinator(
-            host: .omnibar,
-            isToggleEnabled: true,
-            preferences: mockPreferences,
-            attachmentPasteEnabled: false
-        )
-        XCTAssertNil(coordinator.viewController.attachmentPasteHandler)
     }
 
     // MARK: - Initial State
@@ -447,7 +439,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
 
-        XCTAssertFalse(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .hidden)
     }
 
     // MARK: - Display State: showCollapsed
@@ -1581,6 +1573,260 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
     }
 
+    // MARK: - New chats start on the default (flag on)
+
+    func test_newChatDefault_whenChatChanges_userPickResetsToDefault() {
+        let coordinator = makeNewChatDefaultCoordinator()
+        coordinator.modelStore.updateSelectedModel("gpt-5.6-terra", isNewChatContext: true)
+
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+    }
+
+    func test_newChatDefault_whenOpenedWithExplicitModel_thatChatStartsOnIt() {
+        let coordinator = makeNewChatDefaultCoordinator()
+        coordinator.updateSelectedModel("gpt-5.6-terra")
+
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+        XCTAssertNil(mockPreferences.selectedModelId)
+    }
+
+    func test_newChatDefault_explicitModelAppliesToTheOpenedChatOnly() {
+        let coordinator = makeNewChatDefaultCoordinator()
+        coordinator.updateSelectedModel("gpt-5.6-terra")
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+    }
+
+    func test_newChatModelSource_whenAnEntryPointOpenedTheChatOnTheSentModel_isNotOnboarding() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeNewChatDefaultCoordinator(pixelKit: pixelKit)
+        coordinator.updateSelectedModel("gpt-5.6-terra")
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
+
+        XCTAssertEqual(promptSubmittedModelSource(in: pixelKit), "picked")
+    }
+
+    func test_newChatModelSource_whenOnboardingOpenedTheChatOnTheSentModel_isOnboarding() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeNewChatDefaultCoordinator(pixelKit: pixelKit)
+        coordinator.updateSelectedModel("gpt-5.6-terra", origin: .onboarding)
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
+
+        XCTAssertEqual(promptSubmittedModelSource(in: pixelKit), "onboarding")
+    }
+
+    func test_newChatDefault_whenOnlyAStorageHandlerIsPassed_overLimitDefaultStillApplies() {
+        let storage = DuckAiNativeMemoryStorageHandler()
+        try? storage.putEntry(key: DuckAiNativeStorageReservedEntryKeys.usageLimits.rawValue, value: """
+        {"notice": {"id": "weeklyReachedDegraded", "window": "weekly", "resetsAt": "2030-01-01T00:00:00Z"}, \
+        "newChatDefault": {"modelId": "gpt-5.6-terra"}}
+        """)
+
+        let coordinator = makeNewChatDefaultCoordinator(duckAiNativeStorageHandler: storage)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+    }
+
+    func test_newChatDefault_whenBuiltLikeTheAddressBar_tierAppliesBeforeModelsLoadAndServerDefaultAfter() async {
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, tier: .plus))
+        let modelsService = NewChatDefaultModelsService()
+        modelsService.result = .failure(URLError(.notConnectedToInternet))
+        let coordinator = makeLoadingNewChatDefaultCoordinator(host: .omnibar,
+                                                               duckAiNativeStorageHandler: DuckAiNativeMemoryStorageHandler(),
+                                                               modelsService: modelsService)
+
+        await fetchModelsAndWait(coordinator)
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+
+        modelsService.result = .success(AIChatModelsResponse(models: newChatDefaultRemoteModels,
+                                                             newChatDefault: .model(id: "gpt-6-luna", reasoningEffort: nil)))
+        await fetchModelsAndWait(coordinator)
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+    }
+
+    func test_newChatDefault_whenBuiltLikeTheContextualSheet_overLimitDefaultApplies() async throws {
+        let storage = DuckAiNativeMemoryStorageHandler()
+        try storage.putEntry(key: DuckAiNativeStorageReservedEntryKeys.usageLimits.rawValue, value: """
+        {"notice": {"id": "weeklyReachedDegraded", "window": "weekly", "resetsAt": "2030-01-01T00:00:00Z"}, \
+        "newChatDefault": {"modelId": "gpt-5.6-terra"}}
+        """)
+        let modelsService = NewChatDefaultModelsService()
+        modelsService.result = .success(AIChatModelsResponse(models: newChatDefaultRemoteModels,
+                                                             newChatDefault: .model(id: "gpt-6-luna", reasoningEffort: nil)))
+        let coordinator = makeLoadingNewChatDefaultCoordinator(host: .contextualChat,
+                                                               usageLimitsStore: DuckAiUsageLimitsStore(storageHandler: storage),
+                                                               modelsService: modelsService)
+
+        await fetchModelsAndWait(coordinator)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+    }
+
+    func test_newChatDefault_whenBuiltLikeTheAddressBar_userDefaultModelApplies() async throws {
+        try await assertUserDefaultModelApplies { storage, modelsService in
+            self.makeLoadingNewChatDefaultCoordinator(host: .omnibar, userDefaultModelStorage: { _ in storage }, modelsService: modelsService)
+        }
+    }
+
+    func test_newChatDefault_whenBuiltLikeTheContextualSheet_userDefaultModelApplies() async throws {
+        try await assertUserDefaultModelApplies { storage, modelsService in
+            self.makeLoadingNewChatDefaultCoordinator(host: .contextualChat, userDefaultModelStorage: { _ in storage }, modelsService: modelsService)
+        }
+    }
+
+    func test_newChatDefault_userDefaultComesFromTheStorageOfTheTabsFireState() async throws {
+        let normalStorage = DuckAiNativeMemoryStorageHandler()
+        try normalStorage.putUserDefaultModel("gpt-5.6-terra")
+        let fireStorage = DuckAiNativeMemoryStorageHandler()
+        let modelsService = NewChatDefaultModelsService()
+        modelsService.result = .success(AIChatModelsResponse(models: newChatDefaultRemoteModels,
+                                                             newChatDefault: .model(id: "gpt-6-luna", reasoningEffort: nil)))
+        let coordinator = makeLoadingNewChatDefaultCoordinator(host: .omnibar,
+                                                               isFireTab: true,
+                                                               userDefaultModelStorage: { $0 ? fireStorage : normalStorage },
+                                                               modelsService: modelsService)
+        await fetchModelsAndWait(coordinator)
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+
+        coordinator.updateIsFireTab(false)
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+
+        coordinator.updateIsFireTab(true)
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+    }
+
+    func test_newChatDefault_whenTabHasNoPick_itFollowsADefaultChangeAfterATabSwitch() {
+        let coordinator = makeNewChatDefaultCoordinator()
+        coordinator.activateForTab("tab-B")
+
+        coordinator.modelStore.newChatDefaults?.overLimitDefault = AIChatOverLimitNewChatDefault(.model(id: "gpt-5.6-terra", reasoningEffort: nil),
+                                                                                                  resetsAt: .distantFuture)
+        coordinator.activateForTab("tab-A")
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+        XCTAssertNil(coordinator.modelStore.currentModelId)
+    }
+
+    func test_newChatDefault_whenTabHasAPick_itSurvivesATabSwitch() {
+        let coordinator = makeNewChatDefaultCoordinator()
+        coordinator.modelStore.updateSelectedModel("gpt-5.6-terra", isNewChatContext: true)
+        coordinator.activateForTab("tab-B")
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-6-luna")
+
+        coordinator.activateForTab("tab-A")
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra")
+    }
+
+    func test_newChatDefault_voicePromptInExistingChat_sendsNeitherModelNorEffort() {
+        let coordinator = makeNewChatDefaultCoordinator(supportedReasoningEffort: [.none, .low, .high])
+        XCTAssertNotNil(coordinator.voicePromptSubmissionConfiguration.reasoningEffort)
+
+        coordinator.bindToTab(makeTestUserScript(), hasExistingChat: true)
+
+        XCTAssertNil(coordinator.voicePromptSubmissionConfiguration.modelId)
+        XCTAssertNil(coordinator.voicePromptSubmissionConfiguration.reasoningEffort)
+    }
+
+    private func promptSubmittedModelSource(in pixelKit: PixelKitMock) -> String? {
+        pixelKit.actualFireCalls.last { $0.pixel.name == "m_aichat_unified_input_prompt_submitted" }?.additionalParameters?["model_source"]
+    }
+
+    private func makeNewChatDefaultCoordinator(supportedReasoningEffort: [AIChatReasoningEffort] = [],
+                                               pixelKit: PixelKitMock? = nil,
+                                               duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil) -> UnifiedToggleInputCoordinator {
+        let models = ["gpt-6-luna", "gpt-5.6-terra"].map {
+            AIChatModel(id: $0, name: $0, provider: .openAI, supportsImageUpload: false, entityHasAccess: true,
+                        supportedReasoningEffort: supportedReasoningEffort)
+        }
+        let coordinator = UnifiedToggleInputCoordinator(
+            host: .omnibar,
+            isToggleEnabled: true,
+            duckAiNativeStorageHandler: duckAiNativeStorageHandler,
+            modelsService: AppOpenModelsService(models: []),
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            pixelFiring: UTIPixelFiring(pixelKit: { pixelKit }),
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatNewChatDefaultModel]),
+            scheduleInputFocus: { _ in })
+        coordinator.modelStore.subscriptionState = .free
+        coordinator.modelStore.models = models
+        coordinator.activateForTab("tab-A")
+        return coordinator
+    }
+
+    private var newChatDefaultRemoteModels: [AIChatRemoteModel] {
+        ["gpt-6-luna", "gpt-5.6-terra"].map {
+            AIChatRemoteModel(id: $0, name: $0, provider: "openai", entityHasAccess: true, supportsImageUpload: false,
+                              supportedTools: [], accessTier: [])
+        }
+    }
+
+    /// Leaves tier and models to the coordinator's own `/models` fetch, as production does.
+    private func assertUserDefaultModelApplies(
+        whenBuilt makeCoordinator: (DuckAiNativeStorageHandling, AIChatModelsProviding) -> UnifiedToggleInputCoordinator,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws {
+        let storage = DuckAiNativeMemoryStorageHandler()
+        try storage.putUserDefaultModel("gpt-5.6-terra")
+        let modelsService = NewChatDefaultModelsService()
+        modelsService.result = .success(AIChatModelsResponse(models: newChatDefaultRemoteModels,
+                                                             newChatDefault: .model(id: "gpt-6-luna", reasoningEffort: nil)))
+        let coordinator = makeCoordinator(storage, modelsService)
+
+        await fetchModelsAndWait(coordinator)
+
+        XCTAssertEqual(coordinator.persistedModelId, "gpt-5.6-terra", file: file, line: line)
+    }
+
+    private func makeLoadingNewChatDefaultCoordinator(host: UnifiedToggleInputHost,
+                                                      isFireTab: Bool = false,
+                                                      duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
+                                                      usageLimitsStore: DuckAiUsageLimitsStore? = nil,
+                                                      userDefaultModelStorage: @escaping (Bool) -> DuckAiNativeStorageHandling? = { _ in nil },
+                                                      modelsService: AIChatModelsProviding) -> UnifiedToggleInputCoordinator {
+        UnifiedToggleInputCoordinator(
+            host: host,
+            isToggleEnabled: host == .omnibar,
+            isFireTab: isFireTab,
+            duckAiNativeStorageHandler: duckAiNativeStorageHandler,
+            modelsService: modelsService,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            usageLimitsStore: usageLimitsStore,
+            userDefaultModelStorage: userDefaultModelStorage,
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.aiChatNewChatDefaultModel]),
+            scheduleInputFocus: { _ in })
+    }
+
+    private func fetchModelsAndWait(_ coordinator: UnifiedToggleInputCoordinator) async {
+        let updated = expectation(description: "models updated")
+        let forward = coordinator.modelStore.onModelsUpdated
+        coordinator.modelStore.onModelsUpdated = {
+            forward?()
+            updated.fulfill()
+        }
+        coordinator.fetchModels()
+        await fulfillment(of: [updated], timeout: 1)
+        coordinator.modelStore.onModelsUpdated = forward
+    }
+
     private func makeAppOpenCoordinator(isFloatingUIEnabled: Bool = false,
                                         schedule: @escaping (@escaping () -> Void) -> Void) -> UnifiedToggleInputCoordinator {
         let remoteModel = AIChatRemoteModel(id: "app-open-model", name: "App Open Model", provider: "openai",
@@ -1927,6 +2173,19 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.updateOmnibarInputVisibility(false)
 
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
+    }
+
+    func testKeyboardHideDuringOmnibarDismissKeepsDismissalInControl() {
+        sut.activateFromOmnibar(cardPosition: .bottom)
+        var intents: [UnifiedToggleInputIntent] = []
+        sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
+
+        sut.updateOmnibarInputVisibility(false, isDismissingOmnibar: true)
+
+        XCTAssertEqual(sut.displayState, .omnibar(.active))
+        XCTAssertTrue(intents.isEmpty)
+        XCTAssertTrue(sut.completeOmnibarDeactivation(resetView: false))
+        XCTAssertEqual(sut.displayState, .hidden)
     }
 
     func test_updateOmnibarInputVisibility_topOmnibarAwaitFallbackTransitionsToInactive() {
@@ -2436,6 +2695,186 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertTrue(inlineTitles.contains(UserText.aiChatToolbarImageGenerationToolTitle))
     }
 
+    // MARK: - Simplified prompt box
+
+    func test_simplifiedPromptBox_movesToolsIntoTheAttachMenuAndHidesTheToolsButton() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        XCTAssertTrue(sut.viewController.isToolsButtonHidden)
+        XCTAssertNil(sut.viewController.toolsMenu)
+        let children = sut.viewController.attachmentMenu?.children ?? []
+        let toolsSection = children.last as? UIMenu
+        XCTAssertEqual(toolsSection?.options.contains(.displayInline), true, "The tools sit in their own section below a divider")
+        XCTAssertEqual(toolsSection?.children.compactMap { ($0 as? UIAction)?.title },
+                       [UserText.aiChatToolbarImageGenerationToolTitle, UserText.aiChatToolbarWebSearchToolTitle])
+    }
+
+    func test_simplifiedPromptBox_attachMenuToolRowsNeverShowACheckmark() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        sut.handleAttachMenuToolSelection(.webSearch)
+
+        let toolActions = (sut.viewController.attachmentMenu?.children.last as? UIMenu)?.children.compactMap { $0 as? UIAction } ?? []
+        XCTAssertFalse(toolActions.isEmpty)
+        XCTAssertTrue(toolActions.allSatisfy { $0.state == .off })
+        XCTAssertEqual(sut.viewController.selectedTool, .webSearch, "The chip carries the selection")
+    }
+
+    func test_simplifiedPromptBox_pickingTheActiveToolAgainKeepsItOn() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel()
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        sut.handleAttachMenuToolSelection(.webSearch)
+        sut.handleAttachMenuToolSelection(.webSearch)
+
+        XCTAssertEqual(sut.selectedTool, .webSearch)
+        XCTAssertEqual(sut.viewController.selectedTool, .webSearch)
+    }
+
+    func test_simplifiedPromptBox_pickingTheOtherToolSwapsTheChip() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel()
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        sut.handleAttachMenuToolSelection(.webSearch)
+
+        sut.handleAttachMenuToolSelection(.imageGeneration)
+
+        XCTAssertEqual(sut.selectedTool, .imageGeneration)
+        XCTAssertEqual(sut.viewController.selectedTool, .imageGeneration)
+    }
+
+    func test_simplifiedPromptBox_chipClearTurnsTheToolOff() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel()
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        sut.handleAttachMenuToolSelection(.webSearch)
+
+        sut.clearSelectedTool()
+
+        XCTAssertNil(sut.selectedTool)
+        XCTAssertNil(sut.viewController.selectedTool)
+    }
+
+    func test_simplifiedPromptBox_keepsTheAttachButtonForAModelThatOnlySupportsATool() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel(supportsImageUpload: false, supportedTools: [.webSearch])
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        XCTAssertFalse(sut.viewController.isImageButtonHidden)
+        XCTAssertTrue(sut.viewController.isImageButtonEnabled)
+        XCTAssertNotNil(sut.viewController.attachmentMenu)
+    }
+
+    func test_simplifiedPromptBox_dropsCustomizeResponsesFromTheInput_onAITab() {
+        sut = makeSimplifiedPromptBoxSUT()
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.showExpanded()
+
+        let titles = flattenedActions(sut.viewController.attachmentMenu?.children ?? []).map(\.title)
+            + toolsMenuActions().map(\.title)
+
+        XCTAssertFalse(titles.contains(UserText.aiChatToolbarCustomizeResponsesMenuTitle))
+    }
+
+    func test_simplifiedPromptBoxOff_keepsTheToolsButtonAndTheAttachMenuWithoutTools() {
+        sut = UnifiedToggleInputCoordinator(
+            host: .omnibar,
+            isToggleEnabled: true,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [])
+        )
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        XCTAssertFalse(sut.viewController.isToolsButtonHidden)
+        XCTAssertNotNil(sut.viewController.toolsMenu)
+        let attachTitles = flattenedActions(sut.viewController.attachmentMenu?.children ?? []).map(\.title)
+        XCTAssertFalse(attachTitles.contains(UserText.aiChatToolbarWebSearchToolTitle))
+    }
+
+    func test_simplifiedPromptBox_followsTheFlagWhenItChangesWhileTheAppRuns() {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        sut = UnifiedToggleInputCoordinator(
+            host: .omnibar,
+            isToggleEnabled: true,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: featureFlagger
+        )
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.showExpanded()
+        XCTAssertFalse(sut.viewController.isToolsButtonHidden, "Flag off: today's tools button")
+        XCTAssertTrue(toolsMenuActions().map(\.title).contains(UserText.aiChatToolbarCustomizeResponsesMenuTitle))
+
+        featureFlagger.enabledFeatureFlags = [.unifiedToggleInputSimplifiedPromptBox]
+        sut.showExpanded()
+        XCTAssertTrue(sut.viewController.isToolsButtonHidden, "Flag turned on: the tools move into the attach menu")
+        let attachTitles = flattenedActions(sut.viewController.attachmentMenu?.children ?? []).map(\.title)
+        XCTAssertTrue(attachTitles.contains(UserText.aiChatToolbarWebSearchToolTitle))
+        XCTAssertFalse(attachTitles.contains(UserText.aiChatToolbarCustomizeResponsesMenuTitle))
+
+        featureFlagger.enabledFeatureFlags = []
+        sut.showExpanded()
+        XCTAssertFalse(sut.viewController.isToolsButtonHidden, "Flag turned off again: the tools button is back")
+        XCTAssertTrue(toolsMenuActions().map(\.title).contains(UserText.aiChatToolbarCustomizeResponsesMenuTitle))
+        let attachTitlesAfter = flattenedActions(sut.viewController.attachmentMenu?.children ?? []).map(\.title)
+        XCTAssertFalse(attachTitlesAfter.contains(UserText.aiChatToolbarWebSearchToolTitle))
+    }
+
+    func test_simplifiedPromptBoxPixels_reportTheToolRowsAndFollowTheFlagWhileTheAppRuns() throws {
+        guard #available(iOS 16.0, *) else {
+            throw XCTSkip("UIAction.performWithSender requires iOS 16")
+        }
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        let pixelKitMock = PixelKitMock()
+        sut = UnifiedToggleInputCoordinator(
+            host: .omnibar,
+            isToggleEnabled: true,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            pixelFiring: UTIPixelFiring(pixelKit: { pixelKitMock }),
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: featureFlagger
+        )
+        configureSimplifiedPromptBoxModel(supportsImageUpload: true)
+        sut.showExpanded()
+
+        sut.handleToolsMenuSelection(.webSearch)
+        XCTAssertEqual(firedParameters(pixelKitMock, "m_aichat_unified_input_web_search_selected").last?["simplified_prompt_box"], "off")
+
+        featureFlagger.enabledFeatureFlags = [.unifiedToggleInputSimplifiedPromptBox]
+        sut.clearSelectedTool()
+        sut.showExpanded()
+        let toolRows = (sut.viewController.attachmentMenu?.children.last as? UIMenu)?.children.compactMap { $0 as? UIAction } ?? []
+        try XCTUnwrap(toolRows.first { $0.title == UserText.aiChatToolbarWebSearchToolTitle }).performWithSender(nil, target: nil)
+        try XCTUnwrap(toolRows.first { $0.title == UserText.aiChatToolbarImageGenerationToolTitle }).performWithSender(nil, target: nil)
+
+        let picks = firedParameters(pixelKitMock, "m_aichat_unified_input_attach_menu_item_selected")
+        XCTAssertEqual(picks.map { $0["item"] }, ["web_search", "create_image"],
+                       "Each tool pick counts as a pick, so the open-without-pick guardrail doesn't trip")
+        XCTAssertEqual(picks.map { $0["simplified_prompt_box"] }, ["on", "on"])
+        XCTAssertEqual(firedParameters(pixelKitMock, "m_aichat_unified_input_web_search_selected").last?["simplified_prompt_box"], "on")
+        XCTAssertEqual(firedParameters(pixelKitMock, "m_aichat_unified_input_image_generation_selected").last?["simplified_prompt_box"], "on")
+    }
+
+    /// Parameters of each fire of `name`, whether the event carries them or the call passes them.
+    private func firedParameters(_ pixelKitMock: PixelKitMock, _ name: String) -> [[String: String]] {
+        pixelKitMock.actualFireCalls
+            .filter { $0.pixel.name == name }
+            .map { ($0.pixel.parameters ?? [:]).merging($0.additionalParameters ?? [:]) { $1 } }
+    }
+
     func test_handleToolsMenuSelection_customizeResponses_forwardsToHandler() {
         let exp = expectation(description: "didPressCustomizeResponsesButton fires")
         sut.didPressCustomizeResponsesButton
@@ -2935,6 +3374,22 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.updateSelectedModel("mistral")
 
         XCTAssertEqual(mockPreferences.selectedModelId, "haiku")
+    }
+
+    func test_updateSelectedModel_fromOnboarding_onNewChat_doesNotChangePreferredModel() {
+        sut.modelStore.models = [
+            makeModel(id: "haiku", access: true),
+            makeModel(id: "mistral", access: true)
+        ]
+        sut.updateSelectedModel("haiku")
+        XCTAssertFalse(sut.hasSubmittedPrompt)
+
+        sut.updateSelectedModel("mistral", origin: .onboarding)
+
+        XCTAssertEqual(mockPreferences.selectedModelId, "haiku",
+                       "a chat-only pick must not retarget the new-chat default")
+        XCTAssertEqual(sut.modelStore.currentModelId, "mistral",
+                       "a chat-only pick still updates the live current-tab model")
     }
 
     func test_persistedModelId_fallsBackToPreferredModel_onFreshTabActivation() {
@@ -3720,7 +4175,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
     func test_showCollapsed_setsToolbarVoiceChatActive() {
         sut.showCollapsed()
-        XCTAssertTrue(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .available)
     }
 
     func test_submittingPrompt_clearsToolbarVoiceChatActive() {
@@ -3728,7 +4183,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
 
-        XCTAssertFalse(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .hidden)
     }
 
     func test_startNewChat_restoresToolbarVoiceChatActive() {
@@ -3737,23 +4192,23 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
         sut.startNewChat()
 
-        XCTAssertTrue(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .available)
     }
 
     func test_showExpanded_inSearchMode_clearsToolbarVoiceChatActive() {
         sut.showExpanded(inputMode: .search)
-        XCTAssertFalse(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .hidden)
     }
 
     func test_deactivateToOmnibar_refreshesToolbarVoiceChatFlag() {
         sut.activateFromOmnibar(inputMode: .aiChat)
-        XCTAssertTrue(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .available)
 
         sut.updateInputMode(.search, animated: false)
-        XCTAssertFalse(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .hidden)
 
         sut.deactivateToOmnibar()
-        XCTAssertTrue(sut.viewController.isToolbarAIVoiceChatActive)
+        XCTAssertEqual(sut.viewController.toolbarVoiceButton, .available)
     }
 
     // MARK: - AI Chat Shortcut
@@ -4092,6 +4547,36 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         )
     }
 
+    private func makeSimplifiedPromptBoxSUT() -> UnifiedToggleInputCoordinator {
+        let coordinator = UnifiedToggleInputCoordinator(
+            host: .omnibar,
+            isToggleEnabled: true,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.unifiedToggleInputSimplifiedPromptBox])
+        )
+        coordinator.delegate = mockDelegate
+        return coordinator
+    }
+
+    private func configureSimplifiedPromptBoxModel(supportsImageUpload: Bool = false,
+                                                   supportedTools: [AIChatRAGTool] = [.webSearch, .imageGeneration]) {
+        mockPreferences.selectedModelId = "tools-model"
+        sut.modelStore.models = [makeModel(id: "tools-model", access: true,
+                                           supportsImageUpload: supportsImageUpload, supportedTools: supportedTools)]
+        sut.modelStore.attachmentLimits = makeLimits()
+    }
+
+    private func flattenedActions(_ elements: [UIMenuElement]) -> [UIAction] {
+        elements.flatMap { element -> [UIAction] in
+            if let action = element as? UIAction { return [action] }
+            if let submenu = element as? UIMenu { return flattenedActions(submenu.children) }
+            return []
+        }
+    }
+
     private func toolsMenuActions() -> [UIAction] {
         // Tools are grouped into an inline submenu (for the divider), so flatten recursively.
         func flatten(_ elements: [UIMenuElement]) -> [UIAction] {
@@ -4333,6 +4818,13 @@ private final class AppOpenModelsService: AIChatModelsProviding {
     }
 }
 
+@MainActor
+private final class NewChatDefaultModelsService: AIChatModelsProviding {
+    var result: Result<AIChatModelsResponse, Error> = .success(AIChatModelsResponse(models: []))
+
+    func fetchModels() async throws -> AIChatModelsResponse { try result.get() }
+}
+
 // MARK: - Mock Delegate
 
 @MainActor
@@ -4378,6 +4870,8 @@ private final class MockUnifiedToggleInputDelegate: UnifiedToggleInputDelegate {
     func unifiedToggleInputDidSubmitQuery(_ query: String) { submittedQuery = query }
     func unifiedToggleInputDidRequestVoiceSearch() { didRequestVoiceSearchCount += 1 }
     func unifiedToggleInputDidRequestAIVoiceChat() { didRequestAIVoiceChatCount += 1 }
+    var didRequestAIVoiceChatInCurrentChatCount = 0
+    func unifiedToggleInputDidRequestAIVoiceChatInCurrentChat() { didRequestAIVoiceChatInCurrentChatCount += 1 }
     var didRequestAIChatPrefilledText: String?
     func unifiedToggleInputDidRequestAIChat(prefilledText: String) {
         didRequestAIChatCount += 1
@@ -4393,6 +4887,462 @@ private final class MockUnifiedToggleInputDelegate: UnifiedToggleInputDelegate {
     var duckAIPromptSubmissionOrigins: [AIChatEntryPointSource?] = []
     func unifiedToggleInputDidSubmitDuckAIPrompt(origin: AIChatEntryPointSource?) {
         duckAIPromptSubmissionOrigins.append(origin)
+    }
+}
+
+// MARK: - Voice in an existing chat
+
+@MainActor
+extension UnifiedToggleInputCoordinatorTests {
+
+    private static let filesMessage = UserText.aiChatVoiceUnavailableFiles
+
+    private func makeVoiceInChatCoordinator(flagOn: Bool = true,
+                                            host: UnifiedToggleInputHost = .omnibar,
+                                            pixelKit: PixelKitMock = PixelKitMock(),
+                                            featureFlagger: MockFeatureFlagger? = nil) -> UnifiedToggleInputCoordinator {
+        let coordinator = UnifiedToggleInputCoordinator(
+            host: host,
+            isToggleEnabled: host == .omnibar,
+            preferences: mockPreferences,
+            subscriptionManager: subscriptionManager,
+            toggleModeStorage: mockToggleModeStorage,
+            switchBarSubmissionMetrics: mockSubmissionMetrics,
+            featureDiscovery: mockFeatureDiscovery,
+            pixelFiring: UTIPixelFiring(pixelKit: { pixelKit }),
+            updatedModelPickerFeature: MockUpdatedModelPickerFeature(isAvailable: false),
+            featureFlagger: featureFlagger ?? MockFeatureFlagger(enabledFeatureFlags: flagOn ? [.aiChatVoiceInExistingChat] : [])
+        )
+        coordinator.delegate = mockDelegate
+        return coordinator
+    }
+
+    /// Shows `script`'s chat with messages in Duck.ai mode, as the Duck.ai tab does on selection.
+    private func showChat(_ script: AIChatUserScript, tab: TabUID, in coordinator: UnifiedToggleInputCoordinator) {
+        coordinator.activateForTab(tab)
+        coordinator.bindToTab(script, hasExistingChat: true)
+        coordinator.updateInputMode(.aiChat, animated: false)
+    }
+
+    private func voiceButton(in coordinator: UnifiedToggleInputCoordinator) -> UnifiedToggleInputVoiceButton {
+        coordinator.viewController.toolbarVoiceButton
+    }
+
+    // MARK: Button state
+
+    func testVoiceButtonForEachAvailabilityInAChatWithMessages() {
+        let cases: [(AIChatVoiceInChatAvailability?, UnifiedToggleInputVoiceButton)] = [
+            (nil, .hidden),
+            (.available, .available),
+            (.unavailable(.files), .unavailable(message: UserText.aiChatVoiceUnavailableFiles)),
+            (.unavailable(.encryptedModel), .unavailable(message: UserText.aiChatVoiceUnavailableEncryptedModel)),
+            (.unavailable(.unsupportedContent), .unavailable(message: UserText.aiChatVoiceUnavailableUnsupportedContent)),
+            (.unavailable(.unavailable), .hidden)
+        ]
+        for (availability, expected) in cases {
+            let coordinator = makeVoiceInChatCoordinator()
+            let script = makeTestUserScript()
+            showChat(script, tab: "tab-A", in: coordinator)
+
+            coordinator.voiceInChatAvailability = availability
+
+            XCTAssertEqual(voiceButton(in: coordinator), expected, "\(String(describing: availability))")
+        }
+    }
+
+    func testCreateImageHidesVoiceInAChatWithMessagesUntilItIsTurnedOff() {
+        mockPreferences.selectedModelId = "gpt-5"
+        let coordinator = makeVoiceInChatCoordinator()
+        coordinator.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.handleToolsMenuSelection(.imageGeneration)
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+
+        coordinator.handleToolsMenuSelection(.imageGeneration)
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(voiceButton(in: coordinator), .available)
+    }
+
+    func testTurningTheFlagOffWhileAChatIsOpenFallsBackToTodaysVoicePath() {
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatVoiceInExistingChat])
+        let coordinator = makeVoiceInChatCoordinator(featureFlagger: flagger)
+        let webView = VoicePushRecordingWebView()
+        let script = makeVoicePushScript(webView: webView)
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+        XCTAssertEqual(voiceButton(in: coordinator), .available)
+
+        flagger.enabledFeatureFlags = []
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount, 1)
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+
+        flagger.enabledFeatureFlags = [.aiChatVoiceInExistingChat]
+        coordinator.voiceInChatAvailability = .available
+        XCTAssertEqual(voiceButton(in: coordinator), .available)
+        drainMainQueue()
+        XCTAssertTrue(webView.voicePushes.isEmpty, "Nothing reaches the page while the flag is off")
+    }
+
+    func testFlagOffKeepsTodaysHiddenVoiceButtonInAChatWithMessages() {
+        let coordinator = makeVoiceInChatCoordinator(flagOn: false)
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+
+        coordinator.voiceInChatAvailability = .available
+
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+    }
+
+    func testANewChatOffersVoiceWhateverThePageSays() {
+        for flagOn in [true, false] {
+            let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn)
+            coordinator.showExpanded(inputMode: .aiChat)
+
+            coordinator.voiceInChatAvailability = .unavailable(.unavailable)
+
+            XCTAssertEqual(voiceButton(in: coordinator), .available, "flag on: \(flagOn)")
+        }
+    }
+
+    func testSearchModeNeverShowsVoice() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.updateInputMode(.search, animated: false)
+
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+    }
+
+    func testTheContextualSheetKeepsTodaysVoiceButton() {
+        let coordinator = makeVoiceInChatCoordinator(host: .contextualChat)
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
+
+        coordinator.voiceInChatAvailability = .available
+
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+    }
+
+    // MARK: Per tab
+
+    func testEachTabKeepsItsOwnAvailabilityAcrossSwitches() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let availableChat = makeTestUserScript()
+        let filesChat = makeTestUserScript()
+        showChat(availableChat, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+        showChat(filesChat, tab: "tab-B", in: coordinator)
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden, "A tab the page hasn't spoken for yet doesn't borrow another tab's state")
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+
+        for _ in 0..<3 {
+            showChat(availableChat, tab: "tab-A", in: coordinator)
+            XCTAssertEqual(voiceButton(in: coordinator), .available)
+            showChat(filesChat, tab: "tab-B", in: coordinator)
+            XCTAssertEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage))
+        }
+    }
+
+    func testALaterMessageReplacesTheAvailability() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+        XCTAssertEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage))
+
+        coordinator.voiceInChatAvailability = .available
+        XCTAssertEqual(voiceButton(in: coordinator), .available)
+    }
+
+    func testANewChatForgetsTheAvailability() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.startNewChat()
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "hello", mode: .aiChat, trigger: .sendButton)
+
+        XCTAssertNil(coordinator.voiceInChatAvailability)
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden)
+    }
+
+    func testANavigationForgetsTheAvailabilityOfThatTab() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let script = makeTestUserScript()
+        let otherScript = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+        showChat(otherScript, tab: "tab-B", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+        coordinator.handleNavigationCommit(tabUID: "tab-B", didChangeChat: true)
+
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden, "The open tab forgets it at once")
+        showChat(script, tab: "tab-A", in: coordinator)
+        XCTAssertEqual(voiceButton(in: coordinator), .hidden, "A background tab forgets it too")
+    }
+
+    // MARK: Tap
+
+    func testTapInAnAvailableChatContinuesItInsteadOfOpeningANewVoiceChat() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeVoiceInChatCoordinator(pixelKit: pixelKit)
+        let script = makeTestUserScript()
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 1)
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount, 0)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == Pixel.Event.unifiedToggleInputVoiceTapped.name }.count, 1,
+                       "An in-chat tap counts as a voice tap, as an empty-chat tap does")
+    }
+
+    func testTapInANewChatTakesTodaysPath() {
+        for flagOn in [true, false] {
+            mockDelegate.didRequestAIVoiceChatCount = 0
+            let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn)
+            coordinator.showExpanded(inputMode: .aiChat)
+            coordinator.voiceInChatAvailability = .available
+
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+            XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount, 1, "flag on: \(flagOn)")
+            XCTAssertEqual(mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0, "flag on: \(flagOn)")
+        }
+    }
+
+    func testTapWhileUnavailableCountsTheTapAndStartsNothing() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeVoiceInChatCoordinator(pixelKit: pixelKit)
+        let webView = VoicePushRecordingWebView()
+        let script = makeVoicePushScript(webView: webView)
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+        coordinator.startVoiceSessionInCurrentChat()
+
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount, 0)
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
+        XCTAssertTrue(pixelKit.actualFireCalls.filter { $0.pixel.name == Pixel.Event.unifiedToggleInputVoiceTapped.name }.isEmpty)
+        let unavailableTaps = pixelKit.actualFireCalls.filter { $0.pixel.name == "aichat_voice_in_chat_unavailable_tapped" }
+        XCTAssertEqual(unavailableTaps.map(\.frequency), [.dailyAndCount])
+        XCTAssertEqual(unavailableTaps.first?.pixel.parameters?["reason"], "files")
+        drainMainQueue()
+        XCTAssertTrue(webView.voicePushes.isEmpty, "Nothing reaches the page")
+    }
+
+    // MARK: Unavailable reason in the footer
+
+    private func shownVoiceReasons(in coordinator: UnifiedToggleInputCoordinator) -> [String] {
+        coordinator.footerItems.filter { $0.id == .voiceUnavailable }.map(\.message.title)
+    }
+
+    private func unavailableTapCount(in pixelKit: PixelKitMock) -> Int {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "aichat_voice_in_chat_unavailable_tapped" }.count
+    }
+
+    /// Shows a chat whose voice is greyed out for files, with the input open.
+    private func makeFilesChatCoordinator(pixelKit: PixelKitMock = PixelKitMock(),
+                                          flagOn: Bool = true,
+                                          host: UnifiedToggleInputHost = .omnibar) -> UnifiedToggleInputCoordinator {
+        let coordinator = makeVoiceInChatCoordinator(flagOn: flagOn, host: host, pixelKit: pixelKit)
+        showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-A", in: coordinator)
+        coordinator.showExpanded(inputMode: .aiChat, activatesInput: false)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+        return coordinator
+    }
+
+    func testGreyedOutTapShowsThePageReasonAsAFooterErrorAndCountsEveryTap() {
+        let pixelKit = PixelKitMock()
+        let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Nothing shows before a tap")
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage])
+        let message = coordinator.footerItems.first { $0.id == .voiceUnavailable }?.message
+        XCTAssertEqual(message?.icon, .alert)
+        XCTAssertEqual(message?.titleStyle, .error)
+        XCTAssertEqual(message?.isDismissible, false)
+        XCTAssertEqual(unavailableTapCount(in: pixelKit), 1)
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage], "A second tap keeps the one message")
+        XCTAssertEqual(unavailableTapCount(in: pixelKit), 2, "Every tap counts")
+        XCTAssertEqual(mockDelegate.didRequestAIVoiceChatCount + mockDelegate.didRequestAIVoiceChatInCurrentChatCount, 0)
+    }
+
+    func testTypingHidesTheShownReason() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage])
+
+        coordinator.setText("h")
+
+        XCTAssertTrue(shownVoiceReasons(in: coordinator).isEmpty)
+    }
+
+    func testShownReasonFollowsTheVoiceButton() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        coordinator.voiceInChatAvailability = .unavailable(.encryptedModel)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [UserText.aiChatVoiceUnavailableEncryptedModel], "A new reason replaces the shown one")
+
+        coordinator.voiceInChatAvailability = .available
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Gone once voice can continue the chat")
+
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Comes back only on another tap")
+
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+        coordinator.voiceInChatAvailability = nil
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Gone once the page's word is cleared, as on a new chat")
+    }
+
+    func testShownReasonGoesOnTabSwitchAndDoesNotFollowEitherTab() {
+        let coordinator = makeFilesChatCoordinator()
+        coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+        showChat(makeVoicePushScript(webView: VoicePushRecordingWebView()), tab: "tab-B", in: coordinator)
+        coordinator.voiceInChatAvailability = .unavailable(.files)
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Another tab's chat, even with the same reason")
+
+        coordinator.activateForTab("tab-A")
+        XCTAssertEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage))
+        XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "Coming back doesn't bring it back")
+    }
+
+    func testShownReasonGoesWhenTheInputCloses() {
+        let closes: [(String, (UnifiedToggleInputCoordinator) -> Void)] = [
+            ("keyboard dismissed", { $0.viewController.handler.textInputFocusChanged(false) }),
+            ("input collapsed", { $0.showCollapsed() }),
+            ("input hidden", { $0.hide() })
+        ]
+        for (name, close) in closes {
+            let coordinator = makeFilesChatCoordinator()
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [Self.filesMessage], name)
+
+            close(coordinator)
+
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], name)
+        }
+    }
+
+    func testAvailableOrHiddenVoiceNeverShowsAReason() {
+        let cases: [AIChatVoiceInChatAvailability?] = [nil, .available, .unavailable(.unavailable)]
+        for availability in cases {
+            let pixelKit = PixelKitMock()
+            let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit)
+            coordinator.voiceInChatAvailability = availability
+
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], "\(String(describing: availability))")
+            XCTAssertEqual(unavailableTapCount(in: pixelKit), 0, "\(String(describing: availability))")
+        }
+    }
+
+    func testFlagOffOrTheContextualSheetNeverShowsAReason() {
+        let setups: [(String, Bool, UnifiedToggleInputHost)] = [("flag off", false, .omnibar), ("contextual sheet", true, .contextualChat)]
+        for (name, flagOn, host) in setups {
+            let pixelKit = PixelKitMock()
+            let coordinator = makeFilesChatCoordinator(pixelKit: pixelKit, flagOn: flagOn, host: host)
+
+            coordinator.viewController.handler.aiVoiceChatButtonTapped()
+
+            XCTAssertNotEqual(voiceButton(in: coordinator), .unavailable(message: Self.filesMessage), name)
+            XCTAssertEqual(shownVoiceReasons(in: coordinator), [], name)
+            XCTAssertEqual(unavailableTapCount(in: pixelKit), 0, name)
+        }
+    }
+
+    func testStartingVoiceInTheCurrentChatPushesItToThePage() {
+        let coordinator = makeVoiceInChatCoordinator()
+        let webView = VoicePushRecordingWebView()
+        let script = makeVoicePushScript(webView: webView)
+        showChat(script, tab: "tab-A", in: coordinator)
+        coordinator.voiceInChatAvailability = .available
+        let pushed = expectation(description: "startVoiceSession pushed")
+        webView.onVoicePush = { _ in pushed.fulfill() }
+
+        coordinator.startVoiceSessionInCurrentChat()
+
+        wait(for: [pushed], timeout: 2)
+        XCTAssertEqual(webView.voicePushes.map { $0["inCurrentChat"] as? Bool }, [true])
+    }
+
+    func testVoiceIsNotPushedOnceThePageStopsAllowingIt() {
+        for availability: AIChatVoiceInChatAvailability? in [nil, .unavailable(.unavailable)] {
+            let coordinator = makeVoiceInChatCoordinator()
+            let webView = VoicePushRecordingWebView()
+            let script = makeVoicePushScript(webView: webView)
+            showChat(script, tab: "tab-A", in: coordinator)
+            coordinator.voiceInChatAvailability = .available
+            coordinator.voiceInChatAvailability = availability
+
+            coordinator.startVoiceSessionInCurrentChat()
+
+            drainMainQueue()
+            XCTAssertTrue(webView.voicePushes.isEmpty, "\(String(describing: availability))")
+        }
+    }
+
+    private func makeVoicePushScript(webView: VoicePushRecordingWebView) -> AIChatUserScript {
+        let script = makeTestUserScript()
+        let broker = UserScriptMessageBroker(context: "aiChat", requiresRunInPageContentWorld: true)
+        retainedBridgeReadyWebView = webView
+        retainedBridgeReadyBroker = broker
+        script.webView = webView
+        script.broker = broker
+        return script
+    }
+
+    /// The broker dispatches pushes on the next main-queue turn.
+    private func drainMainQueue() {
+        let drained = expectation(description: "main queue drained")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 2)
+    }
+}
+
+/// Runs the bridge's push JavaScript against a stub page and records each `startVoiceSession`.
+private final class VoicePushRecordingWebView: WKWebView {
+    private(set) var voicePushes: [[String: Any]] = []
+    var onVoicePush: (([String: Any]) -> Void)?
+    private let javaScriptContext = JSContext()!
+
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+        javaScriptContext.evaluateScript("""
+            var capturedVoice = null;
+            var navigator = { duckduckgo: { messageHandlers: {
+                startVoiceSession: function(event) { capturedVoice = event.params; }
+            } } };
+            """)
+        javaScriptContext.evaluateScript(javaScriptString)
+        if let params = javaScriptContext.objectForKeyedSubscript("capturedVoice")?.toDictionary() as? [String: Any] {
+            voicePushes.append(params)
+            onVoicePush?(params)
+        }
+        completionHandler?(nil, nil)
     }
 }
 

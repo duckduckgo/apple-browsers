@@ -21,8 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-import PixelExperimentKit
-import PixelKit
+@_spi(Testing) import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -48,6 +47,7 @@ class OnboardingManagerTests: XCTestCase {
     var importProvider: CapturingDataImportProvider!
     private var onboardingSharedPixelHandler: MockOnboardingSharedPixelHandler!
     private var chromeExtensionInstaller: MockThirdPartyBrowserExtensionInstalling!
+    private var featureFlagger: MockFeatureFlagger!
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -75,6 +75,7 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = CapturingDataImportProvider()
         onboardingSharedPixelHandler = MockOnboardingSharedPixelHandler()
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
+        featureFlagger = MockFeatureFlagger()
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -83,8 +84,12 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
-            featureFlagger: MockFeatureFlagger(),
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -93,9 +98,6 @@ class OnboardingManagerTests: XCTestCase {
     override func tearDown() {
         UserDefaults.standard.set(originalOnboardingFinished, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
 
-        PixelKit.configureExperimentKit(featureFlagger: MockFeatureFlagger(),
-                                        eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-                                        fire: { _, _, _ in })
         manager = nil
         navigationDelegate = nil
         pathStarter = nil
@@ -109,6 +111,7 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = nil
         onboardingSharedPixelHandler = nil
         chromeExtensionInstaller = nil
+        featureFlagger = nil
     }
 
     func testReturnsExpectedOnboardingConfig_WhenSearchOrChatFlagOff() {
@@ -120,11 +123,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle"],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -138,34 +142,52 @@ class OnboardingManagerTests: XCTestCase {
                                   homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
 
         XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode", "searchOrChat"])
-        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle"])
+        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle", "topSitesPicker"])
         XCTAssertEqual(manager.configuration.order, "v4")
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndTreatmentCohortAssigned_IncludesChromeExtensionInstallOption() {
+    func testConfiguration_EnrolsInSegmentedExperiment() {
+        _ = manager.configuration
+
+        XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
+    }
+
+    func testConfiguration_WhenSegmentedControl_SendsDefaultSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
+
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsDefaultSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+    }
+
+    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithFlagOn = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // Then
         XCTAssertEqual(managerWithFlagOn.configuration.stepDefinitions.getStarted.options, ["chrome-extension-install"])
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenNotEnrolledInExperiment_DoesNotIncludeChromeExtensionInstallOption() {
+    func testReturnsExpectedOnboardingConfig_WhenFlagOff_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        chromeExtensionInstaller.canInstallDDGExtension = true
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: makeFeatureFlagger(flagOn: false))
 
         // Then
-        XCTAssertTrue(manager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOff.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCannotBeInstalled_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger, canInstall: false)
 
         // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOn.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenDockCustomization_DoesNotSupportAddingToDock() {
@@ -179,7 +201,11 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: MockFeatureFlagger(),
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -189,11 +215,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: ["duckPlayerSingle"],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
             steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -243,6 +270,7 @@ class OnboardingManagerTests: XCTestCase {
 
         // Then
         XCTAssertEqual(pathStarter.startedPaths, [.search])
+        XCTAssertEqual(pathStarter.startedQueries, ["best pizza"])
         XCTAssertEqual(tabReplacedWhenPathStarted, false)
         XCTAssertEqual(navigationDelegate.tab?.url, URL.makeSearchUrl(from: "best pizza"))
         XCTAssertFalse(navigationDelegate.preventUserInteraction ?? true)
@@ -267,6 +295,7 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(queryItems.contains(URLQueryItem(name: "q", value: "Plan a day in London")))
         XCTAssertTrue(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
         XCTAssertEqual(pathStarter.startedPaths, [.duckAI])
+        XCTAssertEqual(pathStarter.startedQueries, ["Plan a day in London"])
         XCTAssertEqual(tabReplacedWhenPathStarted, true)
         XCTAssertFalse(navigationDelegate.preventUserInteraction ?? true)
         XCTAssertTrue(isOnboardingFinished.wrappedValue)
@@ -455,150 +484,78 @@ class OnboardingManagerTests: XCTestCase {
 
     func testExpectedShownPixelsFired_WhenGetStartedStepShown_AndChromeOptionCanBeShown() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithTreatment.stepShown(step: .getStarted)
+        managerWithFlagOn.stepShown(step: .getStarted)
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.chromeExtensionInstall(.shown)])
     }
 
-    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndControlCohort() {
+    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndFlagOff() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: false)
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithControl.stepShown(step: .getStarted)
+        managerWithFlagOff.stepShown(step: .getStarted)
 
         // Then
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
-    func testWhenEligibleAndTreatmentCohortThenConfigIncludesChromeExtensionInstallOption() {
+    func testWhenFlagTurnsOffWhileRunningThenChromeExtensionInstallOptionDisappears() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let chromeEligibleManager = makeChromeEligibleManager(featureFlagger: featureFlagger)
+        chromeEligibleManager.onboardingStarted()
+        XCTAssertEqual(chromeEligibleManager.configuration.stepDefinitions.getStarted.options, [OnboardingOption.chromeExtensionInstall.rawValue])
 
         // When
-        managerWithTreatment.onboardingStarted()
+        featureFlagger.enabledFeatureFlags = []
 
         // Then
-        XCTAssertEqual(
-            managerWithTreatment.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
+        XCTAssertTrue(chromeEligibleManager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        chromeEligibleManager.stepShown(step: .getStarted)
+        XCTAssertFalse(onboardingSharedPixelHandler.eventsReceived.contains(.chromeExtensionInstall(.shown)))
+        XCTAssertFalse(featureFlagger.resolveCohortFlagRawValues.contains(FeatureFlag.onboardingChromeExtension.rawValue))
     }
 
-    func testWhenEligibleAndControlCohortThenConfigDoesNotIncludeChromeExtensionInstallOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
-
-        // When
-        managerWithControl.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(managerWithControl.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenChromeCannotBeInstalledThenDoesNotResolveCohortOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // When
-        managerWithTreatment.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenCohortResolutionReturnsNilThenDoesNotEnrollOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: nil)
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-
-        // When
-        experimentManager.onboardingStarted()
-
-        // Then
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenEligibilityBecomesTrueOnSecondOnboardingStartThenResolvesCohort() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // First access: not install-eligible → must not enroll
-        experimentManager.onboardingStarted()
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
-
-        // Later access: now install-eligible → must enroll and show treatment option
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        experimentManager.onboardingStarted()
-        XCTAssertEqual(
-            experimentManager.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testSetDefaultCompletedExperimentMetricFiredWhenEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let subfeatureID = MacOSBrowserConfigSubfeature.onboardingChromeExtension.rawValue
-        featureFlagger.allActiveExperiments = [
-            subfeatureID: ExperimentData(
-                parentID: PrivacyFeature.macOSBrowserConfig.rawValue,
-                cohortID: FeatureFlag.OnboardingChromeExtensionCohort.control.rawValue,
-                enrollmentDate: Date()
-            )
-        ]
-        PixelKit.configureExperimentKit(
-            featureFlagger: featureFlagger,
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-        experimentManager.onboardingStarted()
-
-        // When
-        experimentManager.setAsDefault()
-
-        // Then
-        XCTAssertTrue(firedEvents.contains(where: { $0.parameters?["metric"] == "setAsDefault" }))
-    }
-
-    func testSetDefaultCompletedExperimentMetricNotFiredWhenNotEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        PixelKit.configureExperimentKit(
-            featureFlagger: MockFeatureFlagger(),
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
-
-        // When
-        manager.setAsDefault()
-
-        // Then
-        XCTAssertTrue(firedEvents.isEmpty)
-    }
-
-    func testSearchOrChatStep_FiresNoSharedPixels() {
+    func testSearchOrChatStep_FiresShownPixel_AndNothingOnCompletion() {
         manager.stepShown(step: .searchOrChat)
         manager.stepCompleted(step: .searchOrChat)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.shown)])
+    }
+
+    @MainActor
+    func testSubmitQuery_FiresSearchChatToggleClick_FromModeAndSource() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        let cases: [(OnboardingUserScript.SubmitQuery, OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value)] = [
+            (.init(mode: .search, query: "best pizza", source: .typed), .customSearch),
+            (.init(mode: .search, query: "best pizza", source: .suggestion), .suggestedSearch),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .typed), .customChat),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .suggestion), .suggestedChat)
+        ]
+        for (query, value) in cases {
+            onboardingSharedPixelHandler.reset()
+
+            manager.submitQuery(query)
+
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.clicked(value))], "\(query)")
+        }
+    }
+
+    @MainActor
+    func testSubmitQuery_EmptyQuery_FiresNoPixel() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        manager.submitQuery(.init(mode: .duckAi, query: "   ", source: .typed))
 
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
@@ -724,6 +681,19 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testSearchExperienceClickedPixelNotFiredAgainOnFinish_WhenSearchOrChatStepFollows() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+
+        manager.stepCompleted(step: .addressBarMode)
+        manager.goToAddressBar()
+
+        let addressBarClicks = onboardingSharedPixelHandler.eventsReceived.filter { if case .searchExperience(.clicked) = $0 { true } else { false } }
+        XCTAssertEqual(addressBarClicks.count, 1)
+        XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
+    }
+
+    @MainActor
     func testSearchExperienceClickedPixelFired_WithAddressBarSetting_WhenAddressBarModeIsFinalStep() {
         // Given
         let featureFlagger = MockFeatureFlagger()
@@ -735,7 +705,10 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -804,9 +777,12 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             aiChatPreferencesStorage: aiChatPreferencesStorage,
             homepageSearchModeSeedPersistor: homepageSearchModeSeedPersistor,
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
@@ -852,13 +828,131 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
     }
 
+    // MARK: - Top sites picker
+
+    @MainActor
+    func testTopSitesPickerAnswer_WhenFewerThanFiveFavoritesAndTreatment_ShowsStep() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: ["https://www.youtube.com/", "https://mail.google.com/"])
+
+        let answer = manager.topSitesPickerAnswer()
+
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: true))
+    }
+
+    @MainActor
+    func testTopSitesPickerAnswer_WhenFiveFavorites_HidesStep() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: (1...5).map { "https://site\($0).com/" })
+
+        let answer = manager.topSitesPickerAnswer()
+
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: false))
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSiteIsBookmarkedWithTrailingSlash_MarksThatBookmarkAsFavorite() {
+        let bookmark = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: false)
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = bookmark
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
+        XCTAssertTrue(bookmark.isFavorite)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
+
+    @MainActor
+    func testAddFavorites_TurnsOnBookmarksBar() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        appearancePreferences.showBookmarksBar = false
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertTrue(appearancePreferences.showBookmarksBar)
+    }
+
+    @MainActor
+    func testAddFavorites_SeedsFaviconsForThePickedSites() {
+        let faviconSeeder = MockTopSitesPickerFaviconSeeder()
+        let seeded = expectSeededSites(by: faviconSeeder)
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), faviconSeeder: faviconSeeder)
+        let sites = [pickedSite("youtube"), pickedSite("reddit")]
+
+        manager.addFavorites(sites)
+
+        wait(for: [seeded.expectation], timeout: 1)
+        XCTAssertEqual(seeded.sites(), sites)
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
+        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
+    }
+
+    @MainActor
+    func testStepShown_TopSitesPicker_FiresShown() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepShown(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.shown)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerWithoutPickedSites_FiresDismissed() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.dismissed)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerAfterPickingSites_FiresOnlyThePickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        manager.addFavorites([pickedSite("youtube")])
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
+
+    @MainActor
+    func testAddFavorites_WhenASiteIsAlreadyAFavorite_KeepsItAndStillReportsIt() {
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertNil(bookmarkManager.updateBookmarkCalled)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
 }
 
-// MARK: - Chrome extension experiment test helpers
+// MARK: - Chrome extension install test helpers
 
 private extension OnboardingManagerTests {
 
-    func makeExperimentManager(
+    func makeChromeEligibleManager(
         featureFlagger: MockFeatureFlagger,
         canInstall: Bool = true
     ) -> OnboardingActionsManager {
@@ -871,13 +965,93 @@ private extension OnboardingManagerTests {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller
         )
     }
 
-    func makeFeatureFlagger(cohort: FeatureFlag.OnboardingChromeExtensionCohort?) -> MockFeatureFlagger {
-        MockFeatureFlagger(resolveCohortStub: cohort)
+    func makeFeatureFlagger(flagOn: Bool) -> MockFeatureFlagger {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.enabledFeatureFlags = flagOn ? [.onboardingChromeExtension] : []
+        return featureFlagger
     }
+}
+
+// MARK: - Top sites picker test helpers
+
+private extension OnboardingManagerTests {
+
+    @MainActor
+    func makeTopSitesPickerManager(favoriteURLs: [String]) -> OnboardingActionsManager {
+        let favorites = favoriteURLs.map { Bookmark(id: UUID().uuidString, url: $0, title: $0, isFavorite: true) }
+        return makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(list: BookmarkList(entities: favorites, favorites: favorites)))
+    }
+
+    @MainActor
+    func makeTopSitesPickerManager(
+        bookmarkManager: MockBookmarkManager,
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
+        sitePixelsOn: Bool = false,
+        pixelFiring: PixelFiring? = nil
+    ) -> OnboardingActionsManager {
+        let featureFlagger = MockFeatureFlagger(
+            featuresStub: [
+                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
+                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
+            ],
+            resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
+            isAlreadyAssigned: false
+        )
+        return OnboardingActionsManager(
+            navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
+            dockCustomization: dockCustomization,
+            defaultBrowserProvider: defaultBrowserProvider,
+            appearancePreferences: appearancePreferences,
+            startupPreferences: startupPreferences,
+            dataImportProvider: importProvider,
+            bookmarkManager: bookmarkManager,
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
+            topSitesPickerFaviconSeeder: faviconSeeder,
+            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            pixelFiring: pixelFiring,
+            chromeExtensionInstaller: chromeExtensionInstaller
+        )
+    }
+
+    func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
+        OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
+    }
+
+    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
+    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
+        let pixel = OnboardingManagerTestPixel(
+            name: "onboarding_top-sites-picker_site-picked_macos",
+            parameters: ["site": site, "petal": "randomize"]
+        )
+        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
+    }
+
+    func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
+        let expectation = expectation(description: "Favicons seeded")
+        var seededSites: [OnboardingUserScript.FavoriteSite] = []
+        faviconSeeder.onSeedFavicons = { sites in
+            seededSites = sites
+            expectation.fulfill()
+        }
+        return (expectation, { seededSites })
+    }
+}
+
+/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
+private struct OnboardingManagerTestPixel: PixelKit.Event {
+    let name: String
+    let parameters: [String: String]?
+    var standardParameters: [PixelKitStandardParameter]? { [] }
+    var namePrefix: PixelKitNamePrefix { .none }
 }

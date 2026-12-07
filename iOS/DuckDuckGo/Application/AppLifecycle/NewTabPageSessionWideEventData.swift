@@ -32,13 +32,14 @@ final class NewTabPageSessionWideEventData: WideEventData {
         mobileMetaType: "ios-new-tab-page-session",
         // API requires both; only mobileMetaType is read on iOS.
         desktopMetaType: "macos-new-tab-page-session",
-        version: "1.1.0"
+        version: "1.2.0"
     )
 
     enum Trigger: String, Codable, CaseIterable {
         case appOpen = "app_open"
         case newTabOpened = "new_tab_opened"
         /// Separate from `newTabOpened` because the user asked to burn, not for a blank page.
+        /// Automatic clearing is not a burn the user asked for, so its page reports `appOpen`.
         case newTabOpenedAfterFire = "new_tab_opened_after_fire"
     }
 
@@ -110,6 +111,9 @@ final class NewTabPageSessionWideEventData: WideEventData {
     var trigger: Trigger
     var launchKeyboardMode: LaunchKeyboardMode
     var toggleEnabled: Bool
+
+    /// Optional so visits pending from an older version decode.
+    var redesignEnabled: Bool?
 
     /// Carried explicitly rather than derived from `feature.status`, because the sender
     /// only writes a status reason for SUCCESS and UNKNOWN outcomes.
@@ -216,6 +220,7 @@ extension NewTabPageSessionWideEventData {
             (WideEventParameter.NewTabPageSessionFeature.trigger, trigger.rawValue),
             (WideEventParameter.NewTabPageSessionFeature.launchKeyboardMode, launchKeyboardMode.rawValue),
             (WideEventParameter.NewTabPageSessionFeature.toggleEnabled, toggleEnabled),
+            (WideEventParameter.NewTabPageSessionFeature.redesignEnabled, redesignEnabled),
             (WideEventParameter.NewTabPageSessionFeature.terminalAction, terminalAction?.rawValue),
             (WideEventParameter.NewTabPageSessionFeature.actionCountBucketed, String(Self.actionCountBucket(actionCount))),
             (WideEventParameter.NewTabPageSessionFeature.timeToFirstInteractionMsBucketed, firstInteractionInterval.stringValue(bucket)),
@@ -261,6 +266,7 @@ extension WideEventParameter {
         static let trigger = "feature.data.ext.trigger"
         static let launchKeyboardMode = "feature.data.ext.launch_keyboard_mode"
         static let toggleEnabled = "feature.data.ext.toggle_enabled"
+        static let redesignEnabled = "feature.data.ext.redesign_enabled"
         static let terminalAction = "feature.data.ext.terminal_action"
         static let actionCountBucketed = "feature.data.ext.action_count_bucketed"
         static let timeToFirstInteractionMsBucketed = "feature.data.ext.time_to_first_interaction_ms_bucketed"

@@ -37,14 +37,16 @@ private enum BrowserToolsDebugText {
     static let normal = "Normal"
     static let fire = "Fire"
     static let fireUnsupported = "Browser tools are not supported in Fire mode."
-    static let chooseTab = "Choose Tab (copy tabId)"
+    static let chooseTab = "Choose Tab (Copy Tab ID)"
     static let switchToTabDetails = "Keeps the debug menu open and switches tabs in the background."
-    static let noTabs = "No tabs available for switching."
+    static let noTabs = "No tabs available."
     static let newTab = "New Tab"
     static let unavailable = "Unavailable"
     static let reset = "Reset Browser Tool Permissions"
     static let resetDetails = "Clears saved Always/Never decisions."
     static let invalidJSON = "JSON error"
+    static let showMockPrompt = "Show Mock Permission Alert"
+    static let mockPromptUnavailable = "Could not show the mock permission alert."
 }
 
 struct BrowserToolsDebugView: View {
@@ -70,7 +72,7 @@ struct BrowserToolsDebugView: View {
                         .foregroundColor(.secondary)
                 }
                 Picker(selection: $model.tool) {
-                    ForEach([ClientToolCapability.listOpenTabs, .switchToTab, .readTabContent, .searchHistory, .findInPage], id: \.name) { capability in
+                    ForEach(model.supportedCapabilities, id: \.name) { capability in
                         Text(verbatim: capability.name).tag(capability.name)
                     }
                 } label: {
@@ -96,7 +98,7 @@ struct BrowserToolsDebugView: View {
                     Text(verbatim: BrowserToolsDebugText.openFullScreen)
                 }
                 .disabled(model.isRunning)
-                if model.tool == ClientToolCapability.switchToTab.name {
+                if model.showsTabPicker {
                     NavigationLink(destination: BrowserToolsDebugTabPicker(tabManager: tabManager)) {
                         Text(verbatim: BrowserToolsDebugText.chooseTab)
                     }
@@ -105,6 +107,10 @@ struct BrowserToolsDebugView: View {
                 Button(action: model.run) { Text(verbatim: BrowserToolsDebugText.run) }
                     .disabled(model.isRunning)
                 if model.isRunning { SwiftUI.ProgressView() }
+            }
+            Section {
+                Button(action: model.showMockPermissionAlert) { Text(verbatim: BrowserToolsDebugText.showMockPrompt) }
+                    .disabled(model.isRunning)
             }
             if let output = model.output {
                 Section(header: Text(verbatim: BrowserToolsDebugText.response)) {
@@ -235,6 +241,11 @@ private final class BrowserToolsDebugModel: ObservableObject {
             case ClientToolCapability.switchToTab.name: arguments = "{\n  \"tabId\": \"\"\n}"
             case ClientToolCapability.searchHistory.name: arguments = "{\"limit\":10}"
             case ClientToolCapability.findInPage.name: arguments = "{\"query\":\"\",\"maxMatches\":10}"
+            case ClientToolCapability.searchBookmarks.name: arguments = "{\"query\":\"\",\"folder\":null,\"limit\":10}"
+            case ClientToolCapability.searchDownloads.name: arguments = "{\"query\":\"\",\"limit\":10}"
+            case ClientToolCapability.openTab.name: arguments = "{\"url\":\"https://example.com\"}"
+            case ClientToolCapability.closeTabs.name: arguments = "{\n  \"tabIds\": [\"\"]\n}"
+            case ClientToolCapability.bookmarkTab.name: arguments = "{\"tabId\":null,\"folder\":null}"
             default: arguments = "{}"
             }
         }
@@ -246,12 +257,22 @@ private final class BrowserToolsDebugModel: ObservableObject {
     private weak var owner: Tab?
     private weak var surface: UIViewController?
     private var session: BrowserToolsDebugSession?
+    private var mockPermissionPresenter: AIChatToolPermissionPresenter?
 
     init(tabManager: TabManager) {
         self.tabManager = tabManager
         let owner = tabManager.currentTabsModel.currentTab
         self.owner = owner
         self.ownerID = owner?.uid
+    }
+
+    var supportedCapabilities: [ClientToolCapability] {
+        tabManager.browserToolsService.supportedCapabilities
+    }
+
+    var showsTabPicker: Bool {
+        let tabTools: [ClientToolCapability] = [.switchToTab, .readTabContent, .findInPage, .closeTabs, .bookmarkTab]
+        return tabTools.contains { $0.name == tool }
     }
 
     var isRunning: Bool {
@@ -272,10 +293,10 @@ private final class BrowserToolsDebugModel: ObservableObject {
         self.surface = surface
         guard session == nil else { return }
         guard let owner, let scope = tabManager.makeBrowserToolScope(for: owner) else { return }
-        let presenter = AIChatNativePermissionPresenter(surface: { [weak surface] in
-            guard surface?.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive else { return nil }
-            return surface
-        })
+        let presenter = AIChatToolPermissionPresenter { [weak surface] in
+            guard let surface, surface.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive else { return nil }
+            return .init(surface)
+        }
         session = BrowserToolsDebugSession(service: tabManager.browserToolsService, scope: scope, presenter: presenter,
                                           isNormalMode: { [weak tabManager] in tabManager?.currentBrowsingMode == .normal })
     }
@@ -286,6 +307,8 @@ private final class BrowserToolsDebugModel: ObservableObject {
     }
 
     func close() {
+        mockPermissionPresenter?.withdrawActive {}
+        mockPermissionPresenter = nil
         if case .running(let task) = execution { task.cancel() }
         session?.close()
         session = nil
@@ -295,6 +318,20 @@ private final class BrowserToolsDebugModel: ObservableObject {
     func leaveScreen() {
         surface = nil
         close()
+    }
+
+    func showMockPermissionAlert() {
+        guard let surface, !isRunning, mockPermissionPresenter?.isPresentingPermission != true else { return }
+        let presenter = AIChatToolPermissionPresenter { [weak surface] in
+            surface.map { .init($0) }
+        }
+        let tools: [ClientToolCapability] = [.readTabContent, .searchHistory, .listOpenTabs]
+        // Repeat the sample tools to exercise scrolling in the permission list.
+        guard presenter.previewAccessPrompt(toolNames: (tools + tools).map(\.name)) else {
+            execution = .finished(BrowserToolsDebugText.mockPromptUnavailable)
+            return
+        }
+        mockPermissionPresenter = presenter
     }
 
     func resetPermissions() {
@@ -308,11 +345,17 @@ private final class BrowserToolsDebugModel: ObservableObject {
 
     func run() {
         guard !isRunning else { return }
+        let callID = UUID().uuidString
+        guard let capability = supportedCapabilities.first(where: { $0.name == tool }) else {
+            finish(.failure(callId: callID, error: .unavailable))
+            return
+        }
         let request: ExecuteClientToolRequest
         do {
             let input = try JSONDecoder().decode(JSONValue.self, from: Data(arguments.utf8))
-            let payload: JSONValue = ["callId": .string(UUID().uuidString),
-                                      "capability": ["name": .string(tool), "version": 1], "input": input]
+            let payload: JSONValue = ["callId": .string(callID),
+                                      "capability": ["name": .string(capability.name), "version": .int(capability.version)],
+                                      "input": input]
             let raw = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload))
             guard let parsed = ExecuteClientToolRequest.parse(rawParams: raw) else {
                 finish(ExecuteClientToolResponse.invalidRequest(rawParams: raw))
@@ -386,7 +429,6 @@ private struct BrowserToolsDebugSurface: UIViewControllerRepresentable {
             super.viewWillDisappear(animated)
             dismissKeyboard()
             removeKeyboardDismissalGesture()
-            if transitionCoordinator?.viewController(forKey: .to) is UIAlertController { return }
             model.leaveScreen()
         }
 

@@ -31,7 +31,7 @@ extension FireConfirmationPresenter {
             attachPopoverTo: source,
             tabViewModel: nil,
             pixelSource: .chatSuggestions,
-            fireContext: fireContext(for: suggestion),
+            fireContext: deleteChatFireContext,
             browsingMode: .normal,
             onConfirm: { _ in onConfirm() },
             onCancel: { onCancel() }
@@ -47,17 +47,19 @@ extension FireConfirmationPresenter {
             sourceRect: sourceRect,
             tabViewModel: nil,
             pixelSource: .chatSuggestions,
-            fireContext: fireContext(for: suggestion),
+            fireContext: deleteChatFireContext,
             browsingMode: .normal,
             onConfirm: { _ in onConfirm() },
             onCancel: { onCancel() }
         )
     }
 
-    private static func fireContext(for suggestion: AIChatSuggestion) -> ScopedFireConfirmationViewModel.FireContext {
+    /// "Delete this chat?" confirmation for a single chat, title and Delete only (matching Android);
+    /// shared by recent-chat suggestions and the chat history list.
+    static var deleteChatFireContext: ScopedFireConfirmationViewModel.FireContext {
         .custom(
             title: UserText.removeRecentChatConfirmationTitle,
-            subtitle: String(format: UserText.removeRecentChatConfirmationMessage, suggestion.title),
+            subtitle: nil,
             action: UserText.removeRecentChatConfirmationButton
         )
     }

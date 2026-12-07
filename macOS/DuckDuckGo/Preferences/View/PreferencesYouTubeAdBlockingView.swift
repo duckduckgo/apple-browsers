@@ -98,6 +98,51 @@ extension Preferences {
             }
         }
 
+        /// The picker has no Off entry, so while the checkbox is unchecked it shows the default it would restore.
+        private var segmentSkipModeBinding: Binding<SegmentSkipSetting> {
+            .init {
+                model.segmentSkipSetting == .off ? .askToSkip : model.segmentSkipSetting
+            } set: {
+                model.segmentSkipSetting = $0
+            }
+        }
+
+        private var segmentSkipSettings: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    ToggleMenuItem(UserText.segmentSkipTitle, isOn: $model.segmentSkipEnabled)
+                        .accessibilityIdentifier("Preferences.SegmentSkip.enabledToggle")
+
+                    Picker(selection: segmentSkipModeBinding) {
+                        Text(UserText.segmentSkipOptionAlways).tag(SegmentSkipSetting.always)
+                        Text(UserText.segmentSkipOptionAskToSkip).tag(SegmentSkipSetting.askToSkip)
+                    } label: {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .disabled(!model.segmentSkipEnabled)
+                    .accessibilityIdentifier("Preferences.SegmentSkip.skipModePicker")
+                }
+
+                // Spacing leaves one empty line between the description and the disclaimer.
+                VStack(alignment: .leading, spacing: 13) {
+                    TextMenuItemCaption(UserText.segmentSkipDescription)
+
+                    if model.isSegmentSkipDisclaimerVisible {
+                        VStack(alignment: .leading, spacing: 1) {
+                            SegmentSkipDisclaimerView()
+                            TextButton(UserText.youTubeAdBlockingLearnMoreButton) {
+                                model.openSegmentSkipLearnMoreURL()
+                            }
+                        }
+                    }
+                }
+                .padding(.leading, 19)
+            }
+        }
+
         var body: some View {
             PreferencePane(UserText.youTubeAdBlocking, spacing: 4) {
 
@@ -106,7 +151,12 @@ extension Preferences {
                 }
 
                 PreferencePaneSection {
-                    TextMenuItemCaption(UserText.adBlockingDescription)
+                    VStack(alignment: .leading, spacing: 1) {
+                        TextMenuItemCaption(UserText.adBlockingDescription)
+                        TextButton(UserText.learnMore) {
+                            model.openAdBlockingHelpURL()
+                        }
+                    }
                 }
 
                 // YouTube Ad Blocking Section
@@ -117,7 +167,7 @@ extension Preferences {
                             .accessibilityIdentifier("Preferences.YouTubeAdBlocking.unavailableMessage")
                     }
 
-                    TextMenuItemCaption(UserText.youTubeAdBlockingExplanation)
+                    TextMenuItemCaption(model.isSegmentSkipAvailable ? UserText.youTubeAdBlockingExplanationWithSegmentSkip : UserText.youTubeAdBlockingExplanation)
 
                     Spacer().frame(height: 4)
 
@@ -145,27 +195,9 @@ extension Preferences {
                         }
                         .padding(.leading, 19)
                     }
-                }
 
-                if model.isSponsorBlockAvailable {
-                    PreferencePaneSection(SponsorBlockCopy.sectionHeader) {
-                        TextMenuItemCaption(SponsorBlockCopy.explanation)
-
-                        Spacer().frame(height: 4)
-
-                        ToggleMenuItem(SponsorBlockCopy.toggle, isOn: $model.sponsorBlockEnabled)
-                            .accessibilityIdentifier("Preferences.SponsorBlock.enabledToggle")
-
-                        if model.sponsorBlockEnabled {
-                            Picker(SponsorBlockCopy.skipModeLabel, selection: $model.sponsorBlockSkipMode) {
-                                Text(verbatim: SponsorBlockCopy.manual).tag(SponsorBlockSkipMode.manual)
-                                Text(verbatim: SponsorBlockCopy.auto).tag(SponsorBlockSkipMode.auto)
-                            }
-                            .pickerStyle(.menu)
-                            .fixedSize()
-                            .padding(.leading, 19)
-                            .accessibilityIdentifier("Preferences.SponsorBlock.skipModePicker")
-                        }
+                    if model.isSegmentSkipAvailable {
+                        segmentSkipSettings
                     }
                 }
 
@@ -211,18 +243,17 @@ extension Preferences {
             }
             .onAppear {
                 model.markDisclosureHiddenIfExistingUser()
+                model.pinSegmentSkipDisclosure()
             }
         }
     }
 }
 
-private enum SponsorBlockCopy {
-    static let sectionHeader = "Sponsor Segments"
-    static let toggle = "Skip sponsor segments"
-    static let explanation = "Marks sponsored segments on the video progress bar. Manual mode shows a Skip button, Automatic mode skips them for you."
-    static let skipModeLabel = "Skip mode:"
-    static let manual = "Manual"
-    static let auto = "Automatic"
+/// Shown only while turning Segment Skip on would grant its analytics consent.
+private struct SegmentSkipDisclaimerView: View {
+    var body: some View {
+        TextMenuItemCaption(UserText.segmentSkipDisclaimer)
+    }
 }
 
 /// "YouTube Ad Block Unavailable" notice shown in the Preferences pane when the feature is

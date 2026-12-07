@@ -71,12 +71,18 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         XCTAssertTrue(SearchHistoryBrowserTool.search(visits: visits, query: "secret", start: nil, end: nil, limit: 10).isEmpty)
     }
 
-    func testWhenQueryIsOmittedThenTheMostRecentVisitsAreReturnedUpToTheLimit() {
-        let visits = (1...5).map { visit("https://s\($0).example/", title: "s\($0)", at: TimeInterval($0)) }
+    func testWhenQueryIsOmittedThenTheMostRecentWebVisitsAreReturnedUpToTheLimit() {
+        let visits = [
+            visit("https://s4.example/", title: "s4", at: 4),
+            visit("file:///notes.txt", title: "Local file", at: 7),
+            visit("http://s5.example/", title: "s5", at: 5),
+            visit("duck://player/video", title: "Duck Player", at: 6),
+            visit("https://s3.example/", title: "s3", at: 3)
+        ]
 
         let results = SearchHistoryBrowserTool.search(visits: visits, query: nil, start: nil, end: nil, limit: 2)
 
-        XCTAssertEqual(results.map(\.title), ["s5", "s4"])
+        XCTAssertEqual(results.map(\.url), ["http://s5.example/", "https://s4.example/"])
     }
 
     func testWhenARangeIsGivenThenItIsInclusive() {
@@ -142,6 +148,7 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         XCTAssertEqual(first["title"], "A")
         XCTAssertEqual(first["url"], "https://a.example/")
         XCTAssertEqual(first["visitedAt"], "2026-09-24T10:00:00.250Z")
+        XCTAssertEqual(tool.resultCount(of: payload), 1)
     }
 
     func testWhenArgumentsAreMalformedThenTheyAreInvalid() async {
@@ -164,6 +171,7 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         let result = await tool.execute(arguments: nil, context: context())
 
         XCTAssertEqual(result, .success(["results": []]))
+        XCTAssertEqual(tool.resultCount(of: ["results": []]), 0)
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {

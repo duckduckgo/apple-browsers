@@ -59,6 +59,7 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
     static func make(configuration: SubscriptionFlowConfiguration,
                      subscriptionDataReporter: SubscriptionDataReporting?,
+                     subscriptionExperimentAttributionProvider: any SubscriptionExperimentAttributionProviding,
                      context: SubscriptionFlowContext) -> DefaultSubscriptionPagesUseSubscriptionFeature {
         let dependencies = SubscriptionPagesUseSubscriptionFeatureDependencies.make(subscriptionManager: context.subscriptionManager,
                                                                                    wideEvent: context.wideEvent)
@@ -81,6 +82,6 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
             isExpirationReminderFeatureEnabled: {
                 schedulesExpirationReminders && featureFlagger.isFeatureOn(.subscriptionExpirationReminderNotification)
             },
-            subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(featureFlagger: featureFlagger))
+            subscriptionExperimentAttributionProvider: subscriptionExperimentAttributionProvider)
     }
 }

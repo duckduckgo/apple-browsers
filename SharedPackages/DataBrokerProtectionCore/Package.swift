@@ -20,6 +20,8 @@
 
 import PackageDescription
 
+let debugToolsSettings: [SwiftSetting] = [.define("DBP_DEBUG_TOOLS", .when(configuration: .debug))]
+
 let package = Package(
     name: "DataBrokerProtectionCore",
     platforms: [
@@ -41,6 +43,8 @@ let package = Package(
         .package(path: "../PixelKit"),
         .package(path: "../DDGError"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../Subscription"),
+        .package(path: "../SecureStorage"),
         .package(path: "../Networking"),
         .package(path: "../DebugServer"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
@@ -58,7 +62,8 @@ let package = Package(
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "DDGError", package: "DDGError"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
+                .product(name: "Networking", package: "Networking"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
                 "ZIPFoundation",
                 .product(name: "Algorithms", package: "swift-algorithms"),
@@ -67,7 +72,7 @@ let package = Package(
             resources: [.copy("BundleResources")],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
-            ]
+            ] + debugToolsSettings
         ),
         .target(
             name: "DataBrokerProtectionDebugServer",
@@ -104,16 +109,17 @@ let package = Package(
                 "BrowserServicesKit",
                 .product(name: "PixelKit", package: "PixelKit"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SubscriptionTestingUtilities", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
-                .product(name: "SecureStorageTestsUtils", package: "BrowserServicesKit"),
+                .product(name: "SecureStorage", package: "SecureStorage"),
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Algorithms", package: "swift-algorithms"),
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
             ],
             resources: [
                 .copy("BundleResources")
-            ]
+            ],
+            swiftSettings: debugToolsSettings
         )
     ]
 )

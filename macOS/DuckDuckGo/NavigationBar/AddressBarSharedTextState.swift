@@ -66,12 +66,19 @@ final class AddressBarSharedTextState: ObservableObject {
     /// The duck.ai file attachments (PDFs etc.) for this tab. Persists across tab switches.
     @Published private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
 
+    /// The duck.ai pasted-text attachments for this tab, in paste order. Persists across tab switches.
+    @Published private(set) var aiChatPastedTexts: [AIChatPastedText] = []
+
     /// Unified, insertion-ordered list of duck.ai panel attachments — both image uploads and
     /// page-content tabs. The omnibar carousel renders directly from this list to preserve the
     /// chronological order in which the user attached items (e.g. tab, image, tab, tab); the
     /// per-type lists above are derived from this list for the image-side and submit-side code
     /// paths that already work with one type at a time.
     @Published private(set) var aiChatPanelAttachments: [AIChatPanelAttachment] = []
+
+    /// The Duck.ai model and effort picked on this tab, kept until a prompt is sent. In memory only.
+    private(set) var aiChatModelPick: DuckAIModelPick = .empty
+    var filledPromptSuggestion: PromptSuggestionRef?
 
     /// Resets the shared state to initial values.
     /// - Parameter clearingDuckAIState: Pass `false` from tab-switch restore paths. Tab switches must not
@@ -99,6 +106,9 @@ final class AddressBarSharedTextState: ObservableObject {
         }
         if !aiChatFileAttachments.isEmpty {
             aiChatFileAttachments = []
+        }
+        if !aiChatPastedTexts.isEmpty {
+            aiChatPastedTexts = []
         }
         if !aiChatPanelAttachments.isEmpty {
             aiChatPanelAttachments = []
@@ -157,6 +167,16 @@ final class AddressBarSharedTextState: ObservableObject {
         aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingFilesWith: attachments)
     }
 
+    func setAIChatPastedTexts(_ pastedTexts: [AIChatPastedText]) {
+        guard pastedTexts != aiChatPastedTexts else { return }
+        aiChatPastedTexts = pastedTexts
+        aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingPastedTextsWith: pastedTexts)
+    }
+
+    func setAIChatModelPick(_ pick: DuckAIModelPick) {
+        aiChatModelPick = pick
+    }
+
     func resetUserInteraction() {
         hasUserInteractedWithText = false
     }
@@ -179,6 +199,7 @@ final class AddressBarSharedTextState: ObservableObject {
             hasUserInteractedWithTextAfterSwitchingModes = true
         }
 
+        if newText.isEmpty { filledPromptSuggestion = nil }
         text = newText
         selectionRange = selectionRange.clamped(toTextLength: newText.count)
     }

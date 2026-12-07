@@ -74,6 +74,9 @@ final class UnifiedToggleInputView: UIView {
         + Constants.flankedCardTopMargin
         + Constants.flankedCardBottomMargin
 
+    /// Gap under the card in both resting layouts: `.collapsed` and `.flanked` share it.
+    static let restingCardBottomMargin: CGFloat = Constants.flankedCardBottomMargin
+
     // MARK: - Constants
 
     private enum Constants {
@@ -83,10 +86,6 @@ final class UnifiedToggleInputView: UIView {
         static var cardCornerRadiusCollapsed: CGFloat { OmniBarMetrics.cornerRadius }
         static let collapsedCardTopMargin: CGFloat = 10
         static let collapsedCardBottomMargin: CGFloat = 6
-        /// Priority the card's top constraint is dropped to while reproducing the measured omnibar
-        /// pill: below `cardPinnedHeightConstraint` (`.defaultHigh`) so the card keeps the pill's
-        /// 44pt height (bottom-anchored) regardless of the hosting container's height.
-        static let matchedPoseCardTopPriority: UILayoutPriority = .defaultLow
         // `.flanked` layout — 48pt capsule sized to match the fire/voice accessory height.
         static let flankedCardHeight: CGFloat = 48
         static let cardCornerRadiusFlanked: CGFloat = flankedCardHeight / 2
@@ -98,7 +97,7 @@ final class UnifiedToggleInputView: UIView {
         static let flankedCardBottomMargin: CGFloat = 6
         /// Outer horizontal padding for the whole `.flanked` row: the fire/menu accessory buttons'
         /// distance from the view edges, and the base inset the flanked-pill card is laid out from
-        /// (see `flankedHorizontalInset` in `setupConstraints`). Keeps the flanked input's left/right
+        /// (see `flankedCardHorizontalInset`). Keeps the flanked input's left/right
         /// padding consistent end-to-end.
         static let flankedCardHorizontalMargin: CGFloat = 16
         static let cardVerticalMargin: CGFloat = 8
@@ -242,8 +241,8 @@ final class UnifiedToggleInputView: UIView {
     private(set) var isExpanded = false
     private var currentLayout: UnifiedToggleInputCardLayout = .collapsed
 
-    var isToolbarAIVoiceChatActive: Bool = false {
-        didSet { toolsToolbar.isAIVoiceChatActive = isToolbarAIVoiceChatActive }
+    var toolbarVoiceButton: UnifiedToggleInputVoiceButton = .hidden {
+        didSet { toolsToolbar.voiceButton = toolbarVoiceButton }
     }
 
     var isToolbarSubmitBlockedByRecoveryCard: Bool = false {
@@ -355,6 +354,11 @@ final class UnifiedToggleInputView: UIView {
         set { toolsToolbar.selectedReasoningMode = newValue }
     }
 
+    var usesSimplifiedPromptBox: Bool {
+        get { toolsToolbar.usesSimplifiedPromptBox }
+        set { toolsToolbar.usesSimplifiedPromptBox = newValue }
+    }
+
     var isToolsButtonHidden: Bool {
         get { toolsToolbar.isToolsButtonHidden }
         set { toolsToolbar.isToolsButtonHidden = newValue }
@@ -413,7 +417,22 @@ final class UnifiedToggleInputView: UIView {
         set { textEntryView.aiChatShortcutEmptyInputMenu = newValue }
     }
 
+    var shouldBeginTextInput: (() -> Bool)? {
+        get { textEntryView.shouldBeginTextInput }
+        set { textEntryView.shouldBeginTextInput = newValue }
+    }
+
     var usesOmnibarMargins: Bool = false
+
+    /// Side gap of the resting row (`.collapsed` and `.flanked`: the card and its flanking buttons) from this
+    /// view's edges. nil keeps the 16pt defaults. Never touches `.expanded` or the omnibar hand-off pose.
+    var restingSideMargin: CGFloat? {
+        didSet {
+            guard restingSideMargin != oldValue else { return }
+            applyRestingSideMargin()
+        }
+    }
+
     private(set) var isToggleEnabled: Bool
 
     var handlerIsTopBarPosition: Bool {
@@ -526,6 +545,7 @@ final class UnifiedToggleInputView: UIView {
                 let row = existingRow ?? makeFooterRow(with: item.message)
                 row.accessibilityIdentifier = "AIChat.Footer.Card.\(item.id)"
                 row.isBelowAnotherCard = index > 0
+                row.usesGlassSurface = usesFooterGlassSurface
                 if !previousMessages.contains(item) {
                     existingRow?.configure(with: item.message, animateIcon: true)
                 }
@@ -696,6 +716,7 @@ final class UnifiedToggleInputView: UIView {
     private let handler: UnifiedToggleInputHandler
     private let textEntryView: SwitchBarTextEntryView
     private var cancellables = Set<AnyCancellable>()
+    private let newTabPageCustomizationStore = NewTabPageCustomizationStore()
 
     // MARK: - UI
 
@@ -867,22 +888,47 @@ final class UnifiedToggleInputView: UIView {
     private var materialTransitionSavedExpandedShadowHidden: Bool?
     private var materialTransitionSavedCardShadowOpacity: Float?
 
-    private struct OmnibarMatchedInsets {
+    struct OmnibarMatchedInsets {
         let leading: CGFloat
         let trailing: CGFloat
-        /// Gap from the card's bottom edge to the container's bottom (a stable screen-space offset);
-        /// combined with the pinned 44pt height this reproduces the pill at any container height.
         let bottom: CGFloat
+        let height: CGFloat
+
+        init(pillFrame: CGRect, hostBounds: CGRect) {
+            leading = pillFrame.minX - hostBounds.minX
+            trailing = pillFrame.maxX - hostBounds.maxX
+            bottom = pillFrame.maxY - hostBounds.maxY
+            height = pillFrame.height
+        }
     }
 
     /// The collapsed pill's corner radius. The bottom floating omnibar renders as a capsule
     /// (radius = height / 2); the top omnibar uses the standard omnibar radius.
     private var collapsedCornerRadius: CGFloat {
-        cardPosition == .bottom ? Constants.collapsedCardHeight / 2 : Constants.cardCornerRadiusCollapsed
+        cardPosition == .bottom ? cardPinnedHeightConstraint.constant / 2 : Constants.cardCornerRadiusCollapsed
+    }
+
+    var usesNewTabPageCardBackground = false {
+        didSet {
+            guard oldValue != usesNewTabPageCardBackground else { return }
+            applyFireModeAppearance(isFireTab: handler.isFireTab)
+            footerCard.arrangedSubviews.compactMap { $0 as? UTIFooterCardView }.forEach { $0.usesGlassSurface = usesFooterGlassSurface }
+        }
+    }
+
+    /// Over the redesigned New Tab Page, the glass card casts no shadow around the footer, so the footer takes the same glass.
+    private var usesFooterGlassSurface: Bool {
+        usesNewTabPageCardBackground && hasFloatingInputGlass
     }
 
     private func cardBackgroundColor(isFireTab: Bool) -> UIColor {
-        UIColor(singleUseColor: isFireTab ? .fireModeCardBackground : .unifiedToggleInputCardBackground)
+        if isFireTab {
+            return UIColor(singleUseColor: .fireModeCardBackground)
+        }
+        guard usesNewTabPageCardBackground else {
+            return UIColor(singleUseColor: .unifiedToggleInputCardBackground)
+        }
+        return newTabPageCustomizationStore.theme.cardBackgroundColor
     }
 
     // MARK: - Constraints
@@ -893,6 +939,8 @@ final class UnifiedToggleInputView: UIView {
     private var cardTrailingConstraint: NSLayoutConstraint!
     private var cardTrailingFlankedConstraint: NSLayoutConstraint!
     private var cardBottomConstraint: NSLayoutConstraint!
+    /// Fire and Chats from the leading edge, menu from the trailing edge.
+    private var flankingButtonEdgeConstraints: [NSLayoutConstraint] = []
     private var cardEditBottomConstraint: NSLayoutConstraint!
     private var cardFooterBottomConstraint: NSLayoutConstraint!
     private var editDisclaimerBottomConstraint: NSLayoutConstraint!
@@ -908,6 +956,7 @@ final class UnifiedToggleInputView: UIView {
     private var inlineDismissCenterYConstraint: NSLayoutConstraint!
     private var inputTopConstraint: NSLayoutConstraint!
     private var inputBottomConstraint: NSLayoutConstraint!
+    private var omnibarMatchedTextCenterYConstraint: NSLayoutConstraint!
     private var textEntryViewLeadingConstraint: NSLayoutConstraint!
     private var textEntryViewTrailingConstraint: NSLayoutConstraint!
     private var toolbarBottomConstraint: NSLayoutConstraint!
@@ -1064,6 +1113,22 @@ final class UnifiedToggleInputView: UIView {
         } else {
             cardView.backgroundColor = color
             expandedShadowView.backgroundColor = color
+        }
+    }
+
+    func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
+        guard let glassCardBackgroundView else { return }
+        glassCardBackgroundView.effect = nil
+        cardView.backgroundColor = backgroundColor
+    }
+
+    func restoreGlassAfterOmnibarTransition() {
+        guard #available(iOS 26, *), let glassCardBackgroundView else { return }
+        UIView.performWithoutAnimation {
+            cardView.backgroundColor = .clear
+            guard glassCardBackgroundView.effect == nil else { return }
+            glassCardBackgroundView.effect = omnibarGlassEffect()
+            glassCardFireMode = handler.isFireTab
         }
     }
 
@@ -1392,14 +1457,28 @@ final class UnifiedToggleInputView: UIView {
         }
     }
 
+    /// Sets the card's corner radius back to the current layout's value.
+    func recommitCardCornerRadius() {
+        // A property animator stopped at its current position commits the radius it was animating,
+        // and `applyCardLayout` skips a layout it has already applied.
+        cardView.layer.cornerRadius = cardCornerRadius(for: currentLayout)
+        updateGlassCardCorners()
+    }
+
+    private func cardCornerRadius(for layout: UnifiedToggleInputCardLayout) -> CGFloat {
+        // The bottom collapsed pose is a capsule to match the floating omnibar pill.
+        layout == .collapsed ? collapsedCornerRadius : Self.cardDimensions(for: layout).cornerRadius
+    }
+
     func applyCardLayout(_ layout: UnifiedToggleInputCardLayout, animated: Bool) {
         let expanded = layout.isExpanded
         isExpanded = expanded
         handler.isExpanded = expanded
-        // The matched omnibar pose (`applyOmnibarMatchedInsets`) drops the top constraint below the
-        // pinned height so the card stays the pill's height; restore it here so every other layout
-        // is driven by its real top/bottom margins again.
-        cardTopConstraint.priority = .required
+        let wasMatchingOmnibar = omnibarMatchedTextCenterYConstraint.isActive
+        if wasMatchingOmnibar {
+            omnibarMatchedTextCenterYConstraint.isActive = false
+            NSLayoutConstraint.activate([cardTopConstraint, inputTopConstraint, toolbarBottomConstraint])
+        }
         // Flanked: hide the in-pill voice icon (external accessories flank the pill, voice is in the Plus menu).
         // Snap synchronously so the focus animation drives the transition — animating here would snapshot at the old layout and drift.
         let collapsedVoice: SwitchBarTextEntryView.VoiceButtonAppearance = handler.prefersDictationOverVoiceChat ? .microphone : .aiVoicePlain
@@ -1410,7 +1489,7 @@ final class UnifiedToggleInputView: UIView {
         for (accessory, button) in flankingButtons where !layout.flankingAccessories.contains(accessory) {
             button.isHidden = true
         }
-        guard layout != currentLayout else {
+        guard layout != currentLayout || wasMatchingOmnibar else {
             updateExpandedBorderVisibility(expanded && (layout.showsToggle || layout.showsToolbar))
             return
         }
@@ -1437,9 +1516,12 @@ final class UnifiedToggleInputView: UIView {
         if expanded && !usesOmnibarMargins {
             hLeadingMargin = Constants.cardHorizontalMarginExpanded
             hTrailingMargin = Constants.cardHorizontalMarginExpanded
-        } else {
+        } else if expanded {
             hLeadingMargin = Constants.omnibarMatchingHorizontalMargin
             hTrailingMargin = Constants.omnibarMatchingHorizontalMargin
+        } else {
+            hLeadingMargin = restingCardHorizontalMargin
+            hTrailingMargin = restingCardHorizontalMargin
         }
 
         let topMargin: CGFloat
@@ -1484,7 +1566,7 @@ final class UnifiedToggleInputView: UIView {
             self.setCardFlanked(by: layout.flankingAccessories)
             // Bottom collapsed pose is a capsule to match the floating omnibar pill; everything
             // else uses the layout's own radius.
-            self.cardView.layer.cornerRadius = (layout == .collapsed) ? self.collapsedCornerRadius : dimensions.cornerRadius
+            self.cardView.layer.cornerRadius = self.cardCornerRadius(for: layout)
             self.updateGlassCardCorners()
             self.cardTopConstraint.constant = topMargin
             self.cardLeadingConstraint.constant = hLeadingMargin
@@ -1608,7 +1690,7 @@ final class UnifiedToggleInputView: UIView {
     /// Inactive editing pose. Call inside a UIView.animate block.
     /// Shadow swap is deferred to `finalizeOmnibarEditingDismiss` so the dominant expanded shadow
     /// stays visible during collapse instead of snapping off mid-animation.
-    func applyOmnibarEditingDismissPose() {
+    func applyOmnibarEditingDismissPose(matchingPill: OmnibarMatchedInsets? = nil) {
         isApplyingDismissPose = true
         defer { isApplyingDismissPose = false }
         if omnibarMaterialTransitionBackgroundColor != nil {
@@ -1626,7 +1708,7 @@ final class UnifiedToggleInputView: UIView {
         case (_, _):
             applyCardLayout(.collapsed, animated: false)
         }
-        alignWithOmnibarChrome()
+        alignWithOmnibarChrome(matchingPill: matchingPill)
         if omnibarMaterialTransitionBackgroundColor != nil {
             // `alignWithOmnibarChrome` re-shows composite shadows; floating resting chrome doesn't.
             suppressShadowsForMaterialTransition()
@@ -1635,7 +1717,7 @@ final class UnifiedToggleInputView: UIView {
 
     /// Matches the UTI's chrome (margins, corner radius, composite shadow) to the standard omnibar
     /// so the UTI ↔ omnibar transition has no visible chrome snap at hand-off.
-    private func alignWithOmnibarChrome() {
+    private func alignWithOmnibarChrome(matchingPill: OmnibarMatchedInsets? = nil) {
         switch cardPosition {
         case .top:
             // Match the omnibar's symmetric 8pt nav-bar insets; otherwise the top override alone
@@ -1645,8 +1727,10 @@ final class UnifiedToggleInputView: UIView {
             cardLeadingConstraint.constant = Constants.omnibarMatchingHorizontalMargin
             cardTrailingConstraint.constant = -Constants.omnibarMatchingHorizontalMargin
         case .bottom:
-            if let cached = cachedOmnibarMatchedInsets,
-               cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size {
+            if let matchingPill {
+                applyOmnibarMatchedInsets(matchingPill)
+            } else if let cached = cachedOmnibarMatchedInsets,
+                      cachedOmnibarMatchedInsetsWindowSize == window?.bounds.size {
                 // Reproduce the measured pill pose (cached at focus) so the dismiss collapse lands
                 // back on the pill without re-measuring — it's no longer in the toolbar by then.
                 applyOmnibarMatchedInsets(cached)
@@ -1673,15 +1757,9 @@ final class UnifiedToggleInputView: UIView {
     /// collapse. Must be called once the hosting container is laid out at its editing-start frame
     /// (bottom position only); a no-op otherwise.
     func captureOmnibarMatchedInsets() {
-        guard cardPosition == .bottom,
-              let pill = omnibarPillWindowFrame,
-              window != nil,
-              bounds.width > 0 else { return }
-        let pillInSelf = convert(pill, from: nil)
-        let insets = OmnibarMatchedInsets(
-            leading: pillInSelf.minX,
-            trailing: -(bounds.width - pillInSelf.maxX),
-            bottom: -(bounds.height - pillInSelf.maxY))
+        guard cardPosition == .bottom, let pill = omnibarPillWindowFrame, !pill.isEmpty,
+              window != nil, bounds.width > 0 else { return }
+        let insets = OmnibarMatchedInsets(pillFrame: convert(pill, from: nil), hostBounds: bounds)
         cachedOmnibarMatchedInsets = insets
         cachedOmnibarMatchedInsetsWindowSize = window?.bounds.size
         applyOmnibarMatchedInsets(insets)
@@ -1692,28 +1770,28 @@ final class UnifiedToggleInputView: UIView {
     private func applyOmnibarMatchedInsets(_ insets: OmnibarMatchedInsets) {
         cardLeadingConstraint.constant = insets.leading
         cardTrailingConstraint.constant = insets.trailing
-        // Anchor the collapsed pill by its bottom gap + pinned 44pt height rather than a fixed
-        // top+bottom pair. The hosting container is tall at focus (editing height) and short at
-        // dismiss (resting toolbar height); pinning both edges to capture-time constants would
-        // squeeze the card shorter than the pill on dismiss (a vertically squished "catseye").
-        // The bottom gap is a stable screen-space offset (container bottom → pill bottom), so a
-        // bottom-anchored, fixed-height card lands exactly on the pill at both ends.
+        // Keep the pill's height as the hosting container shrinks.
         cardBottomConstraint.constant = insets.bottom
-        cardTopConstraint.priority = Constants.matchedPoseCardTopPriority
-        cardPinnedHeightConstraint.constant = Constants.collapsedCardHeight
+        cardPinnedHeightConstraint.constant = insets.height
         cardPinnedHeightConstraint.isActive = true
+        // Center the field without letting its height dictate the pill height.
+        NSLayoutConstraint.deactivate([cardTopConstraint, inputTopConstraint, toolbarBottomConstraint])
+        omnibarMatchedTextCenterYConstraint.isActive = true
     }
 
     /// Snap the shadow to its collapsed-pose state. Bottom and top + toggle-off both defer the
     /// shadow swap during dismiss to keep the dominant expanded shadow visible across the
     /// animation; this restores the collapsed shadow once the UTI is hidden. Top + toggle-on
     /// never alters the shadow during animation, so it doesn't need finalizing here.
-    func finalizeOmnibarEditingDismiss() {
+    func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {
         if let omnibarMaterialTransitionBackgroundColor {
             tearDownOmnibarMaterialTransitionViews()
             applyCardBackgroundColor(omnibarMaterialTransitionBackgroundColor)
             self.omnibarMaterialTransitionBackgroundColor = nil
         }
+        // The resting card on the New Tab Page keeps the shadow and fill it was laid out with; a toggle-off card
+        // rests in the same layout it edits in, so nothing would apply them again.
+        guard !restingOnNewTabPage else { return }
         let needsShadowFinalize = cardPosition.isBottom || (cardPosition == .top && !isToggleEnabled)
         guard needsShadowFinalize else { return }
         expandedShadowView.isHidden = true
@@ -1799,6 +1877,30 @@ final class UnifiedToggleInputView: UIView {
 
     private var expandedCardHorizontalMargin: CGFloat {
         usesOmnibarMargins ? Constants.omnibarMatchingHorizontalMargin : Constants.cardHorizontalMarginExpanded
+    }
+
+    /// The card's side margin in `.collapsed`, and on a `.flanked` side without a button.
+    private var restingCardHorizontalMargin: CGFloat {
+        restingSideMargin ?? Constants.omnibarMatchingHorizontalMargin
+    }
+
+    /// The flanking buttons' distance from this view's edges.
+    private var flankingButtonMargin: CGFloat {
+        restingSideMargin ?? Constants.flankedCardHorizontalMargin
+    }
+
+    /// The card's inset on a `.flanked` side with a button: past the button and the gap after it.
+    private var flankedCardHorizontalInset: CGFloat {
+        flankingButtonMargin + Constants.aiTabCollapsedAccessorySize + Constants.aiTabCollapsedAccessorySpacing
+    }
+
+    private func applyRestingSideMargin() {
+        flankingButtonEdgeConstraints.forEach { $0.constant = flankingButtonMargin }
+        cardLeadingFlankedConstraint.constant = flankedCardHorizontalInset
+        cardTrailingFlankedConstraint.constant = -flankedCardHorizontalInset
+        guard !currentLayout.isExpanded else { return }
+        cardLeadingConstraint.constant = restingCardHorizontalMargin
+        cardTrailingConstraint.constant = -restingCardHorizontalMargin
     }
 
     private func updateToolbarVisibility(for mode: TextEntryMode, animated: Bool) {
@@ -2181,9 +2283,7 @@ private extension UnifiedToggleInputView {
         // Anchoring to self (not to the flank buttons) keeps voice/fire out of the card's
         // dependency chain. Inner content's intrinsic width pressure can no longer slide
         // voice — Auto Layout has to compress the content instead.
-        let flankedHorizontalInset = Constants.flankedCardHorizontalMargin
-            + Constants.aiTabCollapsedAccessorySize
-            + Constants.aiTabCollapsedAccessorySpacing
+        let flankedHorizontalInset = flankedCardHorizontalInset
         cardLeadingFlankedConstraint = cardView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: flankedHorizontalInset)
         cardLeadingFlankedConstraint.isActive = false
         cardTrailingConstraint = cardView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.omnibarMatchingHorizontalMargin)
@@ -2218,11 +2318,18 @@ private extension UnifiedToggleInputView {
             inputBottomConstraint = attachmentsStrip.topAnchor.constraint(equalTo: textEntryView.bottomAnchor)
             attachmentsStripChainConstraint = toolsToolbar.topAnchor.constraint(equalTo: attachmentsStrip.bottomAnchor)
         }
+        omnibarMatchedTextCenterYConstraint = textEntryView.centerYAnchor.constraint(equalTo: cardView.centerYAnchor)
         textEntryViewLeadingConstraint = textEntryView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor)
         textEntryViewTrailingConstraint = textEntryView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor)
         toolbarBottomConstraint = toolsToolbar.bottomAnchor.constraint(equalTo: cardView.bottomAnchor)
         attachmentsStripHeightConstraint = attachmentsStrip.heightAnchor.constraint(equalToConstant: 0)
         toolbarHeightConstraint = toolsToolbar.heightAnchor.constraint(equalToConstant: 0)
+        // Every constant is the button's distance from its own edge, so one margin drives all three.
+        flankingButtonEdgeConstraints = [
+            aiTabCollapsedFireButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: flankingButtonMargin),
+            aiTabCollapsedChatsButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: flankingButtonMargin),
+            trailingAnchor.constraint(equalTo: aiTabCollapsedMenuButton.trailingAnchor, constant: flankingButtonMargin),
+        ]
 
         NSLayoutConstraint.activate([
             cardTopConstraint,
@@ -2262,17 +2369,17 @@ private extension UnifiedToggleInputView {
             toolbarBottomConstraint,
             toolbarHeightConstraint,
 
-            aiTabCollapsedFireButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.flankedCardHorizontalMargin),
+            flankingButtonEdgeConstraints[0],
             aiTabCollapsedFireButton.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
             aiTabCollapsedFireButton.widthAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
             aiTabCollapsedFireButton.heightAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
 
-            aiTabCollapsedChatsButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Constants.flankedCardHorizontalMargin),
+            flankingButtonEdgeConstraints[1],
             aiTabCollapsedChatsButton.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
             aiTabCollapsedChatsButton.widthAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
             aiTabCollapsedChatsButton.heightAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
 
-            aiTabCollapsedMenuButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Constants.flankedCardHorizontalMargin),
+            flankingButtonEdgeConstraints[2],
             aiTabCollapsedMenuButton.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
             aiTabCollapsedMenuButton.widthAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
             aiTabCollapsedMenuButton.heightAnchor.constraint(equalToConstant: Constants.aiTabCollapsedAccessorySize),
@@ -2280,6 +2387,15 @@ private extension UnifiedToggleInputView {
     }
 
     func setupSubscriptions() {
+        newTabPageCustomizationStore.themePublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, usesNewTabPageCardBackground else { return }
+                applyFireModeAppearance(isFireTab: handler.isFireTab)
+            }
+            .store(in: &cancellables)
+
         handler.textSubmissionPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] submission in

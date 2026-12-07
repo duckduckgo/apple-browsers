@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import Combine
 import UIKit
 import AIChat
+import Common
 
 extension MainViewController: AIChatHistoryViewModelDelegate {
 
@@ -35,6 +37,19 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
                 self?.openAIChat(source: .chatHistoryNewChat)
             }
         }
+    }
+
+    /// What X does: the sheet closes over the chat, and its input focus comes back.
+    func viewModelDidRequestReturnToCurrentChat() {
+        dismiss(animated: true)
+    }
+
+    var isCurrentTabBlankDuckAIChat: Bool {
+        guard let tab = currentTab, tab.isAITab else { return false }
+        let url = tab.url ?? tab.link?.url
+        let coordinator = unifiedToggleInputCoordinator
+        let hasSubmittedPrompt = coordinator?.currentTabUID == tab.tabModel.uid && coordinator?.hasSubmittedPrompt == true
+        return url?.duckAIChatID == nil && url?.duckAISharedChatID == nil && !hasSubmittedPrompt
     }
 
     private func openNewChatFromHistoryInNewTab(from tab: TabViewController) {
@@ -78,6 +93,69 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
                 let url = AIChatURLParameters.chatProtectionURL(from: self.aiChatSettings.aiChatURL)
                 self.loadUrlRespectingAIBoundary(url)
             }
+        }
+    }
+
+    func viewModelDidRequestDuckAISettings() {
+        duckAIInputFocus.forget()
+        dismiss(animated: true) { [weak self] in
+            guard let self else { return }
+            if let tab = self.currentTab, tab.isAITab {
+                tab.submitOpenSettingsAction()
+            } else {
+                self.segueToSettingsAIChat()
+            }
+        }
+    }
+
+    func viewModelDidDeleteAllChatsOverDuckAI() {
+        duckAIInputFocus.forget()
+        if let tab = currentTab, tab.isAITab {
+            tab.submitStartChatAction()
+            unifiedToggleInputCoordinator?.startNewChat()
+            focusInputAndConfirmDeletionAfterLoad(in: tab)
+            loadUrl(tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil))
+        }
+        dismiss(animated: true)
+    }
+
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) {
+        guard let tab = currentTab, tab.isAITab,
+              let chatId = tab.webView.url?.getParameter(named: "chatID"),
+              chatIds.contains(chatId) else { return }
+        duckAIInputFocus.forget()
+        unifiedToggleInputCoordinator?.startNewChat()
+        tab.submitStartChatAction()
+    }
+
+    /// Focus and a toast during the reload would leave with the old page, so both wait for the new one.
+    private func focusInputAndConfirmDeletionAfterLoad(in tab: TabViewController) {
+        var cancellable: AnyCancellable?
+        cancellable = tab.didFinishURLPublisher
+            .dropFirst()
+            .first()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                cancellable = nil
+                guard let self, self.currentTab === tab else { return }
+                // The keyboard draws over the app's windows, so it comes up only once the toast is gone.
+                ActionMessageView.present(
+                    message: UserText.aiChatHistoryAllChatsDeletedMessage,
+                    presentationLocation: .withBottomBar(andAddressBarBottom: self.appSettings.currentAddressBarPosition.isBottom),
+                    duration: 0.5,
+                    onDidDismiss: { [weak self] in
+                        guard let self, self.currentTab === tab else { return }
+                        self.unifiedToggleInputCoordinator?.showExpanded(inputMode: .aiChat)
+                    }
+                )
+            }
+        _ = cancellable
+    }
+
+    func viewModelDidRequestDataClearingSettings() {
+        duckAIInputFocus.forget()
+        dismiss(animated: true) { [weak self] in
+            self?.segueToSettingsDataClearing()
         }
     }
 

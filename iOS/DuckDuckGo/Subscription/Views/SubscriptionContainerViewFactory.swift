@@ -106,10 +106,13 @@ enum SubscriptionContainerViewFactory {
             userScriptsDependencies: context.userScriptsDependencies,
             subFeature: DefaultSubscriptionPagesUseSubscriptionFeature.make(configuration: configuration,
                                                                              subscriptionDataReporter: purchaseDependencies?.subscriptionDataReporter,
+                                                                             subscriptionExperimentAttributionProvider: purchaseDependencies?.subscriptionExperimentAttributionProvider
+                                                                                 ?? DefaultSubscriptionExperimentAttributionProvider(featureFlagger: context.featureFlagger),
                                                                              context: context),
             dataBrokerProtectionViewControllerProvider: context.dataBrokerProtectionViewControllerProvider,
             onboardingKeyValueStore: purchaseDependencies?.onboardingKeyValueStore,
             meetsPIRLocaleRequirement: purchaseDependencies?.meetsPIRLocaleRequirement ?? { false },
+            onFlowEvent: purchaseDependencies?.onFlowEvent,
             onRequestDuckAIChat: purchaseDependencies?.onRequestDuckAIChat
         )
         if let emailScreenMode = configuration.emailScreenMode {

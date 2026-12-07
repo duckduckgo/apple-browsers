@@ -18,33 +18,27 @@
 //
 
 import Combine
-import FeatureFlags_iOS
-import PrivacyConfig
 import UIKit
 
 final class MainMenuService {
 
-    private let featureFlagger: FeatureFlagger
     private let contextProvider: () -> MainMenuSpec.Context
     private let deferredContent: [UIMenu.Identifier: MainMenuDeferredContent]
     private let idiom: UIUserInterfaceIdiom
     private let rebuildRequests = PassthroughSubject<Void, Never>()
-    private var isBuildHandlerRegistered = false
     private var cancellables = Set<AnyCancellable>()
 
     var spec: MainMenuSpec {
-        MainMenuSpec(isEnabled: featureFlagger.isFeatureOn(.ipadMenuBar), idiom: idiom, context: contextProvider())
+        MainMenuSpec(isEnabled: true, idiom: idiom, context: contextProvider())
     }
 
-    init(featureFlagger: FeatureFlagger,
-         idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom,
+    init(idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom,
          contextProvider: @escaping () -> MainMenuSpec.Context = { .init() },
          deferredContent: [UIMenu.Identifier: MainMenuDeferredContent] = [:],
          rebuildTriggers: [AnyPublisher<Void, Never>] = [],
          notificationCenter: NotificationCenter = .default,
          rebuildDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(100),
          rebuild: @escaping () -> Void = { UIMenuSystem.main.setNeedsRebuild() }) {
-        self.featureFlagger = featureFlagger
         self.idiom = idiom
         self.contextProvider = contextProvider
         self.deferredContent = deferredContent
@@ -66,19 +60,7 @@ final class MainMenuService {
             .sink { rebuild() }
             .store(in: &cancellables)
 
-        featureFlagger.updatesPublisher
-            .receive(on: DispatchQueue.main)
-            .map { featureFlagger.isIPadMenuBarEnabled(idiom: idiom) }
-            .prepend(featureFlagger.isIPadMenuBarEnabled(idiom: idiom))
-            .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] _ in
-                self?.registerBuildHandlerIfEnabled()
-                self?.requestRebuild()
-            }
-            .store(in: &cancellables)
-
-        registerBuildHandlerIfEnabled()
+        registerBuildHandlerIfNeeded()
     }
 
     func buildMenu(with builder: UIMenuBuilder) {
@@ -90,22 +72,12 @@ final class MainMenuService {
         rebuildRequests.send()
     }
 
-    /// Takes over building the main menu the first time the feature is on, so flag-off users keep the `AppDelegate` menu.
-    private func registerBuildHandlerIfEnabled() {
-        guard !isBuildHandlerRegistered, featureFlagger.isIPadMenuBarEnabled(idiom: idiom),
-              #available(iOS 26.0, *) else { return }
-        isBuildHandlerRegistered = true
+    /// Takes over building the main menu on iPad running iOS 26 or later; elsewhere the `AppDelegate` menu stays.
+    private func registerBuildHandlerIfNeeded() {
+        guard idiom == .pad, #available(iOS 26.0, *) else { return }
         UIMainMenuSystem.shared.setBuildConfiguration(UIMainMenuSystem.Configuration()) { [weak self] builder in
             self?.buildMenu(with: builder)
         }
-    }
-
-}
-
-private extension FeatureFlagger {
-
-    func isIPadMenuBarEnabled(idiom: UIUserInterfaceIdiom) -> Bool {
-        idiom == .pad && isFeatureOn(.ipadMenuBar)
     }
 
 }

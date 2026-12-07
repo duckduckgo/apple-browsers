@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import HangMetrics
 import Persistence
@@ -94,7 +95,8 @@ struct Foreground: ForegroundHandling {
             isToggleEnabled: { appDependencies.aiChatSettings.isAIChatSearchInputUserSettingsEnabled }
         )
         let keyboardPresenter = KeyboardPresenter(mainViewController: appDependencies.mainCoordinator.controller,
-                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceModalPromptCloses(while: $0, $1) })
+                                                  foregroundScreen: appDependencies.mainCoordinator.captureIdleReturnForegroundScreen(),
+                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceLaunchPromptCloses(while: $0, $1) })
         self.keyboardPresenter = keyboardPresenter
         launchActionHandler = LaunchActionHandler(
             urlHandler: appDependencies.mainCoordinator,
@@ -151,12 +153,13 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
+                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
 
-                // Present any eligible modal prompt
-                appDependencies.mainCoordinator.presentModalPromptIfNeeded()
+                // Present the age request, or failing that any eligible modal prompt
+                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
             }
         )
 
@@ -167,6 +170,7 @@ struct Foreground: ForegroundHandling {
         services.subscriptionService.resume()
         services.autofillService.resume()
         services.maliciousSiteProtectionService.resume()
+        services.segmentSkipPrefixListService.resume()
         services.syncService.resume()
         services.remoteMessagingService.resume()
         services.statisticsService.resume()
@@ -298,11 +302,11 @@ extension Foreground {
     /// If confirmed this scenario never occurs, this code should be removed.
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         keyboardPresenter.foregroundDidEnd()
-        return Connected(stateContext: Launching.StateContext(didFinishLaunchingStartTime: 0,
-                                                              appDependencies: appDependencies),
+        return Connected(stateContext: Launching.StateContext(appDependencies: appDependencies),
                          actionToHandle: actionToHandle,
                          window: window,
-                         lastBackgroundDateStorage: lastBackgroundDateStorage)
+                         lastBackgroundDateStorage: lastBackgroundDateStorage,
+                         isReattachingWindow: true)
     }
 
 }

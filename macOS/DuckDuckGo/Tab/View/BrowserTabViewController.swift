@@ -44,6 +44,7 @@ protocol BrowserTabViewControllerDelegate: AnyObject {
     func highlightPrivacyShield()
     func dismissViewHighlight()
     func closeWindowIfNeeded() -> Bool
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?)
 }
 
 final class BrowserTabViewController: NSViewController {
@@ -53,6 +54,25 @@ final class BrowserTabViewController: NSViewController {
     /// Created on the first hovered link: most tab view controllers never need a tooltip window.
     private var hoveredLinkTooltip: HoveredLinkTooltipPresenter?
     private var hoveredLinkMouseMonitor: AnyCancellable?
+    /// Runs the selection toolbar's actions. Set by the main view controller, which makes it after this.
+    weak var selectionSkillExecutor: SelectionSkillExecutor?
+    private lazy var selectionToolbar: SelectionToolbarPresenter = {
+        let configs = NSApp.delegateTyped.selectionToolsConfigs
+        return SelectionToolbarPresenter(
+            config: { configs.config(for: $0) },
+            skillActions: NSApp.delegateTyped.selectionSkillActions,
+            perform: { [weak self] request, text, pageURL, pageTitle in
+                self?.selectionSkillExecutor?.perform(request, text: text, websiteURL: pageURL, websiteTitle: pageTitle, source: .selectionToolbar)
+            },
+            hideToolsEverywhere: { [weak self] in
+                self?.aiChatPreferences.showSelectionTools = false
+            },
+            openSettings: {
+                Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .aiChat))
+            },
+            hostWindow: { [weak self] in self?.view.window }
+        )
+    }()
 
     private let activeRemoteMessageModel: ActiveRemoteMessageModel
     private let newTabPageActionsManager: () -> NewTabPageActionsManager
@@ -136,7 +156,6 @@ final class BrowserTabViewController: NSViewController {
 
     private weak var previouslySelectedTab: Tab?
 
-    private let subscriptionUpsellMetrics: OnboardingSubscriptionUpsellMetricsReporting
     private var presentedContextualOnboardingDialogType: ContextualDialogType?
     private let onboardingPixelReporter: OnboardingPixelReporting
     private lazy var contextualOnboardingScheduler: ContextualOnboardingDialogScheduler = {
@@ -184,7 +203,6 @@ final class BrowserTabViewController: NSViewController {
          onboardingPixelReporter: OnboardingPixelReporting = OnboardingPixelReporter(),
          onboardingDialogTypeProvider: ContextualOnboardingDialogTypeProviding & ContextualOnboardingStateUpdater = Application.appDelegate.onboardingContextualDialogsManager,
          onboardingDialogFactory: ContextualDaxDialogsFactory = ContextualDaxDialogsProvider(fireCoordinator: NSApp.delegateTyped.fireCoordinator),
-         subscriptionUpsellMetrics: OnboardingSubscriptionUpsellMetricsReporting = OnboardingSubscriptionUpsellMetricsReporter(),
          featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger,
          newTabPageActionsManager: @autoclosure @escaping @MainActor () -> NewTabPageActionsManager = NSApp.delegateTyped.newTabPageCoordinator.actionsManager,
          newTabPageCustomizationModel: NewTabPageCustomBackgroundPublishing = NSApp.delegateTyped.newTabPageCustomizationModel,
@@ -218,7 +236,6 @@ final class BrowserTabViewController: NSViewController {
         self.onboardingPixelReporter = onboardingPixelReporter
         self.onboardingDialogTypeProvider = onboardingDialogTypeProvider
         self.onboardingDialogFactory = onboardingDialogFactory
-        self.subscriptionUpsellMetrics = subscriptionUpsellMetrics
         self.featureFlagger = featureFlagger
         self.newTabPageActionsManager = newTabPageActionsManager
         self.newTabPageCustomizationModel = newTabPageCustomizationModel
@@ -330,6 +347,7 @@ final class BrowserTabViewController: NSViewController {
     override func viewWillDisappear() {
         super.viewWillDisappear()
         hoveredLinkTooltip?.reset()
+        selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
 
         remoteMessageWindowStateCancellable?.cancel()
         remoteMessageWindowStateCancellable = nil
@@ -518,6 +536,7 @@ final class BrowserTabViewController: NSViewController {
                 contextualOnboardingScheduler.selectedTabDidChange()
 
                 adjustFirstResponder(force: true)
+                delegate?.browserTabViewControllerDidShowSelectedTab(selectedTabViewModel)
             }
             .store(in: &cancellables)
     }
@@ -693,7 +712,6 @@ final class BrowserTabViewController: NSViewController {
     private func abandonContextualOnboardingDialog() {
         if presentedContextualOnboardingDialogType == .subscriptionUpsell,
            onboardingDialogTypeProvider.lastDialog == .subscriptionUpsell {
-            subscriptionUpsellMetrics.report(.upsellDismissed)
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
         removeExistingDialog()
@@ -805,10 +823,13 @@ final class BrowserTabViewController: NSViewController {
     /// Applies what the scheduler decided to the dialog on screen.
     private func apply(_ update: ContextualOnboardingDialogUpdate) {
         switch update {
-        case .show(let dialogType):
+        case .show(let dialogType, let trigger):
             guard let tab = tabViewModel?.tab else { return }
             delegate?.dismissViewHighlight()
             showContextualOnboardingDialog(dialogType, in: tab)
+            if let trigger {
+                onboardingPixelReporter.measureThatsDuckAITriggered(by: trigger)
+            }
         case .hide:
             delegate?.dismissViewHighlight()
             removeExistingDialog()
@@ -891,20 +912,20 @@ final class BrowserTabViewController: NSViewController {
         if case .tryFireButton = currentState {
             delegate?.highlightFireButton()
         }
-        // The rebranded Fire dialog transitions to High Five in place. Remember the visible content
-        // so its later callbacks remain High Five even after the manager advances to the upsell.
-        if case .highFive = currentState {
-            presentedContextualOnboardingDialogType = .highFive
+        // The rebranded Fire dialog transitions to its ending (High Five or Try Duck.ai) in place. Remember the
+        // visible content so its later callbacks remain the ending even after the manager advances to the upsell.
+        if currentState == .highFive || currentState == .tryDuckAI {
+            presentedContextualOnboardingDialogType = currentState
         }
     }
 
     private func displayedDialogType(forRoot rootDialogType: ContextualDialogType) -> ContextualDialogType {
         if let presentedContextualOnboardingDialogType,
-           presentedContextualOnboardingDialogType == .highFive || presentedContextualOnboardingDialogType == .subscriptionUpsell {
+           [.highFive, .tryDuckAI, .subscriptionUpsell].contains(presentedContextualOnboardingDialogType) {
             return presentedContextualOnboardingDialogType
         }
         switch rootDialogType {
-        case .highFive, .subscriptionUpsell:
+        case .highFive, .tryDuckAI, .subscriptionUpsell:
             return rootDialogType
         default:
             return onboardingDialogTypeProvider.lastDialog ?? rootDialogType
@@ -1138,6 +1159,15 @@ final class BrowserTabViewController: NSViewController {
                                            isWindowAccessible: isWindowAccessible, trailingInset: sidebarWidth)
     }
 
+    /// The toolbar follows the tab whose own web view the window shows: not the New Tab Page's, nor another window's.
+    private func bindSelectionToolbar() {
+        guard let tab = tabViewModel?.tab, let webView, webView === tab.webView else {
+            selectionToolbar.bind(selectionTools: nil, webView: nil, pageTitle: { nil })
+            return
+        }
+        selectionToolbar.bind(selectionTools: tab.selectionTools, webView: webView, pageTitle: { [weak tab] in tab?.title })
+    }
+
     func subscribeToHoveredLink(of tabViewModel: TabViewModel?) {
         tabViewModel?.tab.hoveredLinkPublisher.sink { [weak self] in
             self?.updateHoveredLinkTooltip(url: $0)
@@ -1289,10 +1319,6 @@ final class BrowserTabViewController: NSViewController {
         transientTabContentViewController = vc
     }
 
-    private func requestDisableUI() {
-        (view.window?.windowController as? MainWindowController)?.userInteraction(prevented: true)
-    }
-
     private func showTabContent(of tabViewModel: TabViewModel?) {
         // window closing is handled in the MainWindowController
         guard delegate?.closeWindowIfNeeded() != true else { return }
@@ -1301,6 +1327,7 @@ final class BrowserTabViewController: NSViewController {
         defer {
             adjustFirstResponderAfterAddingContentViewIfNeeded()
             restoreHoveredLinkTooltipIfPointerIsOverPage()
+            bindSelectionToolbar()
         }
 
         if let tabID = tabViewModel?.tab.uuid {
@@ -1312,8 +1339,8 @@ final class BrowserTabViewController: NSViewController {
             removeAllTabContent()
             addAndLayoutChildBesideSidebar(bookmarksViewControllerCreatingIfNeeded())
 
-        case let .settings(pane):
-            showTabContentForSettings(pane: pane)
+        case let .settings(pane, syncSource):
+            showTabContentForSettings(pane: pane, syncSource: syncSource)
 
         case .onboarding, .releaseNotes:
             removeAllTabContent()
@@ -1424,13 +1451,14 @@ final class BrowserTabViewController: NSViewController {
         newTabPageLoadMetrics.onNTPAlreadyPresented()
     }
 
-    func showTabContentForSettings(pane: PreferencePaneIdentifier?) {
+    func showTabContentForSettings(pane: PreferencePaneIdentifier?, syncSource: SyncSettingsLaunch? = nil) {
         let preferencesViewController = preferencesViewControllerCreatingIfNeeded()
         if preferencesViewController.parent !== self {
             removeAllTabContent()
         }
+        preferencesViewController.model.syncSource = syncSource
         if let pane = pane, preferencesViewController.model.selectedPane != pane {
-            preferencesViewController.model.selectPane(pane)
+            preferencesViewController.model.selectPane(pane, syncSource: syncSource)
         }
         if preferencesViewController.parent !== self {
             addAndLayoutChildBesideSidebar(preferencesViewController)
@@ -1984,7 +2012,7 @@ extension BrowserTabViewController: BrowserTabSelectionDelegate {
         }
 
         if case .settings = selectedTab.content {
-            selectedTab.setContent(.settings(pane: identifier))
+            selectedTab.setContent(.settings(pane: identifier, syncSource: preferencesViewController?.model.syncSource))
         }
     }
 

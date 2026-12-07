@@ -109,6 +109,18 @@ public struct AIChatNativeConfigValues: Codable {
     public var supportsResponseStateReporting = false
     /// `true` when iPad shows its own native chat list beside the full-tab chat, so Duck.ai can leave its list out.
     public var supportsiPadNativeChatList = false
+    /// `true` when native has taken Customize Responses out of its input, so Duck.ai shows it as a row in
+    /// Duck.ai Settings. `nil` omits the key, which keeps today's behaviour.
+    public var supportsCustomizeResponsesInSettings: Bool?
+    /// `true` when native accepts the `browserToolsAnswerCompleted` and `browserToolsAnswerRated` metrics.
+    /// Older apps don't decode them and log an error, so Duck.ai sends them only when this is set.
+    public var supportsBrowserToolsAnswerMetrics = false
+    /// `true` when native's chat input continues the open chat by voice: Duck.ai then sends
+    /// `voiceInChatAvailability` and accepts `startVoiceSession` with `inCurrentChat`.
+    public var supportsVoiceInChat = false
+    public var supportsAskAboutPage = false
+    /// `true` when native applies the user's "Default AI Model" setting to new chats, so Duck.ai shows that setting.
+    public var supportsDefaultModelSetting = false
     public let supportsURLChatIDRestoration: Bool
     public let supportsFullChatRestoration: Bool
     public let supportsPageContext: Bool
@@ -177,6 +189,9 @@ public struct AIChatNativeConfigValues: Codable {
     /// Browser tools Duck.ai may call through `executeClientTool`. Omitted outside a Duck.ai chat,
     /// in Fire, and when no tool is enabled.
     public var clientTools: ClientToolsConfiguration?
+    /// Modes Duck.ai offers under "Add Screenshot" and passes to `captureScreenshot`, in menu order.
+    /// Omitted when the platform can't capture, which hides the menu item.
+    public var screenshotModes: [String]?
 
     public static var defaultValues: AIChatNativeConfigValues {
 #if os(iOS)

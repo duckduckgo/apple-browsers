@@ -21,6 +21,9 @@ import CxxCrashHandler
 import MetricKit
 import XCTest
 
+/// Counter for the `@convention(c)` uncaught exception handler spy, which cannot capture context.
+private var uncaughtExceptionHandlerCallCount = 0
+
 final class CrashLogMessageExtractorTests: XCTestCase {
 
     private var fileManager: FileManagerMock!
@@ -228,6 +231,43 @@ final class CrashLogMessageExtractorTests: XCTestCase {
                        "callCount > 1 means the guard is broken")
         // Flag remains set — we are still logically inside the outer crash handler.
         XCTAssertTrue(CrashLogMessageExtractor.isHandlingTermination)
+    }
+
+    // A C++ exception converted to NSException was never raised, so it has no
+    // callStackReturnAddresses. AppKit‘s NSApplicationUncaughtExceptionHandler asserts on
+    // that in -[NSException(HIServices) hashString], so the terminate path must write the
+    // diagnostic without forwarding the exception to the next uncaught exception handler.
+    func testHandleCxxTerminate_cxxException_writesDiagnosticWithoutCallingNextUncaughtExceptionHandler() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let savedDirectory = CrashLogMessageExtractor.diagnosticsDirectory
+        let savedHandler = CrashLogMessageExtractor.nextUncaughtExceptionHandler
+        let savedTerminateHandler = CrashLogMessageExtractor.nextCppTerminateHandler
+        let savedFlag = CrashLogMessageExtractor.isHandlingTermination
+        var terminateCallCount = 0
+        CrashLogMessageExtractor.diagnosticsDirectory = dir
+        CrashLogMessageExtractor.nextCppTerminateHandler = { terminateCallCount += 1 }
+        CrashLogMessageExtractor.isHandlingTermination = false
+        CrashLogMessageExtractor.nextUncaughtExceptionHandler = { _ in uncaughtExceptionHandlerCallCount += 1 }
+        uncaughtExceptionHandlerCallCount = 0
+        defer {
+            CrashLogMessageExtractor.diagnosticsDirectory = savedDirectory
+            CrashLogMessageExtractor.nextUncaughtExceptionHandler = savedHandler
+            CrashLogMessageExtractor.nextCppTerminateHandler = savedTerminateHandler
+            CrashLogMessageExtractor.isHandlingTermination = savedFlag
+            try? fm.removeItem(at: dir)
+        }
+
+        _performInsideCxxCatchBlock {
+            CrashLogMessageExtractor.handleCxxTerminate()
+        }
+
+        XCTAssertEqual(uncaughtExceptionHandlerCallCount, 0)
+        XCTAssertEqual(terminateCallCount, 1)
+        let pid = ProcessInfo().processIdentifier
+        let diagnostic = try XCTUnwrap(CrashLogMessageExtractor(diagnosticsDirectory: dir).crashDiagnostic(for: nil, pid: pid))
+        XCTAssertTrue(try diagnostic.diagnosticData().message.contains("test cxx exception"))
     }
 
     // ── Integration tests: exception → writeDiagnostic → readable file ───────────

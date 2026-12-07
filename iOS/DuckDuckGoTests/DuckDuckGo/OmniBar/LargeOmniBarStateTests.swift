@@ -561,6 +561,7 @@ class LargeOmniBarStateTests: XCTestCase {
                                                  appSettings: mockAppSettings)
         let testee = LargeOmniBarState.BrowsingNonEditingState(dependencies: dependencies, isLoading: false)
         XCTAssertFalse(testee.showRefresh)
+        XCTAssertFalse(testee.showRefreshOutsideAddressBar)
     }
 
     func testWhenEnteringBrowsingNonEditingStateThenTextIsMaintained() {

@@ -154,6 +154,8 @@ struct SubscriptionFlowTests {
         performanceOptimizedPaywallsProvider: PerformanceOptimizedPaywallsProviderStub(),
         onboardingKeyValueStore: nil,
         meetsPIRLocaleRequirement: { true },
+        subscriptionExperimentAttributionProvider: DefaultSubscriptionExperimentAttributionProvider(featureFlagger: PrivacyConfig.MockFeatureFlagger()),
+        onFlowEvent: nil,
         onRequestDuckAIChat: nil)
 
     private func redirectURLComponents(path: String) -> URLComponents {

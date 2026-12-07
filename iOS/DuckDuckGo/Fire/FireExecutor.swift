@@ -39,6 +39,20 @@ struct FireRequest {
     let trigger: Trigger
     let scope: Scope
     let source: Source
+    let confirmationUI: ConfirmationUI?
+
+    init(options: Options, trigger: Trigger, scope: Scope, source: Source, confirmationUI: ConfirmationUI? = nil) {
+        self.options = options
+        self.trigger = trigger
+        self.scope = scope
+        self.source = source
+        self.confirmationUI = confirmationUI
+    }
+
+    enum ConfirmationUI {
+        case legacy
+        case slide
+    }
     
     struct Options: OptionSet {
         
@@ -77,7 +91,6 @@ struct FireRequest {
         case escapeHatch
         case tabSwitcher
         case settings
-        case quickFire
         case deeplink
         case autoClear
         case chatSuggestions
@@ -135,7 +148,6 @@ class FireExecutor: FireExecuting {
     private let downloadManager: DownloadManaging
     private let favicons: FaviconManaging
     private let historyManager: HistoryManaging
-    private let featureFlagger: FeatureFlagger
     private let fireModeCapability: FireModeCapable
     private let dataClearingCapability: DataClearingCapable
     private let appSettings: AppSettings
@@ -193,7 +205,6 @@ class FireExecutor: FireExecuting {
         self.downloadManager = downloadManager
         self.favicons = favicons
         self.historyManager = historyManager
-        self.featureFlagger = featureFlagger
         self.idManager = idManager
         self.dataStoreWarmupWorker = dataStoreWarmupWorker
         self.fireModeCapability = FireModeCapability.create()
@@ -266,13 +277,10 @@ class FireExecutor: FireExecuting {
     func burn(request: FireRequest,
               applicationState: DataStoreWarmup.ApplicationState) async {
         let singleTabMeasurement: DataClearingPixelsReporter.Measurement?
-        let singleTabOptimizationEnabled: Bool
         if case .tab = request.scope {
-            singleTabOptimizationEnabled = featureFlagger.isFeatureOn(.singleTabBurnOptimization)
             singleTabMeasurement = pixelsReporter.beginMeasurement()
-            pixelsReporter.fireSingleTabBurnRequested(optimized: singleTabOptimizationEnabled, dropped: burnInProgress)
+            pixelsReporter.fireSingleTabBurnRequested(dropped: burnInProgress)
         } else {
-            singleTabOptimizationEnabled = false
             singleTabMeasurement = nil
         }
         var tabClosureDuration: TimeInterval?
@@ -285,11 +293,11 @@ class FireExecutor: FireExecuting {
         }
 
         burnInProgress = true
-        let browserToolsToken = beginBrowserToolsClearing(browserToolsTarget(for: request.scope))
+        let browserToolsToken = browserToolsTarget(for: request.scope).flatMap { tabManager.browserToolsService.beginFireClearing($0) }
         defer {
             if let browserToolsToken { tabManager.browserToolsService.endClearing(browserToolsToken) }
         }
-        pixelsReporter.burnDidStart()
+        pixelsReporter.burnDidStart(request: request)
         // Leaving the app mid-Fire would otherwise suspend it with the burn half done.
         backgroundTask.begin()
         defer {
@@ -367,8 +375,7 @@ class FireExecutor: FireExecuting {
         // Reset prepared state for next burn cycle
         preparedOptions = []
         if let singleTabMeasurement {
-            pixelsReporter.fireSingleTabBurnFinished(optimized: singleTabOptimizationEnabled,
-                                                     measurement: singleTabMeasurement,
+            pixelsReporter.fireSingleTabBurnFinished(measurement: singleTabMeasurement,
                                                      tabClosure: tabClosureDuration)
         }
     }

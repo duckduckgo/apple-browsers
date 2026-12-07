@@ -7150,13 +7150,23 @@ extension MainViewController: OmniBarDelegate {
 
         let isiPad = UIDevice.current.userInterfaceIdiom == .pad
         controller.modalPresentationStyle = isiPad ? .popover : .pageSheet
+        let menuWidth: CGFloat = 391
 
         if let popoverController = controller.popoverPresentationController {
             popoverController.sourceView = omniBar.barView.menuButton
-            controller.preferredContentSize = CGSize(width: 391, height: contentHeight)
+            controller.preferredContentSize = CGSize(width: menuWidth, height: contentHeight)
 
             configureSheetPresentationController(popoverController.adaptiveSheetPresentationController)
         }
+
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
+            // On iPhone Duo's inner screen a page sheet spans the fold; a form sheet keeps the menu's width beside the vertical bar
+            controller.modalPresentationStyle = .formSheet
+            controller.preferredContentSize = CGSize(width: menuWidth, height: contentHeight)
+            controller.sheetPresentationController?.preferredPlacement = .trailing
+        }
+#endif
 
         if let sheet = controller.sheetPresentationController {
            configureSheetPresentationController(sheet)

@@ -310,11 +310,12 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Fades the pin with the titles.
     private func setOptionsButtonShown(_ isShown: Bool, animated: Bool) {
         optionsButton.isEnabled = isShown
-        // Faded out, it also leaves the accessibility tree, so VoiceOver can't land on it.
-        optionsButton.setAccessibilityElement(isShown)
+        // Hidden once faded out, so VoiceOver can't land on it.
+        if isShown { optionsButton.isHidden = false }
         let alpha: CGFloat = isShown ? 1 : 0
         guard animated, optionsButton.alphaValue != alpha, let layer = optionsButton.layer else {
             optionsButton.alphaValue = alpha
+            optionsButton.isHidden = !isShown
             return
         }
         let fade = CABasicAnimation(keyPath: "opacity")
@@ -324,8 +325,17 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let (c1x, c1y, c2x, c2y) = TabSidebarMetrics.unfurlTimingControlPoints
         fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
         fade.timingFunction = isShown ? CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y) : CAMediaTimingFunction(name: .easeOut)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeMainThread {
+                // A toggle back during the fade keeps it shown.
+                guard let self, self.optionsButton.alphaValue == 0 else { return }
+                self.optionsButton.isHidden = true
+            }
+        }
         optionsButton.alphaValue = alpha
         layer.add(fade, forKey: "unfurlFade")
+        CATransaction.commit()
     }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {

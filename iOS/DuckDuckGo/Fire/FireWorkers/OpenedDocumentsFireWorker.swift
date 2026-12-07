@@ -37,30 +37,26 @@ struct OpenedDocumentsFireWorker: FireExecutorWorker {
 
     @MainActor
     func burnNormalModeData() async {
-        removeCopiesNotShownInOpenTabs()
+        removeCopiesNotShown(by: tabManager.allTabsModel.tabs)
     }
 
     @MainActor
     func burnFireModeData() async {
-        removeCopiesNotShownInOpenTabs()
+        removeCopiesNotShown(by: tabManager.allTabsModel.tabs)
     }
 
+    /// The burned tab may have navigated away from its PDF, so its current URL can't identify the copy.
     @MainActor
     func burnTabData(tabViewModel: TabViewModel, domains: [String]) async {
-        guard let shownURL = tabViewModel.tab.link?.url, shownURL.isFileURL else { return }
-        let otherTabs = tabManager.allTabsModel.tabs.filter { $0.uid != tabViewModel.tab.uid }
-        let copyDirectory = shownURL.resolvingSymlinksInPath().deletingLastPathComponent()
-        guard copyDirectory.deletingLastPathComponent().path == OpenedDocuments.directory.resolvingSymlinksInPath().path,
-              !copyDirectories(shownBy: otherTabs).contains(copyDirectory.path) else { return }
-        try? fileManager.removeItem(at: copyDirectory)
+        removeCopiesNotShown(by: tabManager.allTabsModel.tabs.filter { $0.uid != tabViewModel.tab.uid })
     }
 
     /// Clearing data can keep tabs open, and deleting the copy a tab shows would break its reload.
     @MainActor
-    private func removeCopiesNotShownInOpenTabs() {
+    private func removeCopiesNotShown(by tabs: [Tab]) {
         let directory = OpenedDocuments.directory.resolvingSymlinksInPath()
         guard let copyDirectories = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
-        let shownCopyDirectories = self.copyDirectories(shownBy: tabManager.allTabsModel.tabs)
+        let shownCopyDirectories = self.copyDirectories(shownBy: tabs)
         for copyDirectory in copyDirectories where !shownCopyDirectories.contains(copyDirectory.resolvingSymlinksInPath().path) {
             try? fileManager.removeItem(at: copyDirectory)
         }

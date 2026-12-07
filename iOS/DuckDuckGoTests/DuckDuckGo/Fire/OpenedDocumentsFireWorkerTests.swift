@@ -46,6 +46,17 @@ final class OpenedDocumentsFireWorkerTests: XCTestCase {
         XCTAssertFalse(copyExists(shownBy: burnedTab))
     }
 
+    func testWhenTabThatNavigatedAwayFromItsCopyIsBurned_ThenTheCopyIsDeleted() async throws {
+        let tabShowingCopy = try makeTabShowingNewCopy()
+        let burnedTab = Tab(link: Link(title: nil, url: URL(string: "https://example.com")!))
+        let otherTab = Tab(link: Link(title: nil, url: URL(string: "https://example.org")!))
+        tabManager.allTabsModel = TabsModel(tabs: [burnedTab, otherTab], desktop: false)
+
+        await makeWorker().burnTabData(tabViewModel: TabViewModel(tab: burnedTab, historyManager: MockHistoryManager()), domains: [])
+
+        XCTAssertFalse(copyExists(shownBy: tabShowingCopy))
+    }
+
     func testWhenTabIsBurnedAndAnotherTabShowsTheSameCopy_ThenTheCopyIsKept() async throws {
         let burnedTab = try makeTabShowingNewCopy()
         let otherTab = Tab(link: burnedTab.link)

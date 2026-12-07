@@ -682,13 +682,24 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         let modulesTransform = CGAffineTransform(translationX: 0, y: focusedPose?.modulesOffset ?? 0)
         let moduleViews = focusedModuleViews
         if areFocusedModulesHidden {
-            UIView.performWithoutAnimation { moduleViews.forEach { $0.transform = modulesTransform } }
+            UIView.performWithoutAnimation {
+                moduleViews.forEach { $0.transform = modulesTransform }
+                showEscapeHatchAtOnce()
+            }
             areFocusedModulesHidden = false
         }
         for moduleView in moduleViews {
             moduleView.alpha = 1
             moduleView.transform = modulesTransform
         }
+    }
+
+    private func showEscapeHatchAtOnce() {
+        guard let escapeHatchView = blocks.first(where: { $0.id == .escapeHatch })?.viewController.view else { return }
+        // The focused Duck.ai layer drops its own escape hatch in the same frame the page takes over,
+        // so any fade in here leaves the hatch missing for a moment on the switch back to Search.
+        escapeHatchView.layer.removeAnimation(forKey: "opacity")
+        escapeHatchView.alpha = 1
     }
 
     private func hideFocusedModules(animated: Bool) {

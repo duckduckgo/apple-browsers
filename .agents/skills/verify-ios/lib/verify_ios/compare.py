@@ -164,10 +164,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
             f.write(report(mod, cmp, devices_out, attempt))
     finally:
         harness._restore(handlers)
-    if after:   # the attempt is this checkout's run; base failing and head passing is the bug reproduced and fixed
-        usage.proved(path, mod, [_result(after, d) for d in devices], time.time() - t0, video=video, base="head",
-                     base_reproduced=any(o["before"].get("status") == "fail" and o["after"].get("status") == "pass"
-                                         for o in devices_out.values()))
+    if after:   # the attempt is this checkout's run; base failing and head passing, as expected, is the bug fixed
+        usage.proved(path, mod, [{"device": d, **_result(after, d)} for d in devices], time.time() - t0, video=video,
+                     base="head", comparisons={d: o["verdict"] for d, o in devices_out.items()},
+                     base_reproduced=any(o["verdict"] == "AS EXPECTED" and o["before"].get("status") == "fail" and
+                                         o["after"].get("status") == "pass" for o in devices_out.values()))
     any_problems = problems or any(o[s].get("problems") for o in devices_out.values() for s in ("before", "after"))
     code = exit_code([o["verdict"] for o in devices_out.values()], bool(any_problems))
     return code, dict(proof=proof, evidence=attempt, report=f"{attempt}/report.md", base=sha,

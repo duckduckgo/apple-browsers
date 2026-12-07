@@ -1,10 +1,15 @@
-"""Fire-and-forget pixel GETs, the way .github/actions/send-pixel sends the CI pixels.
+"""Pixel GETs, the way .github/actions/send-pixel sends the CI pixels, but never from the command that made them.
+
+In the background mode Telemetry uses, send() only queues the event and starts a detached flusher, at most one at a
+time. The flusher waits a random 1–5 minutes, then sends everything queued in random order with a fixed User-Agent, so
+a command never waits on the network and when a pixel arrives says little about when its run happened. (Tests inject a
+transport and send in the foreground.)
 
 A send that fails (no network, a proxy refusing, a 5xx) is queued in the state dir and the sender stays quiet for
 OFFLINE_S, queueing without trying, so a run offline pays the timeout once, not per event. The next send that gets
 through flushes the queue. Every payload is logged to sent.jsonl, capped. Nothing here raises into the caller.
 """
-import json, os, time, urllib.error, urllib.parse, urllib.request
+import json, os, random, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 from . import schema, store
 
@@ -16,12 +21,16 @@ QUEUE_MAX_AGE_S = 7 * 86400
 FLUSH_MAX = 50             # per send
 FLUSH_BUDGET_S = 3
 LOG_MAX_BYTES = 256 * 1024
+USER_AGENT = "verify-telemetry"
+DELAY_S = (60, 300)        # the background flusher's wait before sending
+BACKGROUND_BUDGET_S = 120  # and how long it may keep sending
 
 
 def urllib_transport(url, timeout):
     """The HTTP status. Raises on a network error; HTTPError is a status, not an error."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=timeout) as r:
+        req = urllib.request.Request(url, method="GET", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
@@ -32,8 +41,10 @@ def url_for(name, params):
 
 
 class Sender:
-    def __init__(self, directory, transport=None, now=None, timeout=TIMEOUT_S):
+    def __init__(self, directory, transport=None, now=None, timeout=TIMEOUT_S, background=None, spawn=None):
         self.dir = directory
+        self.background = transport is None if background is None else background
+        self.spawn = spawn or spawn_flusher
         self.transport = transport or urllib_transport
         self.now = now or time.time
         self.timeout = timeout
@@ -49,6 +60,12 @@ class Sender:
             return "error"
 
     def _send(self, name, params):
+        if self.background:
+            with store.locked(self.dir):
+                self._enqueue(name, params)
+                self._log(name, params, "queued")
+            self.kick()
+            return "queued"
         with store.locked(self.dir):
             offline = store.read_json(self.state_path, {}).get("offlineUntil", 0) > self.now()
             if offline:
@@ -78,15 +95,44 @@ class Sender:
             return "rejected"   # would fail again: don't queue it
         return "failed"
 
-    def flush(self):
-        """Send queued events, oldest first, until one fails or the budget runs out. The number sent."""
+    def kick(self):
+        """Start the background flusher unless one is already waiting or sending."""
+        path = os.path.join(self.dir, "flusher.json")
+        with store.locked(self.dir):
+            if store.read_json(path, {}).get("until", 0) > self.now():
+                return False
+            store.write_json(path, dict(until=self.now() + DELAY_S[1] + BACKGROUND_BUDGET_S + 60))
+        try:
+            self.spawn(self.dir)
+            return True
+        except Exception:
+            with store.locked(self.dir):
+                store.write_json(path, {})
+            return False
+
+    def flush_later(self, sleep=time.sleep, rng=random):
+        """The background flusher's body: wait, then send everything queued (in random order), then step aside."""
+        try:
+            sleep(rng.uniform(*DELAY_S))
+            with store.locked(self.dir):
+                offline = store.read_json(self.state_path, {}).get("offlineUntil", 0) > self.now()
+            if not offline:
+                self.flush(budget=BACKGROUND_BUDGET_S, max_n=QUEUE_MAX, rng=rng)
+        finally:
+            with store.locked(self.dir):
+                store.write_json(os.path.join(self.dir, "flusher.json"), {})
+
+    def flush(self, budget=FLUSH_BUDGET_S, max_n=FLUSH_MAX, rng=None):
+        """Send queued events, oldest first (or in random order with rng), until one fails or the budget runs out.
+        The number sent."""
         sent, t0 = 0, self.now()
-        while sent < FLUSH_MAX and self.now() - t0 < FLUSH_BUDGET_S:
+        while sent < max_n and self.now() - t0 < budget:
             with store.locked(self.dir):
                 items = self._queued()
                 if not items:
                     return sent
-                head, rest = items[0], items[1:]
+                i = rng.randrange(len(items)) if rng else 0
+                head, rest = items[i], items[:i] + items[i + 1:]
                 self._write_queue(rest)   # take it out first, so two flushing processes never both send it
             name, params = head.get("name"), schema_clean(head.get("name"), head.get("params"))
             status = self._try(name, params) if params is not None else "rejected"
@@ -129,6 +175,14 @@ class Sender:
     def clear_queue(self):
         with store.locked(self.dir):
             self._write_queue([])
+
+
+def spawn_flusher(directory):
+    """A detached `python3 -I` that runs Sender(directory).flush_later() and outlives the command."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from telemetry import sender; sender.Sender(sys.argv[2]).flush_later()"
+    subprocess.Popen([sys.executable, "-I", "-c", code, here, directory], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
 
 
 def schema_clean(name, params):

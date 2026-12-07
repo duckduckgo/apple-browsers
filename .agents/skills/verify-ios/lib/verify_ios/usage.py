@@ -28,6 +28,7 @@ SELFTEST_STEPS = (("simulator ready", "sim_boot"), ("built", "build"), ("tool te
 ATTEMPT_DIR = re.compile(r"\d{8}-\d{6}-(.+)-[0-9a-f]{4}$")   # harness._new_attempt's folder names
 
 REAPED = 0      # simulators this command reaped before it ran (set by bin/verify-ios), sent on its first attempt
+PROVED = False  # this process sent a prove's attempt pixels (else finished() sends `refused`)
 _tel = None
 
 
@@ -94,7 +95,9 @@ def fail_kind(r):
         return failed[0].get("kind") or "check_other"
     stop = r.get("stop") or {}
     if stop.get("phase") == "proof":
-        return "check_other" if stop.get("error") == "AssertionError" else "action_failed"
+        if stop.get("error") == "AssertionError":
+            return "check_other"
+        return "element_missing" if stop.get("absent") else "action_failed"
     if not any(c.get("ok") and c.get("kind") != "app_not_foreground" for c in r.get("checks") or []):
         return "no_checks"   # the harness's own foreground check doesn't count: the proof verified nothing
     return "check_other"
@@ -117,6 +120,8 @@ def error_category(r, failed_spans=()):
             return category
     if any(layer in ("runner", "driver") for layer, _ in failed):
         return "runner"
+    if stop.get("phase") == "proof":
+        return "proof_code"   # the proof raised with nothing underneath failing: its own code (a NameError, say)
     return "other"
 
 
@@ -127,11 +132,16 @@ def problem_category(problems):
     return "cleanup" if any(re.search(r"\bundo\b|clean|left|still running|delete", p or "") for p in problems) else "evidence"
 
 
-def run_params(r, live=(), video=True, base="none"):
+COMPARISON = {"AS EXPECTED": "as_expected", "UNEXPECTED": "unexpected", "INCONCLUSIVE": "inconclusive",
+              "CANCELLED": "cancelled"}
+
+
+def run_params(r, live=(), video=True, base="none", comparison=None):
     """The attempt params for one device result (harness result dict or result.json)."""
     status, stop = r.get("status"), r.get("stop") or {}
     outcome = "unsupported" if status == "error" and stop.get("error") == "Unsupported" else status
-    p = dict(device=r.get("device"), outcome=outcome, base=base, runtime=runtime_major())
+    p = dict(device=r.get("device"), outcome=outcome, base=base, runtime=runtime_major(),
+             comparison=COMPARISON.get(comparison))
     trace = os.path.join(r["evidence"], vtrace_file()) if r.get("evidence") else None
     if trace and os.path.exists(trace):
         s = vtrace.summarize(trace)
@@ -164,20 +174,27 @@ def overall(outcomes):
     """One outcome for the flow store: any fail is a verdict, then infra trouble, then pass."""
     for o in ("fail", "error", "unsupported", "busy", "cancelled"):
         if o in outcomes:
-            return "error" if o == "unsupported" else o
+            return o   # unsupported is neither a verdict nor an infra error
     return "pass" if outcomes else "error"
 
 
 # ---------------------------------------------------------------- prove
 @safe
-def proved(path, mod, results, secs, video=True, base="none", base_reproduced=False):
+def proved(path, mod, results, secs, video=True, base="none", base_reproduced=False, comparisons=None):
     """After `prove` (base: none | base | head): send one attempt pixel per device run, record the attempt in its flow
-    (not for the base run of --base, which isn't the proof's attempt), and write each <device>/run.json."""
+    (not for the base run of --base, which isn't the proof's attempt), and write each <device>/run.json.
+    comparisons: {device: compare verdict} for base=head. A prove that ran no device sends `refused` instead."""
+    global PROVED
+    PROVED = True
     live = getattr(mod, "LIVE", []) if mod is not None else []
-    pairs = [(r, run_params(r, live, video, base)) for r in results if r.get("device") in env.PORT_OFFSET]
+    pairs = [(r, run_params(r, live, video, base, (comparisons or {}).get(r.get("device"))))
+             for r in results if r.get("device") in env.PORT_OFFSET]
     stale = next((r["stop"] for r in results if (r.get("stop") or {}).get("phase") == "build"), None)
     if stale:
         stale_refused(stale.get("stale"))
+    if not pairs:
+        cancelled = any(r.get("status") == "cancelled" for r in results)
+        return refused("stale_build" if stale else "cancelled" if cancelled else "other", base)
     if pairs and REAPED:
         pairs[0][1]["reaped"] = REAPED
     runs = [{k: v for k, v in p.items() if not k.startswith("_")} for _, p in pairs]
@@ -208,6 +225,14 @@ def proved(path, mod, results, secs, video=True, base="none", base_reproduced=Fa
 
 
 @safe
+def refused(reason, base="none"):
+    """A prove that ran no device (preflight problems, a stale build, every device busy, cancelled first)."""
+    global PROVED
+    PROVED = True
+    return tel().emit("refused", reason=reason, base=base)
+
+
+@safe
 def stale_refused(stale):
     parts = set(stale or [])
     kind = "both" if parts == {"app", "runner"} or not parts else next(iter(parts))
@@ -218,6 +243,8 @@ def stale_refused(stale):
 @safe
 def start(cmd):
     """Before any command: selftest marks everything it runs as a test; then idle flows are closed and sent."""
+    global PROVED
+    PROVED = False
     if cmd == "telemetry":
         return None   # `telemetry off` must not send anything first
     if cmd == "selftest" and os.environ.get(ENV, "").lower() not in ("0", "off", "false", "no"):
@@ -254,6 +281,11 @@ def _outcome(code):
 def finished(args, code, out, secs, pre=None):
     """After a command (prove sends its own pixels from the harness)."""
     c, t = args.cmd, tel()
+    if c == "prove" and not PROVED:   # it stopped before any device ran: preflight problems, busy, a bad --base ref
+        return refused("busy" if code == env.EXIT_BUSY else "cancelled" if code == 130 else
+                       "preflight" if (out or {}).get("preflight") else
+                       "stale_build" if (out or {}).get("code") == "BUILD_NOT_CURRENT" else "other",
+                       "head" if getattr(args, "base", None) else "none")
     if code == env.EXIT_BUSY:
         return None   # refused before it did anything
     if c == "new-proof":
@@ -264,6 +296,8 @@ def finished(args, code, out, secs, pre=None):
         return None
     if c in EXPLORE:
         return t.note(env.ROOT, None, "explore", secs)
+    if c in ("build", "setup", "selftest"):
+        t.mark()   # starts the agent session's token cursor, so the next flow is charged from here
     if c == "build":
         kind = "app" if args.app_only else "runner" if args.runner_only else "both"
         return t.emit("build", kind=kind, outcome=_outcome(code), seconds=secs, **(pre or {}))

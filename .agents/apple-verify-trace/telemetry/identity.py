@@ -53,11 +53,6 @@ def invoked_by(environ=None):
     return "terminal"
 
 
-def remote(environ=None):
-    e = os.environ if environ is None else environ
-    return 1 if e.get("SSH_CONNECTION") or e.get("SSH_TTY") else 0
-
-
 def _xcode_major(environ):
     dev = environ.get("DEVELOPER_DIR")
     if not dev:

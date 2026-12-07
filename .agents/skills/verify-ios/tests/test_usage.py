@@ -57,6 +57,7 @@ class UsageTests(unittest.TestCase):
         self.t = Telemetry("ios", home=self.home, transport=self.net, environ={"VERIFY_IOS_TELEMETRY": "test"},
                            stderr=io.StringIO())
         usage.use(self.t)
+        usage.PROVED = False
         self.fp = "build-1"
         self.fake = FakeDevice()
         self.saved = (harness.Device, harness.fixture, harness.Pixels, harness.WideEvents, harness.fixture_release,
@@ -106,8 +107,8 @@ class UsageTests(unittest.TestCase):
                          [("m_dev_apple_verify_ios_attempt", "iphone"), ("m_dev_apple_verify_ios_attempt", "ipad")])
         for name, params in sent:
             allowlisted(self, name, params)
-            self.assertEqual((params["outcome"], params["attempt_n"], params["transition"], params["test"]),
-                             ("pass", "1", "first", "1"))
+            self.assertEqual((params["outcome"], params["transition"], params["test"], "attempt_n" in params),
+                             ("pass", "first", "1", False))
             self.assertIn("total_s", params)
             self.assertIn("drive_s", params, "stage seconds come from the device run's trace")
         for dev in ("iphone", "ipad"):
@@ -120,7 +121,7 @@ class UsageTests(unittest.TestCase):
         for body, kind in (('    ios.check("the thing", False)\n', "check_other"),
                            ('    ios.expect_pixel("m_some_pixel", timeout=0)\n', "check_pixel"),
                            ('    ios.expect_visible("id=gone", timeout=0)\n', "check_visible"),
-                           ('    ios.tap("id=gone")\n', "action_failed"),
+                           ('    ios.tap("id=gone")\n', "element_missing"),
                            ('    pass\n', "no_checks")):
             with self.subTest(kind):
                 self.fake.absent = {"id=gone"}
@@ -144,7 +145,8 @@ class UsageTests(unittest.TestCase):
     def test_error_categories_come_from_the_failed_span(self):
         span = lambda layer, name, error="Failed: x": dict(layer=layer, name=name, end_attrs=dict(error=error))  # noqa
         proof = dict(status="error", stop=dict(phase="proof", error="RuntimeError"))
-        self.assertEqual(usage.error_category(proof, [span("runner", "wait")]), "other", "a failed poll is not the cause")
+        self.assertEqual(usage.error_category(proof, [span("runner", "wait")]), "proof_code",
+                         "a failed poll is not the cause: the proof's own code raised")
         self.assertEqual(usage.error_category(proof, [span("runner", "tap", "RuntimeError: runner unreachable")]),
                          "runner")
         r = dict(status="error", stop=dict(phase="setup", error="SetupFailed"))
@@ -166,7 +168,7 @@ class UsageTests(unittest.TestCase):
         self.prove('    ios.check("the thing", False)\n', '["iphone"]')
         self.prove('    ios.check("the thing", True)\n', '["iphone"]')
         [(_, p)] = self.net.sent("attempt")[-1:]
-        self.assertEqual((p["attempt_n"], p["transition"]), ("2", "proof_edit"))
+        self.assertEqual(p["transition"], "proof_edit")
         flow = self.close()
         allowlisted(self, "m_dev_apple_verify_ios_flow", flow)
         self.assertEqual((flow["end_state"], flow["attempts"], flow["proof_edits"], flow["devices"], flow["test"]),
@@ -221,10 +223,11 @@ class UsageTests(unittest.TestCase):
         head = dict(device="iphone", status="pass", checks=[dict(ok=True)], evidence=None)
         usage.proved(self.proof, None, [base], 10, video=False, base="base")
         self.assertEqual(self.t.flows.open_flows(), {}, "the base run is not this proof's attempt")
-        usage.proved(self.proof, None, [head], 20, video=False, base="head", base_reproduced=True)
+        usage.proved(self.proof, None, [head], 20, video=False, base="head", base_reproduced=True,
+                     comparisons={"iphone": "AS EXPECTED"})
         sent = [p for _, p in self.net.sent("attempt")]
-        self.assertEqual([(p["base"], p["outcome"], p.get("fail_kind"), p.get("attempt_n")) for p in sent],
-                         [("base", "fail", "check_web_text", None), ("head", "pass", None, "1")])
+        self.assertEqual([(p["base"], p["outcome"], p.get("fail_kind"), p.get("comparison")) for p in sent],
+                         [("base", "fail", "check_web_text", None), ("head", "pass", None, "as_expected")])
         flow = self.close()
         self.assertEqual((flow["base_reproduced"], flow["end_state"]), ("1", "verified_first_try"))
 
@@ -248,11 +251,25 @@ class UsageTests(unittest.TestCase):
         got = [(n.rsplit("_", 1)[-1], {k: p[k] for k in p if k in ("kind", "outcome", "seconds", "cached",
                                                                     "other_builds", "failed_step")})
                for n, p in self.net.sent()]
-        self.assertEqual(got, [("build", dict(kind="runner", outcome="success", seconds="125", cached="1", other_builds="2")),
+        self.assertEqual(got, [("build", dict(kind="runner", outcome="success", seconds="120", cached="1", other_builds="2")),
                                ("setup", dict(kind="setup", outcome="failure", seconds="30", failed_step="sim_boot")),
                                ("setup", dict(kind="selftest", outcome="failure", seconds="300", failed_step="tests"))])
         for name, params in self.net.sent():
             allowlisted(self, name, params)
+
+    def test_a_prove_that_runs_no_device_sends_refused(self):
+        for code, out, reason in ((2, dict(preflight=["x"]), "preflight"), (env.EXIT_BUSY, {}, "busy"),
+                                  (130, {}, "cancelled"), (2, dict(code="BUILD_NOT_CURRENT"), "stale_build")):
+            with self.subTest(reason):
+                self.net.urls.clear()
+                usage.PROVED = False
+                usage.finished(types.SimpleNamespace(cmd="prove", base=None), code, out, 1)
+                [(_, p)] = self.net.sent("refused")
+                self.assertEqual((p["reason"], p["base"]), (reason, "none"))
+        self.net.urls.clear()
+        self.prove('    ios.check("the thing", True)\n', '["iphone"]')
+        usage.finished(types.SimpleNamespace(cmd="prove", base=None), 0, {}, 1)
+        self.assertEqual(self.net.sent("refused"), [], "a prove that ran sent its attempts instead")
 
     def test_selftest_marks_everything_it_runs_as_a_test(self):
         with mock.patch.dict(os.environ, {"VERIFY_IOS_TELEMETRY": ""}):

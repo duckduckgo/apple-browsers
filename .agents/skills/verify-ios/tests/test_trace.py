@@ -106,6 +106,14 @@ class WriterTests(unittest.TestCase):
             pass
         self.assertLessEqual(len(vtrace.read(path)[0]["attrs"]["big"]), vtrace.CAP + 1)
 
+    def test_a_trace_that_cant_be_opened_records_nothing_and_never_raises(self):
+        d = tempfile.mkdtemp()
+        os.mkdir(os.path.join(d, "trace.jsonl"))   # a stale directory where the file goes
+        with vtrace.activate(os.path.join(d, "trace.jsonl"), "harness", "run") as out:
+            with vtrace.span("harness", "setup"):
+                out["status"] = "pass"
+        self.assertEqual(out["status"], "pass")
+
     def test_no_trace_means_no_op(self):
         self.assertIsNone(vtrace.current())
         with vtrace.span("step", "nothing") as out:

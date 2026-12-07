@@ -51,9 +51,12 @@ class Trace:
     soon as it is written and a crash loses nothing already recorded."""
 
     def __init__(self, path, parent=None):
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.path = path
-        self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:   # a trace that can't be opened records nothing; it must never stop the run it traces
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        except OSError:
+            self.fd = None
         self.prefix = secrets.token_hex(2)
         self.seq = itertools.count(1)
         self.base_parent = parent

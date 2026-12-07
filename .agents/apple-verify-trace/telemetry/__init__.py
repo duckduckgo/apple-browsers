@@ -17,7 +17,8 @@ from . import flows, identity, schema, sender, store, tokens
 __all__ = ["Telemetry"]
 
 ENV = {"ios": "VERIFY_IOS_TELEMETRY", "macos": "VERIFY_MACOS_TELEMETRY"}
-ABOUT = ("Anonymous: no id is stored or sent. first_this_week=1 marks the first event this Mac sends in an ISO week; "
+ABOUT = ("Anonymous: no id is stored or sent, and numbers are rounded to 2 significant figures. Pixels are sent in "
+         "the background a few minutes later, in random order. first_this_week=1 marks the first event this Mac sends in an ISO week; "
          "the only state behind it is that week's name. The machine is described only by the Xcode and simulator iOS "
          "major versions. Agent token counts (thousands, by model) are read from the Claude Code or Codex session's "
          "own log; nothing else in it is read. Never paths, names or text.")
@@ -82,17 +83,19 @@ class Telemetry:
             if not self.enabled():
                 return "off"
             self._notice()
-            clean = schema.clean(event, {**self.common(), **params})
+            clean = schema.clean(event, {**self.common(test=params.get("test")), **params})
             return self.sender.send(schema.pixel_name(self.skill, event), clean)
         except Exception:
             return "error"
 
-    def common(self):
+    def common(self, test=False):
+        """The params every event carries. A flow passes its own test mark and invoked_by, recorded when its work ran:
+        a test flow closed by a real command must not use up the weekly flag."""
         if self._common is None:
             self._common = dict(v=schema.VERSION, invoked_by=identity.invoked_by(self.environ),
-                                remote=identity.remote(self.environ), **identity.toolchain(self.environ))
+                                **identity.toolchain(self.environ))
         out = dict(self._common)
-        if self.test:
+        if self.test or test:
             out["test"] = 1   # test events leave the weekly flag for the first real event
         elif identity.first_this_week(self.dir, self.now()):
             out["first_this_week"] = 1
@@ -104,28 +107,39 @@ class Telemetry:
         """A new-proof, check or explore command (proof=None for explore). Closes and sends idle flows."""
         snap = self._tokens()
         return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s, test=self.test,
-                                                              tokens=snap)))
+                                                              tokens=snap, invoked_by=self._invoked_by())))
 
     def attempt(self, worktree, proof, proof_hash, build_fp, outcome, runs=(), **flow_extra):
         """One `prove`: records it in its flow, then sends one attempt event per device run in `runs` (dicts of attempt
-        params) with attempt_n, transition and flake filled in. Returns that info, or None when off or broken."""
+        params) with transition and flake filled in (attempt_n stays local, in run.json). Returns that info, or None
+        when off or broken."""
         snap = self._tokens()
 
         def call():
             devices = [r.get("device") for r in runs if r.get("device")]
             return self.flows.record_attempt(worktree, proof, proof_hash, build_fp, outcome, devices, test=self.test,
-                                             tokens=snap, **flow_extra)
+                                             tokens=snap, invoked_by=self._invoked_by(),
+                                             device_outcomes={r["device"]: r.get("outcome") for r in runs
+                                                              if r.get("device")}, **flow_extra)
         info = self._flow_call(call)
         if info:
             for run in runs:
-                self.emit("attempt", **{**run, **info})
+                self.emit("attempt", **{**run, **{k: v for k, v in info.items() if k != "attempt_n"}})
         return info
+
+    def mark(self):
+        """A command outside any flow (build, setup): starts its agent session's token cursor."""
+        snap = self._tokens()
+        return self._flow_call(lambda: (None, self.flows.mark(snap) or []))
 
     def close(self, worktree, proof):
         return self._flow_call(lambda: (None, self.flows.close(worktree, proof)))
 
     def close_idle(self):
         return self._flow_call(lambda: (None, self.flows.close_idle()))
+
+    def _invoked_by(self):
+        return self.common(test=True).get("invoked_by")
 
     def _tokens(self):
         """This command's agent session token totals (read outside the store's lock), or None."""

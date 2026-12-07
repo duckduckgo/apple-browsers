@@ -9,9 +9,12 @@ import re
 
 PREFIX = "m_dev_apple_verify_"
 SKILLS = ("ios", "macos")
-VERSION = 3   # bump when a param's meaning changes, so dashboards can split old from new.
+VERSION = 4   # bump when a param's meaning changes, so dashboards can split old from new.
 #               2: engineer, chip, ram and macos removed; first_this_week added
 #               3: tokens event and the flow's tokens_tracked added
+#               4: numbers rounded to 2 significant figures; attempt_n, remote and runner_restarts removed;
+#                  tokens_tracked → tokens (none/partial/full); element_missing, proof_code, comparison and the
+#                  refused event added; verified_after_app_fix needs the same proof failing then passing on one device
 
 
 class Enum:
@@ -26,10 +29,12 @@ class Enum:
 
 
 class Num:
-    """An integer in [lo, hi]. Floats round; bools become 0/1; anything else, or out of range, is dropped."""
+    """An integer in [lo, hi]. Floats round; bools become 0/1; anything else, or out of range, is dropped.
+    With sig, a value of 100 or more is rounded to that many significant figures (1234 → 1200), so an exact duration or
+    count can't single out a run: steps of at most 10% for sig=2."""
 
-    def __init__(self, lo, hi):
-        self.lo, self.hi = lo, hi
+    def __init__(self, lo, hi, sig=None):
+        self.lo, self.hi, self.sig = lo, hi, sig
 
     def clean(self, v):
         if isinstance(v, bool):
@@ -42,7 +47,9 @@ class Num:
             v = int(v)
         if not isinstance(v, int) or not self.lo <= v <= self.hi:
             return None
-        return str(v)
+        if self.sig and abs(v) >= 10 ** self.sig:
+            v = int(round(v, self.sig - len(str(abs(v)))))
+        return str(min(v, self.hi))
 
 
 class EnumList:
@@ -59,8 +66,8 @@ class EnumList:
 
 
 BOOL = Num(0, 1)
-COUNT = Num(0, 10_000)
-SECONDS = Num(0, 7 * 24 * 3600)
+COUNT = Num(0, 10_000, sig=2)
+SECONDS = Num(0, 7 * 24 * 3600, sig=2)
 DEVICES = ("iphone", "ipad", "mac")
 
 # On every event: what started it and which toolchain, never who.
@@ -69,7 +76,6 @@ COMMON = {
     "test": BOOL,
     "first_this_week": Num(1, 1),                    # the first event this Mac sends in an ISO week; absent otherwise
     "invoked_by": Enum("dstack", "claude", "codex", "terminal", "ci"),
-    "remote": BOOL,                                  # over SSH
     "xcode": Num(10, 99),                            # major version
 }
 
@@ -88,17 +94,20 @@ GAPS = {
 
 FAIL_KINDS = ("check_pixel", "check_wide_event", "check_visible", "check_hidden", "check_url", "check_web_text",
               "check_focus", "check_eventually", "check_other", "no_checks", "app_not_foreground",
-              "action_failed")   # a proof step (tap, type, a steps.* call) failed before any check did
+              "action_failed",     # a proof step (tap, type, a steps.* call) failed before any check did
+              "element_missing")   # ...because an element it needed never showed (not found or timed out)
 ERROR_CATEGORIES = ("stale_build", "sim_boot", "install", "launch", "runner", "telemetry_capture", "evidence",
-                    "cleanup", "other")
+                    "cleanup", "proof_code",   # the proof's own code raised (a NameError, say): the proof's fault
+                    "other")
 TRANSITIONS = ("first", "after_pass", "proof_edit", "app_change", "both", "retry")
 # Models, as tokens.model_name() writes them: a family and version, never a raw id. Anything else is "other".
 _V = [f"{a}{b}" for a in range(3, 10) for b in ("", *(f".{n}" for n in range(10)))]
 GPT_SUFFIXES = ("", "-sol", "-luna", "-terra", "-astra", "-codex", "-codex-max", "-codex-mini", "-mini", "-nano", "-pro")
 MODELS = tuple(f"{fam}-{v}" for fam in ("opus", "sonnet", "haiku", "fable") for v in _V) + \
     tuple(f"gpt-{v}{s}" for v in _V if not v.startswith("3") for s in GPT_SUFFIXES) + ("other",)
-KTOKENS = Num(0, 9_999_999)   # thousands of tokens, rounded: up to 10 billion, and too coarse to carry an id
+KTOKENS = Num(0, 9_999_999, sig=2)   # thousands of tokens, to 2 significant figures: up to 10 billion
 
+COMPARISONS = ("as_expected", "unexpected", "inconclusive", "cancelled")
 END_STATES = ("verified_first_try", "verified_after_app_fix", "verified_after_proof_fixes", "verified_after_retry",
               "not_verified", "abandoned")
 
@@ -122,7 +131,8 @@ EVENTS = {
         "devices": EnumList(*DEVICES),
         "maps": COUNT,             # feature maps used
         "no_map": BOOL,            # touched an area with no feature map
-        "tokens_tracked": BOOL,    # an agent session's token log was read; its counts are in the tokens events
+        "tokens": Enum("none", "partial", "full"),   # the agent's spend in the tokens events: none (no agent log),
+        #                                              partial (some of it unseen), full (every command's share)
         **GAPS,
     },
     # Once per agent model used in a verification, sent with its flow: what the agent spent from the flow's first
@@ -141,14 +151,19 @@ EVENTS = {
         "error_category": Enum(*ERROR_CATEGORIES),
         "transition": Enum(*TRANSITIONS),
         "flake": BOOL,
-        "attempt_n": Num(1, 10_000),
         "device": Enum(*DEVICES),
         "runtime": Num(10, 99),    # OS major version on the device
         "base": Enum("none", "head", "base"),
+        "comparison": Enum(*COMPARISONS),   # on base=head: the device's --base verdict
         "setup_s": SECONDS, "boot_s": SECONDS, "install_s": SECONDS, "launch_s": SECONDS, "drive_s": SECONDS,
         "evidence_s": SECONDS, "cleanup_s": SECONDS, "other_s": SECONDS, "unlogged_s": SECONDS, "total_s": SECONDS,
-        "reaped": COUNT, "runner_restarts": COUNT, "slow_simctl": COUNT, "recording_failed": BOOL,
+        "reaped": COUNT, "slow_simctl": COUNT, "recording_failed": BOOL,
         **GAPS,
+    },
+    # A `prove` that ran no device: refused before it started.
+    "refused": {
+        "reason": Enum("preflight", "stale_build", "busy", "cancelled", "other"),
+        "base": Enum("none", "head", "base"),
     },
     # Once per build.
     "build": {

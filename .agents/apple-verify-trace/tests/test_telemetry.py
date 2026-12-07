@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
 
     def telemetry(self, environ=None, **kw):
         t = Telemetry("ios", home=self.home, transport=self.net, environ=environ or {}, now=self.clock, stderr=self.err, **kw)
-        t._common = dict(v=1, invoked_by="terminal", remote=0, xcode=26)  # no xcode-select in tests
+        t._common = dict(v=1, invoked_by="terminal", xcode=26)  # no xcode-select in tests
         return t
 
 
@@ -96,6 +96,13 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(clean(devices="iphone,android"), {})
         self.assertEqual(clean(devices=[]), {})
         self.assertEqual(clean(attempts=[1]), {})
+
+    def test_big_numbers_keep_two_significant_figures(self):
+        clean = lambda **p: schema.clean("flow", p)  # noqa: E731
+        self.assertEqual(clean(wall_s=95, active_s=1234, attempts=7, checks=168), dict(wall_s="95", active_s="1200",
+                                                                                    attempts="7", checks="170"))
+        self.assertEqual(schema.clean("tokens", dict(input_k=1234.4, cache_read_k=9_999_999)),
+                         dict(input_k="1200", cache_read_k="9999999"))
 
     def test_pixel_names(self):
         self.assertEqual(schema.pixel_name("ios", "flow"), "m_dev_apple_verify_ios_flow")
@@ -167,6 +174,49 @@ class SenderTests(Base):
         s.flush()
         self.assertEqual(self.net.sent(), [("m_dev_apple_verify_ios_setup", {"outcome": "success"})])
         self.assertEqual(s._queued(), [])
+
+    def test_background_send_only_queues_and_starts_one_flusher(self):
+        spawned = []
+        s = sender.Sender(self.dir, self.net, self.clock, background=True, spawn=spawned.append)
+        self.assertEqual(s.send("m_dev_apple_verify_ios_setup", {"outcome": "success"}), "queued")
+        self.assertEqual(s.send("m_dev_apple_verify_ios_build", {"outcome": "success"}), "queued")
+        self.assertEqual((self.net.urls, spawned), ([], [self.dir]), "nothing sent; one flusher for both")
+
+        class Rng:
+            def uniform(self, lo, hi):
+                return hi
+
+            def randrange(self, n):
+                return n - 1   # newest first: the order isn't the order the runs happened in
+        waited = []
+        s.flush_later(sleep=waited.append, rng=Rng())
+        self.assertEqual(waited, [sender.DELAY_S[1]])
+        self.assertEqual([n for n, _ in self.net.sent()], ["m_dev_apple_verify_ios_build", "m_dev_apple_verify_ios_setup"])
+        s.send("m_dev_apple_verify_ios_setup", {"outcome": "success"})
+        self.assertEqual(len(spawned), 2, "a finished flusher steps aside for the next one")
+
+    def test_the_real_transport_sends_a_fixed_user_agent(self):
+        seen = {}
+
+        class Resp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout):
+            seen["ua"] = req.get_header("User-agent")
+            return Resp()
+        real = sender.urllib.request.urlopen
+        sender.urllib.request.urlopen = fake
+        try:
+            self.assertEqual(sender.urllib_transport("https://example.invalid/t/x", 1), 200)
+        finally:
+            sender.urllib.request.urlopen = real
+        self.assertEqual(seen["ua"], sender.USER_AGENT)
 
     def test_4xx_is_not_queued_and_queue_and_log_are_capped(self):
         s = self.make(Transport(status=400))
@@ -271,8 +321,29 @@ class FlowTests(Base):
                               base_reproduced=1, active_s=306, wall_s=181, devices=["ipad", "iphone"], not_found=3,
                               maps=2))
         self.assertEqual(schema.clean("flow", p)["devices"], "ipad,iphone")
-        self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - {"test", "_tokens"}, set(),
+        self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - set(schema.COMMON) - {"_tokens"}, set(),
                          "every flow param is in the allowlist (_tokens becomes tokens events)")
+
+    def test_an_app_fix_is_the_same_proof_failing_then_passing_on_one_device(self):
+        def es(*attempts):
+            st = flows.FlowStore(tempfile.mkdtemp(dir=self.home), self.clock)
+            for h, fp, outcome, dv in attempts:
+                self.attempt(st, h, fp, outcome, device_outcomes=dv)
+            return self.close(st)["end_state"]
+        self.assertEqual(es(("h1", "b1", "fail", {"iphone": "fail", "ipad": "pass"}),
+                            ("h1", "b2", "pass", {"iphone": "pass", "ipad": "pass"})), "verified_after_app_fix")
+        self.assertEqual(es(("h1", "b1", "fail", {"iphone": "fail"}), ("h1", "b2", "pass", {"ipad": "pass"})),
+                         "verified_after_retry", "a fail on one device and a pass on another prove nothing")
+        self.assertEqual(es(("h1", "b1", "fail", {"iphone": "fail"}), ("h2", "b2", "pass", {"iphone": "pass"})),
+                         "verified_after_proof_fixes", "the proof changed with the app: no app fix is claimed")
+
+    def test_a_long_prove_keeps_its_own_flow_open(self):
+        st = self.store()
+        self.attempt(st, "h1", "b1", "fail")
+        self.clock.t += flows.IDLE_S + 60   # the retry started 1 min before the cutoff and ran 2 min
+        info, closed = st.record_attempt(self.WT, "p", "h1", "b2", "pass", active_s=120)
+        self.assertEqual((info["transition"], closed), ("app_change", []))
+        self.assertEqual(self.close(st)["end_state"], "verified_after_app_fix")
 
     def test_explore_without_a_flow_records_nothing(self):
         st = self.store()
@@ -318,7 +389,7 @@ class TelemetryTests(Base):
         [(name, params)] = self.net.sent()
         self.assertEqual(name, "m_dev_apple_verify_ios_setup")
         self.assertEqual(params, dict(kind="selftest", outcome="success", seconds="41", v="1", invoked_by="terminal",
-                                      remote="0", xcode="26", first_this_week="1"))
+                                      xcode="26", first_this_week="1"))
 
     def test_idle_window_override_only_in_test_mode(self):
         self.assertEqual(self.telemetry({"VERIFY_IOS_TELEMETRY": "test", "VERIFY_IOS_TELEMETRY_IDLE_S": "5"}).flows.idle_s, 5)
@@ -367,9 +438,9 @@ class TelemetryTests(Base):
         self.clock.t += 60
         t.attempt("/tmp/wt", "p", "h1", "b2", "pass", runs=[dict(device="iphone", outcome="pass"),
                                                              dict(device="ipad", outcome="pass", total_s=80)])
-        got = [(p["device"], p["attempt_n"], p["transition"], p["flake"]) for _, p in self.net.sent()]
-        self.assertEqual(got, [("iphone", "1", "first", "0"), ("iphone", "2", "app_change", "0"),
-                               ("ipad", "2", "app_change", "0")])
+        got = [(p["device"], p["transition"], p["flake"], "attempt_n" in p) for _, p in self.net.sent()]
+        self.assertEqual(got, [("iphone", "first", "0", False), ("iphone", "app_change", "0", False),
+                               ("ipad", "app_change", "0", False)], "attempt_n stays local")
 
     def test_idle_close_emits_the_flow_event(self):
         t = self.telemetry()
@@ -500,23 +571,62 @@ class TokenTests(Base):
         self.assertIsNone(tokens.snapshot(dict(self.cenv)))   # no file yet
         self.assertIsNone(tokens.snapshot(dict(self.cenv, CLAUDE_CODE_SESSION_ID="../../*")))
 
-    def test_a_flow_sends_what_was_spent_between_its_first_and_last_command(self):
+    def sent(self):
+        out = {}
+        for n, p in self.net.sent():
+            out.setdefault(n.rsplit("_", 1)[-1], []).append(p)
+        return out
+
+    def test_a_flow_is_charged_what_the_session_spent_since_its_previous_verify_command(self):
         self.write(self.cpath, claude_line("m0", "claude-opus-5-5", 50_000, 9_000, 4_000_000, 100_000))   # before
         t = self.telemetry(environ=self.cenv)
-        t.note("/tmp/wt", "p", "new_proof")
+        t.mark()   # a build: the session's cursor starts here
         self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 2_000, 3_600, 1_500_000, 40_000), "a")
+        t.note("/tmp/wt", "p", "new_proof")
+        self.write(self.cpath, claude_line("m2", "claude-opus-5-5", 1_000, 1_000, 500_000, 0), "a")
         self.clock.t += 60
         t.attempt("/tmp/wt", "p", "h", "b", "pass", runs=[dict(device="iphone", outcome="pass")])
-        self.write(self.cpath, claude_line("m2", "claude-opus-5-5", 9_000_000, 9, 9, 9), "a")   # after: not counted
+        self.write(self.cpath, claude_line("m3", "claude-opus-5-5", 9_000_000, 9, 9, 9), "a")   # after: not counted
         self.clock.t += flows.IDLE_S + 1
         t.close_idle()
-        sent = dict((n.rsplit("_", 1)[-1], p) for n, p in self.net.sent())
-        self.assertEqual(sent["flow"]["tokens_tracked"], "1")
-        self.assertEqual(sent["tokens"], dict(sent["tokens"], agent="claude", model="opus-5.5", input_k="2", output_k="4",
-                                              cache_read_k="1500", cache_write_k="40", status="success",
-                                              end_state="verified_first_try"))
+        sent = self.sent()
+        self.assertEqual(sent["flow"][0]["tokens"], "full")
+        self.assertEqual(sent["tokens"], [dict(sent["tokens"][0], agent="claude", model="opus-5.5", input_k="3",
+                                               output_k="5", cache_read_k="2000", cache_write_k="40", status="success",
+                                               end_state="verified_first_try")])
         for name, params in self.net.sent():
             assert_anonymous(self, name, params, dict(SENTINELS, CLAUDE_CODE_SESSION_ID=self.SID))
+
+    def test_a_sessions_first_verify_command_makes_its_flow_partial(self):
+        self.write(self.cpath, claude_line("m0", "claude-opus-5-5", 50_000, 9_000, 0, 0))
+        t = self.telemetry(environ=self.cenv)
+        t.attempt("/tmp/wt", "p", "h", "b", "pass", runs=[dict(device="iphone", outcome="pass")])
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        sent = self.sent()
+        self.assertEqual((sent["flow"][0]["tokens"], "tokens" in sent), ("partial", False))
+
+    def test_overlapping_flows_are_each_charged_once(self):
+        t = self.telemetry(environ=self.cenv)
+        self.write(self.cpath, claude_line("m0", "claude-opus-5-5", 10_000, 0))
+        t.mark()
+        for i, proof in enumerate("abab", 1):   # A, B, A, B with 10k spent before each
+            self.write(self.cpath, claude_line(f"m{i}", "claude-opus-5-5", 10_000, 0), "a")
+            t.note("/tmp/wt", proof, "check")
+            self.clock.t += 60
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        self.assertEqual(sorted(p["input_k"] for p in self.sent()["tokens"]), ["20", "20"])
+
+    def test_an_older_snapshot_saved_late_charges_nothing(self):
+        st = flows.FlowStore(self.dir, self.clock)
+        snap = lambda n: dict(key="k", agent="claude", totals={"opus-5.5": [n, 0, 0, 0]})  # noqa: E731
+        st.mark(snap(10_000))
+        st.note("/tmp/wt", "p", "check", tokens=snap(20_000))
+        st.note("/tmp/wt", "p", "check", tokens=snap(15_000))   # read before the 20k one, saved after it
+        st.note("/tmp/wt", "p", "check", tokens=snap(30_000))
+        [p] = st.close("/tmp/wt", "p")
+        self.assertEqual([t["input_k"] for t in p["_tokens"]], [20.0])
 
     def test_without_an_agent_log_the_flow_says_so_and_sends_no_tokens(self):
         t = self.telemetry()
@@ -524,7 +634,20 @@ class TokenTests(Base):
         self.clock.t += flows.IDLE_S + 1
         t.close_idle()
         [(name, params)] = self.net.sent()
-        self.assertEqual((name, params["tokens_tracked"]), ("m_dev_apple_verify_ios_flow", "0"))
+        self.assertEqual((name, params["tokens"]), ("m_dev_apple_verify_ios_flow", "none"))
+
+    def test_codex_input_excludes_cache_reads_and_writes(self):
+        line = json.dumps(dict(type="event_msg", payload=dict(type="token_count", info=dict(total_token_usage=dict(
+            input_tokens=100, cached_input_tokens=40, cache_write_input_tokens=60, output_tokens=5)))))
+        self.write(self.xpath, codex_lines(("model", "gpt-6.2-sol")) + line + "\n")
+        self.assertEqual(tokens.snapshot(self.xenv)["totals"], {"gpt-6.2-sol": [0, 5, 40, 60]})
+
+    def test_a_claude_message_in_two_files_counts_once(self):
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 10, 5))
+        sub = os.path.join(os.path.dirname(self.cpath), self.SID, "subagents", "agent-1.jsonl")
+        os.makedirs(os.path.dirname(sub))
+        self.write(sub, claude_line("m1", "claude-opus-5-5", 10, 5))
+        self.assertEqual(tokens.snapshot(self.cenv)["totals"], {"opus-5.5": [10, 5, 0, 0]})
 
     def test_a_broken_log_never_breaks_a_command(self):
         os.makedirs(self.cpath + ".d")

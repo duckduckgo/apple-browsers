@@ -752,6 +752,12 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
     return result
 
 
+def _absent(e):
+    """The run stopped because an element never showed (runner NOT_FOUND or TIMEOUT), for the usage pixels."""
+    from .vt import ABSENT
+    return ((getattr(e, "extra", None) or {}).get("runner") or {}).get("code") in ABSENT
+
+
 TRACE = "trace.jsonl"   # per device: every step of the run with its timing (.agents/apple-verify-trace/vtrace.py)
 
 
@@ -794,7 +800,7 @@ def _traced_device_run(mod, device, evidence, keep, flags, device_obj, language,
         except SetupFailed as e:
             status, reason, stop = "error", f"setup: {e}", dict(phase="setup", error=type(e).__name__)
         except (Failed, AssertionError) as e:
-            stop = dict(phase=phase, error=type(e).__name__)
+            stop = dict(phase=phase, error=type(e).__name__, absent=_absent(e))
             status = "fail" if phase == "proof" else "error"
             reason = f"{'' if phase == 'proof' else phase + ': '}{type(e).__name__}: {e}"
             note_gap(e)

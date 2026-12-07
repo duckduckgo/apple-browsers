@@ -7,11 +7,11 @@ no tool calls, no ids. Lines are filtered by a substring before they are parsed,
 
 - Claude Code: CLAUDE_CODE_SESSION_ID names <config>/projects/*/<session>.jsonl (config is CLAUDE_CONFIG_DIR or
   ~/.claude), plus its subagents/*.jsonl. Each assistant message carries message.usage and message.model; one message
-  is written once per content block, so counts are taken once per message id (the largest seen).
+  is written once per content block, so counts are taken once per message id (the largest seen), across all files.
 - Codex: CODEX_THREAD_ID names <codex home>/sessions/YYYY/MM/DD/rollout-*-<thread>.jsonl (CODEX_HOME, ~/.codex or
   ~/.codex-enterprise). token_count events carry the thread's running total; each increase is charged to the model of
-  the latest turn_context. Codex counts cached input inside input_tokens, so it is subtracted. Its session_meta line,
-  which names the account, is never parsed.
+  the latest turn_context. Codex counts cache reads and cache writes inside input_tokens, so both are subtracted.
+  Its session_meta line, which names the account, is never parsed.
 
 Checked against Claude Code (desktop, 2026-12) and Codex rollouts on 2026-12-07. Anything unreadable gives None.
 """
@@ -50,19 +50,17 @@ def snapshot(environ):
         paths = _claude_paths(environ, claude)
         if not paths:
             return None
-        totals = {}
-        for p in paths:
-            _add(totals, _claude_totals(p))
-        return _snap("claude", claude, totals)
+        return _snap("claude", claude, _claude_totals(paths))
     return None
 
 
-def delta(base, last):
-    """Per model, last − base, never below 0 (a log rewritten under us restarts at 0: then last counts whole)."""
+def delta(base, last, monotonic=False):
+    """Per model, last − base, never below 0. A count below its base is a log rewritten under us, which restarts at 0
+    (then last counts whole), or with monotonic an older snapshot than the base (then it counts nothing)."""
     out = {}
     for model, now in (last or {}).items():
         was = (base or {}).get(model, [0] * 4)
-        d = [n - w if n >= w else n for n, w in zip(now, was)]
+        d = [n - w if n >= w else 0 if monotonic else n for n, w in zip(now, was)]
         if any(d):
             out[model] = d
     return out
@@ -102,9 +100,10 @@ def _lines(path, needles):
         return
 
 
-def _claude_totals(path):
+def _claude_totals(paths):
+    """Across the session's file and its subagents' files: a message id seen in two files is counted once."""
     by_id = {}
-    for d in _lines(path, ('"usage"',)):
+    for d in (d for p in paths for d in _lines(p, ('"usage"',))):
         m = d.get("message") if d.get("type") == "assistant" else None
         u = m.get("usage") if isinstance(m, dict) else None
         if not isinstance(u, dict) or m.get("model") in (None, "<synthetic>"):
@@ -132,9 +131,8 @@ def _codex_totals(path):
             t = p["info"].get("total_token_usage")
             if not isinstance(t, dict):
                 continue
-            cached = _int(t.get("cached_input_tokens"))
-            now = [max(0, _int(t.get("input_tokens")) - cached), _int(t.get("output_tokens")), cached,
-                   _int(t.get("cache_write_input_tokens"))]
+            cached, written = _int(t.get("cached_input_tokens")), _int(t.get("cache_write_input_tokens"))
+            now = [max(0, _int(t.get("input_tokens")) - cached - written), _int(t.get("output_tokens")), cached, written]
             _add(totals, {model: [n - w if n >= w else n for n, w in zip(now, prev)]})
             prev = now
     return totals

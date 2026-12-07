@@ -363,6 +363,32 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     }
 
     private func startWithError(suppressNotificationAuthorizationRequest: Bool = false) async throws {
+        // Check the token before touching the configuration: saving a new one shows the system prompt to
+        // add a VPN configuration, which a user who cannot connect should never be asked to accept.
+        // Record whether this is setup first, without saving anything, so a token failure still carries it.
+        connectionWideEventData?.isSetup = await tunnelManager == nil ? .yes : .no
+        try await fetchAuthToken()
+        try await loadTunnelManagerAndStart(suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
+    }
+
+    private func fetchAuthToken() async throws {
+        do {
+            self.connectionWideEventData?.oauthDuration = WideEvent.MeasuredInterval.startingNow()
+            try await tokenHandler.getToken()
+            self.connectionWideEventData?.oauthDuration?.complete()
+        } catch {
+            switch error {
+            case SubscriptionManagerError.noTokenAvailable:
+                completeAtStepWithFailure(.oauth, with: error, description: error.contextualizedDescription())
+                throw StartError.noAuthToken
+            default:
+                completeAtStepWithFailure(.oauth, with: error, description: error.contextualizedDescription())
+                throw StartError.failedToFetchAuthToken(error)
+            }
+        }
+    }
+
+    private func loadTunnelManagerAndStart(suppressNotificationAuthorizationRequest: Bool) async throws {
         let tunnelManager: NETunnelProviderManager
 
         do {
@@ -378,7 +404,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         case .invalid:
             clearInternalManager()
             resetControllerStartWideEventMeasurement()
-            try await startWithError(suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
+            try await loadTunnelManagerAndStart(suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
         case .connected:
             Logger.networkProtection.error("Start requested while already connected - stopping VPN to allow recovery")
             await stop()
@@ -403,21 +429,6 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         options["activationAttemptId"] = UUID().uuidString as NSString
         if suppressNotificationAuthorizationRequest {
             options[NetworkProtectionOptionKey.suppressNotificationAuthorizationRequest] = true as NSNumber
-        }
-
-        do {
-            self.connectionWideEventData?.oauthDuration = WideEvent.MeasuredInterval.startingNow()
-            try await tokenHandler.getToken()
-            self.connectionWideEventData?.oauthDuration?.complete()
-        } catch {
-            switch error {
-            case SubscriptionManagerError.noTokenAvailable:
-                completeAtStepWithFailure(.oauth, with: error, description: error.contextualizedDescription())
-                throw StartError.noAuthToken
-            default:
-                completeAtStepWithFailure(.oauth, with: error, description: error.contextualizedDescription())
-                throw StartError.failedToFetchAuthToken(error)
-            }
         }
 
         do {

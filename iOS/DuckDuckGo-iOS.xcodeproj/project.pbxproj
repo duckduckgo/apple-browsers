@@ -566,7 +566,6 @@
 				NetworkProtection/LiveActivity/VPNSnoozeLiveActivityManager.swift,
 				NetworkProtection/LiveActivity/VPNSnoozeLiveActivityWidget.swift,
 				UserInterface/UIColorExtension.swift,
-				UserInterfaceResources/Assets.xcassets,
 			);
 			target = 8512EA4C24ED30D20073EE19 /* WidgetsExtension */;
 		};

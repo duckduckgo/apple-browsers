@@ -102,7 +102,7 @@ final class TabSidebarTests: UITestCase {
         XCTAssertTrue(rows.wait(for: \.count, equals: 2, timeout: UITests.Timeouts.elementExistence))
 
         rows.element(boundBy: 1).rightClick()
-        app.menuItems[Titles.closeTab].clickAfterExistenceTestSucceeds()
+        contextMenuItem(Titles.closeTab).clickAfterExistenceTestSucceeds()
 
         XCTAssertTrue(rows.wait(for: \.count, equals: 1, timeout: UITests.Timeouts.elementExistence))
     }
@@ -178,8 +178,17 @@ final class TabSidebarTests: UITestCase {
         }
     }
 
+    /// `app.openURL` waits on the horizontal tab bar, which sidebar mode hides.
     private func openPage(titled title: String) {
-        app.openURL(UITests.simpleServedPage(titled: title), waitForWebViewAccessibilityLabel: title)
+        let addressBar = app.addressBar
+        XCTAssertTrue(addressBar.waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        addressBar.pasteURL(UITests.simpleServedPage(titled: title), pressingEnter: true)
+        XCTAssertTrue(window.webViews[title].waitForExistence(timeout: UITests.Timeouts.localTestServer))
+    }
+
+    /// The main menu has items with the same titles; context menus are the app's top-level menus.
+    private func contextMenuItem(_ title: String) -> XCUIElement {
+        app.children(matching: .menu).menuItems[title]
     }
 
     private func assertToggleTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {

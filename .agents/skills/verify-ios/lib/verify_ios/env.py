@@ -14,7 +14,16 @@ FIXTURE_OFFSET = 4
 EXIT_BUSY = 75
 # Remote feature flags pinned on every launch (through LaunchOptionsHandler's `-ff.<flag> true|false` arguments), so
 # proofs never depend on the live privacy configuration. The iPhone ids in steps.py and the feature map assume these.
-PINNED_FLAGS = {"newTabPageRedesign": True}
+PINNED_FLAGS = {"newTabPageRedesign": True, "newTabPageRedesignNewUsers": True}
+
+
+def launch_flags(flags):
+    """PINNED_FLAGS with a proof's FLAGS on top. A fresh install reads newTabPageRedesignNewUsers instead of
+    newTabPageRedesign, so a proof that pins only newTabPageRedesign gets the same value for both."""
+    merged = {**PINNED_FLAGS, **flags}
+    if "newTabPageRedesign" in flags and "newTabPageRedesignNewUsers" not in flags:
+        merged["newTabPageRedesignNewUsers"] = flags["newTabPageRedesign"]
+    return merged
 
 # The app's language and locale on every launch (`-AppleLanguages (<language>) -AppleLocale <locale>`), because proofs
 # find elements by their English text. A proof that tests localization sets its own `LANGUAGE`.

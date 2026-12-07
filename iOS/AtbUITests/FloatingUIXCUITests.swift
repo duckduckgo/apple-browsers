@@ -1427,6 +1427,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-ff.floatingUIWebViewportInset", "true",
             "-ff.omniBarLongPressMenu", "true",
             "-ff.newTabPageRedesign", "false",
+            "-ff.newTabPageRedesignNewUsers", "false",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_GB",
         ]

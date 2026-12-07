@@ -480,6 +480,12 @@ class PreflightTests(unittest.TestCase):
         _, problems = harness.load(self.write('"""x"""\nFLAGS = {"newTabPageRedesign": False}\ndef run(ios): pass\n'))
         self.assertEqual(problems, [])
 
+    def test_new_installs_follow_a_pinned_new_tab_page_redesign(self):
+        self.assertIs(env.launch_flags({})["newTabPageRedesignNewUsers"], True)
+        self.assertIs(env.launch_flags({"newTabPageRedesign": False})["newTabPageRedesignNewUsers"], False)
+        both = {"newTabPageRedesign": False, "newTabPageRedesignNewUsers": True}
+        self.assertIs(env.launch_flags(both)["newTabPageRedesignNewUsers"], True)
+
     def test_flags_declared_without_local_overriding_are_found(self):
         names, fixed = env.feature_flags()
         self.assertTrue({"duckPlayer", "sync", "autofillCredentialInjecting"} <= fixed, fixed)

@@ -3,8 +3,7 @@ storage, and leaves the user's other chat in both."""
 from verify_ios import steps
 
 LIVE = ["duck.ai"]
-FLAGS = {"aiChatNativeStorage": True, "aiChatNativeDataAccess": True,   # where production keeps chats
-         "fireButtonRefinements": True}                                  # the "Delete This Chat" sheet
+FLAGS = {"aiChatNativeStorage": True, "aiChatNativeDataAccess": True}   # where production keeps chats
 
 
 def start_chat(ios, word, tag):

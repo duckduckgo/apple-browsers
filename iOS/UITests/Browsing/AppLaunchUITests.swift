@@ -66,7 +66,6 @@ final class AppLaunchUITests: UITestCase {
             app.launchArguments[index + 1] = String(floating)
         }
         app.launchArguments += [
-            "-ff.fireButtonRefinements", "true",
             "-ff.slideToDelete", "false",
             // Pass a Boolean UserDefaults value so new tabs open without taking keyboard focus.
             "-com.duckduckgo.ios.keyboard.newtab", "<false/>",
@@ -206,7 +205,6 @@ final class AppLaunchUITests: UITestCase {
     func testSlideToDeleteRequiresCompletedDrag() {
         app.launchArguments += [
             "-ff.slideToDelete", "true",
-            "-ff.fireButtonRefinements", "true",
             "-com.duckduckgo.ios.keyboard.newtab", "<false/>",
             "-com.duckduckgo.app.currentFireButtonAnimationKey", "none",
         ]
@@ -319,7 +317,7 @@ final class AppLaunchUITests: UITestCase {
 
     private func openFireConfirmationForWidthTest(slideToDelete: Bool, orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
-        app.launchArguments += ["-ff.slideToDelete", String(slideToDelete), "-ff.fireButtonRefinements", "true"]
+        app.launchArguments += ["-ff.slideToDelete", String(slideToDelete)]
         app.launch()
         let dismissInput = app.buttons.matching(NSPredicate(format: "identifier IN %@", [
             "UnifiedToggleInput.Button.Dismiss", "Browser.OmniBar.Button.Dismiss"

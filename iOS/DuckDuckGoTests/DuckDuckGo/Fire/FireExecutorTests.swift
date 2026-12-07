@@ -876,7 +876,6 @@ final class FireExecutorTests: XCTestCase {
 
     func testWhenRefinementsEnabledAndAITabBurnedThenOpensNewChat() async {
         // Given
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireButtonRefinements)
         FireModeCapability.resolve()
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn")
@@ -906,7 +905,6 @@ final class FireExecutorTests: XCTestCase {
     func testWhenSourceIsEscapeHatchAndAITabBurnedWithRefinementsThenNavigatesToHomepage() async {
         // Given - the conditions that would normally trigger open-new-chat:
         // refinements on + AI tab. Escape hatch must override that.
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireButtonRefinements)
         FireModeCapability.resolve()
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn-from-hatch")

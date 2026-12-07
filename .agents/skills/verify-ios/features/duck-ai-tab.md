@@ -63,9 +63,8 @@ Preconditions:
 - A proof that reads storage or history pins where chats live:
   `FLAGS = {"aiChatNativeStorage": True, "aiChatNativeDataAccess": True}`, as production ships. With them off, chats
   live only in the web page's IndexedDB and the iPhone Chats sheet has nothing to read.
-- A proof that deletes a chat also pins `fireButtonRefinements: True` (on by default, remote; it needs iOS 17+). It
-  gives a Duck.ai tab its own "Delete This Chat" sheet. If it is off, the Fire button shows "Delete All" and, below it,
-  "Delete This Tab" (same id, `Fire.Confirmation.Button.ThisTab`).
+- On iOS 17+ a Duck.ai tab gets its own "Delete This Chat" sheet. Without fire mode the Fire button shows "Delete All"
+  and, below it, "Delete This Tab" (same id, `Fire.Confirmation.Button.ThisTab`).
 
 ### Steps
 

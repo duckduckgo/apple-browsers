@@ -92,6 +92,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private var duckAIChromeLayoutCancellable: AnyCancellable?
     private var aiChatSidebarPresenceCancellable: AnyCancellable?
     private var aiChatFloatingStateCancellable: AnyCancellable?
+    private var deminiaturizeCancellable: AnyCancellable?
     private var aiChatMenuConfigCancellable: AnyCancellable?
     private var aiChatButtonHoverCancellable: AnyCancellable?
     private var duckAIChromeButtonsVisibilityCancellable: AnyCancellable?
@@ -660,6 +661,11 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         subscribeToChromeSidebarFeatureFlag()
         subscribeToDuckAIChromeLayoutChanges()
         subscribeToDuckAIChromeButtonsVisibilityChanges()
+        deminiaturizeCancellable = NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)
+            .sink { [weak self] notification in
+                guard let self, notification.object as? NSWindow === view.window else { return }
+                updateTranslateDot()
+            }
         subscribeToNativeChats()
         setupPinnedTabsView()
         subscribeToTabModeChanges()
@@ -952,9 +958,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     // MARK: - Translate dot
 
     func updateTranslateDot() {
-        duckAIChromeTitleButton?.isNotificationVisible = isMenuButtonLayout && tabCollectionViewModel.selectedTabViewModel.map {
-            NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.showsTranslateDot(for: $0.tab.uuid, in: tabCollectionViewModel)
-        } == true
+        guard let button = duckAIChromeTitleButton else { return }
+        let prompts = NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts
+        let selectedTabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
+        let isVisible = isMenuButtonLayout && !button.isHiddenOrHasHiddenAncestor && view.window?.isMiniaturized == false && selectedTabID.map { prompts.showsTranslateDot(for: $0, in: tabCollectionViewModel) } == true
+        button.isNotificationVisible = isVisible
+        if isVisible, let selectedTabID {
+            prompts.translateDotDidShow(for: selectedTabID)
+        }
     }
 
     // MARK: - Duck.ai browser tool permission

@@ -305,7 +305,7 @@ struct RedesignedEscapeHatchModuleView<MenuContent: View>: View {
 
     private var tabDetailsView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(UserText.escapeHatchReturnToLabel)
+            Text(UserText.escapeHatchRedesignedReturnToLabel)
                 .daxCaption()
                 .foregroundColor(Color(designSystemColor: .textSecondary))
                 .lineLimit(1)

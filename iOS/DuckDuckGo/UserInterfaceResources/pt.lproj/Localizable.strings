@@ -2954,7 +2954,10 @@
 "escapeHatch.returnTo.accessibility.label" = "Voltar para %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Voltar para";
+"escapeHatch.returnTo.label" = "Voltar para...";
+
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Voltar para";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Voltar para %1$@, %2$@";

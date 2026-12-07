@@ -2954,7 +2954,10 @@
 "escapeHatch.returnTo.accessibility.label" = "Gå tilbake til %@";
 
 /* Label shown on the escape hatch card above the tab title */
-"escapeHatch.returnTo.label" = "Gå tilbake til";
+"escapeHatch.returnTo.label" = "Gå tilbake til …";
+
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Gå tilbake til";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Gå tilbake til %1$@, %2$@";

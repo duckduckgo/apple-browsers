@@ -80,7 +80,7 @@ struct RedesignedFocusedSearchModulesView: View {
                 .animation(nil, value: recentChats != nil)
                 .modifier(FocusedContentGeometryGroup(isEnabled: usesScrollableEscapeHatch))
                 .modifier(FocusedContentTopInset(topInset: contentTopInset,
-                                                 fixedTopInset: -inputBottomMargin,
+                                                 fixedTopInset: fixedContentTopInset,
                                                  onEscapeHatchGeometryChange: onEscapeHatchGeometryChange))
                 .padding(.leading, geometry.safeAreaInsets.leading)
                 .padding(.trailing, geometry.safeAreaInsets.trailing)
@@ -94,10 +94,11 @@ struct RedesignedFocusedSearchModulesView: View {
         }
     }
 
-    /// The space the focused container already leaves below the input card, which the first module's gap absorbs.
-    private var inputBottomMargin: CGFloat {
-        // With the address bar at the bottom, content anchors to the top of the screen instead of below the input.
-        isAddressBarAtBottom ? 0 : Metrics.topBarInputBottomMargin
+    /// Lines the first module up with where the page draws it in Search mode.
+    private var fixedContentTopInset: CGFloat {
+        // With the address bar at the bottom, content anchors to the top of the screen, below the page's own margin.
+        // With it at the top, the first module's gap absorbs the space the container already leaves below the input.
+        isAddressBarAtBottom ? NewTabPageFocusedPose.bottomInputModulesTopMargin : -Metrics.topBarInputBottomMargin
     }
 
     private enum Metrics {

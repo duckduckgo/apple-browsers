@@ -214,6 +214,23 @@ struct AIChatBonusStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Check the default help page url is the expected one", .timeLimit(.minutes(1)))
+    func defaultHelpPageIsExpectedURL() throws {
+        // GIVEN
+        let sut = AIChatBonusStore(directoryURL: directoryURL, fileSystem: fileSystem)
+
+        // WHEN
+        try sut.write(claimedRecord)
+
+        // THEN
+        let data = try #require(fileSystem.files[fileURL])
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["helpPage"] as? String == "https://duckduckgo.com/duckduckgo-help-pages/duckai/usage-limits#how-anonymized-duckai-offers-work")
+        let text = try #require(String(bytes: data, encoding: .utf8))
+        #expect(try sut.read() == claimedRecord)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Check a file written without a help page still reads", .timeLimit(.minutes(1)))
     func fileWrittenWithoutAHelpPageStillReads() throws {
         // GIVEN

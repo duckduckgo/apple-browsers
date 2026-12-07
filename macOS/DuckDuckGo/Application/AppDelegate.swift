@@ -64,6 +64,7 @@ import PrivacyDashboard
 import PrivacyStats
 import RemoteMessaging
 import ScreenTimeDataCleaner
+import SegmentSkipPrefixList
 import ServiceManagement
 import Subscription
 import SyncDataProviders
@@ -128,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hangMetricsService: HangMetricsService
 
     let keyValueStore: ThrowingKeyValueStoring
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
 
     let faviconManager: FaviconManager
     /// The only favicon rasterizer: one web view and web content process for the whole app, shared by the favicon
@@ -157,6 +159,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
     /// One instance for the app, so every tab shares the segments cache.
     let segmentSkipSegmentsProvider = SegmentSkipSegmentsProvider()
+    /// Local hash-prefix list checked before every segment lookup.
+    private(set) lazy var segmentSkipPrefixList = SegmentSkipPrefixListManager(
+        directory: FileManager.default.configurationDirectory(),
+        keyValueStore: keyValueStore,
+        isEnabled: { [featureFlagger, segmentSkipPreferences] in
+            featureFlagger.isFeatureOn(.segmentSkip) && segmentSkipPreferences.setting != .off
+        })
+    private var segmentSkipPrefixListCancellables = Set<AnyCancellable>()
     let featureFlagOverridesPublishingHandler = FeatureFlagOverridesPublishingHandler<FeatureFlag>()
     private var appIconChanger: AppIconChanger!
     private var autoClearHandler: AutoClearHandler!
@@ -362,6 +372,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The bonus offer bridge handler and message log, shared by every Duck.ai tab.
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    let selectionSkillActions: SelectionSkillActions
+    let selectionToolsConfigs: SelectionToolsConfigs
     let aiChatSessionStore: AIChatSessionStoring
 
     let aiChatBrowserToolsService: AIChatBrowserToolsService
@@ -719,6 +731,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.configurePixelKit(isInternalUser: internalUserDecider.isInternalUser)
         }
 
+        let startupFailureInstrumentation = StartupFailureMetrics()
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+        if AppVersion.runType.requiresEnvironment {
+            startupFailureInstrumentation.recordUserReturnedToApp()
+        }
+
 #if DEBUG
         Self.prepareIntegrationTestsKeyValueStoresLocation()
 #endif
@@ -728,6 +746,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = try keyValueStore.object(forKey: AppearancePreferencesUserDefaultsPersistor.Key.newTabPageIsProtectionsReportVisible.rawValue)
         } catch {
             PixelKit.fire(DebugEvent(GeneralPixel.keyValueFileStoreInitError, error: error))
+            startupFailureInstrumentation.recordFailure()
             Thread.sleep(forTimeInterval: 1)
             fatalError("Could not prepare key value store: \(error.localizedDescription)")
         }
@@ -735,7 +754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bookmarkDatabase = BookmarkDatabase()
 
         if AppVersion.runType.requiresEnvironment {
-            let commonDatabase = Database()
+            let commonDatabase = Database(onStartupFailure: startupFailureInstrumentation.recordFailure)
             database = commonDatabase
 
             database.db.loadStore { _, error in
@@ -748,6 +767,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     PixelKit.fire(DebugEvent(GeneralPixel.dbInitializationError(error: error)))
                 }
 
+                startupFailureInstrumentation.recordFailure()
                 // Give Pixel a chance to be sent, but not too long
                 Thread.sleep(forTimeInterval: 1)
                 fatalError("Could not load DB: \(error.localizedDescription)")
@@ -760,6 +780,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 bookmarkDatabase.preFormFactorSpecificFavoritesFolderOrder = favoritesOrder
             } catch {
                 PixelKit.fire(DebugEvent(GeneralPixel.bookmarksCouldNotLoadDatabase(error: error)))
+                startupFailureInstrumentation.recordFailure()
                 Thread.sleep(forTimeInterval: 1)
                 fatalError("Could not create Bookmarks database stack: \(error.localizedDescription)")
             }
@@ -767,6 +788,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bookmarkDatabase.db.loadStore { context, error in
                 guard let context = context else {
                     PixelKit.fire(DebugEvent(GeneralPixel.bookmarksCouldNotLoadDatabase(error: error)))
+                    startupFailureInstrumentation.recordFailure()
                     Thread.sleep(forTimeInterval: 1)
                     fatalError("Could not create Bookmarks database stack: \(error?.localizedDescription ?? "err")")
                 }
@@ -840,7 +862,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     store: ExperimentsDataStore(),
                     fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
                 ),
-                for: FeatureFlag.self
+                for: FeatureFlag.self,
+                clearOverridesForNonInternalUser: true
             )
             featureFlagger = defaultFeatureFlagger
             self.contentScopeExperimentsManager = defaultFeatureFlagger
@@ -848,6 +871,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             featureFlagOverrides.applyUITestsFeatureFlagsIfNeeded()
         }
         self.featureFlagger = featureFlagger
+        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+        if AppVersion.runType.requiresEnvironment {
+            startupFailureInstrumentation.recordUserReturnedToApp()
+        }
         self.dockCustomization = DockCustomizer(featureFlagger: featureFlagger)
         self.addToDockVideoPresenter = AddToDockVideoPresenter()
         webExtensionAutofillTakeover = WebExtensionAutofillTakeover()
@@ -879,6 +906,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 privacyConfigurationManager: privacyConfigurationManager
             ),
             featureFlagger: featureFlagger
+        )
+        selectionSkillActions = SelectionSkillActions(aiChatMenuConfiguration: aiChatMenuConfiguration)
+        selectionToolsConfigs = SelectionToolsConfigs(
+            featureFlagger: featureFlagger,
+            aiChatMenuConfiguration: aiChatMenuConfiguration,
+            preferences: DefaultAIChatPreferencesStorage(),
+            privacyConfigurationManager: privacyConfigurationManager,
+            skillActions: selectionSkillActions
         )
 
         appearancePreferences = AppearancePreferences(
@@ -942,8 +977,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs) { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                                  accessError: error,
-                                                                                 source: KeychainErrorSource.browser,
-                                                                                 authVersion: KeychainErrorAuthVersion.v2),
+                                                                                 source: KeychainErrorSource.browser),
                           frequency: .legacyDailyAndCount)
         }
         let backupTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
@@ -1256,7 +1290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
                 installDateProvider: { AppDelegate.firstLaunchDate },
-                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+                selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1294,7 +1329,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
             installDateProvider: { AppDelegate.firstLaunchDate },
-            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager)
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+            selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,
@@ -1345,7 +1381,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `try?` — telemetry runs in memory rather than failing launch.
         eventHubIntegration = MacOSEventHubIntegration(
             privacyConfigurationManager: privacyConfigurationManager,
-            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"))
+            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"),
+            // Not the lazy `segmentSkipPreferences`, which needs `self`; instances on the same store share every write.
+            segmentSkipPreferences: SegmentSkipPreferences(store: keyValueStore))
         autoconsentManagement.eventHub = eventHubIntegration.eventHub
         autoconsentManagement.pixelFiring = PixelKit.shared
 
@@ -1679,6 +1717,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard AppVersion.runType.requiresEnvironment else { return }
         defer {
             didFinishLaunching = true
+            startupFailureInstrumentation.recordSuccessfulStartup()
         }
 
         let profilerToken = startupProfiler.measureSequence(initialStep: .appDidFinishLaunchingBeforeRestoration)
@@ -1812,6 +1851,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        startSegmentSkipPrefixListUpdates()
         subscribeToEmailProtectionStatusNotifications()
         subscribeToDataImportCompleteNotification()
         subscribeToInternalUserChanges()
@@ -1939,6 +1979,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         promoService?.applicationDidBecomeActive()
 
         hangMetricsService.resume()
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.appDidBecomeActive() }
 
         // Reads and writes end an expired boost too, but neither may happen soon after the app becomes active.
         try? aiChatBonusService.endBoostIfExpired()
@@ -2058,10 +2099,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isEnabled = adBlockingAvailability.isEnabled
         let storage: any KeyedStoring<YouTubeAdBlockingSettings> = UserDefaults.standard.keyedStoring()
         let analyticsEnabled = isEnabled && (storage.youTubeAnalyticsEnabled ?? false)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(
             WebExtensionPixel.dailyAdBlockingState(
                 isEnabled: isEnabled,
-                analyticsEnabled: analyticsEnabled
+                analyticsEnabled: analyticsEnabled,
+                segmentSkipStatus: segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                segmentSkipAnalyticsEnabled: segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn)
             ),
             frequency: .daily
         )
@@ -2601,6 +2645,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,
@@ -2623,11 +2668,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 canWriteUnifiedDeviceList: { [featureFlagger] in
                     featureFlagger.isFeatureOn(.syncCanWriteUnifiedDeviceList)
                 },
-                canUsePatchEndpointForLegacyDeviceRename: { [featureFlagger] in
-                    featureFlagger.isFeatureOn(.syncCanUsePatchEndpointForLegacyDeviceRename)
-                },
                 canReadUnifiedDeviceList: { [featureFlagger] in
                     featureFlagger.isFeatureOn(.syncCanReadUnifiedDeviceList)
+                },
+                isLoginAuditLogEnabled: { [featureFlagger] in
+                    featureFlagger.isFeatureOn(.syncLoginAuditLog)
                 }
             )
         )
@@ -2719,6 +2764,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     syncService.scheduler.resumeSyncQueue()
                 }
             }
+    }
+
+    private func startSegmentSkipPrefixListUpdates() {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.start() }
+
+        let enabledStateDidChange: () -> Void = { [segmentSkipPrefixList] in
+            Task { await segmentSkipPrefixList.enabledStateDidChange() }
+        }
+        segmentSkipPreferences.updates
+            .sink { enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        featureFlagOverridesPublishingHandler.flagDidChangePublisher
+            .filter { $0.0 == .segmentSkip }
+            .sink { _ in enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [segmentSkipPrefixList] _ in
+                Task { await segmentSkipPrefixList.systemDidWake() }
+            }
+            .store(in: &segmentSkipPrefixListCancellables)
     }
 
     private func subscribeToEmailProtectionStatusNotifications() {

@@ -109,7 +109,7 @@ final class DownloadsUITests: UITestCase {
         app.dismissAddressBarEditing()
         app.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
         let menu = app.descendants(matching: .any)["Browser.Menu.List"]
-        let downloads = app.buttons["Downloads"]
+        let downloads = app.buttons["Browser.Menu.Downloads"]
         menu.swipeUpToReveal(downloads, timeout: timeout)
         downloads.tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: timeout))

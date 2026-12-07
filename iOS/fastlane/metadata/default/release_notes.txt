@@ -1,1 +1,1 @@
-• This update includes various improvements and bug fixes, including a fix for an issue that caused the share button to overlap with other icons in the address bar.
+• Bug fixes and other improvements.

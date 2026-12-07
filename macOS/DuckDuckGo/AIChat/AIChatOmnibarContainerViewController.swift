@@ -1360,8 +1360,16 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         usageWarningCardView.onOpenSettings = {
             Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .aiChat)
         }
+        usageWarningCardView.onOpenDefaultModelSettings = { [weak self] in
+            self?.omnibarController.defaultModelNudge.openSettings(leavingCard: { self?.refreshUsageCard() })
+        }
         usageWarningCardView.onDismiss = { [weak self] in
             guard let self else { return }
+            if usageWarningCardView.isShowingDefaultModelNudge {
+                omnibarController.defaultModelNudge.dismiss()
+                refreshUsageCard()
+                return
+            }
             if launcherIntroductionShortcut != nil {
                 launcherIntroductionShortcut = nil
                 refreshUsageCard()
@@ -1594,7 +1602,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func applyLauncherPromo() {
         currentUsageWarningExposure = nil
         guard !isLauncherPromoDeferred, let promo = launcherPromo?.presentation() else {
-            return setUsageWarningVisible(false)
+            return applyDefaultModelNudge()
         }
         usageWarningCardView.update(with: promo)
         isShowingLauncherPromo = true
@@ -1603,6 +1611,15 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             didReportLauncherPromoShown = true
             launcherPromo?.shown(on: .addressBar)
         }
+    }
+
+    /// Last: every other message outranks it, and it waits, still due, until none is up.
+    private func applyDefaultModelNudge() {
+        guard omnibarController.defaultModelNudge.shouldShow else {
+            return setUsageWarningVisible(false)
+        }
+        usageWarningCardView.updateForDefaultModelNudge()
+        setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
     }
 
     func showLauncherIntroduction(shortcut: String) {
@@ -1653,6 +1670,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// not drive a resize on a panel that is going away. Returns whether anything changed.
     @discardableResult
     private func applyUsageWarningVisibility(_ visible: Bool) -> Bool {
+        // Every resolve and teardown passes through here, including one that swaps the message under a
+        // card that stays up.
+        defer {
+            omnibarController.defaultModelNudge.displayChanged(isDisplayed: isUsageWarningVisible && usageWarningCardView.isShowingDefaultModelNudge)
+        }
         // `setupUI` resolves the card before `setupUsageWarningCard` builds it; recording that state
         // would reserve the band with no constraint to move, and make every later resolve a no-op.
         guard let backgroundViewBottomConstraint else { return false }

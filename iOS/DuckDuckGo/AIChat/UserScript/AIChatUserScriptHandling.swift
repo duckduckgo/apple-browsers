@@ -76,7 +76,7 @@ struct PageContextResponse: Encodable {
 }
 
 protocol AIChatMetricReportingHandling: AnyObject {
-    func didReportMetric(_ metric: AIChatMetric)
+    @MainActor func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage)
 }
 
 enum AIChatUserScriptErrorFailureReason: String {
@@ -187,7 +187,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     func getResponseState(params: Any, message: UserScriptMessage) async -> Encodable?
     func hideChatInput(params: Any, message: UserScriptMessage) async -> Encodable?
     func showChatInput(params: Any, message: UserScriptMessage) async -> Encodable?
-    func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable?
+    @MainActor func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable?
     func responseReceived(params: Any, message: UserScriptMessage) async -> Encodable?
     func togglePageContextTelemetry(params: Any, message: UserScriptMessage) async -> Encodable?
     func openKeyboard(params: Any, message: UserScriptMessage, webView: WKWebView?) async -> Encodable?
@@ -199,6 +199,10 @@ protocol AIChatUserScriptHandling: AnyObject {
     func voiceSessionEnded(params: Any, message: UserScriptMessage) async -> Encodable?
     func voiceModeOpened(params: Any, message: UserScriptMessage) async -> Encodable?
     func voiceModeClosed(params: Any, message: UserScriptMessage) async -> Encodable?
+    @MainActor func voiceInChatAvailability(params: Any, message: UserScriptMessage) async -> Encodable?
+    /// Set when native asks the page to continue the open chat by voice; the next started session
+    /// reports it, and a closed voice surface or a page load clears it.
+    @MainActor var isVoiceRequestedInCurrentChat: Bool { get set }
     func newImageGenerationChatStarted(params: Any, message: UserScriptMessage) async -> Encodable?
     func showModelPicker(params: Any, message: UserScriptMessage) async -> Encodable?
     func showReasoningPicker(params: Any, message: UserScriptMessage) async -> Encodable?
@@ -234,10 +238,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     @MainActor
     func executeClientTool(params: Any, source: AIChatUserScript?) async -> ExecuteClientToolResponse {
         guard let request = ExecuteClientToolRequest.parse(rawParams: params) else {
+            if let source {
+                source.browserToolsService?.reportMalformedCall(params, from: source)
+            }
             return .invalidRequest(rawParams: params)
         }
         guard let source else { return .failure(callId: request.callId, error: .unavailable) }
-        return await source.invokeBrowserTool(request).limitedToResultBytes()
+        return await source.invokeBrowserTool(request)
     }
 
 
@@ -413,6 +420,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         return nil
     }
 
+    @MainActor
     func reportMetric(params: Any, message: UserScriptMessage) async -> Encodable? {
         guard let paramsDict = params as? [String: Any] else {
             aiChatUserScriptErrorEventMapper.fire(.reportMetricDecodingFailed(
@@ -426,7 +434,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             let jsonData = try JSONSerialization.data(withJSONObject: paramsDict, options: [])
             let metric = try JSONDecoder().decode(AIChatMetric.self, from: jsonData)
             handleTermsAcceptedIfNeeded(metric)
-            metricReportingHandler?.didReportMetric(metric)
+            metricReportingHandler?.didReportMetric(metric, message: message)
         } catch {
             Logger.aiChat.debug("Failed to decode metric JSON in AIChatUserScript: \(error)")
             aiChatUserScriptErrorEventMapper.fire(.reportMetricDecodingFailed(
@@ -626,6 +634,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         )
         config.supportsResponseStateReporting = true
         config.supportsiPadNativeChatList = isIPadNativeChatListOn
+        config.supportsVoiceInChat = featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
+            && displayMode == .fullTab && supportsNativeChatInput
+        isVoiceRequestedInCurrentChat = false
         if simplifiedPromptBoxFeature.isAvailable {
             config.supportsCustomizeResponsesInSettings = true
         }
@@ -880,7 +891,10 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     func voiceSessionStarted(params: Any, message: UserScriptMessage) async -> Encodable? {
         // `object` carries the source webView so listeners can route per-tab (matches macOS).
         NotificationCenter.default.post(name: .aiChatVoiceSessionStarted, object: message.messageWebView)
-        PixelKit.fire(Pixel.Event.voiceSessionStarted)
+        let inCurrentChat = isVoiceRequestedInCurrentChat
+        isVoiceRequestedInCurrentChat = false
+        pixelFiring?.fire(Pixel.Event.voiceSessionStarted,
+                          options: .parameters([PixelParameters.inCurrentChat: inCurrentChat ? "true" : "false"]))
         return nil
     }
 
@@ -902,7 +916,22 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     @MainActor
     func voiceModeClosed(params: Any, message: UserScriptMessage) async -> Encodable? {
+        isVoiceRequestedInCurrentChat = false
         NotificationCenter.default.post(name: .aiChatVoiceModeClosed, object: message.messageWebView)
+        return nil
+    }
+
+    @MainActor var isVoiceRequestedInCurrentChat = false
+
+    /// Only the bound tab's script has an input box handler, so a background tab's update is dropped
+    /// until the page resends it.
+    @MainActor
+    func voiceInChatAvailability(params: Any, message: UserScriptMessage) async -> Encodable? {
+        guard let availability = AIChatVoiceInChatAvailability(params: params) else {
+            Logger.aiChat.debug("Ignoring malformed voiceInChatAvailability")
+            return nil
+        }
+        inputBoxHandler?.voiceInChatAvailability = availability
         return nil
     }
 

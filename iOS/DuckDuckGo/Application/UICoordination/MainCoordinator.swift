@@ -155,7 +155,8 @@ final class MainCoordinator {
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
          promptExposureReporter: PromptExposureReporting,
-         translationModels: TranslationModels?
+         translationModels: TranslationModels?,
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil
     ) throws {
         self.subscriptionManager = subscriptionManager
         self.featureFlagger = featureFlagger
@@ -178,6 +179,7 @@ final class MainCoordinator {
         self.voiceSessionStateManager = VoiceSessionStateManager()
         FireModeCapability.resolve(using: featureFlagger)
         UnifiedToggleInputFeature.resolve(using: featureFlagger)
+        BrowserToolbarView.usesCompactBottomSpacing = featureFlagger.isFeatureOn(.compactBottomAddressBarSpacing)
         let fireModeCapability = FireModeCapability.create()
         let homePageConfiguration = HomePageConfiguration(variantManager: AppDependencyProvider.shared.variantManager,
                                                           remoteMessagingStore: remoteMessagingService.remoteMessagingClient.store,
@@ -224,9 +226,11 @@ final class MainCoordinator {
             await appSwitcherSnapshotCleaner.clearSnapshots()
         }
         WebContentFreezeMonitor.reportFreezeEndedWithApp(featureFlagger: featureFlagger)
+        let appSettings = AppDependencyProvider.shared.appSettings
         let translationOfferProvider = Self.makeTranslationOfferProvider(translationModels: translationModels,
                                                                          featureFlagger: featureFlagger,
-                                                                         privacyConfig: privacyConfigurationManager)
+                                                                         privacyConfig: privacyConfigurationManager,
+                                                                         appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
         let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
 
@@ -246,7 +250,7 @@ final class MainCoordinator {
                                 featureFlagger: featureFlagger,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
-                                appSettings: AppDependencyProvider.shared.appSettings,
+                                appSettings: appSettings,
                                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                                 autoconsentManagementProvider: autoconsentManagementProvider,
                                 websiteDataManager: websiteDataManager,
@@ -375,7 +379,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
-                                        translationModels: translationModels)
+                                        translationModels: translationModels,
+                                        atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
         onboardingTimeLimitCancellable = daxDialogs.isDismissedPublisher
             .filter { [weak daxDialogs] isDismissed in
@@ -703,7 +708,8 @@ final class MainCoordinator {
     /// One detector shared by every tab, so detection never sets up TranslateKit per page.
     private static func makeTranslationOfferProvider(translationModels: TranslationModels?,
                                                      featureFlagger: FeatureFlagger,
-                                                     privacyConfig: PrivacyConfigurationManaging) -> PageTranslationOfferProvider? {
+                                                     privacyConfig: PrivacyConfigurationManaging,
+                                                     appSettings: AppSettings) -> PageTranslationOfferProvider? {
         guard let translationModels else {
             return nil
         }
@@ -712,7 +718,8 @@ final class MainCoordinator {
         return PageTranslationOfferProvider(detector: PageLanguageDetector(),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
-                                            settings: settings)
+                                            settings: settings,
+                                            asksToTranslate: { appSettings.askToTranslatePages })
     }
 
     // MARK: - Public API
@@ -836,11 +843,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 
@@ -916,7 +927,7 @@ extension MainCoordinator: URLHandling {
             AppStoreCustomProductPageDeepLinkHandler().handleDeepLink(url, on: controller)
         default:
             if let syncPairingInfo {
-                controller.segueToSettingsSync(with: nil, pairingInfo: syncPairingInfo)
+                controller.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.deepLink, pairingInfo: syncPairingInfo)
                 return true
             }
             return false
@@ -1016,6 +1027,14 @@ extension MainCoordinator: UserActivityHandling {
 
     @discardableResult
     func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        if userActivity.activityType == SyncLoginNotificationService.activityType {
+            guard let accountID = userActivity.userInfo?[SyncLoginNotificationService.accountIDKey] as? String,
+                  SyncLoginNotificationService.canOpenActivity(for: accountID, syncService: controller.syncService, featureFlagger: featureFlagger) else {
+                return false
+            }
+            controller.segueToSettingsSync(showDeviceActivity: true)
+            return true
+        }
         if dataImportUserActivityHandler == nil {
             dataImportUserActivityHandler = makeDataImportUserActivityHandler()
         }

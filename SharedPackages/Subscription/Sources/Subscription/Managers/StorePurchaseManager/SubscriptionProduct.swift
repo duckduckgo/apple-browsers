@@ -73,7 +73,7 @@ public protocol SubscriptionProduct {
     func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult
 }
 @available(iOS 15.0, *)
-public struct AppStoreSubscriptionProduct: SubscriptionProduct {
+struct AppStoreSubscriptionProduct: SubscriptionProduct {
     /// The underlying StoreKit Product
     private let product: any StoreProduct
 
@@ -152,7 +152,7 @@ public struct AppStoreSubscriptionProduct: SubscriptionProduct {
 
 /// Protocol that captures the Product interface required by AppStoreSubscriptionProduct
 @available(iOS 15.0, *)
-public protocol StoreProduct {
+protocol StoreProduct {
     /// The unique identifier of the store product.
     var id: String { get }
     /// The user-facing name of the product as it appears in the store.

@@ -45,32 +45,27 @@ final class DataClearingPixelsReporterTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSingleTabMetricsIncludeBothFlagStatesAndDroppedRequests() {
-        for optimized in [false, true] {
-            for dropped in [false, true] {
-                sut.fireSingleTabBurnRequested(optimized: optimized, dropped: dropped)
-                let call = mockPixelFiring.actualFireCalls.last
-                XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_requested")
-                XCTAssertEqual(call?.pixel.parameters, ["optimization_enabled": String(optimized), "dropped": String(dropped)])
-                XCTAssertEqual(call?.frequency, .standard)
-            }
+    func testSingleTabMetricsIncludeDroppedRequests() {
+        for dropped in [false, true] {
+            sut.fireSingleTabBurnRequested(dropped: dropped)
+            let call = mockPixelFiring.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_requested")
+            XCTAssertEqual(call?.pixel.parameters, ["optimization_enabled": "true", "dropped": String(dropped)])
+            XCTAssertEqual(call?.frequency, .standard)
         }
     }
 
     func testSingleTabCompletionMeasuresWholeBurnAndOptionalTabClosure() {
-        for optimized in [false, true] {
-            let measurement = sut.beginMeasurement()
-            currentTime += 1.5
-            sut.fireSingleTabBurnFinished(optimized: optimized, measurement: measurement, tabClosure: 0.2)
-            let call = mockPixelFiring.actualFireCalls.last
-            XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_finished")
-            XCTAssertEqual(call?.pixel.parameters, [
-                "optimization_enabled": String(optimized), "duration_ms": "2000", "tab_closure_ms": "250"
-            ])
-            XCTAssertEqual(call?.frequency, .standard)
-        }
         let measurement = sut.beginMeasurement()
-        sut.fireSingleTabBurnFinished(optimized: false, measurement: measurement, tabClosure: nil)
+        currentTime += 1.5
+        sut.fireSingleTabBurnFinished(measurement: measurement, tabClosure: 0.2)
+        let call = mockPixelFiring.actualFireCalls.last
+        XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_finished")
+        XCTAssertEqual(call?.pixel.parameters, [
+            "optimization_enabled": "true", "duration_ms": "2000", "tab_closure_ms": "250"
+        ])
+        XCTAssertEqual(call?.frequency, .standard)
+        sut.fireSingleTabBurnFinished(measurement: sut.beginMeasurement(), tabClosure: nil)
         XCTAssertNil(mockPixelFiring.actualFireCalls.last?.pixel.parameters?["tab_closure_ms"])
     }
 
@@ -376,7 +371,6 @@ final class DataClearingPixelsReporterTests: XCTestCase {
 
     @MainActor
     func testWhenBurnStartsWithoutAConfirmationThenItDoesNotReportTheUI() {
-        sut.burnDidStart(request: FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .quickFire))
         sut.burnDidStart(request: FireRequest(options: .all, trigger: .autoClearOnLaunch, scope: .all, source: .autoClear))
 
         XCTAssertTrue(mockPixelFiring.actualFireCalls.isEmpty)

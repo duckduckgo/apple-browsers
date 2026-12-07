@@ -22,6 +22,7 @@ import DDGError
 import FoundationExtensions
 import Foundation
 import Core
+import Persistence
 import WebKit
 import UniformTypeIdentifiers
 import os.log
@@ -74,7 +75,13 @@ protocol DownloadManaging {
 extension DownloadManaging {
     var hasUnseenActiveDownloads: Bool {
         // `.downloadStarted` is posted just before the session flips to running.
-        downloadList.contains { !$0.temporary && !$0.hasBeenSeenInDownloads }
+        downloadList.contains(where: \.isUnseenActiveDownload)
+    }
+}
+
+private extension Download {
+    var isUnseenActiveDownload: Bool {
+        !temporary && !hasBeenSeenInDownloads
     }
 }
 
@@ -82,6 +89,22 @@ extension DownloadManager {
     var hasDownloadsNeedingAttention: Bool {
         hasUnseenActiveDownloads || unseenDownloadsAvailable
     }
+
+    var unseenDownloadsCount: Int {
+        let unseenActiveDownloadsCount = downloadList.filter(\.isUnseenActiveDownload).count
+        guard !unseenDownloadedFilenames.isEmpty else { return unseenActiveDownloadsCount }
+        let downloadedFilenames = Set(((try? downloadsDirectoryFiles) ?? []).map(\.lastPathComponent))
+        let unseenDownloadedFilesCount = unseenDownloadedFilenames.filter(downloadedFilenames.contains).count
+        return unseenActiveDownloadsCount + unseenDownloadedFilesCount
+    }
+}
+
+enum DownloadManagerStorageKeys: String, StorageKeyDescribing {
+    case unseenDownloadedFilenames = "com-duckduckgo-ios-unseenDownloadedFilenames"
+}
+
+struct DownloadManagerKeys: StoringKeys {
+    let unseenDownloadedFilenames = StorageKey<[String]>(DownloadManagerStorageKeys.unseenDownloadedFilenames)
 }
 
 class DownloadManager: DownloadManaging {
@@ -99,10 +122,19 @@ class DownloadManager: DownloadManaging {
     @UserDefaultsWrapper(key: .unseenDownloadsAvailable, defaultValue: false)
     private(set) var unseenDownloadsAvailable: Bool
 
+    private let storage: any KeyedStoring<DownloadManagerKeys>
+
+    private var unseenDownloadedFilenames: [String] {
+        get { storage.unseenDownloadedFilenames ?? [] }
+        set { storage.unseenDownloadedFilenames = newValue }
+    }
+
     init(_ notificationCenter: NotificationCenter = NotificationCenter.default,
-         downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler()) {
+         downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler(),
+         storage: (any KeyedStoring<DownloadManagerKeys>)? = nil) {
         self.notificationCenter = notificationCenter
         self.downloadsDirectoryHandler = downloadsDirectoryHandler
+        self.storage = if let storage { storage } else { UserDefaults.app.keyedStoring() }
     }
 
     func makeDownload(response: URLResponse,
@@ -178,6 +210,7 @@ class DownloadManager: DownloadManaging {
             .filter { !$0.temporary }
             .forEach { $0.hasBeenSeenInDownloads = true }
         unseenDownloadsAvailable = false
+        unseenDownloadedFilenames = []
         if hadDownloadsNeedingAttention {
             notificationCenter.post(name: .downloadsSeen, object: nil, userInfo: nil)
         }
@@ -279,6 +312,10 @@ extension DownloadManager: DownloadDelegate {
             userInfo[UserInfoKeys.error] = error
         } else if !download.temporary && !download.hasBeenSeenInDownloads {
             unseenDownloadsAvailable = true
+            // The Fire button keeps downloaded files, so it keeps the names of the unseen ones too.
+            if !unseenDownloadedFilenames.contains(download.filename) {
+                unseenDownloadedFilenames.append(download.filename)
+            }
         }
 
         downloadList.remove(download)

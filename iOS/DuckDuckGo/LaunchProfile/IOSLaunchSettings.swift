@@ -48,11 +48,14 @@ enum IOSLaunchSettings {
         var appSettings: AppSettings
         /// The app's file-backed key-value store, opened only when a key writes to it.
         var keyValueStore: () throws -> ThrowingKeyValueStoring
+        var syncNotificationSettings: SyncNotificationSettings
         var appDefaults: UserDefaults
         /// The app-configuration group: Duck.ai settings and custom configuration URLs.
         var appConfigurationDefaults: UserDefaults
         var aiChatDebugSettings: AIChatDebugSettingsHandling
         var statistics: StatisticsUserDefaults
+        /// The app's key-value file store, opened only when a key writes to it.
+        var appKeyValueStore: () throws -> ThrowingKeyValueStoring
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
@@ -63,13 +66,17 @@ enum IOSLaunchSettings {
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
-            + settingsScreen(dependencies.appSettings, keyValueStore: dependencies.keyValueStore)
+            + settingsScreen(dependencies.appSettings,
+                             keyValueStore: dependencies.keyValueStore,
+                             syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
-                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults))
+                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
+                        appKeyValueStore: dependencies.appKeyValueStore,
+                        keyValueStore: dependencies.keyValueStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }

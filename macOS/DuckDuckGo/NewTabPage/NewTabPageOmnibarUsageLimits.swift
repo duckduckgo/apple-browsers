@@ -37,6 +37,14 @@ extension NewTabPageDataModel.OmnibarUsageLimits {
         )
     }
 
+    /// Points to the default model setting; the button opens Duck.ai Settings at the picker.
+    static var defaultModelNudge: Self {
+        .init(message: String(format: UserText.aiChatDefaultModelNudgeFormat, UserText.aiChatDefaultModelNudgeSettingsLink),
+              dismissible: true,
+              icon: .info,
+              cta: Cta(label: UserText.aiChatDefaultModelNudgeSettingsLink))
+    }
+
     init(notice: DuckAiHighUsageModelNotice) {
         self.init(message: UserText.aiChatUsageWarningsHighUsageModel(notice.modelShortName),
                   dismissible: true,

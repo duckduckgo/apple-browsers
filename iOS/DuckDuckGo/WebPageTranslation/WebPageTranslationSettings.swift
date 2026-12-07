@@ -31,6 +31,8 @@ struct WebPageTranslationSettings {
         static let defaultBatchCharacterLimit = 2000
         static let bannerDelayKey = "bannerDelayMilliseconds"
         static let defaultBannerDelay = 500
+        static let bannerDismissDelayKey = "bannerDismissDelayMilliseconds"
+        static let defaultBannerDismissDelay = 5000
     }
 
     private let configManager: PrivacyConfigurationManaging
@@ -53,6 +55,11 @@ struct WebPageTranslationSettings {
     /// (default 500 ms; 0 shows it at once).
     var bannerDelayMilliseconds: Int {
         int(forKey: Constants.bannerDelayKey, atLeast: 0) ?? Constants.defaultBannerDelay
+    }
+
+    /// How long the translation offer stays before it closes on its own (default 5000 ms).
+    var bannerDismissDelayMilliseconds: Int {
+        int(forKey: Constants.bannerDismissDelayKey, atLeast: 1) ?? Constants.defaultBannerDismissDelay
     }
 
     /// Nil when the setting is absent, not an integer, or below `minimum`.

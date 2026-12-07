@@ -125,7 +125,7 @@ final class TranslationBannerPresenterTests: XCTestCase {
                                translatedDismissDelay: TimeInterval = 1,
                                isVoiceOverRunning: Bool = false) -> TranslationBannerPresenter {
         TranslationBannerPresenter(appSettings: AppSettingsMock(),
-                                   autoDismissDelay: autoDismissDelay,
+                                   autoDismissDelay: { autoDismissDelay },
                                    translatedDismissDelay: translatedDismissDelay,
                                    isVoiceOverRunning: { isVoiceOverRunning })
     }

@@ -874,7 +874,12 @@ class TabViewController: UIViewController {
     }
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
-    private lazy var translationBannerPresenter = TranslationBannerPresenter(appSettings: appSettings)
+    private lazy var translationBannerPresenter = TranslationBannerPresenter(appSettings: appSettings,
+                                                                             autoDismissDelay: { [weak self] in
+        guard let self else { return 5 }
+        let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
+        return TimeInterval(milliseconds) / 1000
+    })
     var pageTranslator: PageTranslating?
     private var pageTranslationBridge: PageTranslationBridge?
     /// Made on the first Translate, for the current bridge.

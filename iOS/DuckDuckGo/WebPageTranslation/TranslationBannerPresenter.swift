@@ -45,10 +45,12 @@ final class TranslationBannerPresenter {
     private enum Constants {
         static let horizontalMargin: CGFloat = 24
         static let verticalMargin: CGFloat = 8
+        static let autoDismissDelayDefault: TimeInterval = 5
     }
 
     private let appSettings: AppSettings
-    private let autoDismissDelay: TimeInterval
+    /// Read each time the offer is shown, so a remote config change applies to the next banner.
+    private let autoDismissDelay: @MainActor () -> TimeInterval
     private let translatedDismissDelay: TimeInterval
     private let isVoiceOverRunning: @MainActor () -> Bool
 
@@ -57,7 +59,7 @@ final class TranslationBannerPresenter {
     private var autoDismissTask: Task<Void, Never>?
 
     init(appSettings: AppSettings,
-         autoDismissDelay: TimeInterval = 5,
+         autoDismissDelay: @escaping @MainActor () -> TimeInterval = { Constants.autoDismissDelayDefault },
          translatedDismissDelay: TimeInterval = 1,
          isVoiceOverRunning: @escaping @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning }) {
         self.appSettings = appSettings
@@ -218,7 +220,7 @@ final class TranslationBannerPresenter {
         let delay: TimeInterval
         let staysForVoiceOver: Bool
         switch model?.state {
-        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay, true)
+        case .offer: (delay, staysForVoiceOver) = (autoDismissDelay(), true)
         case .translated: (delay, staysForVoiceOver) = (translatedDismissDelay, false)
         case .downloading, .translating, nil: return
         }

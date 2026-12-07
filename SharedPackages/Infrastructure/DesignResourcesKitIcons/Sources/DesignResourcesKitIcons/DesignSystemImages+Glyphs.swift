@@ -184,7 +184,6 @@ public extension DesignSystemImages {
             public static var answer: DesignSystemImage { .init(resource: .answer16) }
             public static var arrowCircleRight: DesignSystemImage { .init(resource: .arrowCircleRight16) }
             public static var arrowCircleDownLeft: DesignSystemImage { .init(resource: .arrowCircleDownLeft16) }
-            public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp16) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft16) }
             public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown16) }
             public static var arrowDownRight: DesignSystemImage { .init(resource: .arrowDownRight16) }
@@ -493,6 +492,7 @@ public extension DesignSystemImages {
             public static var aiModelOSS: DesignSystemImage { .init(resource: .aiModelOSS24) }
             public static var aiChatSettings: DesignSystemImage { .init(resource: .aiSettings24) }
             public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable24) }
+            public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp24) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft24) }
             public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown24) }
             public static var arrowDownLeft: DesignSystemImage { .init(resource: .arrowDownLeft24) }

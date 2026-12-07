@@ -452,7 +452,7 @@ final class AIChatHistoryViewController: UIViewController {
     }
 
     private func makeUpgradeItem() -> UIBarButtonItem {
-        let item = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size16.arrowCircleUp,
+        let item = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
                                    style: .plain,
                                    target: self,
                                    action: #selector(upgradeButtonTapped))

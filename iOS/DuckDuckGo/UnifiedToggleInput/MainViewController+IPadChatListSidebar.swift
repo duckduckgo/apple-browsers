@@ -453,7 +453,7 @@ final class IPadChatListSidebarContainerView: UIView {
         image: DesignSystemImages.Glyphs.Size24.compose,
         accessibilityLabel: UserText.aiChatHistorySidebarNewTitle)
     fileprivate let upgradeButton = IPadChatListSidebarContainerView.makeFloatingButton(
-        image: DesignSystemImages.Glyphs.Size16.arrowCircleUp,
+        image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
         accessibilityLabel: UserText.aiChatHeaderUpgrade)
     fileprivate let widthProbe = WidthProbeView()
 

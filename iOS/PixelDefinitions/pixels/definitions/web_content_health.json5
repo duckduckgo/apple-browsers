@@ -18,7 +18,7 @@
             },
             {
                 "key": "mode",
-                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on). main_frame_only: the user chose Reload Without Protections on the error page, so user scripts run in the main frame only; termination reloads of that page afterwards keep it",
+                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on). main_frame_only: user scripts run in the main frame only: after the error page's Reload on a protected site, or automatically instead of the error page on a site where our protections are off; termination reloads of that page afterwards keep it",
                 "enum": ["normal", "reduced", "main_frame_only"]
             },
             {

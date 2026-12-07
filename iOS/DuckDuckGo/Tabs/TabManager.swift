@@ -962,9 +962,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                          recovery: TerminationReloadMonitor.Recovery = .immediate) {
         if current() === controller {
             let tabID = controller.tabModel.uid
+            // Records this kill and picks normal reload, reduced reload or error page. A kill in the background is
+            // recorded when the app becomes active. `termination` is the tab's kill count in the window, for pixels.
             let action = reloadCurrent ? tabTerminationErrorPageDetector.recoveryAction(forTabID: tabID) : .reload
             let termination = TerminationReloadMonitor.Termination(count: tabTerminationErrorPageDetector.terminationCount(forTabID: tabID))
-            if action == .errorPage {
+            if action == .errorPage, !controller.shouldReloadMainFrameOnlyWithoutConsent {
                 controller.showTabTerminationErrorPage(recovery: recovery, termination: termination)
                 return
             }
@@ -976,10 +978,17 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                     PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
                 }
 
-                let mode: TerminationReloadMonitor.Mode = action == .reducedReload ? .reduced : .normal
+                // User scripts for this reload; `.errorPage` gets here only on sites with protections off. The result
+                // pixel reports the attempt, and the reload keeps the scripts' frame scope set by `beginTerminationReload`.
+                let mode: TerminationReloadMonitor.Mode
+                switch action {
+                case .reload: mode = .normal
+                case .reducedReload: mode = .reduced
+                case .errorPage: mode = .mainFrameOnly
+                }
                 let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
                 controller.beginTerminationReload(attempt)
-                current()?.reload()
+                controller.reloadKeepingUserScriptFrameScope()
             } else {
                 controllerPendingTerminationRecovery = controller
             }

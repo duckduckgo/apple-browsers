@@ -1577,6 +1577,40 @@ final class TabManagerTests: XCTestCase {
         XCTAssertFalse(controller.error.isHidden)
     }
 
+    func testWhenTheSiteIsUnprotectedThenTheKillThatWouldShowTheErrorPageReloadsWithUserScriptsInTheMainFrameOnly() throws {
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
+        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger,
+                                                                   settings: thresholdTwo,
+                                                                   isSiteProtected: false)
+        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertTrue(controller.error.isHidden)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .mainFrameOnly)
+
+        manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertFalse(controller.error.isHidden)
+    }
+
+    func testWhenTheProtectionsToggleChangesAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts)
+        let tdsKey = DefaultContentBlockerRulesListsSource.Constants.trackerDataSetRulesListName
+        let updateEvent = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [tdsKey: .unprotectedSites], completionTokens: [])
+
+        controller.userContentController(userContentController,
+                                         didInstallContentRuleLists: [:],
+                                         userScripts: userScripts,
+                                         updateEvent: updateEvent)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
     func testWhenTheUserReloadsFromTheMenuAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
@@ -1625,14 +1659,14 @@ final class TabManagerTests: XCTestCase {
     func testWhenAReducedTerminationReloadRunsThenOnlyTheContentScopeScriptStaysInSubframes() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-        let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts as? UserScripts)
-        let installed = userContentController.userScripts.map(\.isForMainFrameOnly)
-        XCTAssertEqual(installed.count, userScripts.userScripts.count)
+        let assets = try XCTUnwrap(userContentController.contentBlockingAssets)
+        let userScripts = try XCTUnwrap(assets.userScripts as? UserScripts)
+        let contentScope = try XCTUnwrap(assets.wkUserScripts.first { $0.userScript === userScripts.contentScopeUserScript })
 
-        let inSubframes = zip(userScripts.userScripts, installed).filter { !$1 }.map(\.0)
+        let inSubframes = userContentController.userScripts.filter { !$0.isForMainFrameOnly }
 
-        XCTAssertEqual(inSubframes.count, 1)
-        XCTAssertTrue(inSubframes.first === userScripts.contentScopeUserScript)
+        XCTAssertEqual(userContentController.userScripts.count, assets.wkUserScripts.count)
+        XCTAssertEqual(inSubframes.map(\.source), [contentScope.source])
     }
 
     func testWhenUserScriptsAreLimitedToTheMainFrameThenNoUserScriptStaysInSubframesUntilTheTabLeavesThePage() async throws {
@@ -1723,6 +1757,48 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
     }
 
+    func testWhenAPageAfterTheReducedReloadOpensATabThenTheNewTabRunsUserScriptsInAllFrames() async throws {
+        let (opener, openerUserContentController) = try await makeReducedReloadTabViewController()
+        defer { opener.prepareForDataClearing() }
+        let manager = try makeManagerWithLoadedCurrentTab()
+        // WebKit passes window.open a copy of the opener's configuration, which keeps the opener's user content controller.
+        let openerConfiguration = opener.webView.configuration
+        XCTAssertTrue(openerConfiguration.userContentController === openerUserContentController)
+
+        let popup = manager.addURLRequest(nil, with: openerConfiguration, inheritedAttribution: nil, inBackground: true)
+
+        let popupUserContentController = try XCTUnwrap(popup.webView.configuration.userContentController as? UserContentController)
+        XCTAssertFalse(popupUserContentController === openerUserContentController)
+        XCTAssertEqual(popupUserContentController.userScriptFrameScope, .allFrames)
+        XCTAssertNil(popup.reducedTerminationReloadScope)
+        XCTAssertEqual(openerUserContentController.userScriptFrameScope, .essentialInSubframes)
+    }
+
+    func testWhenTheTabGoesBackToAPageLoadedWithUserScriptsInTheMainFrameOnlyThenTheyAreLimitedAgain() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        controller.limitUserScripts(to: .mainFrameOnly)
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, true)
+    }
+
+    func testWhenTheUserReloadedALimitedPageThenGoingBackToItKeepsUserScriptsInAllFrames() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        controller.limitUserScripts(to: .mainFrameOnly)
+        controller.reload()
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
     private func protectionStatusJSON(of controller: TabViewController) throws -> [String: Any] {
         let data = try JSONEncoder().encode(controller.makeProtectionStatus(for: "example.com"))
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -1798,20 +1874,21 @@ final class TabManagerTests: XCTestCase {
     }
 
     private func makeManagerForTerminations(featureFlagger: MockFeatureFlagger,
-                                            settings: String) throws -> (TabManager, TabViewController) {
+                                            settings: String,
+                                            isSiteProtected: Bool = true) throws -> (TabManager, TabViewController) {
+        let url = try XCTUnwrap(URL(string: "https://example.com"))
         let tabsModel = TabsModel(desktop: false)
-        tabsModel.insert(
-            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
-            placement: .atEnd,
-            selectNewTab: true)
-        let config = MockPrivacyConfiguration()
-        config.subfeatureSettings = settings
-        let privacyConfigurationManager = MockPrivacyConfigurationManager()
+        tabsModel.insert(tab: Tab(link: Link(title: "example", url: url)), placement: .atEnd, selectNewTab: true)
+        let config = PrivacyConfigurationMock()
+        config.subfeatureSettings = [iOSBrowserConfigSubfeature.tabTerminationErrorPage.rawValue: settings]
+        config.protectedDomains = isSiteProtected ? ["example.com"] : []
+        let privacyConfigurationManager = PrivacyConfigurationManagerMock()
         privacyConfigurationManager.privacyConfig = config
         let manager = try makeManager(tabsModel,
                                       featureFlagger: featureFlagger,
                                       privacyConfigurationManager: privacyConfigurationManager)
         let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
+        controller.url = url
         return (manager, controller)
     }
 

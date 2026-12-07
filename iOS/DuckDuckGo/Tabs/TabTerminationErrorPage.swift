@@ -267,13 +267,8 @@ struct ReducedTerminationReloadScope {
 
     /// Registrable domain of the page that was reloaded.
     let site: String?
-    /// URL of the page that was reloaded, without the fragment.
-    let page: String?
-
-    init(site: String?, url: URL?) {
-        self.site = site
-        self.page = Self.page(for: url)
-    }
+    /// URL of the page that was reloaded.
+    let url: URL?
 
     /// Same-document navigations and reloads keep the page. WebKit reloads a page whose web content process
     /// terminated as a back/forward navigation to the current item, so back/forward to the same page keeps it too.
@@ -285,19 +280,13 @@ struct ReducedTerminationReloadScope {
         case .reload:
             return false
         case .backForward:
-            return Self.page(for: targetURL) != page
+            guard let url, let targetURL else { return url != targetURL }
+            return !TabViewController.isSamePage(targetURL, as: url)
         case .other:
             return targetSite != site
         default:
             return true
         }
-    }
-
-    private static func page(for url: URL?) -> String? {
-        guard let url else { return nil }
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url.absoluteString }
-        components.fragment = nil
-        return components.string ?? url.absoluteString
     }
 
 }

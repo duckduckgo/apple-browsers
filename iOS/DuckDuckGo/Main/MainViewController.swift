@@ -8344,8 +8344,6 @@ extension MainViewController: TabDelegate {
             self.dismiss(animated: true) { [weak self, weak tab] in
                 switch mode {
                 case .disableUntilRelaunch, .alwaysOff:
-                    // Puts our user scripts back in all frames after a termination reload.
-                    tab?.userDidRequestNavigation()
                     tab?.reload()
                     self?.presentYouTubeAdBlockBreakageReport()
                 case .alwaysOn:

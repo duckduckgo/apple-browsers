@@ -598,23 +598,11 @@ final class IPadChatListSidebarContainerView: UIView {
         ]
     }
 
+    /// Just the icon over the page; the button keeps its full size so the touch area stays the same.
     private static func makeFloatingButton(image: UIImage, accessibilityLabel: String) -> UIButton {
-        let button: UIButton
-        if #available(iOS 26, *) {
-            var configuration = UIButton.Configuration.glass()
-            configuration.image = image
-            configuration.cornerStyle = .capsule
-            button = UIButton(configuration: configuration)
-        } else {
-            button = UIButton(type: .system)
-            button.setImage(image, for: .normal)
-            button.backgroundColor = UIColor(designSystemColor: .surface)
-            button.layer.cornerRadius = Constants.buttonSize / 2
-            button.layer.shadowColor = UIColor.black.cgColor
-            button.layer.shadowOpacity = 0.12
-            button.layer.shadowRadius = 8
-            button.layer.shadowOffset = CGSize(width: 0, height: 2)
-        }
+        var configuration = UIButton.Configuration.plain()
+        configuration.image = image
+        let button = UIButton(configuration: configuration)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.tintColor = UIColor(designSystemColor: .icons)
         button.accessibilityLabel = accessibilityLabel

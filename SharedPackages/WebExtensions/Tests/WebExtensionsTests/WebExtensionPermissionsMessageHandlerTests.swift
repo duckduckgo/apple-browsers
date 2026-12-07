@@ -72,6 +72,15 @@ final class WebExtensionPermissionsMessageHandlerTests: XCTestCase {
         XCTAssertEqual(all as? [String], ["privacy"])
     }
 
+    func testWhenTheExtensionAsksFromASafariWebExtensionPage_ThenTheRequestIsGranted() async {
+        controller.recordUserGesture(for: context)
+
+        let request = await handler.answer(body: ["action": "request", "permissions": ["privacy"]],
+                                           originProtocol: "safari-web-extension", originHost: Self.extensionHost)
+
+        XCTAssertEqual(request as? Bool, true)
+    }
+
     func testWhenTheExtensionRemovesPrivacy_ThenItIsNoLongerHeld() async {
         controller.recordUserGesture(for: context)
         _ = await answer(["action": "request", "permissions": ["privacy"]])

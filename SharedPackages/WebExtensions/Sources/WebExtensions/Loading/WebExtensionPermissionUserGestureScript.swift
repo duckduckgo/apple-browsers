@@ -24,7 +24,8 @@ public enum WebExtensionPermissionUserGestureScript {
     public static let source = """
     (function() {
         "use strict";
-        if (globalThis.location.protocol !== "webkit-extension:") { return; }
+        if (globalThis.location.protocol !== "webkit-extension:"
+            && globalThis.location.protocol !== "safari-web-extension:") { return; }
         var handler = globalThis.webkit.messageHandlers.\(messageHandlerName);
         var keyPressed = false;
         var modifierKeys = ["Alt", "AltGraph", "CapsLock", "Control", "Fn", "Meta", "Shift"];

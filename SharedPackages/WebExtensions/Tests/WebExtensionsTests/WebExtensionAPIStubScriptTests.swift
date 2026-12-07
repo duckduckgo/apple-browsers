@@ -1877,6 +1877,30 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("createResult === 'resolved'")
     }
 
+    func testWhenAnOffscreenDocumentIsLoading_ThenGetContextsReportsItOnceItLoads() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        try assertTrue("contexts === 'pending'")
+        context.evaluateScript("frame.listeners.load();")
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+    }
+
+    func testWhenGetContextsFiltersByTab_ThenTheOffscreenDocumentIsLeftOut() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'], tabIds: [17] }")
+
+        try assertTrue("contexts.length === 0")
+    }
+
     func testWhenAnOffscreenDocumentIsAlreadyOpen_ThenCreatingASecondOneIsRejected() throws {
         try installFakeDocument()
         try evaluateStubScript()
@@ -2493,6 +2517,14 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     /// Opens an offscreen document the way Bitwarden does, leaving the pending call in `createResult`
     /// and the appended iframe in `frame`.
+    private func getOffscreenContexts(filter: String) throws {
+        context.evaluateScript("""
+        var contexts = 'pending';
+        chrome.runtime.getContexts(\(filter)).then(function(result) { contexts = result; });
+        """)
+        try assertNoExceptions()
+    }
+
     private func createOffscreenDocument() throws {
         context.evaluateScript("""
         var createResult = 'pending';

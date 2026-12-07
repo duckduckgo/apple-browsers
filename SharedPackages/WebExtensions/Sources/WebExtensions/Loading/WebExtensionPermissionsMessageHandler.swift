@@ -31,7 +31,7 @@ import WebKit
 @available(macOS 15.4, *)
 final class WebExtensionPermissionsMessageHandler: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHandler {
 
-    private static let extensionScheme = "webkit-extension"
+    private static let extensionSchemes: Set = ["webkit-extension", "safari-web-extension"]
 
     /// The loaded extension context the page URL belongs to.
     @MainActor var extensionContext: (URL) -> WKWebExtensionContext? = { _ in nil }
@@ -55,8 +55,8 @@ final class WebExtensionPermissionsMessageHandler: NSObject, WKScriptMessageHand
     @MainActor
     func recordUserGesture(originProtocol: String, originHost: String, contentWorld: WKContentWorld) {
         guard contentWorld == .defaultClient,
-              originProtocol == Self.extensionScheme, !originHost.isEmpty,
-              let url = URL(string: "\(Self.extensionScheme)://\(originHost)/"),
+              Self.extensionSchemes.contains(originProtocol), !originHost.isEmpty,
+              let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let context = extensionContext(url) else { return }
         controller()?.recordUserGesture(for: context)
     }
@@ -87,9 +87,9 @@ final class WebExtensionPermissionsMessageHandler: NSObject, WKScriptMessageHand
         let request = body as? [String: Any]
         let action = request?["action"] as? String
         let refusal: Any = action == "getAll" ? [String]() : false
-        guard originProtocol == Self.extensionScheme,
+        guard Self.extensionSchemes.contains(originProtocol),
               !originHost.isEmpty,
-              let url = URL(string: "\(Self.extensionScheme)://\(originHost)/"),
+              let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let context = extensionContext(url),
               let controller = controller() else {
             return refusal

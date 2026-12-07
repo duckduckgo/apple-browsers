@@ -17,6 +17,7 @@
 //
 
 import AppKit
+import Combine
 import DesignResourcesKitIcons
 
 /// A tab's favicon; while loading it shrinks into a circle and a ring spins around it. Sized to the ring, centred on the favicon.
@@ -29,11 +30,16 @@ final class TabSidebarLoadingView: NSView {
     private let ringGradientLayer = CAGradientLayer()
     private var favicon: NSImage?
     private(set) var isLoading = false
+    private var reduceMotionChange: AnyCancellable?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         addSubview(faviconView)
+        // A running ring switches between spin and pulse when Reduce Motion changes; NSWorkspace posts on the main thread.
+        reduceMotionChange = NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .sink { [weak self] _ in MainActor.assumeMainThread { self?.updateSpin() } }
         ringGradientLayer.type = .conic
         ringGradientLayer.mask = ringLayer
         ringGradientLayer.opacity = 0

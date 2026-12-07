@@ -71,6 +71,18 @@ final class TabSidebarRowView: NSView {
     private let closeButton = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.closeSmall, cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
     /// Anchors the crash explanation.
     let crashButton = TabSidebarPlateButton(glyph: NSImage(resource: .tabCrash), cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
+    /// The tab bar's pinned-tab badge (`TabBarViewItem.layoutForPinnedMode`), on rail favicons.
+    private let railBadge = {
+        let button = MouseOverButton(title: "", target: nil, action: nil)
+        button.bezelStyle = .shadowlessSquare
+        button.normalTintColor = NSColor(resource: .audioTabIcon)
+        button.mouseDownColor = NSColor(resource: .buttonMouseDown)
+        button.backgroundColor = NSColor(resource: .pinnedTabMuteStateCircle)
+        button.imagePosition = .imageOnly
+        button.imageScaling = .scaleNone
+        button.setAccessibilityElement(false)
+        return button
+    }()
 
     init() {
         super.init(frame: .zero)
@@ -91,7 +103,9 @@ final class TabSidebarRowView: NSView {
         closeButton.label = strings.closeTab
         crashButton.action = { [weak self] in self?.send(.toggleCrashInfo) }
         crashButton.label = UserText.tabCrashPopoverTitle
-        for subview in [faviconView, titleView, crashButton, audioButton, closeButton] {
+        railBadge.target = self
+        railBadge.action = #selector(railBadgeAction)
+        for subview in [faviconView, titleView, crashButton, audioButton, closeButton, railBadge] {
             addSubview(subview)
         }
         setAccessibilityElement(true)
@@ -129,6 +143,7 @@ final class TabSidebarRowView: NSView {
         titleView.title = title
         audioButton.setGlyph(item.audio == .muted ? DesignSystemImages.Glyphs.Size16.audioMute : DesignSystemImages.Glyphs.Size16.audio)
         audioButton.label = muteLabel
+        configureRailBadge()
         toolTip = title
         setAccessibilityLabel(title)
         setAccessibilityIdentifier(state.isPinned ? "TabSidebar.pinnedTab" : "TabSidebar.tab")
@@ -151,6 +166,31 @@ final class TabSidebarRowView: NSView {
 
     private var showsAudio: Bool { !state.isCompact && item.audio != nil }
     private var showsCrash: Bool { !state.isCompact && item.showsCrashIndicator }
+    /// Stays over the rail's close button, as audio stays beside it in the tab bar's compact tabs.
+    private var showsRailBadge: Bool { state.isCompact && item.railBadge != nil }
+
+    /// The visible crash indicator, to anchor its explanation.
+    var crashIndicator: NSView? {
+        if showsCrash { return crashButton }
+        return showsRailBadge && item.railBadge == .crash ? railBadge : nil
+    }
+
+    private func configureRailBadge() {
+        switch item.railBadge {
+        case .crash:
+            railBadge.image = NSImage(resource: .tabCrash)
+            railBadge.toolTip = UserText.tabCrashPopoverTitle
+        case .audio(let audio):
+            railBadge.image = NSImage(resource: audio == .muted ? .audioMute : .audio)
+            railBadge.toolTip = muteLabel
+        case nil:
+            break
+        }
+    }
+
+    @objc private func railBadgeAction() {
+        send(item.railBadge == .crash ? .toggleCrashInfo : .toggleMute)
+    }
 
     private var accessoryWidth: CGFloat {
         guard !state.isCompact else { return 0 }
@@ -185,6 +225,9 @@ final class TabSidebarRowView: NSView {
         if state.isCompact {
             // Centred over the favicon it replaces.
             closeButton.frame = NSRect(x: railFaviconInset + (metrics.faviconSize - side) / 2, y: buttonY, width: side, height: side)
+            // Offset (8, 8) from the 20pt favicon frame, up and to the right.
+            railBadge.frame = faviconView.frame.offsetBy(dx: 8, dy: -8)
+            railBadge.cornerRadius = railBadge.frame.height / 2
         } else {
             var x = bounds.width - metrics.rowHorizontalPadding - side
             closeButton.frame = NSRect(x: x, y: buttonY, width: side, height: side)
@@ -216,6 +259,7 @@ final class TabSidebarRowView: NSView {
         closeButton.isHidden = !showsClose
         audioButton.isHidden = !showsAudio
         crashButton.isHidden = !showsCrash
+        railBadge.isHidden = !showsRailBadge
         faviconView.alphaValue = state.isCompact && showsClose ? 0 : 1
     }
 
@@ -225,6 +269,11 @@ final class TabSidebarRowView: NSView {
         updateAccessoryVisibility()
         updateFill(animated: true)
         needsLayout = true
+    }
+
+    /// Re-reads hover from the pointer, for rows that moved under a still one.
+    func refreshHover(atWindowPoint point: NSPoint) {
+        setHovered(!isHidden && bounds.contains(convert(point, from: nil)))
     }
 
     override func mouseEntered(with event: NSEvent) {
@@ -268,6 +317,17 @@ final class TabSidebarRowView: NSView {
         }
     }
 
+    /// Middle-click closes the tab, as in the tab bar.
+    override func otherMouseDown(with event: NSEvent) {
+        guard event.buttonNumber == 2 else {
+            super.otherMouseDown(with: event)
+            return
+        }
+        // Each click of a quick run closes a tab, instead of counting as one multi-click.
+        (NSApp as? Application)?.shouldResetClickCountForNextEventOfTypes = [event.type]
+        send(.close)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         delegate?.rowMenu(for: item.id)
     }
@@ -293,7 +353,7 @@ final class TabSidebarRowView: NSView {
         if item.audio != nil {
             actions.append(NSAccessibilityCustomAction(name: muteLabel) { [weak self] in self?.send(.toggleMute) ?? false })
         }
-        if showsCrash {
+        if item.showsCrashIndicator {
             actions.append(NSAccessibilityCustomAction(name: UserText.tabCrashPopoverTitle) { [weak self] in self?.send(.toggleCrashInfo) ?? false })
         }
         return actions

@@ -57,6 +57,12 @@ final class TabSidebarSnapshotTests: XCTestCase {
         list.frame = container.bounds
         list.autoresizingMask = [.width, .height]
         container.addSubview(list)
+        // A window that never orders in gets no tracking-area pass, and the tab bar's buttons draw their fill in it, in the app's appearance.
+        let appAppearance = NSApp.appearance
+        NSApp.appearance = window.appearance
+        defer { NSApp.appearance = appAppearance }
+        settle(window)
+        updateTrackingAreas(in: container)
         settle(window)
 
         if let hoveredID = state.hoveredID {
@@ -91,6 +97,11 @@ final class TabSidebarSnapshotTests: XCTestCase {
             window.displayIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
+    }
+
+    private func updateTrackingAreas(in view: NSView) {
+        view.updateTrackingAreas()
+        view.subviews.forEach(updateTrackingAreas)
     }
 
     /// Delivers mouse-entered and mouse-moved to every tracking area under `point` (window coordinates, top-left origin).
@@ -147,6 +158,7 @@ struct TabSidebarSnapshotState {
         let favicon: NSImage?
         var isLoading = false
         var audio: Audio?
+        var isCrashed = false
     }
 
     /// The host's traffic-light metrics, fixed so every run matches.
@@ -191,6 +203,22 @@ struct TabSidebarSnapshotState {
         Row(id: "t3", title: "Loading before a favicon", favicon: nil, isLoading: true),
     ]
 
+    /// Rail badges: playing, muted, crashed, and crashed while playing (crash wins); the selected tab plays.
+    static let badgeRows: [Row] = [
+        Row(id: "t1", title: "Playing", favicon: icons.browser, audio: .playing),
+        Row(id: "t2", title: "Selected and playing", favicon: icons.bookmarkFavorite, audio: .playing),
+        Row(id: "t3", title: "Muted", favicon: icons.appearance, audio: .muted),
+        Row(id: "t4", title: "Crashed", favicon: icons.cookie, isCrashed: true),
+        Row(id: "t5", title: "Crashed while playing", favicon: nil, audio: .playing, isCrashed: true),
+        Row(id: "t6", title: "Nothing", favicon: icons.chat),
+    ]
+
+    static let badgePinnedRows: [Row] = [
+        Row(id: "p1", title: "Duck.ai", favicon: icons.aiChat, audio: .muted),
+        Row(id: "p2", title: "Calendar", favicon: icons.calendarDay, isCrashed: true),
+        Row(id: "p3", title: "Bookmarks", favicon: icons.bookmark),
+    ]
+
     static let manyRows: [Row] = (1...20).map { index in
         Row(id: "t\(index)", title: "Tab number \(index)", favicon: [icons.browser, icons.cookie, icons.chat, icons.dashboard][index % 4])
     }
@@ -217,6 +245,11 @@ struct TabSidebarSnapshotState {
         .init(name: "loading-dark", tabs: loadingRows, selectedID: "t1", isDark: true),
         .init(name: "loading-fire-light", tabs: loadingRows, selectedID: "t1", isBurner: true),
         .init(name: "loading-rail-light", tabs: loadingRows, selectedID: "t1", isCompact: true),
+        .init(name: "rail-badges-light", pinned: badgePinnedRows, tabs: badgeRows, isCompact: true),
+        .init(name: "rail-badges-dark", pinned: badgePinnedRows, tabs: badgeRows, isCompact: true, isDark: true),
+        .init(name: "rail-badges-hover-selected-light", pinned: badgePinnedRows, tabs: badgeRows, hoveredID: "t2", isCompact: true),
+        .init(name: "rail-badges-hover-selected-dark", pinned: badgePinnedRows, tabs: badgeRows, hoveredID: "t2", isCompact: true, isDark: true),
+        .init(name: "expanded-badges-light", pinned: badgePinnedRows, tabs: badgeRows),
     ]
 
     // swiftlint:disable:next function_parameter_count
@@ -309,6 +342,7 @@ enum TabSidebarSnapshotRenderer {
         case .muted: .muted
         case nil: nil
         }
-        return TabSidebarItem(id: row.id, title: row.title, favicon: row.favicon, isLoading: row.isLoading, audio: audio)
+        return TabSidebarItem(id: row.id, title: row.title, favicon: row.favicon, isLoading: row.isLoading, audio: audio,
+                              showsCrashIndicator: row.isCrashed)
     }
 }

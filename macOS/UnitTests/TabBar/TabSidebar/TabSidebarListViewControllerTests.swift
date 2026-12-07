@@ -1,0 +1,197 @@
+//
+//  TabSidebarListViewControllerTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AppKit
+import Testing
+
+@testable import DuckDuckGo_Privacy_Browser
+
+/// A list in a window at the snapshot harness's size and metrics: pinned rows at y 8, 52, 96; tab rows from y 149, every 38pt.
+@MainActor
+final class TabSidebarListHost {
+
+    let window: NSWindow
+    let list: TabSidebarListViewController
+    var actions: [TabSidebarAction] = []
+
+    init(pinned: [TabSidebarItem] = TabSidebarListHost.pinned, tabs: [TabSidebarItem] = TabSidebarListHost.tabs, height: CGFloat = 560) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 256, height: height), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
+        list = TabSidebarListViewController(configuration: .init(layout: .expanded, railWidth: 76, expandedListPadding: 8, style: style))
+        list.setContent(TabSidebarContent(pinned: pinned, tabs: tabs, selectedID: tabs.first?.id), animated: false)
+        list.view.frame = NSRect(x: 0, y: 0, width: 256, height: height)
+        window.contentView = list.view
+        list.onAction = { [weak self] in self?.actions.append($0) }
+        settle()
+    }
+
+    static let pinned = ["p1", "p2", "p3"].map { TabSidebarItem(id: $0, title: $0) }
+    static let tabs = ["t1", "t2", "t3", "t4"].map { TabSidebarItem(id: $0, title: $0) }
+
+    func settle() {
+        for _ in 0..<4 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+    }
+
+    /// A point `y` points from the list's top, in window coordinates.
+    func windowPoint(y: CGFloat, x: CGFloat = 128) -> NSPoint {
+        NSPoint(x: x, y: window.contentView!.bounds.height - y)
+    }
+
+    func rows() -> [TabSidebarRowView] {
+        var views: [NSView] = [list.view]
+        var rows: [TabSidebarRowView] = []
+        while let view = views.popLast() {
+            if let row = view as? TabSidebarRowView { rows.append(row) }
+            views.append(contentsOf: view.subviews)
+        }
+        return rows
+    }
+
+    func row(_ id: TabIdentifier) -> TabSidebarRowView? {
+        rows().first { $0.item.id == id && !$0.isHidden }
+    }
+
+    func close() {
+        window.close()
+    }
+}
+
+@MainActor
+@Suite("Tab sidebar list drops")
+struct TabSidebarListDropTests {
+
+    private func tabDrag(at point: NSPoint, source: Any?) -> MockDraggingInfo {
+        let pasteboard = NSPasteboard(name: .init("TabSidebarListDropTests-\(UUID().uuidString)"))
+        pasteboard.declareTypes([TabBarViewItemPasteboardWriter.utiInternalType], owner: nil)
+        pasteboard.setData(Data(), forType: TabBarViewItemPasteboardWriter.utiInternalType)
+        return MockDraggingInfo(draggingSourceOperationMask: .private, draggingLocation: point, draggingPasteboard: pasteboard, draggingSource: source)
+    }
+
+    @available(macOS 13, *)
+    @Test("Dragging a tab over its own list reorders it within its section", .timeLimit(.minutes(1)))
+    func ownDragReorders() {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+
+        host.list.draggingID = "t1"
+        // Upper half of t2 (149 + 38 = 187...223).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == .reorder("t1", section: .tabs, gap: 1))
+
+        host.list.draggingID = "p1"
+        // Upper half of p2 (52...88).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 58), source: host.list)) == .reorder("p1", section: .pinned, gap: 1))
+        // A pinned tab doesn't drop among unpinned ones.
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == nil)
+    }
+
+    @available(macOS 13, *)
+    @Test("A tab dragged from elsewhere is received, not reordered", .timeLimit(.minutes(1)))
+    func foreignDragIsReceived() {
+        let host = TabSidebarListHost()
+        let other = TabSidebarListHost()
+        defer { host.close(); other.close() }
+
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: other.list)) == .tab(gap: 1))
+    }
+}
+
+@MainActor
+@Suite("Tab sidebar list rows")
+struct TabSidebarListRowTests {
+
+    @available(macOS 13, *)
+    @Test("VoiceOver reads the pinned section by name", .timeLimit(.minutes(1)))
+    func pinnedSectionIsNamed() throws {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+        let collectionView = try #require(host.rows().first?.enclosingScrollView?.documentView)
+
+        let sections = collectionView.accessibilityChildren() ?? []
+        let first = try #require(sections.first as? NSObject)
+        let label = first.perform(#selector(NSView.accessibilityLabel))?.takeUnretainedValue() as? String
+        #expect(label == TabSidebarStrings.current.pinnedTabs)
+    }
+
+    @available(macOS 13, *)
+    @Test("The crash explanation closes when its indicator scrolls away", .timeLimit(.minutes(1)))
+    func crashInfoClosesWhenScrolledAway() throws {
+        let tabs = (1...20).map { TabSidebarItem(id: "t\($0)", title: "t\($0)", showsCrashIndicator: $0 == 1) }
+        let host = TabSidebarListHost(pinned: [], tabs: tabs, height: 300)
+        defer { host.close() }
+        let anchor = try #require(host.list.crashIndicator(for: "t1"))
+        host.list.crashInfoAnchor = ("t1", anchor)
+
+        let clipView = try #require(host.row("t1")?.enclosingScrollView?.contentView)
+        clipView.scroll(to: NSPoint(x: 0, y: 10))
+        #expect(host.actions.isEmpty)
+
+        clipView.scroll(to: NSPoint(x: 0, y: 400))
+        #expect(host.actions == [.dismissCrashInfo("t1")])
+        #expect(host.list.crashInfoAnchor?.id == nil)
+    }
+
+    @available(macOS 13, *)
+    @Test("The crash explanation closes when its row stops showing the indicator", .timeLimit(.minutes(1)))
+    func crashInfoClosesWhenIndicatorGoes() throws {
+        var tabs = TabSidebarListHost.tabs
+        tabs[0].showsCrashIndicator = true
+        let host = TabSidebarListHost(tabs: tabs)
+        defer { host.close() }
+        let anchor = try #require(host.list.crashIndicator(for: "t1"))
+        host.list.crashInfoAnchor = ("t1", anchor)
+
+        tabs[0].showsCrashIndicator = false
+        host.list.setContent(TabSidebarContent(pinned: TabSidebarListHost.pinned, tabs: tabs, selectedID: "t1"), animated: false)
+        #expect(host.actions == [.dismissCrashInfo("t1")])
+    }
+
+    @available(macOS 13, *)
+    @Test("A row's drag image carries its plate and loading ring", .timeLimit(.minutes(1)))
+    func dragImageCarriesLayers() throws {
+        var tabs = TabSidebarListHost.tabs
+        tabs[1].isLoading = true
+        let host = TabSidebarListHost(tabs: tabs)
+        defer { host.close() }
+
+        func pixels(_ id: TabIdentifier) throws -> NSBitmapImageRep {
+            let image = try #require(host.row(id)?.dragImage())
+            return try #require(image.representations.first as? NSBitmapImageRep)
+        }
+        // t1 is selected: its plate fills the corner area; t3 has none.
+        let selected = try pixels("t1"), plain = try pixels("t3")
+        #expect((selected.colorAt(x: 8, y: 36)?.alphaComponent ?? 0) > 0.5)
+        #expect((plain.colorAt(x: 8, y: 36)?.alphaComponent ?? 1) < 0.01)
+
+        // t2's ring: the ring frame differs from t4's resting favicon frame.
+        let loading = try pixels("t2"), resting = try pixels("t4")
+        var differing = 0
+        for x in 20..<64 {
+            for y in 16..<56 where loading.colorAt(x: x, y: y) != resting.colorAt(x: x, y: y) { differing += 1 }
+        }
+        #expect(differing > 50)
+        if let directory = ProcessInfo.processInfo.environment["TABSIDEBAR_SNAPSHOT_DIR"] {
+            for (name, rep) in [("drag-selected", selected), ("drag-loading", loading)] {
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
+            }
+        }
+    }
+}

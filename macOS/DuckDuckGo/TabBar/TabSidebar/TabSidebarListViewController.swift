@@ -65,7 +65,10 @@ final class TabSidebarListViewController: NSViewController {
     private var dataSource: NSCollectionViewDiffableDataSource<Int, TabIdentifier>!
     private var itemsByID: [TabIdentifier: (item: TabSidebarItem, section: Section)] = [:]
     private var isNewTabStuck = false
-    private var draggingID: TabIdentifier?
+    /// The row this list is dragging, while it drags one.
+    var draggingID: TabIdentifier?
+    /// The tab whose crash explanation is open, and the indicator it hangs from.
+    var crashInfoAnchor: (id: TabIdentifier, view: NSView)?
 
     init(configuration: Configuration) {
         self.configuration = configuration
@@ -94,6 +97,7 @@ final class TabSidebarListViewController: NSViewController {
         collectionView.register(TabSidebarNewTabFooter.self, forSupplementaryViewOfKind: TabSidebarListLayout.newTabKind,
                                 withIdentifier: TabSidebarNewTabFooter.identifier)
         collectionView.setAccessibilityElement(false)
+        collectionView.pinnedTabsLabel = strings.pinnedTabs
 
         scrollView.documentView = collectionView
         scrollView.drawsBackground = false
@@ -101,6 +105,8 @@ final class TabSidebarListViewController: NSViewController {
         scrollView.autohidesScrollers = true
         scrollView.horizontalScrollElasticity = .none
         scrollView.contentView.drawsBackground = false
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(listDidScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
 
         insertionIndicator.isHidden = true
         insertionIndicator.wantsLayer = true
@@ -165,6 +171,26 @@ final class TabSidebarListViewController: NSViewController {
         if content.selectedID != oldContent.selectedID {
             scrollToSelection(animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
+        rowsDidMove()
+    }
+
+    @objc private func listDidScroll(_ notification: Notification) {
+        rowsDidMove()
+    }
+
+    /// Rows moved or changed tabs: hover follows the still pointer, and the crash explanation leaves with its indicator.
+    private func rowsDidMove() {
+        if let window = view.window, window.isVisible {
+            let point = window.mouseLocationOutsideOfEventStream
+            for case let item as TabSidebarItemView in collectionView.visibleItems() {
+                item.rowView.refreshHover(atWindowPoint: point)
+            }
+        }
+        guard let (id, anchor) = crashInfoAnchor else { return }
+        let isShown = crashIndicator(for: id) === anchor && collectionView.visibleRect.intersects(anchor.convert(anchor.bounds, to: collectionView))
+        guard !isShown else { return }
+        crashInfoAnchor = nil
+        onAction(.dismissCrashInfo(id))
     }
 
     func setConfiguration(_ configuration: Configuration, animated: Bool) {
@@ -197,6 +223,7 @@ final class TabSidebarListViewController: NSViewController {
         view.needsLayout = true
         view.layoutSubtreeIfNeeded()
         scrollToSelection(animated: false)
+        rowsDidMove()
     }
 
     private func applySnapshot(animated: Bool) {
@@ -205,15 +232,18 @@ final class TabSidebarListViewController: NSViewController {
         snapshot.appendSections([Section.pinned.rawValue, Section.tabs.rawValue])
         snapshot.appendItems(content.pinned.map(\.id), toSection: Section.pinned.rawValue)
         snapshot.appendItems(content.tabs.map(\.id), toSection: Section.tabs.rawValue)
+        collectionView.hasPinnedSection = !content.pinned.isEmpty
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             dataSource.apply(snapshot, animatingDifferences: false)
             listLayout.invalidateLayout()
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = TabSidebarMetrics.rowMoveDuration
             dataSource.apply(snapshot, animatingDifferences: true)
-        }
+        }, completionHandler: { [weak self] in
+            MainActor.assumeMainThread { self?.rowsDidMove() }
+        })
     }
 
     private func indexItems() {
@@ -323,7 +353,7 @@ final class TabSidebarListViewController: NSViewController {
         return frames
     }
 
-    private enum Drop {
+    enum Drop: Equatable {
         /// One of this list's rows, reordering within its section.
         case reorder(TabIdentifier, section: Section, gap: Int)
         /// A tab from another window, from its sidebar or tab bar.
@@ -333,27 +363,26 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     /// What a drop here would do, as the tab bar decides it.
-    private func drop(for info: NSDraggingInfo) -> Drop? {
+    func drop(for info: NSDraggingInfo) -> Drop? {
         let location = collectionView.convert(info.draggingLocation, from: nil)
-        let pasteboard = info.draggingPasteboard
-        if let url = pasteboard.url {
+        switch TabDrop.payload(of: info) {
+        case .url(let url):
             return .url(url, gap: gap(in: .tabs, at: location))
-        }
-        if pasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] {
-            guard case .private = info.draggingSourceOperationMask else { return nil }
-            if let row = info.draggingSource as? TabSidebarRowView, row.delegate === self {
+        case .text:
+            return info.draggingPasteboard.string(forType: .string).map(Drop.text)
+        case .tab:
+            // This list is the session's source; the row only starts it.
+            if (info.draggingSource as AnyObject?) === self, let draggingID {
                 // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows.
-                guard let draggingID, row.item.id == draggingID, let (_, section) = itemsByID[draggingID] else { return nil }
+                guard let (_, section) = itemsByID[draggingID] else { return nil }
                 let zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
                 guard zone.contains(location) else { return nil }
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))
             }
             return .tab(gap: gap(in: .tabs, at: location))
+        case nil:
+            return nil
         }
-        if let text = pasteboard.string(forType: .string) {
-            return .text(text)
-        }
-        return nil
     }
 
     private func gap(in section: Section, at location: NSPoint) -> Int {
@@ -420,13 +449,8 @@ final class TabSidebarListViewController: NSViewController {
     private func isAway(_ screenPoint: NSPoint) -> Bool {
         guard let window = view.window else { return false }
         let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
-        let sideways = screenPoint.x < frame.minX - Self.dropToOpenSideDistance || screenPoint.x > frame.maxX + Self.dropToOpenSideDistance
-        let lengthways = screenPoint.y < frame.minY - Self.dropToOpenDistance || screenPoint.y > frame.maxY + Self.dropToOpenDistance
-        return sideways || lengthways
+        return TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frame, pastEdges: [.minX, .maxX])
     }
-
-    private static let dropToOpenSideDistance: CGFloat = 10
-    private static let dropToOpenDistance: CGFloat = 100
 
     fileprivate func endDrag() {
         insertionIndicator.isHidden = true
@@ -441,9 +465,8 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
     func crashIndicator(for id: TabIdentifier) -> NSView? {
         collectionView.visibleItems().lazy
             .compactMap { ($0 as? TabSidebarItemView)?.rowView }
-            .first { $0.item.id == id }
-            .map(\.crashButton)
-            .flatMap { $0.isHidden ? nil : $0 }
+            .first { $0.item.id == id }?
+            .crashIndicator
     }
 
     func rowDidRequest(_ action: TabSidebarAction) {
@@ -462,8 +485,10 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
         draggingID = row.item.id
         onAction(.beginDrag(row.item.id))
         let item = NSDraggingItem(pasteboardWriter: TabBarViewItemPasteboardWriter())
-        item.setDraggingFrame(row.bounds, contents: row.snapshotImage())
-        row.beginDraggingSession(with: [item], event: event, source: self)
+        item.setDraggingFrame(row.bounds, contents: row.dragImage())
+        let session = row.beginDraggingSession(with: [item], event: event, source: self)
+        // As the tab bar: a tab dropped away opens a window, so its image doesn't slide back.
+        session.animatesToStartingPositionsOnCancelOrFail = false
     }
 }
 
@@ -485,8 +510,9 @@ extension TabSidebarListViewController: NSDraggingSource {
     }
 }
 
-private extension NSView {
-    func snapshotImage() -> NSImage {
+extension TabSidebarRowView {
+    /// The row as drawn, layers included, for its drag.
+    func dragImage() -> NSImage {
         let image = NSImage(size: bounds.size)
         if let rep = bitmapImageRepForCachingDisplay(in: bounds) {
             cacheDisplay(in: bounds, to: rep)
@@ -535,7 +561,20 @@ private final class TabSidebarListRootView: NSView {
 }
 
 private final class TabSidebarCollectionView: NSCollectionView {
+    var pinnedTabsLabel = ""
+    var hasPinnedSection = false
+
     override var isFlipped: Bool { true }
+
+    /// Each section reaches VoiceOver as a list; the pinned one, first, is named, as the SwiftUI list's group was.
+    override func accessibilityChildren() -> [Any]? {
+        let children = super.accessibilityChildren()
+        let setLabel = #selector(NSView.setAccessibilityLabel(_:))
+        if hasPinnedSection, let section = children?.first as? NSObject, section.responds(to: setLabel) {
+            section.perform(setLabel, with: pinnedTabsLabel)
+        }
+        return children
+    }
 }
 
 final class TabSidebarFlippedView: NSView {

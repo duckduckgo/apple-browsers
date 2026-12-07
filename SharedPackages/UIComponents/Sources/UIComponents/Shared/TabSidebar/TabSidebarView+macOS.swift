@@ -95,7 +95,7 @@ struct TabSidebarMacRow: View {
         }
         .overlay(alignment: isCompact ? .leading : .trailing) { accessories.accessibilityHidden(true) }
         .onHover { isHovered = $0 }
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
+        .contextMenu { TabSidebarMenuContent { model.contextMenu(item.id) } }
         .help(title)
     }
 

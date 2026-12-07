@@ -10590,6 +10590,19 @@ extension MainViewController: MessageNavigationDelegate {
         }
     }
 
+    func segueToSubscriptionSettings(presentationStyle: PresentationContext.Style) {
+        switch presentationStyle {
+        case .dismissModalsAndPresentFromRoot:
+            if subscriptionManager.isUserAuthenticated {
+                launchSettings(deepLinkTarget: .subscriptionSettings)
+            } else {
+                launchSettings()
+            }
+        case .withinCurrentContext:
+            assertionFailure("Not implemented yet.")
+        }
+    }
+
 }
 
 // MARK: AutoClear Action Delegate

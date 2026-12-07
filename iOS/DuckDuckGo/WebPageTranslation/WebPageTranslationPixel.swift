@@ -186,15 +186,16 @@ enum WebPageTranslationPixel: PixelKit.Event {
                     Parameter.duration: Self.bucket(duration, [0, 5, 10, 20, 30, 60]),
                     Parameter.engine: coldEngine ? "cold" : "warm",
                     Parameter.units: Self.bucket(Double(units), Self.unitBuckets),
-                    Parameter.coverage: Self.bucket(Double(written) / Double(max(units, 1)) * 100, [0, 90, 100])]
+                    Parameter.coverage: written >= units ? "100" : Self.bucket(Double(written) / Double(max(units, 1)) * 100, [0, 90, 100])]
         }
     }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
-    /// The bucket's lower bound: the highest of `bounds` that `value` reaches. Bounds go from lowest to highest, starting at 0.
+    /// The range `value` falls in, as "N-M" (N included, M not) or "N+" for the last bound. Bounds go from lowest to highest, starting at 0.
     private static func bucket(_ value: Double, _ bounds: [Int]) -> String {
-        String(bounds.last { Double($0) <= value } ?? 0)
+        let index = bounds.lastIndex { Double($0) <= value } ?? 0
+        return index + 1 < bounds.count ? "\(bounds[index])-\(bounds[index + 1])" : "\(bounds[index])+"
     }
 
     private static let unitBuckets = [0, 100, 500, 2000]

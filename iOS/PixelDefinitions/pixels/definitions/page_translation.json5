@@ -219,9 +219,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the start of the download to the pack being installed, as the bucket's lower bound in seconds: 0 is under 2s, 60 is 60s or more.",
+                "description": "Time from the start of the download to the pack being installed, in seconds: 0-2 is under 2s, 60+ is 60s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "2", "5", "10", "30", "60"]
+                "enum": ["0-2", "2-5", "5-10", "10-30", "30-60", "60+"]
             }
         ]
     },
@@ -239,9 +239,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the visible part being written, as the bucket's lower bound in seconds: 0 is under 1s, 10 is 10s or more.",
+                "description": "Time from the language pack being ready to the visible part being written, in seconds: 0-1 is under 1s, 10+ is 10s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "1", "2", "3", "5", "10"]
+                "enum": ["0-1", "1-2", "2-3", "3-5", "5-10", "10+"]
             },
             {
                 "key": "engine",
@@ -251,9 +251,9 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "description": "How many text units the page had: 0-100 is under 100, 2000+ is 2000 or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "100", "500", "2000"]
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
             }
         ]
     },
@@ -271,9 +271,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the last batch being written, as the bucket's lower bound in seconds: 0 is under 5s, 60 is 60s or more.",
+                "description": "Time from the language pack being ready to the last batch being written, in seconds: 0-5 is under 5s, 60+ is 60s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "5", "10", "20", "30", "60"]
+                "enum": ["0-5", "5-10", "10-20", "20-30", "30-60", "60+"]
             },
             {
                 "key": "engine",
@@ -283,15 +283,15 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "description": "How many text units the page had: 0-100 is under 100, 2000+ is 2000 or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "100", "500", "2000"]
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
             },
             {
                 "key": "coverage",
-                "description": "Percent of extracted units that were written, as the bucket's lower bound: 100 is all of them, 90 is 90-99%, 0 is under 90%. Below 100 means some text on the page wasn't translated.",
+                "description": "Percent of extracted units that were written: 100 is all of them, 90-100 is 90% up to but not including 100%, 0-90 is under 90%. Below 100 means some text on the page wasn't translated.",
                 "type": "string",
-                "enum": ["0", "90", "100"]
+                "enum": ["0-90", "90-100", "100"]
             }
         ]
     },
@@ -359,9 +359,9 @@
             },
             {
                 "key": "duration_ms",
-                "description": "Load time as the bucket's lower bound in milliseconds: 0 is under 250 ms, 2000 is 2 s or more.",
+                "description": "Load time in milliseconds: 0-250 is under 250 ms, 2000+ is 2 s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "250", "500", "1000", "2000"]
+                "enum": ["0-250", "250-500", "500-1000", "1000-2000", "2000+"]
             }
         ]
     },

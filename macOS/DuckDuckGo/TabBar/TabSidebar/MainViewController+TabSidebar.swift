@@ -34,13 +34,6 @@ extension MainViewController {
                 guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
                 return tabBarViewController.tabSidebarMenu(for: index)
             }
-            adapter.sidebarMenu = {
-                let menu = NSMenu()
-                menu.addItem(BlockMenuItem(title: UserText.showTabsVertically, isChecked: true) {
-                    NSApp.delegateTyped.appearancePreferences.showTabsInSidebar = false
-                })
-                return menu
-            }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)

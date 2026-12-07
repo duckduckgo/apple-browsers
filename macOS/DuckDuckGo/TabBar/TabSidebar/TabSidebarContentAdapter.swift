@@ -18,24 +18,34 @@
 
 import AppKit
 import Combine
-import SwiftUI
-import UIComponents
 
-/// Mirrors a window's `TabCollectionViewModel` into a `TabSidebarModel` and applies the sidebar's actions back to it.
+/// Mirrors a window's `TabCollectionViewModel` into `TabSidebarContent` and applies the sidebar's actions back to it.
 @MainActor
 final class TabSidebarContentAdapter {
 
-    let model = TabSidebarModel()
+    private(set) var content = TabSidebarContent() {
+        didSet { onContentChange(content) }
+    }
+    var onContentChange: (TabSidebarContent) -> Void = { _ in }
+    /// A tab's menu, built when it opens.
+    var contextMenu: (TabIdentifier) -> NSMenu? = { _ in nil }
+    /// Menu for the sidebar's empty space.
+    var sidebarMenu: () -> NSMenu? = { nil }
+    /// Shows or hides a tab's crash explanation, as the tab bar does from `TabCrashIndicatorModel.isShowingPopover`.
+    var onCrashInfoChange: (TabIdentifier, _ isShown: Bool) -> Void = { _, _ in }
     var isBurner: Bool { tabCollectionViewModel.isBurner }
 
     private let tabCollectionViewModel: TabCollectionViewModel
     private let closeTab: (TabIndex) -> Void
+    private let moveToNewWindow: (_ unpinnedIndex: Int, _ droppingPoint: NSPoint) -> Void
+    private let dragAndDropManager: TabDragAndDropManager
     private let schedule: (@escaping @MainActor () -> Void) -> Void
+    private let instrumentation: TabSidebarInstrumentation
 
     private var collectionCancellables = Set<AnyCancellable>()
     private var pinnedTabsCancellable: AnyCancellable?
     /// Keyed by tab; holds the view model it observes, which loading or suspending a tab can replace.
-    private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellable: AnyCancellable)] = [:]
+    private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellables: [AnyCancellable])] = [:]
 
     // Changes are coalesced into one update per main-queue turn.
     private var needsRebuild = false
@@ -47,12 +57,17 @@ final class TabSidebarContentAdapter {
     ///   - schedule: Runs a coalesced update; tests pass a scheduler they drain by hand.
     init(tabCollectionViewModel: TabCollectionViewModel,
          closeTab: @escaping (TabIndex) -> Void,
-         schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } }) {
+         moveToNewWindow: @escaping (_ unpinnedIndex: Int, _ droppingPoint: NSPoint) -> Void = { _, _ in },
+         dragAndDropManager: TabDragAndDropManager = NSApp.delegateTyped.tabDragAndDropManager,
+         schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } },
+         instrumentation: TabSidebarInstrumentation = DefaultTabSidebarInstrumentation()) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.closeTab = closeTab
+        self.moveToNewWindow = moveToNewWindow
+        self.dragAndDropManager = dragAndDropManager
         self.schedule = schedule
+        self.instrumentation = instrumentation
 
-        model.handler = { [weak self] action in self?.handle(action) }
         rebuild()
         subscribeToTabCollection()
     }
@@ -78,11 +93,13 @@ final class TabSidebarContentAdapter {
             // `toIndex` counts within the tab's own section.
             switch tabIndex(of: id) {
             case .unpinned(let fromIndex):
-                guard tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
+                guard fromIndex != toIndex, tabCollectionViewModel.tabCollection.tabs.indices.contains(toIndex) else { return }
                 tabCollectionViewModel.moveTab(at: .unpinned(fromIndex), to: .unpinned(toIndex))
+                instrumentation.tabReordered(section: .tabs)
             case .pinned(let fromIndex):
-                guard tabCollectionViewModel.pinnedTabsCollection?.tabs.indices.contains(toIndex) == true else { return }
+                guard fromIndex != toIndex, tabCollectionViewModel.pinnedTabsCollection?.tabs.indices.contains(toIndex) == true else { return }
                 tabCollectionViewModel.moveTab(at: .pinned(fromIndex), to: .pinned(toIndex))
+                instrumentation.tabReordered(section: .pinned)
             case nil:
                 return
             }
@@ -91,6 +108,42 @@ final class TabSidebarContentAdapter {
         case .toggleMute(let id):
             guard let index = tabIndex(of: id) else { return }
             tabCollectionViewModel.tabViewModel(at: index)?.tab.muteUnmuteTab()
+        case .toggleCrashInfo(let id):
+            viewModel(for: id)?.crashIndicatorModel.isShowingPopover.toggle()
+        case .dismissCrashInfo(let id):
+            viewModel(for: id)?.crashIndicatorModel.isShowingPopover = false
+        case .beginDrag, .receiveTab, .endDrag, .openURL, .openText:
+            handleDragAndDrop(action)
+        }
+    }
+
+    /// The tab bar's paths: `TabDragAndDropManager` moves tabs between windows, and a tab dropped away opens in a new window.
+    private func handleDragAndDrop(_ action: TabSidebarAction) {
+        switch action {
+        case .beginDrag(let id):
+            guard let index = tabIndex(of: id) else { return }
+            dragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: index)
+        case .receiveTab(let toIndex):
+            dragAndDropManager.setDestination(tabCollectionViewModel: tabCollectionViewModel, index: .unpinned(toIndex))
+        case .endDrag(let id, let isAccepted, let point):
+            defer { dragAndDropManager.clear() }
+            // Tabs don't leave a Fire window.
+            guard !tabCollectionViewModel.burnerMode.isBurner else { return }
+            if isAccepted {
+                dragAndDropManager.performDragAndDropIfNeeded()
+            } else if let point, case .unpinned(let index) = tabIndex(of: id) {
+                moveToNewWindow(index, point)
+            }
+        case .openURL(let url, let index):
+            let index = min(max(index, 0), tabCollectionViewModel.tabCollection.tabs.count)
+            tabCollectionViewModel.insert(Tab(content: .url(url, source: .appOpenUrl), burnerMode: tabCollectionViewModel.burnerMode),
+                                          at: .unpinned(index),
+                                          selected: true)
+        case .openText(let text):
+            guard let url = URL.makeURL(from: text) else { return }
+            tabCollectionViewModel.insertOrAppendNewTab(.url(url, credential: nil, source: .appOpenUrl))
+        default:
+            break
         }
     }
 
@@ -167,13 +220,13 @@ final class TabSidebarContentAdapter {
         let content = TabSidebarContent(pinned: pinned.map(Self.item),
                                         tabs: unpinned.map(Self.item),
                                         selectedID: tabCollectionViewModel.selectedTabViewModel?.tab.uuid)
-        if model.content != content {
-            model.content = content
+        if self.content != content {
+            self.content = content
         }
     }
 
     private func updateItems(_ ids: Set<TabIdentifier>) {
-        var content = model.content
+        var content = self.content
         for id in ids {
             guard let viewModel = viewModel(for: id) else { continue }
             let item = Self.item(viewModel)
@@ -183,8 +236,8 @@ final class TabSidebarContentAdapter {
                 content.tabs[index] = item
             }
         }
-        if model.content != content {
-            model.content = content
+        if self.content != content {
+            self.content = content
         }
     }
 
@@ -209,13 +262,20 @@ final class TabSidebarContentAdapter {
         }
     }
 
-    private func subscribe(to viewModel: any TabBarViewModel) -> AnyCancellable {
+    private func subscribe(to viewModel: any TabBarViewModel) -> [AnyCancellable] {
         let id = viewModel.uuid
-        return Publishers.Merge4(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
-                                 viewModel.isLoadingPublisher.map { _ in () },
-                                 viewModel.faviconPublisher.map { _ in () },
-                                 viewModel.audioStatePublisher.map { _ in () })
+        let crash = viewModel.crashIndicatorModel
+        let changes = Publishers.Merge5(viewModel.titleAndLoadingStatusPublisher.map { _ in () },
+                                        viewModel.isLoadingPublisher.map { _ in () },
+                                        viewModel.faviconPublisher.map { _ in () },
+                                        viewModel.audioStatePublisher.map { _ in () },
+                                        crash.$isShowingIndicator.dropFirst().map { _ in () })
             .sink { [weak self] in self?.setNeedsUpdate(id) }
+        let crashInfo = crash.$isShowingPopover
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] isShown in self?.onCrashInfoChange(id, isShown) }
+        return [changes, crashInfo]
     }
 
     static func item(_ viewModel: any TabBarViewModel) -> TabSidebarItem {
@@ -226,9 +286,10 @@ final class TabSidebarContentAdapter {
         }
         return TabSidebarItem(id: viewModel.uuid,
                               title: viewModel.title,
-                              favicon: viewModel.favicon.map { Image(nsImage: $0) },
+                              favicon: viewModel.favicon,
                               isLoading: showsLoading(viewModel),
-                              audio: audio)
+                              audio: audio,
+                              showsCrashIndicator: viewModel.crashIndicatorModel.isShowingIndicator)
     }
 
     /// Same rule as the tab bar's spinner: web pages only, and not once loading has failed.

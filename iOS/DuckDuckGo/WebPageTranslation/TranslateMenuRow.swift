@@ -31,13 +31,21 @@ enum TranslateMenuRow {
         let isEnabled: Bool
     }
 
-    static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
+    /// - Parameter languageInDetail: false for the popup menu, which has no trailing text, so the language goes in the name.
+    static func content(for offer: TranslationOffer,
+                        state: PageTranslationSession.State,
+                        locale: Locale,
+                        languageInDetail: Bool = true) -> Content {
         switch state {
         case .idle:
             let language = locale.translationLanguageName(offer.target)
+            let nameWithLanguage = UserText.translationMenuTranslate(language: language)
+            guard languageInDetail else {
+                return Content(name: nameWithLanguage, isEnabled: true)
+            }
             return Content(name: UserText.translationMenuTranslatePage,
                            detail: language,
-                           accessibilityLabel: UserText.translationMenuTranslate(language: language),
+                           accessibilityLabel: nameWithLanguage,
                            isEnabled: true)
         case .translating:
             return Content(name: UserText.translationMenuTranslating, isEnabled: false)

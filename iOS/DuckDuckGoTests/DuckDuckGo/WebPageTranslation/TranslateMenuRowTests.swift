@@ -34,6 +34,11 @@ final class TranslateMenuRowTests: XCTestCase {
                                                 isEnabled: true))
     }
 
+    func testThePopupMenuKeepsTheLanguageInTheName() {
+        XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale, languageInDetail: false),
+                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true))
+    }
+
     func testTheLanguageStartsWithACapital() {
         let spanish = TranslateMenuRow.content(for: TranslationOffer(source: "en", target: "es", pairID: "en-es", downloadBytes: 1),
                                                state: .idle,

@@ -20,6 +20,7 @@
 import WebKit
 import Core
 import Combine
+import ConcurrencyExtensions
 import CombineExtensions
 import StoreKit
 import LocalAuthentication
@@ -3315,7 +3316,7 @@ extension TabViewController: WKNavigationDelegate {
                   Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
             // Some pages redirect right after loading; showing the banner at once would flash it.
             let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
-            try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+            try? await Task.sleep(interval: TimeInterval(delay) / 1000)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
             if showTranslationBanner(pageOffer.offer) {

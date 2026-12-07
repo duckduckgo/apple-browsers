@@ -186,9 +186,18 @@ final class TabSidebarTests: UITestCase {
         XCTAssertTrue(window.webViews[title].waitForExistence(timeout: UITests.Timeouts.localTestServer))
     }
 
-    /// The main menu has items with the same titles; context menus are the app's top-level menus.
-    private func contextMenuItem(_ title: String) -> XCUIElement {
-        app.children(matching: .menu).menuItems[title]
+    /// The main menu has items with the same titles, so pick the one on screen.
+    private func contextMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let items = app.menuItems.matching(identifier: title)
+        let deadline = Date().addingTimeInterval(UITests.Timeouts.elementExistence)
+        repeat {
+            for index in 0..<items.count where items.element(boundBy: index).isHittable {
+                return items.element(boundBy: index)
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        } while Date() < deadline
+        XCTFail("No visible \"\(title)\" menu item", file: file, line: line)
+        return items.firstMatch
     }
 
     private func assertToggleTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {

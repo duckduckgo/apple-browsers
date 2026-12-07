@@ -12,16 +12,17 @@ VERIFY_MACOS_TELEMETRY=0), or `verify-ios telemetry off`; `=test` marks every ev
 """
 import json, os, sys, time
 
-from . import flows, identity, schema, sender, store
+from . import flows, identity, schema, sender, store, tokens
 
 __all__ = ["Telemetry"]
 
 ENV = {"ios": "VERIFY_IOS_TELEMETRY", "macos": "VERIFY_MACOS_TELEMETRY"}
 ABOUT = ("Anonymous: no id is stored or sent. first_this_week=1 marks the first event this Mac sends in an ISO week; "
          "the only state behind it is that week's name. The machine is described only by the Xcode and simulator iOS "
-         "major versions. Never paths, names or text.")
-NOTICE = ("verify-{skill}: sends anonymous usage counts (outcomes, timings, Xcode and iOS major versions; no id, "
-          "and never paths, names or text). See `verify-{skill} telemetry show`; turn off with `verify-{skill} telemetry off` or {env}=0.")
+         "major versions. Agent token counts (thousands, by model) are read from the Claude Code or Codex session's "
+         "own log; nothing else in it is read. Never paths, names or text.")
+NOTICE = ("verify-{skill}: sends anonymous usage counts (outcomes, timings, agent tokens by model, Xcode and iOS major "
+          "versions; no id, and never paths, names or text). See `verify-{skill} telemetry show`; turn off with `verify-{skill} telemetry off` or {env}=0.")
 
 
 class Telemetry:
@@ -101,15 +102,19 @@ class Telemetry:
 
     def note(self, worktree, proof, kind, active_s=0):
         """A new-proof, check or explore command (proof=None for explore). Closes and sends idle flows."""
-        return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s, test=self.test)))
+        snap = self._tokens()
+        return self._flow_call(lambda: (None, self.flows.note(worktree, proof, kind, active_s, test=self.test,
+                                                              tokens=snap)))
 
     def attempt(self, worktree, proof, proof_hash, build_fp, outcome, runs=(), **flow_extra):
         """One `prove`: records it in its flow, then sends one attempt event per device run in `runs` (dicts of attempt
         params) with attempt_n, transition and flake filled in. Returns that info, or None when off or broken."""
+        snap = self._tokens()
+
         def call():
             devices = [r.get("device") for r in runs if r.get("device")]
             return self.flows.record_attempt(worktree, proof, proof_hash, build_fp, outcome, devices, test=self.test,
-                                             **flow_extra)
+                                             tokens=snap, **flow_extra)
         info = self._flow_call(call)
         if info:
             for run in runs:
@@ -122,13 +127,24 @@ class Telemetry:
     def close_idle(self):
         return self._flow_call(lambda: (None, self.flows.close_idle()))
 
+    def _tokens(self):
+        """This command's agent session token totals (read outside the store's lock), or None."""
+        try:
+            return tokens.snapshot(self.environ) if self.enabled() else None
+        except Exception:
+            return None
+
     def _flow_call(self, call):
         try:
             if not self.enabled():
                 return None
             result, closed = call()
             for params in closed:
+                spent = params.pop("_tokens", None) or ()
                 self.emit("flow", **params)
+                for t in spent:
+                    self.emit("tokens", **t, status=params.get("status"), end_state=params.get("end_state"),
+                              test=params.get("test"))
             return result
         except Exception:
             return None

@@ -9,8 +9,9 @@ import re
 
 PREFIX = "m_dev_apple_verify_"
 SKILLS = ("ios", "macos")
-VERSION = 2   # bump when a param's meaning changes, so dashboards can split old from new.
+VERSION = 3   # bump when a param's meaning changes, so dashboards can split old from new.
 #               2: engineer, chip, ram and macos removed; first_this_week added
+#               3: tokens event and the flow's tokens_tracked added
 
 
 class Enum:
@@ -91,6 +92,13 @@ FAIL_KINDS = ("check_pixel", "check_wide_event", "check_visible", "check_hidden"
 ERROR_CATEGORIES = ("stale_build", "sim_boot", "install", "launch", "runner", "telemetry_capture", "evidence",
                     "cleanup", "other")
 TRANSITIONS = ("first", "after_pass", "proof_edit", "app_change", "both", "retry")
+# Models, as tokens.model_name() writes them: a family and version, never a raw id. Anything else is "other".
+_V = [f"{a}{b}" for a in range(3, 10) for b in ("", *(f".{n}" for n in range(10)))]
+GPT_SUFFIXES = ("", "-sol", "-luna", "-terra", "-astra", "-codex", "-codex-max", "-codex-mini", "-mini", "-nano", "-pro")
+MODELS = tuple(f"{fam}-{v}" for fam in ("opus", "sonnet", "haiku", "fable") for v in _V) + \
+    tuple(f"gpt-{v}{s}" for v in _V if not v.startswith("3") for s in GPT_SUFFIXES) + ("other",)
+KTOKENS = Num(0, 9_999_999)   # thousands of tokens, rounded: up to 10 billion, and too coarse to carry an id
+
 END_STATES = ("verified_first_try", "verified_after_app_fix", "verified_after_proof_fixes", "verified_after_retry",
               "not_verified", "abandoned")
 
@@ -114,7 +122,17 @@ EVENTS = {
         "devices": EnumList(*DEVICES),
         "maps": COUNT,             # feature maps used
         "no_map": BOOL,            # touched an area with no feature map
+        "tokens_tracked": BOOL,    # an agent session's token log was read; its counts are in the tokens events
         **GAPS,
+    },
+    # Once per agent model used in a verification, sent with its flow: what the agent spent from the flow's first
+    # command to its last one. Cost is worked out in Grafana from a price table.
+    "tokens": {
+        "agent": Enum("claude", "codex"),
+        "model": Enum(*MODELS),
+        "input_k": KTOKENS, "output_k": KTOKENS, "cache_read_k": KTOKENS, "cache_write_k": KTOKENS,
+        "status": Enum("success", "failure", "abandoned"),
+        "end_state": Enum(*END_STATES),
     },
     # Once per device run, straight away.
     "attempt": {

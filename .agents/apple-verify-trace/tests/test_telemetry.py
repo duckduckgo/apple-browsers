@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from telemetry import Telemetry, flows, identity, schema, sender, store  # noqa: E402
+from telemetry import Telemetry, flows, identity, schema, sender, store, tokens  # noqa: E402
 
 FREE_TEXT = ["/Users/someone/code/app", "Pete's MacBook", "feature/secret-branch", "tap 'Settings' failed",
              "https://example.com/?q=1", "x" * 300, "pass ", "PASS", "iphone,../etc", "m3 pro", "1e3", "12abc",
@@ -271,7 +271,8 @@ class FlowTests(Base):
                               base_reproduced=1, active_s=306, wall_s=181, devices=["ipad", "iphone"], not_found=3,
                               maps=2))
         self.assertEqual(schema.clean("flow", p)["devices"], "ipad,iphone")
-        self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - {"test"}, set(), "every flow param is in the allowlist")
+        self.assertEqual(set(p) - set(schema.EVENTS["flow"]) - {"test", "_tokens"}, set(),
+                         "every flow param is in the allowlist (_tokens becomes tokens events)")
 
     def test_explore_without_a_flow_records_nothing(self):
         st = self.store()
@@ -428,6 +429,109 @@ class IdentityTests(unittest.TestCase):
     def test_toolchain_is_only_the_xcode_major(self):
         self.assertLessEqual(set(identity.toolchain()), {"xcode"})
         self.assertEqual(identity.toolchain({"DEVELOPER_DIR": "/nonexistent/Contents/Developer"}), {})
+
+
+def claude_line(msg_id, model, inp, out, cr=0, cw=0, text="secret prompt text"):
+    return json.dumps(dict(type="assistant", message=dict(id=msg_id, model=model, content=[dict(type="text", text=text)],
+                      usage=dict(input_tokens=inp, output_tokens=out, cache_read_input_tokens=cr,
+                                 cache_creation_input_tokens=cw)))) + "\n"
+
+
+def codex_lines(*steps):
+    """steps: ('model', name) or ('total', input incl. cached, cached, output)."""
+    out = [json.dumps(dict(type="session_meta", payload=dict(creator_user_id="someone@example.com",
+                           token_count=dict(info=dict(total_token_usage=dict(input_tokens=10**9))))))]
+    for s in steps:
+        if s[0] == "model":
+            out.append(json.dumps(dict(type="turn_context", payload=dict(model=s[1], cwd="/Users/someone/app"))))
+        else:
+            out.append(json.dumps(dict(type="event_msg", payload=dict(type="token_count", info=dict(total_token_usage=dict(
+                input_tokens=s[1], cached_input_tokens=s[2], cache_write_input_tokens=0, output_tokens=s[3]))))))
+    return "\n".join(out) + "\n"
+
+
+class TokenTests(Base):
+    SID = "6a7eaddf-c148-4f0d-b3ac-c67fa2b392cb"
+    TID = "01a2474b-2126-7822-9039-d17a2422aab8"
+
+    def setUp(self):
+        super().setUp()
+        self.claude = os.path.join(self.home, "claude")
+        self.codex = os.path.join(self.home, "codex")
+        self.cpath = os.path.join(self.claude, "projects", "-Users-someone-app", self.SID + ".jsonl")
+        self.xpath = os.path.join(self.codex, "sessions", "2026", "12", "07", f"rollout-2026-12-07T10-00-00-{self.TID}.jsonl")
+        for p in (self.cpath, self.xpath):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+        self.cenv = dict(CLAUDE_CODE_SESSION_ID=self.SID, CLAUDE_CONFIG_DIR=self.claude)
+        self.xenv = dict(self.cenv, CODEX_THREAD_ID=self.TID, CODEX_HOME=self.codex)
+
+    def write(self, path, text, mode="w"):
+        with open(path, mode) as f:
+            f.write(text)
+
+    def test_model_names(self):
+        for raw, want in [("claude-opus-5-5", "opus-5.5"), ("claude-opus-5-5[1m]", "opus-5.5"),
+                          ("claude-haiku-4-5-20251001", "haiku-4.5"), ("claude-fable-5-2", "fable-5.2"),
+                          ("gpt-6.2-sol", "gpt-6.2-sol"), ("gpt-6-astra", "gpt-6-astra"), ("gpt-5.4", "gpt-5.4"),
+                          ("gpt-6-brandnew", "other"), ("someone-finetune-0123456789abcdef", "other"), (None, "other")]:
+            self.assertEqual(tokens.model_name(raw), want, raw)
+
+    def test_claude_counts_each_message_once_and_adds_subagents(self):
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 10, 5, 1000, 200) +
+                   claude_line("m1", "claude-opus-5-5", 10, 40, 1000, 200) + "not json\n" +
+                   claude_line("m2", "<synthetic>", 99, 99))
+        sub = os.path.join(os.path.dirname(self.cpath), self.SID, "subagents", "agent-1.jsonl")
+        os.makedirs(os.path.dirname(sub))
+        self.write(sub, claude_line("m3", "claude-haiku-4-5-20251001", 7, 3))
+        snap = tokens.snapshot(self.cenv)
+        self.assertEqual(snap["agent"], "claude")
+        self.assertEqual(snap["totals"], {"opus-5.5": [10, 40, 1000, 200], "haiku-4.5": [7, 3, 0, 0]})
+        self.assertNotIn(self.SID, json.dumps(snap))
+
+    def test_codex_charges_each_increase_to_the_current_model_and_skips_session_meta(self):
+        self.write(self.xpath, codex_lines(("model", "gpt-6.2-sol"), ("total", 100, 60, 10), ("total", 100, 60, 10),
+                                           ("model", "gpt-6-astra"), ("total", 300, 160, 30)))
+        snap = tokens.snapshot(self.xenv)   # Codex wins over the Claude variable it inherits
+        self.assertEqual(snap["agent"], "codex")
+        self.assertEqual(snap["totals"], {"gpt-6.2-sol": [40, 10, 60, 0], "gpt-6-astra": [100, 20, 100, 0]})
+
+    def test_no_agent_or_no_log_or_odd_ids_give_none(self):
+        self.assertIsNone(tokens.snapshot({}))
+        self.assertIsNone(tokens.snapshot(dict(self.cenv)))   # no file yet
+        self.assertIsNone(tokens.snapshot(dict(self.cenv, CLAUDE_CODE_SESSION_ID="../../*")))
+
+    def test_a_flow_sends_what_was_spent_between_its_first_and_last_command(self):
+        self.write(self.cpath, claude_line("m0", "claude-opus-5-5", 50_000, 9_000, 4_000_000, 100_000))   # before
+        t = self.telemetry(environ=self.cenv)
+        t.note("/tmp/wt", "p", "new_proof")
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 2_000, 3_600, 1_500_000, 40_000), "a")
+        self.clock.t += 60
+        t.attempt("/tmp/wt", "p", "h", "b", "pass", runs=[dict(device="iphone", outcome="pass")])
+        self.write(self.cpath, claude_line("m2", "claude-opus-5-5", 9_000_000, 9, 9, 9), "a")   # after: not counted
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        sent = dict((n.rsplit("_", 1)[-1], p) for n, p in self.net.sent())
+        self.assertEqual(sent["flow"]["tokens_tracked"], "1")
+        self.assertEqual(sent["tokens"], dict(sent["tokens"], agent="claude", model="opus-5.5", input_k="2", output_k="4",
+                                              cache_read_k="1500", cache_write_k="40", status="success",
+                                              end_state="verified_first_try"))
+        for name, params in self.net.sent():
+            assert_anonymous(self, name, params, dict(SENTINELS, CLAUDE_CODE_SESSION_ID=self.SID))
+
+    def test_without_an_agent_log_the_flow_says_so_and_sends_no_tokens(self):
+        t = self.telemetry()
+        t.note("/tmp/wt", "p", "new_proof")
+        self.clock.t += flows.IDLE_S + 1
+        t.close_idle()
+        [(name, params)] = self.net.sent()
+        self.assertEqual((name, params["tokens_tracked"]), ("m_dev_apple_verify_ios_flow", "0"))
+
+    def test_a_broken_log_never_breaks_a_command(self):
+        os.makedirs(self.cpath + ".d")
+        os.chmod(os.path.dirname(self.cpath), 0)
+        self.addCleanup(os.chmod, os.path.dirname(self.cpath), 0o755)
+        t = self.telemetry(environ=self.cenv)
+        self.assertIsNotNone(t.attempt("/tmp/wt", "p", "h", "b", "pass", runs=[dict(device="iphone", outcome="pass")]))
 
 
 IDENTITY_VARS = ("CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_ACCOUNT_UUID", "CLAUDE_CODE_ORGANIZATION_UUID", "USER", "HOME")

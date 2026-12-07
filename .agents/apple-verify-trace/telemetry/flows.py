@@ -13,13 +13,18 @@ a busy device in between (a stale-build refusal, say) says nothing about the pro
   both         both changed
   retry        nothing changed
 Flake: an earlier attempt with the same proof hash and build fingerprint reached the other verdict (pass vs fail).
+
+Tokens: each command passes a snapshot of its agent session's running totals (tokens.snapshot). The flow keeps the
+first and the latest per session, under a digest of the session; at close the difference per model becomes one
+`tokens` event each.
 """
 import hashlib, os, time
 
-from . import store
+from . import store, tokens as tokens_mod
 
 IDLE_S = 2 * 3600
 MAX_FLOWS = 200
+MAX_SESSIONS = 20   # agent sessions remembered per flow
 VERDICTS = ("pass", "fail")
 INFRA = ("error", "busy")
 GAP_KEYS = ("not_found", "ambiguous", "no_change", "unsupported", "unverified", "raw_locator", "steps_calls",
@@ -84,7 +89,20 @@ def flow_params(flow, reason):
         base_reproduced=c.get("base_reproduced", 0),
         wall_s=max(0, last_attempt - flow["started"]), active_s=flow.get("active_s", 0),
         devices=sorted(flow.get("devices", [])) or None, maps=flow.get("maps", 0), no_map=int(flow.get("no_map", False)),
+        tokens_tracked=int(bool(flow.get("tok"))), _tokens=token_params(flow),
         **{k: flow.get("gaps", {}).get(k, 0) for k in GAP_KEYS})
+
+
+def token_params(flow):
+    """One dict per (agent, model) the flow's sessions used: thousands of tokens of each kind, rounded."""
+    spent = {}
+    for s in (flow.get("tok") or {}).values():
+        for model, d in tokens_mod.delta(s.get("base"), s.get("last")).items():
+            cur = spent.setdefault((s.get("agent"), model), [0] * 4)
+            for i, n in enumerate(d):
+                cur[i] += n
+    return [dict(agent=agent, model=model, **{f"{k}_k": int(round(n / 1000)) for k, n in zip(tokens_mod.FIELDS, d)})
+            for (agent, model), d in sorted(spent.items(), key=lambda kv: (str(kv[0][0]), kv[0][1]))]
 
 
 class FlowStore:
@@ -96,7 +114,7 @@ class FlowStore:
 
     # Every public call closes idle flows first and returns their `flow` params (the caller sends them).
 
-    def note(self, worktree, proof, kind, active_s=0, test=False):
+    def note(self, worktree, proof, kind, active_s=0, test=False, tokens=None):
         """A command in a flow: kind is new_proof, check or explore. With proof=None (explore commands name no
         proof), it counts toward this worktree's most recently active flow, if there is one."""
         with store.locked(self.dir):
@@ -106,12 +124,12 @@ class FlowStore:
                 f = flows.setdefault(key, self._new(worktree, active_s))
                 f["counts"][kind] = f["counts"].get(kind, 0) + 1
                 f["test"] = bool(f.get("test")) or bool(test)
-                self._touch(f, active_s)
+                self._touch(f, active_s, tokens)
             self._save(flows)
             return closed
 
     def record_attempt(self, worktree, proof, proof_h, build_fp, outcome, devices=(), gaps=None, active_s=0,
-                       base_reproduced=False, maps=0, no_map=False, test=False):
+                       base_reproduced=False, maps=0, no_map=False, test=False, tokens=None):
         """One `prove` of the proof. Returns (attempt info for its device runs, closed flows' params)."""
         with store.locked(self.dir):
             flows, closed = self._load_and_close()
@@ -136,7 +154,7 @@ class FlowStore:
             f["maps"] = max(f.get("maps", 0), maps or 0)
             f["no_map"] = bool(f.get("no_map")) or bool(no_map)
             f["test"] = bool(f.get("test")) or bool(test)
-            self._touch(f, active_s)
+            self._touch(f, active_s, tokens)
             self._save(flows)
             return dict(attempt_n=len(f["attempts"]), transition=tr, flake=int(flake)), closed
 
@@ -189,9 +207,16 @@ class FlowStore:
         return dict(wt=digest(os.path.realpath(worktree)), started=t - max(0, active_s or 0), last=t, active_s=0, attempts=[], counts={},
                     devices=[], gaps={}, maps=0, no_map=False)
 
-    def _touch(self, f, active_s):
+    def _touch(self, f, active_s, tokens=None):
         f["last"] = self.now()
         f["active_s"] = f.get("active_s", 0) + max(0, int(round(active_s or 0)))
+        if tokens and tokens.get("key") and isinstance(tokens.get("totals"), dict):
+            tok = f.setdefault("tok", {})
+            seen = tok.get(tokens["key"])
+            if seen:
+                seen["last"] = tokens["totals"]
+            elif len(tok) < MAX_SESSIONS:
+                tok[tokens["key"]] = dict(agent=tokens.get("agent"), base=tokens["totals"], last=tokens["totals"])
 
     def _save(self, flows):
         store.write_json(self.path, flows)

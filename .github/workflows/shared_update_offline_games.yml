@@ -1,0 +1,54 @@
+name: Shared - Update Offline Games
+
+# The frontend publishes a new build to staticcdn at 06:17 UTC when the games or their translations
+# change. This picks it up and opens (or updates) one PR with the new files.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8 * * *'
+
+jobs:
+  update_games:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      OFFLINE_GAMES_ASANA_TASK_URL: https://app.asana.com/1/137249556945/task/1221253538627318
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Update offline games
+        id: update
+        env:
+          OFFLINE_GAMES_SUMMARY: ${{ runner.temp }}/offline-games-summary.md
+        run: |
+          output="$(bash ./scripts/update_offline_games.sh)"
+          echo "$output"
+          version="$(echo "$output" | sed -n 's/^Updated to //p')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [ -n "$version" ]; then
+            {
+              echo "body<<EOF"
+              bash ./scripts/update_offline_games.sh pr-body
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update PR
+        if: steps.update.outputs.version != ''
+        uses: peter-evans/create-pull-request@v8
+        with:
+          add-paths: |
+            SharedPackages/BrowserServicesKit/Sources/OfflineGames/Resources/games/
+            SharedPackages/BrowserServicesKit/Sources/OfflineGames/games-offline.json
+          # One branch, so a newer build updates the open PR instead of opening another.
+          branch: update-offline-games
+          commit-message: Update offline games to ${{ steps.update.outputs.version }}
+          title: Update offline games to ${{ steps.update.outputs.version }}
+          body: ${{ steps.update.outputs.body }}
+          reviewers: jotaemepereira
+

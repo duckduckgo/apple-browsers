@@ -158,7 +158,7 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
         case .promo, .noPromo:
             return .subscriptionFlow(subscriptionURLComponents())
         case .subscribed:
-            // If the entitlement can't be read, open the VPN screen as before; the backend still decides.
+            // If the entitlement can't be read, open the VPN screen and allow the connection flow to check the account.
             let hasVPNEntitlement = (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) ?? true
             return hasVPNEntitlement ? .vpn : .subscriptionSettings
         }

@@ -40,9 +40,9 @@ class WebViewTransition: TabSwitcherTransition {
     }
 
     /// Duck.ai cells show a rich card, not a screenshot, so the transition crossfades the cell body
-    /// against the preview. With the rich-card flag off the cell is a screenshot: nothing to crossfade.
-    fileprivate func installAITabCellSnapshot(for tab: Tab, at indexPath: IndexPath, isRichCardEnabled: Bool) -> UIView? {
-        guard tab.isAITab, isRichCardEnabled else { return nil }
+    /// against the preview.
+    fileprivate func installAITabCellSnapshot(for tab: Tab, at indexPath: IndexPath) -> UIView? {
+        guard tab.isAITab else { return nil }
 
         tabSwitcherViewController.collectionView.layoutIfNeeded()
         guard let cell = tabSwitcherViewController.collectionView
@@ -177,10 +177,7 @@ class FromWebViewTransition: WebViewTransition {
             alignsWithContainerBottom: isFloating)
         imageView.image = preview
 
-        let cellSnapshot = installAITabCellSnapshot(
-            for: tab,
-            at: indexPath,
-            isRichCardEnabled: mainViewController.featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard))
+        let cellSnapshot = installAITabCellSnapshot(for: tab, at: indexPath)
         expandAITabCellSnapshot(cellSnapshot, centeredAt: aiTabCellSnapshotStartCenter())
         cellSnapshot?.alpha = 0
         prepareOutgoingTabChrome(at: indexPath)
@@ -334,10 +331,7 @@ class ToWebViewTransition: WebViewTransition {
         }
 
         // Before the card is laid out (afterScreenUpdates would flash it empty) and under the header snapshot.
-        let cellSnapshot = installAITabCellSnapshot(
-            for: tab,
-            at: IndexPath(row: rowIndex, section: 0),
-            isRichCardEnabled: mainViewController.featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard))
+        let cellSnapshot = installAITabCellSnapshot(for: tab, at: IndexPath(row: rowIndex, section: 0))
 
         let theme = ThemeManager.shared.currentTheme
         mainViewController.view.alpha = 1

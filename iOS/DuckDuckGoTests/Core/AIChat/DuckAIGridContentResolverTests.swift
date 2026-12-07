@@ -36,14 +36,14 @@ final class DuckAIGridContentResolverTests: XCTestCase {
     }
 
     func testWhenStorageHandlerIsNilThenReturnsNil() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: nil)
 
         XCTAssertNil(sut.gridItem(forChatID: "chat-1"))
     }
 
     func testWhenNativeDataAccessFlagOffThenReturnsNil() throws {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let storage = makeStorageWithMigrationsDone()
         try storage.putChat(chatId: "chat-1", data: validChatData(chatId: "chat-1"))
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: storage)
@@ -101,19 +101,8 @@ final class DuckAIGridContentResolverTests: XCTestCase {
 
     // MARK: - Outer gates: gridItem(for:)
 
-    func testWhenRichCardFeatureFlagOffThenReturnsNil() throws {
-        // Outer flag is the first gate; storage state shouldn't matter.
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
-        let storage = makeStorageWithMigrationsDone()
-        try storage.putChat(chatId: "chat-1", data: validChatData(chatId: "chat-1"))
-        let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: storage)
-        let tab = Tab(link: Link(title: nil, url: URL(string: "https://duckduckgo.com/?ia=chat&chatID=chat-1")!))
-
-        XCTAssertNil(sut.gridItem(for: tab, liveVoiceActive: false))
-    }
-
     func testWhenTabHasNoChatIDThenReturnsBareEmptyCard() {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let storage = makeStorageWithMigrationsDone()
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: storage)
         let tab = Tab(link: Link(title: nil, url: URL(string: "https://example.com")!))
@@ -122,7 +111,7 @@ final class DuckAIGridContentResolverTests: XCTestCase {
     }
 
     func testWhenTabIsAIChatWithChatIDThenReturnsTextItem() throws {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let storage = makeStorageWithMigrationsDone()
         try storage.putChat(
             chatId: "chat-1",
@@ -137,7 +126,7 @@ final class DuckAIGridContentResolverTests: XCTestCase {
     // MARK: - Live voice override
 
     func testWhenLiveVoiceActiveThenReturnsVoiceItemOverridingPersistedClassification() throws {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let storage = makeStorageWithMigrationsDone()
         // Persisted as a text chat — the live-voice override must win over it.
         try storage.putChat(chatId: "chat-1", data: validChatData(chatId: "chat-1", title: "Cute ducks"))
@@ -149,26 +138,17 @@ final class DuckAIGridContentResolverTests: XCTestCase {
 
     func testWhenLiveVoiceActiveAndTabHasNoChatIDThenStillReturnsVoiceItem() {
         // In-flight voice chats may have no persisted blob and no chatID yet.
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: makeStorageWithMigrationsDone())
         let tab = Tab(link: Link(title: nil, url: URL(string: "https://duckduckgo.com/?ia=chat")!))
 
         XCTAssertEqual(sut.gridItem(for: tab, liveVoiceActive: true), .voice)
     }
 
-    func testWhenLiveVoiceActiveButFeatureFlagOffThenReturnsNil() {
-        // The rich-card flag gate precedes the live-voice override.
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
-        let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: makeStorageWithMigrationsDone())
-        let tab = Tab(link: Link(title: nil, url: URL(string: "https://duckduckgo.com/?ia=chat&chatID=chat-1")!))
-
-        XCTAssertNil(sut.gridItem(for: tab, liveVoiceActive: true))
-    }
-
     // MARK: - loadImage
 
     func testWhenLoadImageAndStorageHandlerIsNilThenReturnsNil() async {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess, .aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatNativeDataAccess])
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: nil)
 
         let image = await sut.loadImage(fileRef: Self.fixtureUUID)
@@ -177,7 +157,7 @@ final class DuckAIGridContentResolverTests: XCTestCase {
     }
 
     func testWhenLoadImageAndNativeDataAccessFlagOffThenReturnsNil() async throws {
-        let flagger = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherRichCard])
+        let flagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let storage = makeStorageWithMigrationsDone()
         try storage.putFile(uuid: Self.fixtureUUID, chatId: "chat-1", data: Self.pngBytes)
         let sut = DuckAIGridContentResolver(featureFlagger: flagger, storageHandler: storage)

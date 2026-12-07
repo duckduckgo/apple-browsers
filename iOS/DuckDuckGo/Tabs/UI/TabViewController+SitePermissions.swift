@@ -605,7 +605,7 @@ extension TabViewController {
         decisionHandler(geolocationPermissionDecision(for: frame))
     }
 
-    /// The SPI for the method above on iOS 16–26. WebKit calls it only when the public method isn't implemented.
+    /// The SPI for the method above before iOS 27. WebKit calls it only when the public method isn't implemented.
     @objc(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:)
     func webView(_ webView: WKWebView,
                  requestGeolocationPermissionForOriginSPI origin: WKSecurityOrigin,
@@ -618,26 +618,6 @@ extension TabViewController {
     private func geolocationPermissionDecision(for frame: WKFrameInfo) -> WKPermissionDecision {
         reducedTerminationReloadScope != nil && !frame.isMainFrame ? .deny : .prompt
     }
-
-    /// Before iOS 16 (no site permissions) or with `tabTerminationReducedReload` off, returns false for the geolocation
-    /// methods, so WebKit uses its default implementation (`.prompt`).
-    override func responds(to aSelector: Selector!) -> Bool {
-        var shouldHandleGeolocation: Bool {
-            isSitePermissionsEnabled && featureFlagger.isFeatureOn(.tabTerminationReducedReload)
-        }
-        if let aSelector, Self.geolocationPermissionSelectors.contains(aSelector), !shouldHandleGeolocation {
-            return false
-        }
-        return super.responds(to: aSelector)
-    }
-
-    private static let geolocationPermissionSelectors: Set<Selector> = {
-        var selectors: Set<Selector> = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
-        if #available(iOS 27.0, *) {
-            selectors.insert(#selector(WKUIDelegate.webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:)))
-        }
-        return selectors
-    }()
 
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {
         sitePermissionsState.cancelGrantAnimation = { [weak self] in

@@ -2357,28 +2357,6 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny])
     }
 
-    func testWhenSitePermissionsOrTheReducedReloadAreOffThenWebKitKeepsItsGeolocationFlow() {
-        let enabled = makeSUT()
-        let disabled = makeSUT(featureEnabled: false)
-        let withoutReducedReload = makeSUT(reducedReloadEnabled: false)
-        defer {
-            enabled.closeSitePermissions()
-            disabled.closeSitePermissions()
-            withoutReducedReload.closeSitePermissions()
-        }
-        var selectors = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
-        if #available(iOS 27.0, *) {
-            selectors.append(NSSelectorFromString("webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:"))
-        }
-
-        for selector in selectors {
-            XCTAssertTrue(enabled.responds(to: selector), "\(selector)")
-            XCTAssertFalse(disabled.responds(to: selector), "\(selector)")
-            XCTAssertFalse(withoutReducedReload.responds(to: selector), "\(selector)")
-        }
-        XCTAssertTrue(disabled.responds(to: #selector(WKUIDelegate.webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:))))
-    }
-
     func testWhenAnIframeWithoutTheShimRequestsGeolocationThenWebKitAsksTheDelegateAndThePageGetsPermissionDenied() {
         let delegate = GeolocationPermissionRecordingDelegate()
         let messages = ScriptMessageRecorder(expectation: expectation(description: "iframe geolocation result"))
@@ -2418,7 +2396,6 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
     }
 
     private func makeSUT(featureEnabled: Bool = true,
-                         reducedReloadEnabled: Bool = true,
                          fireTab: Bool = false,
                          hasCommittedMainFrame: Bool = true,
                          systemAuthorizationStatus: AVAuthorizationStatus = .authorized,
@@ -2430,7 +2407,7 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
                          eventHandler: @escaping (SitePermissionsEvent) -> Void = { _ in },
                          revokePermissionsInOtherTabs: @escaping (SitePermissionKey, Set<SitePermissionType>, String) -> Void = { _, _, _ in }
     ) -> TabViewController {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: reducedReloadEnabled ? [.tabTerminationReducedReload] : [])
+        let featureFlagger = MockFeatureFlagger()
         let locationManager = MockLocationManager()
         locationManager.authorizationStatusValue = .denied
         let sut = TabViewController.fake(

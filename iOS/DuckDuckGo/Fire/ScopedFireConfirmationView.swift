@@ -24,7 +24,6 @@ import Core
 import DuckUI
 import Lottie
 import MetricBuilder
-import UIComponents
 
 struct ScopedFireConfirmationView: View {
     
@@ -77,7 +76,7 @@ struct ScopedFireConfirmationView: View {
         Button(action: viewModel.cancel) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CircularToolbarButtonStyle(isClose: true))
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
@@ -100,9 +99,20 @@ struct ScopedFireConfirmationView: View {
         Button(action: action) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.options)
         }
-        .buttonStyle(CircularToolbarButtonStyle(isClose: false))
+        .buttonStyle(SettingsButtonStyle())
         .accessibilityLabel(UserText.scopedFireConfirmationSettingsButton)
         .accessibilityIdentifier("Fire.Confirmation.Button.Settings")
+    }
+
+    /// The close button's 44pt circle, with no resting background so close stays first in the hierarchy.
+    private struct SettingsButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .iconsSecondary))
+                .frame(width: Constants.toolbarButtonSize, height: Constants.toolbarButtonSize)
+                .background(configuration.isPressed ? Color(designSystemColor: .controlsFillTertiary) : .clear, in: Circle())
+                .contentShape(Circle())
+        }
     }
 
     private var headerSection: some View {
@@ -207,6 +217,7 @@ private extension ScopedFireConfirmationView {
         static let headerSectionPaddingNoAnimation: EdgeInsets = .init(top: 52, leading: 0, bottom: 16, trailing: 0)
         static let headerIconSize: CGFloat = 96
         static let closeButtonPadding: CGFloat = 8
+        static let toolbarButtonSize: CGFloat = 44
         static let toolbarButtonSpacing: CGFloat = 10
         static let animationDelay: Double = 0.5
     }

@@ -19,7 +19,6 @@
 
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import UIComponents
 import SwiftUI
 
 struct NewTabPageCustomizationView: View {
@@ -78,7 +77,7 @@ struct NewTabPageCustomizationView: View {
         Button(action: onClose) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CircularToolbarButtonStyle(isClose: true))
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

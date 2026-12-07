@@ -6101,7 +6101,7 @@ Take back control of your personal information with the browser designed for dat
 "translation.download-sheet.language" = "Language: %@";
 
 /* Explains the language pack download in the translation sheet; the language is named on the line below */
-"translation.download-sheet.message.this-language" = "This one-time download lets you translate pages in this language privately on your device.";
+"translation.download-sheet.message.privately" = "This one-time download lets you translate pages privately on your device.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Download size: %@";

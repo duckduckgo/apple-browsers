@@ -20,7 +20,6 @@
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
-import UIComponents
 
 struct AddFavoriteView: View {
     @ObservedObject var model: AddFavoriteViewModel
@@ -76,7 +75,7 @@ struct AddFavoriteView: View {
             Button(action: onClose) {
                 Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
             }
-            .buttonStyle(CircularToolbarButtonStyle(isClose: true))
+            .buttonStyle(GlassCloseButtonStyle.sheet)
             .accessibilityLabel(UserText.keyCommandClose)
             .fixedSize()
 

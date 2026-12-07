@@ -20,8 +20,7 @@
 import Foundation
 import WebPageTranslation
 
-/// What the browsing menu's translate row says, whether it can be tapped and whether it repeats the menu button's dot,
-/// for the page's translation state.
+/// What the browsing menu's translate row says and whether it can be tapped, for the page's translation state.
 enum TranslateMenuRow {
 
     struct Content: Equatable {
@@ -30,7 +29,6 @@ enum TranslateMenuRow {
         var detail: String?
         var accessibilityLabel: String?
         let isEnabled: Bool
-        let showsDot: Bool
     }
 
     static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
@@ -40,12 +38,11 @@ enum TranslateMenuRow {
             return Content(name: UserText.translationMenuTranslatePage,
                            detail: language,
                            accessibilityLabel: UserText.translationMenuTranslate(language: language),
-                           isEnabled: true,
-                           showsDot: false)
+                           isEnabled: true)
         case .translating:
-            return Content(name: UserText.translationMenuTranslating, isEnabled: false, showsDot: false)
+            return Content(name: UserText.translationMenuTranslating, isEnabled: false)
         case .partiallyTranslated, .fullyTranslated:
-            return Content(name: UserText.translationMenuShowOriginal, isEnabled: true, showsDot: true)
+            return Content(name: UserText.translationMenuShowOriginal, isEnabled: true)
         }
     }
 }

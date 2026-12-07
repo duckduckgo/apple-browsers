@@ -1257,7 +1257,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         return BrowsingMenuEntry.regular(name: content.name,
                                          accessibilityLabel: content.accessibilityLabel,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
-                                         showNotificationDot: content.showsDot,
+                                         showNotificationDot: showsTranslationMenuDot,
                                          detailText: content.detail,
                                          isEnabled: content.isEnabled) { [weak self] in
             // The open menu can show an older page or state than the tab's; act on the tab's.

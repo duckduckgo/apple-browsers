@@ -898,6 +898,10 @@ class TabViewController: UIViewController {
     /// The site whose banner the user let go by without translating. Its other pages don't get the banner until the
     /// tab goes to another site.
     private var declinedTranslationSite: String?
+
+    /// Whether the menu was closed while this tab's translation showed, which retires the menu's translation dots.
+    private var hasSeenTranslationInMenu = false
+
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
     // Never pruned; each entry is tiny, and a tab rarely translates many pages.
     private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
@@ -3377,6 +3381,7 @@ extension TabViewController: WKNavigationDelegate {
     private func translatePage(_ offer: TranslationOffer) {
         guard let pageTranslator else { return }
         declinedTranslationSite = nil
+        hasSeenTranslationInMenu = false
         let pageLoad = pageLoads
         Task { [weak self] in
             let needsDownload = await pageTranslator.needsDownload(offer.pairID)
@@ -3402,6 +3407,17 @@ extension TabViewController: WKNavigationDelegate {
 
     var isPageTranslated: Bool {
         pageTranslationState == .partiallyTranslated || pageTranslationState == .fullyTranslated
+    }
+
+    /// The menu's dots point at Show Original until the user has opened and closed the menu once on the translation.
+    var showsTranslationMenuDot: Bool {
+        isPageTranslated && !hasSeenTranslationInMenu
+    }
+
+    func browsingMenuDidClose() {
+        if isPageTranslated {
+            hasSeenTranslationInMenu = true
+        }
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {

@@ -107,6 +107,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             configProvider.attachmentPrivacyDisclaimerPublisher.eraseToAnyPublisher(),
             configProvider.launcherPromoPublisher.eraseToAnyPublisher(),
             configProvider.suggestedPromptsPublisher.eraseToAnyPublisher(),
+            configProvider.promptSuggestionsPublisher,
             configProvider.pastedTextConfigPublisher,
             screenshotProvider?.configChangesPublisher ?? Empty<Void, Never>().eraseToAnyPublisher()
         )
@@ -225,7 +226,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePastedText: configProvider.isPastedTextEnabled,
             pastedTextLimits: configProvider.pastedTextLimits,
             enablePerTabModelPick: configProvider.isModelPickPerTab,
-            imageGenerationModelId: perTabImageGenerationModelId
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
     }
 
@@ -357,7 +359,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePastedText: configProvider.isPastedTextEnabled,
             pastedTextLimits: configProvider.pastedTextLimits,
             enablePerTabModelPick: configProvider.isModelPickPerTab,
-            imageGenerationModelId: perTabImageGenerationModelId
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
         pushMessage(named: MessageName.onConfigUpdate.rawValue, params: config)
     }

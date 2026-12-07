@@ -393,7 +393,8 @@ final class MainViewController: NSViewController {
             omnibarController: aiChatOmnibarController,
             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
             burnerMode: tabCollectionViewModel.burnerMode,
-            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo
+            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo,
+            promptSuggestionsProvider: NSApp.delegateTyped.aiChatPromptSuggestionsProvider
         )
         aiChatOmnibarTextContainerViewController = AIChatOmnibarTextContainerViewController(
             omnibarController: aiChatOmnibarController,

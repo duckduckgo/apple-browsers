@@ -79,6 +79,27 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetConfigCarriesPromptSuggestionsWhenProviderHasThem() async throws {
+        let suggestions = NewTabPageDataModel.OmnibarPromptSuggestions(
+            image: [.init(id: "describe", label: "Describe", text: "Describe")],
+            file: [],
+            createImage: [.init(id: "sticker", label: "Sticker", text: "Draw a duck", selection: .init(start: 7, length: 4))]
+        )
+        configProvider.promptSuggestions = suggestions
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.promptSuggestions, suggestions)
+    }
+
+    @MainActor
+    func testGetConfigOmitsPromptSuggestionsWhenProviderHasNone() async throws {
+        configProvider.promptSuggestions = nil
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertNil(config.promptSuggestions)
+    }
+
+    @MainActor
     func testGetConfigIncludesCustomizeResponsesStateFromProvider() async throws {
         configProvider.customizeResponsesStateResult = .init(subLabel: "Professional", hasCustomization: true, active: true)
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)

@@ -54,7 +54,6 @@ final class NavigationBarViewController: NSViewController {
 #endif
 
     private(set) var goBackButton: MouseOverButton!
-    /// Collapses the tab sidebar to a rail or expands it; the bar's first button while the sidebar is on.
     private(set) var goForwardButton: MouseOverButton!
     private(set) var refreshOrStopButton: MouseOverButton!
     private(set) var optionsButton: MoreOptionsMenuButton!

@@ -3297,9 +3297,13 @@ extension TabViewController: WKNavigationDelegate {
             guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
-            if pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) {
-                showTranslationBanner(pageOffer.offer)
-            }
+            guard pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
+            // Some pages redirect right after loading; showing the banner at once would flash it.
+            let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
+            try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+            // Another page, or a translation started from the menu meanwhile, has its own banner.
+            guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
+            showTranslationBanner(pageOffer.offer)
         }
     }
 

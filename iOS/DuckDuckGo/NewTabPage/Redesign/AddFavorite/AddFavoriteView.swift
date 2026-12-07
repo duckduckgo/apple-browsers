@@ -20,6 +20,7 @@
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
+import UIComponents
 
 struct AddFavoriteView: View {
     @ObservedObject var model: AddFavoriteViewModel
@@ -74,9 +75,8 @@ struct AddFavoriteView: View {
         HStack(spacing: Metrics.headerItemSpacing) {
             Button(action: onClose) {
                 Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
-                    .padding(Metrics.closeIconPadding)
             }
-            .buttonStyle(CloseButtonStyle())
+            .buttonStyle(CircularToolbarButtonStyle(isClose: true))
             .accessibilityLabel(UserText.keyCommandClose)
             .fixedSize()
 
@@ -87,18 +87,33 @@ struct AddFavoriteView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
 
+            saveButton
+                .disabled(!model.canSave)
+                .fixedSize()
+        }
+        .padding(.horizontal, Metrics.contentPadding)
+    }
+
+    @ViewBuilder
+    private var saveButton: some View {
+        if #available(iOS 26.0, *) {
+            Button(action: save) {
+                Text(UserText.actionSave)
+                    .daxHeadline()
+                    .frame(minHeight: Metrics.glassSaveButtonLabelMinimumHeight)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color(designSystemColor: .accentPrimary))
+        } else {
             Button(UserText.actionSave, action: save)
-                .daxBodyRegular()
+                .daxHeadline()
                 .foregroundColor(.white)
                 .padding(.horizontal, Metrics.saveButtonHorizontalPadding)
                 .padding(.vertical, Metrics.saveButtonVerticalPadding)
                 .frame(minHeight: Metrics.saveButtonMinimumHeight)
                 .background(Color(designSystemColor: .buttonsPrimaryDefault), in: Capsule())
-                .disabled(!model.canSave)
-                .opacity(!model.canSave ? 0.5 : 1)
-                .fixedSize()
+                .opacity(model.canSave ? 1 : 0.5)
         }
-        .padding(.horizontal, Metrics.contentPadding)
     }
 
     private func save() {
@@ -118,8 +133,9 @@ private enum Metrics {
     static let fieldVerticalPadding: CGFloat = 15
     static let dividerHeight: CGFloat = 0.5
     static let formCornerRadius: CGFloat = 24
-    static let closeIconPadding: CGFloat = 4
     static let saveButtonHorizontalPadding: CGFloat = 14
     static let saveButtonVerticalPadding: CGFloat = 8
     static let saveButtonMinimumHeight: CGFloat = 40
+    /// The glass capsule adds its own vertical padding; this brings it to the 44pt close button height.
+    static let glassSaveButtonLabelMinimumHeight: CGFloat = 30
 }

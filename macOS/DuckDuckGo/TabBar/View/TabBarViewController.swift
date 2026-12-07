@@ -3013,8 +3013,6 @@ extension TabBarViewController: NSCollectionViewDelegate {
         hideTabPreview()
     }
 
-    private static let dropToOpenDistance: CGFloat = 100
-
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo, proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>, dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
         switch (collectionView, draggingInfo.draggingSource as? NSCollectionView) {
         case (self.collectionView, pinnedTabsCollectionView), (pinnedTabsCollectionView, self.collectionView):
@@ -3024,17 +3022,12 @@ extension TabBarViewController: NSCollectionViewDelegate {
             break
         }
 
-        // allow dropping URLs or files
-        guard draggingInfo.draggingPasteboard.url == nil else { return .copy }
-
-        // Check if the pasteboard contains string data
-        if draggingInfo.draggingPasteboard.availableType(from: [.string]) != nil {
-            return .copy
+        // allow dropping URLs, files and text; otherwise only a tab
+        switch TabDrop.payload(of: draggingInfo) {
+        case .url, .text: return .copy
+        case .tab: break
+        case nil: return .none
         }
-
-        // dragging a tab
-        guard case .private = draggingInfo.draggingSourceOperationMask,
-              draggingInfo.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return .none }
 
         let tabIndex: TabIndex = collectionView == pinnedTabsCollectionView ? .pinned(proposedDropIndexPath.pointee.item) : .unpinned(proposedDropIndexPath.pointee.item)
 
@@ -3059,19 +3052,22 @@ extension TabBarViewController: NSCollectionViewDelegate {
         let newIndex = min(indexPath.item + 1, tabCollection.tabs.count)
         let tabIndex: TabIndex = collectionView == pinnedTabsCollectionView ? .pinned(newIndex) : .unpinned(newIndex)
 
-        if let url = draggingInfo.draggingPasteboard.url {
+        switch TabDrop.payload(of: draggingInfo) {
+        case .url(let url):
             // dropping URL or file
             tabCollectionViewModel.insert(Tab(content: .url(url, source: .appOpenUrl), burnerMode: tabCollectionViewModel.burnerMode),
                                           at: tabIndex,
                                           selected: true)
             return true
-        } else if let string = draggingInfo.draggingPasteboard.string(forType: .string), let url = URL.makeURL(from: string) {
+        case .text:
+            guard let string = draggingInfo.draggingPasteboard.string(forType: .string), let url = URL.makeURL(from: string) else { return false }
             tabCollectionViewModel.insertOrAppendNewTab(.url(url, credential: nil, source: .appOpenUrl))
             return true
+        case .tab:
+            break
+        case nil:
+            return false
         }
-
-        guard case .private = draggingInfo.draggingSourceOperationMask,
-              draggingInfo.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return false }
 
         // update drop destination
         tabDragAndDropManager.setDestination(tabCollectionViewModel: tabCollectionViewModel, index: tabIndex)
@@ -3081,7 +3077,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
 
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
         // dropping a tab, dropping of url handled in collectionView:acceptDrop:
-        guard session.draggingPasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] else { return }
+        guard TabDrop.carriesTab(session.draggingPasteboard) else { return }
 
         // Don't allow drag and drop from Burner Window
         guard !tabCollectionViewModel.burnerMode.isBurner else { return }
@@ -3109,12 +3105,9 @@ extension TabBarViewController: NSCollectionViewDelegate {
             return
         }
 
-        // Check if the drop point is above the tab bar by more than 10 points
-        let isDroppedAboveTabBar = screenPoint.y > (frameRelativeToScreen.maxY + 10)
-
-        // Create new window if dropped above tab bar or too far away
+        // Create new window if dropped more than 10pt above the tab bar or too far away
         // But not for pinned tabs
-        if collectionView != pinnedTabsCollectionView && (isDroppedAboveTabBar || !screenPoint.isNearRect(frameRelativeToScreen, allowedDistance: Self.dropToOpenDistance)) {
+        if collectionView != pinnedTabsCollectionView && TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frameRelativeToScreen, pastEdges: [.maxY]) {
             moveToNewWindow(unpinnedIndex: sourceIndex.item,
                            droppingPoint: screenPoint,
                            burner: tabCollectionViewModel.isBurner)
@@ -3166,7 +3159,8 @@ extension TabBarViewController: TabBarViewItemDelegate {
     }
 
     func tabBarViewItemDidUpdateCrashInfoPopoverVisibility(_ tabBarViewItem: TabBarViewItem, sender: NSButton, shouldShow: Bool) {
-        guard shouldShow else {
+        // The tab sidebar shows it while the tab bar is hidden.
+        guard shouldShow, !view.isHidden else {
             crashPopoverViewController?.dismiss()
             return
         }

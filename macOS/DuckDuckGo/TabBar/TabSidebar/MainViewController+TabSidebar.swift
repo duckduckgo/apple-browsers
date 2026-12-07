@@ -24,9 +24,12 @@ extension MainViewController {
     func setTabSidebarEnabled(_ isEnabled: Bool) {
         guard !isInPopUpWindow else { return }
         if isEnabled, tabSidebarViewController == nil {
-            let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel) { [weak self] index in
-                self?.tabBarViewController.closeTabFromSidebar(at: index)
-            }
+            let adapter = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel,
+                                                   closeTab: { [weak self] index in self?.tabBarViewController.closeTabFromSidebar(at: index) },
+                                                   moveToNewWindow: { [weak self] index, point in
+                guard let self else { return }
+                tabBarViewController.moveToNewWindow(unpinnedIndex: index, droppingPoint: point, burner: tabCollectionViewModel.isBurner)
+            })
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)

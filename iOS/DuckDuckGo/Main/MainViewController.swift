@@ -206,7 +206,7 @@ class MainViewController: UIViewController {
                                                            subscriptionManager: subscriptionManager,
                                                            internalUserCommands: internalUserCommands,
                                                            floatingUIManager: floatingUIManager,
-                                                           redesignFeature: NewTabPageRedesignFeature(featureFlagger: featureFlagger),
+                                                           redesignFeature: NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore),
                                                            daxGreetingProvider: daxGreetingService,
                                                            daxGreetingChanges: (daxGreetingActivity?.changes ?? Empty().eraseToAnyPublisher())
                                                                .merge(with: daxGreetingService.debugChanges)
@@ -678,6 +678,7 @@ class MainViewController: UIViewController {
     var unifiedToggleInputCoordinator: UnifiedToggleInputCoordinator? {
         didSet { remoteMessageImpressionReporter.observeInputVisibility(unifiedToggleInputCoordinator) }
     }
+    var isParkingUnifiedToggleInput = false
     var browserTabMentionSuggestionsController: BrowserTabMentionSuggestionsController?
     var newChatHintsPresenter: NewChatHintsPresenter?
     var unifiedInputStateStore: UnifiedInputStateStore?
@@ -1178,7 +1179,16 @@ class MainViewController: UIViewController {
             .subscribe(on: DispatchQueue.global(qos: .utility))
             .replaceError(with: 0)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.duckAIChatCount = $0 }
+            .sink { [weak self] count in
+                self?.duckAIChatCount = count
+                self?.refreshEscapeHatchChatPreview()
+            }
+    }
+
+    /// Deleting a chat changes the count, and the Return to card would otherwise keep offering the deleted chat.
+    private func refreshEscapeHatchChatPreview() {
+        guard let currentNTPEscapeHatch else { return }
+        escapeHatchModelBuilder.refreshDuckAIGridItem(of: currentNTPEscapeHatch)
     }
 
     /// `false` when Duck.ai is turned off in Settings, since its chats aren't offered then.
@@ -1346,7 +1356,7 @@ class MainViewController: UIViewController {
                                                            page.hasInlineSearchInput, page.isPresentingOnboardingDialog {
                                                             return false
                                                         }
-                                                        return NewTabPageRedesignFeature(featureFlagger: self.featureFlagger).isAvailable
+                                                        return NewTabPageRedesignFeature(featureFlagger: self.featureFlagger, keyValueStore: self.keyValueStore).isAvailable
                                                     },
                                                     usesMinimalChromeForWebPages: { [weak self] in
                                                         self?.usesMinimalChromeForWebPages() ?? false
@@ -2691,7 +2701,8 @@ class MainViewController: UIViewController {
         idleReturnEligibilityManager: idleReturnEligibilityManager,
         afterInactivityOptionAdapter: afterInactivityOptionAdapter,
         lastTabShortcutAdapter: lastTabShortcutAdapter,
-        instrumentation: ntpAfterIdleInstrumentation
+        instrumentation: ntpAfterIdleInstrumentation,
+        duckAIGridContentProvider: DuckAIGridContentResolver(featureFlagger: featureFlagger, storageHandler: duckAiNativeStorageHandler)
     )
 
     /// Re-presents the tab switcher after a burn. No-op when the NTP isn't showing.
@@ -9653,7 +9664,10 @@ extension MainViewController: TabSwitcherButtonDelegate {
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
         // Snap the UTI away so its collapse doesn't overlap the tab switcher segue (non-animated dismiss restores resting layout synchronously).
-        performCancel(animated: false)
+        // Without animations: the input's own resize would otherwise ease the page back into place while the switcher snapshots it.
+        UIView.performWithoutAnimation {
+            performCancel(animated: false)
+        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
         showTabSwitcher()

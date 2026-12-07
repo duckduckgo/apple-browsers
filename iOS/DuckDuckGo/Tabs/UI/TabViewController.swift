@@ -875,12 +875,18 @@ class TabViewController: UIViewController {
     }
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
-    private lazy var translationBannerPresenter = TranslationBannerPresenter(appSettings: appSettings,
-                                                                             autoDismissDelay: { [weak self] in
-        guard let self else { return 5 }
-        let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
-        return TimeInterval(milliseconds) / 1000
-    })
+    private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
+    private lazy var translationBannerPresenter: TranslationBannerPresenter = {
+        let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
+            guard let self else { return 5 }
+            let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
+            return TimeInterval(milliseconds) / 1000
+        })
+        presenter.onOfferDismissed = { [weak self] in
+            self?.pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+        }
+        return presenter
+    }()
     var pageTranslator: PageTranslating?
     private var pageTranslationBridge: PageTranslationBridge?
     /// Made on the first Translate, for the current bridge.
@@ -3080,6 +3086,9 @@ extension TabViewController: PageTranslationProgress {
     }
 
     func translationStateDidChange(_ state: PageTranslationSession.State) {
+        if state == .partiallyTranslated || state == .fullyTranslated {
+            pageTranslationInstrumentation?.fire(.translated)   // PixelKit sends it once per install
+        }
         rememberTranslatedPage(state)
         delegate?.tabDidChangePageTranslationState(self)
     }
@@ -3105,7 +3114,7 @@ extension TabViewController: PageTranslationProgress {
                                       onAction: { [weak self] in
                 guard let self, pageLoads == pageLoad, let offer = pageTranslationOffer?.offer else { return }
                 // The download was already agreed to, so it doesn't ask again.
-                startTranslation(offer, downloading: true)
+                startTranslation(offer, downloading: true, entry: .retry)
             })
             return
         }
@@ -3337,8 +3346,9 @@ extension TabViewController: WKNavigationDelegate {
         translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
             guard !isTranslating else { return }
             isTranslating = true
-            self?.translatePage(offer)
+            self?.translatePage(offer, entry: .banner)
         }
+        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
         return true
     }
 
@@ -3379,7 +3389,7 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     /// Translates at once when the pair is installed or already downloading; otherwise asks first, since the user decides on the download.
-    private func translatePage(_ offer: TranslationOffer) {
+    private func translatePage(_ offer: TranslationOffer, entry: WebPageTranslationPixel.Entry) {
         guard let pageTranslator else { return }
         declinedTranslationSite = nil
         hasSeenTranslationInMenu = false
@@ -3389,16 +3399,18 @@ extension TabViewController: WKNavigationDelegate {
             // The page can navigate on its own while this waits, or while the sheet is up; the offer was for the page that showed it.
             guard let self, pageLoads == pageLoad else { return }
             guard needsDownload else {
-                startTranslation(offer, downloading: false)
+                startTranslation(offer, downloading: false, entry: entry)
                 return
             }
             // Closing the sheet without downloading leaves no banner behind.
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                self.startTranslation(offer, downloading: true)
+                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
+                self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
+            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
         }
     }
 
@@ -3423,13 +3435,14 @@ extension TabViewController: WKNavigationDelegate {
 
     func translatePageFromMenu(_ offer: TranslationOffer) {
         translationBannerPresenter.dismiss(animated: true)
-        translatePage(offer)
+        translatePage(offer, entry: .menu)
     }
 
     /// Reloading is the only way back: the page's original text isn't kept.
     func showOriginalPage() {
         cancelPageTranslation()
         revertedTranslationURL = webView.url
+        pageTranslationInstrumentation?.fire(.showOriginal)
         reload()
     }
 
@@ -3445,14 +3458,17 @@ extension TabViewController: WKNavigationDelegate {
         trackerAnimationDomain(for: url)
     }
 
-    private func startTranslation(_ offer: TranslationOffer, downloading: Bool) {
+    private func startTranslation(_ offer: TranslationOffer, downloading: Bool, entry: WebPageTranslationPixel.Entry) {
         guard let bridge = pageTranslationBridge, let pageTranslator else { return }
+        pageTranslationInstrumentation?.fire(.translateStarted(entry: entry, pair: offer.pairID, downloaded: downloading))
         showTranslationProgress(offer, downloading: downloading)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager)
+        let instrumentation = pageTranslationInstrumentation
         let session = pageTranslationSession ?? PageTranslationSession(bridge: bridge,
                                                                        translator: pageTranslator,
                                                                        batchCharacterLimit: { settings.batchCharacterLimit },
-                                                                       progress: self)
+                                                                       progress: self,
+                                                                       report: { instrumentation?.report($0) })
         pageTranslationSession = session
         session.start(offer)
     }

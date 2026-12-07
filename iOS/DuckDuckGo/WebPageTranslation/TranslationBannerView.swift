@@ -45,15 +45,22 @@ struct TranslationBannerView: View {
     private let state: TranslationBannerState
     private let title: String
     private let subtitle: String
+    private let showsContent: Bool
     private let onTranslate: () -> Void
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
-    init(offer: TranslationOffer, state: TranslationBannerState = .offer, locale: Locale = .current, onTranslate: @escaping () -> Void) {
+    /// - Parameter showsContent: false shows only the empty card, as it comes out of or goes back into the address bar.
+    init(offer: TranslationOffer,
+         state: TranslationBannerState = .offer,
+         locale: Locale = .current,
+         showsContent: Bool = true,
+         onTranslate: @escaping () -> Void) {
         (self.title, self.subtitle) = Self.text(for: state, offer: offer, locale: locale)
         self.state = state
+        self.showsContent = showsContent
         self.onTranslate = onTranslate
     }
 
@@ -102,6 +109,8 @@ struct TranslationBannerView: View {
                            value: state == .translated)
         }
         .fixedSize(horizontal: false, vertical: true)
+        // Before the background, so only the content fades.
+        .opacity(showsContent ? 1 : 0)
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .padding(.vertical, 8)

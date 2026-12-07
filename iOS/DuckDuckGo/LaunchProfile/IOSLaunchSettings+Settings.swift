@@ -20,6 +20,7 @@
 #if DEBUG || ALPHA
 
 import BrowserServicesKit
+import Core
 import Foundation
 import LaunchProfile
 import Persistence
@@ -28,6 +29,7 @@ import Persistence
 extension IOSLaunchSettings {
 
     static func settingsScreen(_ settings: AppSettings,
+                               appDefaults: UserDefaults,
                                keyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
                                syncNotifications: SyncNotificationSettings) -> [LaunchSetting] {
         [addressBarPosition(settings),
@@ -36,6 +38,7 @@ extension IOSLaunchSettings {
          fireAnimation(settings),
          autoClearOptions(settings),
          autoClearTiming(settings),
+         keyboardOnNewTab(appDefaults),
          segmentSkip(keyValueStore),
          askToTranslatePages(settings),
          syncNotificationsEnabled(syncNotifications),
@@ -85,6 +88,14 @@ extension IOSLaunchSettings {
                        summary: "When Automatically Clear Data runs.",
                        options: timings,
                        name: { String(describing: $0) }) { settings.autoClearTiming = $0 }
+    }
+
+    /// The Keyboard setting "New Tab", stored where `KeyboardSettings.onNewTab` reads it.
+    static func keyboardOnNewTab(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("settings.keyboard.onNewTab",
+                      summary: "true shows the keyboard when a new tab opens; false doesn't.") { (isOn: Bool) in
+            appDefaults.set(isOn, forKey: UserDefaultsWrapper<Bool>.Key.keyboardOnNewTab.rawValue)
+        }
     }
 
     static func segmentSkip(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> LaunchSetting {

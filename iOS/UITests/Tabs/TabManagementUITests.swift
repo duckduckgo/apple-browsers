@@ -22,9 +22,9 @@ import UITestingSupport
 
 final class TabManagementUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
+    override var additionalLaunchProfile: [String: Any] {
         // Avoid XCTest's repeated animation-idle timeouts in tab context menus.
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+        ["debug.disableAnimations": true]
     }
 
     func testWhenTabsAreCreatedSwitchedAndClosedThenRemainingTabIsPreserved() throws {

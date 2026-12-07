@@ -67,11 +67,13 @@ enum IOSLaunchSettings {
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
             + settingsScreen(dependencies.appSettings,
+                             appDefaults: dependencies.appDefaults,
                              keyValueStore: dependencies.keyValueStore,
                              syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
+                        setLaunchArgument: dependencies.setLaunchArgument,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),

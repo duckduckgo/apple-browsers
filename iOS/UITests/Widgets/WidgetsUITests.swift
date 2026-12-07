@@ -29,8 +29,8 @@ final class WidgetsUITests: UITestCase {
     private let galleryPages = ["Custom Shortcuts", "Custom Shortcuts", "Search and Favorites", "Search and Favorites",
                                 "Search Passwords", "VPN", "Search"]
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
     }
 
     override func setUpWithError() throws {

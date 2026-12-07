@@ -38,8 +38,9 @@ public protocol WebExtensionWindowTabProviding: AnyObject {
     func openNewWindow(using configuration: WKWebExtension.WindowConfiguration,
                        for context: WKWebExtensionContext) async throws -> (any WKWebExtensionWindow)?
 
-    /// Opens a new tab with the given configuration.
-    func openNewTab(using configuration: WKWebExtension.TabConfiguration,
+    /// Opens a new tab with the given configuration, showing `url` in place of `configuration.url`.
+    func openNewTab(at url: URL?,
+                    using configuration: WKWebExtension.TabConfiguration,
                     for context: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)?
 
     /// Presents the action popup for the given extension context.

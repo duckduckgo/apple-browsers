@@ -157,11 +157,12 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
     }
 
     func openNewTab(
+        at url: URL?,
         using configuration: WKWebExtension.TabConfiguration,
         for context: WKWebExtensionContext
     ) async throws -> (any WKWebExtensionTab)? {
         if let tabCollectionViewModel = windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel,
-           let url = configuration.url {
+           let url {
 
             let content = TabContent.contentFromURL(url, source: .ui)
             let tab = Tab(content: content, burnerMode: tabCollectionViewModel.burnerMode)

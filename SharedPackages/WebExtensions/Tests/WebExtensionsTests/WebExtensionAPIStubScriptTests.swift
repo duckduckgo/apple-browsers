@@ -434,6 +434,103 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("fetchCalls[0].input === input")
     }
 
+    // MARK: - Tampermonkey Sender URL
+
+    func testWhenTampermonkeyHearsAMessageFromItsOwnPage_ThenTheSenderURLIsChromes() throws {
+        try installFakeRuntimeEvents()
+        try declareManifest(Self.tampermonkeyManifest)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var heard = [];
+        chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
+            heard.push({ message: message, sender: sender, sendResponse: sendResponse });
+            return true;
+        });
+        var webKitSender = { id: 'RUNTIME-ID', url: 'webkit-extension://random-host/action.html', origin: 'webkit-extension://random-host' };
+        var respond = function() {};
+        var returned = deliverMessage({ method: 'ping' }, webKitSender, respond);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("returned === true")
+        try assertTrue("heard.length === 1 && heard[0].message.method === 'ping' && heard[0].sendResponse === respond")
+        try assertTrue("heard[0].sender.url === 'chrome-extension://RUNTIME-ID/action.html'")
+        try assertTrue("heard[0].sender.id === 'RUNTIME-ID'")
+        try assertTrue("heard[0].sender.origin === 'webkit-extension://random-host'")
+        try assertTrue("webKitSender.url === 'webkit-extension://random-host/action.html'")
+    }
+
+    func testWhenTampermonkeyHearsAMessageFromAWebsite_ThenTheSenderIsLeftAlone() throws {
+        try installFakeRuntimeEvents()
+        try declareManifest(Self.tampermonkeyManifest)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var heardSender = null;
+        chrome.runtime.onMessage.addListener(function(message, sender) { heardSender = sender; });
+        var websiteSender = { id: 'RUNTIME-ID', url: 'https://example.com/', tab: { id: 1 } };
+        deliverMessage({}, websiteSender, function() {});
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("heardSender === websiteSender")
+    }
+
+    func testWhenTampermonkeyRemovesAListener_ThenItStopsHearingMessages() throws {
+        try installFakeRuntimeEvents()
+        try declareManifest(Self.tampermonkeyManifest)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var count = 0;
+        var listener = function() { count++; };
+        chrome.runtime.onMessage.addListener(listener);
+        var hadListener = chrome.runtime.onMessage.hasListener(listener);
+        chrome.runtime.onMessage.removeListener(listener);
+        deliverMessage({}, { url: 'webkit-extension://random-host/options.html' }, function() {});
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("hadListener === true")
+        try assertTrue("chrome.runtime.onMessage.hasListener(listener) === false")
+        try assertTrue("count === 0")
+    }
+
+    func testWhenTampermonkeyHearsAPortFromItsOwnPage_ThenThePortSenderURLIsChromes() throws {
+        try installFakeRuntimeEvents()
+        try declareManifest(Self.tampermonkeyManifest)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var heardPort = null;
+        chrome.runtime.onConnect.addListener(function(port) { heardPort = port; });
+        var port = { name: 'options', sender: { id: 'RUNTIME-ID', url: 'webkit-extension://random-host/options.html' } };
+        deliverPort(port);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("heardPort === port")
+        try assertTrue("port.sender.url === 'chrome-extension://RUNTIME-ID/options.html'")
+        try assertTrue("port.sender.id === 'RUNTIME-ID'")
+    }
+
+    func testWhenTheExtensionIsNotTampermonkey_ThenTheSenderIsLeftAlone() throws {
+        try installFakeRuntimeEvents()
+        try declareManifest("{ action: { default_title: 'Other' } }")
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var heardSender = null;
+        chrome.runtime.onMessage.addListener(function(message, sender) { heardSender = sender; });
+        var ownSender = { url: 'webkit-extension://random-host/action.html' };
+        deliverMessage({}, ownSender, function() {});
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("heardSender === ownSender")
+    }
+
     // MARK: - DuckDuckGo Extensions
 
     func testWhenManifestIsADuckDuckGoExtension_ThenScriptDoesNothing() throws {
@@ -2738,6 +2835,44 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     }
 
     /// Gives the page the manifest `literal`, a JavaScript object literal.
+    /// A manifest literal recognized as Tampermonkey.
+    private static let tampermonkeyManifest = "{ action: { default_title: 'Tampermonkey', default_popup: 'action.html' } }"
+
+    /// `runtime.id`, `runtime.getURL` and `runtime.onMessage`/`onConnect` events that keep their
+    /// listeners. `deliverMessage` and `deliverPort` call them the way WebKit does and return what
+    /// the last listener returned.
+    private func installFakeRuntimeEvents() throws {
+        context.evaluateScript("""
+        chrome.runtime.id = 'RUNTIME-ID';
+        chrome.runtime.getURL = function(path) { return 'webkit-extension://random-host/' + path; };
+        function makeFakeEvent() {
+            var listeners = [];
+            return {
+                listeners: listeners,
+                addListener: function(listener) { listeners.push(listener); },
+                removeListener: function(listener) {
+                    var index = listeners.indexOf(listener);
+                    if (index !== -1) { listeners.splice(index, 1); }
+                },
+                hasListener: function(listener) { return listeners.indexOf(listener) !== -1; }
+            };
+        }
+        chrome.runtime.onMessage = makeFakeEvent();
+        chrome.runtime.onConnect = makeFakeEvent();
+        function deliverMessage(message, sender, sendResponse) {
+            var result;
+            chrome.runtime.onMessage.listeners.slice().forEach(function(listener) {
+                result = listener(message, sender, sendResponse);
+            });
+            return result;
+        }
+        function deliverPort(port) {
+            chrome.runtime.onConnect.listeners.slice().forEach(function(listener) { listener(port); });
+        }
+        """)
+        try assertNoExceptions()
+    }
+
     private func declareManifest(_ literal: String) throws {
         context.evaluateScript("chrome.runtime.getManifest = function() { return \(literal); };")
         try assertNoExceptions()

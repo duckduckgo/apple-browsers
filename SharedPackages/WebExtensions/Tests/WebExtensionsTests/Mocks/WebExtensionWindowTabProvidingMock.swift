@@ -46,10 +46,13 @@ final class WebExtensionWindowTabProvidingMock: WebExtensionWindowTabProviding {
     }
 
     var openNewTabCalled = false
+    var openNewTabURL: URL?
     var openNewTabResult: (any WKWebExtensionTab)?
-    func openNewTab(using configuration: WKWebExtension.TabConfiguration,
+    func openNewTab(at url: URL?,
+                    using configuration: WKWebExtension.TabConfiguration,
                     for context: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)? {
         openNewTabCalled = true
+        openNewTabURL = url
         return openNewTabResult
     }
 

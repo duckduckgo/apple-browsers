@@ -100,7 +100,9 @@ extension WebExtensionManager {
         return tld.eTLDplus1(String(host.dropFirst(2))) == nil
     }
 
-    private func chromeIdentifier(of context: WKWebExtensionContext) -> String? {
+    /// The Chrome identifier of a loaded extension, by the rules of
+    /// ``externallyConnectableExtensionIdentifier(chromeExtensionIdentifier:frameURL:)``.
+    func chromeIdentifier(of context: WKWebExtensionContext) -> String? {
         let storeIdentity = installationStore.installedExtension(withUniqueIdentifier: context.uniqueIdentifier)?.storeIdentity
         let webStoreIdentifier = storeIdentity?.store == .chromeWebStore ? storeIdentity?.id : nil
         return try? context.webExtension.chromeIdentifier(webStoreIdentifier: webStoreIdentifier)

@@ -1940,7 +1940,11 @@ extension WebExtensionManager: WKWebExtensionControllerDelegate {
 #endif
             return nil
         }
-        return try await windowTabProvider.openNewTab(using: configuration, for: extensionContext)
+        let url = configuration.url.map {
+            WebExtensionTabURLFix.url($0, runtimeIdentifier: extensionContext.uniqueIdentifier,
+                                      chromeIdentifier: chromeIdentifier(of: extensionContext))
+        }
+        return try await windowTabProvider.openNewTab(at: url, using: configuration, for: extensionContext)
     }
 
     public func webExtensionController(_ controller: WKWebExtensionController,

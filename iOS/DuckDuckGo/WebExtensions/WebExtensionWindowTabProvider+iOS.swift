@@ -51,13 +51,14 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
     }
 
     func openNewTab(
+        at url: URL?,
         using configuration: WKWebExtension.TabConfiguration,
         for context: WKWebExtensionContext
     ) async throws -> (any WKWebExtensionTab)? {
         guard let mainViewController else { return nil }
 
         let newTab: TabViewController?
-        if let url = configuration.url {
+        if let url {
             newTab = mainViewController.tabManager.add(url: url, inBackground: false, inheritedAttribution: nil)
         } else {
             mainViewController.tabManager.addHomeTab()

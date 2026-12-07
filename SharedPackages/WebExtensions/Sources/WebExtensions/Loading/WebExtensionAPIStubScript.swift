@@ -273,6 +273,16 @@ public enum WebExtensionAPIStubScript {
                         && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
                 },
                 apply: sendChromeIdentifierWithFeatureFlagsRequest
+            },
+            {
+                // Tampermonkey answers requests from its popup and dashboard only when the sender URL is
+                // `chrome-extension://<runtime.id>/<page>.html`. WebKit reports a `webkit-extension:` URL
+                // with a different host, so every request is refused and the popup stays empty.
+                name: "Tampermonkey",
+                matches: function(manifest) {
+                    return Boolean(manifest.action) && manifest.action.default_title === "Tampermonkey";
+                },
+                apply: reportChromeSenderURLOfOwnPages
             }
         ];
 
@@ -295,6 +305,84 @@ public enum WebExtensionAPIStubScript {
                 },
                 enumerable: urlProtocol.enumerable,
                 configurable: true
+            });
+        }
+
+        // `runtime.onMessage` and `runtime.onConnect` listeners see the sender URL of the extension's own
+        // pages as Chrome writes it, `chrome-extension://<runtime.id>/<path>`. Other senders, such as
+        // content scripts in websites, keep their URL. The sender object WebKit hands over is not changed.
+        function reportChromeSenderURLOfOwnPages() {
+            var runtime = api.runtime;
+            var ownURLPrefix = runtime && typeof runtime.getURL === "function" ? runtime.getURL("") : null;
+            if (typeof ownURLPrefix !== "string" || ownURLPrefix.indexOf("webkit-extension://") !== 0
+                || typeof runtime.id !== "string" || runtime.id === "") {
+                return;
+            }
+            var chromeURLPrefix = "chrome-extension://" + runtime.id + "/";
+
+            function chromeSender(sender) {
+                if (sender === null || typeof sender !== "object" || typeof sender.url !== "string"
+                    || sender.url.indexOf(ownURLPrefix) !== 0) {
+                    return sender;
+                }
+                var copy = {};
+                Object.keys(sender).forEach(function(key) { copy[key] = sender[key]; });
+                copy.url = chromeURLPrefix + sender.url.slice(ownURLPrefix.length);
+                return copy;
+            }
+
+            wrapEventListeners(runtime.onMessage, function(listener) {
+                return function(message, sender) {
+                    var args = Array.prototype.slice.call(arguments);
+                    args[1] = chromeSender(sender);
+                    return listener.apply(this, args);
+                };
+            });
+            wrapEventListeners(runtime.onConnect, function(listener) {
+                return function(port) {
+                    try {
+                        var sender = port ? chromeSender(port.sender) : undefined;
+                        if (port && sender !== port.sender) {
+                            Object.defineProperty(port, "sender", { value: sender, enumerable: true, configurable: true });
+                        }
+                    } catch (error) {
+                        // The port keeps WebKit's sender.
+                    }
+                    return listener.apply(this, arguments);
+                };
+            });
+        }
+
+        // Registers every listener of `event` through one wrapper made by `wrap`, so removing or looking up
+        // the original listener finds the same wrapper. Leaves the event alone when it can't be wrapped.
+        function wrapEventListeners(event, wrap) {
+            if (!event || typeof event.addListener !== "function" || typeof event.removeListener !== "function"
+                || typeof event.hasListener !== "function") {
+                return;
+            }
+            var addListener = event.addListener;
+            var removeListener = event.removeListener;
+            var hasListener = event.hasListener;
+            var wrappers = new WeakMap();
+            function wrapperFor(listener) {
+                if (typeof listener !== "function") {
+                    return listener;
+                }
+                var wrapper = wrappers.get(listener);
+                if (wrapper === undefined) {
+                    wrapper = wrap(listener);
+                    wrappers.set(listener, wrapper);
+                }
+                return wrapper;
+            }
+            define(event, "addListener", function(listener) {
+                return addListener.call(event, wrapperFor(listener));
+            });
+            define(event, "removeListener", function(listener) {
+                return removeListener.call(event, wrapperFor(listener));
+            });
+            define(event, "hasListener", function(listener) {
+                return hasListener.call(event, wrapperFor(listener));
             });
         }
 
@@ -394,27 +482,6 @@ public enum WebExtensionAPIStubScript {
                 .catch(function() { return null; });
         }
 
-        (function applyExtensionFixes() {
-            var manifest = null;
-            try {
-                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
-            } catch (error) {
-                return;
-            }
-            if (manifest === null || typeof manifest !== "object") {
-                return;
-            }
-            extensionFixes.forEach(function(fix) {
-                try {
-                    if (fix.matches(manifest)) {
-                        fix.apply(manifest);
-                    }
-                } catch (error) {
-                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
-                }
-            });
-        })();
-
         // Namespaces WebKit does not define at all. Without a "kind" the namespace becomes a
         // generic nestable stub; "offscreen", "privacy" and "idle" are purpose-shaped (see
         // makeOffscreen, makePrivacy and makeIdle below).
@@ -491,6 +558,28 @@ public enum WebExtensionAPIStubScript {
         }
 
         retain(api);
+
+        // Runs after `retain` is ready, because a fix that wraps a WebKit object must keep it alive.
+        (function applyExtensionFixes() {
+            var manifest = null;
+            try {
+                manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : null;
+            } catch (error) {
+                return;
+            }
+            if (manifest === null || typeof manifest !== "object") {
+                return;
+            }
+            extensionFixes.forEach(function(fix) {
+                try {
+                    if (fix.matches(manifest)) {
+                        fix.apply(manifest);
+                    }
+                } catch (error) {
+                    console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
+                }
+            });
+        })();
 
         // Reports a stub call through `WebExtensionAPICompatibilityScript`, which runs first in the same
         // pages. Without it, nothing is reported.

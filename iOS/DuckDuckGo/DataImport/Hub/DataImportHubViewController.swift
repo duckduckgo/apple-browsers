@@ -79,7 +79,6 @@ final class DataImportHubViewController: UIViewController {
     }
 
     private func setupView() {
-        title = UserText.dataImportHubTitle
         let controller = UIHostingController(rootView: DataImportHubView(viewModel: viewModel))
         controller.view.backgroundColor = .clear
         installChildViewController(controller)

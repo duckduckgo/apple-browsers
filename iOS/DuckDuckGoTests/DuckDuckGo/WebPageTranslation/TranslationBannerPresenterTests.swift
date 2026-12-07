@@ -133,13 +133,39 @@ final class TranslationBannerPresenterTests: XCTestCase {
         XCTAssertLessThan(tuckedBelowBar.width, banner.width)
     }
 
-    /// Where a view's frame ends up under the tucked transform, which applies around the view's centre.
-    private func tuckedFrame(_ frame: CGRect, isBarAtBottom: Bool) -> CGRect {
-        let transform = TranslationBannerPresenter.tuckedTransform(height: frame.height, isBarAtBottom: isBarAtBottom)
+    func testCardSwipedPastTheTuckedPositionNeverMovesBackFromTheBar() {
+        let banner = CGRect(x: 0, y: 100, width: 300, height: 60)
+
+        for (isBarAtBottom, dragOffset) in [(false, CGFloat(-150)), (true, CGFloat(150))] {
+            let released = banner.offsetBy(dx: 0, dy: dragOffset)
+            let tucked = tuckedFrame(banner, isBarAtBottom: isBarAtBottom, dragOffset: dragOffset)
+
+            // The bar-side edge stays where the finger left it, and the card shrinks toward it.
+            if isBarAtBottom {
+                XCTAssertEqual(tucked.maxY, released.maxY, accuracy: 0.001)
+            } else {
+                XCTAssertEqual(tucked.minY, released.minY, accuracy: 0.001)
+            }
+            XCTAssertLessThan(tucked.height, released.height)
+        }
+    }
+
+    func testCardSwipedShortOfTheTuckedPositionStillTucksBehindTheBar() {
+        let banner = CGRect(x: 0, y: 100, width: 300, height: 60)
+        let tucked = tuckedFrame(banner, isBarAtBottom: false, dragOffset: -10)
+
+        XCTAssertEqual(tucked.minY, banner.minY - 16, accuracy: 0.001)
+    }
+
+    /// Where the card ends up under the tucked transform. The transform applies around the view's centre, and a drag
+    /// offset moves the card inside the view, so the card starts at the view's frame moved by the offset.
+    private func tuckedFrame(_ frame: CGRect, isBarAtBottom: Bool, dragOffset: CGFloat = 0) -> CGRect {
+        let transform = TranslationBannerPresenter.tuckedTransform(height: frame.height, isBarAtBottom: isBarAtBottom,
+                                                                   dragOffset: dragOffset)
         let aroundCentre = CGAffineTransform(translationX: -frame.midX, y: -frame.midY)
             .concatenating(transform)
             .concatenating(CGAffineTransform(translationX: frame.midX, y: frame.midY))
-        return frame.applying(aroundCentre)
+        return frame.offsetBy(dx: 0, dy: dragOffset).applying(aroundCentre)
     }
 
     private func makePresenter(autoDismissDelay: TimeInterval = 5,

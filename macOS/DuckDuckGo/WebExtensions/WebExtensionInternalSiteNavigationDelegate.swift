@@ -33,7 +33,8 @@ final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDe
         guard let url = navigationAction.request.url else {
             return .allow
         }
-        if url.scheme?.caseInsensitiveCompare("webkit-extension") == .orderedSame {
+        if url.scheme?.caseInsensitiveCompare("webkit-extension") == .orderedSame
+            || url.scheme?.caseInsensitiveCompare("safari-web-extension") == .orderedSame {
             // Resolve the tab's owner, not the destination, so a foreign extension cannot supply the replacement origin.
             guard let ownerURL = (webView.uiDelegate as? Tab)?.content.urlForWebView,
                   let controller = webView.configuration.webExtensionController else { return .allow }

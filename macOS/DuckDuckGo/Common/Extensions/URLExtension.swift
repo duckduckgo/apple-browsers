@@ -414,10 +414,11 @@ extension URL {
 
     var isExternalSchemeLink: Bool {
         return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension].contains(navigationalScheme)
+            && scheme?.lowercased() != "safari-web-extension"
     }
 
     var isWebExtensionUrl: Bool {
-        return navigationalScheme == .webkitExtension
+        return navigationalScheme == .webkitExtension || scheme?.lowercased() == "safari-web-extension"
     }
 
     /// Raw value of ``NavigationalScheme/debug``.

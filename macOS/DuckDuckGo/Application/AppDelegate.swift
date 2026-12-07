@@ -686,6 +686,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     // swiftlint:disable cyclomatic_complexity
     override init() {
+        // NordPass loads under `safari-web-extension:`. Registered before any web view configuration exists.
+        if #available(macOS 15.4, *) {
+            WKWebExtension.MatchPattern.registerCustomURLScheme(WebExtensionManager.safariWebExtensionScheme)
+        }
         let startupProfiler = StartupProfiler()
         let profilerToken = startupProfiler.startMeasuring(.appDelegateInit)
         defer {

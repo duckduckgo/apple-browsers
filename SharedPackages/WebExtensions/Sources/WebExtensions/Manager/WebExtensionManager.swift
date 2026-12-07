@@ -32,6 +32,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         static let backgroundWebView = NSSelectorFromString("_backgroundWebView")
     }
 
+    /// The scheme NordPass loads under. Hosts register it before creating any web view configuration.
+    public static let safariWebExtensionScheme = "safari-web-extension"
+
     private enum InstalledExtensionsLoadLifecycle {
         case initial
         case reloadAll(trigger: WebExtensionReloadTrigger, identifiers: Set<String>)
@@ -375,7 +378,15 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                    isInspectable: configuration.isInspectable,
                                                    permissionController: permissionController,
                                                    isPermissionEnforcementEnabled: isPermissionEnforcementEnabled,
-                                                   baseURLProvider: baseURLPolicy.baseURL, installationStore: installationStore)
+                                                   baseURLProvider: { identifier, webExtension in
+                                                       // NordPass's server accepts sign-in only from Safari's origin.
+                                                       guard webExtension.chromeExtensionIdentifier == ChromeWebStoreID.nordPass.rawValue else {
+                                                           return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
+                                                       }
+                                                       // `baseURL` rejects a scheme WebKit doesn't know.
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(Self.safariWebExtensionScheme)
+                                                       return URL(string: "\(Self.safariWebExtensionScheme)://\(identifier.lowercased())/")
+                                                   }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler
         self.pixelFiring = pixelFiring

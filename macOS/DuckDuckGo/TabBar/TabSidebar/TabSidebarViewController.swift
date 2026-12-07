@@ -370,9 +370,12 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     func handle(_ event: TabSidebarPresentationState.Event, animated: Bool = false) {
         // Docking from the hover panel keeps the open list where it is; the page then makes room.
         endPeek()
-        let oldPresentation = presentation
+        let (oldPresentation, oldLayout) = (presentation, state.layout)
         state.handle(event)
-        appearancePreferences.isTabSidebarCompact = state.layout == .compact
+        // New windows open in the last layout chosen; full screen alone doesn't choose one.
+        if state.layout != oldLayout {
+            appearancePreferences.isTabSidebarCompact = state.layout == .compact
+        }
         guard presentation != oldPresentation else { return }
         apply(animated: animated)
     }

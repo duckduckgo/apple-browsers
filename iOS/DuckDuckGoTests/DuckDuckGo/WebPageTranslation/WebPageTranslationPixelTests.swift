@@ -86,15 +86,15 @@ struct WebPageTranslationPixelTests {
     func performancePixelsFromEvents() {
         let download = WebPageTranslationPixel(.downloadCompleted(pairID: "es-en", duration: 12))
         #expect(download.name == "page-translation_download_completed")
-        #expect(download.parameters == ["pair": "es-en", "duration": "10"])
+        #expect(download.parameters == ["pair": "es-en", "duration": "10-30"])
 
         let viewport = WebPageTranslationPixel(.viewportTranslated(pairID: "es-en", duration: 1.5, coldEngine: true, units: 120))
         #expect(viewport.name == "page-translation_viewport_translated")
-        #expect(viewport.parameters == ["pair": "es-en", "duration": "1", "engine": "cold", "units": "100"])
+        #expect(viewport.parameters == ["pair": "es-en", "duration": "1-2", "engine": "cold", "units": "100-500"])
 
         let page = WebPageTranslationPixel(.pageTranslated(pairID: "es-en", duration: 25, coldEngine: false, units: 2500, written: 2400))
         #expect(page.name == "page-translation_page_translated")
-        #expect(page.parameters == ["pair": "es-en", "duration": "20", "engine": "warm", "units": "2000", "coverage": "90"])
+        #expect(page.parameters == ["pair": "es-en", "duration": "20-30", "engine": "warm", "units": "2000+", "coverage": "90-100"])
 
         #expect(page.frequency == .standard)
     }
@@ -108,14 +108,39 @@ struct WebPageTranslationPixelTests {
         func page(_ seconds: TimeInterval, written: Int = 100) -> [String: String]? {
             WebPageTranslationPixel(.pageTranslated(pairID: "es-en", duration: seconds, coldEngine: false, units: 100, written: written)).parameters
         }
-        #expect(viewport(1.99) == "1")
-        #expect(viewport(2) == "2")
-        #expect(viewport(10) == "10")
-        #expect(page(4.99)?["duration"] == "0")
-        #expect(page(60)?["duration"] == "60")
+        #expect(viewport(0) == "0-1")
+        #expect(viewport(1.99) == "1-2")
+        #expect(viewport(2) == "2-3")
+        #expect(viewport(10) == "10+")
+        #expect(page(4.99)?["duration"] == "0-5")
+        #expect(page(60)?["duration"] == "60+")
         #expect(page(1)?["coverage"] == "100")
-        #expect(page(1, written: 99)?["coverage"] == "90")
-        #expect(page(1, written: 89)?["coverage"] == "0")
+        #expect(page(1, written: 99)?["coverage"] == "90-100")
+        #expect(page(1, written: 89)?["coverage"] == "0-90")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func extraPixels() {
+        let error = NSError(domain: "test", code: 7)
+        let dismissed = WebPageTranslationPixel.offerBannerDismissed(reason: .swipe)
+        #expect(dismissed.name == "page-translation_offer_banner-dismissed")
+        #expect(dismissed.parameters == ["reason": "swipe"])
+        #expect(WebPageTranslationPixel.packDeleted(pair: "es-en").name == "page-translation_settings_pack-deleted")
+        #expect(WebPageTranslationPixel.packDeleteUndone(pair: "es-en").parameters == ["pair": "es-en"])
+        #expect(WebPageTranslationPixel.translated.name == "page-translation_translated_u")
+        #expect(WebPageTranslationPixel.translated.frequency == .uniqueByName)
+
+        let loaded = WebPageTranslationPixel(.modelLoaded(pairID: "es-en", duration: 0.3))
+        #expect(loaded.name == "page-translation_model_loaded")
+        #expect(loaded.parameters == ["pair": "es-en", "duration_ms": "250-500"])
+        #expect(loaded.frequency == .standard)
+
+        let manifestDelete = WebPageTranslationPixel(.modelDeleteFailed(pairID: "es-en", error: error))
+        #expect(manifestDelete.name == "page-translation_model-delete_failed")
+        #expect(manifestDelete.parameters == ["source": "manifest", "pair": "es-en"])
+        #expect(WebPageTranslationPixel.modelDeleteFailed(source: .settings, pair: "es-en", error: error).parameters
+                == ["source": "settings", "pair": "es-en"])
     }
 
     @available(iOS 16, macOS 13, *)

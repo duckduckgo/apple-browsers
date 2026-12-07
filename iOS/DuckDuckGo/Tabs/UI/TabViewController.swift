@@ -875,7 +875,13 @@ class TabViewController: UIViewController {
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
-    private lazy var translationBannerPresenter = TranslationBannerPresenter(appSettings: appSettings)
+    private lazy var translationBannerPresenter: TranslationBannerPresenter = {
+        let presenter = TranslationBannerPresenter(appSettings: appSettings)
+        presenter.onOfferDismissed = { [weak self] in
+            self?.pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+        }
+        return presenter
+    }()
     var pageTranslator: PageTranslating?
     private var pageTranslationBridge: PageTranslationBridge?
     /// Made on the first Translate, for the current bridge.
@@ -3066,6 +3072,9 @@ extension TabViewController: PageTranslationProgress {
     }
 
     func translationStateDidChange(_ state: PageTranslationSession.State) {
+        if state == .partiallyTranslated || state == .fullyTranslated {
+            pageTranslationInstrumentation?.fire(.translated)   // PixelKit sends it once per install
+        }
         rememberTranslatedPage(state)
         delegate?.tabDidChangePageTranslationState(self)
     }

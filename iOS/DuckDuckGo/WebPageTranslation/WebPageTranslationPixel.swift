@@ -31,6 +31,19 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case retry
     }
 
+    enum DismissReason: String {
+        case swipe
+        case timeout
+        /// The accessibility escape gesture.
+        case accessibility
+    }
+
+    enum DeleteSource: String {
+        /// A pack the manifest no longer lists.
+        case manifest
+        case settings
+    }
+
     enum NotOfferedReason: String {
         case missingLanguage = "missing-language"
         case unreliable
@@ -57,6 +70,17 @@ enum WebPageTranslationPixel: PixelKit.Event {
     case viewportTranslated(pair: String, duration: TimeInterval, coldEngine: Bool, units: Int)
     case pageTranslated(pair: String, duration: TimeInterval, coldEngine: Bool, units: Int, written: Int)
 
+    // Extras
+    /// The offer was closed without translating.
+    case offerBannerDismissed(reason: DismissReason)
+    /// Sent once the Undo window closes and the files are gone.
+    case packDeleted(pair: String)
+    case packDeleteUndone(pair: String)
+    /// The first page translated on this install.
+    case translated
+    case modelLoaded(pair: String, duration: TimeInterval)
+    case modelDeleteFailed(source: DeleteSource, pair: String, error: Error)
+
     /// The pixel for what the package reported.
     init(_ event: PageTranslationEvent) {
         switch event {
@@ -76,6 +100,10 @@ enum WebPageTranslationPixel: PixelKit.Event {
             self = .viewportTranslated(pair: pairID, duration: duration, coldEngine: coldEngine, units: units)
         case .pageTranslated(let pairID, let duration, let coldEngine, let units, let written):
             self = .pageTranslated(pair: pairID, duration: duration, coldEngine: coldEngine, units: units, written: written)
+        case .modelLoaded(let pairID, let duration):
+            self = .modelLoaded(pair: pairID, duration: duration)
+        case .modelDeleteFailed(let pairID, let error):
+            self = .modelDeleteFailed(source: .manifest, pair: pairID, error: error)
         }
     }
 
@@ -96,6 +124,12 @@ enum WebPageTranslationPixel: PixelKit.Event {
         case .downloadCompleted: return "page-translation_download_completed"
         case .viewportTranslated: return "page-translation_viewport_translated"
         case .pageTranslated: return "page-translation_page_translated"
+        case .offerBannerDismissed: return "page-translation_offer_banner-dismissed"
+        case .packDeleted: return "page-translation_settings_pack-deleted"
+        case .packDeleteUndone: return "page-translation_settings_pack-delete-undone"
+        case .translated: return "page-translation_translated_u"
+        case .modelLoaded: return "page-translation_model_loaded"
+        case .modelDeleteFailed: return "page-translation_model-delete_failed"
         }
     }
 
@@ -104,7 +138,8 @@ enum WebPageTranslationPixel: PixelKit.Event {
         // Reported on every page load while there's no list, so only whether a device had none that day counts.
         case .manifestUnavailable: return .daily
         // One sample per translation, so every run counts toward the timings.
-        case .downloadCompleted, .viewportTranslated, .pageTranslated: return .standard
+        case .downloadCompleted, .viewportTranslated, .pageTranslated, .modelLoaded: return .standard
+        case .translated: return .uniqueByName
         default: return .dailyAndCount
         }
     }
@@ -119,8 +154,16 @@ enum WebPageTranslationPixel: PixelKit.Event {
             return parameters
         case .translateStarted(let entry, let pair, let downloaded):
             return [Parameter.entry: entry.rawValue, Parameter.pair: pair, Parameter.downloaded: String(downloaded)]
-        case .showOriginal, .languageDetectionFailed:
+        case .showOriginal, .languageDetectionFailed, .translated:
             return nil
+        case .offerBannerDismissed(let reason):
+            return [Parameter.reason: reason.rawValue]
+        case .packDeleted(let pair), .packDeleteUndone(let pair):
+            return [Parameter.pair: pair]
+        case .modelLoaded(let pair, let duration):
+            return [Parameter.pair: pair, Parameter.durationMS: Self.bucket(duration * 1000, [0, 250, 500, 1000, 2000])]
+        case .modelDeleteFailed(let source, let pair, _):
+            return [Parameter.source: source.rawValue, Parameter.pair: pair]
         case .askToggled(let enabled):
             return [Parameter.enabled: String(enabled)]
         case .translationFailed(let stage, let partial, let pair, _):
@@ -143,15 +186,16 @@ enum WebPageTranslationPixel: PixelKit.Event {
                     Parameter.duration: Self.bucket(duration, [0, 5, 10, 20, 30, 60]),
                     Parameter.engine: coldEngine ? "cold" : "warm",
                     Parameter.units: Self.bucket(Double(units), Self.unitBuckets),
-                    Parameter.coverage: Self.bucket(Double(written) / Double(max(units, 1)) * 100, [0, 90, 100])]
+                    Parameter.coverage: written >= units ? "100" : Self.bucket(Double(written) / Double(max(units, 1)) * 100, [0, 90, 100])]
         }
     }
 
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
-    /// The bucket's lower bound: the highest of `bounds` that `value` reaches. Bounds go from lowest to highest, starting at 0.
+    /// The range `value` falls in, as "N-M" (N included, M not) or "N+" for the last bound. Bounds go from lowest to highest, starting at 0.
     private static func bucket(_ value: Double, _ bounds: [Int]) -> String {
-        String(bounds.last { Double($0) <= value } ?? 0)
+        let index = bounds.lastIndex { Double($0) <= value } ?? 0
+        return index + 1 < bounds.count ? "\(bounds[index])-\(bounds[index + 1])" : "\(bounds[index])+"
     }
 
     private static let unitBuckets = [0, 100, 500, 2000]
@@ -170,5 +214,7 @@ enum WebPageTranslationPixel: PixelKit.Event {
         static let engine = "engine"
         static let units = "units"
         static let coverage = "coverage"
+        static let durationMS = "duration_ms"
+        static let source = "source"
     }
 }

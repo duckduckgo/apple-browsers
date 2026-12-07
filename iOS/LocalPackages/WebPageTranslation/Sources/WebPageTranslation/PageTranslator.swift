@@ -177,11 +177,13 @@ public final class PageTranslator: @unchecked Sendable {
         }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
+        let start = ProcessInfo.processInfo.systemUptime
         let engine = try loadEngine(pair.modelSpec(in: folder))
         // An update that swapped the folder while its files were opened can mix two versions.
         guard modelsProvider.installedPair(pairID)?.version == version else {
             throw PageTranslatorError.packChanged(pairID)
         }
+        report(.modelLoaded(pairID: pairID, duration: ProcessInfo.processInfo.systemUptime - start))
         loaded = (pairID, version, engine)
         return engine
     }

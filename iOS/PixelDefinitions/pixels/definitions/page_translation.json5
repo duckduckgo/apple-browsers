@@ -219,9 +219,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the start of the download to the pack being installed, as the bucket's lower bound in seconds: 0 is under 2s, 60 is 60s or more.",
+                "description": "Time from the start of the download to the pack being installed, in seconds: 0-2 is under 2s, 60+ is 60s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "2", "5", "10", "30", "60"]
+                "enum": ["0-2", "2-5", "5-10", "10-30", "30-60", "60+"]
             }
         ]
     },
@@ -239,9 +239,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the visible part being written, as the bucket's lower bound in seconds: 0 is under 1s, 10 is 10s or more.",
+                "description": "Time from the language pack being ready to the visible part being written, in seconds: 0-1 is under 1s, 10+ is 10s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "1", "2", "3", "5", "10"]
+                "enum": ["0-1", "1-2", "2-3", "3-5", "5-10", "10+"]
             },
             {
                 "key": "engine",
@@ -251,9 +251,9 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "description": "How many text units the page had: 0-100 is under 100, 2000+ is 2000 or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "100", "500", "2000"]
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
             }
         ]
     },
@@ -271,9 +271,9 @@
             },
             {
                 "key": "duration",
-                "description": "Time from the language pack being ready to the last batch being written, as the bucket's lower bound in seconds: 0 is under 5s, 60 is 60s or more.",
+                "description": "Time from the language pack being ready to the last batch being written, in seconds: 0-5 is under 5s, 60+ is 60s or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "5", "10", "20", "30", "60"]
+                "enum": ["0-5", "5-10", "10-20", "20-30", "30-60", "60+"]
             },
             {
                 "key": "engine",
@@ -283,16 +283,110 @@
             },
             {
                 "key": "units",
-                "description": "How many text units the page had, as the bucket's lower bound: 0 is under 100, 2000 is 2000 or more.",
+                "description": "How many text units the page had: 0-100 is under 100, 2000+ is 2000 or more. Each range includes its lower bound.",
                 "type": "string",
-                "enum": ["0", "100", "500", "2000"]
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
             },
             {
                 "key": "coverage",
-                "description": "Percent of extracted units that were written, as the bucket's lower bound: 100 is all of them, 90 is 90-99%, 0 is under 90%. Below 100 means some text on the page wasn't translated.",
+                "description": "Percent of extracted units that were written: 100 is all of them, 90-100 is 90% up to but not including 100%, 0-90 is under 90%. Below 100 means some text on the page wasn't translated.",
                 "type": "string",
-                "enum": ["0", "90", "100"]
+                "enum": ["0-90", "90-100", "100"]
             }
+        ]
+    },
+    "page-translation_offer_banner-dismissed": {
+        "description": "The translation offer banner closes without the user translating: swiped away, closed with the accessibility escape gesture, or timed out after 5 seconds. Not sent when the app closes it, such as on navigation.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "description": "swipe, accessibility (the escape gesture) or timeout.",
+                "type": "string",
+                "enum": ["swipe", "timeout", "accessibility"]
+            }
+        ]
+    },
+    "page-translation_settings_pack-deleted": {
+        "description": "A language pack is deleted in Settings > Translations, once its Undo toast closes and the files are removed.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_settings_pack-delete-undone": {
+        "description": "The user taps Undo on the toast after deleting a language pack in Settings > Translations.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            }
+        ]
+    },
+    "page-translation_translated_u": {
+        "description": "The first page translated on this install: sent once, when any part of a page is first translated.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "page-translation_model_loaded": {
+        "description": "A translation model is loaded into memory before its first batch, as a timing sample. Sent once per load; switching pairs or a pack deleted since loads it again.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            {
+                "key": "duration_ms",
+                "description": "Load time in milliseconds: 0-250 is under 250 ms, 2000+ is 2 s or more. Each range includes its lower bound.",
+                "type": "string",
+                "enum": ["0-250", "250-500", "500-1000", "1000-2000", "2000+"]
+            }
+        ]
+    },
+    "page-translation_model-delete_failed": {
+        "description": "Deleting a language pack fails: one the manifest no longer lists, or one the user deleted in Settings > Translations.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "description": "manifest (a pack the server no longer lists) or settings (deleted by the user).",
+                "type": "string",
+                "enum": ["manifest", "settings"]
+            },
+            {
+                "key": "pair",
+                "description": "The manifest's language pair id, such as es-en.",
+                "type": "string"
+            },
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain"
         ]
     }
 }

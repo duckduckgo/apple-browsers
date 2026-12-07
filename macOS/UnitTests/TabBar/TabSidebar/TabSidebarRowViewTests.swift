@@ -80,6 +80,41 @@ struct TabSidebarRowViewTests {
 }
 
 @MainActor
+@Suite("Tab sidebar row pointer")
+struct TabSidebarRowPointerTests {
+
+    private func makeRow(in window: NSWindow) -> TabSidebarRowView {
+        let row = TabSidebarRowView()
+        row.frame = NSRect(x: 0, y: 0, width: 240, height: TabSidebarMetrics.rowHeight)
+        window.contentView?.addSubview(row)
+        row.configure(item: TabSidebarItem(id: "a", title: "A"), state: TabSidebarRowState(),
+                      style: TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary), animated: false)
+        return row
+    }
+
+    private func makeWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
+    @available(macOS 13, *)
+    @Test("Hover follows a pointer the row moved away from or under", .timeLimit(.minutes(1)))
+    func hoverFollowsStillPointer() {
+        let window = makeWindow()
+        defer { window.close() }
+        let row = makeRow(in: window)
+        let inside = row.convert(NSPoint(x: 20, y: 18), to: nil)
+
+        row.refreshHover(atWindowPoint: inside)
+        #expect(row.isHovered)
+        row.frame.origin.y = 60
+        row.refreshHover(atWindowPoint: inside)
+        #expect(!row.isHovered)
+    }
+}
+
+@MainActor
 @Suite("Tab sidebar loading ring")
 struct TabSidebarLoadingViewTests {
 

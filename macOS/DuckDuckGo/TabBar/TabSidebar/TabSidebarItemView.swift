@@ -271,6 +271,11 @@ final class TabSidebarRowView: NSView {
         needsLayout = true
     }
 
+    /// Re-reads hover from the pointer, for rows that moved under a still one.
+    func refreshHover(atWindowPoint point: NSPoint) {
+        setHovered(!isHidden && bounds.contains(convert(point, from: nil)))
+    }
+
     override func mouseEntered(with event: NSEvent) {
         setHovered(true)
     }

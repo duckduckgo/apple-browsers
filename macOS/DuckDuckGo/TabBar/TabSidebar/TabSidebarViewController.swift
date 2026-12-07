@@ -201,10 +201,15 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
 
     private weak var crashInfoViewController: PopoverMessageViewController?
+    private var crashInfoID: TabIdentifier?
 
     /// The tab bar's crash explanation, anchored on the row's indicator.
     private func setCrashInfoShown(_ isShown: Bool, for id: TabIdentifier) {
         guard isShown else {
+            // Only its own tab closes it.
+            guard id == crashInfoID else { return }
+            crashInfoID = nil
+            listViewController.crashInfoAnchor = nil
             crashInfoViewController?.dismiss()
             return
         }
@@ -213,6 +218,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
                 self?.adapter.handle(.dismissCrashInfo(id))
                 return
             }
+            crashInfoViewController?.dismiss()
+            crashInfoID = id
+            listViewController.crashInfoAnchor = (id, anchor)
             let dismiss: () -> Void = { [weak adapter] in adapter?.handle(.dismissCrashInfo(id)) }
             let viewController = PopoverMessageViewController(title: UserText.tabCrashPopoverTitle,
                                                               message: UserText.tabCrashPopoverMessage,

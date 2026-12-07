@@ -132,6 +132,39 @@ struct TabSidebarListRowTests {
     }
 
     @available(macOS 13, *)
+    @Test("The crash explanation closes when its indicator scrolls away", .timeLimit(.minutes(1)))
+    func crashInfoClosesWhenScrolledAway() throws {
+        let tabs = (1...20).map { TabSidebarItem(id: "t\($0)", title: "t\($0)", showsCrashIndicator: $0 == 1) }
+        let host = TabSidebarListHost(pinned: [], tabs: tabs, height: 300)
+        defer { host.close() }
+        let anchor = try #require(host.list.crashIndicator(for: "t1"))
+        host.list.crashInfoAnchor = ("t1", anchor)
+
+        let clipView = try #require(host.row("t1")?.enclosingScrollView?.contentView)
+        clipView.scroll(to: NSPoint(x: 0, y: 10))
+        #expect(host.actions.isEmpty)
+
+        clipView.scroll(to: NSPoint(x: 0, y: 400))
+        #expect(host.actions == [.dismissCrashInfo("t1")])
+        #expect(host.list.crashInfoAnchor?.id == nil)
+    }
+
+    @available(macOS 13, *)
+    @Test("The crash explanation closes when its row stops showing the indicator", .timeLimit(.minutes(1)))
+    func crashInfoClosesWhenIndicatorGoes() throws {
+        var tabs = TabSidebarListHost.tabs
+        tabs[0].showsCrashIndicator = true
+        let host = TabSidebarListHost(tabs: tabs)
+        defer { host.close() }
+        let anchor = try #require(host.list.crashIndicator(for: "t1"))
+        host.list.crashInfoAnchor = ("t1", anchor)
+
+        tabs[0].showsCrashIndicator = false
+        host.list.setContent(TabSidebarContent(pinned: TabSidebarListHost.pinned, tabs: tabs, selectedID: "t1"), animated: false)
+        #expect(host.actions == [.dismissCrashInfo("t1")])
+    }
+
+    @available(macOS 13, *)
     @Test("A row's drag image carries its plate and loading ring", .timeLimit(.minutes(1)))
     func dragImageCarriesLayers() throws {
         var tabs = TabSidebarListHost.tabs

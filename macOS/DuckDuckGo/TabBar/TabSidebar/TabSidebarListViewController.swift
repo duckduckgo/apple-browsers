@@ -67,6 +67,8 @@ final class TabSidebarListViewController: NSViewController {
     private var isNewTabStuck = false
     /// The row this list is dragging, while it drags one.
     var draggingID: TabIdentifier?
+    /// The tab whose crash explanation is open, and the indicator it hangs from.
+    var crashInfoAnchor: (id: TabIdentifier, view: NSView)?
 
     init(configuration: Configuration) {
         self.configuration = configuration
@@ -103,6 +105,8 @@ final class TabSidebarListViewController: NSViewController {
         scrollView.autohidesScrollers = true
         scrollView.horizontalScrollElasticity = .none
         scrollView.contentView.drawsBackground = false
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(listDidScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
 
         insertionIndicator.isHidden = true
         insertionIndicator.wantsLayer = true
@@ -167,6 +171,26 @@ final class TabSidebarListViewController: NSViewController {
         if content.selectedID != oldContent.selectedID {
             scrollToSelection(animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
+        rowsDidMove()
+    }
+
+    @objc private func listDidScroll(_ notification: Notification) {
+        rowsDidMove()
+    }
+
+    /// Rows moved or changed tabs: hover follows the still pointer, and the crash explanation leaves with its indicator.
+    private func rowsDidMove() {
+        if let window = view.window, window.isVisible {
+            let point = window.mouseLocationOutsideOfEventStream
+            for case let item as TabSidebarItemView in collectionView.visibleItems() {
+                item.rowView.refreshHover(atWindowPoint: point)
+            }
+        }
+        guard let (id, anchor) = crashInfoAnchor else { return }
+        let isShown = crashIndicator(for: id) === anchor && collectionView.visibleRect.intersects(anchor.convert(anchor.bounds, to: collectionView))
+        guard !isShown else { return }
+        crashInfoAnchor = nil
+        onAction(.dismissCrashInfo(id))
     }
 
     func setConfiguration(_ configuration: Configuration, animated: Bool) {
@@ -199,6 +223,7 @@ final class TabSidebarListViewController: NSViewController {
         view.needsLayout = true
         view.layoutSubtreeIfNeeded()
         scrollToSelection(animated: false)
+        rowsDidMove()
     }
 
     private func applySnapshot(animated: Bool) {
@@ -213,10 +238,12 @@ final class TabSidebarListViewController: NSViewController {
             listLayout.invalidateLayout()
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = TabSidebarMetrics.rowMoveDuration
             dataSource.apply(snapshot, animatingDifferences: true)
-        }
+        }, completionHandler: { [weak self] in
+            MainActor.assumeMainThread { self?.rowsDidMove() }
+        })
     }
 
     private func indexItems() {

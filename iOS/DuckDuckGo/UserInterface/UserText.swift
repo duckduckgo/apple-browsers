@@ -63,7 +63,8 @@ public struct UserText {
     public static let scopedFireConfirmationAlertTitle = NSLocalizedString("scoped.fire.confirmation.alert.title", value: "Delete tabs and site data?", comment: "Title for scoped fire confirmation dialog asking user to delete tabs and site data")
     public static let scopedFireConfirmationAlertFireModeTitle = NSLocalizedString("scoped.fire.confirmation.alert.fireMode.title", value: "Delete Fire Tabs and their data?", comment: "Title for scoped fire confirmation dialog in fire mode, asking user to delete all fire tabs and their data")
     public static let scopedFireConfirmationAlertTitleWithAIChat = NSLocalizedString("scoped.fire.confirmation.alert.title.with.aichat", value: "Delete tabs, site data, and chats?", comment: "Title for scoped fire confirmation dialog when AI chat clearing is enabled")
-    public static let scopedFireConfirmationSlideToDeleteAll = NotLocalizedString("scoped.fire.confirmation.slide.to.delete.all", value: "Slide To Delete All", comment: "Slider to delete all tabs and site data in the fire confirmation dialog")
+    public static let scopedFireConfirmationSlideToDeleteAll = NSLocalizedString("scoped.fire.confirmation.slide.to.delete.all", value: "Slide To Delete All", comment: "Slider to delete all tabs and site data in the fire confirmation dialog")
+    public static let scopedFireConfirmationSettingsButton = NSLocalizedString("scoped.fire.confirmation.settings.button", value: "Data Clearing Settings", comment: "Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings")
     public static let scopedFireConfirmationDeleteAllButton = NSLocalizedString("scoped.fire.confirmation.delete.all.button", value: "Delete All", comment: "Button to delete all tabs and data in scoped fire confirmation dialog")
     public static let scopedFireConfirmationDeleteChatsButton = NSLocalizedString("scoped.fire.confirmation.delete.chats.button", value: "Delete Chats", comment: "Button to delete all chats in scoped fire confirmation dialog")
     public static let scopedFireConfirmationDeleteThisTabButton = NSLocalizedString("scoped.fire.confirmation.delete.this.tab.button", value: "Delete This Tab", comment: "Button to delete only the current tab in scoped fire confirmation dialog")
@@ -73,6 +74,8 @@ public struct UserText {
     public static let scopedFireConfirmationSignOutWarning = NSLocalizedString("scoped.fire.confirmation.sign.out.warning", value: "Deleting site data can sign you out of accounts.", comment: "Warning message explaining that deleting site data may sign users out of accounts")
     public static let scopedFireConfirmationDeleteThisChatDescription = NSLocalizedString("scoped.fire.confirmation.delete.this.chat.description", value: "\"Delete All\" will not delete your Duck.ai chat history.", comment: "Description explaining what that Delete All action does not delete chats.")
     public static let scopedFireConfirmationDownloadsWarning = NSLocalizedString("scoped.fire.confirmation.downloads.warning", value: "This will cancel downloads in progress.", comment: "Warning message that deleting will cancel any active downloads")
+    public static let scopedFireConfirmationChatsNotDeletedHint = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint", value: "Duck.ai chats won’t be deleted. Tap %@ to change.", comment: "Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings")
+    public static let scopedFireConfirmationChatsNotDeletedHintAccessibilityLabel = NSLocalizedString("scoped.fire.confirmation.chats.not.deleted.hint.accessibility", value: "Duck.ai chats won’t be deleted. Change this in Data Clearing settings.", comment: "VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings")
     public static let scopedFireConfirmationNewTabsInfo = NSLocalizedString("scoped.fire.confirmation.new.tabs.info", value: "New tabs you created can also be deleted individually.", comment: "Informational message explaining that new tabs can also be deleted individually")
 
     public static let contextualChatDeleteConfirmationTitle = NSLocalizedString("contextual.chat.delete.confirmation.title", value: "Delete this chat?", comment: "Title for the confirmation dialog when deleting a contextual AI chat")
@@ -163,6 +166,7 @@ public struct UserText {
         let format = Bundle.main.localizedString(forKey: "aiChat.history.download.complete.message", value: nil, table: nil)
         return String.localizedStringWithFormat(format, count)
     }
+    public static let aiChatHistoryAllChatsDeletedMessage = NSLocalizedString("aiChat.history.allChatsDeleted.message", value: "All chats deleted", comment: "Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat.")
     public static let aiChatHistoryDownloadFailedMessage = NSLocalizedString("aiChat.history.download.failed.message", value: "Couldn't download. Please try again.", comment: "Error toast shown when a Duck.ai chat download fails and nothing was saved.")
     public static let actionAIChatSettings = NSLocalizedString("action.title.aiChat.settings", value: "Duck.ai Settings", comment: "Open AI Chat settings action in the menu list")
     public static let aiChatTabSwitcherCardChipChat = NSLocalizedString("aiChat.tabSwitcher.card.chip.chat", value: "Chat", comment: "Label of the type chip on the bottom-leading of the Duck.ai tab grid card identifying the chat as a regular text conversation.")
@@ -695,6 +699,10 @@ public struct UserText {
 
     public static let actionGenericShow = NSLocalizedString("action.generic.show", value: "Show", comment: "Button label for a generic show action")
     public static let actionDownloads = NSLocalizedString("action.title.downloads", value: "Downloads", comment: "Downloads menu item opening the downlods list")
+    public static func browsingMenuItemWithNewCount(name: String, count: Int) -> String {
+        let message = NSLocalizedString("browsing.menu.item.with.new.count", comment: "Do not translate - stringsdict entry")
+        return message.format(arguments: name, count)
+    }
     public static let downloadsScreenTitle = NSLocalizedString("downloads.downloads-list.title", value: "Downloads", comment: "Downloads list screen title")
 
     public static func downloadProgressMessage(currentSize: String, totalSize: String) -> String {
@@ -1410,6 +1418,11 @@ public struct UserText {
 
     // MARK: Sync
 
+    // Sync login notifications
+    public static let syncLoginNotificationTitle = NSLocalizedString("sync.login-notification.title", value: "Sync & Backup Activity", comment: "Title of the local notification for new Sync logins")
+    public static let syncLoginNotificationBody = NSLocalizedString("sync.login-notification.body", value: "A new device has been added to Sync & Backup.", comment: "Notification for one new Sync login")
+    public static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
+
     public static let syncUserUserAuthenticationReason = NSLocalizedString("sync.user.auth.reason", value: "Unlock device to set up Sync & Backup", comment: "Reason for auth when setting up Sync")
     public static let syncDeleteAllConfirmAction = NSLocalizedString("sync.delete.all.confirm.action", value: "Delete Server Data", comment: "Caption for a button to delete Sync server data")
     public static let syncRemoveDeviceTitle = NSLocalizedString("sync.remove-device.title", value: "Remove Device?", comment: "Title of the dialog to remove device from Sync")
@@ -1600,6 +1613,8 @@ public struct UserText {
     static let networkProtectionConnectionInterruptedNotificationBody = NSLocalizedString("network.protection.interrupted.notification.body", value: "DuckDuckGo VPN was interrupted. Attempting to reconnect now...", comment: "The body of the notification shown when VPN connection is interrupted")
     static let networkProtectionConnectionFailureNotificationBody = NSLocalizedString("network.protection.failure.notification.body", value: "DuckDuckGo VPN failed to connect. Please try again later.", comment: "The body of the notification shown when VPN fails to reconnect")
     static let networkProtectionEntitlementExpiredNotificationBody = NSLocalizedString("network.protection.entitlement.expired.notification.body", value: "VPN disconnected due to expired subscription. Subscribe to DuckDuckGo to reconnect the VPN.", comment: "The body of the notification when Privacy Pro subscription expired")
+    static let networkProtectionSignedOutNotificationTitle = NSLocalizedString("network.protection.signed.out.notification.title", value: "DuckDuckGo VPN disconnected", comment: "The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing")
+    static let networkProtectionSignedOutNotificationBody = NSLocalizedString("network.protection.signed.out.notification.body", value: "Open DuckDuckGo to restore VPN connection.", comment: "The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing")
 
     static func networkProtectionSnoozedNotificationBody(duration: String) -> String {
         let localized = NSLocalizedString(
@@ -1783,6 +1798,16 @@ public struct UserText {
         return String.localizedStringWithFormat(format, count)
     }
     public static let settingsAutomaticDataClearing = NSLocalizedString("settings.automatic.data.clearing.title", value: "Automatic Data Clearing", comment: "Settings row title for automatic data clearing")
+    // MARK: Translations settings
+    public static let settingsTranslations = NSLocalizedString("settings.translations", value: "Translations", comment: "Settings row and page title for web page translation")
+    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description", value: "DuckDuckGo privately translates pages on your device in a few languages.", comment: "Translations settings header description")
+    public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
+    public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
+    public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")
+    public static let settingsTranslationsPackDeleteFailed = NSLocalizedString("settings.translations.pack.delete-failed", value: "Language pack couldn’t be deleted", comment: "Toast when deleting a language pack failed, so it's still installed")
+    public static let settingsTranslationsPackDeleted = NSLocalizedString("settings.translations.pack.deleted", value: "Language pack deleted", comment: "Toast after deleting a language pack, with Undo")
+    public static let settingsTranslationsNoLanguagePacks = NSLocalizedString("settings.translations.no.language.packs", value: "No language packs downloaded yet", comment: "Shown in the Language Packs section when none are downloaded")
+
     public static let settingsDataClearingDescription = NSLocalizedString("settings.data.clearing.description", value: "Deleting your data can help protect your privacy online. Use the Fire Button to clear data manually, or set up automatic clearing.", comment: "Data Clearing settings header description")
     public static let settingsClearBrowsingData = NSLocalizedString("settings.clear.browsing.data", value: "Clear Browsing Data", comment: "Button to clear browsing data")
     public static let settingsClearAIChatHistoryFooter = NSLocalizedString("settings.clear.aichat.history.footer", value: "Fire Button will also delete Duck.ai history, including pinned chats.", comment: "Settings screen footer text explaining that Fire Button also clears AI chat history")
@@ -1800,6 +1825,8 @@ public struct UserText {
     // MARK: Scoped Fire Data Clearing Settings
 
     public static let settingsDeleteDuckAIChats = NSLocalizedString("settings.delete.duckai.chats", value: "Delete Duck.ai Chats", comment: "Settings screen cell text for option to delete Duck.ai chats when using scoped fire")
+    public static let settingsDeleteAllIncludesDuckAIChats = NSLocalizedString("settings.delete.all.includes.duckai.chats", value: "Delete All Includes Duck.ai Chats", comment: "Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats")
+    public static let settingsDeleteAllIncludesDuckAIChatsFooter = NSLocalizedString("settings.delete.all.includes.duckai.chats.footer", value: "When on, choosing Delete All with the Fire Button also deletes your Duck.ai chats, including pinned chats.", comment: "Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on")
     public static let settingsAutomaticallyDeleteData = NSLocalizedString("settings.automatically.delete.data", value: "Automatically Delete Data", comment: "Settings screen cell text for automatic data deletion option")
     public static let settingsDeleteTabsAndData = NSLocalizedString("settings.delete.tabs.and.data", value: "Delete Tabs and Data", comment: "Settings screen cell text for option to delete tabs and data")
     public static let settingsAutomaticDataClearingDeleteSectionTitle = NSLocalizedString("settings.automatic.data.clearing.delete.section.title", value: "Delete", comment: "Section title in automatic data clearing settings")
@@ -1849,23 +1876,14 @@ public struct UserText {
     // Subscription Section
     public static let settingsSubscriptionSection = NSLocalizedString("settings.subscription.Section", value: "DuckDuckGo Subscription", comment: "Product name for the subscription bundle")
     public static let settingsPProSectionFooter = NSLocalizedString("settings.ppro.footer", value: "Privacy Policy and Terms of Service", comment: "Title for Link in the Footer of Privacy Pro section")
-    public static func settingsSubscription(isPaidAIChatEnabled: Bool) -> String {
-        if isPaidAIChatEnabled {
-            return NSLocalizedString("settings.subscription.subscribe.title", value: "Secure your Wi-Fi, and chat privately with advanced AI models", comment: "Call to action title for Privacy Pro settings")
-        }
-        return NSLocalizedString("settings.subscription.subscribe.title.no.ai.chat", value: "Secure your Wi-Fi, and protect identity", comment: "Call to action title for Privacy Pro settings")
+    public static func settingsSubscription() -> String {
+        return NSLocalizedString("settings.subscription.subscribe.title", value: "Secure your Wi-Fi, and chat privately with advanced AI models", comment: "Call to action title for Privacy Pro settings")
     }
-    public static func settingsSubscriptionDescription(isPaidAIChatEnabled: Bool, isUS: Bool) -> String {
-        switch (isPaidAIChatEnabled, isUS) {
-        case (true, true):
+    public static func settingsSubscriptionDescription(isUS: Bool) -> String {
+        if isUS {
             return NSLocalizedString("settings.subscription.description.us", value: "Subscribers get our VPN, advanced AI models in Duck.ai, Personal Information Removal, and Identity Theft Restoration.", comment: "Privacy pro description subtitle in settings")
-        case (true, false):
-            return NSLocalizedString("settings.subscription.description.row", value: "Subscribers get our VPN, advanced AI models in Duck.ai, and Identity Theft Restoration.", comment: "Privacy pro description subtitle in settings")
-        case (false, true):
-            return NSLocalizedString("settings.subscription.description.no.duck.ai.us", value: "Subscribers get our VPN, Personal Information Removal, and Identity Theft Restoration.", comment: "Privacy pro description subtitle in settings")
-        case (false, false):
-            return NSLocalizedString("settings.subscription.description.no.duck.ai.row", value: "Subscribers get our VPN and Identity Theft Restoration.", comment: "Privacy pro description subtitle in settings")
         }
+        return NSLocalizedString("settings.subscription.description.row", value: "Subscribers get our VPN, advanced AI models in Duck.ai, and Identity Theft Restoration.", comment: "Privacy pro description subtitle in settings")
     }
     public static let settingsPProActivating = NSLocalizedString("settings.subscription.activating", value: "Activating", comment: "Privacy pro description subtitle in settings when the is activating")
 
@@ -1984,11 +2002,6 @@ public struct UserText {
     public static let daxGreetingWhatsOnYourMind = NSLocalizedString(
         "new-tab-page.dax-greeting.whatsOnYourMind",
         value: "What’s on your mind?",
-        comment: "Dax greeting on the New Tab page.")
-
-    public static let daxGreetingHowCanIHelp = NSLocalizedString(
-        "new-tab-page.dax-greeting.howCanIHelp",
-        value: "How can I help you today?",
         comment: "Dax greeting on the New Tab page.")
 
     public static let daxGreetingLetsExplore = NSLocalizedString(
@@ -2203,7 +2216,6 @@ public struct UserText {
         let format = NSLocalizedString("subscription.upgrade.button", value: "Upgrade to %@", comment: "Button to upgrade subscription. Parameter is the tier name (e.g., 'Pro')")
         return String(format: format, tierName.capitalized)
     }
-    public static let subscriptionChangePlan = NSLocalizedString("subscription.change.plan", value: "Update Plan or Cancel", comment: "Change plan or cancel title")
     public static let subscriptionManagePayment = NSLocalizedString("subscription.manage.payment", value: "Manage Payment or Cancel", comment: "Manage Payment or cancel action title")
     public static let subscriptionManageSubscription = NotLocalizedString("subscription.manage.subscription", value: "Manage Subscription", comment: "Action title that opens the payment platform's subscription management screen. Used for en_US locale only.")
     public static let subscriptionCancelSubscription = NotLocalizedString("subscription.cancel.subscription", value: "Cancel Subscription", comment: "Action title that starts the subscription cancellation flow. Used for en_US locale only.")
@@ -2227,12 +2239,14 @@ public struct UserText {
                                            comment: "Message of the alert confirming withdrawal from the subscription contract, used when the refund amount is unknown. Parameter is the tier name (e.g. Plus).")
         return String(format: localized, tierName)
     }
-    static func subscriptionWithdrawConfirmFeaturesMessage(features: String) -> String {
-        let localized = NSLocalizedString("subscription.withdraw.confirm.features.message",
-                                           value: "%@ stop working once you confirm.",
-                                           comment: "Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. VPN, Personal Information Removal and Duck.ai.")
+    static func subscriptionWithdrawConfirmLoseAccessMessage(features: String) -> String {
+        let localized = NSLocalizedString("subscription.withdraw.confirm.lose.access.message",
+                                           value: "Once you confirm, you will lose access to %@.",
+                                           comment: "Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models.")
         return String(format: localized, features)
     }
+    public static let subscriptionWithdrawConfirmFeatureVPN = NSLocalizedString("subscription.withdraw.confirm.feature.vpn", value: "the VPN", comment: "VPN item in the list of features the user loses access to after withdrawing from the subscription contract, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models")
+    public static let subscriptionWithdrawConfirmFeatureAdvancedDuckAI = NSLocalizedString("subscription.withdraw.confirm.feature.advanced.duckai", value: "advanced Duck.ai models", comment: "Duck.ai item in the list of features that stop working after withdrawing from the subscription contract, e.g. VPN, Personal Information Removal and advanced Duck.ai models")
     public static let subscriptionWithdrawConfirmButton = NSLocalizedString("subscription.withdraw.confirm.button", value: "Confirm Withdrawal", comment: "Button that confirms withdrawal from the subscription contract")
     public static let subscriptionWithdrawKeepButton = NSLocalizedString("subscription.withdraw.keep.button", value: "Keep Subscription", comment: "Button that dismisses the withdrawal confirmation and keeps the subscription")
     public static let subscriptionNotSubscribed = NSLocalizedString("subscription.not.subscribed", value: "Not Subscribed", comment: "Subscription status shown after the user withdrew from the subscription contract")
@@ -2436,12 +2450,19 @@ public struct UserText {
 
     // YouTube Ad Blocking
     public static let youTubeAdBlockingTitle = NSLocalizedString("youtube.ad.blocking.title", value: "Ad Blocking", comment: "Settings screen title for Ad Blocking")
-    public static let adBlockingDescription = NSLocalizedString("ad.blocking.description", value: "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking.", comment: "Description of the Ad Blocking feature in settings")
-    public static let adBlockingYouTubeSectionHeader = NSLocalizedString("ad.blocking.youtube.section.header", value: "YouTube Ad Blocking", comment: "Section header for YouTube-specific ad blocking settings")
-    public static let youTubeAdBlockingExplanation = NSLocalizedString("youtube.ad.blocking.explanation", value: "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.", comment: "Explanation text for YouTube Ad Blocking feature")
+    public static let adBlockingDescription = NSLocalizedString("ad.blocking.header.description", value: "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view.", comment: "Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link")
+    public static let adBlockingYouTubeSectionHeader = NSLocalizedString("ad.blocking.youtube.section.title", value: "YouTube", comment: "Section header for YouTube-specific settings on the Ad Blocking settings page")
     public static let youTubeAdBlockingToggle = NSLocalizedString("youtube.ad.blocking.toggle", value: "Block ads on YouTube", comment: "Toggle label for enabling/disabling YouTube ad blocking")
-    public static let youTubeAdBlockingToggleFooter = NSLocalizedString("youtube.ad.blocking.toggle.footer", value: "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information.", comment: "Description shown below the YouTube ad blocking toggle")
+    public static let youTubeAdBlockingToggleFooter = NSLocalizedString("youtube.ad.blocking.toggle.disclaimer", value: "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone.", comment: "Disclaimer shown below the YouTube ad blocking toggle")
     public static let youTubeAdBlockingLearnMoreButton = NSLocalizedString("youtube.ad.blocking.toggle.footer.learn-more", value: "Learn More", comment: "Learn More link appended after the YouTube ad blocking toggle description")
+
+    // Skip Sponsored Content (SegmentSkip)
+    public static let segmentSkipTitle = NSLocalizedString("segment.skip.title", value: "Skip Sponsored Content", comment: "Label of the setting that skips sponsored segments in YouTube videos")
+    public static let segmentSkipDescription = NSLocalizedString("segment.skip.description", value: "Skips paid promotions within YouTube videos.", comment: "Description below the Skip Sponsored Content setting")
+    public static let segmentSkipDisclaimer = NSLocalizedString("segment.skip.disclaimer", value: "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone.", comment: "Disclaimer below the Skip Sponsored Content setting")
+    public static let segmentSkipOptionAlways = NSLocalizedString("segment.skip.option.always", value: "Always", comment: "Skip Sponsored Content option: always skip sponsored segments automatically")
+    public static let segmentSkipOptionAskToSkip = NSLocalizedString("segment.skip.option.ask-to-skip", value: "Ask to Skip", comment: "Skip Sponsored Content option: show a Skip button on sponsored segments")
+    public static let segmentSkipOptionNever = NSLocalizedString("segment.skip.option.never", value: "Never", comment: "Skip Sponsored Content option: never skip sponsored segments")
 
     // YouTube Ad Blocking — browsing menu picker
     public static let youTubeAdBlockingMenuToggle = NSLocalizedString("youtube.ad.blocking.menu.toggle", value: "Disable YouTube Ad Blocking", comment: "Browsing menu row that opens the YouTube ad-block mode picker")
@@ -2504,6 +2525,9 @@ public struct UserText {
     public static let aiChatReasoningModeReasoningSubtitle = NSLocalizedString("aichat.reasoning.reasoning.subtitle", value: "For complex tasks", comment: "Subtitle for the reasoning mode in the Duck.ai reasoning picker")
     public static let aiChatReasoningModeExtendedTitle = NSLocalizedString("aichat.reasoning.extended.title", value: "Extended Reasoning", comment: "Title for the extended reasoning mode in the Duck.ai reasoning picker")
     public static let aiChatReasoningModeExtendedSubtitle = NSLocalizedString("aichat.reasoning.extended.subtitle", value: "For analytical tasks", comment: "Subtitle for the extended reasoning mode in the Duck.ai reasoning picker")
+    public static let aiChatNewChatHintDocuments = NSLocalizedString("aichat.new-chat-hint.documents", value: "Summarize a PDF", comment: "Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize.")
+    public static let aiChatNewChatHintPhoto = NSLocalizedString("aichat.new-chat-hint.photo", value: "Ask about photos", comment: "Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo.")
+    public static let aiChatNewChatHintImageGeneration = NSLocalizedString("aichat.new-chat-hint.image-generation", value: "Create an image", comment: "Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool.")
     public static let aiChatAttachmentOptionAttachPhoto = NSLocalizedString("aichat.attachment.option.attach.photo", value: "Add Image", comment: "Top-level attachment menu option to add an image to an AI chat message")
     public static let aiChatAttachmentOptionAttachFile = NSLocalizedString("aichat.attachment.option.attach.file", value: "Add File", comment: "Top-level attachment menu option to add a file to an AI chat message")
     public static let aiChatAttachmentOptionAddImages = NSLocalizedString("aichat.attachment.option.add.images", value: "Add Images", comment: "Attachment menu option to add one or more images to a Duck.ai message")
@@ -2620,6 +2644,10 @@ public struct UserText {
 
     public static let aiChatPromptTooLongFormat = NSLocalizedString("aichat.prompt.too.long.format", value: "Please try a shorter message. %1$d/%2$d", comment: "Error shown below the Duck.ai input while the message is longer than allowed, e.g. Please try a shorter message. 17002/16000. %1$d is the number of characters in the message, %2$d is the most characters allowed")
 
+    public static let aiChatVoiceUnavailableFiles = NSLocalizedString("aichat.voice.unavailable.files", value: "Unavailable in chats with files", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat")
+    public static let aiChatVoiceUnavailableEncryptedModel = NSLocalizedString("aichat.voice.unavailable.encrypted.model", value: "Unavailable for models with zero provider visibility", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat")
+    public static let aiChatVoiceUnavailableUnsupportedContent = NSLocalizedString("aichat.voice.unavailable.unsupported.content", value: "Unavailable in this chat", comment: "Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat")
+
     public static let aiChatPastedTextAccessibilityLabel = NSLocalizedString("aichat.pasted.text.accessibility.label", value: "Pasted text", comment: "VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted")
     public static let aiChatPastedTextRemoveAction = NSLocalizedString("aichat.pasted.text.remove", value: "Remove", comment: "VoiceOver action on a Duck.ai pasted-text attachment chip that removes it from the message")
     public static let aiChatPastedTextSheetTitle = NSLocalizedString("aichat.pasted.text.sheet.title", value: "Pasted Text", comment: "Title of the sheet that shows a long block of text the user pasted into a Duck.ai message that was already sent")
@@ -2634,6 +2662,8 @@ public struct UserText {
     public static let aiChatEditReplaceResponseDisclaimer = NSLocalizedString("aichat.edit.replaceResponseDisclaimer", value: "Editing will replace the response with a new one.", comment: "Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response")
     public static let aiChatMultiTabPromotion = NSLocalizedString("aichat.multiTab.promotion", value: "New · Type “@” or tap the {attachment} icon to add a tab.", comment: "Multi-tab feature promotion. Keep {attachment} unchanged; it is replaced by an inline attachment icon. Keep the · separator; the text before its first occurrence is emphasized.")
     public static let aiChatMultiTabPromotionAttachment = NSLocalizedString("aichat.multiTab.promotion.attachment", value: "attachment", comment: "Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label.")
+    public static let aiChatDefaultModelNudgeFormat = NSLocalizedString("aichat.defaultModelNudge.format", value: "You can change your default model for all new chats in %@.", comment: "Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder.")
+    public static let aiChatDefaultModelNudgeSettings = NSLocalizedString("aichat.defaultModelNudge.settings", value: "Settings", comment: "Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker.")
     public static let aiChatAttachmentPrivacyNoticeFormat = NSLocalizedString("aichat.attachment.privacy.notice.format", value: "Files are automatically scanned for illegal content. Flagged chats have limited data retention. %@", comment: "Attachment privacy disclosure. %@ is the localized Learn more link; keep the placeholder and position it naturally in the sentence.")
     public static let aiChatAttachmentPrivacyNoticeLearnMore = NSLocalizedString("aichat.attachment.privacy.notice.learnMore", value: "Learn more", comment: "Link label inserted into the %@ placeholder in aichat.attachment.privacy.notice.format.")
     public static let aiChatHeaderRecentChatsAccessibilityLabel = NSLocalizedString("aichat.header.recentChats.a11y", value: "Recent chats", comment: "Accessibility label for the chat-list / recent-chats button in the Duck.ai tab header")
@@ -2734,6 +2764,19 @@ public struct UserText {
     public static let localModelAccessTurnOnConfirmationTitle = NSLocalizedString("duckai.settings.local-model-access.turn-on-confirmation.title", value: "Turn On Apple Intelligence?", comment: "Title of the alert shown before turning on Apple Intelligence for Duck.ai page summaries.")
     public static let localModelAccessTurnOnConfirmationMessageIPhone = NSLocalizedString("duckai.settings.local-model-access.turn-on-confirmation.message.iphone", value: "Duck.ai will use Apple Intelligence on this iPhone for page summaries. Pages are processed on your iPhone, nothing is sent to a cloud model, and it uses less of your Duck.ai plan.", comment: "Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPhone.")
     public static let localModelAccessTurnOnConfirmationMessageIPad = NSLocalizedString("duckai.settings.local-model-access.turn-on-confirmation.message.ipad", value: "Duck.ai will use Apple Intelligence on this iPad for page summaries. Pages are processed on your iPad, nothing is sent to a cloud model, and it uses less of your Duck.ai plan.", comment: "Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPad.")
+    public static let localModelInstallPromptFutureUse = NSLocalizedString("duckai.local-model-install.prompt.future-use", value: "Once installed, the on-device AI will be used for future page summaries.", comment: "Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries.")
+    public static let localModelInstallButton = NSLocalizedString("duckai.local-model-install.install", value: "Install %@", comment: "Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB.")
+    public static let localModelSettingsLocalAITitle = NSLocalizedString("duckai.settings.local-model.local-ai.title", value: "Local AI", comment: "Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence.")
+    public static let localModelSettingsSizeFormat = NSLocalizedString("duckai.settings.local-model.size", value: "(%@)", comment: "The on-device model's download size next to its name in AI Features settings, such as (975 MB).")
+    public static let localModelSettingsProgressFormat = NSLocalizedString("duckai.settings.local-model.progress", value: "(%1$@/%2$@)", comment: "Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB).")
+    public static let localModelSettingsModelCaption = NSLocalizedString("duckai.settings.local-model.model.caption", value: "Uses %@ for tasks like page summaries.", comment: "Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B.")
+    public static let localModelSettingsInstall = NSLocalizedString("duckai.settings.local-model.install", value: "Install", comment: "Button in AI Features settings that downloads the on-device model for Duck.ai page summaries.")
+    public static let localModelSettingsUninstall = NSLocalizedString("duckai.settings.local-model.uninstall", value: "Uninstall", comment: "Button in AI Features settings that deletes the downloaded on-device model.")
+    public static let localModelSettingsCancelDownload = NSLocalizedString("duckai.settings.local-model.cancel-download", value: "Cancel Download", comment: "Accessibility label of the button in AI Features settings that stops downloading the on-device model.")
+    public static let localModelSettingsDownloadFailed = NSLocalizedString("duckai.settings.local-model.download-failed", value: "Couldn't download the model. Check your connection and try again.", comment: "Shown in AI Features settings when downloading the on-device model failed.")
+    public static let localModelSettingsDiskFullIPhone = NSLocalizedString("duckai.settings.local-model.disk-full.iphone", value: "There isn't enough space on your iPhone for the model.", comment: "Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model.")
+    public static let localModelSettingsDiskFullIPad = NSLocalizedString("duckai.settings.local-model.disk-full.ipad", value: "There isn't enough space on your iPad for the model.", comment: "Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model.")
+    public static let localModelSettingsTryAgain = NSLocalizedString("duckai.settings.local-model.try-again", value: "Try Again", comment: "Button in AI Features settings that retries downloading the on-device model.")
 
     public static let settingsDuckAiSectionHeader = NSLocalizedString("settings.aifeatures.duckai.section.header", value: "Duck.ai", comment: "Section header for the Duck.ai settings group on the AI Features screen")
 
@@ -2742,6 +2785,43 @@ public struct UserText {
     public static let settingsManageAIChatShortcuts = NSLocalizedString("settings.aichat.manage.shortcuts", value: "Manage Duck.ai Shortcuts", comment: "Top level settings for managing AI Chat shortcuts")
 
     public static let settingsDuckAISettings = NSLocalizedString("settings.aichat.duckai.settings", value: "Duck.ai Settings", comment: "Settings row that opens Duck.ai in a new tab")
+
+    static let settingsBrowserAccessTitle = NSLocalizedString("browser-tool.settings.title", value: "Browser Access", comment: "Settings screen and navigation row for Duck.ai browser tool permissions")
+    static let settingsBrowserAccessSwitchToTab = NSLocalizedString("browser-tool.settings.switch-to-tab.title", value: "Switch to Tab", comment: "Name of Duck.ai's browser tool for bringing an open tab forward")
+    static let settingsBrowserAccessSwitchToTabDetail = NSLocalizedString("browser-tool.settings.switch-to-tab.detail", value: "Bring one of your open tabs to the front.", comment: "Description of Duck.ai's Switch to Tab browser tool")
+    static let settingsBrowserAccessCanSee = NSLocalizedString("browser-tool.settings.can-see", value: "What Duck.ai Can See", comment: "Heading for read-only Duck.ai browser tools")
+    static let settingsBrowserAccessCanDo = NSLocalizedString("browser-tool.settings.can-do", value: "What Duck.ai Can Do", comment: "Heading for Duck.ai browser tools that perform actions")
+    static let settingsBrowserAccessFooter = NSLocalizedString("browser-tool.settings.caption", value: "Choose what actions Duck.ai can take in the browser, and whether it can act without asking for permission each time. These settings apply to every site and chat.", comment: "Explains the scope of Duck.ai browser tool permissions in Settings")
+    static let settingsBrowserAccessResetAll = NSLocalizedString("browser-tool.settings.reset-all", value: "Reset All", comment: "Button that restores the default permission for every Duck.ai browser tool")
+    static let settingsBrowserAccessResetAlertTitle = NSLocalizedString("browser-tool.settings.reset-alert.title", value: "Reset Browser Access?", comment: "Title of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertMessage = NSLocalizedString("browser-tool.settings.reset-alert.message", value: "Everything Duck.ai can use in the browser goes back to its default. Site permissions aren’t affected.", comment: "Message of the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessResetAlertConfirm = NSLocalizedString("browser-tool.settings.reset-alert.confirm", value: "Reset", comment: "Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions")
+    static let settingsBrowserAccessAlwaysAsk = NSLocalizedString("browser-tool.settings.state.ask", value: "Always Ask", comment: "Browser tool permission option that asks the user before acting")
+    static let settingsBrowserAccessAlwaysAllow = NSLocalizedString("browser-tool.settings.state.allow", value: "Always Allow", comment: "Browser tool permission option that lets Duck.ai act without asking")
+    static let settingsBrowserAccessNeverAllow = NSLocalizedString("browser-tool.settings.state.deny", value: "Never Allow", comment: "Browser tool permission option that denies access")
+    static let settingsBrowserAccessReadTabContent = NSLocalizedString("browser-tool.settings.read-tab-content.title", value: "Read Tab Content", comment: "Name of Duck.ai's browser tool for reading a tab")
+    static let settingsBrowserAccessReadTabContentDetail = NSLocalizedString("browser-tool.settings.read-tab-content.detail", value: "Read the title, address, and text of a tab.", comment: "Description of Duck.ai's Read Tab Content browser tool")
+    static let settingsBrowserAccessListOpenTabs = NSLocalizedString("browser-tool.settings.list-open-tabs.title", value: "List Open Tabs", comment: "Name of Duck.ai's browser tool for listing open tabs")
+    static let settingsBrowserAccessListOpenTabsDetail = NSLocalizedString("browser-tool.settings.list-open-tabs.detail", value: "See the title and address of each open tab.", comment: "Description of Duck.ai's List Open Tabs browser tool")
+    static let settingsBrowserAccessFindInPageDetail = NSLocalizedString("browser-tool.settings.find-in-page.detail", value: "Find text on a page and see short snippets around each match.", comment: "Description of Duck.ai's Find in Page browser tool")
+    static let browserToolPermissionTitleSearchBookmarks = NSLocalizedString("browser-tool.permission.title.search-bookmarks", value: "Allow Duck.ai to search your bookmarks?", comment: "Duck.ai browser tool permission prompt title")
+    static let settingsBrowserAccessSearchBookmarks = NSLocalizedString("browser-tool.settings.search-bookmarks.title", value: "Search Bookmarks", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessSearchBookmarksDetail = NSLocalizedString("browser-tool.settings.search-bookmarks.detail", value: "Search your bookmarks and their folders.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleSearchDownloads = NSLocalizedString("browser-tool.permission.title.search-downloads", value: "Allow Duck.ai to search your downloads?", comment: "Duck.ai browser tool permission prompt title")
+    static let settingsBrowserAccessSearchDownloads = NSLocalizedString("browser-tool.settings.search-downloads.title", value: "Search Downloads", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessSearchDownloadsDetail = NSLocalizedString("browser-tool.settings.search-downloads.detail", value: "Search the names and sources of files you’ve downloaded.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleOpenTab = NSLocalizedString("browser-tool.permission.title.open-tab", value: "Allow Duck.ai to open a new tab?", comment: "Title of the prompt asking to let Duck.ai open a new tab")
+    static let settingsBrowserAccessOpenTab = NSLocalizedString("browser-tool.settings.open-tab.title", value: "Open Tab", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessOpenTabDetail = NSLocalizedString("browser-tool.settings.open-tab.detail", value: "Open a page in a new tab.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleCloseTabs = NSLocalizedString("browser-tool.permission.title.close-tabs", value: "Allow Duck.ai to close tabs?", comment: "Title of the prompt asking to let Duck.ai close tabs")
+    static let settingsBrowserAccessCloseTabs = NSLocalizedString("browser-tool.settings.close-tabs.title", value: "Close Tabs", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessCloseTabsDetail = NSLocalizedString("browser-tool.settings.close-tabs.detail", value: "Close tabs when asked.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let browserToolPermissionTitleBookmarkTab = NSLocalizedString("browser-tool.permission.title.bookmark-tab", value: "Allow Duck.ai to bookmark a tab?", comment: "Title of the prompt asking to let Duck.ai bookmark a tab")
+    static let settingsBrowserAccessBookmarkTab = NSLocalizedString("browser-tool.settings.bookmark-tab.title", value: "Bookmark Page", comment: "Name of a browser tool Duck.ai can use, in settings")
+    static let settingsBrowserAccessBookmarkTabDetail = NSLocalizedString("browser-tool.settings.bookmark-tab.detail", value: "Bookmark pages and add bookmark folders.", comment: "What a browser tool lets Duck.ai do, in settings")
+    static let settingsBrowserAccessSearchHistory = NSLocalizedString("browser-tool.settings.search-history.title", value: "Search Browsing History", comment: "Name of Duck.ai's browser tool for searching browsing history")
+    static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search your entire browsing history.", comment: "Description of Duck.ai's Search Browsing History browser tool")
+    static let settingsBrowserAccessSwitchToTabPrompt = NSLocalizedString("browser-tool.permission.title.switch-to-tab", value: "Allow Duck.ai to switch to another tab?", comment: "Title of the prompt asking to let Duck.ai switch tabs")
 
     public static let settingsAiChatSearchInputFooter = NSLocalizedString("settings.aichat.shortcuts.input.footer", value: "Search the web or ask Duck.ai directly from the Address Bar", comment: "Settings screen footer text for showing AI Chat in the input box")
 
@@ -2837,7 +2917,6 @@ public struct UserText {
     public static let duckAiContextualOpenDuckAi = NSLocalizedString("duckai.contextual.open.duckai", value: "Open Duck.ai", comment: "Row in the contextual chat's chats popup that opens Duck.ai in a new tab")
     public static let aiChatViewAllChats = NSLocalizedString("duckai.contextual.view.all.chats", value: "View all chats", comment: "Action to view all chats in the recent chats popup")
     public static let removeRecentChatConfirmationTitle = NSLocalizedString("duckai.recent.chat.remove.confirmation.title", value: "Delete this chat?", comment: "Title of the confirmation alert shown before deleting a recent Duck.ai chat")
-    public static let removeRecentChatConfirmationMessage = NSLocalizedString("duckai.recent.chat.remove.confirmation.message", value: "\"%@\" will be permanently deleted everywhere.", comment: "Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title.")
     public static let removeRecentChatConfirmationButton = NSLocalizedString("duckai.recent.chat.remove.confirmation.button", value: "Delete", comment: "Destructive button confirming deletion of a recent Duck.ai chat")
 
     // MARK: - AI Chat Context Chip
@@ -2905,7 +2984,7 @@ public struct UserText {
             public static let chatWithAI = NSLocalizedString("onboarding.downloadReason.chatWithAI", value: "Chat with AI\nprivately", comment: "Label for the option to set up the app for private AI chat. The text is split over two lines; keep a line break at a natural position in the translation.")
             public static let removeAI = NSLocalizedString("onboarding.downloadReason.removeAI", value: "Disable\nAI features", comment: "Label for the option to set up the app without AI features in search results. The text is split over two lines; keep a line break at a natural position in the translation.")
             public static let blockAds = NSLocalizedString("onboarding.downloadReason.blockAds", value: "Block ads\nand pop-ups", comment: "Label for the option to set up the app to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation.")
-            public static let vpn = NotLocalizedString("onboarding.downloadReason.vpn", value: "VPN-protect my connection", comment: "Label for the option to set up the app to protect the user's connection with a VPN.")
+            public static let vpn = NotLocalizedString("onboarding.downloadReason.vpn", value: "Protect connection with VPN", comment: "Label for the option to set up the app to protect the user's connection with a VPN.")
 
             /// Single-line labels for the list layout (VPN experiment treatment).
             public enum List {
@@ -2920,13 +2999,13 @@ public struct UserText {
         public enum TryVPN {
             public static let title = NotLocalizedString("onboarding.tryVPN.title", value: "Try our VPN free for 7 days", comment: "Title of the onboarding screen offering a VPN free trial to users who chose VPN as their download reason.")
             public static let message = NotLocalizedString("onboarding.tryVPN.message", value: "The VPN is part of an optional DuckDuckGo paid subscription.", comment: "Message of the onboarding screen offering a VPN free trial.")
-            public static let footer = NotLocalizedString("onboarding.tryVPN.footer", value: "The subscription also includes personal information removal, identity theft restoration and additional AI models with higher usage", comment: "Small print on the onboarding screen offering a VPN free trial, listing the other subscription features.")
+            public static let footer = NotLocalizedString("onboarding.tryVPN.footer", value: "Our subscription also includes Personal Information Removal, Identity Theft Restoration, and more AI models with higher limits in Duck.ai.", comment: "Small print on the onboarding screen offering a VPN free trial, listing the other subscription features.")
             public static let cta = NotLocalizedString("onboarding.tryVPN.cta", value: "Try for Free", comment: "Button on the onboarding screen to start the VPN free trial.")
         }
 
         public enum SubscriptionReminder {
-            public static let title = NotLocalizedString("onboarding.subscriptionReminder.title", value: "If you change your mind…", comment: "Title of the onboarding screen shown to users who chose VPN as their download reason but didn't subscribe.")
-            public static let message = NotLocalizedString("onboarding.subscriptionReminder.message", value: "Add the subscription anytime in **Settings > Subscription**", comment: "Message of the onboarding screen telling users where to subscribe later. The text between ** is shown in bold.")
+            public static let title = NotLocalizedString("onboarding.subscriptionReminder.title", value: "If you change your mind", comment: "Title of the onboarding screen shown to users who chose VPN as their download reason but didn't subscribe.")
+            public static let message = NotLocalizedString("onboarding.subscriptionReminder.message", value: "Add the subscription anytime in\n**Settings > DuckDuckGo Subscription**.", comment: "Message of the onboarding screen telling users where to subscribe later. The text between ** is shown in bold. The line break puts the text before it and the bold path on separate lines.")
             public static let cta = NotLocalizedString("onboarding.subscriptionReminder.cta", value: "Next", comment: "Button to continue to the next onboarding screen.")
         }
 
@@ -2996,8 +3075,9 @@ public struct UserText {
             public static let cta = NSLocalizedString("onboarding.browsers.cta", value: "Choose Your Browser", comment: "Button to change the default browser")
 
             public static let titleGenericDownloadReasonExperiment = NSLocalizedString("onboarding.downloadReason.comparison.title-generic", value: "You’re in the right place!\nProtections activated.", comment: "Heading shown above the browser comparison chart during onboarding for users who chose to search and browse privately or to chat with AI privately. The text is split over two lines; keep a line break at a natural position in the translation.")
+            public static let titleVPNDownloadReasonExperiment = NotLocalizedString("onboarding.downloadReason.comparison.title-vpn", value: "You’re in the right place!\nVPN protections available.", comment: "Heading shown above the browser comparison chart during onboarding for users who chose VPN as their download reason. The text is split over two lines; keep a line break at a natural position in the translation.")
             public static let titleNoAIDownloadReasonExperiment = NSLocalizedString("onboarding.downloadReason.comparison.title-no-ai", value: "You’re in the right place!\nAI features disabled.", comment: "Heading shown above the browser comparison chart during onboarding for users who chose to disable AI features. The text is split over two lines; keep a line break at a natural position in the translation.")
-            public static let vpnSubscriptionFooter = NotLocalizedString("onboarding.downloadReason.comparison.vpn.footer", value: "VPN is included with a paid DuckDuckGo subscription.", comment: "Note below the onboarding browser comparison chart for users who chose VPN as their download reason.")
+            public static let vpnSubscriptionFooter = NotLocalizedString("onboarding.downloadReason.comparison.vpn.footer", value: "VPN available with a paid subscription.", comment: "Note below the onboarding browser comparison chart for users who chose VPN as their download reason.")
             public static let titleNoAdsDownloadReasonExperiment = NSLocalizedString("onboarding.downloadReason.comparison.title-no-ads", value: "You’re in the right place!\nAd Blocking activated.", comment: "Heading shown above the browser comparison chart during onboarding for users who chose to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation.")
         }
 
@@ -3421,18 +3501,6 @@ public struct UserText {
                 comment: "Bold text 'advanced, private AI'. This will replace the second placeholder (%3$@) in the following string - onboarding.subscription.promo.message."
             )
 
-            static let vpnAndTwoMoreBold = NSLocalizedString(
-                "onboarding.subscription.promo.message.vpn-two-more-bold",
-                value: "VPN + 2 more premium protections",
-                comment: "Bold text 'VPN + 2 more premium protections'. This will replace the first placeholder (%1$@) in the following string - onboarding.subscription.promo.messag."
-            )
-
-            static let optionalSubscriptionBoldDeprecated = NSLocalizedString(
-                "onboarding.subscription.promo.message.optional-subscription-bold",
-                value: "optional paid subscription",
-                comment: "Bold text 'paid Privacy Pro subscription'. This will replace the second placeholder (%2$@) in the following string - onboarding.subscription.promo.message."
-            )
-
             static let messageFormat = NSLocalizedString(
                 "onboarding.duckduckgo.subscription.promo.message",
                 value: "DuckDuckGo also has an %1$@, available with a %2$@ and %3$@.",
@@ -3443,12 +3511,6 @@ public struct UserText {
                 "subscription.promo.reinstaller.message",
                 value: "DuckDuckGo also has an **optional paid subscription**, with a secure **VPN** and **advanced, private AI**.",
                 comment: "Body text of the reinstaller subscription promo. ** markers indicate bold text and should be preserved in translations."
-            )
-
-            static let messageFormatDeprecated = NSLocalizedString(
-                "onboarding.subscription.promo.message",
-                value: "DuckDuckGo also has a secure %1$@, available with an %2$@.",
-                comment: "Full message with placeholders: %1$@ will be replaced with 'VPN + 2 more premium protections' (bold), %2$@ will be replaced with 'optional paid subscription' (bold)."
             )
 
             // MARK: - Legacy Methods
@@ -3475,28 +3537,6 @@ public struct UserText {
 
                 // Apply bold formatting
                 if let optionalSubscriptionRange = fullText.range(of: privateAIBold) {
-                    attributedString.addAttributes(boldAttributes, range: NSRange(optionalSubscriptionRange, in: fullText))
-                }
-
-                return attributedString
-            }
-            static func messageDeprecated() -> NSAttributedString {
-                // Localized full message with numbered placeholders
-                let fullText = String(format: messageFormatDeprecated, vpnAndTwoMoreBold, optionalSubscriptionBoldDeprecated)
-
-                let attributedString = NSMutableAttributedString(string: fullText)
-
-                let boldAttributes: [NSAttributedString.Key: Any] = [
-                    .font: UIFont.daxBodyBold()
-                ]
-
-                // Apply bold formatting
-                if let vpnAndTwoMorRange = fullText.range(of: vpnAndTwoMoreBold) {
-                    attributedString.addAttributes(boldAttributes, range: NSRange(vpnAndTwoMorRange, in: fullText))
-                }
-
-                // Apply bold formatting
-                if let optionalSubscriptionRange = fullText.range(of: optionalSubscriptionBoldDeprecated) {
                     attributedString.addAttributes(boldAttributes, range: NSRange(optionalSubscriptionRange, in: fullText))
                 }
 
@@ -3553,6 +3593,48 @@ public struct UserText {
     // MARK: - vCard Contact Links
     public static let vcardAddContactParseFailure = NSLocalizedString("vcard.add-contact.parse-failure", value: "Unable to add contact. Try opening the contact file from Downloads instead.", comment: "Toast shown when a tapped .vcf contact link can't be parsed (e.g. malformed RFC 6350 content)")
     public static let vcardContactAdded = NSLocalizedString("vcard.contact-added", value: "Contact added", comment: "Toast shown after the user successfully adds a contact from a .vcf contact link to their Contacts")
+
+    // MARK: - Web Page Translation
+    public static let translationBannerTitle = NSLocalizedString("translation.banner.title", value: "Translate this page?", comment: "Title of the banner offering to translate a web page that is in another language")
+    public static let translationBannerTranslateButton = NSLocalizedString("translation.banner.translate", value: "Translate", comment: "Button in the translation banner that translates the current web page")
+
+    public static let translationBannerTranslatingTitle = NSLocalizedString("translation.banner.translating.title", value: "Translating page…", comment: "Title of the translation banner while the current web page is being translated")
+    public static let translationBannerTranslatedTitle = NSLocalizedString("translation.banner.translated.title", value: "Page translated", comment: "Title of the translation banner once the whole web page has been translated")
+    public static let translationBannerDownloadingTitle = NSLocalizedString("translation.banner.downloading-language-pack.title", value: "Downloading Language Pack…", comment: "Title of the translation banner while the language pack needed to translate the page downloads")
+
+    public static func translationBannerDownloadingSubtitle(languages: String, size: String) -> String {
+        let message = NSLocalizedString("translation.banner.downloading-language-pack.subtitle", value: "%1$@, %2$@", comment: "Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size")
+        return message.format(arguments: languages, size)
+    }
+
+    public static let translationDownloadSheetTitle = NSLocalizedString("translation.download-sheet.title.language-pack", value: "Download Language Pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device")
+    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.privately", value: "This one-time download lets you translate pages privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
+
+    public static func translationDownloadSheetLanguage(_ languages: String) -> String {
+        let message = NSLocalizedString("translation.download-sheet.language", value: "Language: %@", comment: "Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English")
+        return message.format(arguments: languages)
+    }
+
+    public static func translationDownloadSheetSize(_ size: String) -> String {
+        let message = NSLocalizedString("translation.download-sheet.size", value: "Download size: %@", comment: "Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB")
+        return message.format(arguments: size)
+    }
+
+    public static let translationDownloadSheetButton = NSLocalizedString("translation.download-sheet.download", value: "Download and Translate", comment: "Button in the translation sheet that downloads the language pack and translates the current web page")
+    public static let translationDownloadSheetClose = NSLocalizedString("translation.download-sheet.close", value: "Close", comment: "Accessibility label of the button that closes the translation download sheet without downloading")
+    public static let translationErrorOffline = NSLocalizedString("translation.error.offline", value: "Go online to download the language pack", comment: "Toast when a language pack couldn't be downloaded because the device is offline")
+    public static let translationErrorNotEnoughStorage = NSLocalizedString("translation.error.not-enough-storage", value: "Not enough storage. Free up space and try again.", comment: "Toast when a language pack couldn't be downloaded because there's no disk space left")
+    public static let translationErrorDownloadFailed = NSLocalizedString("translation.error.download-failed", value: "Language pack couldn’t be downloaded", comment: "Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry")
+    public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
+    public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
+
+    public static func translationMenuTranslate(language: String) -> String {
+        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
+        return message.format(arguments: language)
+    }
+
+    public static let translationMenuTranslating = NSLocalizedString("translation.menu.translating", value: "Translating…", comment: "Browsing menu item shown, disabled, while the current web page is being translated")
+    public static let translationMenuShowOriginal = NSLocalizedString("translation.menu.show-original", value: "Show Original Page", comment: "Browsing menu item that reloads a translated web page in its original language")
 
     // MARK: - OmniBar Long Press Menu
     public static let omnibarLongPressMoveToBottom = NSLocalizedString("omnibar.menu.move-to-bottom", value: "Move Address Bar to Bottom", comment: "Label for moving the address bar to the bottom of the screen")

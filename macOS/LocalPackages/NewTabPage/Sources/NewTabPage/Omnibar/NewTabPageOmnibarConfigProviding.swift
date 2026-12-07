@@ -49,9 +49,27 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     @MainActor
     var imageGenerationModelId: String? { get }
 
-    /// Switches to an accessible image-capable model when needed and returns native-localized notice copy.
+    /// Switches from `fromModelId` (else the selected model) to an accessible image-capable model when needed
+    /// and returns native-localized notice copy. With per-tab picks the tab's model is left to web.
     @MainActor
-    func activateImageGeneration() -> NewTabPageDataModel.OmnibarCreateImageModelSwitch?
+    func activateImageGeneration(fromModelId: String?) -> NewTabPageDataModel.OmnibarCreateImageModelSwitch?
+
+    /// Whether each New Tab Page tab keeps its own model and effort pick. `selectedModelId` and
+    /// `selectedReasoningEffort` are then the new-chat default, and web reports picks instead of writing them.
+    var isModelPickPerTab: Bool { get }
+
+    /// Emits when the user changes their default model in Duck.ai settings, so every tab drops its pick.
+    var userDefaultModelChangesPublisher: AnyPublisher<Void, Never> { get }
+
+    /// The model Create Image switches a tab to when the tab's model can't create images.
+    @MainActor
+    var preferredImageGenerationModelId: String? { get }
+
+    /// The user picked a model in one tab, which keeps the pick.
+    func modelPicked(modelId: String, previousModelId: String?)
+
+    /// The user picked a reasoning effort in one tab, which keeps the pick.
+    func reasoningEffortPicked(_ reasoningEffort: String)
 
     var isWebSearchEnabled: Bool { get }
 
@@ -78,6 +96,18 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
 
     @MainActor
     func dismissUsageLimits()
+
+    /// The page showed its Duck.ai input, which starts a prompt the default model nudge can show in.
+    @MainActor
+    func defaultModelNudgeInputShown(requestingWebView: WKWebView?)
+
+    /// The page loaded or left Duck.ai mode, which ends its prompt.
+    @MainActor
+    func defaultModelNudgeInputLeft()
+
+    /// A chat was sent on `modelId`, which counts toward the nudge's streak.
+    @MainActor
+    func defaultModelNudgeChatSubmitted(modelId: String?)
 
     /// `modelId` is set when the user picked a model, primary or from the chevron menu.
     @MainActor
@@ -176,6 +206,12 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
 
     /// Fires when the flag flips or the persisted count changes, so every open NTP re-reads the config.
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { get }
+
+    /// The prompt-suggestion chip sets, or nil when the chips may not show.
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? { get }
+
+    /// Fires when `promptSuggestions` may have changed, so every open NTP re-reads the config.
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { get }
 
     /// Whether the page turns long text pastes into pasted-text attachments (`enablePastedText`).
     var isPastedTextEnabled: Bool { get }

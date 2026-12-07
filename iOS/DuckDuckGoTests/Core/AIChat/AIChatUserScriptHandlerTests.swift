@@ -904,6 +904,17 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsNativePromptEditing, false)
     }
 
+    func testDefaultModelSettingSupportFollowsTheNewChatDefaultFlag() {
+        for isOn in [true, false] {
+            mockFeatureFlagger.enabledFeatureFlags = isOn ? [.aiChatNewChatDefaultModel] : []
+            aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+
+            let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+
+            XCTAssertEqual(configValues?.supportsDefaultModelSetting, isOn)
+        }
+    }
+
     func testWhenNativeChatInputAvailableThenPromoCardsConfigAdvertisesSupport() {
         MockDevicePlatform.isIphone = true
         mockUnifiedToggleInputFeature.isAvailable = true
@@ -1803,6 +1814,86 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(mockAIChatSyncHandler.setAIChatHistoryEnabledCalls, [true])
     }
 
+    // MARK: - Voice in an existing chat
+
+    private func voiceInChatConfig(flagOn: Bool, displayMode: AIChatDisplayMode) -> AIChatNativeConfigValues? {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockAIChatContextualModeFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = flagOn ? [.aiChatVoiceInExistingChat] : []
+        aiChatUserScriptHandler.displayMode = displayMode
+        return aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+    }
+
+    func testSupportsVoiceInChatFollowsTheFlagInTheFullTabChat() {
+        XCTAssertEqual(voiceInChatConfig(flagOn: true, displayMode: .fullTab)?.supportsVoiceInChat, true)
+        XCTAssertEqual(voiceInChatConfig(flagOn: false, displayMode: .fullTab)?.supportsVoiceInChat, false)
+    }
+
+    func testTheContextualSheetNeverSupportsVoiceInChat() {
+        XCTAssertEqual(voiceInChatConfig(flagOn: true, displayMode: .contextual)?.supportsVoiceInChat, false)
+    }
+
+    func testVoiceInChatAvailabilityReachesTheInputBox() async {
+        let cases: [([String: Any], AIChatVoiceInChatAvailability)] = [
+            (["isAvailable": true], .available),
+            (["isAvailable": false, "reason": "files", "message": "Unavailable in chats with files"],
+             .unavailable(.files)),
+            (["isAvailable": false, "reason": "encryptedModel", "message": "m"], .unavailable(.encryptedModel)),
+            (["isAvailable": false, "reason": "unsupportedContent", "message": "m"], .unavailable(.unsupportedContent)),
+            (["isAvailable": false, "reason": "unavailable"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "somethingNew", "message": "m"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "files"], .unavailable(.files)),
+            (["isAvailable": false], .unavailable(.unavailable))
+        ]
+        for (params, expected) in cases {
+            let inputBox = MockAIChatInputBox()
+            aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+            _ = await aiChatUserScriptHandler.voiceInChatAvailability(params: params, message: MockUserScriptMessage(name: "test", body: params))
+
+            XCTAssertEqual(inputBox.voiceInChatAvailability, expected, "\(params)")
+        }
+    }
+
+    func testMalformedVoiceInChatAvailabilityKeepsTheLastKnownValue() async {
+        let inputBox = MockAIChatInputBox()
+        inputBox.voiceInChatAvailability = .available
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        _ = await aiChatUserScriptHandler.voiceInChatAvailability(params: ["reason": "files"], message: MockUserScriptMessage(name: "test", body: [:]))
+
+        XCTAssertEqual(inputBox.voiceInChatAvailability, .available)
+    }
+
+    private var voiceSessionStartedInCurrentChatValues: [String?] {
+        pixelKitMock.actualFireCalls
+            .filter { $0.pixel.name == Pixel.Event.voiceSessionStarted.name }
+            .map { $0.additionalParameters?[PixelParameters.inCurrentChat] }
+    }
+
+    func testVoiceSessionStartedReportsWhetherItContinuesTheCurrentChatOncePerSession() async {
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        XCTAssertEqual(voiceSessionStartedInCurrentChatValues, ["true", "false"])
+    }
+
+    func testAnInCurrentChatRequestThatNeverStartsDoesNotMarkTheNextSession() async {
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = await aiChatUserScriptHandler.voiceModeClosed(params: [:], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        XCTAssertEqual(voiceSessionStartedInCurrentChatValues, ["false", "false"])
+    }
+
     // MARK: - Bonus offer
 
     func testWhenBonusOfferFlagIsOnThenConfigSupportsBonusOffer() {
@@ -1971,6 +2062,23 @@ class AIChatUserScriptHandlerTests: XCTestCase {
             JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String]
         )
         XCTAssertEqual(json, ["modelId": "claude-haiku-4-5"])
+    }
+
+    // MARK: - Push Message: submitOpenSettingsAction
+
+    func testOpenSettingsActionWithoutParamsPushesNoParams() {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(nil)
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertNil(message.params)
+    }
+
+    func testOpenSettingsActionAtDefaultModelPickerPushesSectionAndAction() throws {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(.defaultModelPicker)
+
+        let params = try XCTUnwrap(message.params as? AIChatOpenSettingsParams)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String])
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertEqual(json, ["section": "chats", "action": "openDefaultModelPicker"])
     }
 
     // MARK: - Push Message: submitNativeInputFocused (native input focus → FE closes its dialogs)
@@ -2261,6 +2369,131 @@ extension AIChatUserScriptHandlerTests {
         aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
 
         XCTAssertTrue(inputBox.isTermsOfServiceShownOnPage)
+    }
+}
+
+// MARK: - aiChatPromoVisibility Tests
+
+extension AIChatUserScriptHandlerTests {
+
+    @MainActor
+    private func reportPromo(_ params: Any) async {
+        _ = await aiChatUserScriptHandler.aiChatPromoVisibility(params: params, message: MockUserScriptMessage(name: "test", body: [:]))
+    }
+
+    @MainActor
+    func testWhenThePageHasNotReportedItsPromosThenTheInputBoxKnowsNothing() {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .fullTab
+
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        XCTAssertNil(inputBox.isAIChatPromoVisible)
+    }
+
+    @MainActor
+    func testWhenTheFullTabPageReportsItsPromosThenTheInputBoxLearnsTheLatestValue() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        await reportPromo(["visible": true])
+        XCTAssertEqual(inputBox.isAIChatPromoVisible, true)
+
+        await reportPromo(["visible": false])
+        XCTAssertEqual(inputBox.isAIChatPromoVisible, false)
+    }
+
+    @MainActor
+    func testWhenTheContextualSheetReportsItsPromosThenTheInputBoxIgnoresThem() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .contextual
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        await reportPromo(["visible": false])
+
+        XCTAssertNil(inputBox.isAIChatPromoVisible)
+    }
+
+    @MainActor
+    func testWhenThePromoReportIsUnreadableThenTheLastValueStands() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+        await reportPromo(["visible": false])
+
+        await reportPromo(["visible": "no"])
+        await reportPromo([String: Any]())
+
+        XCTAssertEqual(inputBox.isAIChatPromoVisible, false)
+    }
+
+    /// The page doesn't repeat an unchanged value, so a new chat on it, or the input coming back to the tab, must keep it.
+    @MainActor
+    func testWhenTheInputBoxBindsAgainThenItLearnsThePagesLastPromoValue() async {
+        aiChatUserScriptHandler.displayMode = .fullTab
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(MockAIChatInputBox())
+        await reportPromo(["visible": false])
+        let inputBox = MockAIChatInputBox()
+
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        XCTAssertEqual(inputBox.isAIChatPromoVisible, false)
+    }
+
+    /// The page's load messages can arrive after its first promo report, so they must not clear it.
+    @MainActor
+    func testWhenThePageAsksForItsHandoffAfterReportingPromosThenTheReportStands() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+        await reportPromo(["visible": false])
+
+        requestHandoffData()
+
+        XCTAssertEqual(inputBox.isAIChatPromoVisible, false)
+    }
+
+    /// The tab clears the value when a new document commits; the bound input box learns it at once.
+    @MainActor
+    func testWhenThePromoValueIsClearedThenTheInputBoxLearnsNothingIsKnown() async {
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+        await reportPromo(["visible": false])
+
+        aiChatUserScriptHandler.isAIChatPromoVisible = nil
+
+        XCTAssertNil(inputBox.isAIChatPromoVisible)
+    }
+
+    @MainActor
+    private func reportStatus(_ status: String) async {
+        _ = await aiChatUserScriptHandler.getResponseState(params: ["status": status], message: MockUserScriptMessage(name: "test", body: [:]))
+    }
+
+    /// The page reports its state only when it changes, so the input coming back to the tab must learn the last one.
+    @MainActor
+    func testWhenTheInputBoxBindsAgainThenItLearnsThePagesLastResponseState() async {
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(MockAIChatInputBox())
+        await reportStatus("ready")
+        let inputBox = MockAIChatInputBox()
+
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        XCTAssertEqual(inputBox.aiChatStatus, .ready)
+    }
+
+    /// The tab clears the state when a new document commits, so a stale one never reaches the input.
+    @MainActor
+    func testWhenTheResponseStateIsClearedThenAnInputBoxThatBindsLearnsNothing() async {
+        await reportStatus("ready")
+
+        aiChatUserScriptHandler.aiChatStatusOnPage = nil
+        let inputBox = MockAIChatInputBox()
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        XCTAssertEqual(inputBox.aiChatStatus, .unknown)
     }
 }
 
@@ -2818,7 +3051,7 @@ private final class MetricForwardingHandler: AIChatMetricReportingHandling {
         self.pixelMetricHandler = pixelMetricHandler
     }
 
-    func didReportMetric(_ metric: AIChatMetric) {
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
         pixelMetricHandler.firePixelWithMetric(metric)
     }
 }
@@ -2877,6 +3110,35 @@ extension AIChatUserScriptHandlerTests {
             XCTAssertEqual(pixelKitMock.actualFireCalls.last?.additionalParameters, ["origin": testCase.origin], testCase.metricName)
         }
     }
+
+    func testWhenFrontendReportsModalClickWithSourceThenModalPixelFiresWithThatOrigin() async {
+        // Given
+        let testCases: [(metricName: String, pixelName: String)] = [
+            ("userDidClickSubscribeOnSubscribeModal", "aichat_subscription-funnel_subscribe-modal_subscribe_click"),
+            ("userDidClickUpgradeOnUpgradeToProModal", "aichat_subscription-funnel_upgrade-to-pro-modal_upgrade_click")
+        ]
+
+        // The injected mapper turns a decode failure into an observable event rather than a silent drop
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler(aiChatUserScriptErrorEventMapper: mockUserScriptErrorEventMapper)
+        let forwardingHandler = MetricForwardingHandler(
+            pixelMetricHandler: AIChatPixelMetricHandler(timeElapsedInMinutes: nil, pixelFiring: pixelKitMock)
+        )
+        aiChatUserScriptHandler.setMetricReportingHandler(forwardingHandler)
+
+        for testCase in testCases {
+            let countBefore = pixelKitMock.actualFireCalls.count
+
+            // When
+            _ = await aiChatUserScriptHandler.reportMetric(params: ["metricName": testCase.metricName, "source": "pluslimit"],
+                                                           message: MockUserScriptMessage(name: "test", body: [:]))
+
+            // Then
+            XCTAssertTrue(mockUserScriptErrorEventMapper.events.isEmpty, "\(testCase.metricName) failed to decode")
+            XCTAssertEqual(pixelKitMock.actualFireCalls.count, countBefore + 1, testCase.metricName)
+            XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.name, testCase.pixelName, testCase.metricName)
+            XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.parameters, ["origin": "funnel_duckai_ios__pluslimit"], testCase.metricName)
+        }
+    }
 }
 
 private final class MockAIChatInputBox: AIChatInputBoxHandling {
@@ -2897,7 +3159,9 @@ private final class MockAIChatInputBox: AIChatInputBoxHandling {
     var aiChatInputBoxVisibilityPublisher: Published<AIChatInputBoxVisibility>.Publisher { $aiChatInputBoxVisibility }
 
     var isSubmitBlockedByRecoveryCard = false
+    var voiceInChatAvailability: AIChatVoiceInChatAvailability?
     var isTermsOfServiceShownOnPage = false
+    var isAIChatPromoVisible: Bool?
 
     @Published var attachmentUsage: AIChatAttachmentUsage?
     var attachmentUsagePublisher: Published<AIChatAttachmentUsage?>.Publisher { $attachmentUsage }

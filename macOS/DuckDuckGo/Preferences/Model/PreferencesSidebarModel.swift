@@ -50,6 +50,7 @@ final class PreferencesSidebarModel: ObservableObject {
     @Published private(set) var scrollTarget: PreferencesScrollAnchor?
     @Published private(set) var websitePermissionTarget: WebsitePermissionCategory?
 
+    @Published var syncSource: SyncSettingsLaunch?
     @Published var selectedTabIndex: Int = 0
     @Published private(set) var selectedPane: PreferencePaneIdentifier = .defaultBrowser {
         didSet {
@@ -507,7 +508,7 @@ final class PreferencesSidebarModel: ObservableObject {
                             isNetworkProtectionRemovalAvailable: subscriptionFeatures.contains(.networkProtection),
                             isPersonalInformationRemovalAvailable: subscriptionFeatures.contains(.dataBrokerProtection),
                             isIdentityTheftRestorationAvailable: subscriptionFeatures.contains(.identityTheftRestoration) || subscriptionFeatures.contains(.identityTheftRestorationGlobal),
-                            isPaidAIChatAvailable: featureFlagger.isFeatureOn(.paidAIChat) && subscriptionFeatures.contains(.paidAIChat),
+                            isPaidAIChatAvailable: subscriptionFeatures.contains(.paidAIChat),
                             isPartnershipsHubAvailable: isSubscriptionActive && partnershipsHubProvider.isEntryPointEnabled)
                     } else {
                         updatedState = PreferencesSidebarSubscriptionState(shouldHideSubscriptionPurchase: shouldHideSubscriptionPurchase)
@@ -619,7 +620,8 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     @MainActor
-    func selectPane(_ identifier: PreferencePaneIdentifier) {
+    func selectPane(_ identifier: PreferencePaneIdentifier, syncSource: SyncSettingsLaunch? = nil) {
+        self.syncSource = identifier == .sync ? syncSource : nil
         // Not a pane, so there is nothing to select: `openSubscriberOffers()` is the way in. A
         // `duck://settings/partnershipsHub` deep link therefore does nothing rather than selecting
         // an empty pane.

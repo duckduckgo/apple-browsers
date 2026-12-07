@@ -185,6 +185,27 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @available(macOS 15.4, iOS 18.4, *)
     func installedExtension(identifier: String) -> InstalledWebExtension?
 
+    /// The extensions an update turned off because it needs more access, by identifier. They are not loaded.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var updateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The loaded extensions plus the ones an update turned off, by identifier.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The access an update-disabled extension needs beyond what the user approved, or nil if it isn't update-disabled.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest?
+
+    /// Approves `request`, the access the user was shown, and turns the update-disabled extension back on.
+    /// Throws `WebExtensionError.updatePermissionsChanged` when the extension no longer needs exactly that access.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws
+
     /// Whether remote configuration disables the installed extension, so the user can't enable it.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
@@ -233,12 +254,6 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
     func scriptletDebugInfo() -> [ScriptletDebugInfo]
-
-    /// Wakes the search-token extension's background worker so it re-pulls the live token
-    /// and refreshes its DNR session rule. No-op when the extension isn't loaded.
-    @available(macOS 15.4, iOS 18.4, *)
-    @MainActor
-    func performSearchTokenRefresh()
 
     /// Returns the shared startup task before a main-frame navigation, including idle wakes.
     /// Its identity stays stable while the same WebKit operation is pending.
@@ -316,13 +331,6 @@ public extension WebExtensionManaging {
         scriptletDebugInfo()
             .first { $0.extensionType == .adBlockingExtension }?
             .cachedVersion
-    }
-
-    @MainActor
-    func performSearchTokenRefresh() {
-        guard let context = loadedExtensions.first(where: { $0.duckDuckGoWebExtensionType == .searchToken }),
-              let command = context.commands.first(where: { $0.id == "refresh-token" }) else { return }
-        context.performCommand(command)
     }
 }
 

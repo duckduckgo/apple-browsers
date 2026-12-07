@@ -19,17 +19,30 @@
 
 import UIKit
 import Testing
+import BrowserServicesKit
+import PrivacyConfig
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
+
+private final class TestStartupFailureInstrumentation: StartupFailureInstrumentation {
+    var events = [String]()
+
+    func configure(featureFlagger: any FeatureFlagger, feature: any FeatureFlagDescribing) {}
+    func recordFailure() { events.append("failure") }
+    func recordUserReturnedToApp() { events.append("returned") }
+    func recordSuccessfulStartup() { events.append("recovered") }
+}
 
 @MainActor
 final class MockInitializing: InitializingHandling {
 
     var shouldThrowOnLaunching = false
+    var receivedStartupFailureInstrumentation: (any StartupFailureInstrumentation)?
 
     init() {}
 
-    func makeLaunchingState() throws -> any LaunchingHandling {
+    func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling {
+        receivedStartupFailureInstrumentation = startupFailureInstrumentation
         if shouldThrowOnLaunching {
             let underlying = NSError(domain: "com.example", code: 13, userInfo: nil)
 
@@ -40,7 +53,7 @@ final class MockInitializing: InitializingHandling {
             )
             throw TerminationError.database(.other(diskFullError))
         } else {
-            MockLaunching()
+            return MockLaunching()
         }
     }
 
@@ -73,10 +86,19 @@ final class MockConnected: ConnectedHandling {
 
     var actionToHandle: AppAction?
     var window: UIWindow
+    /// The launch actions passed to each `loadInitialViewIfPending(actionToHandle:)` call.
+    private(set) var foregroundLaunchActions: [AppAction?] = []
+    /// Returned by `loadInitialViewIfPending(actionToHandle:)` in place of this instance when set.
+    var stateAfterForeground: MockConnected?
 
     init(actionToHandle: AppAction?, window: UIWindow) {
         self.actionToHandle = actionToHandle
         self.window = window
+    }
+
+    func loadInitialViewIfPending(actionToHandle: AppAction?) -> any ConnectedHandling {
+        foregroundLaunchActions.append(actionToHandle)
+        return stateAfterForeground ?? self
     }
 
     func makeBackgroundState() -> any BackgroundHandling {
@@ -167,8 +189,51 @@ final class MockTerminating: TerminatingHandling {
 @MainActor
 final class MockTerminatingStateFactory: TerminatingStateFactory {
 
+    var onMakeTerminatingState: (() -> Void)?
+
     func makeTerminatingState(error: Error) -> any TerminatingHandling {
-        MockTerminating(error: error)
+        onMakeTerminatingState?()
+        return MockTerminating(error: error)
+    }
+
+}
+
+@MainActor
+@Suite("Startup failure instrumentation injection tests")
+struct StartupFailureInstrumentationInjectionTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The state machine passes its tracker to startup", .timeLimit(.minutes(1)))
+    func forwardsOwnedTracker() {
+        let initializing = MockInitializing()
+        let instrumentation = TestStartupFailureInstrumentation()
+        let stateMachine = AppStateMachine(initialState: .initializing(initializing), launchBreadcrumb: .testing,
+                                          startupFailureInstrumentation: instrumentation)
+
+        stateMachine.handle(.didFinishLaunching(isTesting: false))
+
+        #expect((initializing.receivedStartupFailureInstrumentation as? TestStartupFailureInstrumentation) === instrumentation)
+        #expect(instrumentation.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A startup error is recorded before constructing the terminating state", .timeLimit(.minutes(1)))
+    func recordsStartupFailureBeforeTermination() {
+        let initializing = MockInitializing()
+        initializing.shouldThrowOnLaunching = true
+        let instrumentation = TestStartupFailureInstrumentation()
+        let terminatingStateFactory = MockTerminatingStateFactory()
+        terminatingStateFactory.onMakeTerminatingState = {
+            #expect(instrumentation.events == ["failure"])
+        }
+        let stateMachine = AppStateMachine(initialState: .initializing(initializing),
+                                          terminatingStateFactory: terminatingStateFactory, launchBreadcrumb: .testing,
+                                          startupFailureInstrumentation: instrumentation)
+
+        stateMachine.handle(.didFinishLaunching(isTesting: false))
+
+        #expect(instrumentation.events == ["failure"])
+        #expect(stateMachine.currentState.name == "terminating")
     }
 
 }
@@ -188,7 +253,7 @@ final class LaunchingTests {
 
     let stateMachine = AppStateMachine(initialState: .initializing(MockInitializing()),
                                        terminatingStateFactory: MockTerminatingStateFactory(),
-                                       launchBreadcrumb: .testing)
+                                       launchBreadcrumb: .testing, startupFailureInstrumentation: TestStartupFailureInstrumentation())
 
     @Test("didFinishLaunching should transition from Initializing to Launching")
     func transitionFromInitializingToLaunching() {
@@ -281,7 +346,67 @@ final class LaunchingTests {
 @Suite("AppStateMachine connected origin transition tests", .serialized)
 final class ConnectedTests {
 
-    let stateMachine = AppStateMachine(initialState: .connected(MockConnected(actionToHandle: nil, window: UIWindow())), launchBreadcrumb: .testing)
+    let stateMachine = AppStateMachine(initialState: .connected(MockConnected(actionToHandle: nil, window: UIWindow())), launchBreadcrumb: .testing, startupFailureInstrumentation: TestStartupFailureInstrumentation())
+
+    @available(iOS 16, macOS 13, *)
+    @Test("willEnterForeground passes the buffered launch action to Connected and keeps the state it returns", .timeLimit(.minutes(1)))
+    func willEnterForegroundKeepsReturnedConnectedState() throws {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let connectedAfterForeground = MockConnected(actionToHandle: nil, window: UIWindow())
+        connected.stateAfterForeground = connectedAfterForeground
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+        let url = try #require(URL(string: "https://duckduckgo.com"))
+        machine.handle(.openURL(url))
+
+        machine.handle(.willEnterForeground)
+
+        #expect(machine.currentState.name == "connected")
+        let launchAction = try #require(connected.foregroundLaunchActions.first.flatMap { $0 })
+        guard case .openURL(let foregroundURL) = launchAction else {
+            Issue.record("Expected the buffered URL")
+            return
+        }
+        #expect(foregroundURL == url)
+
+        machine.handle(.didBecomeActive)
+
+        #expect(connected.foregroundLaunchActions.count == 1)
+        #expect(connectedAfterForeground.foregroundLaunchActions.count == 1)
+        guard case .foreground(let state) = machine.currentState else {
+            Issue.record("Missing foreground state")
+            return
+        }
+        let foreground = try #require(state as? MockForeground)
+        guard case .openURL(let handledURL) = foreground.actionToHandle else {
+            Issue.record("Missing launch URL")
+            return
+        }
+        #expect(handledURL == url)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("didBecomeActive without willEnterForeground still gives Connected the chance to draw the first screen", .timeLimit(.minutes(1)))
+    func didBecomeActiveAloneCallsWillEnterForeground() {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+
+        machine.handle(.didBecomeActive)
+
+        #expect(connected.foregroundLaunchActions.count == 1)
+        #expect(machine.currentState.name == "foreground")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A scene that goes to the background from Connected doesn't draw the first screen", .timeLimit(.minutes(1)))
+    func backgroundFromConnectedDoesNotDrawFirstScreen() {
+        let connected = MockConnected(actionToHandle: nil, window: UIWindow())
+        let machine = AppStateMachine(initialState: .connected(connected), launchBreadcrumb: .testing)
+
+        machine.handle(.didEnterBackground)
+
+        #expect(connected.foregroundLaunchActions.isEmpty)
+        #expect(machine.currentState.name == "background")
+    }
 
     @Test("didBecomeActive should transition from Connected to Foreground and call onTransition and didReturn")
     func transitionFromConnectedToForeground() {
@@ -339,7 +464,7 @@ final class ConnectedTests {
 @Suite("AppStateMachine foreground origin transition tests", .serialized)
 final class ForegroundTests {
 
-    let stateMachine = AppStateMachine(initialState: .foreground(MockForeground(actionToHandle: nil)), launchBreadcrumb: .testing)
+    let stateMachine = AppStateMachine(initialState: .foreground(MockForeground(actionToHandle: nil)), launchBreadcrumb: .testing, startupFailureInstrumentation: TestStartupFailureInstrumentation())
 
     @Test("didEnterBackground should transition from Foreground to Background and call onTransition and didReturn")
     func transitionFromForegroundToBackground() {
@@ -405,7 +530,7 @@ final class ForegroundTests {
 @Suite("AppStateMachine background origin transition tests", .serialized)
 final class BackgroundTests {
 
-    let stateMachine = AppStateMachine(initialState: .background(MockBackground()), launchBreadcrumb: .testing)
+    let stateMachine = AppStateMachine(initialState: .background(MockBackground()), launchBreadcrumb: .testing, startupFailureInstrumentation: TestStartupFailureInstrumentation())
 
     @Test("didBecomeActive should transition from Background to Foreground and call onTransition and didReturn")
     func transitionFromBackgroundToForeground() {
@@ -587,7 +712,7 @@ final class SceneLifecycleInstrumentationTests {
     @available(iOS 16, macOS 13, *)
     @Test("Scene disconnect fires with the current app state", .timeLimit(.minutes(1)))
     func sceneDidDisconnectFiresWithState() {
-        let stateMachine = AppStateMachine(initialState: .connected(MockConnected(actionToHandle: nil, window: UIWindow())), launchBreadcrumb: .testing)
+        let stateMachine = AppStateMachine(initialState: .connected(MockConnected(actionToHandle: nil, window: UIWindow())), launchBreadcrumb: .testing, startupFailureInstrumentation: TestStartupFailureInstrumentation())
         instrumentation.sceneDidDisconnect(in: stateMachine.currentState)
         stateMachine.handle(.didBecomeActive)
         instrumentation.sceneDidDisconnect(in: stateMachine.currentState)

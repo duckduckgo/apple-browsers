@@ -99,6 +99,23 @@ final class PairingInfoTests: XCTestCase {
         XCTAssertTrue(pairingInfo.isPairingV2)
     }
 
+    func testInit_whenFragmentRepeatsKeysThenFirstValueWins() throws {
+        let url = try XCTUnwrap(URL(string: "https://duckduckgo.com/sync/pairing/#&code=first&deviceName=My%20iPhone&code=second&deviceName=Other"))
+        let pairingInfo = try XCTUnwrap(PairingInfo(url: url))
+
+        XCTAssertEqual(pairingInfo.base64Code, "first===")
+        XCTAssertEqual(pairingInfo.deviceName, "My iPhone")
+        XCTAssertFalse(pairingInfo.isPairingV2)
+    }
+
+    func testInit_whenFragmentRepeatsCode2ThenReturnsPairingV2Info() throws {
+        let url = try XCTUnwrap(URL(string: "https://duckduckgo.com/sync/pairing/#&code2=abc&code2=def"))
+        let pairingInfo = try XCTUnwrap(PairingInfo(url: url))
+
+        XCTAssertTrue(pairingInfo.isPairingV2)
+        XCTAssertTrue(PairingInfo.isPairingV2URL(url))
+    }
+
     // MARK: toURL
 
     func testToURL_replacesPlusesWithHyphens() {

@@ -175,6 +175,8 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             openSyncSettingsCallCount += 1
         }
 
+        func aiChatContextualSheetCoordinatorDidRequestOpenDataClearingSettings(_ coordinator: AIChatContextualSheetCoordinator) {}
+
         var contextualChatURLUpdates: [URL?] = []
 
         func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator, didUpdateContextualChatURL url: URL?) {
@@ -1471,7 +1473,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.sessionState.shouldDeliverToUTIChip(makeTestContext().contextData))
     }
 
-    // MARK: - Double Present Guard Tests
+    // MARK: - Modal Presentation Tests
 
     @MainActor
     func testPresentSheetSkipsPresentationWhenSheetIsAlreadyPresented() async {
@@ -1491,6 +1493,38 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
 
         // Then
         XCTAssertEqual(secondPresenter.presentCallCount, 0)
+    }
+
+    @MainActor
+    func testDismissSheetClosesNestedModalAndSheet() async throws {
+        mockSettings.aiChatURL = URL(string: "https://duck.ai")!
+        let window = UIWindow()
+        let presenter = UIViewController()
+        window.rootViewController = presenter
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        await sut.presentSheet(from: presenter)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        let sheetPresented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            presenter.presentedViewController === sheet && !sheet.isBeingPresented
+        }, object: nil)
+        await fulfillment(of: [sheetPresented], timeout: 5)
+
+        let modal = UINavigationController(rootViewController: UIViewController())
+        modal.modalPresentationStyle = .pageSheet
+        let modalPresented = expectation(description: "Nested modal presented")
+        sheet.present(modal, animated: false) { modalPresented.fulfill() }
+        await fulfillment(of: [modalPresented], timeout: 5)
+        XCTAssertTrue(sheet.presentedViewController === modal)
+
+        let dismissed = expectation(description: "Contextual chat dismissed")
+        sut.dismissSheet(animated: false) { dismissed.fulfill() }
+        await fulfillment(of: [dismissed], timeout: 5)
+
+        XCTAssertNil(presenter.presentedViewController)
+        XCTAssertNil(modal.presentingViewController)
+        XCTAssertFalse(sut.isSheetPresented)
     }
 
     // MARK: - iPad Sidebar Tests
@@ -1677,7 +1711,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         presenter.holdDismissal = true
         sut.browserToolsPermissionPresenter = presenter
         let prompt = ClientToolPermissionPrompt(requestID: "permission", callID: "call", toolName: "listOpenTabs", targetsOtherTab: false)
-        XCTAssertTrue(presenter.present(prompt, message: "Permission") { _ in XCTFail("Resize must not grant permission") })
+        XCTAssertTrue(presenter.present(prompt) { _ in XCTFail("Resize must not grant permission") })
         host.canPresentContextualSidebar = false
 
         sut.parkSurfaceForResize(animated: false)
@@ -1696,6 +1730,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(presenter.isPresentingPermission)
 
         presenter.completeDismissal()
+        XCTAssertFalse(presenter.isPresentingPermission)
         XCTAssertEqual(host.sidebarDetachments.count, 1)
         XCTAssertEqual(host.modalPresentationCount, 1)
         XCTAssertFalse(sut.hasParkedSurface)
@@ -1984,7 +2019,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         presenter.holdDismissal = true
         sut.browserToolsPermissionPresenter = presenter
         let prompt = ClientToolPermissionPrompt(requestID: "permission", callID: "call", toolName: "listOpenTabs", targetsOtherTab: false)
-        XCTAssertTrue(presenter.present(prompt, message: "Permission") { _ in XCTFail("Leaving must not grant permission") })
+        XCTAssertTrue(presenter.present(prompt) { _ in XCTFail("Leaving must not grant permission") })
         return presenter
     }
 

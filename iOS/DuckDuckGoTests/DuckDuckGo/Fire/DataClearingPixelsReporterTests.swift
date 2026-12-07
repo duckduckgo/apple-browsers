@@ -45,32 +45,27 @@ final class DataClearingPixelsReporterTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSingleTabMetricsIncludeBothFlagStatesAndDroppedRequests() {
-        for optimized in [false, true] {
-            for dropped in [false, true] {
-                sut.fireSingleTabBurnRequested(optimized: optimized, dropped: dropped)
-                let call = mockPixelFiring.actualFireCalls.last
-                XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_requested")
-                XCTAssertEqual(call?.pixel.parameters, ["optimization_enabled": String(optimized), "dropped": String(dropped)])
-                XCTAssertEqual(call?.frequency, .standard)
-            }
+    func testSingleTabMetricsIncludeDroppedRequests() {
+        for dropped in [false, true] {
+            sut.fireSingleTabBurnRequested(dropped: dropped)
+            let call = mockPixelFiring.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_requested")
+            XCTAssertEqual(call?.pixel.parameters, ["optimization_enabled": "true", "dropped": String(dropped)])
+            XCTAssertEqual(call?.frequency, .standard)
         }
     }
 
     func testSingleTabCompletionMeasuresWholeBurnAndOptionalTabClosure() {
-        for optimized in [false, true] {
-            let measurement = sut.beginMeasurement()
-            currentTime += 1.5
-            sut.fireSingleTabBurnFinished(optimized: optimized, measurement: measurement, tabClosure: 0.2)
-            let call = mockPixelFiring.actualFireCalls.last
-            XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_finished")
-            XCTAssertEqual(call?.pixel.parameters, [
-                "optimization_enabled": String(optimized), "duration_ms": "2000", "tab_closure_ms": "250"
-            ])
-            XCTAssertEqual(call?.frequency, .standard)
-        }
         let measurement = sut.beginMeasurement()
-        sut.fireSingleTabBurnFinished(optimized: false, measurement: measurement, tabClosure: nil)
+        currentTime += 1.5
+        sut.fireSingleTabBurnFinished(measurement: measurement, tabClosure: 0.2)
+        let call = mockPixelFiring.actualFireCalls.last
+        XCTAssertEqual(call?.pixel.name, "fire_single-tab-burn_finished")
+        XCTAssertEqual(call?.pixel.parameters, [
+            "optimization_enabled": "true", "duration_ms": "2000", "tab_closure_ms": "250"
+        ])
+        XCTAssertEqual(call?.frequency, .standard)
+        sut.fireSingleTabBurnFinished(measurement: sut.beginMeasurement(), tabClosure: nil)
         XCTAssertNil(mockPixelFiring.actualFireCalls.last?.pixel.parameters?["tab_closure_ms"])
     }
 
@@ -357,19 +352,41 @@ final class DataClearingPixelsReporterTests: XCTestCase {
         XCTAssertEqual(firedNames, expectedNames, file: file, line: line)
     }
 
+    @MainActor
+    func testWhenBurnStartsFromAConfirmationThenItReportsTheUI() {
+        for confirmationUI: FireRequest.ConfirmationUI in [.legacy, .slide] {
+            let request = FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .browsing,
+                                      confirmationUI: confirmationUI)
+            sut.burnDidStart(request: request)
+        }
+
+        let calls = mockPixelFiring.actualFireCalls
+        XCTAssertEqual(calls.map { $0.pixel.name }, ["data-clearing-started-by-legacy-ui", "data-clearing-started-by-slide-ui"])
+        for call in calls {
+            XCTAssertEqual(call.frequency, .standard)
+            XCTAssertNil(call.pixel.parameters)
+            XCTAssertNil(call.pixel.standardParameters)
+        }
+    }
+
+    @MainActor
+    func testWhenBurnStartsWithoutAConfirmationThenItDoesNotReportTheUI() {
+        sut.burnDidStart(request: FireRequest(options: .all, trigger: .autoClearOnLaunch, scope: .all, source: .autoClear))
+
+        XCTAssertTrue(mockPixelFiring.actualFireCalls.isEmpty)
+    }
+
     // MARK: - fireDroppedBurnPixel Tests
 
     @MainActor
     func testWhenBurnIsDroppedThenPixelReportsTriggerScopeAndElapsedTime() {
         // Given
-        sut.burnDidStart()
+        let request = FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .browsing)
+        sut.burnDidStart(request: request)
 
         // When - the drop happens 12 seconds into the in-progress burn
         currentTime += 12
-        sut.fireDroppedBurnPixel(request: FireRequest(options: .all,
-                                                      trigger: .manualFire,
-                                                      scope: .all,
-                                                      source: .browsing))
+        sut.fireDroppedBurnPixel(request: request)
 
         // Then
         mockPixelFiring.expectedFireCalls = [
@@ -382,14 +399,12 @@ final class DataClearingPixelsReporterTests: XCTestCase {
     @MainActor
     func testWhenBurnHasHungThenDroppedPixelReportsAHighElapsedBucket() {
         // Given
-        sut.burnDidStart()
+        let request = FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .browsing)
+        sut.burnDidStart(request: request)
 
         // When - a stuck `burnInProgress` keeps dropping presses long after the burn started
         currentTime += 1_800
-        sut.fireDroppedBurnPixel(request: FireRequest(options: .all,
-                                                      trigger: .manualFire,
-                                                      scope: .all,
-                                                      source: .browsing))
+        sut.fireDroppedBurnPixel(request: request)
 
         // Then
         mockPixelFiring.expectedFireCalls = [
@@ -402,14 +417,12 @@ final class DataClearingPixelsReporterTests: XCTestCase {
     @MainActor
     func testWhenDroppedBurnIsAnAutoClearThenPixelReportsThatTrigger() {
         // Given - auto-clear has no `burnInProgress` gate of its own, so it reaches the same drop path
-        sut.burnDidStart()
+        let request = FireRequest(options: .all, trigger: .autoClearOnForeground, scope: .all, source: .autoClear)
+        sut.burnDidStart(request: request)
 
         // When
         currentTime += 3
-        sut.fireDroppedBurnPixel(request: FireRequest(options: .all,
-                                                      trigger: .autoClearOnForeground,
-                                                      scope: .all,
-                                                      source: .autoClear))
+        sut.fireDroppedBurnPixel(request: request)
 
         // Then - reported separately so auto-clear drops don't inflate the user-visible count
         mockPixelFiring.expectedFireCalls = [
@@ -435,13 +448,14 @@ final class DataClearingPixelsReporterTests: XCTestCase {
     func testWhenPixelFiringIsNilThenNoPixelIsFiredAndNoCrash() {
         // Given
         sut = DataClearingPixelsReporter(pixelFiring: nil)
+        let request = FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .settings, confirmationUI: .slide)
 
         // When - should not crash
-        sut.fireRetriggerPixelIfNeeded(request: FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .settings))
+        sut.fireRetriggerPixelIfNeeded(request: request)
         sut.fireUserActionBeforeCompletionPixel()
         sut.fireDataClearingCompletionPixel(.allDataCleared(duration: 0, tabCount: 0))
-        sut.burnDidStart()
-        sut.fireDroppedBurnPixel(request: FireRequest(options: .all, trigger: .manualFire, scope: .all, source: .settings))
+        sut.burnDidStart(request: request)
+        sut.fireDroppedBurnPixel(request: request)
 
         // Then - no crash occurred
     }

@@ -92,7 +92,7 @@ class BookmarksViewController: UIViewController, UITableViewDelegate {
     private lazy var moreBarButtonItem = UIBarButtonItem(customView: moreButton)
     private lazy var moreButton: UIButton = {
         let button = UIButton(type: .system)
-        button.setImage(DesignSystemImages.Glyphs.Size24.moreApple, for: .normal)
+        button.setImage(DesignSystemImages.Glyphs.Size24.menuDotsHorizontal, for: .normal)
         button.showsMenuAsPrimaryAction = true
         button.tintColor = UIColor(designSystemColor: .icons)
         return button
@@ -381,7 +381,7 @@ class BookmarksViewController: UIViewController, UITableViewDelegate {
             tableView.reloadRows(at: [indexPath], with: .automatic)
         }
         toggleFavoriteAction.image = image.withTintColor(.black, renderingMode: .alwaysOriginal)
-        toggleFavoriteAction.backgroundColor = UIColor(baseColor: .yellow60)
+        toggleFavoriteAction.backgroundColor = UIColor(designSystemColor: .statusYellowPrimary)
         toggleFavoriteAction.accessibilityLabel = title
         return UISwipeActionsConfiguration(actions: [toggleFavoriteAction])
     }

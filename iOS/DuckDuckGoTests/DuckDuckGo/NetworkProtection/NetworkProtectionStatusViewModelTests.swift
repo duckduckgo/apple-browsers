@@ -23,8 +23,7 @@ import Core
 import VPN
 import NetworkExtension
 import VPNTestUtils
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
  final class NetworkProtectionStatusViewModelTests: XCTestCase {

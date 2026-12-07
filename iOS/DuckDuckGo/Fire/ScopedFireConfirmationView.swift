@@ -54,8 +54,13 @@ struct ScopedFireConfirmationView: View {
                     .padding(contentPadding)
             }
             .modifier(ScrollBounceBehaviorModifier())
-            closeButton
-                .padding(16)
+            HStack(spacing: Constants.toolbarButtonSpacing) {
+                if let onOpenSettings = viewModel.onOpenSettings {
+                    settingsButton(action: onOpenSettings)
+                }
+                closeButton
+            }
+            .padding(16)
         }
         .background(Color(designSystemColor: .backgroundTertiary))
     }
@@ -71,10 +76,45 @@ struct ScopedFireConfirmationView: View {
         Button(action: viewModel.cancel) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
+    /// Draws the settings button's icon inline where the chats notice has its `%@` placeholder.
+    private func subtitleText(_ subtitle: String) -> Text {
+        // Only the chats notice: other subtitles can hold user text, such as a chat title, with a literal `%@`.
+        guard subtitle == UserText.scopedFireConfirmationChatsNotDeletedHint else { return Text(subtitle) }
+        let parts = subtitle.components(separatedBy: "%@")
+        guard parts.count == 2 else { return Text(subtitle) }
+        let icon = Text(Image(uiImage: DesignSystemImages.Glyphs.Size16.options).renderingMode(.template))
+            .foregroundColor(Color(designSystemColor: .textSecondary))
+            .baselineOffset(-3)
+        // Non-breaking spaces keep the icon on the same line as the words next to it.
+        let prefix = parts[0].hasSuffix(" ") ? String(parts[0].dropLast()) + "\u{00A0}" : parts[0]
+        let suffix = parts[1].hasPrefix(" ") ? "\u{00A0}" + String(parts[1].dropFirst()) : parts[1]
+        return Text(prefix) + icon + Text(suffix)
+    }
+
+    private func settingsButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(uiImage: DesignSystemImages.Glyphs.Size24.options)
+        }
+        .buttonStyle(SettingsButtonStyle())
+        .accessibilityLabel(UserText.scopedFireConfirmationSettingsButton)
+        .accessibilityIdentifier("Fire.Confirmation.Button.Settings")
+    }
+
+    /// The close button's 44pt circle, with no resting background so close stays first in the hierarchy.
+    private struct SettingsButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .iconsSecondary))
+                .frame(width: Constants.toolbarButtonSize, height: Constants.toolbarButtonSize)
+                .background(configuration.isPressed ? Color(designSystemColor: .controlsFillTertiary) : .clear, in: Circle())
+                .contentShape(Circle())
+        }
+    }
+
     private var headerSection: some View {
         VStack(spacing: SheetMetrics.contentSpacing) {
             if viewModel.showAnimation {
@@ -88,11 +128,12 @@ struct ScopedFireConfirmationView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = viewModel.subtitle {
-                    Text(subtitle)
+                    subtitleText(subtitle)
                         .daxSubheadRegular()
                         .foregroundColor(Color(designSystemColor: .textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(viewModel.subtitleAccessibilityLabel ?? subtitle)
                 }
             }
         }
@@ -173,9 +214,11 @@ private extension ScopedFireConfirmationView {
         static let mainSectionSpacing: CGFloat = 16
         static let buttonSpacing: CGFloat = 16
         static let headerSectionPadding: EdgeInsets = .init(top: 24, leading: 0, bottom: 16, trailing: 0)
-        static let headerSectionPaddingNoAnimation: EdgeInsets = .init(top: 36, leading: 0, bottom: 16, trailing: 0)
+        static let headerSectionPaddingNoAnimation: EdgeInsets = .init(top: 52, leading: 0, bottom: 16, trailing: 0)
         static let headerIconSize: CGFloat = 96
         static let closeButtonPadding: CGFloat = 8
+        static let toolbarButtonSize: CGFloat = 44
+        static let toolbarButtonSpacing: CGFloat = 10
         static let animationDelay: Double = 0.5
     }
 }

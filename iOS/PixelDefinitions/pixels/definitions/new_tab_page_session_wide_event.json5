@@ -57,6 +57,11 @@
                 "type": "boolean",
                 "description": "Whether the user has the Search / Duck.ai input toggle enabled in settings."
             },
+            {
+                "key": "feature.data.ext.redesign_enabled",
+                "type": "boolean",
+                "description": "Whether the redesigned New Tab Page was active for the user when the visit started. Always false on iPad."
+            },
 
             // Outcome
             {

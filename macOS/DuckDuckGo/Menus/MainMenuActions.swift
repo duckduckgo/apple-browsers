@@ -35,6 +35,7 @@ import Persistence
 import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
+import SegmentSkipPrefixList
 import Subscription
 import SwiftUI
 import Utilities
@@ -841,6 +842,22 @@ extension AppDelegate {
         }
     }
 
+    /// Deletes the favorited bookmarks, so picking the same sites again creates new favorites.
+    @MainActor
+    @objc func resetFavorites(_ sender: Any?) {
+        let favoriteIDs = bookmarkManager.list?.favoriteBookmarks.map(\.id) ?? []
+        bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
+    }
+
+    /// Checks now, even with the feature off.
+    @objc func forceRefreshSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.forceRefresh() }
+    }
+
+    @objc func clearSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.clearStoredList() }
+    }
+
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {
         duckPlayer.preferences.youtubeOverlayAnyButtonPressed = false
         duckPlayer.preferences.youtubeOverlayInteracted = false
@@ -848,6 +865,13 @@ extension AppDelegate {
 
     @objc func resetOnboarding(_ sender: Any?) {
         UserDefaults.standard.set(false, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
+        Application.appDelegate.onboardingContextualDialogsManager.state = .notStarted
+        // Clears the AI Chat step's choice, the address bar toggle tip and the pixels' search or chat choice, as on a first run.
+        ["aichat.showSearchAndDuckAIToggle",
+         "aichat.showAIChatShortcutOnNewTabPage",
+         "aichat.userDidSeeToggleOnboarding",
+         "aichat.hasInteractedWithSearchDuckAIToggle",
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {

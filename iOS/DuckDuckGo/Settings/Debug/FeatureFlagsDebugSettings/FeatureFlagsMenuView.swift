@@ -115,6 +115,11 @@ struct FeatureFlagsMenuView: View {
                 Text(verbatim: "Current cohort: \(viewModel.getCurrentCohort(for: flag) ?? "None")")
                     .font(.caption)
                     .foregroundColor(.gray)
+                if flag as? FeatureFlag == .blankFrameOptimizations {
+                    Text(verbatim: "Relaunch required for changes to take effect.")
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                }
             }
         }
     }

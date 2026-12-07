@@ -25,6 +25,8 @@ import FeatureFlags_iOS
 import JavaScriptCore
 import Persistence
 import PrivacyConfig
+@_spi(Testing) import PixelKit
+import SitePermissions
 import UserScript
 import WebKit
 import XCTest
@@ -32,8 +34,10 @@ import XCTest
 
 @MainActor
 final class AIChatBrowserToolsBridgeTests: XCTestCase {
-    private func makeFixture(fire: Bool = false, enabledFlags: [FeatureFlag] = [.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs]) -> BrowserToolsBridgeFixture {
-        let fixture = BrowserToolsBridgeFixture(fire: fire, enabledFlags: enabledFlags)
+    private func makeFixture(fire: Bool = false,
+                             enabledFlags: [FeatureFlag] = [.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs],
+                             openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true }) -> BrowserToolsBridgeFixture {
+        let fixture = BrowserToolsBridgeFixture(fire: fire, enabledFlags: enabledFlags, openBrowserAccessSettings: openBrowserAccessSettings)
         addTeardownBlock { @MainActor in fixture.cleanUp() }
         return fixture
     }
@@ -434,6 +438,77 @@ final class AIChatBrowserToolsBridgeTests: XCTestCase {
         XCTAssertEqual(result, fixture.success)
         XCTAssertEqual(fixture.listings, 1)
         XCTAssertEqual(fixture.presenter.prompts.count, 1)
+        let calls = fixture.pixels.actualFireCalls
+        XCTAssertEqual(calls.map(\.pixel.name), [
+            "aichat_tools_prompt_answered", "aichat_tools_call", "aichat_tools_used", "aichat_tools_used_list_open_tabs"
+        ])
+        XCTAssertEqual(calls.map(\.frequency), [.standard, .standard, .daily, .daily])
+        XCTAssertEqual(calls.first?.pixel.parameters?["answer"], "allow_once")
+        let toolCall = try XCTUnwrap(calls.first { $0.pixel.name == "aichat_tools_call" }?.pixel.parameters)
+        XCTAssertEqual(toolCall["result"], "success")
+        XCTAssertEqual(toolCall["permission_path"], "prompt")
+        XCTAssertEqual(toolCall["result_count"], "1-5")
+        XCTAssertEqual(Set(toolCall.keys), ["tool", "result", "permission_path", "duration", "result_count"])
+    }
+
+    func testProtocolErrorPixelsKeepOnlyKnownNamesAndNeverFireInFireMode() async throws {
+        for fire in [false, true] {
+            let fixture = makeFixture(fire: fire)
+            let documentURL = try XCTUnwrap(fixture.webView.url)
+            let message = BrowserToolsTrustedScriptMessage(
+                webView: fixture.webView,
+                frameInfo: .mock(isMainFrame: true, securityOrigin: MockWKSecurityOrigin.new(url: documentURL)))
+            let route = try XCTUnwrap(fixture.script.handler(forMethodNamed: "executeClientTool"))
+            _ = try await route(["callId": "malformed", "capability": ["name": "listOpenTabs"]], message)
+            _ = try await route(["callId": "unknown", "capability": ["name": "privatePageTitle", "version": 1], "input": [:]], message)
+
+            let calls = fixture.pixels.actualFireCalls
+            XCTAssertEqual(calls.map(\.pixel.name), fire ? [] : ["aichat_tools_protocol_error", "aichat_tools_protocol_error"])
+            XCTAssertEqual(calls.compactMap(\.pixel.parameters), fire ? [] : [
+                ["reason": "invalid_request", "tool": "list_open_tabs"],
+                ["reason": "unknown_capability", "tool": "unknown"]
+            ])
+        }
+    }
+
+    func testAnswerMetricsRequireAnEligibleChatAndAllowlistedValues() async throws {
+        for fire in [false, true] {
+            let fixture = makeFixture(fire: fire)
+            let documentURL = try XCTUnwrap(fixture.webView.url)
+            let message = BrowserToolsTrustedScriptMessage(
+                webView: fixture.webView,
+                frameInfo: .mock(isMainFrame: true, securityOrigin: MockWKSecurityOrigin.new(url: documentURL)))
+            let configRoute = try XCTUnwrap(fixture.script.handler(forMethodNamed: "getAIChatNativeConfigValues"))
+            let config = try await configRoute([:], message) as? AIChatNativeConfigValues
+            XCTAssertEqual(config?.supportsBrowserToolsAnswerMetrics, !fire)
+
+            let route = try XCTUnwrap(fixture.script.handler(forMethodNamed: "reportMetric"))
+            var params: [String: Any] = [
+                "metricName": "browserToolsAnswerRated",
+                "modelTier": "plus",
+                "browserTools": [
+                    ["name": "listOpenTabs", "result": "not_allowed"],
+                    ["name": "listOpenTabs", "result": "success"],
+                    ["name": "privatePageTitle", "result": "success"]
+                ],
+                "rating": "down"
+            ]
+            _ = try await route(params, WKScriptMessage())
+            _ = try await route(params, message)
+            params["rating"] = "privatePageTitle"
+            _ = try await route(params, message)
+            _ = try await route(["metricName": "browserToolsAnswerCompleted"], message)
+
+            let calls = fixture.pixels.actualFireCalls
+            XCTAssertEqual(calls.map(\.pixel.name), fire ? [] : [
+                "aichat_tools_enabled", "aichat_tools_answer_rated", "aichat_tools_answer_rated", "aichat_tools_answer_completed"
+            ])
+            XCTAssertEqual(calls.compactMap(\.pixel.parameters), fire ? [] : [
+                ["tool": "list_open_tabs", "tool_result": "success", "tools_in_answer": "1", "model_tier": "plus", "rating": "down"],
+                ["tool": "any", "tool_result": "success", "tools_in_answer": "1", "model_tier": "plus", "rating": "down"],
+                ["tool": "none", "tools_in_answer": "0", "model_tier": "unknown"]
+            ])
+        }
     }
 
     func testActualScriptRoutesRejectUntrustedWebKitMessageBeforePermission() async throws {
@@ -445,6 +520,105 @@ final class AIChatBrowserToolsBridgeTests: XCTestCase {
         XCTAssertEqual(malformed, .failure(callId: "echo", error: .invalidArguments))
         XCTAssertTrue(fixture.webView.permissionPrompts.isEmpty)
         XCTAssertEqual(fixture.listings, 0)
+    }
+
+    func testOpenSettingsRoutesOnlyBrowserPermissionsToBrowserTools() async throws {
+        var browserAccessTabIDs: [String] = []
+        let fixture = makeFixture(openBrowserAccessSettings: {
+            browserAccessTabIDs.append($0)
+            return true
+        })
+        let observer = SettingsMessageObserver()
+        fixture.script.delegate = observer
+        let documentURL = try XCTUnwrap(fixture.webView.url)
+        let message = BrowserToolsTrustedScriptMessage(
+            webView: fixture.webView,
+            frameInfo: .mock(isMainFrame: true, securityOrigin: MockWKSecurityOrigin.new(url: documentURL)))
+        let openSettings = try XCTUnwrap(fixture.script.handler(forMethodNamed: "openAIChatSettings"))
+
+        _ = try await openSettings(["section": "browserPermissions"], message)
+        _ = try await openSettings([String: String](), message)
+        _ = try await openSettings(["section": "unknown"], message)
+
+        XCTAssertEqual(browserAccessTabIDs, [fixture.owner.uid])
+        XCTAssertEqual(observer.messages, [.openAIChatSettings, .openAIChatSettings])
+    }
+
+    func testOpenBrowserPermissionsUsesFallbackForBrokerAcceptedNonChatDocument() async throws {
+        var browserAccessTabIDs: [String] = []
+        let fixture = makeFixture(openBrowserAccessSettings: {
+            browserAccessTabIDs.append($0)
+            return true
+        })
+        let observer = SettingsMessageObserver()
+        fixture.script.delegate = observer
+        fixture.broker.registerSubfeature(delegate: fixture.script)
+        let documentURL = try XCTUnwrap(URL(string: "https://duckduckgo.com/"))
+        fixture.webView.documentURL = documentURL
+        let body: [String: Any] = [
+            "featureName": fixture.script.featureName,
+            "context": fixture.broker.context,
+            "method": "openAIChatSettings",
+            "params": ["section": "browserPermissions"]
+        ]
+        let message = WKScriptMessage.mock(
+            webView: fixture.webView,
+            frameInfo: .mock(isMainFrame: true, securityOrigin: MockWKSecurityOrigin.new(url: documentURL)),
+            body: body)
+        let action = fixture.broker.messageHandlerFor(message)
+        guard case .notify = action else {
+            return XCTFail("Expected broker to accept settings notification from DuckDuckGo homepage")
+        }
+        _ = try await fixture.broker.execute(action: action, original: message)
+
+        XCTAssertTrue(browserAccessTabIDs.isEmpty)
+        XCTAssertEqual(observer.messages, [.openAIChatSettings])
+
+        for (origin, isMainFrame) in [("https://untrusted.example/", true), (documentURL.absoluteString, false)] {
+            let originURL = try XCTUnwrap(URL(string: origin))
+            let rejectedMessage = WKScriptMessage.mock(
+                webView: fixture.webView,
+                frameInfo: .mock(isMainFrame: isMainFrame, securityOrigin: MockWKSecurityOrigin.new(url: originURL)),
+                body: body)
+            guard case .error(.policyRestriction) = fixture.broker.messageHandlerFor(rejectedMessage) else {
+                return XCTFail("Expected broker to reject untrusted origin or subframe")
+            }
+        }
+        XCTAssertTrue(browserAccessTabIDs.isEmpty)
+        XCTAssertEqual(observer.messages, [.openAIChatSettings])
+    }
+
+    func testOpenBrowserPermissionsFallsBackOnlyWhenUnavailable() async throws {
+        for fire in [false, true] {
+            var browserAccessTabIDs: [String] = []
+            let fixture = makeFixture(fire: fire, openBrowserAccessSettings: {
+                browserAccessTabIDs.append($0)
+                return false
+            })
+            let observer = SettingsMessageObserver()
+            fixture.script.delegate = observer
+            let documentURL = try XCTUnwrap(fixture.webView.url)
+            let message = BrowserToolsTrustedScriptMessage(
+                webView: fixture.webView,
+                frameInfo: .mock(isMainFrame: true, securityOrigin: MockWKSecurityOrigin.new(url: documentURL)))
+            let openSettings = try XCTUnwrap(fixture.script.handler(forMethodNamed: "openAIChatSettings"))
+
+            _ = try await openSettings(["section": "browserPermissions"], message)
+
+            XCTAssertEqual(browserAccessTabIDs, fire ? [] : [fixture.owner.uid])
+            XCTAssertEqual(observer.messages, [.openAIChatSettings])
+
+            fixture.script.detachBrowserTools()
+            _ = try await openSettings(["section": "browserPermissions"], message)
+            let expectedMessages: [AIChatUserScriptMessages] = [.openAIChatSettings, .openAIChatSettings]
+            XCTAssertEqual(observer.messages, expectedMessages)
+
+            fixture.script.browserToolsService = fixture.service
+            _ = try await openSettings(["section": "browserPermissions"], message)
+
+            XCTAssertEqual(browserAccessTabIDs, fire ? [] : [fixture.owner.uid])
+            XCTAssertEqual(observer.messages, expectedMessages + [.openAIChatSettings])
+        }
     }
 
     func testOriginRequiresActualCurrentSchemeHostAndEffectivePort() {
@@ -523,8 +697,7 @@ final class AIChatBrowserToolsBridgeTests: XCTestCase {
         let result = await fixture.invoke()
         XCTAssertEqual(result, fixture.success)
         XCTAssertEqual(fixture.listings, 1)
-        XCTAssertEqual(fixture.presenter.prompts.count, 1)
-        XCTAssertEqual(fixture.presenter.messages, ["Duck.ai wants to see your open tabs."])
+        XCTAssertEqual(fixture.presenter.prompts.map(\.toolName), ["listOpenTabs"])
         XCTAssertTrue(fixture.webView.permissionPrompts.isEmpty)
         XCTAssertNil(fixture.service.permissions.state(forToolNamed: "listOpenTabs"))
     }
@@ -775,6 +948,7 @@ final class BrowserToolsBridgeFixture {
     let handler: AIChatUserScriptHandler
     let presenter = MockAIChatNativePermissionPresenter()
     let webView = BrowserToolsBridgeWebView()
+    let pixels = PixelKitMock()
     let broker = UserScriptMessageBroker(context: "aiChat", requiresRunInPageContentWorld: true)
     var ownerPresent = true
     var listings = 0
@@ -783,7 +957,8 @@ final class BrowserToolsBridgeFixture {
     lazy var script = makeScript()
 
     init(fire: Bool = false, enabledFlags: [FeatureFlag] = [.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs],
-         capabilities: [ClientToolCapability]? = [.listOpenTabs], historyManager: HistoryManaging = MockHistoryManager()) {
+         capabilities: [ClientToolCapability]? = [.listOpenTabs], historyManager: HistoryManaging = MockHistoryManager(),
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true }) {
         let suiteName = UUID().uuidString
         let defaults = UserDefaults(suiteName: suiteName)!
         let flags = MockFeatureFlagger(internalUserDecider: MockInternalUserDecider(isInternalUser: true), enabledFeatureFlags: enabledFlags)
@@ -791,8 +966,10 @@ final class BrowserToolsBridgeFixture {
         self.defaults = defaults
         self.flags = flags
         owner = Tab(uid: "owner", link: Link(title: "Owner", url: URL(string: "https://owner.example")!), fireTab: fire)
-        service = AIChatBrowserToolsService(featureFlagger: flags, historyManager: historyManager, permissionStorage: defaults.keyedStoring(),
-                                            capabilities: capabilities)
+        service = AIChatBrowserToolsService(featureFlagger: flags, historyManager: historyManager, sitePermissionsStore: SitePermissionsStore(storage: defaults.keyedStoring()),
+                                            openBrowserAccessSettings: openBrowserAccessSettings,
+                                            capabilities: capabilities,
+                                            pixelFiring: pixels)
         handler = AIChatUserScriptHandler(experimentalAIChatManager: ExperimentalAIChatManager(featureFlagger: flags),
                                           syncHandler: MockAIChatSyncHandling(), bonusHandler: MockAIChatBonusHandling(),
                                           featureFlagger: flags, keyValueStore: defaults)
@@ -894,6 +1071,16 @@ private final class BrowserToolsTrustedScriptMessage: WKScriptMessage {
         sourceFrameInfo = frameInfo
         super.init()
     }
+}
+
+private final class SettingsMessageObserver: AIChatUserScriptDelegate {
+    private(set) var messages: [AIChatUserScriptMessages] = []
+
+    func aiChatUserScript(_ userScript: AIChatUserScript, didReceiveMessage message: AIChatUserScriptMessages) {
+        messages.append(message)
+    }
+
+    func aiChatUserScript(_ userScript: AIChatUserScript, didReceiveMetric metric: AIChatMetric) {}
 }
 
 private struct BrowserToolsBoundaryMessage: UserScriptMessage {

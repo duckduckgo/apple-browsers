@@ -51,6 +51,7 @@ public final class DataBrokerProtectionSettings {
         static let lastManifestVersionsKey = "dbp.lastManifestVersions"
         static let bundleSigningKeyFingerprintKey = "dbp.bundleSigningKeyFingerprint"
         static let preferredRunDateMigrationKey = "dbp.preferredRunDateMigration"
+        static let lastMismatchCalculationDateKey = "dbp.lastMismatchCalculationDate"
     }
 
     public enum SelectedEnvironment: String, Codable {
@@ -63,6 +64,18 @@ public final class DataBrokerProtectionSettings {
     public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
+
+#if DEBUG
+    /// Allowlist that narrows scheduled scans, opt-outs and email confirmations to these broker URLs.
+    public var debugTestBrokerURLs: [String]? {
+        get { defaults.stringArray(forKey: "dbp.debug.testBrokerURLs") }
+        set { defaults.set(newValue, forKey: "dbp.debug.testBrokerURLs") }
+    }
+
+    func allowsBrokerForDebugTesting(_ brokerURL: String) -> Bool {
+        debugTestBrokerURLs?.contains(brokerURL) ?? true
+    }
+#endif
 
     // MARK: - Environment
 
@@ -137,6 +150,15 @@ public final class DataBrokerProtectionSettings {
         }
         set {
             defaults.set(newValue, forKey: Keys.preferredRunDateMigrationKey)
+        }
+    }
+
+    public var lastMismatchCalculationDate: Date? {
+        get {
+            defaults.object(forKey: Keys.lastMismatchCalculationDateKey) as? Date
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.lastMismatchCalculationDateKey)
         }
     }
 

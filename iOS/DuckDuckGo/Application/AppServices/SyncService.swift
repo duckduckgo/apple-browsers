@@ -35,6 +35,7 @@ final class SyncService {
     let syncErrorHandler: SyncErrorHandler
     private let isSyncInProgressCancellable: AnyCancellable
     private var syncDidFinishCancellable: AnyCancellable?
+    private var auditLogBackgroundTask: SyncAuditLogBackgroundTask?
     private let application: UIApplication
 
     weak var presenter: SyncAlertsPresenting? {
@@ -85,6 +86,7 @@ final class SyncService {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,
@@ -107,11 +109,11 @@ final class SyncService {
                 canWriteUnifiedDeviceList: {
                     featureFlagger.isFeatureOn(for: FeatureFlag.syncCanWriteUnifiedDeviceList)
                 },
-                canUsePatchEndpointForLegacyDeviceRename: {
-                    featureFlagger.isFeatureOn(for: FeatureFlag.syncCanUsePatchEndpointForLegacyDeviceRename)
-                },
                 canReadUnifiedDeviceList: {
                     featureFlagger.isFeatureOn(for: FeatureFlag.syncCanReadUnifiedDeviceList)
+                },
+                isLoginAuditLogEnabled: {
+                    featureFlagger.isFeatureOn(for: FeatureFlag.syncLoginAuditLog)
                 }
             ),
             shouldPreserveAccountWhenSyncDisabled: {
@@ -128,7 +130,8 @@ final class SyncService {
         })
         sync.setCustomOperations([
             AIChatDeleteOperation(cleaner: aiChatSyncCleaner),
-            AIChatUpdateOperation(cleaner: aiChatSyncCleaner)
+            AIChatUpdateOperation(cleaner: aiChatSyncCleaner),
+            SyncNotificationPermissionReporter(featureFlagger: featureFlagger)
         ])
 
         isSyncInProgressCancellable = sync.isSyncInProgressPublisher
@@ -141,7 +144,25 @@ final class SyncService {
                 })
             }
 
+        sync.loginNotificationHandler = { [weak sync] notification in
+            guard let sync else { return }
+            let presenter = await SyncLoginNotificationService(syncService: sync, featureFlagger: featureFlagger)
+            await presenter.deliver(notification)
+        }
         sync.initializeIfNeeded()
+        // Sync holds no background task during a background launch, so a sync operation suspended mid-write to the
+        // App Group can get the app killed (0xdead10cc). `applicationState` reads `.background` here on every launch,
+        // before a scene connects, so suspend the queue on every launch: `resume()` restarts it when the app becomes
+        // active. Work DDGSync starts outside the queue, such as the one-off device-info migration, still runs.
+        sync.scheduler.cancelSyncAndSuspendSyncQueue()
+    }
+
+    @MainActor
+    func registerAuditLogBackgroundTask(featureFlagger: FeatureFlagger) {
+        guard auditLogBackgroundTask == nil else { return }
+        let task = SyncAuditLogBackgroundTask(syncService: sync, featureFlagger: featureFlagger)
+        auditLogBackgroundTask = task
+        task.start()
     }
 
     // MARK: - Resume

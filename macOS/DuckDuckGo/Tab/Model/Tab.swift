@@ -70,6 +70,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         var contentScopeExperimentsManager: ContentScopeExperimentsManaging
         var aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
         var aiChatSessionStore: AIChatSessionStoring
+        let selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
         var tabCrashAggregator: TabCrashAggregator
         var tabsPreferences: TabsPreferences
         var autoplayPreferences: AutoplayPreferences
@@ -166,6 +167,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      pageRefreshMonitor: PageRefreshMonitoring = PageRefreshMonitor(onDidDetectRefreshPattern: PageRefreshMonitor.onDidDetectRefreshPattern),
                      aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable? = nil,
                      aiChatSessionStore: AIChatSessionStoring? = nil,
+                     selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>? = nil,
                      tabCrashAggregator: TabCrashAggregator? = nil,
                      themeManager: ThemeManaging? = nil,
                      eventHub: EventHubManaging? = nil,
@@ -191,7 +193,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                 bookmarkManager: NSApp.delegateTyped.bookmarkManager,
                 fireproofDomains: fireproofDomains,
                 privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger)
+                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger,
+                faviconRasterizer: NSApp.delegateTyped.faviconRasterizer)
         }
 
         self.init(id: id,
@@ -239,6 +242,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   pageRefreshMonitor: pageRefreshMonitor,
                   aiChatMenuConfiguration: aiChatMenuConfiguration ?? NSApp.delegateTyped.aiChatMenuConfiguration,
                   aiChatSessionStore: aiChatSessionStore ?? NSApp.delegateTyped.aiChatSessionStore,
+                  selectionToolsAvailability: selectionToolsAvailability ?? NSApp.delegateTyped.selectionToolsConfigs.availabilityPublisher,
                   tabCrashAggregator: tabCrashAggregator ?? NSApp.delegateTyped.tabCrashAggregator,
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
@@ -293,6 +297,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          pageRefreshMonitor: PageRefreshMonitoring,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatSessionStore: AIChatSessionStoring,
+         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>,
          tabCrashAggregator: TabCrashAggregator,
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
@@ -379,6 +384,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           contentScopeExperimentsManager: contentScopeExperimentsManager,
                                                           aiChatMenuConfiguration: aiChatMenuConfiguration,
                                                           aiChatSessionStore: aiChatSessionStore,
+                                                          selectionToolsAvailability: selectionToolsAvailability,
                                                           tabCrashAggregator: tabCrashAggregator,
                                                           tabsPreferences: tabsPreferences,
                                                           autoplayPreferences: autoplayPreferences,
@@ -667,10 +673,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
         let oldContent = self.content
         let newContent: TabContent = {
-            if case .settings(pane: .some) = oldContent,
-               case .settings(pane: nil) = newContent {
+            if case .settings(pane: .some(let pane), syncSource: _) = oldContent,
+               case .settings(pane: nil, syncSource: let source) = newContent {
                 // prevent clearing currently selected pane (for state persistence purposes)
-                return oldContent
+                return .settings(pane: pane, syncSource: source)
             }
             return newContent
         }()
@@ -1245,6 +1251,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         invalidateInteractionStateData()
 
         self.history?.clearNavigationHistory(keepingCurrent: keepingCurrent)
+        self.pageContext?.linkedPageDomains = []
     }
 
     private var webViewCancellables = Set<AnyCancellable>()

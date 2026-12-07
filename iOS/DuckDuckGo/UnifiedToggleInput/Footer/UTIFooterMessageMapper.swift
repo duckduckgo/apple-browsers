@@ -85,6 +85,26 @@ struct UTIFooterMessageMapper {
         )
     }
 
+    /// The link opens Duck.ai Settings in the page the input sits on; the URL only gives the card its link run.
+    func defaultModelNudgeMessage(format: String = UserText.aiChatDefaultModelNudgeFormat,
+                                  settingsText: String = UserText.aiChatDefaultModelNudgeSettings) -> UTIFooterMessage {
+        UTIFooterMessage(
+            icon: .info,
+            title: String(format: format, settingsText),
+            subtitle: nil,
+            primaryAction: nil,
+            isDismissible: true,
+            link: .init(text: settingsText, url: Self.duckAISettingsURL)
+        )
+    }
+
+    static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
+
+    /// Why voice can't continue this chat.
+    func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
+        UTIFooterMessage(icon: .alert, title: reason, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
+    }
+
     func multiTabPromotionMessage(title: String = UserText.aiChatMultiTabPromotion) -> UTIFooterMessage {
         let emphasizedText = title.range(of: "·").map {
             String(title[..<$0.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)

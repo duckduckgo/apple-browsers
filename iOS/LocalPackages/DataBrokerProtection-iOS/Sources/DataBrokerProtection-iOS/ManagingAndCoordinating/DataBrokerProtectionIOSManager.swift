@@ -81,6 +81,8 @@ public class DBPIOSInterface {
 
         func resetAllNotificationStatesForDebug()
 
+        func seedEmailOptOutTestRecords() throws -> [String]
+
         @discardableResult
         func startDebugServer(contentBlocking: DBPWebViewContentBlocking?) async -> Bool
         func stopDebugServer()
@@ -116,6 +118,7 @@ public class DBPIOSInterface {
         func saveProfile(_ profile: DataBrokerProtectionCore.DataBrokerProtectionProfile) async throws
         func deleteAllUserProfileData() throws
         func matchRemovedByUser(with id: Int64) throws
+        func confirmOptOutEmailSent(recordIds: [Int64]) throws
     }
 
     public protocol DataBrokerProtectionViewControllerProvider: AnyObject {
@@ -696,6 +699,15 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DatabaseDelegate {
     public func matchRemovedByUser(with id: Int64) throws {
         try vaultResources().database.matchRemovedByUser(id)
     }
+
+    public func confirmOptOutEmailSent(recordIds: [Int64]) throws {
+        let resources = try vaultResources()
+        try UserSentOptOutEmailRecorder(database: resources.database,
+                                        pixelHandler: resources.jobDependencies.pixelHandler,
+                                        featureFlagger: featureFlagger,
+                                        vpnBypassService: resources.jobDependencies.vpnBypassService)
+            .record(recordIds: recordIds)
+    }
 }
 
 extension DataBrokerProtectionIOSManager: JobQueueManagerDelegate {
@@ -852,6 +864,14 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DebugCommandsDelegate 
         userNotificationService.resetAllNotificationStatesForDebug()
     }
 
+    public func seedEmailOptOutTestRecords() throws -> [String] {
+#if DBP_DEBUG_TOOLS
+        try DataBrokerProtectionDebugEmailOptOutSeeder(database: vaultResources().database).seed()
+#else
+        []
+#endif
+    }
+
     private var canStartDebugServer: Bool {
         #if DEBUG
         return true
@@ -900,6 +920,7 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DebugCommandsDelegate 
             server.prerequisiteReader = {
                 await Self.readDebugPrerequisites(subscriptionManager: subscriptionManager, settings: settings)
             }
+            installDebugMaintenance(on: server)
             #endif
             try server.start()
             debugServer = server
@@ -963,6 +984,34 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DebugCommandsDelegate 
 
 #if DEBUG
 extension DataBrokerProtectionIOSManager {
+    private func installDebugMaintenance(on server: DataBrokerProtectionDebugHTTPServer) {
+        server.brokerJSONRefresher = { [weak self] resetDelivery in
+            guard let self else { throw CancellationError() }
+            let resources = try self.vaultResources()
+            BrokerUpdaterUserDefaults().resetLastCheckedVersion()
+            if resetDelivery { resources.jobDependencies.dataBrokerProtectionSettings.resetBrokerDeliveryData() }
+            try await resources.brokerUpdater?.checkForUpdates(skipsLimiter: true)
+            return try resources.database.fetchAllDataBrokers().map(DebugBrokerState.init)
+        }
+        server.immediateScanStarter = { [weak self] brokerURLs in
+            guard let self else { throw CancellationError() }
+            let resources = try self.vaultResources()
+            let settings = resources.jobDependencies.dataBrokerProtectionSettings
+            let isAuthenticated = await self.refreshFreeScanState()
+            // Free scans skip maintenance scans when they run, so they aren't planned either.
+            let jobs = try PIRDebugLaunchOptions.scanJobs(database: resources.database, isAuthenticatedUser: isAuthenticated,
+                                                          brokerURLs: brokerURLs, includesMaintenance: isAuthenticated)
+            try PIRDebugLaunchOptions.makeScansDue(jobs, database: resources.database)
+            let previousBrokerURLs = settings.debugTestBrokerURLs
+            settings.debugTestBrokerURLs = brokerURLs
+            resources.queueManager.startImmediateScanOperationsIfPermitted(showWebView: false, isAuthenticatedUser: isAuthenticated,
+                                                                           jobDependencies: resources.jobDependencies, errorHandler: nil) {
+                settings.debugTestBrokerURLs = previousBrokerURLs
+            }
+            return DebugImmediateScans(queued: jobs, requested: brokerURLs)
+        }
+    }
+
     /// Mirrors `saveProfile`, capturing the scan plan between the save and the initial scans that change it.
     @MainActor
     public func seedProfileForDebugLaunch(_ profile: DataBrokerProtectionCore.DataBrokerProtectionProfile,
@@ -976,6 +1025,7 @@ extension DataBrokerProtectionIOSManager {
             try deleteAllUserProfileData()
             freemiumDBPUserStateManager.resetAllState()
         }
+        managedSeed.applyBrokerSelection(to: resources.jobDependencies.dataBrokerProtectionSettings)
         // A fresh install's first broker update can remove bundled brokers after the plan names them.
         try? await refreshRemoteBrokerJSON()
         try await saveProfileAndPrepareForInitialScans(profile)
@@ -1102,6 +1152,7 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DataBrokerProtectionVi
                                                   userEventsDelegate: self,
                                                   privacyConfigManager: self.privacyConfigManager,
                                                   contentScopeProperties: contentScopeProperties,
+                                                  emailOptOutFeatureFlagger: featureFlagger,
                                                   webUISettings: DataBrokerProtectionWebUIURLSettings(.dbp),
                                                   openURLHandler: quickLinkOpenURLHandler,
                                                   feedbackViewCreator: feedbackViewCreator,

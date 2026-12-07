@@ -29,13 +29,37 @@ public struct DBPUIFeatureConfigurationResponse: Encodable {
     public let excludeVpnTraffic: Bool
     public let brokerRemovalEnabled: Bool
     public let needBackgroundAppRefresh: Bool
+    /// Tells the dashboard whether to show the Needs you list.
+    public let userAssistanceEnabled: Bool
+    public let emailOptOutEnabled: Bool
+    public let canSendEmail: Bool
 
-    public init(useUnifiedFeedback: Bool, excludeVpnTraffic: Bool, brokerRemovalEnabled: Bool, needBackgroundAppRefresh: Bool) {
+    public init(useUnifiedFeedback: Bool,
+                excludeVpnTraffic: Bool,
+                brokerRemovalEnabled: Bool,
+                needBackgroundAppRefresh: Bool,
+                userAssistanceEnabled: Bool = false,
+                emailOptOutEnabled: Bool = false,
+                canSendEmail: Bool = false) {
         self.useUnifiedFeedback = useUnifiedFeedback
         self.excludeVpnTraffic = excludeVpnTraffic
         self.brokerRemovalEnabled = brokerRemovalEnabled
         self.needBackgroundAppRefresh = needBackgroundAppRefresh
+        self.userAssistanceEnabled = userAssistanceEnabled
+        self.emailOptOutEnabled = emailOptOutEnabled
+        self.canSendEmail = canSendEmail
     }
+}
+
+/// Answers the dashboard's requests about brokers that need the user. On macOS the main app forwards them to the background agent.
+public protocol DBPUIAssistedOptOutsDelegate: AnyObject {
+    var isUserAssistanceEnabled: Bool { get }
+    func getAssistedOptOuts() async -> AssistedOptOutList
+    func startAssistedOptOut(id: String) async
+}
+
+struct DBPUIStartAssistedOptOutRequest: Decodable {
+    let id: String
 }
 
 public protocol DBPUIHandshakeDelegate: AnyObject {
@@ -63,6 +87,19 @@ public protocol DBPUICommunicationDelegate: AnyObject {
     func removeOptOutFromDashboard(_ id: Int64) async
     func needBackgroundAppRefresh() async -> Bool
     func enableBackgroundAppRefresh() async
+    func isEmailOptOutEnabled() -> Bool
+    func canSendEmail() async -> Bool
+    func openOptOutEmail(_ request: DBPUIOpenOptOutEmailRequest) async -> DBPUIOpenOptOutEmailResult
+    func confirmOptOutEmailSent(recordIds: [Int64]) async
+}
+
+public extension DBPUICommunicationDelegate {
+    func isEmailOptOutEnabled() -> Bool { false }
+    func canSendEmail() async -> Bool { false }
+    func openOptOutEmail(_ request: DBPUIOpenOptOutEmailRequest) async -> DBPUIOpenOptOutEmailResult {
+        DBPUIOpenOptOutEmailResult(sent: false)
+    }
+    func confirmOptOutEmailSent(recordIds: [Int64]) async {}
 }
 
 public enum DBPUIReceivedMethodName: String {
@@ -88,11 +125,16 @@ public enum DBPUIReceivedMethodName: String {
     case setVPNBypassSetting = "setVpnExclusionSetting"
     case removeOptOutFromDashboard
     case enableBackgroundAppRefresh
+    case getAssistedOptOuts
+    case startAssistedOptOut
+    case openOptOutEmail
+    case confirmOptOutEmailSent
 }
 
 public enum DBPUISendableMethodName: String {
     case setState
     case backgroundAppRefreshDidChange
+    case assistedOptOutsDidChange
 }
 
 public struct DBPUICommunicationLayer: Subfeature {
@@ -108,6 +150,7 @@ public struct DBPUICommunicationLayer: Subfeature {
     private let outboundBroker: UserScriptMessageBroker = UserScriptMessageBroker(context: "dbpui", requiresRunInPageContentWorld: true)
 
     weak public var delegate: DBPUICommunicationDelegate?
+    weak public var assistedOptOutsDelegate: DBPUIAssistedOptOutsDelegate?
     weak private var handshakeDelegate: DBPUIHandshakeDelegate?
 
     private enum Constants {
@@ -116,11 +159,13 @@ public struct DBPUICommunicationLayer: Subfeature {
 
     public init(webURLSettings: DataBrokerProtectionWebUIURLSettingsRepresentable,
                 handshakeDelegate: DBPUIHandshakeDelegate,
+                assistedOptOutsDelegate: DBPUIAssistedOptOutsDelegate? = nil,
                 vpnBypassService: VPNBypassServiceProvider? = nil,
                 privacyConfig: PrivacyConfigurationManaging,
                 keyRevocationChecker: BrokerBundleKeyRevocationChecker) {
         self.webURLSettings = webURLSettings
         self.handshakeDelegate = handshakeDelegate
+        self.assistedOptOutsDelegate = assistedOptOutsDelegate
         self.vpnBypassService = vpnBypassService
         self.privacyConfig = privacyConfig
         self.keyRevocationChecker = keyRevocationChecker
@@ -158,6 +203,10 @@ public struct DBPUICommunicationLayer: Subfeature {
         case .setVPNBypassSetting: return setVPNBypassSetting
         case .removeOptOutFromDashboard: return removeOptOutFromDashboard
         case .enableBackgroundAppRefresh: return enableBackgroundAppRefresh
+        case .getAssistedOptOuts: return getAssistedOptOuts
+        case .startAssistedOptOut: return startAssistedOptOut
+        case .openOptOutEmail: return openOptOutEmail
+        case .confirmOptOutEmailSent: return confirmOptOutEmailSent
         }
 
     }
@@ -377,8 +426,33 @@ public struct DBPUICommunicationLayer: Subfeature {
             useUnifiedFeedback: privacyConfig.privacyConfig.isSubfeatureEnabled(PrivacyProSubfeature.useUnifiedFeedback),
             excludeVpnTraffic: vpnBypassService?.isSupported ?? false,
             brokerRemovalEnabled: true,
-            needBackgroundAppRefresh: await delegate?.needBackgroundAppRefresh() ?? false
+            needBackgroundAppRefresh: await delegate?.needBackgroundAppRefresh() ?? false,
+            userAssistanceEnabled: assistedOptOutsDelegate?.isUserAssistanceEnabled ?? false,
+            emailOptOutEnabled: delegate?.isEmailOptOutEnabled() ?? false,
+            canSendEmail: await delegate?.canSendEmail() ?? false
         )
+    }
+
+    func getAssistedOptOuts(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return AssistedOptOutList(optOuts: []) }
+
+        return await assistedOptOutsDelegate?.getAssistedOptOuts() ?? AssistedOptOutList(optOuts: [])
+    }
+
+    func startAssistedOptOut(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
+        guard let data = try? JSONSerialization.data(withJSONObject: params),
+              let request = try? JSONDecoder().decode(DBPUIStartAssistedOptOutRequest.self, from: data) else {
+            throw DBPUIError.malformedRequest
+        }
+        await assistedOptOutsDelegate?.startAssistedOptOut(id: request.id)
+        return nil
+    }
+
+    public func sendAssistedOptOutsDidChange(_ list: AssistedOptOutList, into webView: WKWebView) {
+        guard !isPaused else { return }
+        outboundBroker.push(method: DBPUISendableMethodName.assistedOptOutsDidChange.rawValue, params: list, for: self, into: webView)
     }
 
     func openSendFeedbackModal(params: Any, original: WKScriptMessage) async throws -> Encodable? {
@@ -423,6 +497,31 @@ public struct DBPUICommunicationLayer: Subfeature {
 
     func enableBackgroundAppRefresh(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         await delegate?.enableBackgroundAppRefresh()
+        return nil
+    }
+
+    func openOptOutEmail(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return updateRequiredResponse }
+
+        guard let data = try? JSONSerialization.data(withJSONObject: params),
+              let request = try? JSONDecoder().decode(DBPUIOpenOptOutEmailRequest.self, from: data) else {
+            Logger.dataBrokerProtection.error("Failed to parse openOptOutEmail message")
+            throw DBPUIError.malformedRequest
+        }
+
+        return await delegate?.openOptOutEmail(request) ?? DBPUIOpenOptOutEmailResult(sent: false)
+    }
+
+    func confirmOptOutEmailSent(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard !isPaused else { return nil }
+
+        guard let data = try? JSONSerialization.data(withJSONObject: params),
+              let request = try? JSONDecoder().decode(DBPUIConfirmOptOutEmailSentRequest.self, from: data) else {
+            Logger.dataBrokerProtection.error("Failed to parse confirmOptOutEmailSent message")
+            throw DBPUIError.malformedRequest
+        }
+
+        await delegate?.confirmOptOutEmailSent(recordIds: request.recordIds)
         return nil
     }
 }

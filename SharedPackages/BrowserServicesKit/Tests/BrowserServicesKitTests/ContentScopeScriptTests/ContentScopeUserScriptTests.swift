@@ -26,6 +26,7 @@ import XCTest
 @testable import BrowserServicesKit
 @testable import UserScript
 
+@MainActor
 final class ContentScopeUserScriptTests: XCTestCase {
 
     let generatorConfig = "generatorConfig"
@@ -56,8 +57,8 @@ final class ContentScopeUserScriptTests: XCTestCase {
         return result
     }
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         properties = ContentScopeProperties(gpcEnabled: false, sessionKey: "", messageSecret: "", featureToggles: ContentScopeFeatureToggles(emailProtection: false, emailProtectionIncontextSignup: false, credentialsAutofill: false, identitiesAutofill: false, creditCardsAutofill: false, credentialsSaving: false, passwordGeneration: false, inlineIconCredentials: false, thirdPartyCredentialsProvider: false, unknownUsernameCategorization: false, partialFormSaves: false, passwordVariantCategorization: true, inputFocusApi: false, autocompleteAttributeSupport: false), currentCohorts: [experimentData])
         configGenerator = MockCSSPrivacyConfigGenerator()
         mockPrivacyConfigurationManager = MockPrivacyConfigurationManager(privacyConfig: MockPrivacyConfiguration(),
@@ -65,10 +66,10 @@ final class ContentScopeUserScriptTests: XCTestCase {
         mockPrivacyConfigurationManager.currentConfigString = managerConfig
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         configGenerator = nil
         mockPrivacyConfigurationManager = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testPrivacyConfigurationJSONGeneratorIsUsed() throws {
@@ -115,7 +116,7 @@ final class ContentScopeUserScriptTests: XCTestCase {
         )
         let capturingContentScopeUserScriptDelegate = CapturingContentScopeUserScriptDelegate()
         contentScopeScript.delegate = capturingContentScopeUserScriptDelegate
-        let message = await WKScriptMessage.mock(name: ContentScopeScriptContext.contentScopeIsolated.messagingContextName, body: mockMessageBody)
+        let message = WKScriptMessage.mock(name: ContentScopeScriptContext.contentScopeIsolated.messagingContextName, body: mockMessageBody)
 
         // WHEN
         let result = await contentScopeScript.userContentController(WKUserContentController(),
@@ -137,7 +138,7 @@ final class ContentScopeUserScriptTests: XCTestCase {
         )
         let capturingContentScopeUserScriptDelegate = CapturingContentScopeUserScriptDelegate()
         contentScopeScript.delegate = capturingContentScopeUserScriptDelegate
-        let message = await WKScriptMessage.mock(name: ContentScopeScriptContext.contentScope().messagingContextName, body: mockMessageBody)
+        let message = WKScriptMessage.mock(name: ContentScopeScriptContext.contentScope().messagingContextName, body: mockMessageBody)
 
         // WHEN
         let result = await contentScopeScript.userContentController(WKUserContentController(),
@@ -160,7 +161,7 @@ final class ContentScopeUserScriptTests: XCTestCase {
                                                             privacyConfigurationJSONGenerator: configGenerator)
         let capturingContentScopeUserScriptDelegate = CapturingContentScopeUserScriptDelegate()
         contentScopeScript.delegate = capturingContentScopeUserScriptDelegate
-        let message = await WKScriptMessage.mock(name: featureName, body: mockMessageBody(featureName: featureName))
+        let message = WKScriptMessage.mock(name: featureName, body: mockMessageBody(featureName: featureName))
 
         // WHEN
         let result = await contentScopeScript.userContentController(WKUserContentController(),
@@ -274,6 +275,32 @@ final class ContentScopeUserScriptTests: XCTestCase {
         XCTAssertEqual(context.fileName, "contentScopeIsolated")
     }
 
+    func testWhenBlankFrameOptimizedThenOnlyIsolatedFileNameChanges() {
+        // GIVEN
+        let isolated = ContentScopeScriptContext.contentScopeIsolated
+        let page = ContentScopeScriptContext.contentScope()
+
+        // THEN
+        XCTAssertEqual(isolated.fileName(isBlankFrameOptimized: true), "contentScopeIsolated.ios")
+        XCTAssertEqual(isolated.fileName(isBlankFrameOptimized: false), "contentScopeIsolated")
+        XCTAssertEqual(page.fileName(isBlankFrameOptimized: true), "contentScope")
+    }
+
+    func testWhenBlankFrameOptimizedThenIsolatedScriptLoadsOptimizedBuild() throws {
+        // WHEN
+        let standard = try ContentScopeUserScript(mockPrivacyConfigurationManager, properties: properties,
+                                                  scriptContext: .contentScopeIsolated,
+                                                  privacyConfigurationJSONGenerator: configGenerator)
+        let optimized = try ContentScopeUserScript(mockPrivacyConfigurationManager, properties: properties,
+                                                   scriptContext: .contentScopeIsolated,
+                                                   privacyConfigurationJSONGenerator: configGenerator,
+                                                   isBlankFrameOptimized: true)
+
+        // THEN
+        XCTAssertFalse(optimized.source.isEmpty)
+        XCTAssertNotEqual(optimized.source, standard.source)
+    }
+
     func testWhenContentScopeIsolatedContextThenMessagingContextNameIsContentScopeScriptsIsolated() {
         // GIVEN
         let context = ContentScopeScriptContext.contentScopeIsolated
@@ -316,6 +343,26 @@ final class ContentScopeUserScriptTests: XCTestCase {
 
     func testWhenBrokerProtectionContextThenSourceIsTheBrokerProtectionBundle() throws {
         XCTAssertLessThan(try source(for: .brokerProtection).count, try source(for: .contentScopeIsolated).count)
+    }
+
+    func testPageTranslationContextRunsIsolatedOnTheIsolatedHandler() {
+        // GIVEN
+        let context = ContentScopeScriptContext.pageTranslation
+
+        // THEN
+        XCTAssertTrue(context.isIsolated)
+        XCTAssertFalse(context.appliesUserUnprotectedDomains)
+        XCTAssertEqual(context.fileName, "pageTranslation")
+        XCTAssertEqual(context.messagingContextName, "contentScopeScriptsIsolated")
+    }
+
+    func testPageTranslationSourceLoads() throws {
+        let source = try source(for: .pageTranslation)
+
+        XCTAssertFalse(source.isEmpty)
+        for placeholder in ["$CONTENT_SCOPE_JSON$", "$USER_PREFERENCES$", "$WEBKIT_MESSAGING_CONFIG$"] {
+            XCTAssertFalse(source.contains(placeholder), placeholder)
+        }
     }
 
     // MARK: - Surrogate tracker data encoding
@@ -460,7 +507,7 @@ final class ContentScopeUserScriptTests: XCTestCase {
             "method": "testMethod",
             "params": [:]
         ]
-        let message = await WKScriptMessage.mock(name: "duckAiDataClearing", body: mockMessageBody)
+        let message = WKScriptMessage.mock(name: "duckAiDataClearing", body: mockMessageBody)
 
         // WHEN
         let result = await contentScopeScript.userContentController(WKUserContentController(), didReceive: message)
@@ -486,7 +533,7 @@ final class ContentScopeUserScriptTests: XCTestCase {
             "method": "testMethod",
             "params": [:]
         ]
-        let message = await WKScriptMessage.mock(name: "duckAiDataClearing", body: mockMessageBody)
+        let message = WKScriptMessage.mock(name: "duckAiDataClearing", body: mockMessageBody)
 
         // WHEN
         let result = await contentScopeScript.userContentController(WKUserContentController(), didReceive: message)
@@ -499,7 +546,8 @@ final class ContentScopeUserScriptTests: XCTestCase {
 
     func testWhenConfigIsInjectedThenItIsParsedFromAStringLiteral() throws {
         // GIVEN
-        configGenerator.config = #"{"features":{"gpc":{"state":"enabled"}}}"#
+        // It has a selectionTools entry, so it's injected as it is.
+        configGenerator.config = #"{"features":{"selectionTools":{"state":"enabled"}}}"#
 
         // WHEN
         let source = try ContentScopeUserScript.generateSource(
@@ -511,7 +559,85 @@ final class ContentScopeUserScriptTests: XCTestCase {
         )
 
         // THEN
-        XCTAssertTrue(source.contains(#"JSON.parse("{\"features\":{\"gpc\":{\"state\":\"enabled\"}}}")"#))
+        XCTAssertTrue(source.contains(#"JSON.parse("{\"features\":{\"selectionTools\":{\"state\":\"enabled\"}}}")"#))
+    }
+
+    // MARK: - Native-gated features
+
+    private static let allScriptContexts: [ContentScopeScriptContext] = [
+        .contentScope(), .contentScopeIsolated, .brokerProtection, .aiChatDataClearing, .aiChatHistory, .pageTranslation
+    ]
+
+    /// The config the page parses, read back from the generated source.
+    private func injectedConfig(for scriptContext: ContentScopeScriptContext = .contentScopeIsolated,
+                                generator: CustomisedPrivacyConfigurationJSONGenerating?) throws -> [String: Any] {
+        let source = try ContentScopeUserScript.generateSource(
+            mockPrivacyConfigurationManager,
+            properties: properties,
+            scriptContext: scriptContext,
+            config: WebkitMessagingConfig(webkitMessageHandlerNames: [], secret: "", hasModernWebkitAPI: true),
+            privacyConfigurationJSONGenerator: generator
+        )
+        let stringLiteralsParsed = try NSRegularExpression(pattern: #"JSON\.parse\(("(?:[^"\\]|\\.)*")\)"#)
+        for match in stringLiteralsParsed.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+            guard let range = Range(match.range(at: 1), in: source),
+                  let json = try? JSONDecoder().decode(String.self, from: Data(source[range].utf8)),
+                  let config = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                  config["features"] != nil else { continue }
+            return config
+        }
+        return try XCTUnwrap(nil, "No injected config found in the \(scriptContext) source")
+    }
+
+    private func selectionToolsState(_ config: [String: Any]) -> String? {
+        ((config["features"] as? [String: Any])?["selectionTools"] as? [String: Any])?["state"] as? String
+    }
+
+    // A platform-specific C-S-S feature runs when its entry is missing, with nothing native listening.
+    func testWhenConfigHasNoSelectionToolsEntryThenEveryScriptGetsItDisabled() throws {
+        configGenerator.config = #"{"features":{"gpc":{"state":"enabled"}}}"#
+
+        for context in Self.allScriptContexts {
+            let injected = try injectedConfig(for: context, generator: configGenerator)
+
+            XCTAssertEqual(selectionToolsState(injected), "disabled", "\(context)")
+            XCTAssertEqual(((injected["features"] as? [String: Any])?["gpc"] as? [String: Any])?["state"] as? String, "enabled", "\(context)")
+        }
+    }
+
+    func testWhenConfigHasASelectionToolsEntryThenItIsInjectedUnchanged() throws {
+        for state in ["enabled", "disabled"] {
+            let config: [String: Any] = ["features": ["selectionTools": ["state": state, "exceptions": [], "settings": ["showToolbar": true]]]]
+            configGenerator.config = String(bytes: try JSONSerialization.data(withJSONObject: config), encoding: .utf8)
+
+            let injected = try injectedConfig(generator: configGenerator)
+
+            XCTAssertEqual(injected as NSDictionary, config as NSDictionary, state)
+        }
+    }
+
+    func testWhenNoGeneratedConfigThenTheManagersConfigGetsSelectionToolsDisabled() throws {
+        configGenerator.config = nil
+        mockPrivacyConfigurationManager.currentConfigString = #"{"features":{"gpc":{"state":"enabled"}}}"#
+
+        for generator: CustomisedPrivacyConfigurationJSONGenerating? in [configGenerator, nil] {
+            let injected = try injectedConfig(generator: generator)
+
+            XCTAssertEqual(selectionToolsState(injected), "disabled")
+            XCTAssertNotNil((injected["features"] as? [String: Any])?["gpc"])
+        }
+    }
+
+    // A tab builds its page-world and isolated scripts from different configs, one after the other.
+    func testWhenConfigsAlternateThenEachKeepsItsOwnEntry() throws {
+        let missing = #"{"features":{}}"#
+        let enabled = #"{"features":{"selectionTools":{"state":"enabled"}}}"#
+
+        for (config, expected) in [(missing, "disabled"), (enabled, "enabled"), (missing, "disabled"), (enabled, "enabled")] {
+            configGenerator.config = config
+
+            XCTAssertEqual(selectionToolsState(try injectedConfig(generator: configGenerator)), expected)
+        }
     }
 
     func testPrivacyConfigReplacementsRoundTripCharactersThatNeedEscaping() throws {

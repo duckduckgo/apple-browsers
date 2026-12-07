@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
@@ -341,9 +342,11 @@ class WorkflowTests(unittest.TestCase):
 
     def test_selftest_only_reads_native_endpoints_and_reports_owned_cleanup(self):
         self.auth_diagnostics["pirEndpoint"] = "https://dbp-staging.duckduckgo.com"
-        args = pir.parser().parse_args(["selftest", "--platform", "ios", "--evidence-dir", str(self.directory / "evidence")])
+        args = pir.parser().parse_args(["selftest", "--platform", "ios", "--evidence-dir", str(self.directory / "evidence"),
+                                        "--launch-profile", '{"privacyConfigURL": "https://example.com/config.json"}'])
         result = self.execute_args(args)
         self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(self.instances[-1].kwargs["launch_profile"], {"privacyConfigURL": "https://example.com/config.json"})
         self.assertTrue(result["cleanup"]["stopped"])
         self.assertEqual(result["brokerRequests"], 0)
         self.assertFalse(self.instances[-1].snapshots_enabled)
@@ -386,6 +389,35 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(result["cleanup"]["stopped"])
         self.assertTrue(all(method == "GET" for method, *_ in self.calls))
 
+    def test_target_applies_only_to_macos_vm_commands_and_ssh_host_names(self):
+        evidence = str(self.directory / "evidence")
+        for argv, message in ((["selftest", "--platform", "ios", "--target", "vm"], "--target applies only"),
+                              (["scheduler", "observe", "--platform", "macos", "--target", "vm-1", "--since",
+                                "2026-01-01T00:00:00Z", "--job", "a.com", "1"], "--target applies only"),
+                              (["selftest", "--platform", "macos", "--target=-oProxyCommand=x"], "ssh Host name"),
+                              (["selftest", "--platform", "macos", "--target", "vm 1"], "ssh Host name"),
+                              (["selftest", "--platform", "macos", "--target", "../vm-1"], "ssh Host name")):
+            with self.subTest(argv=argv), self.assertRaisesRegex(ValueError, message):
+                pir.execute(pir.parser().parse_args([*argv, "--evidence-dir", evidence]), self.Runtime)
+        self.assertEqual(self.instances, [])
+
+    def test_macos_target_runs_in_the_vm_runtime_and_is_kept_in_the_rerun(self):
+        self.auth_diagnostics["pirEndpoint"] = "https://dbp-staging.duckduckgo.com"
+        fake_vm = types.ModuleType("vm")
+        fake_vm.VMRuntime = self.Runtime
+        args = pir.parser().parse_args(["selftest", "--platform", "macos", "--target", "vm-1",
+                                        "--evidence-dir", str(self.directory / "evidence")])
+
+        def client(evidence, port, instance, redactor):
+            return self.original_client(evidence, self.server_port, instance, redactor)
+        with patch.dict(sys.modules, vm=fake_vm), patch.object(pir, "Client", side_effect=client), \
+                contextlib.redirect_stdout(io.StringIO()):
+            result = pir.execute(args)
+        self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(self.instances[-1].kwargs["target"], "vm-1")
+        self.assertTrue(result["cleanup"]["stopped"])
+        self.assertIn("--target vm-1", result["rerun"])
+
     def test_redaction_handles_nested_echoes_without_changing_json_types(self):
         for token in (self.token, "true", "42"):
             original = dict(echo=token, quoted=json.dumps(token), authenticated=True, count=42)
@@ -411,6 +443,52 @@ class WorkflowTests(unittest.TestCase):
                 pir.execute(self.args(), self.Runtime)
             self.config = original
         self.assertEqual(self.instances, [])
+
+    def test_launch_profile_reaches_runtime_launch_evidence_and_rerun(self):
+        profile = self.input_directory / "launch-profile.json"
+        profile.write_text('{"featureFlags": {"x": true}}')
+        result = self.execute("--launch-profile", str(profile))
+        self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(self.instances[-1].kwargs["launch_profile"], {"featureFlags": {"x": True}})
+        source = dict(reference=str(profile.resolve()), sha256=pir.sha256(profile.read_bytes()))
+        self.assertEqual(result["launch"]["launchProfile"]["source"], source)
+        self.assertEqual(json.loads((Path(result["evidence"]) / "launch.json").read_text())["launchProfile"]["source"], source)
+        self.assertIn(pir.shlex.join(["--launch-profile", str(profile.resolve())]), result["rerun"])
+        inline = '{"privacyConfigURL": "https://example.com/config.json"}'
+        result = self.execute("--launch-profile", inline)
+        self.assertEqual(result["launch"]["launchProfile"]["source"], dict(inline={"privacyConfigURL": "https://example.com/config.json"}))
+        self.assertIn(pir.shlex.join(["--launch-profile", inline]), result["rerun"])
+
+    def test_rejected_launch_profile_is_inconclusive_with_profile_and_line_in_evidence(self):
+        failed = 'LAUNCH_PROFILE_FAILED Unknown key "featureFlag.x".'
+        self.launch_error = f"The app did not apply its launch profile: {failed}"
+        original = self.Runtime.__init__
+
+        def init(runtime, *args, **kwargs):
+            original(runtime, *args, **kwargs)
+            runtime.launch_profile, runtime.launch_profile_result = {"featureFlag.x": True}, failed
+        self.Runtime.__init__ = init
+        result = self.execute("--launch-profile", '{"featureFlag.x": true}')
+        self.assertEqual(result["status"], "inconclusive", result)
+        self.assertIn(failed, result["reason"])
+        recorded = json.loads((Path(result["evidence"]) / "result.json").read_text())["launchProfile"]
+        self.assertEqual(recorded, dict(source=dict(inline={"featureFlag.x": True}), merged={"featureFlag.x": True}, result=failed))
+
+    def test_launch_profile_is_ios_only_and_validated_before_launch(self):
+        evidence = str(self.directory / "evidence")
+        for argv, message in ((["run", "--platform", "macos", "--config", "/absent.json"], "only to iOS"),
+                              (["build", "--platform", "ios"], "only to run, selftest"),
+                              (["scheduler", "observe", "--platform", "ios", "--since", "2026-01-01T00:00:00Z",
+                                "--job", "a.com", "1"], "only to run, selftest")):
+            with self.subTest(argv=argv), self.assertRaisesRegex(ValueError, message):
+                pir.execute(pir.parser().parse_args([*argv, "--launch-profile", "{}", "--evidence-dir", evidence]), self.Runtime)
+        for profile, message in (('{"internalUser": false}', "internalUser true"), ('{"tabs": []}', "tabs")):
+            with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, message):
+                pir.execute(self.args("--check-config", "--launch-profile", profile), self.Runtime)
+        self.assertEqual(self.instances, [])
+        valid = pir.execute(self.args("--check-config", "--launch-profile", '{"privacyConfigURL": "https://example.com/config.json"}'), self.Runtime)
+        self.assertEqual(valid["launchProfile"], dict(inline={"privacyConfigURL": "https://example.com/config.json"}))
+        self.assertFalse((self.directory / "evidence").exists())
 
     def test_optout_can_use_existing_subscription_without_injected_token(self):
         self.configure_auth()

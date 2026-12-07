@@ -860,7 +860,8 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             isFireModeEnabled: true,
             shouldShowImageGeneration: omnibarDependencies.featureFlagger.isFeatureOn(.aiChatNativeSidebar),
             usesFloatingAIChrome: floatingUIManager.isDuckAIAndInputLiquidGlassEnabled,
-            layout: AIChatTabChatHeaderView.Layout(featureFlagger: omnibarDependencies.featureFlagger)
+            layout: AIChatTabChatHeaderView.Layout(featureFlagger: omnibarDependencies.featureFlagger,
+                                                   homeButton: AIChatTabHomeButtonFeature(featureFlagger: omnibarDependencies.featureFlagger))
         )
         header.isUserInteractionEnabled = false
 
@@ -921,6 +922,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         inputController.text = state.text
         inputController.refreshPlaceholderForCurrentMode()
         inputController.setFlankingAccessoriesVisible(.all)
+        inputController.concentricHost = coordinator.aiTabCollapsedBarConcentricHost
         liveChromeControllers.append(inputController)
     }
 

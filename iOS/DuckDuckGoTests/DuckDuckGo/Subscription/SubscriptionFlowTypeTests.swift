@@ -22,8 +22,7 @@ import BrowserServicesKit
 import Common
 import PrivacyConfig
 import FeatureFlags_iOS
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 final class SubscriptionFlowTypeTests: XCTestCase {

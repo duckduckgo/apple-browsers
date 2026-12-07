@@ -114,13 +114,25 @@ final class WindowControllersManager: WindowControllersManagerProtocol {
     init(pinnedTabsManagerProvider: PinnedTabsManagerProviding,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
          internalUserDecider: InternalUserDecider,
-         featureFlagger: FeatureFlagger,
-         pinningManager: PinningManager) {
+         pinningManager: PinningManager,
+         featureFlagger: FeatureFlagger) {
         self.pinnedTabsManagerProvider = pinnedTabsManagerProvider
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
         self.internalUserDecider = internalUserDecider
-        self.featureFlagger = featureFlagger
         self.pinningManager = pinningManager
+        pasteTextFlagCancellable = featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .filter { !featureFlagger.isFeatureOn(.aiChatPasteText) }
+            .sink { [weak self] in self?.clearAIChatPastedTexts() }
+    }
+
+    /// Unselected tabs and shared pins outlive any omnibar, so their pasted texts would come back with the flag.
+    private func clearAIChatPastedTexts() {
+        let tabs = allTabCollectionViewModels.flatMap(\.tabCollection.loadedTabs)
+            + pinnedTabsManagerProvider.currentPinnedTabManagers.flatMap(\.tabCollection.loadedTabs)
+        for tab in tabs {
+            tab.addressBarSharedTextState.setAIChatPastedTexts([])
+        }
     }
 
     /**
@@ -143,8 +155,8 @@ final class WindowControllersManager: WindowControllersManagerProtocol {
     var pinnedTabsManagerProvider: PinnedTabsManagerProviding
     private let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     private let internalUserDecider: InternalUserDecider
-    private let featureFlagger: FeatureFlagger
     private let pinningManager: PinningManager
+    private var pasteTextFlagCancellable: AnyCancellable?
 
     /// find Main Window Controller being currently interacted with even when ⌘-clicked in background
     func mainWindowController(for sourceWindow: NSWindow?) -> MainWindowController? {
@@ -508,7 +520,7 @@ extension WindowControllersManager {
 
     /// Shows the Subscription feedback modal
     func showShareFeedbackModal(source: UnifiedFeedbackSource = .default) {
-        let feedbackFormViewController = UnifiedFeedbackFormViewController(source: source, featureFlagger: featureFlagger)
+        let feedbackFormViewController = UnifiedFeedbackFormViewController(source: source)
         let feedbackFormWindowController = feedbackFormViewController.wrappedInWindowController()
 
         guard let feedbackFormWindow = feedbackFormWindowController.window else {

@@ -89,6 +89,76 @@ final class ContextualDaxDialogsFactoryTests: XCTestCase {
         XCTAssertEqual(reporter.shownDialog, dialogType)
     }
 
+    func testWhenMakeRebrandedViewForThatsDuckAIThenDialogShownPixelIsFired() {
+        // GIVEN
+        let factory = RebrandedContextualDaxDialogsFactory(onboardingPixelReporter: reporter, fireCoordinator: fireCoordinator)
+
+        // WHEN
+        _ = factory.makeView(for: .thatsDuckAI, delegate: delegate, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {}, onFireButtonPressed: {}, onSuggestionPressed: {})
+
+        // THEN
+        XCTAssertEqual(reporter.shownDialog, .thatsDuckAI)
+    }
+
+    func testWhenMakeRebrandedBubbleForThatsDuckAIThenThatsDuckAIDialogIsUsedInsteadOfFireDialog() {
+        // GIVEN
+        let factory = RebrandedContextualDaxDialogsFactory(onboardingPixelReporter: reporter, fireCoordinator: fireCoordinator)
+
+        // WHEN
+        let result = factory.makeBubbleView(for: .thatsDuckAI, delegate: delegate, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {}, onFireButtonPressed: {}, onSuggestionPressed: {})
+
+        // THEN
+        XCTAssertNotNil(find(OnboardingRebranding.OnboardingThatsDuckAIDialog.self, in: result))
+        XCTAssertNil(find(OnboardingRebranding.OnboardingFireDialog.self, in: result))
+    }
+
+    func testWhenMakeRebrandedBubbleForTryDuckAIThenTryDuckAIDialogIsUsedInsteadOfHighFive() {
+        // GIVEN
+        let factory = RebrandedContextualDaxDialogsFactory(onboardingPixelReporter: reporter, fireCoordinator: fireCoordinator)
+
+        // WHEN
+        let result = factory.makeBubbleView(for: .tryDuckAI, delegate: delegate, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {}, onFireButtonPressed: {}, onSuggestionPressed: {})
+
+        // THEN
+        XCTAssertNotNil(find(OnboardingRebranding.OnboardingTryDuckAIDialogContent.self, in: result))
+        XCTAssertNil(find(OnboardingRebranding.OnboardingEndOfJourneyDialogContent.self, in: result))
+    }
+
+    func testWhenRebrandedEndingIsShownThenOnboardingFinishedIsMeasuredWithShown() {
+        for ending in [ContextualDialogType.highFive, .tryDuckAI] {
+            // GIVEN
+            reporter = CapturingOnboardingPixelReporter()
+            let factory = RebrandedContextualDaxDialogsFactory(onboardingPixelReporter: reporter, fireCoordinator: fireCoordinator)
+
+            // WHEN building only the content, as SwiftUI may do again
+            _ = factory.makeBubbleView(for: ending, delegate: delegate, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {}, onFireButtonPressed: {}, onSuggestionPressed: {})
+
+            // THEN
+            XCTAssertFalse(reporter.measureLastDialogShownCalled, "\(ending)")
+
+            // WHEN
+            _ = factory.makeView(for: ending, delegate: delegate, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {}, onFireButtonPressed: {}, onSuggestionPressed: {})
+
+            // THEN
+            XCTAssertTrue(reporter.measureLastDialogShownCalled, "\(ending)")
+            XCTAssertEqual(reporter.shownDialog, ending)
+        }
+    }
+
+    func testWhenTryDuckAIThenTheDialogClosesAndDuckAIOpens() {
+        // GIVEN
+        var dismissed = false
+
+        // WHEN
+        RebrandedContextualDaxDialogsFactory.tryDuckAIAction(delegate: delegate, onboardingPixelReporter: reporter, onDismiss: { dismissed = true })()
+
+        // THEN
+        XCTAssertTrue(reporter.measureTryDuckAIPressedCalled)
+        XCTAssertTrue(dismissed)
+        XCTAssertTrue(delegate.didNavigateToCalled)
+        XCTAssertEqual(delegate.capturedUrlString, AIChatRemoteSettings().aiChatURL.absoluteString)
+    }
+
     // MARK: - Default Onboarding
 
     func testWhenMakeViewForTryASearchThenOnboardingTrySearchDialogViewCreatedAndOnActionExpectedSearchOccurs() throws {
@@ -432,6 +502,7 @@ class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     var gotItPressedDialog: ContextualDialogType?
     var subscriptionUpsellAcceptedCalled = false
     var subscriptionUpsellDeclinedCalled = false
+    var measureTryDuckAIPressedCalled = false
 
     func measureFireButtonSkipped() {
         measureFireButtonSkippedCalled = true
@@ -485,6 +556,13 @@ class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
 
     func measureSubscriptionUpsellDeclined() {
         subscriptionUpsellDeclinedCalled = true
+    }
+
+    func measureTryDuckAIPressed() {
+        measureTryDuckAIPressedCalled = true
+    }
+
+    func measureThatsDuckAITriggered(by trigger: ThatsDuckAITrigger) {
     }
 }
 extension CapturingOnboardingNavigationDelegate: OnboardingNavigationDelegate {}

@@ -224,7 +224,6 @@ private extension MainViewController {
     }
 
     func handleShowOmnibarEditingIntent(height: CGFloat, pendingHeight: CGFloat?) {
-        warmSearchTokenIfEligible()
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput {
             showInlineNewTabPageInput(coordinator: coordinator, height: height, pendingHeight: pendingHeight)
@@ -289,6 +288,8 @@ private extension MainViewController {
         if let omnibarPlaceholderWindowX {
             coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
         }
+
+        holdBottomInputForNewTabOpening(coordinator: coordinator)
 
         if isLogoToLogo {
             // Hide the NTP logo during the seamless logo→logo focus so it doesn't double with the
@@ -367,11 +368,7 @@ private extension MainViewController {
                 coordinator?.contentViewController.beginDismissFade()
             }
             let additionalAnimations: () -> Void = { [weak self] in
-                coordinator?.viewController.applyOmnibarEditingDismissPose()
                 self?.updateLegacyContentInsetForDismiss(coordinator: coordinator)
-                if let coordinator, let omnibarPlaceholderWindowX {
-                    coordinator.viewController.alignVisibleTextLeadingEdge(toWindowX: omnibarPlaceholderWindowX)
-                }
                 if fadesForFloatingBottom {
                     if !isSeamlessHandoff {
                         unifiedInputContentContainer.alpha = 0
@@ -381,6 +378,7 @@ private extension MainViewController {
             }
             viewCoordinator.hideUnifiedToggleInputOmnibar(
                 reattachingOmnibar: reattachingOmnibar,
+                omnibarPlaceholderWindowX: omnibarPlaceholderWindowX,
                 additionalAnimations: additionalAnimations,
                 interruptCleanup: restoreNTPChromeIfNeeded,
                 resigningInput: { coordinator?.viewController.deactivateInput() },
@@ -429,6 +427,7 @@ private extension MainViewController {
     }
 
     func applyBottomOmnibarAnchor(_ state: UnifiedToggleInputDisplayState.OmnibarState) {
+        guard !isBottomInputHeldForTravel else { return }
         switch state {
         case .active:
             viewCoordinator.restoreNavBarToKeyboardForOmnibarActive()

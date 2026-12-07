@@ -476,4 +476,14 @@ final class RollingEightDaysIntTests: XCTestCase {
         // Verify values
         XCTAssertEqual(decoded3.allValues, [1, 1, 1])
     }
+
+    func testDecodesDataEncodedBeforeMove() throws {
+        let json = #"{"lastDay":758826000,"values":[{"unknown":{}},{"unknown":{}},{"unknown":{}},{"unknown":{}},{"unknown":{}},{"value":{"_0":2}},{"unknown":{}},{"value":{"_0":1}}]}"#
+        let expectedLastDay = Calendar.eastern.date(from: DateComponents(year: 2025, month: 1, day: 17, hour: 12))!
+
+        let decoded = try JSONDecoder().decode(RollingEightDaysInt.self, from: Data(json.utf8))
+
+        XCTAssertEqual(decoded.values, [.unknown, .unknown, .unknown, .unknown, .unknown, .value(2), .unknown, .value(1)])
+        XCTAssertEqual(decoded.lastDay, expectedLastDay)
+    }
 }

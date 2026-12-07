@@ -21,6 +21,7 @@ import XCTest
 @_spi(Testing) import Persistence
 import Bookmarks
 import DDGSync
+@_spi(Testing) import WideEvent
 import History
 import BrowserServicesKit
 import RemoteMessaging
@@ -28,12 +29,13 @@ import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 import SystemSettingsPiPTutorialTestSupport
 import Combine
 import PrivacyConfig
+import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
 
@@ -51,6 +53,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
     private var makeHost: ((HomePageConfiguration) -> MainViewController)!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var contextualOnboardingLogicMock: ContextualOnboardingLogicMock!
+    private var onboardingPixelReporter: OnboardingPixelReporterMock!
 
     let mockWebsiteDataManager = MockWebsiteDataManager()
     let keyValueStore: ThrowingKeyValueStoring = MockKeyValueFileStore()
@@ -93,6 +96,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         let textZoomCoordinatorProvider = MockTextZoomCoordinatorProvider()
         let subscriptionDataReporter = MockSubscriptionDataReporter()
         let onboardingPixelReporter = OnboardingPixelReporterMock()
+        self.onboardingPixelReporter = onboardingPixelReporter
         let tabsPersistence = TabsModelPersistence(normalStore: keyValueStore, fireStore: MockKeyValueFileStore(), legacyStore: MockKeyValueStore())
         let variantManager = MockVariantManager()
         let daxDialogsFactory = ContextualDaxDialogFactory(contextualOnboardingLogic: contextualOnboardingLogicMock,
@@ -109,7 +113,10 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                                                                               internalUserDecider: MockInternalUserDecider(),
                                                                               syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                               webExtensionAvailability: nil,
-                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()))
+                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                              segmentSkipPrefixList: SegmentSkipPrefixListManager(directory: FileManager.default.temporaryDirectory,
+                                                                                                                                  keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                                                                                                  isEnabled: { false }))
 
         let fireModel = TabsModel(tabs: [], desktop: false, mode: .fire)
         let modelProvider = TabsModelProvider(normalTabsModel: tabsModel, fireModeTabsModel: fireModel, persistence: tabsPersistence)
@@ -189,12 +196,12 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: self.keyValueStore),
                 lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: self.keyValueStore),
                 syncAutoRestoreHandler: syncAutoRestoreHandler,
+                syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }),
                 contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                 fireproofing: fireproofing,
                 favicons: Favicons(),
                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                 websiteDataManager: self.mockWebsiteDataManager,
-                appDidFinishLaunchingStartTime: nil,
                 maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
                 aiChatSettings: aiChatSettings,
                 aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger,
@@ -651,6 +658,41 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(contextualOnboardingLogicMock.didCallEnableAddFavoriteFlow)
     }
 
+    // MARK: - iPad tab bar Fire button
+
+    func testWhenDuckAIFireOnboardingIsRunningThenTabsBarFireTapShowsOnboardingFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.awaitingFirstResponse, .active] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertTrue(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertTrue(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenDuckAIFireOnboardingIsNotRunningThenTabsBarKeepsItsOwnFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.idle, .completed] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertFalse(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertFalse(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenTabsBarIsVisibleThenFireConfirmationAnchorsToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = false
+
+        XCTAssertTrue(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
+
+    func testWhenTabsBarIsHiddenThenFireConfirmationDoesNotAnchorToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = true
+
+        XCTAssertFalse(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
 }
 
 @MainActor

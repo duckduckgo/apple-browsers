@@ -322,6 +322,49 @@ public extension NewTabPageDataModel {
         var enablePastedText: Bool?
         /// The paste length that becomes a chip and the cap on typed text plus pastes; absent makes the page use its built-in defaults.
         var pastedTextLimits: OmnibarPastedTextLimits?
+        /// When true, each tab keeps its own model and effort pick, and `selectedModelId` and `selectedReasoningEffort` are the new-chat default.
+        var enablePerTabModelPick: Bool?
+        /// With per-tab picks, the model a tab uses for Create Image when its own model can't create images.
+        var imageGenerationModelId: String?
+        /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
+        var promptSuggestions: OmnibarPromptSuggestions?
+    }
+
+    struct OmnibarPromptSuggestions: Codable, Equatable {
+        public let image: [OmnibarPromptSuggestion]
+        public let file: [OmnibarPromptSuggestion]
+        public let createImage: [OmnibarPromptSuggestion]
+
+        public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
+            self.image = image
+            self.file = file
+            self.createImage = createImage
+        }
+    }
+
+    struct OmnibarPromptSuggestion: Codable, Equatable {
+        public let id: String
+        public let label: String
+        public let text: String
+        public let selection: Selection?
+
+        public init(id: String, label: String, text: String, selection: Selection? = nil) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.selection = selection
+        }
+
+        /// A UTF-16 range in `text`.
+        public struct Selection: Codable, Equatable {
+            public let start: Int
+            public let length: Int
+
+            public init(start: Int, length: Int) {
+                self.start = start
+                self.length = length
+            }
+        }
     }
 
     /// Mirrors `AIChatPromptLimits`: lengths are UTF-16 units, and the cap covers typed text plus every paste.
@@ -337,6 +380,30 @@ public extension NewTabPageDataModel {
 
     struct OmnibarSetImageGenerationActive: Codable, Equatable {
         let active: Bool
+        /// With per-tab picks, the model the tab was on when Create Image turned on.
+        var modelId: String?
+    }
+
+    // MARK: - omnibar_selectModel
+
+    struct OmnibarSelectModelAction: Codable, Equatable {
+        let modelId: String
+        let previousModelId: String?
+
+        public init(modelId: String, previousModelId: String?) {
+            self.modelId = modelId
+            self.previousModelId = previousModelId
+        }
+    }
+
+    // MARK: - omnibar_selectReasoningEffort
+
+    struct OmnibarSelectReasoningEffortAction: Codable, Equatable {
+        let reasoningEffort: String
+
+        public init(reasoningEffort: String) {
+            self.reasoningEffort = reasoningEffort
+        }
     }
 
     // MARK: - omnibar_captureScreenshot

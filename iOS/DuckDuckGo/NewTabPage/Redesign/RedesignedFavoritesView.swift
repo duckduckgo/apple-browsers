@@ -65,8 +65,12 @@ private struct RedesignedFavoritesSection: View {
 
     private var collapsedCapacity: Int { columns.count }
 
-    // Reserve a control column in both presentations so expansion state stays shared.
-    private var hasOverflow: Bool { model.allFavorites.count >= collapsedCapacity }
+    /// The Add tile only nudges toward a first full row, so it hides once favorites fill one.
+    private var showsAddFavorite: Bool {
+        onAddFavorite != nil && model.allFavorites.count < collapsedCapacity
+    }
+
+    private var hasOverflow: Bool { model.allFavorites.count > collapsedCapacity }
 
     private var collapsedFavoriteIDs: Set<Favorite.ID> {
         Set(model.allFavorites.prefix(collapsedCapacity - 1).map(\.id))
@@ -186,9 +190,8 @@ private struct RedesignedFavoritesSection: View {
     @ViewBuilder
     private var favoritesGridItems: some View {
         favorites
-        if onAddFavorite != nil {
+        if showsAddFavorite {
             addFavoriteButton
-                .revealed(!hasOverflow || isExpanded, animation: expansionAnimation, value: isExpanded)
         }
         if hasOverflow {
             expansionButton(expands: false)

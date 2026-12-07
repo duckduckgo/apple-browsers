@@ -137,6 +137,36 @@ final class TabSidebarTests: UITestCase {
         XCTAssertTrue(optionsButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
     }
 
+    func testDraggingRow_reordersTabs() {
+        openPage(titled: "Sidebar First")
+        app.openNewTab()
+        openPage(titled: "Sidebar Second")
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Sidebar First")
+
+        let start = rows["Sidebar Second"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = rows["Sidebar First"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        start.click(forDuration: 0.5, thenDragTo: end)
+
+        let movedFirst = NSPredicate(format: "label == %@", "Sidebar Second")
+        XCTAssertTrue(rows.element(boundBy: 0).wait(for: movedFirst, timeout: UITests.Timeouts.elementExistence),
+                      "Dragging a row above another should move its tab there")
+    }
+
+    func testDraggingRowOutOfSidebar_movesTabToNewWindow() {
+        openPage(titled: "Sidebar Stays")
+        app.openNewTab()
+        openPage(titled: "Sidebar Leaves")
+
+        let row = rows["Sidebar Leaves"]
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.click(forDuration: 0.5, thenDragTo: start.withOffset(CGVector(dx: 400, dy: 0)))
+
+        XCTAssertTrue(app.windows.wait(for: \.count, equals: 2, timeout: UITests.Timeouts.elementExistence),
+                      "Dropping a row away from the sidebar should open its tab in a new window")
+        app.closeWindow()
+        XCTAssertTrue(app.windows.wait(for: \.count, equals: 1, timeout: UITests.Timeouts.elementExistence))
+    }
+
     func testNewWindow_opensInLastLayoutChosen() {
         toggleButton.clickAfterExistenceTestSucceeds()
         assertToggleTitle(Titles.expand)

@@ -359,6 +359,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func refreshUsageLimits(requestingWebView: WKWebView?) {}
     @MainActor func usageLimits() -> NewTabPageDataModel.OmnibarUsageLimits? { nil }
     @MainActor func dismissUsageLimits() {}
+    @MainActor func defaultModelNudgeInputShown(requestingWebView: WKWebView?) {}
+    @MainActor func defaultModelNudgeInputLeft() {}
+    @MainActor func defaultModelNudgeChatSubmitted(modelId: String?) {}
     @MainActor
     func selectUsageLimitsCta(modelId: String?) -> NewTabPageDataModel.OmnibarUsageLimitsCtaOutcome { .handled }
     var usageLimitsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
@@ -394,6 +397,8 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

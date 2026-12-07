@@ -38,12 +38,15 @@ final class UTIFooterController {
     var onTermsOfServiceVisibilityChanged: ((Bool) -> Void)?
     var onAttachmentPrivacyEvent: ((AttachmentPrivacyPixel.Action, UTIAttachmentPrivacyKind) -> Void)?
     var onMessagesChanged: (() -> Void)?
+    /// The nudge's Settings link, already recorded and closed by the time this runs.
+    var onOpenDefaultModelSettings: ((UTIDefaultModelNudgeSettingsRoute) -> Void)?
 
     private let termsOfServiceStore: DuckAiTermsOfServiceStore?
     private let viewModel: DuckAiUsageWarningViewModel?
     private let highUsageNotice: UTIFooterHighUsageNoticeSource?
     private let attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource?
     private let multiTabPromotion: UTIFooterMultiTabPromotionSource?
+    private let defaultModelNudge: UTIFooterDefaultModelNudgeSource?
     private let mapper: UTIFooterMessageMapper
     private let measurement: DuckAiUsageWarningMeasurement
     private let highUsageMeasurement: DuckAiUsageWarningMeasurement
@@ -59,6 +62,10 @@ final class UTIFooterController {
     private var termsOfServiceSendButton: DuckAiTermsOfServiceSendButton = .ask
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
+    private var voiceUnavailableReason: String?
+    static let voiceUnavailableDisplayDuration: TimeInterval = 4
+    private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
+    private var voiceUnavailableHide: DispatchWorkItem?
     private var visibleIDs: Set<UTIFooterItem.ID> = []
     private var reportedTermsOfServiceState = (isVisible: false, isInEffect: false)
     private var retainedMessageIDs: Set<UTIFooterItem.ID>?
@@ -84,17 +91,23 @@ final class UTIFooterController {
          highUsageNotice: UTIFooterHighUsageNoticeSource? = nil,
          attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource? = nil,
          multiTabPromotion: UTIFooterMultiTabPromotionSource? = nil,
+         defaultModelNudge: UTIFooterDefaultModelNudgeSource? = nil,
          mapper: UTIFooterMessageMapper = UTIFooterMessageMapper(),
          measurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          createImagePixelFiring: CreateImagePixelFiring,
          allowsSubscriptionUpsell: @escaping () -> Bool = { true },
-         animator: Animator? = nil) {
+         animator: Animator? = nil,
+         scheduleVoiceUnavailableHide: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
+             DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+         }) {
+        self.scheduleVoiceUnavailableHide = scheduleVoiceUnavailableHide
         self.termsOfServiceStore = termsOfServiceStore
         self.viewModel = viewModel
         self.highUsageNotice = highUsageNotice
         self.attachmentPrivacyNotice = attachmentPrivacyNotice
         self.multiTabPromotion = multiTabPromotion
+        self.defaultModelNudge = defaultModelNudge
         self.mapper = mapper
         self.measurement = measurement
         self.highUsageMeasurement = highUsageMeasurement
@@ -114,6 +127,19 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// Whether the nudge applies follows chat state the footer isn't told about, such as the first prompt landing.
+    func refreshDefaultModelNudge() {
+        guard defaultModelNudge != nil else { return }
+        applyCurrentState()
+    }
+
+    /// The input moved to another tab, page or new chat, so a nudge shown in the previous one stays there.
+    func defaultModelNudgeLeftChat() {
+        guard let defaultModelNudge else { return }
+        defaultModelNudge.leaveChat()
+        applyCurrentState()
+    }
+
     func resetForPoseChange() {
         releaseWaitingMessages()
         measurement.inputSessionEnded()
@@ -121,6 +147,9 @@ final class UTIFooterController {
         viewModel?.clear()
         highUsageNotice?.clear()
         attachmentPrivacyNotice?.clear()
+        voiceUnavailableReason = nil
+        voiceUnavailableHide?.cancel()
+        voiceUnavailableHide = nil
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -183,13 +212,42 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// A tap on greyed-out voice shows why it can't continue the chat for a few seconds. Another tap while it shows
+    /// keeps it up for the full time again. Footer cards aren't announced on their own, and this one answers a tap,
+    /// so VoiceOver reads it once when it appears.
+    func showVoiceUnavailable(_ reason: String) {
+        restartVoiceUnavailableHide()
+        guard voiceUnavailableReason != reason else { return }
+        releaseWaitingMessages()
+        voiceUnavailableReason = reason
+        applyCurrentState()
+        UIAccessibility.post(notification: .announcement, argument: reason)
+    }
+
+    private func restartVoiceUnavailableHide() {
+        voiceUnavailableHide?.cancel()
+        let hide = DispatchWorkItem { [weak self] in self?.syncVoiceUnavailable(nil) }
+        voiceUnavailableHide = hide
+        scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
+    }
+
+    func syncVoiceUnavailable(_ reason: String?) {
+        guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
+        voiceUnavailableReason = reason
+        if reason == nil {
+            voiceUnavailableHide?.cancel()
+            voiceUnavailableHide = nil
+        }
+        applyCurrentState()
+    }
+
     func dismiss(_ id: UTIFooterItem.ID) {
         guard visibleIDs.contains(id), currentMessages.first(where: { $0.id == id })?.message.isDismissible == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable: return
         case .modelSwitch:
             modelSwitchNotice = nil
             createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -198,6 +256,8 @@ final class UTIFooterController {
             viewModel?.dismiss()
         case .multiTabPromotion:
             multiTabPromotion?.dismiss()
+        case .defaultModelNudge:
+            defaultModelNudge?.dismiss()
         case .highUsage:
             highUsageMeasurement.warningDismissed()
             highUsageNotice?.dismissCurrent()
@@ -211,6 +271,9 @@ final class UTIFooterController {
         visibleIDs = next
         if entered.contains(.multiTabPromotion) {
             multiTabPromotion?.recordDisplay()
+        }
+        if entered.contains(.defaultModelNudge) {
+            defaultModelNudge?.recordDisplay()
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -243,6 +306,7 @@ final class UTIFooterController {
 
     func recordPromptSubmitted() {
         multiTabPromotion?.recordPromptSubmitted()
+        defaultModelNudge?.recordPromptSubmitted()
         measurement.promptSubmitted()
         highUsageMeasurement.promptSubmitted()
         modelSwitchNotice = nil
@@ -257,6 +321,16 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+
+    /// Re-checks the nudge, so a tap that lands after the page went away neither records it nor opens anything.
+    func openDefaultModelSettings() {
+        guard visibleIDs.contains(.defaultModelNudge), let defaultModelNudge, defaultModelNudge.isPresented,
+              let route = defaultModelNudge.settingsRoute else { return }
+        beginDismissal()
+        defer { finishDismissal() }
+        defaultModelNudge.recordSettingsOpened()
+        onOpenDefaultModelSettings?(route)
+    }
 
     func performPrimaryAction(_ id: UTIFooterItem.ID) {
         if case .tryForFree = viewModel?.warning?.action, !allowsSubscriptionUpsell() {
@@ -360,6 +434,9 @@ final class UTIFooterController {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
+        if let voiceUnavailableReason {
+            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
+        }
         if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
         if let warning = viewModel?.warning {
             let message = mapper.message(for: warning, allowsSubscriptionUpsell: allowsSubscriptionUpsell())
@@ -368,6 +445,9 @@ final class UTIFooterController {
             }
         }
         if let notice = highUsageNotice?.notice { items.append(.init(id: .highUsage, message: mapper.message(for: notice))) }
+        if defaultModelNudge?.isPresented == true {
+            items.append(.init(id: .defaultModelNudge, message: mapper.defaultModelNudgeMessage()))
+        }
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }

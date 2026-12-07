@@ -37,6 +37,7 @@ final class AIChatPreferences: ObservableObject {
     let promptBarPreferences: PromptBarPreferences
     private let localModelService: AIChatLocalModelService?
     private let confirmLocalModelTurnOn: @MainActor () async -> Bool
+    private let selectionToolsPixels: SelectionToolsInstrumentation
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
@@ -48,7 +49,8 @@ final class AIChatPreferences: ObservableObject {
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager(),
          promptBarPreferences: PromptBarPreferences = Application.appDelegate.promptBarPreferences,
          localModelService: AIChatLocalModelService? = nil,
-         confirmLocalModelTurnOn: @escaping @MainActor () async -> Bool = { NSAlert.turnOnLocalModelConfirmation().runModal() == .OK }) {
+         confirmLocalModelTurnOn: @escaping @MainActor () async -> Bool = { NSAlert.turnOnLocalModelConfirmation().runModal() == .OK },
+         selectionToolsPixels: SelectionToolsInstrumentation = SelectionToolsPixels()) {
         self.storage = storage
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.windowControllersManager = windowControllersManager
@@ -57,6 +59,7 @@ final class AIChatPreferences: ObservableObject {
         self.promptBarPreferences = promptBarPreferences
         self.localModelService = localModelService
         self.confirmLocalModelTurnOn = confirmLocalModelTurnOn
+        self.selectionToolsPixels = selectionToolsPixels
         pageSummariesModel = storage.pageSummariesModel
 
         isAIFeaturesEnabled = storage.isAIFeaturesEnabled
@@ -67,6 +70,8 @@ final class AIChatPreferences: ObservableObject {
         openAIChatInSidebar = storage.openAIChatInSidebar
         shouldAutomaticallySendPageContext = storage.shouldAutomaticallySendPageContext
         showSearchAndDuckAIToggle = storage.showSearchAndDuckAIToggle
+        showSelectionTools = storage.showSelectionTools
+        showSelectionToolsExpanded = storage.showSelectionToolsExpanded
         showDuckAIButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.duckAI)
         showSidebarButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.sidebar)
 
@@ -147,12 +152,29 @@ final class AIChatPreferences: ObservableObject {
             .receive(on: DispatchQueue.main)
             .assign(to: \.showSearchAndDuckAIToggle, onWeaklyHeld: self)
             .store(in: &cancellables)
+
+        // "Hide selection tools" on the toolbar turns the setting off while the pane may be open.
+        storage.showSelectionToolsPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionTools, onWeaklyHeld: self)
+            .store(in: &cancellables)
+
+        storage.showSelectionToolsExpandedPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionToolsExpanded, onWeaklyHeld: self)
+            .store(in: &cancellables)
     }
 
     // Options visibility
 
     var shouldShowAIFeatures: Bool {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
+    }
+
+    var shouldShowSelectionToolsToggles: Bool {
+        featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
 
     var shouldShowPageContextToggle: Bool {
@@ -304,6 +326,27 @@ final class AIChatPreferences: ObservableObject {
         )
     }
 
+    // Only the user's change sends the setting pixel: "Hide selection tools" on the toolbar changes the stored value
+    // and sends its own.
+    var showSelectionToolsBinding: Binding<Bool> {
+        selectionToolsBinding(\.showSelectionTools, setting: .show)
+    }
+
+    var showSelectionToolsExpandedBinding: Binding<Bool> {
+        selectionToolsBinding(\.showSelectionToolsExpanded, setting: .expanded)
+    }
+
+    private func selectionToolsBinding(_ value: ReferenceWritableKeyPath<AIChatPreferences, Bool>, setting: SelectionToolsSetting) -> Binding<Bool> {
+        Binding(
+            get: { self[keyPath: value] },
+            set: { newValue in
+                guard newValue != self[keyPath: value] else { return }
+                self[keyPath: value] = newValue
+                self.selectionToolsPixels.settingChanged(setting, enabled: newValue)
+            }
+        )
+    }
+
     /// Maps a Search Assist frequency to its value-in-name AI Features pixel.
     private static func searchAssistPixel(for frequency: SearchAssistFrequency) -> AIChatPixel {
         switch frequency {
@@ -376,6 +419,14 @@ final class AIChatPreferences: ObservableObject {
 
     @Published var showSearchAndDuckAIToggle: Bool {
         didSet { storage.showSearchAndDuckAIToggle = showSearchAndDuckAIToggle }
+    }
+
+    @Published var showSelectionTools: Bool {
+        didSet { storage.showSelectionTools = showSelectionTools }
+    }
+
+    @Published var showSelectionToolsExpanded: Bool {
+        didSet { storage.showSelectionToolsExpanded = showSelectionToolsExpanded }
     }
 
     @Published var showDuckAIButtonInTabBar: Bool {

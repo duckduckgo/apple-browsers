@@ -7169,6 +7169,30 @@
         }
       }
     },
+    "aichat.default-model-nudge.format" : {
+      "comment" : "Message under the Duck.ai input after the user picked a model other than the default twice. %@ is a link reading Settings that opens Duck.ai Settings at the default model picker; keep the placeholder and position it naturally in the sentence.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can change your default model for all new chats in %@."
+          }
+        }
+      }
+    },
+    "aichat.default-model-nudge.settings" : {
+      "comment" : "Link inserted into the %@ placeholder in aichat.default-model-nudge.format. Opens Duck.ai Settings at the default model picker.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
     "aichat.prompt.over-limit-error" : {
       "comment" : "Error shown under the AI chat prompt input when the prompt is too long to send. Shows how many characters must be removed, using plural substitutions for the count and noun (%#@characters@)",
       "extractionState" : "extracted_with_value",
@@ -9599,6 +9623,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Искать в интернете"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.ask" : {
+      "comment" : "Button on the Duck.ai toolbar over text the user selected on a web page: opens Duck.ai in the sidebar with the selected text attached, so the user can type a question about it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask Duck.ai…"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.hide-tools" : {
+      "comment" : "Menu item in the Duck.ai toolbar on selected text. Turns the toolbar off on every page until it is turned back on in AI Settings",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hide selection tools"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.label" : {
+      "comment" : "Accessible name of the toolbar that appears above text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai actions"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.more" : {
+      "comment" : "Tooltip and accessible name of the Duck.ai toolbar's '…' button on selected text, which opens a menu of further actions and options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "More Duck.ai actions"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.open-ai-settings" : {
+      "comment" : "Menu item in the Duck.ai toolbar on selected text, which opens the AI Features settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open AI Settings"
+          }
+        }
+      }
+    },
+    "aichat.selection-toolbar.sent" : {
+      "comment" : "Brief confirmation shown in the Duck.ai toolbar on selected text after an action has been sent to the Duck.ai sidebar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent to Duck.ai"
           }
         }
       }
@@ -41418,6 +41514,18 @@
         }
       }
     },
+    "duckai.menu.translate-and-summarize" : {
+      "comment" : "Duck.ai menu item shown on a page in another language. It opens the sidebar with the page attached and asks Duck.ai to translate and summarize it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate and Summarize"
+          }
+        }
+      }
+    },
     "duckai.menu.view-all-chats" : {
       "comment" : "Duck.ai menu item shown when there are more chats than displayed, opens Duck.ai to view all chats",
       "extractionState" : "extracted_with_value",
@@ -44234,6 +44342,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывать переключатель «Поиск или Duck.ai», если выделена адресная строка"
+          }
+        }
+      }
+    },
+    "duckai.show-selection-tools-expanded.toggle" : {
+      "comment" : "Settings toggle, nested under \"Show text selection tools\": when on, the Duck.ai toolbar on selected text opens with all its actions; when off, it opens as a small Duck.ai icon that expands on hover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show text selection tools expanded"
+          }
+        }
+      }
+    },
+    "duckai.show-selection-tools.toggle" : {
+      "comment" : "Settings toggle for the Duck.ai toolbar that appears next to text the user selects on a web page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show text selection tools"
           }
         }
       }
@@ -125404,306 +125536,6 @@
         }
       }
     },
-    "translate-offer.detail" : {
-      "comment" : "Body of the pop-up that offers to translate a page with Duck.ai. Parameter is the user's language name, e.g. English",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erhalte eine Zusammenfassung dieser Seite auf %@ und setze die Unterhaltung fort."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Get a summary of this page in %@ and continue the conversation."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtén un resumen de esta página en %@ y continúa la conversación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher un résumé de cette page en %@ et poursuivre la conversation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ottieni un riepilogo di questa pagina in %@ e continua la conversazione."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Krijg een samenvatting van deze pagina in %@ en ga verder met het gesprek."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uzyskaj podsumowanie tej strony w języku %@ i kontynuuj rozmowę."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtém um resumo desta página em %@ e continua a conversa."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Получите краткое содержание этой страницы на вашем языке (%@) и продолжите беседу."
-          }
-        }
-      }
-    },
-    "translate-offer.dont-ask-again" : {
-      "comment" : "Checkbox in the pop-up that offers to translate a page with Duck.ai. Parameter is the page's language name, e.g. Spanish",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für %@ nicht erneut fragen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Don't ask again for %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No volver a preguntar para %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne plus demander pour %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non chiedere più per %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niet opnieuw vragen voor %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie pytaj ponownie o język %@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não perguntar novamente para %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Больше не спрашивать для %@"
-          }
-        }
-      }
-    },
-    "translate-offer.no-thanks" : {
-      "comment" : "Button in the pop-up that offers to translate a page with Duck.ai. It closes the pop-up without translating",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nein, danke"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No Thanks"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No, gracias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non merci"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No, grazie"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nee, bedankt"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie, dziękuję"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não, obrigado"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет, спасибо"
-          }
-        }
-      }
-    },
-    "translate-offer.title" : {
-      "comment" : "Title of the pop-up that offers to translate a page in another language with Duck.ai",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Seite mit Duck.ai übersetzen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Translate this page with Duck.ai?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Traducir esta página con Duck.ai?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduire cette page avec Duck.ai ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tradurre questa pagina con Duck.ai?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze pagina vertalen met Duck.ai?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przetłumaczyć tę stronę za pomocą Duck.ai?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduzir esta página com o Duck.ai?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перевести эту страницу с помощью Duck.ai?"
-          }
-        }
-      }
-    },
-    "translate-offer.translate" : {
-      "comment" : "Button in the pop-up that offers to translate a page with Duck.ai. It opens Duck.ai to translate and summarize the page",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übersetzen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Translate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traducir"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduci"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vertalen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przetłumacz"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduzir"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перевести"
-          }
-        }
-      }
-    },
     "translate-pages.settings.always-ask" : {
       "comment" : "Translate Pages dropdown option to offer translation on pages in other languages",
       "extractionState" : "extracted_with_value",
@@ -139021,6 +138853,42 @@
         }
       }
     },
+    "webExtensions.updatePermissions.accept" : {
+      "comment" : "Button that grants an updated extension its new permissions and turns it back on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept Permissions"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.message" : {
+      "comment" : "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An update turned %@ off. To turn it back on, accept its new permissions:"
+          }
+        }
+      }
+    },
+    "webExtensions.updatePermissions.title" : {
+      "comment" : "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs new permissions"
+          }
+        }
+      }
+    },
     "whats.new.menu.item" : {
       "comment" : "Title of the dialog menu item that opens the 'What's New' page",
       "extractionState" : "extracted_with_value",
@@ -139829,6 +139697,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уменьшить масштаб"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.remove-background" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove the background"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.clean-up" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean up image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.describe" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.sketch" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn into a sketch"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.summarize" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarize this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.key-points" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "List the key points"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.translate" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.action-items" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find action items"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design a sticker"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design your space"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card for a [30th] birthday"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Draw a sticker of [a duck wearing sunglasses]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic strip of [a duck shredding paperwork]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Redesign my living room in [a cozy, minimal style]"
           }
         }
       }

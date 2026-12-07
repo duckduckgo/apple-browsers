@@ -45,6 +45,7 @@ final class MainViewController: NSViewController {
     let aiChatSummarizer: AIChatSummarizer
     let aiChatTranslator: AIChatTranslator
     let aiChatSelectionContextAttacher: AIChatSelectionContextAttaching
+    let selectionSkillExecutor: SelectionSkillExecutor
     private(set) lazy var aiChatLinkContextAttacher: AIChatLinkContextAttaching = AIChatLinkContextAttacher(
         aiChatMenuConfig: aiChatMenuConfig,
         aiChatCoordinator: aiChatCoordinator,
@@ -86,6 +87,7 @@ final class MainViewController: NSViewController {
 
     private var addressBarBookmarkIconVisibilityCancellable: AnyCancellable?
     private var selectedTabViewModelCancellable: AnyCancellable?
+    private weak var newTabAwaitingAddressBarFocus: TabViewModel?
     private var viewEventsCancellables = Set<AnyCancellable>()
     private var tabViewModelCancellables = Set<AnyCancellable>()
     private var bookmarksBarVisibilityChangedCancellable: AnyCancellable?
@@ -309,6 +311,22 @@ final class MainViewController: NSViewController {
             }
         )
 
+        selectionSkillExecutor = SelectionSkillExecutor(
+            summarizer: aiChatSummarizer,
+            translator: aiChatTranslator,
+            selectionContextAttacher: aiChatSelectionContextAttacher,
+            skillRunner: AIChatSelectionSkillRunner(
+                aiChatMenuConfig: aiChatMenuConfig,
+                aiChatCoordinator: aiChatCoordinator,
+                pixelFiring: pixelFiring,
+                currentPageContextProvider: { [weak tabCollectionViewModel] in
+                    tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
+                }
+            ),
+            tld: Application.appDelegate.tld
+        )
+        browserTabViewController.selectionSkillExecutor = selectionSkillExecutor
+
         navigationBarViewController = NavigationBarViewController.create(tabCollectionViewModel: tabCollectionViewModel,
                                                                          downloadListCoordinator: downloadListCoordinator,
                                                                          bookmarkManager: bookmarkManager,
@@ -375,7 +393,8 @@ final class MainViewController: NSViewController {
             omnibarController: aiChatOmnibarController,
             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
             burnerMode: tabCollectionViewModel.burnerMode,
-            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo
+            launcherPromo: NSApp.delegateTyped.duckAiLauncherPromo,
+            promptSuggestionsProvider: NSApp.delegateTyped.aiChatPromptSuggestionsProvider
         )
         aiChatOmnibarTextContainerViewController = AIChatOmnibarTextContainerViewController(
             omnibarController: aiChatOmnibarController,
@@ -598,8 +617,7 @@ final class MainViewController: NSViewController {
 
         aiChatOmnibarContainerViewController.setShadowVisible(false)
         aiChatOmnibarContainerViewController.omnibarController.suggestionsViewModel.clearSelection()
-        // Esc, a click outside and a switch to another Duck.ai tab close the input without `cleanup()`.
-        aiChatOmnibarContainerViewController.omnibarController.inputOutcomeMeasurement.inputClosed()
+        aiChatOmnibarContainerViewController.omnibarController.inputHidden()
         mainView.updateAIChatOmnibarContainerHeight(0, animated: true)
         mainView.isAIChatOmnibarContainerShown = false
         aiChatOmnibarTextContainerViewController.stopEventMonitoring()
@@ -1086,6 +1104,13 @@ final class MainViewController: NSViewController {
         }
 
         if case .newtab = tabContent {
+            // Combine reports a tab switch to us and to `browserTabViewController` in no fixed order. Focusing the
+            // address bar while the old tab's web view is still in the window makes it resign, and WebKit then
+            // clears that page's selection. So wait until the new tab is shown.
+            guard browserTabViewController.tabViewModel === selectedTabViewModel else {
+                newTabAwaitingAddressBarFocus = selectedTabViewModel
+                return
+            }
             navigationBarViewController.addressBarViewController?.addressBarTextField.makeMeFirstResponder()
         } else {
             // ignore published tab switch: BrowserTabViewController
@@ -1369,6 +1394,12 @@ extension MainViewController: BrowserTabViewControllerDelegate {
 
     func highlightPrivacyShield() {
         navigationBarViewController.addressBarViewController?.addressBarButtonsViewController?.highlightPrivacyShield()
+    }
+
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {
+        guard let tabViewModel, tabViewModel === newTabAwaitingAddressBarFocus else { return }
+        newTabAwaitingAddressBarFocus = nil
+        adjustFirstResponder(selectedTabViewModel: tabViewModel)
     }
 
     /// Closes the window if it has no more regular tabs and its pinned tabs are available in other windows

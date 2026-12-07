@@ -114,6 +114,24 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         refreshUsageLimitsCallCount += 1
     }
 
+    var defaultModelNudgeInputShownCallCount = 0
+    @MainActor
+    func defaultModelNudgeInputShown(requestingWebView: WKWebView?) {
+        defaultModelNudgeInputShownCallCount += 1
+    }
+
+    var defaultModelNudgeInputLeftCallCount = 0
+    @MainActor
+    func defaultModelNudgeInputLeft() {
+        defaultModelNudgeInputLeftCallCount += 1
+    }
+
+    var defaultModelNudgeSubmittedModelIds: [String?] = []
+    @MainActor
+    func defaultModelNudgeChatSubmitted(modelId: String?) {
+        defaultModelNudgeSubmittedModelIds.append(modelId)
+    }
+
     var usageLimitsResult: NewTabPageDataModel.OmnibarUsageLimits?
     @MainActor
     func usageLimits() -> NewTabPageDataModel.OmnibarUsageLimits? {
@@ -245,6 +263,12 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
+
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    let promptSuggestionsSubject = PassthroughSubject<Void, Never>()
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> {
+        promptSuggestionsSubject.eraseToAnyPublisher()
+    }
 
     let suggestedPromptsSubject = PassthroughSubject<Void, Never>()
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {

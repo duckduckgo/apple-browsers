@@ -115,6 +115,36 @@
 /* Remove Device View - Title */
 "remove.device.title" = "Remove Device?";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "You have no recent activity";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Recently synced or removed devices:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Just now";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Device activity is temporarily unavailable";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Not yet reviewed";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Only this device is synced";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Removed";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Synced";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Device Activity";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Share Download Link";
 
@@ -130,6 +160,45 @@
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Install the DuckDuckGo browser on your devices to start securely syncing your bookmarks and autofill data:";
 
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ has been added to Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d more";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ have been added to Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "New synced devices";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Review Activity";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "New synced device";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Get notified whenever a new device is added to Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Enable Notifications";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Notify on New Connections";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Enable notifications for DuckDuckGo in system Settings to turn on New Device Notifications.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Go to Settings…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Requires notification permission for DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Notify on New Connections";
+
 /* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
 "sync.pairing-url.enter-code.instruction" = "go to %@ and Copy Text Code.";
 
@@ -143,7 +212,7 @@
 "sync.pairing-url.scan.heading" = "Scan QR Code to Sync";
 
 /* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
-"sync.pairing-url.scan.instruction" = "go to %@";
+"sync.pairing-url.scan.instruction" = "go to %@ to get the QR Code.";
 
 /* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
 "sync.pairing-url.scan.open-app" = "Open %@,";

@@ -195,7 +195,10 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         historyManager: historyManager,
         bookmarksDatabase: bookmarksDatabase,
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
-        sitePermissionsStore: sitePermissionsStore
+        sitePermissionsStore: sitePermissionsStore,
+        openBrowserAccessSettings: { [weak self] ownerTabID in
+            self?.delegate?.tabDidRequestSettingsToBrowserAccess(from: ownerTabID) ?? true
+        }
     )
 
     @MainActor

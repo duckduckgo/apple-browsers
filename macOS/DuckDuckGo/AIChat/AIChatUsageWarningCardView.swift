@@ -257,12 +257,14 @@ final class AIChatUsageWarningCardView: NSView {
     var onLearnMore: (() -> Void)?
     var onTermsOfServiceLink: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onOpenDefaultModelSettings: (() -> Void)?
 
     /// The sentence-with-a-link messages, which route their link to their own callback.
     private enum Disclosure {
         case attachmentPrivacy
         case termsOfService
         case launcherIntroduction
+        case defaultModelNudge
     }
 
     private var shownDisclosure: Disclosure?
@@ -270,6 +272,8 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// Whether the card's message is the Terms of Service disclaimer, which an Ask click accepts.
     var isShowingTermsOfService: Bool { shownDisclosure == .termsOfService }
+
+    var isShowingDefaultModelNudge: Bool { shownDisclosure == .defaultModelNudge }
 
     /// The exposed band a host reserves: one row per message.
     var bandHeight: CGFloat {
@@ -454,6 +458,16 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.launcherIntroduction, text: Self.attributedDisclosure(format: format,
                                                                              linkText: UserText.duckAiLauncherIntroductionSettings,
                                                                              url: URL.settings))
+        applyStackedAttachmentPrivacy(false)
+        applyCloseButton(isVisible: true)
+    }
+
+    /// A suggestion rather than required reading, so unlike the other disclosures it can be closed.
+    func updateForDefaultModelNudge() {
+        applyGlyph(DesignSystemImages.Glyphs.Size16.info)
+        showDisclosure(.defaultModelNudge, text: Self.attributedDisclosure(format: UserText.aiChatDefaultModelNudgeFormat,
+                                                                          linkText: UserText.aiChatDefaultModelNudgeSettingsLink,
+                                                                          url: URL.duckAi))
         applyStackedAttachmentPrivacy(false)
         applyCloseButton(isVisible: true)
     }
@@ -1075,6 +1089,8 @@ extension AIChatUsageWarningCardView: NSTextViewDelegate {
             onTermsOfServiceLink?()
         } else if textView !== stackedDisclosureTextView, shownDisclosure == .launcherIntroduction {
             onOpenSettings?()
+        } else if textView !== stackedDisclosureTextView, shownDisclosure == .defaultModelNudge {
+            onOpenDefaultModelSettings?()
         } else {
             onLearnMore?()
         }

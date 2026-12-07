@@ -182,7 +182,8 @@ final class AIChatHistoryViewModel: ObservableObject {
     }
 
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
-        guard let chat = chat(at: indexPath) else { return nil }
+        guard let chat = chat(at: indexPath),
+              chat.pinned || !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat) else { return nil }
         return Self.icon(for: chat)
     }
 

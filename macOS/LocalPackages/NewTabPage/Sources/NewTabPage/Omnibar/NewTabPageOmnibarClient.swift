@@ -107,6 +107,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             configProvider.attachmentPrivacyDisclaimerPublisher.eraseToAnyPublisher(),
             configProvider.launcherPromoPublisher.eraseToAnyPublisher(),
             configProvider.suggestedPromptsPublisher.eraseToAnyPublisher(),
+            configProvider.promptSuggestionsPublisher,
             configProvider.pastedTextConfigPublisher,
             screenshotProvider?.configChangesPublisher ?? Empty<Void, Never>().eraseToAnyPublisher()
         )
@@ -182,9 +183,12 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
     private func getConfig(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         let aiModelSections = await modelsProvider?.fetchAIModelSections()
         let customize = configProvider.customizeResponsesState(requestingWebView: original.webView)
+        // A loading page starts a new prompt.
+        configProvider.defaultModelNudgeInputLeft()
         // An NTP that loads already in Duck.ai mode never sends `setConfig`, so it needs its own read.
         if configProvider.mode == .ai {
             configProvider.refreshUsageLimits(requestingWebView: original.webView)
+            configProvider.defaultModelNudgeInputShown(requestingWebView: original.webView)
         }
         return NewTabPageDataModel.OmnibarConfig(
             mode: configProvider.mode,
@@ -222,7 +226,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePastedText: configProvider.isPastedTextEnabled,
             pastedTextLimits: configProvider.pastedTextLimits,
             enablePerTabModelPick: configProvider.isModelPickPerTab,
-            imageGenerationModelId: perTabImageGenerationModelId
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
     }
 
@@ -234,6 +239,9 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         configProvider.mode = config.mode
         if config.mode == .ai {
             configProvider.refreshUsageLimits(requestingWebView: original.webView)
+            configProvider.defaultModelNudgeInputShown(requestingWebView: original.webView)
+        } else {
+            configProvider.defaultModelNudgeInputLeft()
         }
         configProvider.isAIChatShortcutEnabled = config.enableAi
         if let showCustomizePopover = config.showCustomizePopover {
@@ -351,7 +359,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             enablePastedText: configProvider.isPastedTextEnabled,
             pastedTextLimits: configProvider.pastedTextLimits,
             enablePerTabModelPick: configProvider.isModelPickPerTab,
-            imageGenerationModelId: perTabImageGenerationModelId
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
         pushMessage(named: MessageName.onConfigUpdate.rawValue, params: config)
     }
@@ -409,6 +418,9 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             imageGenerationModelId == nil ? nil : [AIChatRAGTool.imageGeneration.rawValue]
         } else {
             action.toolChoice
+        }
+        if !isUpdatedImageGenerationSubmission {
+            configProvider.defaultModelNudgeChatSubmitted(modelId: modelId)
         }
         await actionHandler.submitChat(
             action.chat,

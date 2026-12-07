@@ -54,6 +54,10 @@ public struct InstalledWebExtension: Codable, Equatable, Identifiable {
     /// False for records saved before this field existed.
     public var isDisabled: Bool
 
+    /// Whether an update that needs more access turned the extension off. Cleared when it is enabled or explicitly disabled.
+    /// False for records saved before this field existed.
+    public var isDisabledByUpdate: Bool
+
     /// Selects a complete prepared package without changing this installation's identity.
     public let packageIdentifier: UUID?
     public let consumedVersionOverrideIdentifier: UUID?
@@ -75,7 +79,7 @@ public struct InstalledWebExtension: Codable, Equatable, Identifiable {
     public var cpmOriginIdentifier: UUID?
 
     private enum CodingKeys: String, CodingKey {
-        case uniqueIdentifier, filename, name, version, embeddedType, storeIdentity, permissions, matchPatterns, isDisabled
+        case uniqueIdentifier, filename, name, version, embeddedType, storeIdentity, permissions, matchPatterns, isDisabled, isDisabledByUpdate
         case packageIdentifier, consumedVersionOverrideIdentifier, needsInitialUpdateActivationValidation
         case cpmOriginIdentifier = "cpmStableOriginIdentifier"
     }
@@ -97,6 +101,7 @@ public struct InstalledWebExtension: Codable, Equatable, Identifiable {
         permissions: [String]? = nil,
         matchPatterns: [String]? = nil,
         isDisabled: Bool = false,
+        isDisabledByUpdate: Bool = false,
         cpmOriginIdentifier: UUID? = nil,
         packageIdentifier: UUID? = nil,
         consumedVersionOverrideIdentifier: UUID? = nil,
@@ -111,6 +116,7 @@ public struct InstalledWebExtension: Codable, Equatable, Identifiable {
         self.permissions = permissions
         self.matchPatterns = matchPatterns
         self.isDisabled = isDisabled
+        self.isDisabledByUpdate = isDisabledByUpdate
         self.packageIdentifier = packageIdentifier
         self.consumedVersionOverrideIdentifier = consumedVersionOverrideIdentifier
         self.needsInitialUpdateActivationValidation = needsInitialUpdateActivationValidation
@@ -129,6 +135,7 @@ public struct InstalledWebExtension: Codable, Equatable, Identifiable {
         matchPatterns = try container.decodeIfPresent([String].self, forKey: .matchPatterns)
         cpmOriginIdentifier = try container.decodeIfPresent(UUID.self, forKey: .cpmOriginIdentifier)
         isDisabled = try container.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+        isDisabledByUpdate = try container.decodeIfPresent(Bool.self, forKey: .isDisabledByUpdate) ?? false
         packageIdentifier = try container.decodeIfPresent(UUID.self, forKey: .packageIdentifier)
         consumedVersionOverrideIdentifier = try container.decodeIfPresent(UUID.self, forKey: .consumedVersionOverrideIdentifier)
         needsInitialUpdateActivationValidation = try container.decodeIfPresent(Bool.self, forKey: .needsInitialUpdateActivationValidation) ?? false

@@ -323,6 +323,18 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         }
     }
 
+    var showSelectionTools: Bool = true {
+        didSet {
+            showSelectionToolsSubject.send(showSelectionTools)
+        }
+    }
+
+    var showSelectionToolsExpanded: Bool = true {
+        didSet {
+            showSelectionToolsExpandedSubject.send(showSelectionToolsExpanded)
+        }
+    }
+
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -342,6 +354,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     private var openAIChatInSidebarSubject = PassthroughSubject<Bool, Never>()
     private var shouldAutomaticallySendPageContextSubject = PassthroughSubject<Bool, Never>()
     private var showSearchAndDuckAIToggleSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsExpandedSubject = PassthroughSubject<Bool, Never>()
 
     var isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> {
         isAIFeaturesEnabledSubject.eraseToAnyPublisher()
@@ -375,6 +389,14 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showSearchAndDuckAIToggleSubject.eraseToAnyPublisher()
     }
 
+    var showSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsSubject.eraseToAnyPublisher()
+    }
+
+    var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsExpandedSubject.eraseToAnyPublisher()
+    }
+
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         pageSummariesModelSubject.eraseToAnyPublisher()
     }
@@ -389,6 +411,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = false
         shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false

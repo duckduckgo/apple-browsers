@@ -173,6 +173,10 @@ protocol TabDelegate: AnyObject {
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController)
 
+    /// Returns false when the caller should fall back to AI Features settings.
+    @MainActor
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool
+
     func tabDidRequestSettingsToSync(_ tab: TabViewController)
 
     func tabDidRequestSettingsToDataClearing(_ tab: TabViewController)

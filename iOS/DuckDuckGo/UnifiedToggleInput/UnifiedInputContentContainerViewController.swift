@@ -171,6 +171,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var chromeHeightConstraint: NSLayoutConstraint?
     private var chromeMeasuredHeight: CGFloat = 0
     private var isSyncPromoCardVisible = false
+    private var syncPromoLayoutSize: CGSize?
 
     private var notificationCancellable: AnyCancellable?
 
@@ -195,9 +196,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         self.switchBarHandler = switchBarHandler
         self.appSettings = appSettings
         self.featureFlagger = featureFlagger
-        // The minimum OS version is independent of the rollout flag. 16.4 brings the scroll bounce control.
+        // 16.4 brings the scroll bounce control.
         if #available(iOS 16.4, *) {
-            self.usesScrollableEscapeHatch = featureFlagger.isFeatureOn(.scrollableEscapeHatch)
+            self.usesScrollableEscapeHatch = true
         } else {
             self.usesScrollableEscapeHatch = false
         }
@@ -592,7 +593,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             markNeedsVisibleRefresh()
             return
         }
-        self.refreshSyncPromoIfActive()
+        // Layout runs on every pass, including system snapshots, and the refresh rebuilds the SwiftUI host.
+        // Other promo inputs refresh it themselves, so layout only needs to on a size change.
+        if syncPromoLayoutSize != size {
+            syncPromoLayoutSize = size
+            self.refreshSyncPromoIfActive()
+        }
         self.updateLayoutForCurrentOrientation()
     }
 

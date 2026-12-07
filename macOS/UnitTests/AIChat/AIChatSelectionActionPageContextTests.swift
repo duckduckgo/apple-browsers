@@ -133,6 +133,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(query.prompt, AIChatTranslator.pageTranslationQuery(targetLanguage: Locale.preferredLanguages.first ?? ""))
         XCTAssertEqual(prompt.pageContext, .single(page))
         XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "translate-offer"]])
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").map { $0?["source"] }, ["translate-offer"])
         XCTAssertEqual(pageContext.suppressCallCount, 1)
     }
 

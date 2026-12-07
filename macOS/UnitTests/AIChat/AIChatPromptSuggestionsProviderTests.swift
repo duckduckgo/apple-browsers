@@ -1,0 +1,380 @@
+//
+//  AIChatPromptSuggestionsProviderTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import AppKit
+import Combine
+import DuckAiDataStore
+import FeatureFlags_macOS
+import Foundation
+import NewTabPage
+@_spi(Testing) import Persistence
+import PrivacyConfig
+import Testing
+
+@_spi(Testing) import PixelKit
+
+@testable import DuckDuckGo_Privacy_Browser
+
+@MainActor
+@Suite("AIChat Prompt Suggestions Provider", .serialized)
+struct AIChatPromptSuggestionsProviderTests {
+
+    private let featureFlagger = MockFeatureFlagger()
+    private let store = InMemoryThrowingKeyValueStore()
+    private let storage = ObservableChatStorage()
+
+    private func makeProvider() -> AIChatPromptSuggestionsProvider {
+        AIChatPromptSuggestionsProvider(keyValueStore: store, featureFlagger: featureFlagger, chatsObserver: storage)
+    }
+
+    private func setFlag(_ isOn: Bool) {
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": isOn]
+        featureFlagger.triggerUpdate()
+    }
+
+    private func setChatCount(_ count: Int) async {
+        storage.chats.send((0..<count).map { DuckAiChatRecord(chatId: "chat-\($0)", data: Data("{}".utf8)) })
+        await drainMainQueue()
+    }
+
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Nothing shows with the flag off", .timeLimit(.minutes(1)))
+    func flagOff() async {
+        setFlag(false)
+        let provider = makeProvider()
+        await setChatCount(0)
+
+        #expect(provider.promptSuggestions == nil)
+        #expect(storage.chatsPublisherRequests == 0, "Chats aren't observed while the flag is off")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Chips show at 4 chats", .timeLimit(.minutes(1)))
+    func fourChats() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+
+        #expect(provider.promptSuggestions != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Reaching 5 chats hides the chips and persists the latch", .timeLimit(.minutes(1)))
+    func fiveChatsLatch() async throws {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+
+        #expect(provider.promptSuggestions == nil)
+        #expect(makeProvider().promptSuggestions == nil, "A relaunch reads the latch")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The latch survives the chat count dropping and the flag cycling", .timeLimit(.minutes(1)))
+    func latchSurvives() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        await setChatCount(0)
+        #expect(provider.promptSuggestions == nil)
+
+        setFlag(false)
+        setFlag(true)
+        await drainMainQueue()
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Toggling the flag while running updates the chips and notifies", .timeLimit(.minutes(1)))
+    func flagToggledWhileRunning() async {
+        setFlag(false)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        setFlag(true)
+        #expect(provider.promptSuggestions != nil)
+        setFlag(false)
+        #expect(provider.promptSuggestions == nil)
+        #expect(changes == 2)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed latch write still hides the chips", .timeLimit(.minutes(1)))
+    func latchWriteFails() async {
+        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
+        setFlag(true)
+        let provider = makeProvider()
+
+        await setChatCount(5)
+        await setChatCount(0)
+        #expect(provider.promptSuggestions == nil)
+
+        store.throwOnSet = nil
+        await setChatCount(1)
+        #expect(makeProvider().promptSuggestions == nil, "The write is retried once the store recovers")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A flag refresh that doesn't change the flag doesn't notify", .timeLimit(.minutes(1)))
+    func unchangedFlagRefreshIsSilent() {
+        setFlag(true)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        featureFlagger.triggerUpdate()
+
+        #expect(changes == 0)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Reaching the limit notifies once", .timeLimit(.minutes(1)))
+    func latchNotifies() async {
+        setFlag(true)
+        let provider = makeProvider()
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+
+        await setChatCount(5)
+        await setChatCount(6)
+
+        #expect(changes == 1)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Chips already past the limit stay hidden when the flag turns on later", .timeLimit(.minutes(1)))
+    func flagOnAfterLimit() async {
+        setFlag(false)
+        let provider = makeProvider()
+        await setChatCount(7)
+        #expect(provider.promptSuggestions == nil)
+
+        setFlag(true)
+        await drainMainQueue()
+        #expect(provider.promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each set has four chips with a label", .timeLimit(.minutes(1)))
+    func setsShape() {
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect(sets.image.map(\.label) == ["Remove the background", "Clean up image", "Describe this image", "Turn into a sketch"])
+        #expect(sets.file.map(\.label) == ["Summarize this file", "List the key points", "Translate this file", "Find action items"])
+        #expect(sets.createImage.map(\.label) == ["Make a birthday card", "Design a sticker", "Create a comic", "Design your space"])
+        let ids = (sets.image + sets.file + sets.createImage).map(\.id)
+        #expect(Set(ids).count == 12)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Image and file chips fill their label", .timeLimit(.minutes(1)))
+    func imageAndFileTextIsLabel() {
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect((sets.image + sets.file).allSatisfy { $0.text == $0.label && $0.selection == nil })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Create Image chips select the bracketed part without brackets", .timeLimit(.minutes(1)))
+    func createImageSelections() {
+        let chips = AIChatPromptSuggestionsProvider.chipSets.createImage
+
+        #expect(chips.map(\.text) == [
+            "Make a birthday card for a 30th birthday",
+            "Draw a sticker of a duck wearing sunglasses",
+            "Create a comic strip of a duck learning to surf",
+            "Redesign my living room in a cozy, minimal style"
+        ])
+        let selected = chips.map { chip -> String? in
+            guard let selection = chip.selection else { return nil }
+            return (chip.text as NSString).substring(with: NSRange(location: selection.start, length: selection.length))
+        }
+        #expect(selected == ["30th", "a duck wearing sunglasses", "a duck learning to surf", "a cozy, minimal style"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The selection counts UTF-16 units", .timeLimit(.minutes(1)))
+    func selectionIsUTF16() {
+        let chip = AIChatPromptSuggestionsProvider.template(id: "x", label: "x", template: "🦆 draw [a 🦆 in a hat] now")
+
+        #expect(chip.text == "🦆 draw a 🦆 in a hat now")
+        #expect(chip.selection == .init(start: 8, length: 13))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A template without brackets has no selection", .timeLimit(.minutes(1)))
+    func templateWithoutBrackets() {
+        let chip = AIChatPromptSuggestionsProvider.template(id: "x", label: "x", template: "plain")
+
+        #expect(chip.text == "plain")
+        #expect(chip.selection == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The payload encodes the shape the page reads", .timeLimit(.minutes(1)))
+    func payloadEncoding() throws {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(AIChatPromptSuggestionsProvider.chipSets)) as? [String: [[String: Any]]]
+
+        #expect(Set(json?.keys ?? [:].keys) == ["image", "file", "createImage"])
+        let sticker = try #require(json?["createImage"]?.first { $0["id"] as? String == "sticker" })
+        #expect(sticker["label"] as? String == "Design a sticker")
+        #expect(sticker["text"] as? String == "Draw a sticker of a duck wearing sunglasses")
+        #expect((sticker["selection"] as? [String: Int]) == ["start": 18, "length": 25])
+        let describe = try #require(json?["image"]?.first { $0["id"] as? String == "describe" })
+        #expect(describe["selection"] == nil)
+    }
+
+    // MARK: - Which set shows
+
+    private let image = AIChatPanelAttachment.image(AIChatImageAttachment(id: UUID(), image: NSImage(), fileName: "a.png", fileURL: nil, skipResize: true))
+    private let file = AIChatPanelAttachment.file(AIChatFileAttachment(data: Data("%PDF-1.4".utf8), fileName: "a.pdf", mimeType: "application/pdf"))
+    private let tab = AIChatPanelAttachment.tab(AIChatTabAttachment(id: "tab", title: "Example", url: URL(string: "https://example.com")!, favicon: nil))
+    private let pastedText = AIChatPanelAttachment.pastedText(AIChatPastedText(content: "pasted"))
+
+    private func chipIDs(_ provider: AIChatPromptSuggestionsProvider,
+                         _ attachments: [AIChatPanelAttachment],
+                         createImage: Bool = false,
+                         text: String = "") -> [String] {
+        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text).map(\.id)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each trigger alone shows its set", .timeLimit(.minutes(1)))
+    func singleTriggers() {
+        setFlag(true)
+        let provider = makeProvider()
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+
+        #expect(chipIDs(provider, [image]) == sets.image.map(\.id))
+        #expect(chipIDs(provider, [image, image]) == sets.image.map(\.id))
+        #expect(chipIDs(provider, [file]) == sets.file.map(\.id))
+        #expect(chipIDs(provider, [file, file]) == sets.file.map(\.id))
+        #expect(chipIDs(provider, [], createImage: true) == sets.createImage.map(\.id))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No trigger or mixed triggers show nothing", .timeLimit(.minutes(1)))
+    func mixedTriggers() {
+        setFlag(true)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, []).isEmpty)
+        #expect(chipIDs(provider, [tab]).isEmpty)
+        #expect(chipIDs(provider, [pastedText]).isEmpty)
+        #expect(chipIDs(provider, [image, file]).isEmpty)
+        #expect(chipIDs(provider, [image], createImage: true).isEmpty)
+        #expect(chipIDs(provider, [file], createImage: true).isEmpty)
+        #expect(chipIDs(provider, [image, tab]).isEmpty)
+        #expect(chipIDs(provider, [file, pastedText]).isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Text in the input hides every set", .timeLimit(.minutes(1)))
+    func textPresent() {
+        setFlag(true)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, [image], text: "a").isEmpty)
+        #expect(chipIDs(provider, [file], text: "a").isEmpty)
+        #expect(chipIDs(provider, [], createImage: true, text: "a").isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No set shows with the flag off", .timeLimit(.minutes(1)))
+    func chipsFlagOff() {
+        setFlag(false)
+        let provider = makeProvider()
+
+        #expect(chipIDs(provider, [image]).isEmpty)
+        #expect(chipIDs(provider, [file]).isEmpty)
+        #expect(chipIDs(provider, [], createImage: true).isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No set shows once the user reached the chat limit", .timeLimit(.minutes(1)))
+    func chipsIneligible() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(AIChatPromptSuggestionsProvider.chatLimit)
+
+        #expect(chipIDs(provider, [image]).isEmpty)
+        #expect(chipIDs(provider, [file]).isEmpty)
+        #expect(chipIDs(provider, [], createImage: true).isEmpty)
+    }
+
+    // MARK: - Pixels
+
+    private func makePixelProvider() -> (AIChatPromptSuggestionsProvider, PixelKitMock) {
+        let pixels = PixelKitMock()
+        let provider = AIChatPromptSuggestionsProvider(keyValueStore: store, featureFlagger: featureFlagger, chatsObserver: storage, pixelFiring: pixels)
+        return (provider, pixels)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Shown, clicked and sent each fire once with set, chip id and surface", .timeLimit(.minutes(1)))
+    func pixelsCarryTheirParameters() {
+        let (provider, pixels) = makePixelProvider()
+
+        provider.reportShown(set: .createImage, surface: .promptBar)
+        provider.reportClicked(set: .createImage, id: "sticker", surface: .promptBar)
+        provider.reportPromptSent(set: .createImage, id: "sticker", surface: .promptBar)
+
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == [
+            "aichat_prompt_suggestions_shown_macos",
+            "aichat_prompt_suggestion_clicked_macos",
+            "aichat_prompt_suggestion_prompt_sent_macos"
+        ])
+        #expect(pixels.actualFireCalls[0].pixel.parameters == ["set": "create", "surface": "prompt_bar"])
+        #expect(pixels.actualFireCalls[1].pixel.parameters == ["set": "create", "chip_id": "sticker", "surface": "prompt_bar"])
+        #expect(pixels.actualFireCalls[2].pixel.parameters == ["set": "create", "chip_id": "sticker", "surface": "prompt_bar"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A chip id that isn't in the set is not reported", .timeLimit(.minutes(1)))
+    func unknownChipIdIsDropped() {
+        let (provider, pixels) = makePixelProvider()
+
+        provider.reportClicked(set: .image, id: "summarize", surface: .newTabPage)
+        provider.reportPromptSent(set: .file, id: "<script>", surface: .newTabPage)
+
+        #expect(pixels.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Every chip id has a pixel definition value", .timeLimit(.minutes(1)))
+    func chipIdsMatchDefinition() throws {
+        let definitions = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PixelDefinitions/pixels/definitions/aichat_prompt_suggestions_pixels.json5"), encoding: .utf8)
+        let sets = AIChatPromptSuggestionsProvider.chipSets
+        for chip in sets.image + sets.file + sets.createImage {
+            #expect(definitions.components(separatedBy: "\"\(chip.id)\"").count - 1 >= 2, "\(chip.id) must be in both the clicked and sent definitions")
+        }
+    }
+}

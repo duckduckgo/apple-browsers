@@ -84,7 +84,7 @@ struct NewTabPageCustomizationView: View {
     private var sectionsSection: some View {
         Section {
             NewTabPageCustomizationRow(title: UserText.sectionTitleFavorites,
-                                       image: DesignSystemImages.Glyphs.Size24.bookmarkFavorite,
+                                       image: DesignSystemImages.Glyphs.Size24.favorite,
                                        control: .toggle($model.isFavoritesSectionVisible))
             if model.isIdleReturnSettingsVisible {
                 NewTabPageCustomizationRow(title: UserText.settingsReturnToShortcutLabel,

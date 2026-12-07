@@ -38,6 +38,19 @@ protocol VPNSubscriptionPromotionHelping {
 
     /// Records when the promo has been shown to the user.
     func subscriptionPromoWasShown()
+
+    /// Where tapping the VPN menu item should take the user.
+    func vpnMenuDestination() async -> VPNMenuDestination
+}
+
+/// Where tapping the VPN menu item takes the user.
+enum VPNMenuDestination: Equatable {
+    /// The VPN screen, for users entitled to the VPN.
+    case vpn
+    /// Subscription settings, for users whose subscription does not include the VPN, such as an expired one.
+    case subscriptionSettings
+    /// The purchase flow, for users without a subscription.
+    case subscriptionFlow(URLComponents?)
 }
 
 enum VPNSubscriptionPromotionStatus {
@@ -133,5 +146,21 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
     func subscriptionPromoWasShown() {
         guard featureFlagger.isFeatureOn(.vpnMenuItem) else { return }
         freeTrialBadgePersistor.incrementViewCount()
+    }
+
+    /// Where tapping the VPN menu item should take the user.
+    ///
+    /// A present subscription is not enough to open the VPN screen: an expired one is still present,
+    /// and starting the VPN with it fails when the backend refuses the token. Those users go to
+    /// subscription settings, which shows the expiry and how to resubscribe.
+    func vpnMenuDestination() async -> VPNMenuDestination {
+        switch subscriptionPromoStatus {
+        case .promo, .noPromo:
+            return .subscriptionFlow(subscriptionURLComponents())
+        case .subscribed:
+            // If the entitlement can't be read, open the VPN screen as before; the backend still decides.
+            let hasVPNEntitlement = (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) ?? true
+            return hasVPNEntitlement ? .vpn : .subscriptionSettings
+        }
     }
 }

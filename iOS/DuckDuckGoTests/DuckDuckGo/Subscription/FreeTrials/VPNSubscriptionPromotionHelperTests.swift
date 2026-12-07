@@ -52,26 +52,77 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
 
     func testWhenSubscriptionIsActive_subscriptionPromoStatusIsSubscribed() {
         // When
-        let startedAt = Date().startOfDay
-        let expiresAt = Date().startOfDay.daysAgo(-10)
-        let subscription = DuckDuckGoSubscription(
-            productId: "test",
-            name: "test",
-            billingPeriod: .yearly,
-            startedAt: startedAt,
-            expiresOrRenewsAt: expiresAt,
-            platform: .stripe,
-            status: .autoRenewable,
-            activeOffers: [],
-            tier: nil,
-            availableChanges: nil,
-            pendingPlans: nil,
-            planCountry: nil
-        )
-        mockSubscriptionManager.resultSubscription = .success(subscription)
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(status: .autoRenewable))
 
         // Then
         XCTAssertEqual(sut.subscriptionPromoStatus, .subscribed)
+    }
+
+    // MARK: - VPN menu destination
+
+    func testWhenSubscribedWithVPNEntitlement_vpnMenuDestinationIsVPN() async {
+        // Given
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(status: .autoRenewable))
+        mockSubscriptionManager.resultFeatures = [.networkProtection]
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(destination, .vpn)
+    }
+
+    func testWhenSubscriptionIsExpiredWithoutVPNEntitlement_vpnMenuDestinationIsSubscriptionSettings() async {
+        // Given
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(status: .expired, expiresInDays: -10))
+        mockSubscriptionManager.resultFeatures = []
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(sut.subscriptionPromoStatus, .subscribed)
+        XCTAssertEqual(destination, .subscriptionSettings)
+    }
+
+    func testWhenSubscribedWithOtherEntitlementsOnly_vpnMenuDestinationIsSubscriptionSettings() async {
+        // Given
+        mockSubscriptionManager.resultSubscription = .success(makeSubscription(status: .autoRenewable))
+        mockSubscriptionManager.resultFeatures = [.dataBrokerProtection, .identityTheftRestoration]
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(destination, .subscriptionSettings)
+    }
+
+    func testWhenNoSubscription_AndPromoIsShown_vpnMenuDestinationIsSubscriptionFlowWithoutCheckingEntitlements() async {
+        // Given
+        mockSubscriptionManager.resultSubscription = .none
+        mockSubscriptionManager.isEligibleForFreeTrialResult = true
+        mockFeatureFlagger.enabledFeatureFlags = [.vpnMenuItem]
+        mockKeyValueStore.set(0, forKey: persistenceKey)
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(destination, .subscriptionFlow(sut.subscriptionURLComponents()))
+        XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 0)
+    }
+
+    func testWhenNoSubscription_AndNoPromo_vpnMenuDestinationIsSubscriptionFlow() async {
+        // Given
+        mockSubscriptionManager.resultSubscription = .none
+        mockSubscriptionManager.isEligibleForFreeTrialResult = false
+        mockFeatureFlagger.enabledFeatureFlags = []
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(destination, .subscriptionFlow(sut.subscriptionURLComponents()))
     }
 
     func testWhenSubscriptionIsNotActive_AndBadgeLimitIsNotReached_subscriptionPromoStatusIsPromo() {
@@ -143,6 +194,25 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
 
         // Then
         XCTAssertEqual(mockFreeTrialBadgePersistor.viewCount, 0)
+    }
+
+    // MARK: - Helpers
+
+    private func makeSubscription(status: DuckDuckGoSubscription.Status, expiresInDays: Int = 10) -> DuckDuckGoSubscription {
+        DuckDuckGoSubscription(
+            productId: "test",
+            name: "test",
+            billingPeriod: .yearly,
+            startedAt: Date().startOfDay.daysAgo(30),
+            expiresOrRenewsAt: Date().startOfDay.daysAgo(-expiresInDays),
+            platform: .stripe,
+            status: status,
+            activeOffers: [],
+            tier: nil,
+            availableChanges: nil,
+            pendingPlans: nil,
+            planCountry: nil
+        )
     }
 
 }

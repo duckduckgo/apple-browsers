@@ -1048,17 +1048,26 @@ extension TabViewController {
     }
 
     private func onOpenVPNAction(with vpnPromoHelper: VPNSubscriptionPromotionHelper) {
-        switch vpnPromoHelper.subscriptionPromoStatus {
-        case .promo, .noPromo:
-            let urlComponents = vpnPromoHelper.subscriptionURLComponents()
-            NotificationCenter.default.post(
-                name: .settingsDeepLinkNotification,
-                object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
-                userInfo: nil
-            )
-            return
-        case .subscribed:
-            delegate?.tabDidRequestSettingsToVPN(self)
+        Task { @MainActor [weak self] in
+            let destination = await vpnPromoHelper.vpnMenuDestination()
+            guard let self else { return }
+
+            switch destination {
+            case .subscriptionFlow(let urlComponents):
+                NotificationCenter.default.post(
+                    name: .settingsDeepLinkNotification,
+                    object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
+                    userInfo: nil
+                )
+            case .subscriptionSettings:
+                NotificationCenter.default.post(
+                    name: .settingsDeepLinkNotification,
+                    object: SettingsViewModel.SettingsDeepLinkSection.subscriptionSettings,
+                    userInfo: nil
+                )
+            case .vpn:
+                delegate?.tabDidRequestSettingsToVPN(self)
+            }
         }
     }
 

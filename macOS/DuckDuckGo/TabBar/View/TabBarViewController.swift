@@ -1324,7 +1324,6 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             duckAIChromeTitleButton.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
         }
         duckAIChromeTitleButton.backgroundColor = .clear
-        duckAIChromeTitleButton.restingBackgroundColor = colorsProvider.buttonMouseOverColor
         duckAIChromeTitleButton.mouseOverColor = colorsProvider.buttonMouseDownColor
         duckAIChromeTitleButton.mouseDownColor = colorsProvider.buttonMouseDownPressedColor
         duckAIChromeTitleButton.setCornerRadius(cornerRadius)

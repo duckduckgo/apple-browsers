@@ -62,6 +62,20 @@ struct TabSidebarPresentationStateTests {
     }
 
     @available(macOS 13, *)
+    @Test("In full screen, toggling again hides the sidebar without changing its layout", .timeLimit(.minutes(1)))
+    func toggleTwiceInFullScreen() {
+        let hiddenAgain = state(from: .expanded, after: [.fullScreen(true), .toggle, .toggle])
+        #expect(hiddenAgain.presentation == .hiddenInFullScreen)
+        #expect(state(from: .expanded, after: [.fullScreen(true), .toggle, .toggle, .fullScreen(false)]).presentation == .expanded)
+    }
+
+    @available(macOS 13, *)
+    @Test("A sidebar shown in full screen stays shown after leaving it", .timeLimit(.minutes(1)))
+    func shownInFullScreenThenExit() {
+        #expect(state(from: .compact, after: [.fullScreen(true), .toggle, .fullScreen(false)]).presentation == .compact)
+    }
+
+    @available(macOS 13, *)
     @Test("Dragging the edge narrower than the threshold collapses to the rail, wider expands", .timeLimit(.minutes(1)),
           arguments: [
             (TabSidebarLayout.expanded, CGFloat(149), TabSidebarLayout.compact),

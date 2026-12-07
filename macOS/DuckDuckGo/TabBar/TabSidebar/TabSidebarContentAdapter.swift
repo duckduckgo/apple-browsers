@@ -34,6 +34,7 @@ final class TabSidebarContentAdapter {
     private let instrumentation: TabSidebarInstrumentation
 
     private var collectionCancellables = Set<AnyCancellable>()
+    private var pinnedTabsCancellable: AnyCancellable?
     /// Keyed by tab; holds the view model it observes, which loading or suspending a tab can replace.
     private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellable: AnyCancellable)] = [:]
 
@@ -70,6 +71,13 @@ final class TabSidebarContentAdapter {
             guard let index = tabIndex(of: id) else { return }
             closeTab(index)
         case .move(let id, let toIndex):
+            // Moving selects the moved tab; a drag or VoiceOver move of another tab keeps the selection.
+            let selectedID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
+            defer {
+                if let selectedID, selectedID != id, let index = tabIndex(of: selectedID), tabCollectionViewModel.selectionIndex != index {
+                    tabCollectionViewModel.select(at: index)
+                }
+            }
             // `toIndex` counts within the tab's own section.
             switch tabIndex(of: id) {
             case .unpinned(let fromIndex):
@@ -98,19 +106,31 @@ final class TabSidebarContentAdapter {
     // MARK: - Content
 
     private func subscribeToTabCollection() {
-        var publishers = [tabCollectionViewModel.tabCollection.$tabs.map { _ in () }.eraseToAnyPublisher()]
-        if let pinnedTabsCollection = tabCollectionViewModel.pinnedTabsCollection {
-            publishers.append(pinnedTabsCollection.$tabs.map { _ in () }.eraseToAnyPublisher())
-        }
-        Publishers.MergeMany(publishers)
-            .dropFirst(publishers.count)
-            .sink { [weak self] in self?.setNeedsRebuild() }
+        tabCollectionViewModel.tabCollection.$tabs
+            .dropFirst()
+            .sink { [weak self] _ in self?.setNeedsRebuild() }
+            .store(in: &collectionCancellables)
+
+        subscribeToPinnedTabs()
+        // Switching between shared and per-window pinned tabs gives the window a new pinned collection.
+        tabCollectionViewModel.pinnedTabsManagerProvider?.settingChangedPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.subscribeToPinnedTabs()
+                self?.setNeedsRebuild()
+            }
             .store(in: &collectionCancellables)
 
         tabCollectionViewModel.$selectionIndex
             .dropFirst()
             .sink { [weak self] _ in self?.setNeedsRebuild() }
             .store(in: &collectionCancellables)
+    }
+
+    private func subscribeToPinnedTabs() {
+        pinnedTabsCancellable = tabCollectionViewModel.pinnedTabsCollection?.$tabs
+            .dropFirst()
+            .sink { [weak self] _ in self?.setNeedsRebuild() }
     }
 
     private func setNeedsRebuild() {

@@ -126,6 +126,16 @@ final class TabSidebarContentAdapterTests {
     }
 
     @available(macOS 13, *)
+    @Test("Moving a tab that isn't selected keeps the selected tab selected", .timeLimit(.minutes(1)))
+    func moveKeepsSelection() {
+        adapter.model.send(.move(first.uuid, toIndex: 2))
+        #expect(tabCollectionViewModel.selectedTabViewModel?.tab.uuid == second.uuid)
+
+        adapter.model.send(.move(second.uuid, toIndex: 2))
+        #expect(tabCollectionViewModel.selectedTabViewModel?.tab.uuid == second.uuid)
+    }
+
+    @available(macOS 13, *)
     @Test("Moves to an index outside the list are ignored", .timeLimit(.minutes(1)))
     func invalidMoveIgnored() {
         adapter.model.send(.move(first.uuid, toIndex: 3))

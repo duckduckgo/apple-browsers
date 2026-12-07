@@ -33,7 +33,7 @@ enum TabSidebarPresentation: Equatable {
 struct TabSidebarPresentationState: Equatable {
 
     enum Event: Equatable {
-        /// The toggle button or the View menu item.
+        /// The toggle button or the View menu item; in full screen it shows or hides the sidebar.
         case toggle
         /// Full screen hides the sidebar; leaving full screen restores it.
         case fullScreen(Bool)
@@ -46,6 +46,7 @@ struct TabSidebarPresentationState: Equatable {
 
     /// The user's choice; full screen hides the sidebar without changing it.
     private(set) var layout: TabSidebarLayout
+    private(set) var isInFullScreen = false
     private(set) var isHiddenInFullScreen = false
 
     var presentation: TabSidebarPresentation {
@@ -59,12 +60,13 @@ struct TabSidebarPresentationState: Equatable {
 
     mutating func handle(_ event: Event) {
         switch event {
-        case .toggle where isHiddenInFullScreen:
-            isHiddenInFullScreen = false
+        case .toggle where isInFullScreen:
+            isHiddenInFullScreen.toggle()
         case .toggle:
             layout = layout == .compact ? .expanded : .compact
-        case .fullScreen(let isHidden):
-            isHiddenInFullScreen = isHidden
+        case .fullScreen(let isOn):
+            isInFullScreen = isOn
+            isHiddenInFullScreen = isOn
         case .dragged(let width) where !isHiddenInFullScreen:
             layout = width < Self.collapseWidth ? .compact : .expanded
         case .dragged:

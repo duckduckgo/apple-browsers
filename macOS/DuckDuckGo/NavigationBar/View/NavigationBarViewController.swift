@@ -105,6 +105,8 @@ final class NavigationBarViewController: NSViewController {
     private(set) var goBackButtonWidthConstraint: NSLayoutConstraint!
     private var isInTabSidebarLayout = false
     private var navigationButtonsLeadingConstraint: NSLayoutConstraint!
+    /// The navigation buttons' inset once any animation ends; the tab sidebar's toggle widens it.
+    private var navigationButtonsLeading = LayoutConstants.navigationButtonsLeading
     /// Divides the tab sidebar's toggle from Back while the toggle sits in the bar's leading corner.
     private let tabSidebarToggleSeparator = ColorView(frame: .zero, cornerRadius: 0.5)
     private var tabSidebarToggleSeparatorLeadingConstraint: NSLayoutConstraint!
@@ -2021,7 +2023,7 @@ final class NavigationBarViewController: NSViewController {
     }
 
     private var overflowThreshold: CGFloat {
-        let horizontalInsets = LayoutConstants.navigationButtonsLeading + LayoutConstants.menuButtonsTrailing
+        let horizontalInsets = navigationButtonsLeading + LayoutConstants.menuButtonsTrailing
         let addressBarSideSpacing = 2 * LayoutConstants.addressBarSideSpacing
         return view.bounds.width - horizontalInsets - addressBarSideSpacing - nonOverflowableViewsWidth - addressBarStackOverflowWidth
     }
@@ -2317,6 +2319,9 @@ extension NavigationBarViewController: ThemeUpdateListening {
         let leading = trailing.map { $0 + gap * 2 + LayoutConstants.tabSidebarToggleSeparatorSize.width } ?? LayoutConstants.navigationButtonsLeading
         (animated ? navigationButtonsLeadingConstraint.animator() : navigationButtonsLeadingConstraint).constant = leading
         (animated ? tabSidebarToggleSeparator.animator() : tabSidebarToggleSeparator).alphaValue = trailing == nil ? 0 : 1
+        guard leading != navigationButtonsLeading else { return }
+        navigationButtonsLeading = leading
+        updateNavigationBarForCurrentWidth()
     }
 
     func applyThemeStyle(theme: ThemeStyleProviding) {

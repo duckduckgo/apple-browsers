@@ -210,7 +210,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     private(set) var rightSideStackView: NSStackView!
     /// Hosts the Duck.ai controls and the Fire button instead of the tab bar, e.g. the navigation bar in tab sidebar mode.
     private weak var externalTrailingButtonsStackView: NSStackView?
-    private var trailingButtonsStackView: NSStackView { externalTrailingButtonsStackView ?? rightSideStackView }
+    var trailingButtonsStackView: NSStackView { externalTrailingButtonsStackView ?? rightSideStackView }
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
     private var duckAIChromeTitleButton: MouseOverButton?
@@ -961,7 +961,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         let wasHighlighted = ViewHighlighter.isViewHighlighted(fireButton)
         if wasHighlighted { stopFireButtonPulseAnimation() }
         defer { if wasHighlighted { startFireButtonPulseAnimation() } }
-        let movable: [NSView] = [duckAIChromeControlContainer, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
+        let feedbackButton = feedbackBarButtonHostingController?.view
+        let movable: [NSView] = [feedbackButton, duckAIChromeControlContainer, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
         let views = source.arrangedSubviews.filter(movable.contains)
         externalTrailingButtonsStackView = stack
         for view in views {
@@ -970,7 +971,11 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         }
         if let container = duckAIChromeControlContainer {
             target.setCustomSpacing(target.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
+            if let feedbackButton, views.contains(feedbackButton) {
+                target.setCustomSpacing(target.customSpacing(after: container), after: feedbackButton)
+            }
         }
+        reconcileTabBarRemoteMessageImpression()
     }
 
     // MARK: - Duck.ai browser tool permission

@@ -1890,6 +1890,22 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
     }
 
+    func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsWaitsForTheReplacement() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+        context.evaluateScript("chrome.offscreen.closeDocument();")
+        try createOffscreenDocument()
+
+        fireFirstScheduledTimer()
+
+        try assertNoExceptions()
+        try assertTrue("contexts === 'pending'")
+        context.evaluateScript("frame.listeners.load();")
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+    }
+
     func testWhenGetContextsFiltersByTab_ThenTheOffscreenDocumentIsLeftOut() throws {
         try installFakeDocument()
         try evaluateStubScript()
@@ -3051,6 +3067,10 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     private func firePolls() {
         scheduledIntervals.forEach { $0.callback.call(withArguments: []) }
+    }
+
+    private func fireFirstScheduledTimer() {
+        scheduledTimers.removeFirst().callback.call(withArguments: [])
     }
 
     private func fireScheduledTimers() {

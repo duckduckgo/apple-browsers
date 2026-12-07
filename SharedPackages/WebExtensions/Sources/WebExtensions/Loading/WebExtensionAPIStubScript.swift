@@ -1207,9 +1207,17 @@ public enum WebExtensionAPIStubScript {
                 });
             }
 
+            // A document closed and replaced while the caller waited is waited for in turn.
+            function waitForOffscreenDocument() {
+                var creation = offscreenDocumentCreation;
+                return Promise.resolve(creation).then(function() {
+                    return offscreenDocumentCreation === creation ? undefined : waitForOffscreenDocument();
+                });
+            }
+
             return function(filter) {
                 var callback = arguments.length > 1 ? arguments[arguments.length - 1] : undefined;
-                return Promise.resolve(offscreenDocumentCreation).then(function() {
+                return waitForOffscreenDocument().then(function() {
                     var contexts = [];
                     if (offscreenDocumentURL !== null) {
                         var context = {

@@ -446,9 +446,15 @@ TELEMETRY_SOURCES = [*glob.glob(os.path.join(os.path.dirname(HERE), "telemetry",
 def assert_anonymous(test, name, params, environ=SENTINELS):
     """Fails if a sent value looks like an id, an email or a path, or carries any identity variable's value. Shared with
     the verify-ios usage tests, which run every command's real params through it."""
+    spec = schema.EVENTS.get(name.rsplit("_", 1)[-1], {})
     for k, v in params.items():
         for pattern, what in ID_LIKE:
             test.assertIsNone(pattern.search(v), f"{name}: {k}={v!r} looks like {what}")
+        # A value the schema fixes for this param (an enum member, or a list of them) can't come from the user, even
+        # when it happens to equal $USER: CI's user is "runner", which is also a build kind.
+        fixed = getattr(spec.get(k), "values", frozenset())
+        if v in fixed or (v and set(v.split(",")) <= fixed):
+            continue
         for var in IDENTITY_VARS:
             val = environ.get(var)
             if val and (val in v if len(val) >= 6 else val == v):   # a short $USER is only caught whole, not inside an enum

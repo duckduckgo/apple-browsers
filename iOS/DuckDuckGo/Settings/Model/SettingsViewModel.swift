@@ -1976,6 +1976,13 @@ extension SettingsViewModel {
 // MARK: Subscriptions
 extension SettingsViewModel {
 
+    @MainActor
+    func openSubscriptionSettings() async {
+        await setupSubscriptionEnvironment()
+        guard state.subscription.isSignedIn else { return }
+        triggerDeepLinkNavigation(to: .subscriptionSettings)
+    }
+
     /// Fetches the current subscription from the backend and updates `state.subscription` and the cache.
     /// Handles three outcomes: active subscription (populates entitlements), nil/no subscription, and no token (unauthenticated).
     @MainActor

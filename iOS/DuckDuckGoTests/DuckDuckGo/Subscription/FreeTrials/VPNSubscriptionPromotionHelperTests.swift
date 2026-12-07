@@ -18,6 +18,7 @@
 //
 
 import XCTest
+@_spi(Testing) import Networking
 @_spi(Testing) @testable import Subscription
 import Core
 @_spi(Testing) import Persistence
@@ -72,9 +73,11 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
         XCTAssertEqual(destination, .vpn)
     }
 
-    func testWhenSubscriptionIsExpiredWithoutVPNEntitlement_vpnMenuDestinationIsSubscriptionSettings() async {
+    func testWhenExpiredPlanIncludesVPNWithoutEntitlement_vpnMenuDestinationIsSubscriptionSettings() async {
         // Given
-        mockSubscriptionManager.resultSubscription = .success(makeSubscription(status: .expired, expiresInDays: -10))
+        var subscription = makeSubscription(status: .expired, expiresInDays: -10)
+        subscription.features = [.networkProtection]
+        mockSubscriptionManager.resultSubscription = .success(subscription)
         mockSubscriptionManager.resultFeatures = []
 
         // When
@@ -83,6 +86,19 @@ final class VPNSubscriptionPromotionHelperTests: XCTestCase {
         // Then
         XCTAssertEqual(sut.subscriptionPromoStatus, .subscribed)
         XCTAssertEqual(destination, .subscriptionSettings)
+        XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 1)
+    }
+
+    func testWhenEntitledWithEmptySubscriptionCache_vpnMenuDestinationIsVPN() async {
+        // Given
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        mockSubscriptionManager.resultFeatures = [.networkProtection]
+
+        // When
+        let destination = await sut.vpnMenuDestination()
+
+        // Then
+        XCTAssertEqual(destination, .vpn)
     }
 
     func testWhenSubscribedWithOtherEntitlementsOnly_vpnMenuDestinationIsSubscriptionSettings() async {

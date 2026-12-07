@@ -87,6 +87,10 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let subscriptionManager = SubscriptionManagerMock()
         subscriptionManager.resultSubscription = .none
         subscriptionManager.hasAppStoreProductsAvailable = true
+        let purchaseURL = try XCTUnwrap(URL(string: "about:blank"))
+        subscriptionManager.resultURL = purchaseURL
+        subscriptionManager.urlForPurchaseFromRedirect = purchaseURL
+        subscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
         dependencies.subscriptionManager = subscriptionManager
         let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
         UIDevice.swizzleCurrent()

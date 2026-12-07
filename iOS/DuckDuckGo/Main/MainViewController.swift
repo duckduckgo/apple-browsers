@@ -1675,15 +1675,22 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            if let canShowVPNInUI = try? await subscriptionManager.isFeatureIncludedInSubscription(.networkProtection),
-               canShowVPNInUI {
+            switch await VPNDestination.resolve(subscriptionManager: subscriptionManager) {
+            case .vpn:
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
-            } else {
-                let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
-                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
+            case .subscriptionSettings:
+                presentSubscriptionSettings()
+            case .subscriptionFlow:
+                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(nil), frequency: .dailyAndCount)
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
         }
+    }
+
+    private func presentSubscriptionSettings() {
+        launchSettings(completion: { settingsViewModel in
+            Task { await settingsViewModel.openSubscriptionSettings() }
+        })
     }
 
     func presentDataBrokerProtectionDashboard(freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
@@ -5118,7 +5125,7 @@ class MainViewController: UIViewController {
         case .subscriptionPlanChangeFlow(let components):
             launchSettings(deepLinkTarget: .subscriptionPlanChangeFlow(redirectURLComponents: components))
         case .subscriptionSettings:
-            launchSettings(deepLinkTarget: .subscriptionSettings)
+            presentSubscriptionSettings()
         case .restoreFlow:
             launchSettings(deepLinkTarget: .restoreFlow)
         default:

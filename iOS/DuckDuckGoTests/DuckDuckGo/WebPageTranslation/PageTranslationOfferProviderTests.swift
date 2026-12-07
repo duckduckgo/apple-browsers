@@ -112,6 +112,12 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertTrue(TabViewController.showsTranslationBanner(at: URL(string: "https://a.fr/q")!, reverted: page))
     }
 
+    func testOnlyANewPathLeavesTheTranslatedPage() {
+        let page = URL(string: "https://a.es/")!
+        XCTAssertTrue(TabViewController.isOtherPage(URL(string: "https://a.es/nota/1")!, than: page))
+        XCTAssertFalse(TabViewController.isOtherPage(URL(string: "https://a.es/?utm=x#top")!, than: page))
+    }
+
     func testTheTranslatedPageMarkStaysInOurScriptWorldUntilThePageLoadsAgain() async throws {
         let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
         let unmarked = await webView.translatedPageID()

@@ -2236,6 +2236,7 @@ class TabViewController: UIViewController {
         guard let newURL = newURL else { return }
 
         forgetRevertedTranslationIfLeavingPage(for: newURL)
+        forgetTranslationIfLeavingPage(for: newURL)
 
         if url == nil {
             url = newURL
@@ -3287,7 +3288,8 @@ extension TabViewController: WKNavigationDelegate {
         Task { [weak self, weak webView] in
             guard let webView else { return }
             // Detecting the language of translated text would offer the wrong translation.
-            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id] {
+            // A single-page site may have shown another page since; its content isn't translated.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id], !Self.isOtherPage(url, than: page.offer.url) {
                 restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
                 return
             }
@@ -3429,6 +3431,20 @@ extension TabViewController: WKNavigationDelegate {
         if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
             self.revertedTranslationURL = nil
         }
+    }
+
+    /// Single-page sites show another page without loading one, so its content isn't translated. The offer stays, for
+    /// the same site, so the menu can translate the new content.
+    private func forgetTranslationIfLeavingPage(for newURL: URL) {
+        guard let pageTranslationOffer, Self.isOtherPage(newURL, than: pageTranslationOffer.url) else { return }
+        self.pageTranslationOffer = PageTranslationOffer(offer: pageTranslationOffer.offer, showsBanner: false, url: newURL)
+        cancelPageTranslation()
+        translatedPageID = nil
+    }
+
+    /// Only a new path: sites also rewrite the query and fragment of the page on screen, e.g. with replaceState.
+    static func isOtherPage(_ url: URL, than page: URL) -> Bool {
+        url.path != page.path
     }
 
     private func cancelPageTranslation() {

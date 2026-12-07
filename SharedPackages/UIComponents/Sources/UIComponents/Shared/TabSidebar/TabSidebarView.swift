@@ -105,7 +105,7 @@ public struct TabSidebarView: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Rows and tiles keep their own menus; empty space gets the sidebar's.
         .contentShape(Rectangle())
-        .contextMenu { TabSidebarMenuContent(items: model.sidebarMenu()) }
+        .contextMenu { TabSidebarMenuContent { model.sidebarMenu() } }
         .coordinateSpace(name: Self.sidebarCoordinateSpace)
         .environment(\.tabSidebarLoadingColor, loadingColor)
         .background(GeometryReader { geometry in
@@ -455,7 +455,7 @@ private struct TabSidebarRow: View {
         .overlay(alignment: .trailing) { accessories.accessibilityHidden(true) }
         .onHover { isHovered = $0 }
         .contextMenuPreviewShape()
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
+        .contextMenu { TabSidebarMenuContent { model.contextMenu(item.id) } }
         .help(title)
     }
 
@@ -507,7 +507,7 @@ private struct TabSidebarPinnedTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { isHovered = $0 }
         .contextMenuPreviewShape()
-        .contextMenu { TabSidebarMenuContent(items: model.contextMenu(item.id)) }
+        .contextMenu { TabSidebarMenuContent { model.contextMenu(item.id) } }
         .help(title)
     }
 }
@@ -772,10 +772,12 @@ private struct TabSidebarFillBackground: View {
     }
 }
 
+/// Builds its items when the menu renders, so bookmark, fireproof and tab-count state is current when it opens.
 struct TabSidebarMenuContent: View {
-    let items: [TabSidebarMenuItem]
+    let makeItems: () -> [TabSidebarMenuItem]
 
     var body: some View {
+        let items = makeItems()
         ForEach(items.indices, id: \.self) { index in
             switch items[index].kind {
             case let .toggle(title, isOn, action):

@@ -248,7 +248,7 @@ final class FeatureFlagsTests: XCTestCase {
         }
     }
 
-    func testNewTabPageRedesignNewUsersIsRemoteReleasableAndEnabledByDefault() {
+    func testNewTabPageRedesignNewUsersIsRemoteReleasableEnabledByDefaultAndNotOverridable() {
         let flag = FeatureFlag.newTabPageRedesignNewUsers
         guard case let .remoteReleasable(subfeature) = flag.source else {
             XCTFail("Expected remote-releasable source")
@@ -261,6 +261,6 @@ final class FeatureFlagsTests: XCTestCase {
             return
         }
         XCTAssertNil(flag.cohortType)
-        XCTAssertTrue(flag.supportsLocalOverriding)
+        XCTAssertFalse(flag.supportsLocalOverriding)
     }
 }

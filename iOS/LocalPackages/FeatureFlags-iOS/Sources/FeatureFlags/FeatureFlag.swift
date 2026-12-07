@@ -604,6 +604,7 @@ public enum FeatureFlag: String {
     case newTabPageRedesign
 
     /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
+    /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesignNewUsers
 
@@ -1253,7 +1254,9 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .newTabPageRedesign:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesign))
         case .newTabPageRedesignNewUsers:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesignNewUsers))
+            Config(defaultValue: .enabled,
+                   source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesignNewUsers),
+                   supportsLocalOverriding: false)
         case .scrollableEscapeHatch:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.scrollableEscapeHatch), supportsLocalOverriding: true)
         case .walletPassDownload:

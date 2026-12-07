@@ -48,8 +48,14 @@ struct NewTabPageRedesignFeature: NewTabPageRedesignFeatureProviding {
         // never show the redesign would enrol it in the experiment cohort and dilute the results.
         guard devicePlatform.isIphone else { return false }
 
-        let flag: FeatureFlag = NewTabPageRedesignNewUserCohort.isNewUser(in: storage) ? .newTabPageRedesignNewUsers : .newTabPageRedesign
-        return featureFlagger.isFeatureOn(flag)
+        return featureFlagger.isFeatureOn(followsNewUserFlag ? .newTabPageRedesignNewUsers : .newTabPageRedesign)
+    }
+
+    /// UI tests, launch profiles and the Debug menu all pick the New Tab Page with a `newTabPageRedesign`
+    /// override, so it applies to new installs too.
+    private var followsNewUserFlag: Bool {
+        guard featureFlagger.localOverrides?.override(for: FeatureFlag.newTabPageRedesign) == nil else { return false }
+        return NewTabPageRedesignNewUserCohort.isNewUser(in: storage)
     }
 }
 

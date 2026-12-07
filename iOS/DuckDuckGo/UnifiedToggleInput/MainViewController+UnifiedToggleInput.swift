@@ -767,6 +767,7 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.onSubscriptionUpsellAvailabilityChanged = { [weak self] in
             guard let self, let coordinator = self.unifiedToggleInputCoordinator else { return }
             self.aiChatTabChatHeaderView?.setAllowsSubscriptionUpsell(coordinator.modelStore.shouldShowHeaderUpsell)
+            self.updateIPadChatListSidebarUpgrade(allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
         }
 
         NotificationCenter.default.publisher(for: .speechRecognizerDidChangeAvailability)
@@ -1162,7 +1163,7 @@ private extension MainViewController {
         self.aiChatEditHeaderView = editHeaderView
     }
 
-    func refreshAIChatTabChatHeaderSubscriptionState() {
+    internal func refreshAIChatTabChatHeaderSubscriptionState() {
         Task { @MainActor [weak self] in
             let isActive = (try? await AppDependencyProvider.shared.subscriptionManager.isFeatureEnabled(.paidAIChat)) ?? false
             self?.isPaidAIChatEnabledForSwipe = isActive
@@ -1170,6 +1171,8 @@ private extension MainViewController {
             self.aiChatTabChatHeaderView?.configure(
                 isSubscriptionActive: isActive,
                 allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
+            self.updateIPadChatListSidebarUpgrade(isSubscriptionActive: isActive,
+                                                  allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
         }
     }
 }

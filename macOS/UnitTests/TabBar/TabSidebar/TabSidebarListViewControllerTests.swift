@@ -1,0 +1,115 @@
+//
+//  TabSidebarListViewControllerTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AppKit
+import Testing
+
+@testable import DuckDuckGo_Privacy_Browser
+
+/// A list in a window at the snapshot harness's size and metrics: pinned rows at y 8, 52, 96; tab rows from y 149, every 38pt.
+@MainActor
+final class TabSidebarListHost {
+
+    let window: NSWindow
+    let list: TabSidebarListViewController
+    var actions: [TabSidebarAction] = []
+
+    init(pinned: [TabSidebarItem] = TabSidebarListHost.pinned, tabs: [TabSidebarItem] = TabSidebarListHost.tabs, height: CGFloat = 560) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 256, height: height), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
+        list = TabSidebarListViewController(configuration: .init(layout: .expanded, railWidth: 76, expandedListPadding: 8, style: style))
+        list.setContent(TabSidebarContent(pinned: pinned, tabs: tabs, selectedID: tabs.first?.id), animated: false)
+        list.view.frame = NSRect(x: 0, y: 0, width: 256, height: height)
+        window.contentView = list.view
+        list.onAction = { [weak self] in self?.actions.append($0) }
+        settle()
+    }
+
+    static let pinned = ["p1", "p2", "p3"].map { TabSidebarItem(id: $0, title: $0) }
+    static let tabs = ["t1", "t2", "t3", "t4"].map { TabSidebarItem(id: $0, title: $0) }
+
+    func settle() {
+        for _ in 0..<4 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+    }
+
+    /// A point `y` points from the list's top, in window coordinates.
+    func windowPoint(y: CGFloat, x: CGFloat = 128) -> NSPoint {
+        NSPoint(x: x, y: window.contentView!.bounds.height - y)
+    }
+
+    func rows() -> [TabSidebarRowView] {
+        var views: [NSView] = [list.view]
+        var rows: [TabSidebarRowView] = []
+        while let view = views.popLast() {
+            if let row = view as? TabSidebarRowView { rows.append(row) }
+            views.append(contentsOf: view.subviews)
+        }
+        return rows
+    }
+
+    func row(_ id: TabIdentifier) -> TabSidebarRowView? {
+        rows().first { $0.item.id == id && !$0.isHidden }
+    }
+
+    func close() {
+        window.close()
+    }
+}
+
+@MainActor
+@Suite("Tab sidebar list drops")
+struct TabSidebarListDropTests {
+
+    private func tabDrag(at point: NSPoint, source: Any?) -> MockDraggingInfo {
+        let pasteboard = NSPasteboard(name: .init("TabSidebarListDropTests-\(UUID().uuidString)"))
+        pasteboard.declareTypes([TabBarViewItemPasteboardWriter.utiInternalType], owner: nil)
+        pasteboard.setData(Data(), forType: TabBarViewItemPasteboardWriter.utiInternalType)
+        return MockDraggingInfo(draggingSourceOperationMask: .private, draggingLocation: point, draggingPasteboard: pasteboard, draggingSource: source)
+    }
+
+    @available(macOS 13, *)
+    @Test("Dragging a tab over its own list reorders it within its section", .timeLimit(.minutes(1)))
+    func ownDragReorders() {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+
+        host.list.draggingID = "t1"
+        // Upper half of t2 (149 + 38 = 187...223).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == .reorder("t1", section: .tabs, gap: 1))
+
+        host.list.draggingID = "p1"
+        // Upper half of p2 (52...88).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 58), source: host.list)) == .reorder("p1", section: .pinned, gap: 1))
+        // A pinned tab doesn't drop among unpinned ones.
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == nil)
+    }
+
+    @available(macOS 13, *)
+    @Test("A tab dragged from elsewhere is received, not reordered", .timeLimit(.minutes(1)))
+    func foreignDragIsReceived() {
+        let host = TabSidebarListHost()
+        let other = TabSidebarListHost()
+        defer { host.close(); other.close() }
+
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: other.list)) == .tab(gap: 1))
+    }
+}

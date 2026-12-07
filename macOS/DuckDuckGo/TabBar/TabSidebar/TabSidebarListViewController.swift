@@ -65,7 +65,8 @@ final class TabSidebarListViewController: NSViewController {
     private var dataSource: NSCollectionViewDiffableDataSource<Int, TabIdentifier>!
     private var itemsByID: [TabIdentifier: (item: TabSidebarItem, section: Section)] = [:]
     private var isNewTabStuck = false
-    private var draggingID: TabIdentifier?
+    /// The row this list is dragging, while it drags one.
+    var draggingID: TabIdentifier?
 
     init(configuration: Configuration) {
         self.configuration = configuration
@@ -323,7 +324,7 @@ final class TabSidebarListViewController: NSViewController {
         return frames
     }
 
-    private enum Drop {
+    enum Drop: Equatable {
         /// One of this list's rows, reordering within its section.
         case reorder(TabIdentifier, section: Section, gap: Int)
         /// A tab from another window, from its sidebar or tab bar.
@@ -333,7 +334,7 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     /// What a drop here would do, as the tab bar decides it.
-    private func drop(for info: NSDraggingInfo) -> Drop? {
+    func drop(for info: NSDraggingInfo) -> Drop? {
         let location = collectionView.convert(info.draggingLocation, from: nil)
         let pasteboard = info.draggingPasteboard
         if let url = pasteboard.url {
@@ -341,9 +342,10 @@ final class TabSidebarListViewController: NSViewController {
         }
         if pasteboard.types == [TabBarViewItemPasteboardWriter.utiInternalType] {
             guard case .private = info.draggingSourceOperationMask else { return nil }
-            if let row = info.draggingSource as? TabSidebarRowView, row.delegate === self {
+            // This list is the session's source; the row only starts it.
+            if (info.draggingSource as AnyObject?) === self, let draggingID {
                 // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows.
-                guard let draggingID, row.item.id == draggingID, let (_, section) = itemsByID[draggingID] else { return nil }
+                guard let (_, section) = itemsByID[draggingID] else { return nil }
                 let zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
                 guard zone.contains(location) else { return nil }
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))

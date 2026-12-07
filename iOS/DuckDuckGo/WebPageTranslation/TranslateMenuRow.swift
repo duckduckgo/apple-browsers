@@ -26,6 +26,9 @@ enum TranslateMenuRow {
 
     struct Content: Equatable {
         let name: String
+        /// Shown on the row's trailing edge, like Zoom's percentage.
+        var detail: String?
+        var accessibilityLabel: String?
         let isEnabled: Bool
         let showsDot: Bool
     }
@@ -33,7 +36,10 @@ enum TranslateMenuRow {
     static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
         switch state {
         case .idle:
-            return Content(name: UserText.translationMenuTranslate(language: locale.translationLanguageName(offer.target)),
+            let language = locale.translationLanguageName(offer.target)
+            return Content(name: UserText.translationMenuTranslatePage,
+                           detail: language,
+                           accessibilityLabel: UserText.translationMenuTranslate(language: language),
                            isEnabled: true,
                            showsDot: false)
         case .translating:

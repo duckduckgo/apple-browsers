@@ -28,14 +28,18 @@ final class TranslateMenuRowTests: XCTestCase {
 
     func testIdleOffersToTranslateIntoTheTargetLanguage() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale),
-                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true, showsDot: false))
+                       TranslateMenuRow.Content(name: "Translate Page",
+                                                detail: "English",
+                                                accessibilityLabel: "Translate Page (English)",
+                                                isEnabled: true,
+                                                showsDot: false))
     }
 
     func testTheLanguageStartsWithACapital() {
         let spanish = TranslateMenuRow.content(for: TranslationOffer(source: "en", target: "es", pairID: "en-es", downloadBytes: 1),
                                                state: .idle,
                                                locale: Locale(identifier: "es"))
-        XCTAssertTrue(spanish.name.hasSuffix("(Español)"), spanish.name)
+        XCTAssertEqual(spanish.detail, "Español")
     }
 
     func testTranslatingIsDisabled() {

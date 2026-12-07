@@ -102,12 +102,15 @@ extension UserScript {
         }
     }
 
+    /// Reads `source` on the main actor, since conformers may build it lazily and aren't thread-safe.
+    /// Only the hashing and wrapping run off the main actor.
+    @MainActor
     public func makeWKUserScript() async -> WKUserScriptBox {
         let source = await Task.detached { [source] in Self.prepareScriptSource(from: source) }.result.get()
-        return await Self.makeWKUserScript(from: source,
-                                           injectionTime: injectionTime,
-                                           forMainFrameOnly: forMainFrameOnly,
-                                           requiresRunInPageContentWorld: requiresRunInPageContentWorld)
+        return Self.makeWKUserScript(from: source,
+                                     injectionTime: injectionTime,
+                                     forMainFrameOnly: forMainFrameOnly,
+                                     requiresRunInPageContentWorld: requiresRunInPageContentWorld)
     }
 
     @MainActor

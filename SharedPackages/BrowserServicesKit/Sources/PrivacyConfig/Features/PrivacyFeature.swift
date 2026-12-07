@@ -634,11 +634,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// legacy App Group path.
     case nativeStoragePathMigration
 
-    /// Enables the rich Duck.ai tab grid card in the iOS tab switcher (rendered from
-    /// native-storage chat data). When off, Duck.ai tabs fall back to the standard
-    /// screenshot preview.
-    case tabSwitcherRichCard
-
     /// iPhone: Duck.ai tab ↔ browser handoff improvements (new-tab menus, tab switcher recent chats).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case tabHandoffImprovements

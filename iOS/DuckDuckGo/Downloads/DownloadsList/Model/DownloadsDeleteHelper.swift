@@ -37,11 +37,13 @@ typealias DeleteHandler = (_ result: DeleteResult) -> Void
 
 class DownloadsDeleteHelper {
     
-    private var undoTimeoutInterval: TimeInterval
+    private let undoTimeoutInterval: TimeInterval
+    private let metadataStore: DownloadMetadataStore?
     private(set) var temporaryDirectoryURLs: CurrentValueSubject<[URL], Never> = .init([])
     
-    init(undoTimeoutInterval: TimeInterval = Const.defaultUndoTimeoutInterval) {
+    init(undoTimeoutInterval: TimeInterval = Const.defaultUndoTimeoutInterval, metadataStore: DownloadMetadataStore? = nil) {
         self.undoTimeoutInterval = undoTimeoutInterval
+        self.metadataStore = metadataStore
     }
     
     func deleteDownloads(atPaths filePaths: [String], completionHandler: DeleteHandler) {
@@ -57,7 +59,13 @@ class DownloadsDeleteHelper {
             return
         }
         
-        move(fileURLsForRemoval, to: undoDirectoryURL)
+        if let metadataStore {
+            metadataStore.stageDeletion(in: undoDirectoryURL) {
+                Self.move(fileURLsForRemoval, to: undoDirectoryURL)
+            }
+        } else {
+            Self.move(fileURLsForRemoval, to: undoDirectoryURL)
+        }
         
         // Add temporary directory to tracking
         temporaryDirectoryURLs.value.append(undoDirectoryURL)
@@ -85,16 +93,41 @@ class DownloadsDeleteHelper {
         return undoDirectoryURL
     }
     
-    private func move(_ fileURLs: [URL], to destinationDirectory: URL) {
-        for fileURL in fileURLs {
-            let destinationURL = destinationDirectory.appendingPathComponent(fileURL.lastPathComponent)
-            try? FileManager.default.moveItem(at: fileURL, to: destinationURL)
+    @discardableResult
+    private static func move(_ fileURLs: [URL], to destinationDirectory: URL) -> Set<String> {
+        Set(fileURLs.compactMap { fileURL in
+            let name = fileURL.lastPathComponent
+            let destinationURL = destinationDirectory.appendingPathComponent(name)
+            do {
+                try FileManager.default.moveItem(at: fileURL, to: destinationURL)
+                return name
+            } catch {
+                return nil
+            }
+        })
+    }
+
+    private static func finishDeletion(in directory: URL, metadataStore: DownloadMetadataStore?, restoringTo destination: URL? = nil) {
+        let finish = {
+            if let destination {
+                let files = (try? FileManager.default.contentsOfDirectory(at: directory,
+                                                                         includingPropertiesForKeys: nil,
+                                                                         options: .skipsHiddenFiles)) ?? []
+                move(files, to: destination)
+            }
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        if let metadataStore {
+            metadataStore.finishDeletion(in: directory, finishing: finish)
+        } else {
+            finish()
         }
     }
     
     private func makeTimerForRemovingDirectory(_ directory: URL, withDelay delay: TimeInterval) -> Timer {
-        Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            try? FileManager.default.removeItem(at: directory)
+        Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self, metadataStore] _ in
+            Self.finishDeletion(in: directory, metadataStore: metadataStore)
             
             // Remove this directory from tracking
             self?.temporaryDirectoryURLs.value.removeAll { $0 == directory }
@@ -102,19 +135,9 @@ class DownloadsDeleteHelper {
     }
     
     private func makeUndoHandlerForMovingBackFiles(in directory: URL, to destinationDirectory: URL, cancelling timer: Timer?) -> DeleteUndoHandler {
-        { [weak self] in
+        { [weak self, metadataStore] in
             timer?.invalidate()
-            
-            let filesToMoveURLs = (try? FileManager.default.contentsOfDirectory(at: directory,
-                                                                                includingPropertiesForKeys: nil,
-                                                                                options: .skipsHiddenFiles)) ?? []
-            
-            for fileURL in filesToMoveURLs {
-                let destinationURL = destinationDirectory.appendingPathComponent(fileURL.lastPathComponent)
-                try? FileManager.default.moveItem(at: fileURL, to: destinationURL)
-            }
-            
-            try? FileManager.default.removeItem(at: directory)
+            Self.finishDeletion(in: directory, metadataStore: metadataStore, restoringTo: destinationDirectory)
             
             // Remove this directory from tracking
             self?.temporaryDirectoryURLs.value.removeAll { $0 == directory }

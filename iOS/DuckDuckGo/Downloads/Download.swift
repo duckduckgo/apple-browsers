@@ -22,7 +22,7 @@ import WebKit
 import Core
 
 protocol DownloadDelegate: AnyObject {
-    func downloadDidFinish(_ download: Download, error: Error?)
+    func downloadDidFinish(_ download: Download, error: Error?) -> Error?
 }
 
 class Download: NSObject, Identifiable, ObservableObject {
@@ -33,6 +33,7 @@ class Download: NSObject, Identifiable, ObservableObject {
     let url: URL
     let filename: String
     let mimeType: MIMEType
+    let origin: DownloadOrigin?
     var location: URL?
     let date = Date()
     var temporary: Bool
@@ -61,11 +62,13 @@ class Download: NSObject, Identifiable, ObservableObject {
                   mimeType: MIMEType,
                   temporary: Bool,
                   downloadSession: DownloadSession,
+                  origin: DownloadOrigin? = nil,
                   delegate: DownloadDelegate? = nil) {
 
         self.url = url
         self.filename = filename
         self.mimeType = mimeType
+        self.origin = origin
         self.temporary = temporary
         self.session = downloadSession
         self.delegate = delegate
@@ -109,15 +112,16 @@ extension Download: DownloadSessionDelegate {
     }
 
     func downloadSession(_ session: DownloadSession, didFinishWith result: Result<URL, Error>) {
+        let error: Error?
         switch result {
         case .success(let location):
             self.location = renameFile(location, newFilename: filename)
-            delegate?.downloadDidFinish(self, error: nil)
-            completionBlock?(nil)
-        case .failure(let error):
-            delegate?.downloadDidFinish(self, error: error)
-            completionBlock?(error)
+            error = self.location == nil ? CocoaError(.fileNoSuchFile) : nil
+        case .failure(let sessionError):
+            error = sessionError
         }
+        let completionError = delegate?.downloadDidFinish(self, error: error) ?? error
+        completionBlock?(completionError)
     }
 
 }

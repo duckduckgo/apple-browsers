@@ -253,6 +253,7 @@ class FireExecutor: FireExecuting {
                                   dataClearingWideEventService: dataClearingWideEventService),
             HistoryFireWorker(historyManager: historyManager,
                               dataClearingWideEventService: dataClearingWideEventService),
+            DownloadMetadataFireWorker(store: downloadManager.downloadMetadataStore),
             PrivacyStatsFireWorker(privacyStats: privacyStats,
                                    dataClearingWideEventService: dataClearingWideEventService),
             ContextualChatFireWorker(appSettings: appSettings,

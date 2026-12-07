@@ -3517,7 +3517,7 @@ extension TabViewController: WKNavigationDelegate {
         case .autoPreviewPersist:
             // Legacy URLSession path. ICS persists to Downloads. Transient types fall here when the
             // walletPassDownload failsafe is off.
-            let (policy, download) = await startDownload(with: navigationResponse)
+            let (policy, download) = await startDownload(with: navigationResponse, origin: downloadOrigin)
             mostRecentAutoPreviewDownloadID = download?.id
             return policy
 
@@ -3538,9 +3538,10 @@ extension TabViewController: WKNavigationDelegate {
                 }
                 return .allow
             }
+            let origin = downloadOrigin
             switch await presentSaveToDownloadsAlert(with: downloadMetadata) {
             case .success:
-                let (policy, _) = await startDownload(with: navigationResponse)
+                let (policy, _) = await startDownload(with: navigationResponse, origin: origin)
                 return policy
             case .cancelled:
                 return .cancel
@@ -5091,7 +5092,13 @@ extension TabViewController {
         completion(.allow(appLinks: .enabled))
     }
 
-    private func startDownload(with navigationResponse: WKNavigationResponse) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
+    private var downloadOrigin: DownloadOrigin {
+        guard !tabModel.fireTab else { return .fire }
+        let host = webView.backForwardList.currentItem?.url.host?.lowercased()
+        return .regular(siteDomain: storageCache.tld.eTLDplus1(host))
+    }
+
+    private func startDownload(with navigationResponse: WKNavigationResponse, origin: DownloadOrigin) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
         let downloadManager = AppDependencyProvider.shared.downloadManager
         let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
         let url = navigationResponse.response.url!
@@ -5108,7 +5115,8 @@ extension TabViewController {
             do {
                 if let download = try downloadManager.makeDownload(navigationResponse: navigationResponse,
                                                                     cookieStore: cookieStore,
-                                                                    temporary: persistICS ? false : nil) {
+                                                                    temporary: persistICS ? false : nil,
+                                                                    origin: origin) {
                     downloadManager.startDownload(download)
                     return (.cancel, download)
                 }
@@ -5144,7 +5152,8 @@ extension TabViewController {
               !downloadMetaData.mimeType.isHTML,
               let download = try? downloadManager.makeDownload(response: response,
                                                                cookieStore: cookieStore,
-                                                               temporary: true)
+                                                               temporary: true,
+                                                               origin: downloadOrigin)
         else {
             temporaryDownloadForPreviewedFile?.cancel()
             temporaryDownloadForPreviewedFile = nil
@@ -5156,6 +5165,7 @@ extension TabViewController {
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        let origin = downloadOrigin
         let delegate = InlineWKDownloadDelegate()
         // temporary delegate held strongly in callbacks
         // after destination decision WKDownload delegate will be set
@@ -5185,7 +5195,8 @@ extension TabViewController {
                                                to: downloadManager,
                                                with: navigationResponse.response,
                                                suggestedFilename: suggestedFilename,
-                                               isTemporary: false))
+                                               isTemporary: false,
+                                               origin: origin))
                     } cancelHandler: {
                         callback(nil)
                     }
@@ -5204,7 +5215,8 @@ extension TabViewController {
                                            to: downloadManager,
                                            with: navigationResponse.response,
                                            suggestedFilename: suggestedFilename,
-                                           isTemporary: true))
+                                           isTemporary: true,
+                                           origin: origin))
                 }
 
                 delegate.decideDestinationCallback = nil
@@ -5225,7 +5237,8 @@ extension TabViewController {
                           to downloadManager: DownloadManager,
                           with response: URLResponse,
                           suggestedFilename: String,
-                          isTemporary: Bool) -> URL? {
+                          isTemporary: Bool,
+                          origin: DownloadOrigin) -> URL? {
 
         let downloadSession = WKDownloadSession(download)
         let download: Download?
@@ -5234,7 +5247,8 @@ extension TabViewController {
                                                     suggestedFilename: suggestedFilename,
                                                     downloadSession: downloadSession,
                                                     cookieStore: nil,
-                                                    temporary: isTemporary)
+                                                    temporary: isTemporary,
+                                                    origin: origin)
         } catch let error as DownloadError {
             Logger.general.error("Failed to transfer download: \(error.description, privacy: .public)")
             DispatchQueue.main.async {

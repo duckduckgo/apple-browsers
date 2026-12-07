@@ -98,7 +98,11 @@ final class AppDependencyProvider: DependencyProvider {
     let contentScopeExperimentsManager: ContentScopeExperimentsManaging
 
     let storageCache = StorageCache()
-    let downloadManager = DownloadManager()
+    let downloadManager: DownloadManager = {
+        let directory = DownloadsDirectoryHandler()
+        return DownloadManager(downloadsDirectoryHandler: directory,
+                               downloadMetadataStore: DownloadMetadataStore(downloadsDirectory: directory.downloadsDirectory))
+    }()
     let autofillLoginSession = AutofillLoginSession()
     lazy var autofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager()
 

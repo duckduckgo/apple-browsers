@@ -65,6 +65,7 @@ enum DownloadError: DDGError {
 protocol DownloadManaging {
     var downloadList: Set<Download> { get }
     var downloadsDirectoryFiles: [URL] { get throws }
+    var downloadMetadataStore: DownloadMetadataStore? { get }
     func cancelDownload(_ download: Download)
     func cancelAllDownloads()
     func markAllDownloadsSeen()
@@ -73,6 +74,8 @@ protocol DownloadManaging {
 }
 
 extension DownloadManaging {
+    var downloadMetadataStore: DownloadMetadataStore? { nil }
+
     var hasUnseenActiveDownloads: Bool {
         // `.downloadStarted` is posted just before the session flips to running.
         downloadList.contains(where: \.isUnseenActiveDownload)
@@ -118,6 +121,7 @@ class DownloadManager: DownloadManaging {
     private let notificationCenter: NotificationCenter
     private var downloadsDirectoryMonitor: DirectoryMonitor?
     private let downloadsDirectoryHandler: DownloadsDirectoryHandling
+    let downloadMetadataStore: DownloadMetadataStore?
 
     @UserDefaultsWrapper(key: .unseenDownloadsAvailable, defaultValue: false)
     private(set) var unseenDownloadsAvailable: Bool
@@ -131,9 +135,11 @@ class DownloadManager: DownloadManaging {
 
     init(_ notificationCenter: NotificationCenter = NotificationCenter.default,
          downloadsDirectoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler(),
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          storage: (any KeyedStoring<DownloadManagerKeys>)? = nil) {
         self.notificationCenter = notificationCenter
         self.downloadsDirectoryHandler = downloadsDirectoryHandler
+        self.downloadMetadataStore = downloadMetadataStore
         self.storage = if let storage { storage } else { UserDefaults.app.keyedStoring() }
     }
 
@@ -141,7 +147,8 @@ class DownloadManager: DownloadManaging {
                       suggestedFilename: String? = nil,
                       downloadSession: DownloadSession? = nil,
                       cookieStore: WKHTTPCookieStore? = nil,
-                      temporary: Bool? = nil) throws -> Download? {
+                      temporary: Bool? = nil,
+                      origin: DownloadOrigin? = nil) throws -> Download? {
 
         guard let metaData = try downloadMetaData(for: response, suggestedFilename: suggestedFilename),
               let url = response.url
@@ -166,6 +173,7 @@ class DownloadManager: DownloadManaging {
                                 mimeType: metaData.mimeType,
                                 temporary: temporaryFile,
                                 downloadSession: session,
+                                origin: origin,
                                 delegate: self)
 
         downloadList.insert(download)
@@ -176,12 +184,14 @@ class DownloadManager: DownloadManaging {
                       suggestedFilename: String? = nil,
                       downloadSession: DownloadSession? = nil,
                       cookieStore: WKHTTPCookieStore? = nil,
-                      temporary: Bool? = nil) throws -> Download? {
+                      temporary: Bool? = nil,
+                      origin: DownloadOrigin? = nil) throws -> Download? {
         try makeDownload(response: navigationResponse.response,
                          suggestedFilename: suggestedFilename,
                          downloadSession: downloadSession,
                          cookieStore: cookieStore,
-                         temporary: temporary)
+                         temporary: temporary,
+                         origin: origin)
     }
 
     func downloadMetaData(for response: URLResponse, suggestedFilename: String? = nil) throws -> DownloadMetadata? {
@@ -216,22 +226,18 @@ class DownloadManager: DownloadManaging {
         }
     }
     
-    private func move(_ download: Download, toPath path: URL) {
-        guard let location = download.location else { return }
-        do {
-            let newPath = path.appendingPathComponent(download.filename)
-            try? FileManager.default.removeItem(at: newPath)
-            try FileManager.default.moveItem(at: location, to: newPath)
-            download.location = newPath
-        } catch {
-            Logger.general.error("Error moving file to downloads directory: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private func moveToDownloadDirectoryIfNeeded(_ download: Download) {
+    private func moveToDownloadDirectoryIfNeeded(_ download: Download) throws {
         guard !download.temporary else { return }
+        guard let location = download.location else { throw CocoaError(.fileNoSuchFile) }
+
         downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
-        move(download, toPath: downloadsDirectoryHandler.downloadsDirectory)
+        let destination = downloadsDirectoryHandler.downloadsDirectory.appendingPathComponent(download.filename)
+        if let downloadMetadataStore {
+            try downloadMetadataStore.saveDownload(from: location, to: destination, sourceURL: download.url, origin: download.origin)
+        } else {
+            try FileManager.default.moveItem(at: location, to: destination)
+        }
+        download.location = destination
     }
 }
 
@@ -248,7 +254,9 @@ extension DownloadManager {
             Logger.general.error("Failed to generate unique filename: \(error.localizedDescription, privacy: .public)")
             throw DownloadError.failedToGenerateUniqueFilename(underlying: error)
         }
-        let list = downloadingFilenames.union(downloadedFilenames)
+        let list = downloadingFilenames
+            .union(downloadedFilenames)
+            .union(downloadMetadataStore?.pendingDeletionFileNames ?? [])
 
         var fileExtension = downloadsDirectoryHandler.downloadsDirectory.appendingPathComponent(filename).pathExtension
         fileExtension = fileExtension.count > 0 ? ".\(fileExtension)" : ""
@@ -305,11 +313,21 @@ extension DownloadManager {
 }
 
 extension DownloadManager: DownloadDelegate {
-    func downloadDidFinish(_ download: Download, error: Error?) {
-        moveToDownloadDirectoryIfNeeded(download)
+    @discardableResult
+    func downloadDidFinish(_ download: Download, error: Error?) -> Error? {
+        var completionError = error
+        if error == nil {
+            do {
+                try moveToDownloadDirectoryIfNeeded(download)
+            } catch {
+                Logger.general.error("Failed to move file to Downloads")
+                completionError = error
+            }
+        }
+
         var userInfo: [AnyHashable: Any] = [UserInfoKeys.download: download]
-        if let error = error {
-            userInfo[UserInfoKeys.error] = error
+        if let completionError {
+            userInfo[UserInfoKeys.error] = completionError
         } else if !download.temporary && !download.hasBeenSeenInDownloads {
             unseenDownloadsAvailable = true
             // The Fire button keeps downloaded files, so it keeps the names of the unseen ones too.
@@ -321,6 +339,7 @@ extension DownloadManager: DownloadDelegate {
         downloadList.remove(download)
 
         notificationCenter.post(name: .downloadFinished, object: nil, userInfo: userInfo)
+        return completionError
     }
 }
 

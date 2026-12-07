@@ -193,6 +193,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(
         featureFlagger: featureFlagger,
         historyManager: historyManager,
+        downloadMetadataStore: AppDependencyProvider.shared.downloadManager.downloadMetadataStore,
         bookmarksDatabase: bookmarksDatabase,
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore,

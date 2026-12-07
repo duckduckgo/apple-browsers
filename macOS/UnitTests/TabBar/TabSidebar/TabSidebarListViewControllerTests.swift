@@ -176,18 +176,23 @@ struct TabSidebarListRowTests {
             let image = try #require(host.row(id)?.dragImage())
             return try #require(image.representations.first as? NSBitmapImageRep)
         }
+        // Points to bitmap pixels, so 1x CI runners sample the same spot as Retina Macs.
+        func at(_ rep: NSBitmapImageRep, _ x: Int, _ y: Int) -> NSColor? {
+            let scale = Double(rep.pixelsWide) / rep.size.width
+            return rep.colorAt(x: Int(Double(x) * scale), y: Int(Double(y) * scale))
+        }
         // t1 is selected: its plate fills the corner area; t3 has none.
         let selected = try pixels("t1"), plain = try pixels("t3")
-        #expect((selected.colorAt(x: 8, y: 36)?.alphaComponent ?? 0) > 0.5)
-        #expect((plain.colorAt(x: 8, y: 36)?.alphaComponent ?? 1) < 0.01)
+        #expect((at(selected, 4, 18)?.alphaComponent ?? 0) > 0.5)
+        #expect((at(plain, 4, 18)?.alphaComponent ?? 1) < 0.01)
 
         // t2's ring: the ring frame differs from t4's resting favicon frame.
         let loading = try pixels("t2"), resting = try pixels("t4")
         var differing = 0
-        for x in 20..<64 {
-            for y in 16..<56 where loading.colorAt(x: x, y: y) != resting.colorAt(x: x, y: y) { differing += 1 }
+        for x in 10..<32 {
+            for y in 8..<28 where at(loading, x, y) != at(resting, x, y) { differing += 1 }
         }
-        #expect(differing > 50)
+        #expect(differing > 12)
         if let directory = ProcessInfo.processInfo.environment["TABSIDEBAR_SNAPSHOT_DIR"] {
             for (name, rep) in [("drag-selected", selected), ("drag-loading", loading)] {
                 try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))

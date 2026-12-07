@@ -11,6 +11,12 @@ on:
       # Add 'iOS/UITests/**' when iOS UI tests run by label
       - 'scripts/sync-ui-test-labels.sh'
       - '.github/workflows/sync_ui_test_labels.yml'
+  pull_request:
+    paths:
+      - 'macOS/UITests/**'
+      # Add 'iOS/UITests/**' when iOS UI tests run by label
+      - 'scripts/sync-ui-test-labels.sh'
+      - '.github/workflows/sync_ui_test_labels.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -19,11 +25,13 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
   sync:
     name: Sync UI tests labels
+    # A PR from a fork gets a read-only token, so it cannot create labels.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,7 +48,7 @@ jobs:
       - name: Sync UI tests labels
         env:
           GH_TOKEN: ${{ github.token }}
-          # Empty on push, so a push always syncs
+          # Empty on push and pull_request, so those runs always sync
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           dry_run_args=()

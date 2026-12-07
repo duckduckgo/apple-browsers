@@ -767,7 +767,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
     /// Shows tabs in a full-height sidebar instead of the horizontal tab bar.
-    /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221229560294658
     case verticalTabs
 }
 

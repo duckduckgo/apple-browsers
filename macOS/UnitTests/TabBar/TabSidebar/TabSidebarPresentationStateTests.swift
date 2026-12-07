@@ -18,7 +18,6 @@
 
 import CoreGraphics
 import Testing
-import UIComponents
 
 @testable import DuckDuckGo_Privacy_Browser
 

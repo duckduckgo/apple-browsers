@@ -49,6 +49,7 @@ struct TranslationBannerView: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     init(offer: TranslationOffer, state: TranslationBannerState = .offer, locale: Locale = .current, onTranslate: @escaping () -> Void) {
         (self.title, self.subtitle) = Self.text(for: state, offer: offer, locale: locale)
@@ -141,8 +142,12 @@ struct TranslationBannerView: View {
 
     @ViewBuilder private var background: some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        // Solid like the Figma card, so the page behind never shows through the text.
-        let card = shape.fill(Color(designSystemColor: .surfaceTertiary))
+        // Solid like the Figma card, so the page behind never shows through the text. Resolved for the app's light or
+        // dark mode here: Liquid Glass picks light or dark for what it holds from the page behind it, so over a light
+        // page in dark mode the fill would turn light while the text, outside the glass, stays light on top of it.
+        let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        let fill = UIColor(designSystemColor: .surfaceTertiary).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        let card = shape.fill(Color(uiColor: fill))
         if #available(iOS 26.0, *), !reduceTransparency {
             card.glassEffect(.regular, in: shape)
         } else {

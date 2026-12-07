@@ -981,15 +981,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isBackupTokenEnabled: { featureFlagger.isFeatureOn(.authBackupToken) },
             isInternalUser: { featureFlagger.internalUserDecider.isInternalUser },
             isStripeProductsByPlanCountryEnabled: { featureFlagger.isFeatureOn(.stripeProductsByPlanCountry) })
-        let defaultSubscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+        let defaultSubscriptionManager = SubscriptionFactory.makeMainApp(
             environment: subscriptionEnvironment,
-            role: .mainApp,
             keychainType: .dataProtection(.named(subscriptionAppGroup)),
             userDefaults: subscriptionUserDefaults,
             userAgent: UserAgent.duckDuckGoUserAgent(),
             pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared),
             wideEvent: wideEvent,
-            features: subscriptionFeatures))
+            features: subscriptionFeatures)
 
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(

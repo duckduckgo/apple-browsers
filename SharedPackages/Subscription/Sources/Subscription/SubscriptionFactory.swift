@@ -23,10 +23,10 @@ import os.log
 import WideEvent
 
 /// What a process needs to build its subscription stack.
-public struct SubscriptionConfiguration {
+struct SubscriptionConfiguration {
 
     /// The process the subscription stack runs in. It decides what is built.
-    public enum Role {
+    enum Role {
         /// The browser. Builds StoreKit, the backup token and token recovery.
         case mainApp
         /// The iOS VPN packet tunnel extension.
@@ -36,71 +36,35 @@ public struct SubscriptionConfiguration {
         /// The macOS personal information removal background agent.
         case pirAgent
         /// The macOS VPN system extension.
-        /// - Parameters:
-        ///   - tokenStorage: Where the extension keeps its token container.
-        ///   - serviceEnvironment: The service environment the VPN uses, read on every request.
-        case vpnSystemExtension(tokenStorage: any AuthTokenStoring,
-                                serviceEnvironment: () -> SubscriptionEnvironment.ServiceEnvironment)
+        case vpnSystemExtension
     }
 
     /// The subscription environment.
-    public var environment: SubscriptionEnvironment
+    var environment: SubscriptionEnvironment
     /// The process the stack runs in.
-    public var role: Role
-    /// The keychain holding the token containers. Not used by `.vpnSystemExtension`, which brings its own storage.
-    public var keychainType: KeychainType
+    var role: Role
+    /// The keychain holding the token containers, or nil for `.vpnSystemExtension`, which brings its own storage.
+    var keychainType: KeychainType?
+    /// Where `.vpnSystemExtension` keeps its token container, or nil for the other roles.
+    var tokenStorage: (any AuthTokenStoring)?
+    /// The service environment `.vpnSystemExtension` uses, read on every request, or nil for the other roles.
+    var serviceEnvironment: (() -> SubscriptionEnvironment.ServiceEnvironment)?
     /// The user defaults for the subscription state.
-    public var userDefaults: UserDefaults
+    var userDefaults: UserDefaults
     /// The user agent of the subscription and auth requests.
-    public var userAgent: String
+    var userAgent: String
     /// Receives the subscription pixels.
-    public var pixelHandler: SubscriptionPixelHandling
+    var pixelHandler: SubscriptionPixelHandling
     /// Records the subscription wide events.
-    public var wideEvent: WideEventManaging
+    var wideEvent: WideEventManaging
     /// The feature flags and settings the stack reads while it runs.
-    public var features: SubscriptionFeatures
+    var features = SubscriptionFeatures()
     /// Decides the monthly free trial eligibility, or nil for the default decider. Used by `.mainApp`.
-    public var monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)?
+    var monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)?
     /// Whether a token refresh failure should be left out of the refresh wide event.
-    public var shouldSuppressTokenRefreshFailure: () -> Bool
+    var shouldSuppressTokenRefreshFailure: () -> Bool = { false }
     /// Whether the VPN is connected, reported with the refresh wide event, or nil when unknown.
-    public var isVPNConnected: () -> Bool?
-
-    /// - Parameters:
-    ///   - environment: The subscription environment.
-    ///   - role: The process the stack runs in.
-    ///   - keychainType: The keychain holding the token containers.
-    ///   - userDefaults: The user defaults for the subscription state.
-    ///   - userAgent: The user agent of the subscription and auth requests.
-    ///   - pixelHandler: Receives the subscription pixels.
-    ///   - wideEvent: Records the subscription wide events.
-    ///   - features: The feature flags and settings the stack reads while it runs.
-    ///   - monthlyFreeTrialDecider: Decides the monthly free trial eligibility, or nil for the default decider.
-    ///   - shouldSuppressTokenRefreshFailure: Whether a token refresh failure should be left out of the refresh wide event.
-    ///   - isVPNConnected: Whether the VPN is connected, or nil when unknown.
-    public init(environment: SubscriptionEnvironment,
-                role: Role,
-                keychainType: KeychainType,
-                userDefaults: UserDefaults,
-                userAgent: String,
-                pixelHandler: SubscriptionPixelHandling,
-                wideEvent: WideEventManaging,
-                features: SubscriptionFeatures = SubscriptionFeatures(),
-                monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil,
-                shouldSuppressTokenRefreshFailure: @escaping () -> Bool = { false },
-                isVPNConnected: @escaping () -> Bool? = { nil }) {
-        self.environment = environment
-        self.role = role
-        self.keychainType = keychainType
-        self.userDefaults = userDefaults
-        self.userAgent = userAgent
-        self.pixelHandler = pixelHandler
-        self.wideEvent = wideEvent
-        self.features = features
-        self.monthlyFreeTrialDecider = monthlyFreeTrialDecider
-        self.shouldSuppressTokenRefreshFailure = shouldSuppressTokenRefreshFailure
-        self.isVPNConnected = isVPNConnected
-    }
+    var isVPNConnected: () -> Bool? = { nil }
 }
 
 /// The feature flags and settings the subscription stack reads each time it uses them, so a change applies without a restart.
@@ -128,10 +92,151 @@ public struct SubscriptionFeatures {
 /// Builds the subscription stack of a process.
 public enum SubscriptionFactory {
 
+    /// Builds the subscription stack of the browser, with StoreKit, the backup token and token recovery.
+    /// - Parameters:
+    ///   - environment: The subscription environment.
+    ///   - keychainType: The keychain holding the token containers.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - userAgent: The user agent of the subscription and auth requests.
+    ///   - pixelHandler: Receives the subscription pixels.
+    ///   - wideEvent: Records the subscription wide events.
+    ///   - features: The feature flags and settings the stack reads while it runs.
+    ///   - monthlyFreeTrialDecider: Decides the monthly free trial eligibility, or nil for the default decider.
+    /// - Returns: The subscription manager, with token recovery set up.
+    public static func makeMainApp(environment: SubscriptionEnvironment,
+                                   keychainType: KeychainType,
+                                   userDefaults: UserDefaults,
+                                   userAgent: String,
+                                   pixelHandler: SubscriptionPixelHandling,
+                                   wideEvent: WideEventManaging,
+                                   features: SubscriptionFeatures,
+                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> DefaultSubscriptionManager {
+        make(SubscriptionConfiguration(environment: environment,
+                                       role: .mainApp,
+                                       keychainType: keychainType,
+                                       userDefaults: userDefaults,
+                                       userAgent: userAgent,
+                                       pixelHandler: pixelHandler,
+                                       wideEvent: wideEvent,
+                                       features: features,
+                                       monthlyFreeTrialDecider: monthlyFreeTrialDecider))
+    }
+
+    /// Builds the subscription stack of the iOS VPN packet tunnel extension.
+    /// - Parameters:
+    ///   - environment: The subscription environment.
+    ///   - keychainType: The keychain holding the token container.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - userAgent: The user agent of the subscription and auth requests.
+    ///   - pixelHandler: Receives the subscription pixels.
+    ///   - wideEvent: Records the subscription wide events.
+    ///   - shouldSuppressTokenRefreshFailure: Whether a token refresh failure should be left out of the refresh wide event.
+    ///   - isVPNConnected: Whether the VPN is connected, or nil when unknown.
+    /// - Returns: The subscription manager.
+    public static func makeVPNAppExtension(environment: SubscriptionEnvironment,
+                                           keychainType: KeychainType,
+                                           userDefaults: UserDefaults,
+                                           userAgent: String,
+                                           pixelHandler: SubscriptionPixelHandling,
+                                           wideEvent: WideEventManaging,
+                                           shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
+                                           isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+        make(SubscriptionConfiguration(environment: environment,
+                                       role: .vpnAppExtension,
+                                       keychainType: keychainType,
+                                       userDefaults: userDefaults,
+                                       userAgent: userAgent,
+                                       pixelHandler: pixelHandler,
+                                       wideEvent: wideEvent,
+                                       shouldSuppressTokenRefreshFailure: shouldSuppressTokenRefreshFailure,
+                                       isVPNConnected: isVPNConnected))
+    }
+
+    /// Builds the subscription stack of the macOS VPN menu bar agent.
+    /// - Parameters:
+    ///   - environment: The subscription environment.
+    ///   - keychainType: The keychain holding the token container.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - userAgent: The user agent of the subscription and auth requests.
+    ///   - pixelHandler: Receives the subscription pixels.
+    ///   - wideEvent: Records the token refresh wide events.
+    /// - Returns: The subscription manager.
+    public static func makeVPNAgent(environment: SubscriptionEnvironment,
+                                    keychainType: KeychainType,
+                                    userDefaults: UserDefaults,
+                                    userAgent: String,
+                                    pixelHandler: SubscriptionPixelHandling,
+                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+        make(SubscriptionConfiguration(environment: environment,
+                                       role: .vpnAgent,
+                                       keychainType: keychainType,
+                                       userDefaults: userDefaults,
+                                       userAgent: userAgent,
+                                       pixelHandler: pixelHandler,
+                                       wideEvent: wideEvent))
+    }
+
+    /// Builds the subscription stack of the macOS personal information removal background agent.
+    /// - Parameters:
+    ///   - environment: The subscription environment.
+    ///   - keychainType: The keychain holding the token container.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - userAgent: The user agent of the subscription and auth requests.
+    ///   - pixelHandler: Receives the subscription pixels.
+    ///   - wideEvent: Records the token refresh wide events.
+    /// - Returns: The subscription manager.
+    public static func makePIRAgent(environment: SubscriptionEnvironment,
+                                    keychainType: KeychainType,
+                                    userDefaults: UserDefaults,
+                                    userAgent: String,
+                                    pixelHandler: SubscriptionPixelHandling,
+                                    wideEvent: WideEventManaging) -> DefaultSubscriptionManager {
+        make(SubscriptionConfiguration(environment: environment,
+                                       role: .pirAgent,
+                                       keychainType: keychainType,
+                                       userDefaults: userDefaults,
+                                       userAgent: userAgent,
+                                       pixelHandler: pixelHandler,
+                                       wideEvent: wideEvent))
+    }
+
+    /// Builds the subscription stack of the macOS VPN system extension.
+    /// - Parameters:
+    ///   - environment: The subscription environment.
+    ///   - tokenStorage: Where the extension keeps its token container.
+    ///   - serviceEnvironment: The service environment the VPN uses, read on every request.
+    ///   - userDefaults: The user defaults for the subscription state.
+    ///   - userAgent: The user agent of the subscription and auth requests.
+    ///   - pixelHandler: Receives the subscription pixels.
+    ///   - wideEvent: Records the subscription wide events.
+    ///   - shouldSuppressTokenRefreshFailure: Whether a token refresh failure should be left out of the refresh wide event.
+    ///   - isVPNConnected: Whether the VPN is connected, or nil when unknown.
+    /// - Returns: The subscription manager.
+    public static func makeVPNSystemExtension(environment: SubscriptionEnvironment,
+                                              tokenStorage: any AuthTokenStoring,
+                                              serviceEnvironment: @escaping () -> SubscriptionEnvironment.ServiceEnvironment,
+                                              userDefaults: UserDefaults,
+                                              userAgent: String,
+                                              pixelHandler: SubscriptionPixelHandling,
+                                              wideEvent: WideEventManaging,
+                                              shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
+                                              isVPNConnected: @escaping () -> Bool?) -> DefaultSubscriptionManager {
+        make(SubscriptionConfiguration(environment: environment,
+                                       role: .vpnSystemExtension,
+                                       tokenStorage: tokenStorage,
+                                       serviceEnvironment: serviceEnvironment,
+                                       userDefaults: userDefaults,
+                                       userAgent: userAgent,
+                                       pixelHandler: pixelHandler,
+                                       wideEvent: wideEvent,
+                                       shouldSuppressTokenRefreshFailure: shouldSuppressTokenRefreshFailure,
+                                       isVPNConnected: isVPNConnected))
+    }
+
     /// Builds the subscription stack described by `configuration`.
     /// - Parameter configuration: The process and the dependencies it provides.
     /// - Returns: The subscription manager, with token recovery set up when the role uses it.
-    public static func make(_ configuration: SubscriptionConfiguration) -> DefaultSubscriptionManager {
+    private static func make(_ configuration: SubscriptionConfiguration) -> DefaultSubscriptionManager {
         let environment = configuration.environment
         let pixelHandler = configuration.pixelHandler
         let userDefaults = configuration.userDefaults
@@ -144,7 +249,10 @@ public enum SubscriptionFactory {
         let authService: OAuthService
         let resolveServiceURL: () -> URL
         switch role {
-        case .vpnSystemExtension(let storage, let serviceEnvironment):
+        case .vpnSystemExtension:
+            guard let storage = configuration.tokenStorage, let serviceEnvironment = configuration.serviceEnvironment else {
+                preconditionFailure("The \(role) role needs a token storage and a service environment")
+            }
             tokenStorage = storage
             authService = EnvironmentResolvingOAuthService(apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: configuration.userAgent)) {
                 serviceEnvironment() == .production ? .production : .staging
@@ -153,7 +261,10 @@ public enum SubscriptionFactory {
             isAuthV2WideEventEnabled = { serviceEnvironment() == .production }
             isRefreshInstrumentationEnabled = { true }
         case .mainApp, .vpnAppExtension, .vpnAgent, .pirAgent:
-            let manager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: configuration.keychainType),
+            guard let keychainType = configuration.keychainType else {
+                preconditionFailure("The \(role) role needs a keychain type")
+            }
+            let manager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
                                           pixelHandler: pixelHandler)
             keychainManager = manager
             let source = role.keychainErrorSource

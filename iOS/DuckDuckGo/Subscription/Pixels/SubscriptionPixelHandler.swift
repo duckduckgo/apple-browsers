@@ -73,9 +73,9 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: keychainErrorSource.rawValue,
                               PixelParameters.authVersion: SubscriptionAuthVersion.current]
-            PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
-                          frequency: .legacyDailyAndCount,
-                          options: .parameters(parameters))
+            pixelKit?.fire(Pixel.Event.subscriptionKeychainAccessError,
+                           frequency: .legacyDailyAndCount,
+                           options: .parameters(parameters))
         }
     }
 

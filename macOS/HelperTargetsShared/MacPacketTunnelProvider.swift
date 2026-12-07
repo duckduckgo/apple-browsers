@@ -553,11 +553,10 @@ final class MacPacketTunnelProvider: PacketTunnelProvider {
                                                                  serviceName: Self.tokenContainerServiceName,
                                                                  errorEventsHandler: debugEvents)
         let connectionStatusBox = ConnectionStatusBox()
-        let subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+        let subscriptionManager = SubscriptionFactory.makeVPNSystemExtension(
             environment: subscriptionEnvironment,
-            role: .vpnSystemExtension(tokenStorage: tokenStore,
-                                      serviceEnvironment: { settings.selectedEnvironment == .production ? .production : .staging }),
-            keychainType: Bundle.keychainType,
+            tokenStorage: tokenStore,
+            serviceEnvironment: { settings.selectedEnvironment == .production ? .production : .staging },
             userDefaults: subscriptionUserDefaults,
             userAgent: UserAgent.duckDuckGoUserAgent(),
             pixelHandler: SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared),
@@ -566,7 +565,7 @@ final class MacPacketTunnelProvider: PacketTunnelProvider {
             isVPNConnected: {
                 if case .connected = connectionStatusBox.value { return true }
                 return false
-            }))
+            })
 
         let entitlementsCheck: (() async -> Result<Bool, Error>) = {
             Logger.networkProtection.log("Subscription Entitlements check...")

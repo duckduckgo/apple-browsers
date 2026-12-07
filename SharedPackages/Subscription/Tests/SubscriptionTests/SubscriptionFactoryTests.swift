@@ -45,7 +45,7 @@ final class SubscriptionFactoryTests: XCTestCase {
         XCTAssertEqual(SubscriptionConfiguration.Role.vpnAppExtension.keychainErrorSource, .vpn)
         XCTAssertEqual(SubscriptionConfiguration.Role.vpnAgent.keychainErrorSource, .vpn)
         XCTAssertEqual(SubscriptionConfiguration.Role.pirAgent.keychainErrorSource, .pir)
-        XCTAssertEqual(systemExtensionRole.keychainErrorSource, .vpn)
+        XCTAssertEqual(SubscriptionConfiguration.Role.vpnSystemExtension.keychainErrorSource, .vpn)
     }
 
     func testUnauthorizedResponses_areRetriedOnlyByTheAppAndTheAgents() {
@@ -53,7 +53,7 @@ final class SubscriptionFactoryTests: XCTestCase {
         XCTAssertTrue(SubscriptionConfiguration.Role.vpnAgent.refreshesTokenOnUnauthorizedResponse)
         XCTAssertTrue(SubscriptionConfiguration.Role.pirAgent.refreshesTokenOnUnauthorizedResponse)
         XCTAssertFalse(SubscriptionConfiguration.Role.vpnAppExtension.refreshesTokenOnUnauthorizedResponse)
-        XCTAssertFalse(systemExtensionRole.refreshesTokenOnUnauthorizedResponse)
+        XCTAssertFalse(SubscriptionConfiguration.Role.vpnSystemExtension.refreshesTokenOnUnauthorizedResponse)
     }
 
     func testSystemExtension_usesItsOwnTokenStorage_andSetsUpNoRecovery() async throws {
@@ -61,8 +61,15 @@ final class SubscriptionFactoryTests: XCTestCase {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
         try tokenStorage.saveTokenContainer(stored)
 
-        let subscriptionManager = SubscriptionFactory.make(configuration(role: .vpnSystemExtension(tokenStorage: tokenStorage,
-                                                                                                    serviceEnvironment: { .staging })))
+        let subscriptionManager = SubscriptionFactory.makeVPNSystemExtension(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe),
+                                                                              tokenStorage: tokenStorage,
+                                                                              serviceEnvironment: { .staging },
+                                                                              userDefaults: userDefaults,
+                                                                              userAgent: "test",
+                                                                              pixelHandler: MockPixelHandler(),
+                                                                              wideEvent: WideEventMock(),
+                                                                              shouldSuppressTokenRefreshFailure: { false },
+                                                                              isVPNConnected: { nil })
 
         XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
         let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .local)
@@ -159,20 +166,6 @@ final class SubscriptionFactoryTests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    private var systemExtensionRole: SubscriptionConfiguration.Role {
-        .vpnSystemExtension(tokenStorage: MockTokenStorage(), serviceEnvironment: { .production })
-    }
-
-    private func configuration(role: SubscriptionConfiguration.Role) -> SubscriptionConfiguration {
-        SubscriptionConfiguration(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe),
-                                  role: role,
-                                  keychainType: .dataProtection(.unspecified),
-                                  userDefaults: userDefaults,
-                                  userAgent: "test",
-                                  pixelHandler: MockPixelHandler(),
-                                  wideEvent: WideEventMock())
-    }
 
     private func enabledOverrides(on serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment) -> [SubscriptionFeatureFlags] {
         let flags = SubscriptionFactory.purchaseOverrideFlags(environment: SubscriptionEnvironment(serviceEnvironment: serviceEnvironment, purchasePlatform: .appStore),

@@ -517,9 +517,8 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         Logger.networkProtection.log("Configure Subscription")
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let connectionStatusBox = ConnectionStatusBox()
-        let subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+        let subscriptionManager = SubscriptionFactory.makeVPNAppExtension(
             environment: subscriptionEnvironment,
-            role: .vpnAppExtension,
             keychainType: .dataProtection(.named(subscriptionAppGroup)),
             userDefaults: UserDefaults.standard,
             userAgent: DefaultUserAgentManager.duckDuckGoUserAgent,
@@ -529,7 +528,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             isVPNConnected: {
                 if case .connected = connectionStatusBox.value { return true }
                 return false
-            }))
+            })
         entitlementsCheck = {
             Logger.networkProtection.log("Subscription Entitlements check...")
             do {

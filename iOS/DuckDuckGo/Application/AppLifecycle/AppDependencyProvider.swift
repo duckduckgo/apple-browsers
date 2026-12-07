@@ -251,16 +251,15 @@ final class AppDependencyProvider: DependencyProvider {
             isBackupTokenEnabled: { featureFlagger.isFeatureOn(.authBackupToken) },
             isInternalUser: { ContentBlocking.shared.privacyConfigurationManager.internalUserDecider.isInternalUser },
             isStripeProductsByPlanCountryEnabled: { featureFlagger.isFeatureOn(.stripeProductsByPlanCountry) })
-        let subscriptionManager = SubscriptionFactory.make(SubscriptionConfiguration(
+        let subscriptionManager = SubscriptionFactory.makeMainApp(
             environment: subscriptionEnvironment,
-            role: .mainApp,
             keychainType: .dataProtection(.named(subscriptionAppGroup)),
             userDefaults: subscriptionUserDefaults,
             userAgent: DefaultUserAgentManager.duckDuckGoUserAgent,
             pixelHandler: pixelHandler,
             wideEvent: wideEvent,
             features: subscriptionFeatures,
-            monthlyFreeTrialDecider: IOSMonthlyFreeTrialDecider(featureFlagger: featureFlagger)))
+            monthlyFreeTrialDecider: IOSMonthlyFreeTrialDecider(featureFlagger: featureFlagger))
         self.tokenHandlerProvider = subscriptionManager
 
         self.subscriptionManager = subscriptionManager

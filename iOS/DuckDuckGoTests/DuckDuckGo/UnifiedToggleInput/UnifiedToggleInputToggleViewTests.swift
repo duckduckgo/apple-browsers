@@ -71,4 +71,54 @@ final class UnifiedToggleInputToggleViewTests: XCTestCase {
 
         XCTAssertEqual(target, .aiChat)
     }
+
+    // MARK: - Segment titles
+
+    func testSegmentButtonsShowTitlesInMediumScaledBodyFontAndPrimaryTextColor() throws {
+        let sut = UnifiedToggleInputToggleView(frame: CGRect(x: 0, y: 0, width: 320, height: 40))
+        let expectedFont = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .medium))
+        let expectedColor = UIColor(designSystemColor: .textPrimary)
+
+        let cases: [(identifier: String, title: String)] = [
+            ("AddressBar.Button.Search", UserText.searchInputToggleSearchButtonTitle),
+            ("AddressBar.Button.DuckAI", UserText.searchInputToggleAIChatButtonTitle),
+        ]
+
+        for (identifier, title) in cases {
+            let button = try XCTUnwrap(segmentButton(identifier, in: sut), identifier)
+            let attributedTitle = try XCTUnwrap(button.attributedTitle(for: .normal), identifier)
+            let attributes = attributedTitle.attributes(at: 0, effectiveRange: nil)
+
+            XCTAssertEqual(attributedTitle.string, title, identifier)
+            XCTAssertEqual(attributes[.font] as? UIFont, expectedFont, identifier)
+            let color = try XCTUnwrap(attributes[.foregroundColor] as? UIColor, identifier)
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                let traits = UITraitCollection(userInterfaceStyle: style)
+                XCTAssertEqual(color.resolvedColor(with: traits), expectedColor.resolvedColor(with: traits), identifier)
+            }
+        }
+    }
+
+    func testSegmentButtonsRenderTitleOnOneTruncatingLine() throws {
+        let sut = UnifiedToggleInputToggleView(frame: CGRect(x: 0, y: 0, width: 320, height: 40))
+        sut.layoutIfNeeded()
+
+        for identifier in ["AddressBar.Button.Search", "AddressBar.Button.DuckAI"] {
+            let button = try XCTUnwrap(segmentButton(identifier, in: sut), identifier)
+            button.layoutIfNeeded()
+            let label = try XCTUnwrap(button.titleLabel, identifier)
+
+            XCTAssertEqual(label.text, button.attributedTitle(for: .normal)?.string, identifier)
+            XCTAssertEqual(label.numberOfLines, 1, identifier)
+            XCTAssertEqual(label.lineBreakMode, .byTruncatingTail, identifier)
+        }
+    }
+
+    private func segmentButton(_ identifier: String, in view: UIView) -> UIButton? {
+        if let button = view as? UIButton, button.accessibilityIdentifier == identifier { return button }
+        for subview in view.subviews {
+            if let match = segmentButton(identifier, in: subview) { return match }
+        }
+        return nil
+    }
 }

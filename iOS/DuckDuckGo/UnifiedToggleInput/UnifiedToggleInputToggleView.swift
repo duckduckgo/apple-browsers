@@ -207,14 +207,18 @@ final class UnifiedToggleInputToggleView: UIView {
         // by the inline back button + the AI-tab bottom margins. Truncate instead of wrap.
         config.titleLineBreakMode = .byTruncatingTail
 
-        let fontMetrics = UIFontMetrics(forTextStyle: .body)
-        config.attributedTitle = AttributedString(title, attributes: .init([
-            .font: fontMetrics.scaledFont(for: .systemFont(ofSize: 16, weight: .medium))
-        ]))
         config.image = icon.withRenderingMode(.alwaysTemplate)
         config.contentInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16)
 
         let button = UIButton(configuration: config)
+        // Built during MainViewController.viewDidLoad. Use NSAttributedString rather than Swift's
+        // AttributedString/AttributeContainer: their first use in a process triggers a slow one-time
+        // attribute-scope lookup in Foundation, which would run on the main thread at launch.
+        let fontMetrics = UIFontMetrics(forTextStyle: .body)
+        button.setAttributedTitle(NSAttributedString(string: title, attributes: [
+            .font: fontMetrics.scaledFont(for: .systemFont(ofSize: 16, weight: .medium)),
+            .foregroundColor: UIColor(designSystemColor: .textPrimary)
+        ]), for: .normal)
         button.tag = tag
         button.tintColor = UIColor(designSystemColor: .textPrimary)
         button.titleLabel?.numberOfLines = 1

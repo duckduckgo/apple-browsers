@@ -927,6 +927,41 @@ final class ChromeWebStoreServiceTests: XCTestCase {
         XCTAssertTrue(presenter.errors.isEmpty, "\(presenter.errors)")
     }
 
+    func testInstallAcceptsWebAccessibleResourcesForOtherExtensionsOnly() async throws {
+        // DeepL 1.110.0 has entries that only its dev build may use. WebKit rejects the
+        // `chrome-extension://` pattern, drops those entries, and loads the rest.
+        let fixture = try ChromeWebStoreFixture(manifest: manifest(webAccessibleResources: [
+            ["resources": ["images/*.svg"], "matches": ["<all_urls>"]],
+            ["resources": ["tesseract/*"], "matches": ["chrome-extension://ocpdpnakdghopjcifldjidbdmfobmmoi/*"]]
+        ]))
+        let manager = try makeManager()
+        defer { manager.unloadAllExtensions() }
+        let service = service(manager, fixture: fixture)
+        let installed = await service.install(identifier: fixture.identifier, downloadURL: try ChromeWebStoreURL.downloadURL(for: fixture.identifier))
+        XCTAssertTrue(installed, "\(presenter.errors)")
+        XCTAssertTrue(presenter.errors.isEmpty, "\(presenter.errors)")
+        XCTAssertEqual(installationStore.installedExtensions.count, 1)
+    }
+
+    func testInstallRejectsOtherInvalidWebAccessibleResources() async throws {
+        let fixture = try ChromeWebStoreFixture(manifest: manifest(webAccessibleResources: [
+            ["resources": ["images/*.svg"], "matches": ["not a match pattern"]]
+        ]))
+        let manager = try makeManager()
+        let service = service(manager, fixture: fixture)
+        let installed = await service.install(identifier: fixture.identifier, downloadURL: try ChromeWebStoreURL.downloadURL(for: fixture.identifier))
+        XCTAssertFalse(installed)
+        XCTAssertEqual(prompter.installationRequests, 0)
+        XCTAssertEqual(presenter.errors.count, 1)
+        XCTAssertEqual(presenter.errors.first as? ChromeWebStoreError, .unsupportedManifest)
+        XCTAssertTrue(installationStore.installedExtensions.isEmpty)
+    }
+
+    private func manifest(webAccessibleResources: [[String: Any]]) -> [String: Any] {
+        ["manifest_version": 3, "name": "Store Test", "description": "Store fixture", "version": "1.0",
+         "permissions": ["tabs"], "web_accessible_resources": webAccessibleResources]
+    }
+
     func testDeniedInstallationLeavesNoFilesOrSettings() async throws {
         let fixture = try ChromeWebStoreFixture()
         let manager = try makeManager()

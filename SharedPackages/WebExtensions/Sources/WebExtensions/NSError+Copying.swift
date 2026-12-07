@@ -37,6 +37,13 @@ extension NSError {
         domain == WKWebExtension.errorDomain && code == WKWebExtension.Error.Code.invalidBackgroundPersistence.rawValue
     }
 
+    /// WebKit records this error and drops the invalid `web_accessible_resources` entries. It loads the rest.
+    @available(macOS 15.4, iOS 18.4, *)
+    var isInvalidWebAccessibleResourcesEntry: Bool {
+        domain == WKWebExtension.errorDomain && code == WKWebExtension.Error.Code.invalidManifestEntry.rawValue
+            && localizedDescription.contains("`web_accessible_resources`")
+    }
+
     /// `error` as an `NSError`, without Swift's `Error` -> `NSError` bridge.
     ///
     /// A real `NSError` is returned as is; a `WKNSError` proxy is copied.

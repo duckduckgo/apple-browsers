@@ -366,7 +366,8 @@ public final class ChromeWebStoreService: ChromeWebStoreManaging {
             try archive.data.write(to: file, options: .atomic)
             let webExtension = try await WKWebExtension.makeCopyingErrors(at: file)
 
-            guard webExtension.errors.map(NSError.webKitSafe).allSatisfy(isIgnorableManifestError) else {
+            let manifest = webExtension.manifest
+            guard webExtension.errors.map(NSError.webKitSafe).allSatisfy({ isIgnorableManifestError($0, manifest: manifest) }) else {
                 throw ChromeWebStoreError.unsupportedManifest
             }
 
@@ -407,11 +408,25 @@ public final class ChromeWebStoreService: ChromeWebStoreManaging {
     }
 
     /// macOS 15 / iOS 18 WebKit flags MV3 extensions using `webRequest` with a non-fatal background persistence error.
-    private func isIgnorableManifestError(_ error: NSError) -> Bool {
+    private func isIgnorableManifestError(_ error: NSError, manifest: [String: Any]) -> Bool {
+        if error.isInvalidWebAccessibleResourcesEntry, Self.hasWebAccessibleResourcesForOtherExtensionsOnly(in: manifest) {
+            return true
+        }
         if #unavailable(macOS 26.0, iOS 26.0) {
             return error.isBackgroundPersistenceWarning
         }
         return false
+    }
+
+    /// True when an entry lets only other extensions load its resources, for example a vendor's dev build.
+    /// WebKit rejects `chrome-extension://` match patterns and drops such an entry. Pages and
+    /// the extension itself keep their access, so the extension works as in Chrome.
+    private static func hasWebAccessibleResourcesForOtherExtensionsOnly(in manifest: [String: Any]) -> Bool {
+        guard let entries = manifest["web_accessible_resources"] as? [[String: Any]] else { return false }
+        return entries.contains { entry in
+            guard let matches = entry["matches"] as? [String], !matches.isEmpty else { return false }
+            return matches.allSatisfy { $0.hasPrefix("chrome-extension://") }
+        }
     }
 
     private func isCancellation(_ error: Error) -> Bool {

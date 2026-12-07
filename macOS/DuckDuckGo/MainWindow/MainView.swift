@@ -384,7 +384,6 @@ final class MainView: NSView {
     /// Over the page, the sidebar gets rounded trailing corners and a border and shadow, like a panel.
     func setTabSidebarPeeking(_ isPeeking: Bool) {
         tabSidebarPeekCardView.isHidden = !isPeeking
-        tabSidebarContainerView.wantsLayer = true
         tabSidebarContainerView.layer?.cornerRadius = isPeeking ? TabSidebarPageCardView.cornerRadius : 0
         tabSidebarContainerView.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
     }

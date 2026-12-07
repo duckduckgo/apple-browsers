@@ -34,13 +34,6 @@ extension MainViewController {
                 guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
                 return tabBarViewController.tabSidebarMenu(for: index)
             }
-            adapter.sidebarMenu = {
-                let menu = NSMenu()
-                menu.addItem(BlockMenuItem(title: UserText.showTabsVertically, isChecked: true) {
-                    NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(false, source: .sidebarMenu)
-                })
-                return menu
-            }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)
@@ -67,15 +60,5 @@ extension MainViewController {
         let stack = navigationBarViewController.tabBarButtonsStackView
         tabBarViewController.moveTrailingButtons(to: isMoving ? stack : nil)
         stack.isHidden = !isMoving
-    }
-
-    /// The rail's width and the open list's padding, from the window's traffic lights.
-    func setTabSidebarTrafficLightMetrics(railWidth: CGFloat, expandedListPadding: CGFloat) {
-        tabSidebarViewController?.setTrafficLightMetrics(railWidth: railWidth, expandedListPadding: expandedListPadding)
-    }
-
-    /// Full screen hides the sidebar, rail included, unless the setting to show tabs in full screen is on.
-    func setTabSidebarHiddenForFullScreen(_ isHidden: Bool) {
-        tabSidebarViewController?.handle(.fullScreen(isHidden))
     }
 }

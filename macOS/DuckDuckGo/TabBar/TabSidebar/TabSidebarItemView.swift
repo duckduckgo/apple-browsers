@@ -57,7 +57,6 @@ final class TabSidebarItemView: NSCollectionViewItem {
 final class TabSidebarRowView: NSView {
 
     weak var delegate: TabSidebarRowDelegate?
-    var strings = TabSidebarStrings.current
 
     private(set) var item = TabSidebarItem(id: "", title: "")
     private(set) var state = TabSidebarRowState()
@@ -87,21 +86,17 @@ final class TabSidebarRowView: NSView {
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.masksToBounds = true
-        clipsToBounds = true
         plateLayer.cornerRadius = TabSidebarMetrics.cornerRadius
         plateLayer.cornerCurve = .circular
         layer?.addSublayer(plateLayer)
         for button in [crashButton, audioButton, closeButton] {
-            button.restColor = nil
             button.hoverColor = .controlsFillPrimary
-            button.pressedColor = .controlsFillTertiary
             button.setAccessibilityElement(false)
         }
-        audioButton.action = { [weak self] in self?.send(.toggleMute) }
-        closeButton.action = { [weak self] in self?.send(.close) }
-        closeButton.label = strings.closeTab
-        crashButton.action = { [weak self] in self?.send(.toggleCrashInfo) }
+        audioButton.action = { [weak self] in self?.send(TabSidebarAction.toggleMute) }
+        closeButton.action = { [weak self] in self?.send(TabSidebarAction.close) }
+        closeButton.label = UserText.closeTab
+        crashButton.action = { [weak self] in self?.send(TabSidebarAction.toggleCrashInfo) }
         crashButton.label = UserText.tabCrashPopoverTitle
         railBadge.target = self
         railBadge.action = #selector(railBadgeAction)
@@ -117,7 +112,23 @@ final class TabSidebarRowView: NSView {
         fatalError("TabSidebarRowView: Bad initializer")
     }
 
-    private lazy var hoverTrackingArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)
+    private lazy var hoverTrackingArea = makeHoverTrackingArea()
+
+    /// Bounds clipped to the scroll view, not `visibleRect`: an unclipped row's visible rect spans its whole superview.
+    private func makeHoverTrackingArea() -> NSTrackingArea {
+        var rect = bounds
+        if let clipView = enclosingScrollView?.contentView {
+            rect = rect.intersection(convert(clipView.bounds, from: clipView))
+        }
+        return NSTrackingArea(rect: rect.isNull ? .zero : rect, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        removeTrackingArea(hoverTrackingArea)
+        hoverTrackingArea = makeHoverTrackingArea()
+        addTrackingArea(hoverTrackingArea)
+    }
 
     override var isFlipped: Bool { true }
 
@@ -155,8 +166,8 @@ final class TabSidebarRowView: NSView {
         needsLayout = true
     }
 
-    private var title: String { item.title.isEmpty ? strings.untitled : item.title }
-    private var muteLabel: String { item.audio == .muted ? strings.unmuteTab : strings.muteTab }
+    private var title: String { item.title.isEmpty ? UserText.tabUntitledTitle : item.title }
+    private var muteLabel: String { item.audio == .muted ? UserText.unmuteTab : UserText.muteTab }
 
     /// In the rail only the selected tab closes, and only while hovered, in place of its favicon.
     private var showsClose: Bool {
@@ -166,7 +177,7 @@ final class TabSidebarRowView: NSView {
 
     private var showsAudio: Bool { !state.isCompact && item.audio != nil }
     private var showsCrash: Bool { !state.isCompact && item.showsCrashIndicator }
-    /// Stays over the rail's close button, as audio stays beside it in the tab bar's compact tabs.
+    /// Stays clickable beside the rail's close button, so mute is always one click away.
     private var showsRailBadge: Bool { state.isCompact && item.railBadge != nil }
 
     /// The visible crash indicator, to anchor its explanation.
@@ -178,18 +189,24 @@ final class TabSidebarRowView: NSView {
     private func configureRailBadge() {
         switch item.railBadge {
         case .crash:
-            railBadge.image = NSImage(resource: .tabCrash)
+            railBadge.image = railBadgeGlyph(.tabCrash)
             railBadge.toolTip = UserText.tabCrashPopoverTitle
         case .audio(let audio):
-            railBadge.image = NSImage(resource: audio == .muted ? .audioMute : .audio)
+            railBadge.image = railBadgeGlyph(audio == .muted ? .audioMute : .audio)
             railBadge.toolTip = muteLabel
         case nil:
             break
         }
     }
 
+    private func railBadgeGlyph(_ resource: ImageResource) -> NSImage {
+        let glyph = NSImage(resource: resource).copy() as? NSImage ?? NSImage(resource: resource)
+        glyph.size = NSSize(width: TabSidebarMetrics.railBadgeGlyphSize, height: TabSidebarMetrics.railBadgeGlyphSize)
+        return glyph
+    }
+
     @objc private func railBadgeAction() {
-        send(item.railBadge == .crash ? .toggleCrashInfo : .toggleMute)
+        send(item.railBadge == .crash ? TabSidebarAction.toggleCrashInfo : TabSidebarAction.toggleMute)
     }
 
     private var accessoryWidth: CGFloat {
@@ -225,8 +242,10 @@ final class TabSidebarRowView: NSView {
         if state.isCompact {
             // Centred over the favicon it replaces.
             closeButton.frame = NSRect(x: railFaviconInset + (metrics.faviconSize - side) / 2, y: buttonY, width: side, height: side)
-            // Offset (8, 8) from the 20pt favicon frame, up and to the right.
-            railBadge.frame = faviconView.frame.offsetBy(dx: 8, dy: -8)
+            // Hangs off the row's top-right corner, clear of the close button over the favicon.
+            let badge = TabSidebarMetrics.railBadgeSize
+            let overhang = TabSidebarMetrics.railBadgeOverhang
+            railBadge.frame = NSRect(x: state.railRowWidth + overhang - badge, y: -overhang, width: badge, height: badge)
             railBadge.cornerRadius = railBadge.frame.height / 2
         } else {
             var x = bounds.width - metrics.rowHorizontalPadding - side
@@ -255,11 +274,22 @@ final class TabSidebarRowView: NSView {
         TabSidebarFill.set(plateLayer, to: color, animated: animated)
     }
 
+    /// The badge's overhang stays clickable outside the row's bounds.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if showsRailBadge, let superview, railBadge.frame.contains(convert(point, from: superview)) {
+            return railBadge
+        }
+        return super.hitTest(point)
+    }
+
     private func updateAccessoryVisibility() {
         closeButton.isHidden = !showsClose
         audioButton.isHidden = !showsAudio
         crashButton.isHidden = !showsCrash
         railBadge.isHidden = !showsRailBadge
+        // The rail badge hangs past the row's corner.
+        clipsToBounds = !showsRailBadge
+        layer?.masksToBounds = !showsRailBadge
         faviconView.alphaValue = state.isCompact && showsClose ? 0 : 1
     }
 
@@ -325,7 +355,7 @@ final class TabSidebarRowView: NSView {
         }
         // Each click of a quick run closes a tab, instead of counting as one multi-click.
         (NSApp as? Application)?.shouldResetClickCountForNextEventOfTypes = [event.type]
-        send(.close)
+        send(TabSidebarAction.close)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -346,32 +376,23 @@ final class TabSidebarRowView: NSView {
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         var actions: [NSAccessibilityCustomAction] = []
         if !state.isPinned {
-            actions.append(NSAccessibilityCustomAction(name: strings.closeTab) { [weak self] in self?.send(.close) ?? false })
+            actions.append(NSAccessibilityCustomAction(name: UserText.closeTab) { [weak self] in self?.send(TabSidebarAction.close) ?? false })
         }
-        actions.append(NSAccessibilityCustomAction(name: strings.moveUp) { [weak self] in self?.move(by: -1) ?? false })
-        actions.append(NSAccessibilityCustomAction(name: strings.moveDown) { [weak self] in self?.move(by: 1) ?? false })
+        actions.append(NSAccessibilityCustomAction(name: UserText.tabSidebarMoveTabUp) { [weak self] in self?.move(by: -1) ?? false })
+        actions.append(NSAccessibilityCustomAction(name: UserText.tabSidebarMoveTabDown) { [weak self] in self?.move(by: 1) ?? false })
         if item.audio != nil {
-            actions.append(NSAccessibilityCustomAction(name: muteLabel) { [weak self] in self?.send(.toggleMute) ?? false })
+            actions.append(NSAccessibilityCustomAction(name: muteLabel) { [weak self] in self?.send(TabSidebarAction.toggleMute) ?? false })
         }
         if item.showsCrashIndicator {
-            actions.append(NSAccessibilityCustomAction(name: UserText.tabCrashPopoverTitle) { [weak self] in self?.send(.toggleCrashInfo) ?? false })
+            actions.append(NSAccessibilityCustomAction(name: UserText.tabCrashPopoverTitle) { [weak self] in self?.send(TabSidebarAction.toggleCrashInfo) ?? false })
         }
         return actions
     }
 
-    private enum RowAction {
-        case close
-        case toggleMute
-        case toggleCrashInfo
-    }
-
+    /// Builds the action from the tab the row shows when it fires.
     @discardableResult
-    private func send(_ action: RowAction) -> Bool {
-        switch action {
-        case .close: delegate?.rowDidRequest(.close(item.id))
-        case .toggleMute: delegate?.rowDidRequest(.toggleMute(item.id))
-        case .toggleCrashInfo: delegate?.rowDidRequest(.toggleCrashInfo(item.id))
-        }
+    private func send(_ make: (TabIdentifier) -> TabSidebarAction) -> Bool {
+        delegate?.rowDidRequest(make(item.id))
         return true
     }
 
@@ -385,7 +406,14 @@ final class TabSidebarRowView: NSView {
 /// A one-line title that fades out at its trailing edge when it doesn't fit, instead of ending in an ellipsis.
 final class TabSidebarTitleView: NSView {
 
-    var title = "" { didSet { if title != oldValue { invalidateText() } } }
+    var title = "" {
+        didSet {
+            guard title != oldValue else { return }
+            textSize = nil
+            needsDisplay = true
+            needsLayout = true
+        }
+    }
     var textColor: NSColor = .labelColor { didSet { needsDisplay = true } }
 
     private let fadeMask = TabSidebarFadeMaskLayer()
@@ -413,16 +441,6 @@ final class TabSidebarTitleView: NSView {
 
     static let font = NSFont.systemFont(ofSize: TabSidebarMetrics.titleFontSize)
 
-    private var attributes: [NSAttributedString.Key: Any] {
-        [.font: Self.font, .foregroundColor: textColor]
-    }
-
-    private func invalidateText() {
-        textSize = nil
-        needsDisplay = true
-        needsLayout = true
-    }
-
     private var measuredSize: NSSize {
         if let textSize { return textSize }
         let size = (title as NSString).size(withAttributes: [.font: Self.font])
@@ -446,7 +464,7 @@ final class TabSidebarTitleView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let size = measuredSize
-        (title as NSString).draw(at: NSPoint(x: 0, y: (bounds.height - size.height) / 2), withAttributes: attributes)
+        (title as NSString).draw(at: NSPoint(x: 0, y: (bounds.height - size.height) / 2), withAttributes: [.font: Self.font, .foregroundColor: textColor])
     }
 
     /// Titles come in with the morph and leave ahead of it.

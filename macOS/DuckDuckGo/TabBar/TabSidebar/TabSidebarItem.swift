@@ -29,19 +29,10 @@ struct TabSidebarItem: Hashable {
     let id: TabIdentifier
     var title: String
     var favicon: NSImage?
-    var isLoading: Bool
+    var isLoading = false
     var audio: AudioState?
     /// The tab's page crashed and reloaded; as the tab bar's crash indicator.
-    var showsCrashIndicator: Bool
-
-    init(id: TabIdentifier, title: String, favicon: NSImage? = nil, isLoading: Bool = false, audio: AudioState? = nil, showsCrashIndicator: Bool = false) {
-        self.id = id
-        self.title = title
-        self.favicon = favicon
-        self.isLoading = isLoading
-        self.audio = audio
-        self.showsCrashIndicator = showsCrashIndicator
-    }
+    var showsCrashIndicator = false
 }
 
 extension TabSidebarItem {
@@ -59,15 +50,9 @@ extension TabSidebarItem {
 }
 
 struct TabSidebarContent: Equatable {
-    var pinned: [TabSidebarItem]
-    var tabs: [TabSidebarItem]
+    var pinned: [TabSidebarItem] = []
+    var tabs: [TabSidebarItem] = []
     var selectedID: TabIdentifier?
-
-    init(pinned: [TabSidebarItem] = [], tabs: [TabSidebarItem] = [], selectedID: TabIdentifier? = nil) {
-        self.pinned = pinned
-        self.tabs = tabs
-        self.selectedID = selectedID
-    }
 
     /// The section holding `id`: pinned tabs reorder among pinned tabs, others among others.
     private func section(of id: TabIdentifier) -> [TabSidebarItem] {
@@ -88,19 +73,6 @@ struct TabSidebarContent: Equatable {
               let destination = TabSidebarReorder.destinationIndex(movingFrom: source, toGap: gap, count: section.count) else { return nil }
         return .move(id, toIndex: destination)
     }
-}
-
-struct TabSidebarStrings {
-    var newTab = UserText.mainMenuFileNewTab
-    var closeTab = UserText.closeTab
-    var muteTab = UserText.muteTab
-    var unmuteTab = UserText.unmuteTab
-    var moveUp = UserText.tabSidebarMoveTabUp
-    var moveDown = UserText.tabSidebarMoveTabDown
-    var pinnedTabs = UserText.tabSidebarPinnedTabs
-    var untitled = UserText.tabUntitledTitle
-
-    static var current: TabSidebarStrings { TabSidebarStrings() }
 }
 
 enum TabSidebarLayout: Equatable {
@@ -185,6 +157,11 @@ enum TabSidebarMetrics {
     static let listBottomPadding: CGFloat = 8
     static let faviconSize: CGFloat = 16
     static let accessoryButtonSize: CGFloat = 20
+    /// The rail's audio and crash badge, in the row's top-right corner.
+    static let railBadgeSize: CGFloat = 14
+    /// How far the badge hangs past the row's top and right edges.
+    static let railBadgeOverhang: CGFloat = 4
+    static let railBadgeGlyphSize: CGFloat = 10
     static let accessorySpacing: CGFloat = 4
     static let insertionIndicatorHeight: CGFloat = 2
 
@@ -203,11 +180,7 @@ enum TabSidebarMetrics {
 
     /// The expand/collapse: width, rows and titles morph together on one short, steep ease-out.
     static let unfurlDuration: TimeInterval = 0.14
-    static let unfurlTimingControlPoints: (Float, Float, Float, Float) = (0.16, 1, 0.3, 1)
-    static var unfurlTiming: CAMediaTimingFunction {
-        let (c1x, c1y, c2x, c2y) = unfurlTimingControlPoints
-        return CAMediaTimingFunction(controlPoints: c1x, c1y, c2x, c2y)
-    }
+    static let unfurlTiming = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
     /// Titles leave ahead of the morph, so none is left half-clipped by the closing rail.
     static let titleFadeOutDuration: TimeInterval = unfurlDuration * 0.6
 

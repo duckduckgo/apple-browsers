@@ -49,7 +49,6 @@ final class TabSidebarListViewController: NSViewController {
     var contextMenu: (TabIdentifier) -> NSMenu? = { _ in nil }
     /// Menu for the sidebar's empty space.
     var sidebarMenu: () -> NSMenu? = { nil }
-    var strings = TabSidebarStrings.current
 
     private(set) var content = TabSidebarContent()
     private(set) var configuration: Configuration
@@ -64,7 +63,6 @@ final class TabSidebarListViewController: NSViewController {
     private let insertionIndicator = TabSidebarColorView()
     private var dataSource: NSCollectionViewDiffableDataSource<Int, TabIdentifier>!
     private var itemsByID: [TabIdentifier: (item: TabSidebarItem, section: Section)] = [:]
-    private var isNewTabStuck = false
     /// The row this list is dragging, while it drags one.
     var draggingID: TabIdentifier?
     /// The tab whose crash explanation is open, and the indicator it hangs from.
@@ -92,12 +90,12 @@ final class TabSidebarListViewController: NSViewController {
         collectionView.backgroundColors = [.clear]
         collectionView.isSelectable = false
         collectionView.register(TabSidebarItemView.self, forItemWithIdentifier: TabSidebarItemView.identifier)
-        collectionView.register(TabSidebarSeparatorView.self, forSupplementaryViewOfKind: TabSidebarListLayout.separatorKind,
-                                withIdentifier: TabSidebarSeparatorView.identifier)
+        collectionView.register(TabSidebarColorView.self, forSupplementaryViewOfKind: TabSidebarListLayout.separatorKind,
+                                withIdentifier: TabSidebarColorView.identifier)
         collectionView.register(TabSidebarNewTabFooter.self, forSupplementaryViewOfKind: TabSidebarListLayout.newTabKind,
                                 withIdentifier: TabSidebarNewTabFooter.identifier)
         collectionView.setAccessibilityElement(false)
-        collectionView.pinnedTabsLabel = strings.pinnedTabs
+        collectionView.pinnedTabsLabel = UserText.tabSidebarPinnedTabs
 
         scrollView.documentView = collectionView
         scrollView.drawsBackground = false
@@ -124,7 +122,6 @@ final class TabSidebarListViewController: NSViewController {
             let item = collectionView.makeItem(withIdentifier: TabSidebarItemView.identifier, for: indexPath)
             if let self, let row = (item as? TabSidebarItemView)?.rowView {
                 row.delegate = self
-                row.strings = strings
                 configure(row, id: id, animated: false)
             }
             return item
@@ -133,14 +130,13 @@ final class TabSidebarListViewController: NSViewController {
             let view: NSView?
             switch kind {
             case TabSidebarListLayout.separatorKind:
-                let separator = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: TabSidebarSeparatorView.identifier, for: indexPath)
-                (separator as? TabSidebarSeparatorView)?.style = self?.configuration.style
+                let separator = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: TabSidebarColorView.identifier, for: indexPath)
+                (separator as? TabSidebarColorView)?.color = self?.configuration.style.color(.surfaceDecorationPrimary)
                 view = separator
             case TabSidebarListLayout.newTabKind:
                 let footer = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: TabSidebarNewTabFooter.identifier, for: indexPath)
                 if let footer = footer as? TabSidebarNewTabFooter, let self {
                     footer.button.style = configuration.style
-                    footer.button.label = strings.newTab
                     footer.button.action = { [weak self] in self?.onAction(.newTab) }
                 }
                 view = footer
@@ -216,7 +212,7 @@ final class TabSidebarListViewController: NSViewController {
         stickyLine.color = style.color(.containerBorderPrimary)
         insertionIndicator.color = style.color(.accentPrimary)
         stickyNewTabButton.style = style
-        collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).forEach { ($0 as? TabSidebarSeparatorView)?.style = style }
+        collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).forEach { ($0 as? TabSidebarColorView)?.color = style.color(.surfaceDecorationPrimary) }
         collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind).forEach { ($0 as? TabSidebarNewTabFooter)?.button.style = style }
         listLayout.horizontalPadding = configuration.horizontalPadding
         reconfigureVisibleRows(animated: animated)
@@ -292,10 +288,7 @@ final class TabSidebarListViewController: NSViewController {
         let bounds = listContainer.bounds
         let newTabBlock = TabSidebarMetrics.rowHeight + TabSidebarMetrics.newTabPadding
         let isStuck = listLayout.listContentHeight + newTabBlock > bounds.height + 0.5
-        if isStuck != isNewTabStuck || listLayout.showsNewTab == isStuck {
-            isNewTabStuck = isStuck
-            listLayout.showsNewTab = !isStuck
-        }
+        listLayout.showsNewTab = !isStuck
         stickyLine.isHidden = !isStuck
         stickyNewTabButton.isHidden = !isStuck
         let stickyHeight = isStuck ? 1 + newTabBlock + TabSidebarMetrics.newTabPadding : 0
@@ -334,7 +327,6 @@ final class TabSidebarListViewController: NSViewController {
 
     private func makeNewTabButton() -> TabSidebarPlateButton {
         let button = TabSidebarPlateButton.newTab()
-        button.label = strings.newTab
         button.action = { [weak self] in self?.onAction(.newTab) }
         return button
     }
@@ -581,8 +573,10 @@ final class TabSidebarFlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// A flat fill in a palette colour, resolved for the view's appearance.
-final class TabSidebarColorView: NSView {
+/// A flat fill in a palette colour, resolved for the view's appearance; also the line under pinned tabs.
+final class TabSidebarColorView: NSView, NSCollectionViewElement {
+    static let identifier = NSUserInterfaceItemIdentifier("TabSidebarColorView")
+
     var color: NSColor? { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
@@ -590,19 +584,6 @@ final class TabSidebarColorView: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = color.map { resolvedCGColor($0) }
-    }
-}
-
-/// The line under pinned tabs.
-final class TabSidebarSeparatorView: NSView, NSCollectionViewElement {
-    static let identifier = NSUserInterfaceItemIdentifier("TabSidebarSeparatorView")
-
-    var style: TabSidebarStyle? { didSet { needsDisplay = true } }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = style.map { resolvedCGColor($0.color(.surfaceDecorationPrimary)) }
     }
 }
 
@@ -633,8 +614,7 @@ extension TabSidebarPlateButton {
     static func newTab() -> TabSidebarPlateButton {
         let button = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.add, cornerRadius: TabSidebarMetrics.cornerRadius)
         button.restColor = .controlsFillPrimary
-        button.hoverColor = .controlsFillSecondary
-        button.pressedColor = .controlsFillTertiary
+        button.label = UserText.mainMenuFileNewTab
         button.setAccessibilityIdentifier("TabSidebar.newTabButton")
         return button
     }

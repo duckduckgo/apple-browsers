@@ -469,7 +469,9 @@ jobs:
         mode: stop
         scope: workflow
         start-timestamp: ${{ needs.setup-tests.outputs.start-timestamp }}
-        pixel-name: ${{ (needs.setup-tests.outputs.all-os-versions == 'true') && 'm_ci_apple_duration_macos_ui_tests_all' || 'm_ci_apple_duration_macos_ui_tests_latest' }}
+        # PR runs test only the classes of their label, so they send no pixel; it would make full runs look faster.
+        # An empty name makes the action skip the pixel.
+        pixel-name: ${{ github.event_name != 'pull_request' && ((needs.setup-tests.outputs.all-os-versions == 'true') && 'm_ci_apple_duration_macos_ui_tests_all' || 'm_ci_apple_duration_macos_ui_tests_latest') || '' }}
 
   # Remove the label when the run finishes, pass or fail; the result stays in the PR checks. Add the label again to rerun.
   # A cancelled run keeps it, because the run that replaced it uses the same label.

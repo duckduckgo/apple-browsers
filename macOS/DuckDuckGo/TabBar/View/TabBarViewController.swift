@@ -1613,6 +1613,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         let origin = NSPoint(x: sender.bounds.width - menu.size.width, y: sender.bounds.height + 4)
         duckAIMenuButtonPixelFirer.fireMenuShown(sidebarEntry: sidebarEntry)
         duckAIMenuContext = makeDuckAIMenuContext()
+        if let tabID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid {
+            NSApp.delegateTyped.aiChatBrowserToolsService.permissionPrompts.translateMenuWillOpen(for: tabID, in: tabCollectionViewModel)
+        }
         if !menu.popUp(positioning: nil, at: origin, in: sender) {
             fireDuckAIMenuOutcome(.none)
         }

@@ -45,6 +45,8 @@ final class BrowserToolPermissionPromptPresenter {
         let languageCode: String
         var isDotCleared = false
         var isDotShownReported = false
+        /// Whether the dot showed when the menu last opened, which opening clears.
+        var dotShownAtMenuOpen: Bool?
     }
 
     private struct Shown {
@@ -205,9 +207,18 @@ final class BrowserToolPermissionPromptPresenter {
         pixelFiring?.fire(TranslateOfferPixel.badgeShown, frequency: .dailyAndCount)
     }
 
+    /// The Duck.ai menu opens for `tabID`: the user has seen the dot, so it clears for this page.
+    func translateMenuWillOpen(for tabID: TabIdentifier, in collection: TabCollectionViewModel) {
+        guard translatablePages[tabID] != nil else { return }
+        let dotShowing = showsTranslateDot(for: tabID, in: collection)
+        translatablePages[tabID]?.dotShownAtMenuOpen = dotShowing
+        translatablePages[tabID]?.isDotCleared = true
+        refreshTranslateDots()
+    }
+
     func translate(tabID: TabIdentifier, in collection: TabCollectionViewModel) {
         guard showsTranslateItem(for: tabID, in: collection), collection.selectedTabViewModel?.tab.uuid == tabID else { return }
-        let badge = showsTranslateDot(for: tabID, in: collection)
+        let badge = translatablePages[tabID]?.dotShownAtMenuOpen ?? showsTranslateDot(for: tabID, in: collection)
         pixelFiring?.fire(TranslateOfferPixel.translateClicked(badge: badge), frequency: .dailyAndCount)
         translatablePages[tabID]?.isDotCleared = true
         refreshTranslateDots()

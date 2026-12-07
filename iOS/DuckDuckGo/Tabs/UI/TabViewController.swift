@@ -2556,8 +2556,11 @@ class TabViewController: UIViewController {
 
     /// Users with the reduced reload get the reload without protections on sites where our protections are on: the
     /// error page's Reload then runs it. Elsewhere its text, which says tracker blocking stays on, would be wrong.
+    /// Not offered again for a page that already crashed with user scripts in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {
-        featureFlagger.isFeatureOn(.tabTerminationReducedReload) && privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
+        featureFlagger.isFeatureOn(.tabTerminationReducedReload)
+            && privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
+            && userContentController.userScriptFrameScope != .mainFrameOnly
     }
 
     /// On sites where our protections are already off, the kill that would show the error page first reloads the page
@@ -5581,6 +5584,8 @@ extension TabViewController: WKUIDelegate {
         terminationReloadMonitor.begin(attempt)
         switch attempt.mode {
         case .normal:
+            // WebKit reloads a killed page as back/forward to it, which would limit its user scripts again.
+            forgetLimitedUserScriptPage(url)
             endReducedTerminationReload()
         case .reduced:
             limitUserScripts(to: .essentialInSubframes)

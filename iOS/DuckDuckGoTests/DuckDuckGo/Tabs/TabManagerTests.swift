@@ -1787,6 +1787,29 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, true)
     }
 
+    func testWhenAPageCrashesWithUserScriptsInTheMainFrameOnlyThenTheErrorPageReloadsWithAllUserScripts() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        controller.limitUserScripts(to: .mainFrameOnly)
+
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+        XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
+        controller.onErrorPagePrimaryAction()
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
+    func testWhenANormalTerminationReloadFollowsTheReducedReloadThenWebKitsBackForwardReloadKeepsUserScriptsInAllFrames() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        controller.beginTerminationReload(.init(recovery: .immediate, mode: .normal, termination: .first))
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .normal)
+    }
+
     func testWhenTheUserReloadedALimitedPageThenGoingBackToItKeepsUserScriptsInAllFrames() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }

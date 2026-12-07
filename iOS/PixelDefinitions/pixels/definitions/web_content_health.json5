@@ -23,7 +23,7 @@
             },
             {
                 "key": "termination",
-                "description": "Which termination of the tab this reload follows, counted within the tab termination error page's time window. Below terminationCount the reload is normal. The termination at terminationCount gets a reduced reload when the subfeature is on, otherwise the error page, so 3-plus appears only when terminationCount is 3 or more, or on a form factor the error page doesn't support, where every termination reloads normally. For the reload without protections: the termination that showed the error page",
+                "description": "Which kill of the tab this reload follows, counted per tab within the tab termination error page's time window (user reloads don't reset it). 1: first kill, normal reload. 2: with terminationCount 2, the reduced reload when the subfeature is on. 3-plus: the main_frame_only reload after the error page, or the automatic one on a site with protections off; also any kill when terminationCount is 3 or more, or on a form factor the error page doesn't support",
                 "enum": ["1", "2", "3-plus"]
             },
             {

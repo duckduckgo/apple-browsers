@@ -41,7 +41,7 @@ extension MainViewController {
             tabBarViewController.hideTabPreview()
             tabBarViewController.view.isHidden = true
             sidebar.install(in: mainView, parent: self, navigationBar: navigationBarViewController)
-            if view.window?.isFullScreen == true {
+            if view.window?.isFullScreen == true, !NSApp.delegateTyped.appearancePreferences.showTabsAndBookmarksBarOnFullScreen {
                 sidebar.handle(.fullScreen(true))
             }
             moveTabBarButtons(toNavigationBar: true)
@@ -67,7 +67,7 @@ extension MainViewController {
         tabSidebarViewController?.setTrafficLightMetrics(railWidth: railWidth, expandedListPadding: expandedListPadding)
     }
 
-    /// Full screen hides the sidebar, rail included.
+    /// Full screen hides the sidebar, rail included, unless the setting to show tabs in full screen is on.
     func setTabSidebarHiddenForFullScreen(_ isHidden: Bool) {
         tabSidebarViewController?.handle(.fullScreen(isHidden))
     }

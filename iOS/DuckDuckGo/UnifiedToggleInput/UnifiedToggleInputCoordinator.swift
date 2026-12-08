@@ -1046,6 +1046,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             if didChangeChat {
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
+                pendingImageGeneration = nil
                 if toolsController.selectedTool != nil { resetToolsSelection() }
                 resetModelSelectionForNewChat()
             }

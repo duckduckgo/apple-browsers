@@ -19,13 +19,6 @@
 
 import SwiftUI
 
-#warning("Post-iOS15-Drop: fold back into the flow view model")
-/// The PIR launch's presentation
-@MainActor
-final class SubscriptionOnboardingPIRLaunchState: ObservableObject {
-    @Published var isPresentingPIR = false
-}
-
 /// Drives the onboarding flow, pushing along a frozen sequence of sections.
 @MainActor
 final class SubscriptionOnboardingFlowViewModel: ObservableObject, Identifiable {
@@ -35,33 +28,23 @@ final class SubscriptionOnboardingFlowViewModel: ObservableObject, Identifiable 
     /// Sections this run walks through, frozen at init.
     let sequence: [SubscriptionOnboardingSection]
 
-    /// The pushed sections, root excluded. Must stay the *sole* `@Published` member: anything else
-    /// republishing rebuilds a section host's `NavigationLink`, which reads as a pop.
-    #warning("Post-iOS15-Drop: constraint lifts — other state may share this publisher.")
+    /// The pushed sections, root excluded.
     @Published var path: [SubscriptionOnboardingSection] = []
 
     /// The section on screen.
     var currentSection: SubscriptionOnboardingSection? { path.last ?? sequence.first }
 
-    #warning("Post-iOS15-Drop: delete — only `isPastSection(_:)` reads it.")
-    private var depth: Int { path.count }
-
     // MARK: - PIR
-
-    let pirLaunch = SubscriptionOnboardingPIRLaunchState()
 
     /// Presented rather than pushed: PIR is not in the sequence, and the row that launches it can be tapped
     /// from a summary the customer reaches at any point.
-    var isPresentingPIR: Bool {
-        get { pirLaunch.isPresentingPIR }
-        set { pirLaunch.isPresentingPIR = newValue }
-    }
+    @Published var isPresentingPIR = false
 
     /// The Data Broker Protection screen, erased once here so callers hand over a plain view. Unreachable
     /// unless `isPIRAvailable`
     let pirScreen: () -> AnyView
 
-    /// Both edges of the PIR sheet, reported from the summary's own observation of `pirLaunch`
+    /// Both edges of the PIR sheet, reported from the summary's own observation of `isPresentingPIR`
     func reportPIRPresentation(_ isPresenting: Bool) {
         if isPresenting {
             instrumentation.stepShown(.pir)
@@ -165,20 +148,6 @@ final class SubscriptionOnboardingFlowViewModel: ObservableObject, Identifiable 
 
     private func finish() {
         onFinish()
-    }
-
-    #warning("Post-iOS15-Drop: delete this and its four tests — `NavigationStack` drives itself from `path`.")
-    /// Drives the `NavigationLink` that pushes the section after `section`.
-    func isPastSection(_ section: SubscriptionOnboardingSection) -> Binding<Bool> {
-        Binding(get: { [weak self] in
-            guard let self, let index = self.sequence.firstIndex(of: section) else { return false }
-            return self.depth > index
-        }, set: { [weak self] isShowingNext in
-            guard let self, !isShowingNext,
-                  let index = self.sequence.firstIndex(of: section),
-                  self.depth == index + 1 else { return }
-            self.path.removeLast()
-        })
     }
 
     /// Close button for the root screen; back button for pushed screens.

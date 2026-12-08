@@ -143,7 +143,7 @@ struct SubscriptionOnboardingViewFactory {
         case .progress:
             return AnyView(SubscriptionOnboardingProgressView(
                 progress: flow.progress,
-                pirLaunch: flow.pirLaunch,
+                isPresentingPIR: flow.$isPresentingPIR,
                 navigationButton: navigationButton,
                 onSelectItem: { item in
                     guard item == .pir else { return }

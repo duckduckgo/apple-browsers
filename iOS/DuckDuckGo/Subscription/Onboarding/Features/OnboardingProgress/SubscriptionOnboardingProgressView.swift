@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import SwiftUI
 import DesignResourcesKit
 import UIComponents
@@ -43,7 +44,8 @@ struct SubscriptionOnboardingProgressView: View {
     private let onPIRPresentationChanged: ((Bool) -> Void)?
     private let onNext: () -> Void
 
-    @ObservedObject private var pirLaunch: SubscriptionOnboardingPIRLaunchState
+    /// Emits each change of the PIR sheet's presentation, not its current value.
+    private let pirPresentationChanges: AnyPublisher<Bool, Never>
 
     @State private var completedItems: Set<SubscriptionOnboardingChecklistItem>
 
@@ -52,7 +54,7 @@ struct SubscriptionOnboardingProgressView: View {
     @MainActor
     init(variant: Variant = .summary,
          progress: SubscriptionOnboardingProgress,
-         pirLaunch: SubscriptionOnboardingPIRLaunchState? = nil,
+         isPresentingPIR: Published<Bool>.Publisher? = nil,
          title: String? = nil,
          navigationButton: SubscriptionOnboardingNavigationButton? = nil,
          onSelectItem: ((SubscriptionOnboardingChecklistItem) -> Void)? = nil,
@@ -61,7 +63,8 @@ struct SubscriptionOnboardingProgressView: View {
         self.variant = variant
         self.progress = progress
         self.onPIRPresentationChanged = onPIRPresentationChanged
-        _pirLaunch = ObservedObject(wrappedValue: pirLaunch ?? SubscriptionOnboardingPIRLaunchState())
+        pirPresentationChanges = isPresentingPIR.map { $0.removeDuplicates().dropFirst().eraseToAnyPublisher() }
+            ?? Empty().eraseToAnyPublisher()
         _completedItems = State(initialValue: progress.completedItems)
         self.title = title
         self.navigationButton = navigationButton
@@ -88,7 +91,7 @@ struct SubscriptionOnboardingProgressView: View {
             }
         }
         .onAppear(perform: refresh)
-        .onChange(of: pirLaunch.isPresentingPIR) { isPresenting in
+        .onReceive(pirPresentationChanges) { isPresenting in
             if !isPresenting {
                 refresh()
             }

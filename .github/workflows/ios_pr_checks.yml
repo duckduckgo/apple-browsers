@@ -438,23 +438,6 @@ jobs:
         working-directory: iOS
         cache-key-prefix: ios-ruby
 
-    - name: Measure the exact main baseline for PR 8935
-      id: seed-size-baseline
-      if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.number == 8935
-      env:
-        APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
-        APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-        APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
-        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-      run: bash scripts/seed_app_size_baseline.sh
-
-    - name: Cache the main baseline for PR 8935
-      if: steps.seed-size-baseline.outputs.cache-key != ''
-      uses: actions/cache/save@v5
-      with:
-        key: ${{ steps.seed-size-baseline.outputs.cache-key }}
-        path: ${{ env.IOS_SIZE_CACHE_PATH }}
-
     - name: Temporarily increase the bundled size for the iOS warning test
       if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935
       run: bash scripts/pad_app_size_test_fixture.sh

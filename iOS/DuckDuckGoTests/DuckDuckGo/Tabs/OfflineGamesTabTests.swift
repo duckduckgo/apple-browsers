@@ -30,8 +30,8 @@ final class OfflineGamesTabTests: XCTestCase {
 
         failWithoutConnection(sut)
 
-        XCTAssertFalse(sut.errorActionButton.isHidden)
-        XCTAssertEqual(sut.errorActionButton.title(for: .normal), UserText.offlineGamesPlayButton)
+        XCTAssertFalse(sut.errorReportBrokenSiteButton.isHidden)
+        XCTAssertEqual(sut.errorReportBrokenSiteButton.title(for: .normal), UserText.offlineGamesPlayButton)
     }
 
     @MainActor
@@ -40,7 +40,7 @@ final class OfflineGamesTabTests: XCTestCase {
 
         failWithoutConnection(sut)
 
-        XCTAssertTrue(sut.errorActionButton.isHidden)
+        XCTAssertTrue(sut.errorReportBrokenSiteButton.isHidden)
     }
 
     @MainActor

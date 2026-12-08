@@ -2532,8 +2532,8 @@ class TabViewController: UIViewController {
 
     private func showOfflineGameButton() {
         actionableErrorPage = .offlineGame
-        errorActionButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
-        errorActionButton.isHidden = false
+        errorReportBrokenSiteButton.setTitle(UserText.offlineGamesPlayButton, for: .normal)
+        errorReportBrokenSiteButton.isHidden = false
         error.layoutIfNeeded()
     }
 
@@ -6056,7 +6056,10 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop:
             SafariRedirectPixel.reportBrokenSiteFromErrorPage.fireDailyAndCount()
             entryPoint = .errorPage
-        case .offlineGame, nil:
+        case .offlineGame:
+            presentOfflineGames { [weak self] in self?.refresh() }
+            return
+        case nil:
             return
         }
 

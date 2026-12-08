@@ -30,9 +30,16 @@ import UIComponents
 
 struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
     @EnvironmentObject var model: ViewModel
+    @ObservedObject var notificationSettings: SyncNotificationSettingsViewModel
     let openDeviceActivity: (Set<String>) -> Void
 
     var body: some View {
+        content
+            .task { await notificationSettings.refresh() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let pendingActivity = model.pendingDeviceActivity
         let pendingActivityIDs = Set(pendingActivity.map(\.id))
 
@@ -77,6 +84,24 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
             } onDismiss: {
                 model.dismissPendingDeviceActivity(withIDs: pendingActivityIDs, for: accountID)
             }
+        } else if notificationSettings.isAvailable, notificationSettings.showsPermissionCard {
+            syncNoticeCard(title: UserText.syncNotificationCardTitle,
+                           message: UserText.syncNotificationDescription,
+                           dismissLabel: UserText.dismissSyncNotificationCard,
+                           dismissIdentifier: "SyncSettings.dismissNotificationPermissionCard",
+                           onDismiss: notificationSettings.dismissPermissionCard) {
+                Button {
+                    Task { await notificationSettings.setEnabled(true) }
+                } label: {
+                    Label {
+                        Text(UserText.syncNotificationEnableButton)
+                    } icon: {
+                        Image(nsImage: DesignSystemImages.Glyphs.Size16.bellNotification)
+                    }
+                }
+                .disabled(notificationSettings.isRequestingPermission)
+                .accessibilityIdentifier("SyncSettings.enableNotifications")
+            }
         }
 
         // My Devices
@@ -85,6 +110,32 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                 .environmentObject(model)
 
             SyncUIViews.LeadingSecondaryBody(text: UserText.myDevicesFooter)
+
+            if notificationSettings.isAvailable {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(UserText.syncNotificationToggle, isOn: Binding(
+                        get: { notificationSettings.isToggleOn },
+                        set: { enabled in Task { await notificationSettings.setEnabled(enabled) } }
+                    ))
+                    .toggleStyle(.checkbox)
+                    .rebrandedControlTint()
+                    .disabled(!notificationSettings.canChangeToggle)
+                    .accessibilityIdentifier("SyncSettings.notifyOnNewConnections")
+
+                    if notificationSettings.isPermissionDenied {
+                        SyncUIViews.Caption(text: notificationDeniedDescription)
+                            .environment(\.openURL, OpenURLAction { url in
+                                guard url.absoluteString == "about:notification-settings" else { return .discarded }
+                                notificationSettings.openNotificationSettings()
+                                return .handled
+                            })
+                    } else {
+                        SyncUIViews.Caption(text: UserText.syncNotificationDescription)
+                    }
+                }
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            }
 
             if model.deviceActivityAccountID != nil {
                 Button(UserText.deviceActivityButtonTitle) {
@@ -123,6 +174,14 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
         }
     }
 
+    private var notificationDeniedDescription: String {
+        if #available(macOS 13, *) {
+            UserText.syncNotificationDeniedDescription
+        } else {
+            UserText.syncNotificationDeniedDescriptionMonterey
+        }
+    }
+
     private func newDeviceCard(
         _ events: [PendingDeviceActivity],
         onReview: @escaping () -> Void,
@@ -130,16 +189,33 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
     ) -> some View {
         let cardText = NewSyncedDeviceCardText(events: events)
 
-        return HStack(alignment: .top, spacing: 12) {
+        return syncNoticeCard(title: cardText.title,
+                              message: cardText.message,
+                              dismissLabel: UserText.dismissNewSyncedDevices,
+                              dismissIdentifier: "SyncSettings.dismissNewSyncedDevices",
+                              onDismiss: onDismiss) {
+            Button(UserText.deviceActivityReviewButton, action: onReview)
+                .accessibilityIdentifier("SyncSettings.reviewDeviceActivity")
+        }
+    }
+
+    private func syncNoticeCard<Action: View>(
+        title: String,
+        message: String,
+        dismissLabel: String,
+        dismissIdentifier: String,
+        onDismiss: @escaping () -> Void,
+        @ViewBuilder action: () -> Action
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(cardText.title).fontWeight(.semibold)
-                    Text(cardText.message)
+                    Text(title).fontWeight(.semibold)
+                    Text(message)
                         .foregroundStyle(.secondary)
                         .fixMultilineScrollableText()
                 }
-                Button(UserText.deviceActivityReviewButton, action: onReview)
-                    .accessibilityIdentifier("SyncSettings.reviewDeviceActivity")
+                action()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
@@ -151,8 +227,8 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                         .allowsHitTesting(false)
                 }
                 .contentShape(Circle())
-                .accessibilityLabel(Text(UserText.dismissNewSyncedDevices))
-                .accessibilityIdentifier("SyncSettings.dismissNewSyncedDevices")
+                .accessibilityLabel(Text(dismissLabel))
+                .accessibilityIdentifier(dismissIdentifier)
         }
         .padding(.top, 12)
         .padding(.trailing, 12)
@@ -364,7 +440,7 @@ struct SyncEnabledView_Previews: PreviewProvider {
             ScrollView {
                 PreferencePane {
                     StatusIndicatorView(status: .on, isLarge: true)
-                    SyncEnabledView<PreviewManagementViewModel>(openDeviceActivity: { _ in })
+                    SyncEnabledView<PreviewManagementViewModel>(notificationSettings: model.notificationSettings, openDeviceActivity: { _ in })
                         .environmentObject(model)
                 }
                 .padding()

@@ -34,6 +34,16 @@ struct DownloadMetadataFireWorker: FireExecutorWorker {
         await clear(.sites(Set(domains)))
     }
 
+    func burnTabData(tabViewModel: TabViewModel, domainResult: Result<[String], Error>) async {
+        switch domainResult {
+        case .success(let domains):
+            await burnTabData(tabViewModel: tabViewModel, domains: domains)
+        case .failure:
+            guard !tabViewModel.tab.fireTab else { return }
+            await clear(.all)
+        }
+    }
+
     private func clear(_ scope: DownloadMetadataStore.ClearingScope) async {
         do {
             try await store?.clear(scope)

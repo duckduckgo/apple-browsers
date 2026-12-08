@@ -1012,6 +1012,32 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
     }
 
+    func testBurnRegularTabDataClearsAllDownloadMetadataWhenHistoryReadFails() async throws {
+        let (store, downloadsDirectory) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let tabViewModel = makeTabViewModel()
+        mockHistoryManager.tabHistoryError = CocoaError(.fileReadUnknown)
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: downloadsDirectory.path)),
+                       ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnFireTabDataKeepsRegularDownloadMetadataWhenHistoryReadFails() async throws {
+        let (store, _) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let fireTab = TabViewModel(tab: Tab(uid: "fire-tab-uid", fireTab: true), historyManager: mockHistoryManager)
+        mockHistoryManager.tabHistoryError = CocoaError(.fileReadUnknown)
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: fireTab)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
+    }
+
     func testBurnFireModeDataKeepsRegularDownloadMetadata() async throws {
         let (store, _) = try await makeDownloadMetadataFixture()
         mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)

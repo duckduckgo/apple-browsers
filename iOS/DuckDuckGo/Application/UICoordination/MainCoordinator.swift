@@ -82,6 +82,7 @@ final class MainCoordinator {
     private let daxGreetingActivity: DaxGreetingActivityStore
     private let daxDialogs: DaxDialogs
     private let wideEvent: WideEventManaging
+    private let subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling
     private let eventHub: EventHubManaging
     private let voiceSessionStateManager: VoiceSessionStateProviding
 
@@ -151,6 +152,7 @@ final class MainCoordinator {
          sharedSecureVault: (any AutofillSecureVault)? = nil,
          syncAutoRestoreDecisionManager: SyncAutoRestoreDecisionManaging = AppDependencyProvider.shared.syncAutoRestoreDecisionManager,
          wideEvent: WideEventManaging,
+         subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling,
          onboardingManager: OnboardingManaging,
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
@@ -174,6 +176,7 @@ final class MainCoordinator {
         )
         self.promptExposureReporter = promptExposureReporter
         self.wideEvent = wideEvent
+        self.subscriptionExpirationReminderScheduler = subscriptionExpirationReminderScheduler
         self.eventHub = eventHub
         self.onboardingManager = onboardingManager
         self.voiceSessionStateManager = VoiceSessionStateManager()
@@ -232,7 +235,10 @@ final class MainCoordinator {
                                                                          privacyConfig: privacyConfigurationManager,
                                                                          appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
-        let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
+        let translationInstrumentation = WebPageTranslationInstrumentation()
+        let pageTranslator = translationModels.map {
+            PageTranslator(modelsProvider: $0, report: { translationInstrumentation.report($0) })
+        }
 
         tabManager = TabManager(tabsModelProvider: tabsModelProvider,
                                 previewsSource: previewsSource,
@@ -379,6 +385,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
+                                        wideEvent: wideEvent,
+                                        subscriptionExpirationReminderScheduler: subscriptionExpirationReminderScheduler,
                                         translationModels: translationModels,
                                         atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
@@ -715,11 +723,13 @@ final class MainCoordinator {
         }
         let capability = WebPageTranslationCapability.create(featureFlagger: featureFlagger)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfig)
-        return PageTranslationOfferProvider(detector: PageLanguageDetector(),
+        let instrumentation = WebPageTranslationInstrumentation()
+        return PageTranslationOfferProvider(detector: PageLanguageDetector(report: { instrumentation.report($0) }),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
                                             settings: settings,
-                                            asksToTranslate: { appSettings.askToTranslatePages })
+                                            asksToTranslate: { appSettings.askToTranslatePages },
+                                            instrumentation: instrumentation)
     }
 
     // MARK: - Public API

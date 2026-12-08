@@ -39,11 +39,8 @@ struct NativeMessagingSupport {
     }
 
     private static var isSupportedByBuildConfiguration: Bool {
-#if ALPHA
-        return false
-#else
+        // CPM rule-count measurement (local only): allow the embedded extension in Alpha simulator builds.
         return true
-#endif
     }
 }
 

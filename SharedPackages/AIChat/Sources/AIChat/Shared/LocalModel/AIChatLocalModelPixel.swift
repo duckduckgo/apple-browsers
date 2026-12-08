@@ -22,15 +22,28 @@ import Foundation
 /// the same names and values. Run results aren't here: Duck.ai counts them itself.
 public enum AIChatLocalModelPixel: Equatable, Sendable {
 
+    /// What this device could run, sent only while the feature flag is on. `engine` is nil when it can run neither.
+    case availability(engine: AIChatLocalModelEngineKind?, systemModel: AIChatLocalModelAvailability, physicalMemory: UInt64)
     /// Sent only while the feature flag is on.
-    case state(selected: AIChatPageSummariesModel, state: AIChatLocalModelState, availability: AIChatLocalModelAvailability)
+    case state(selected: Selection, state: AIChatLocalModelState, availability: AIChatLocalModelAvailability)
     /// The prompt Duck.ai asks for is showing.
-    case promoShown
-    /// The prompt closed without Turn On. Turn On sends `selected` from the service instead.
-    case promoClosed
+    case promoShown(engine: AIChatLocalModelEngineKind)
+    /// The prompt closed without Turn On or Install. Those send `selected` from the service instead.
+    case promoClosed(engine: AIChatLocalModelEngineKind)
     /// The user changed the model that writes page summaries.
-    case selected(AIChatPageSummariesModel, source: SelectionSource)
-    case runStarted(engine: AIChatPageSummariesModel, task: AIChatLocalModelTask)
+    case selected(Selection, source: SelectionSource)
+    case runStarted(engine: AIChatLocalModelEngineKind, model: AIChatLocalModelInfo, task: AIChatLocalModelTask)
+    /// The downloaded model's setup pixels. Only llama.cpp downloads a model.
+    case setupStarted(model: AIChatLocalModelInfo)
+    case setupFinished(model: AIChatLocalModelInfo, duration: TimeInterval)
+    case setupFailed(model: AIChatLocalModelInfo, error: AIChatLocalModelSetupError)
+    case removed(model: AIChatLocalModelInfo)
+
+    /// Who writes page summaries: Duck.ai's cloud models, or an engine on the device.
+    public enum Selection: Equatable, Sendable {
+        case cloud
+        case local(AIChatLocalModelEngineKind)
+    }
 
     public enum SelectionSource: String, Sendable {
         case duckAIPromo = "duckai_promo"
@@ -45,33 +58,67 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
 
     public var name: String {
         switch self {
+        case .availability: return "aichat_local_model_availability"
         case .state: return "aichat_local_model_state"
         case .promoShown: return "aichat_local_model_promo_shown"
         case .promoClosed: return "aichat_local_model_promo_closed"
         case .selected: return "aichat_local_model_selected"
         case .runStarted: return "aichat_local_model_run_started"
+        case .setupStarted: return "aichat_local_model_setup_started"
+        case .setupFinished: return "aichat_local_model_setup_finished"
+        case .setupFailed: return "aichat_local_model_setup_failed"
+        case .removed: return "aichat_local_model_removed"
         }
     }
 
     public var parameters: [String: String] {
         switch self {
+        case .availability(let engine, let systemModel, let physicalMemory):
+            return ["engine": engine?.pixelValue ?? "none",
+                    "system_model": systemModel.pixelValue,
+                    "memory": Self.memoryBucket(physicalMemory)]
         case .state(let selected, let state, let availability):
             return ["selected": selected.pixelValue, "state": state.rawValue, "system_model": availability.pixelValue]
-        case .promoShown, .promoClosed:
-            return ["surface": "duckai"]
-        case .selected(let model, let source):
-            return ["engine": model.pixelValue, "source": source.rawValue]
-        case .runStarted(let engine, let task):
-            return ["engine": engine.pixelValue, "task": task.rawValue]
+        case .promoShown(let engine), .promoClosed(let engine):
+            return ["surface": "duckai", "engine": engine.pixelValue]
+        case .selected(let selection, let source):
+            return ["engine": selection.pixelValue, "source": source.rawValue]
+        case .runStarted(let engine, let model, let task):
+            return ["engine": engine.pixelValue, "model": model.id, "task": task.rawValue]
+        case .setupStarted(let model), .removed(let model):
+            return Self.downloadedModelParameters(model)
+        case .setupFinished(let model, let duration):
+            return Self.downloadedModelParameters(model).merging(["duration": Self.durationBucket(duration)]) { $1 }
+        case .setupFailed(let model, let error):
+            return Self.downloadedModelParameters(model).merging(["error_code": error.rawValue]) { $1 }
         }
     }
 
     public var frequency: Frequency {
         switch self {
-        case .state, .runStarted: return .daily
-        case .promoShown, .promoClosed: return .dailyAndCount
-        case .selected: return .standard
+        case .availability, .state, .runStarted: return .daily
+        case .promoShown, .promoClosed, .setupFailed: return .dailyAndCount
+        case .selected, .setupStarted, .setupFinished, .removed: return .standard
         }
+    }
+
+    private static func downloadedModelParameters(_ model: AIChatLocalModelInfo) -> [String: String] {
+        ["engine": AIChatLocalModelEngineKind.llama.pixelValue, "model": model.id]
+    }
+
+    /// Seconds. A clock moved back gives a negative duration, which counts as 0.
+    private static func durationBucket(_ duration: TimeInterval) -> String {
+        let buckets: [TimeInterval] = [0, 15, 30, 60, 120, 300, 600, 1_200]
+        return String(Int(buckets.last { $0 <= duration } ?? 0))
+    }
+
+    /// GiB. Devices report a little under what's installed, so it rounds up first: a 6 GB iPhone
+    /// counts as 6, not 4.
+    private static func memoryBucket(_ bytes: UInt64) -> String {
+        let gibibyte: UInt64 = 1_073_741_824
+        let gibibytes = bytes / gibibyte + (bytes % gibibyte == 0 ? 0 : 1)
+        let buckets: [UInt64] = [0, 4, 6, 8, 16, 32, 64]
+        return String(buckets.last { $0 <= gibibytes } ?? 0)
     }
 }
 
@@ -81,13 +128,23 @@ public protocol AIChatLocalModelInstrumentation {
     func fire(_ pixel: AIChatLocalModelPixel)
 }
 
-private extension AIChatPageSummariesModel {
+private extension AIChatLocalModelEngineKind {
 
-    /// The kind of engine, not the model, so a downloaded model can reuse the same pixels.
+    /// The kind of engine, not the model, so a different model on the same engine sends the same value.
     var pixelValue: String {
         switch self {
-        case .duckAI: return "cloud"
         case .appleIntelligence: return "system"
+        case .llama: return "downloaded"
+        }
+    }
+}
+
+private extension AIChatLocalModelPixel.Selection {
+
+    var pixelValue: String {
+        switch self {
+        case .cloud: return "cloud"
+        case .local(let engine): return engine.pixelValue
         }
     }
 }

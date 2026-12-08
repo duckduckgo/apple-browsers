@@ -265,6 +265,49 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.downloads.path).count, 3)
     }
 
+    func testFailedSiteClearingDoesNotReturnOldEntriesAfterRestart() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let faults = Faults()
+        do {
+            let store = fixture.makeStore(faults: faults)
+            try fixture.save("before-clear.zip", to: store, origin: .regular(siteDomain: "example.com"))
+            let before = try await store.searchableDownloads()
+            XCTAssertEqual(before.map(\.fileName), ["before-clear.zip"])
+
+            faults.failWrites = true
+            faults.failRemoval = true
+            do {
+                try await store.clear(.sites(["example.com"]))
+                XCTFail("Expected clearing to report the disk failure")
+            } catch {
+                XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.registry.path))
+            }
+        }
+
+        faults.failRemoval = false
+        let results = try await fixture.makeStore(faults: faults).searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("before-clear.zip").path))
+    }
+
+    func testFullClearingAllowsInFlightFileToFinishWithoutRecordingItsMetadata() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        let id = UUID()
+        store.receive(.downloadStarted(id: id, fileName: "started-before.zip"))
+
+        try await store.clear(.all)
+        try fixture.finishSave("started-before.zip", id: id, in: store,
+                               outcome: .regular(sourceURL: fixture.defaultSource, siteDomain: "example.org"))
+        try fixture.save("started-after.zip", to: store)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(results.map(\.fileName), ["started-after.zip"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("started-before.zip").path))
+    }
+
     func testUnavailableRegistryReadIsPropagated() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

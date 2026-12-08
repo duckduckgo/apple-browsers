@@ -9423,10 +9423,58 @@
       "comment" : "Title of the Sync notification permission card",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei neuen Verbindungen benachrichtigen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Notify on New Connections"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir notificaciones de nuevas conexiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M'avertir des nouvelles connexions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifica per le nuove connessioni"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melding bij nieuwe verbindingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadomienia o nowych połączeniach"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificar sobre novas ligações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомлять о новых подключениях"
           }
         }
       }
@@ -9435,10 +9483,58 @@
       "comment" : "Checkbox label for Sync notifications",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei neuen Verbindungen benachrichtigen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Notify on new connections"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir notificaciones de nuevas conexiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M'avertir des nouvelles connexions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifica per le nuove connessioni"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melding bij nieuwe verbindingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadomienia o nowych połączeniach"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificar sobre novas ligações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомлять о новых подключениях"
           }
         }
       }
@@ -9447,10 +9543,58 @@
       "comment" : "Description of Sync notifications",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Get notified whenever a new device is added to Sync & Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recevez une notification dès qu'un nouvel appareil est ajouté à Sync & Backup."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontvang een melding, telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup."
           }
         }
       }
@@ -9459,10 +9603,58 @@
       "comment" : "Description of Sync notifications when system permission is denied on macOS 12",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen unter [Systemeinstellungen > Mitteilungen & Fokus](about:notification-settings)."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in System Preferences > Notifications & Focus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones en [Preferencias del Sistema > Notificaciones y concentración](about:notification-settings)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications dans [Préférences Système > Notifications & concentration](about:notification-settings)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche in [Preferenze di Sistema > Notifiche & Full immersion](about:notification-settings)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen toe in [Systeemvoorkeuren > Meldingen & focus](about:notification-settings)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia w [Preferencje systemowe > Powiadomienia i tryb skupienia](about:notification-settings)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações em [Preferências do Sistema > Notificações & Foco](about:notification-settings)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разреши уведомления в [Системные настройки > Уведомления и фокусирование](about:notification-settings)."
           }
         }
       }
@@ -9471,10 +9663,58 @@
       "comment" : "Description of Sync notifications when system permission is denied",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen für „DuckDuckGo“ unter [Systemeinstellungen > Benachrichtigungen > DuckDuckGo](about:notification-settings)."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in System Settings > Notifications > DuckDuckGo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones de «DuckDuckGo» en [Ajustes del sistema > Notificaciones > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications pour « DuckDuckGo » dans [Paramètres système > Notifications > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche per “DuckDuckGo” in [Impostazioni di sistema > Notifiche > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen voor “DuckDuckGo” toe in [Systeeminstellingen > Meldingen > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia dla „DuckDuckGo” w [Ustawienia systemowe > Powiadomienia > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações do “DuckDuckGo” em [Definições do sistema > Notificações > DuckDuckGo](about:notification-settings)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разреши уведомления для DuckDuckGo в [Системные настройки > Уведомления > DuckDuckGo](about:notification-settings)."
           }
         }
       }
@@ -9483,10 +9723,58 @@
       "comment" : "Button that requests permission for Sync notifications",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen aktivieren"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Enable Notifications"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar notificaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abilita notifiche"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldingen inschakelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Włącz powiadomienia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar notificações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить уведомления"
           }
         }
       }
@@ -9495,10 +9783,58 @@
       "comment" : "Accessibility label for dismissing the Sync notification permission card",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Dismiss"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejeter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzuć"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
           }
         }
       }

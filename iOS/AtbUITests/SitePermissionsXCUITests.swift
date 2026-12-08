@@ -95,14 +95,6 @@ final class SitePermissionsXCUITests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    func testWhenOrdinaryTabRunsOnIOS15ThenItUsesLegacyPermissions() throws {
-        try assertIOS15UsesLegacyPermissions(fireMode: false)
-    }
-
-    func testWhenFireTabRunsOnIOS15ThenItUsesLegacyPermissions() throws {
-        try assertIOS15UsesLegacyPermissions(fireMode: true)
-    }
-
     func testWhenCameraIsAllowedThenSiteDialogPrecedesSystemPromptAndDecisionPersists() {
         launchApp()
         openPermissionPage()
@@ -1447,16 +1439,6 @@ final class SitePermissionsXCUITests: XCTestCase {
         tap(app.buttons[decision == "deny" ? "Never Allow" : "Ask Each Time"])
     }
 
-    private func denyWebKitPrompt(for permission: String) {
-        let alert = app.alerts.containing(NSPredicate(format: "label CONTAINS[c] %@", "127.0.0.1")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: timeout), app.debugDescription)
-        for name in permission.components(separatedBy: " and ") {
-            XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch.exists)
-        }
-        XCTAssertFalse(element("SitePermissions.Dialog").exists)
-        tap(alert.buttons.matching(NSPredicate(format: "label IN %@", Self.dontAllowLabels)).firstMatch)
-    }
-
     private func assertNoSystemAlert(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(springboard.alerts.firstMatch.exists, file: file, line: line)
     }
@@ -1483,37 +1465,6 @@ final class SitePermissionsXCUITests: XCTestCase {
         openMenu()
         tap(app.buttons["Settings"])
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: timeout))
-    }
-
-    private func assertIOS15UsesLegacyPermissions(fireMode: Bool) throws {
-        if #available(iOS 16.0, *) {
-            throw XCTSkip("Legacy permissions require iOS 15")
-        }
-        launchApp(seedPermissions: "{ \"127.0.0.1\" = { camera = ask; }; }",
-                  additionalArguments: ["-ff.fireMode", String(fireMode)])
-        if fireMode {
-            openNewPermissionTab(fireMode: true)
-        } else {
-            openPermissionPage()
-        }
-        request("camera")
-        denyWebKitPrompt(for: "camera")
-        assertResult("NotAllowedError 1")
-        openMenu()
-        XCTAssertFalse(element("BrowsingMenu.SitePermissions").exists)
-        XCTAssertFalse(element("SitePermissions.Sheet").exists)
-        assertSitePermissionSettingsHidden()
-    }
-
-    private func assertSitePermissionSettingsHidden() {
-        tap(app.buttons["Settings"])
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: timeout))
-        // Settings uses lazy list cells; inspect each viewport instead of only the initial screen.
-        for _ in 0..<6 {
-            XCTAssertFalse(element("Settings.SitePermissions").exists)
-            app.swipeUp()
-        }
-        XCTAssertFalse(element("Settings.SitePermissions").exists)
     }
 
     private func openPermissionSettings() {

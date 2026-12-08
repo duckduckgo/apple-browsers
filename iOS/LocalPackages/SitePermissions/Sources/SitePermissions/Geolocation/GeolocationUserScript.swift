@@ -235,7 +235,7 @@ public final class GeolocationUserScript: NSObject, UserScript {
     }
 
     public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        // All registered message names use the reply-handler overload on iOS 15 and later.
+        // All registered message names use the reply-handler overload.
     }
 
     @MainActor

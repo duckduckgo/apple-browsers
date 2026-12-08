@@ -78,7 +78,7 @@ public final class MediaCaptureUserScript: NSObject, UserScript {
             return (["decision": MediaCaptureBridgeDecision.deny.rawValue], nil)
         }
 
-        // Without site permissions (iOS 15), every request returns to WebKit's behavior, including
+        // Without site permissions, every request returns to WebKit's behavior, including
         // contexts the custom flow does not support. Check this before applying its eligibility rules.
         guard delegate.isMediaCapturePermissionHandlingEnabled else {
             return (["decision": MediaCaptureBridgeDecision.bypass.rawValue], nil)

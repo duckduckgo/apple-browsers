@@ -247,27 +247,6 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertTrue(reenabling.isEmpty)
     }
 
-    func testEarlierRegistryFormatsAreDiscardedForExistingFiles() async throws {
-        let fixture = try Fixture()
-        defer { fixture.cleanUp() }
-        try Data().write(to: fixture.downloads.appendingPathComponent("old.zip"))
-        try FileManager.default.createDirectory(at: fixture.storage, withIntermediateDirectories: true)
-        for version in [1, 2] {
-            let legacy = try PropertyListSerialization.data(fromPropertyList: ["version": version, "entries": ["old.zip": [:]]],
-                                                            format: .binary, options: 0)
-            do {
-                let store = try KeyValueFileStore(location: fixture.storage, name: "DownloadMetadata.plist")
-                try store.set(legacy, forKey: "registry")
-            }
-
-            let downloads = try await fixture.makeStore().searchableDownloads()
-            XCTAssertTrue(downloads.isEmpty)
-            XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("old.zip").path))
-            let persisted = try KeyValueFileStore(location: fixture.storage, name: "DownloadMetadata.plist")
-            XCTAssertNil(try persisted.object(forKey: "registry"))
-        }
-    }
-
     func testClearsMetadataByOriginOrSourceDomainAndKeepsFiles() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -134,6 +134,26 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(0, tabsModel.currentIndex)
     }
 
+    func testWhenChatsDeletedThenBackgroundTabsShowingThemCloseAndSelectedTabStays() throws {
+        func chatTab(_ chatID: String) -> Tab {
+            Tab(link: Link(title: "chat", url: URL(string: "https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=4&chatID=\(chatID)")!))
+        }
+        let deletedInBackground = chatTab("deleted")
+        let otherChat = chatTab("other")
+        let website = Tab(link: Link(title: "example", url: URL(string: "https://example.com")!))
+        let deletedSelected = chatTab("deleted")
+        let tabsModel = TabsModel(tabs: [deletedInBackground, otherChat, website, deletedSelected], desktop: false)
+        tabsModel.select(tab: deletedSelected)
+        let manager = try makeManager(tabsModel)
+
+        withExtendedLifetime(manager) {
+            AIChatsDeletedByUser.post(chatIDs: ["deleted"], isFireMode: false)
+        }
+
+        XCTAssertEqual(tabsModel.tabs, [otherChat, website, deletedSelected])
+        XCTAssertTrue(tabsModel.currentTab === deletedSelected)
+    }
+
     func testWhenTabRemovedThenAppSwitcherSnapshotsAreCleared() async throws {
         let tabsModel = TabsModel(desktop: false)
         let tab = try XCTUnwrap(tabsModel.tabs.first)

@@ -844,6 +844,20 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         notifyIfLastFireTabClosed(removedTabs: tabs)
     }
 
+    /// Closes the tabs in `mode`, other than the selected one, that show one of `chatIDs`.
+    /// The selected tab starts a new chat instead, through the code that deleted the chats.
+    @MainActor
+    func closeBackgroundTabs(showingChatIDs chatIDs: Set<String>, in mode: BrowsingMode) {
+        let model = tabsModel(for: mode)
+        let tabsToClose = model.tabs.filter { tab in
+            guard tab !== model.currentTab, tab.isAITab,
+                  let chatID = (controller(for: tab)?.url ?? tab.link?.url)?.duckAIChatID else { return false }
+            return chatIDs.contains(chatID)
+        }
+        guard !tabsToClose.isEmpty else { return }
+        bulkRemoveTabs(tabsToClose, in: model)
+    }
+
     @MainActor
     func remove(tab: Tab, clearTabHistory: Bool = true, in tabsModel: TabsModelManaging? = nil) {
         // Always ensure we're removing the Tab from its owner. This allows us to remove Fire Tabs, while in normal mode
@@ -1272,6 +1286,18 @@ extension TabManager {
                                                selector: #selector(onMemoryWarning),
                                                name: UIApplication.didReceiveMemoryWarningNotification,
                                                object: nil)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(onAIChatsDeletedByUser),
+                                               name: .aiChatsDeletedByUser,
+                                               object: nil)
+    }
+
+    @MainActor
+    @objc
+    private func onAIChatsDeletedByUser(_ notification: Notification) {
+        guard let chatIDs = notification.userInfo?[AIChatsDeletedByUser.chatIDsKey] as? Set<String>,
+              let isFireMode = notification.userInfo?[AIChatsDeletedByUser.isFireModeKey] as? Bool else { return }
+        closeBackgroundTabs(showingChatIDs: chatIDs, in: isFireMode ? .fire : .normal)
     }
 
     @MainActor

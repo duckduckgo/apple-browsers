@@ -50,7 +50,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     }
 
     enum Event: Sendable {
-        case downloadStarted(id: UUID, fileName: String)
+        case downloadStarted(id: UUID, fileName: String, origin: DownloadOrigin?, sourceURL: URL?)
         case downloadFinished(id: UUID, fileName: String, outcome: SaveOutcome)
         case deletionStarted(directory: URL, fileNames: Set<String>)
         case deletionFinished(directory: URL, restoredNames: Set<String>)
@@ -61,6 +61,13 @@ final class DownloadMetadataStore: @unchecked Sendable {
         let sourceURL: URL?
         let originatingSiteDomain: String?
         let modified: Date
+    }
+
+    private struct ActiveDownload {
+        let id: UUID
+        let originatingSiteDomain: String?
+        let sourceDomain: String?
+        var suppressMetadata = false
     }
 
     private enum StoreError: Error {
@@ -78,6 +85,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private let downloadsDirectory: URL
     private let makeStore: (_ createIfNeeded: Bool) throws -> (any ThrowingKeyValueStoring)?
     private let removeRegistryFile: () throws -> Void
+    private let clearIntentURL: URL?
     private let isEnabled: () -> Bool
     private let tld = TLD()
 
@@ -88,14 +96,14 @@ final class DownloadMetadataStore: @unchecked Sendable {
     // Access these properties on queue.
     private var appliedRevision: UInt64 = 0
     private var fileStore: (any ThrowingKeyValueStoring)?
-    private var activeDownloads: [String: UUID] = [:]
+    private var activeDownloads: [String: ActiveDownload] = [:]
     private var undoEntries: [URL: [String: Entry]] = [:]
     private var deferredRestorations: [String: Entry] = [:]
-    private var pendingClearing: ClearingScope?
     private var indexUnavailableForSession = false
 
     private static let registryKey = "registry"
     private static let fileName = "DownloadMetadata.plist"
+    private static let clearIntentName = "DownloadMetadataClearIntent"
 
     convenience init(downloadsDirectory: URL, storageDirectory: URL? = nil, isEnabled: @escaping () -> Bool) {
         let directory = storageDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -109,34 +117,26 @@ final class DownloadMetadataStore: @unchecked Sendable {
                 var values = URLResourceValues()
                 values.isExcludedFromBackup = true
                 try directory.setResourceValues(values)
-            } else {
-                do {
-                    _ = try FileManager.default.attributesOfItem(atPath: file.path)
-                } catch CocoaError.fileReadNoSuchFile {
-                    return nil
-                } catch CocoaError.fileNoSuchFile {
-                    return nil
-                }
+            } else if try !Self.pathExists(at: file) {
+                return nil
             }
             return try KeyValueFileStore(location: directory, name: Self.fileName)
         }, removeRegistryFile: {
             guard let directory else { throw CocoaError(.fileNoSuchFile) }
-            do {
-                try FileManager.default.removeItem(at: directory.appendingPathComponent(Self.fileName))
-            } catch CocoaError.fileNoSuchFile {
-                // A missing file already represents an empty registry.
-            }
-        })
+            try FileManager.default.removeItem(at: directory.appendingPathComponent(Self.fileName))
+        }, clearIntentURL: directory?.appendingPathComponent(Self.clearIntentName))
     }
 
     init(downloadsDirectory: URL,
          isEnabled: @escaping () -> Bool,
          makeStore: @escaping (_ createIfNeeded: Bool) throws -> (any ThrowingKeyValueStoring)?,
-         removeRegistryFile: @escaping () throws -> Void) {
+         removeRegistryFile: @escaping () throws -> Void,
+         clearIntentURL: URL?) {
         self.downloadsDirectory = downloadsDirectory
         self.isEnabled = isEnabled
         self.makeStore = makeStore
         self.removeRegistryFile = removeRegistryFile
+        self.clearIntentURL = clearIntentURL
     }
 
     func receive(_ event: Event) {
@@ -155,23 +155,35 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private func apply(_ event: Event, at receivedAt: Date, canRecord: Bool) {
         guard !indexUnavailableForSession else { return }
         switch event {
-        case let .downloadStarted(id, fileName):
-            activeDownloads[fileName] = id
+        case let .downloadStarted(id, fileName, origin, sourceURL):
+            let originatingSiteDomain: String?
+            let sourceDomain: String?
+            switch origin {
+            case .regular(let siteDomain):
+                originatingSiteDomain = normalizedDomain(siteDomain)
+                sourceDomain = normalizedDomain(sourceURL?.host)
+            case .fire, nil:
+                originatingSiteDomain = nil
+                sourceDomain = nil
+            }
+            activeDownloads[fileName] = ActiveDownload(id: id,
+                                                       originatingSiteDomain: originatingSiteDomain,
+                                                       sourceDomain: sourceDomain)
             deferredRestorations[fileName] = nil
             _ = invalidateEntries(named: [fileName])
         case let .downloadFinished(id, fileName, outcome):
-            guard activeDownloads[fileName] == id else { return }
+            guard let activeDownload = activeDownloads[fileName], activeDownload.id == id else { return }
             activeDownloads[fileName] = nil
             let restored = deferredRestorations.removeValue(forKey: fileName)
             guard canRecord, isEnabled() else { return }
             switch outcome {
-            case let .regular(sourceURL, siteDomain):
+            case let .regular(sourceURL, siteDomain) where !activeDownload.suppressMetadata:
                 save([fileName: Entry(sourceURL: Self.sanitizedURL(sourceURL), originatingSiteDomain: siteDomain, modified: receivedAt)])
             case .failed:
                 if let restored, FileManager.default.fileExists(atPath: downloadsDirectory.appendingPathComponent(fileName).path) {
                     save([fileName: restored])
                 }
-            case .savedWithoutMetadata:
+            case .regular, .savedWithoutMetadata:
                 break
             }
         case let .deletionStarted(directory, fileNames):
@@ -199,6 +211,13 @@ final class DownloadMetadataStore: @unchecked Sendable {
 
     private func invalidateEntries(named fileNames: Set<String>) -> [String: Entry] {
         do {
+            try recoverInterruptedClear()
+        } catch {
+            Logger.general.error("Failed to recover the download metadata clear")
+            return [:]
+        }
+
+        do {
             guard let store = try openStore(createIfNeeded: false) else { return [:] }
             var registry = try loadRegistry(from: store)
             var removed: [String: Entry] = [:]
@@ -215,11 +234,10 @@ final class DownloadMetadataStore: @unchecked Sendable {
     }
 
     private func resetAfterInvalidationFailure() {
-        fileStore = nil
         undoEntries.removeAll()
         deferredRestorations.removeAll()
         do {
-            try removeRegistryFile()
+            try discardRegistry()
         } catch {
             indexUnavailableForSession = true
             activeDownloads.removeAll()
@@ -230,8 +248,8 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private func save(_ entries: [String: Entry]) {
         guard !entries.isEmpty else { return }
         do {
+            try recoverInterruptedClear()
             guard let store = try openStore(createIfNeeded: true) else { return }
-            try applyPendingClearing(to: store)
             var registry = try loadRegistry(from: store)
             registry.entries.merge(entries) { _, updated in updated }
             try persist(registry, to: store)
@@ -242,9 +260,9 @@ final class DownloadMetadataStore: @unchecked Sendable {
 
     func searchableDownloads() async throws -> [SearchableDownload] {
         try await perform {
-            guard self.isEnabled(), !self.indexUnavailableForSession,
-                  let store = try self.openStore(createIfNeeded: false) else { return [] }
-            try self.applyPendingClearing(to: store)
+            guard self.isEnabled(), !self.indexUnavailableForSession else { return [] }
+            try self.recoverInterruptedClear()
+            guard let store = try self.openStore(createIfNeeded: false) else { return [] }
             var registry = try self.loadRegistry(from: store)
             guard !registry.entries.isEmpty else { return [] }
 
@@ -270,36 +288,44 @@ final class DownloadMetadataStore: @unchecked Sendable {
 
     func clear(_ scope: ClearingScope) async throws {
         try await perform {
-            let clearedSites: Set<String>?
+            let sites: Set<String>?
             switch scope {
             case .all:
-                self.pendingClearing = .all
-                clearedSites = nil
+                sites = nil
             case .sites(let domains):
-                let sites = Set(domains.compactMap { self.tld.eTLDplus1($0.lowercased()) })
-                guard !sites.isEmpty else { return }
-                if case .sites(let pendingSites) = self.pendingClearing {
-                    self.pendingClearing = .sites(pendingSites.union(sites))
-                } else if self.pendingClearing == nil {
-                    self.pendingClearing = .sites(sites)
-                }
-                clearedSites = sites
+                let normalized = Set(domains.compactMap { self.normalizedDomain($0) })
+                guard !normalized.isEmpty else { return }
+                sites = normalized
             }
-            self.deferredRestorations = self.retainingEntries(in: self.deferredRestorations, clearing: clearedSites)
-            self.undoEntries = self.undoEntries.mapValues { self.retainingEntries(in: $0, clearing: clearedSites) }
-            if let store = try self.openStore(createIfNeeded: false) {
-                try self.applyPendingClearing(to: store)
-            } else {
-                self.pendingClearing = nil
+
+            for (fileName, download) in self.activeDownloads where self.matchesClear(
+                sites,
+                originatingSiteDomain: download.originatingSiteDomain,
+                sourceDomain: download.sourceDomain
+            ) {
+                self.activeDownloads[fileName]?.suppressMetadata = true
             }
+            self.deferredRestorations = self.retainingEntries(in: self.deferredRestorations, clearing: sites)
+            self.undoEntries = self.undoEntries.mapValues { self.retainingEntries(in: $0, clearing: sites) }
+            try self.clearStoredMetadata(clearing: sites)
         }
+    }
+
+    private func normalizedDomain(_ domain: String?) -> String? {
+        tld.eTLDplus1(domain?.lowercased())
+    }
+
+    private func matchesClear(_ sites: Set<String>?, originatingSiteDomain: String?, sourceDomain: String?) -> Bool {
+        guard let sites else { return true }
+        return originatingSiteDomain.map(sites.contains) == true || sourceDomain.map(sites.contains) == true
     }
 
     private func retainingEntries(in entries: [String: Entry], clearing sites: Set<String>?) -> [String: Entry] {
         guard let sites else { return [:] }
         return entries.filter { _, entry in
-            let sourceDomain = tld.eTLDplus1(entry.sourceURL?.host?.lowercased())
-            return ![entry.originatingSiteDomain, sourceDomain].compactMap { $0 }.contains(where: sites.contains)
+            !matchesClear(sites,
+                          originatingSiteDomain: normalizedDomain(entry.originatingSiteDomain),
+                          sourceDomain: normalizedDomain(entry.sourceURL?.host))
         }
     }
 
@@ -335,21 +361,71 @@ final class DownloadMetadataStore: @unchecked Sendable {
         }
     }
 
-    private func applyPendingClearing(to store: any ThrowingKeyValueStoring) throws {
-        switch pendingClearing {
-        case .all:
-            try store.removeObject(forKey: Self.registryKey)
-        case .sites(let sites):
-            var registry = try loadRegistry(from: store)
-            let remaining = retainingEntries(in: registry.entries, clearing: sites)
-            if remaining.count != registry.entries.count {
-                registry.entries = remaining
-                try persist(registry, to: store)
+    private func clearStoredMetadata(clearing sites: Set<String>?) throws {
+        let interruptedClear: Bool
+        let intentURL: URL
+        do {
+            guard let clearIntentURL else { throw CocoaError(.fileNoSuchFile) }
+            intentURL = clearIntentURL
+            interruptedClear = try Self.pathExists(at: intentURL)
+            if !interruptedClear {
+                let registryURL = intentURL.deletingLastPathComponent().appendingPathComponent(Self.fileName)
+                // Only a confirmed absence lets us skip a clear.
+                guard (try? Self.pathExists(at: registryURL)) != false else {
+                    fileStore = nil
+                    return
+                }
+                // The intent records only that a clear was interrupted.
+                try Data([1]).write(to: intentURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
-        case nil:
-            return
+        } catch {
+            indexUnavailableForSession = true
+            fileStore = nil
+            throw error
         }
-        pendingClearing = nil
+
+        if let sites, !interruptedClear {
+            do {
+                if let store = try openStore(createIfNeeded: false) {
+                    var registry = try loadRegistry(from: store)
+                    let remaining = retainingEntries(in: registry.entries, clearing: sites)
+                    if remaining.count != registry.entries.count {
+                        registry.entries = remaining
+                        try persist(registry, to: store)
+                    }
+                }
+            } catch {
+                try discardRegistry()
+            }
+        } else {
+            try discardRegistry()
+        }
+
+        try FileManager.default.removeItem(at: intentURL)
+    }
+
+    private func recoverInterruptedClear() throws {
+        guard let clearIntentURL, try Self.pathExists(at: clearIntentURL) else { return }
+        try discardRegistry()
+        try FileManager.default.removeItem(at: clearIntentURL)
+    }
+
+    private func discardRegistry() throws {
+        fileStore = nil
+        do {
+            try removeRegistryFile()
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            // A missing file already represents an empty registry.
+        }
+    }
+
+    private static func pathExists(at url: URL) throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: url.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return false
+        }
     }
 
     private func downloadsInFolder() throws -> Set<String> {
@@ -385,7 +461,8 @@ extension DownloadMetadataStore {
                       !download.temporary else { return }
 
                 if notification.name == .downloadStarted {
-                    self.receive(.downloadStarted(id: download.id, fileName: download.filename))
+                    self.receive(.downloadStarted(id: download.id, fileName: download.filename,
+                                                  origin: download.origin, sourceURL: download.url))
                     return
                 }
 

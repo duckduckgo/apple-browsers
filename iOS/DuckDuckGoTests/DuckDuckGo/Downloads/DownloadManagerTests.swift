@@ -350,7 +350,8 @@ class DownloadManagerTests: XCTestCase {
         let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory,
                                           isEnabled: { true },
                                           makeStore: { _ in throw CocoaError(.fileWriteNoPermission) },
-                                          removeRegistryFile: { throw CocoaError(.fileWriteNoPermission) })
+                                          removeRegistryFile: { throw CocoaError(.fileWriteNoPermission) },
+                                          clearIntentURL: nil)
         let notifications = NotificationCenter()
         let observation = store.observeDownloads(notificationCenter: notifications)
         defer { observation.cancel() }

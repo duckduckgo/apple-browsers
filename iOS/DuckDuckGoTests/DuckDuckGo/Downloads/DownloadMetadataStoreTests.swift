@@ -157,7 +157,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
             try fixture.save("same.zip", to: store)
             let deleted = try fixture.beginDeletion("same.zip", in: store)
 
-            store.receive(.downloadStarted(id: id, fileName: "same.zip"))
+            store.receive(.downloadStarted(id: id, fileName: "same.zip", origin: .fire, sourceURL: fixture.defaultSource))
             try fixture.undo(deleted, in: store)
             let pending = try await store.searchableDownloads()
             XCTAssertTrue(pending.isEmpty)
@@ -179,7 +179,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
         let deleted = try fixture.beginDeletion("same.zip", in: store)
 
         let id = UUID()
-        store.receive(.downloadStarted(id: id, fileName: "same.zip"))
+        store.receive(.downloadStarted(id: id, fileName: "same.zip", origin: .regular(siteDomain: nil), sourceURL: fixture.defaultSource))
         try fixture.undo(deleted, in: store)
         store.receive(.downloadFinished(id: id, fileName: "same.zip", outcome: .failed))
 
@@ -285,10 +285,24 @@ final class DownloadMetadataStoreTests: XCTestCase {
             }
         }
 
+        let reopened = fixture.makeStore(faults: faults)
+        do {
+            _ = try await reopened.searchableDownloads()
+            XCTFail("Expected search to fail while the interrupted clear cannot be completed")
+        } catch {
+            XCTAssertEqual((error as NSError).code, CocoaError.fileWriteNoPermission.rawValue)
+        }
+
         faults.failRemoval = false
-        let results = try await fixture.makeStore(faults: faults).searchableDownloads()
+        let results = try await reopened.searchableDownloads()
         XCTAssertTrue(results.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.registry.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("before-clear.zip").path))
+
+        faults.failWrites = false
+        try fixture.save("after-recovery.zip", to: reopened)
+        let recovered = try await reopened.searchableDownloads()
+        XCTAssertEqual(recovered.map(\.fileName), ["after-recovery.zip"])
     }
 
     func testFullClearingAllowsInFlightFileToFinishWithoutRecordingItsMetadata() async throws {
@@ -296,7 +310,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
         defer { fixture.cleanUp() }
         let store = fixture.makeStore()
         let id = UUID()
-        store.receive(.downloadStarted(id: id, fileName: "started-before.zip"))
+        store.receive(.downloadStarted(id: id, fileName: "started-before.zip", origin: .regular(siteDomain: "example.org"), sourceURL: fixture.defaultSource))
 
         try await store.clear(.all)
         try fixture.finishSave("started-before.zip", id: id, in: store,
@@ -306,6 +320,54 @@ final class DownloadMetadataStoreTests: XCTestCase {
         let results = try await store.searchableDownloads()
         XCTAssertEqual(results.map(\.fileName), ["started-after.zip"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("started-before.zip").path))
+    }
+
+    func testSiteClearingOmitsMatchingInFlightDownloadsAndKeepsUnrelatedDownloadsSearchable() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        let downloads = [
+            (id: UUID(), name: "matching-tab.zip", site: "example.com", source: "https://cdn.example.net/file"),
+            (id: UUID(), name: "matching-source.zip", site: "example.net", source: "https://cdn.example.com/file"),
+            (id: UUID(), name: "unrelated.zip", site: "example.net", source: "https://cdn.example.org/file")
+        ]
+        for download in downloads {
+            store.receive(.downloadStarted(id: download.id, fileName: download.name,
+                                           origin: .regular(siteDomain: download.site), sourceURL: URL(string: download.source)))
+        }
+
+        try await store.clear(.sites(["www.example.com"]))
+        for download in downloads {
+            let source = try XCTUnwrap(URL(string: download.source))
+            try fixture.finishSave(download.name, id: download.id, in: store,
+                                   outcome: .regular(sourceURL: source, siteDomain: download.site))
+        }
+        try fixture.save("started-after.zip", to: store, origin: .regular(siteDomain: "example.com"))
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["unrelated.zip", "started-after.zip"])
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: fixture.downloads.path)),
+                       Set(downloads.map(\.name) + ["started-after.zip"]))
+    }
+
+    func testSiteClearingFallsBackToRemovingRegistryWhenRewriteFails() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let faults = Faults()
+        let store = fixture.makeStore(faults: faults)
+        try fixture.save("matching.zip", to: store, origin: .regular(siteDomain: "example.com"))
+        try fixture.save("unrelated.zip", to: store, origin: .regular(siteDomain: "example.net"))
+        let before = try await store.searchableDownloads()
+        XCTAssertEqual(Set(before.map(\.fileName)), ["matching.zip", "unrelated.zip"])
+
+        faults.failWrites = true
+        try await store.clear(.sites(["example.com"]))
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.registry.path))
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: fixture.downloads.path)),
+                       ["matching.zip", "unrelated.zip"])
     }
 
     func testUnavailableRegistryReadIsPropagated() async throws {
@@ -357,7 +419,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
             }, removeRegistryFile: {
                 if faults.failRemoval { throw CocoaError(.fileWriteNoPermission) }
                 try FileManager.default.removeItem(at: registry)
-            })
+            }, clearIntentURL: storage.appendingPathComponent("DownloadMetadataClearIntent"))
         }
 
         func save(_ name: String,
@@ -372,7 +434,8 @@ final class DownloadMetadataStoreTests: XCTestCase {
             case .regular(let siteDomain):
                 outcome = .regular(sourceURL: source.flatMap { URL(string: $0) } ?? defaultSource, siteDomain: siteDomain)
             }
-            store.receive(.downloadStarted(id: id, fileName: name))
+            store.receive(.downloadStarted(id: id, fileName: name,
+                                           origin: origin, sourceURL: source.flatMap { URL(string: $0) } ?? defaultSource))
             try finishSave(name, id: id, in: store, outcome: outcome)
         }
 

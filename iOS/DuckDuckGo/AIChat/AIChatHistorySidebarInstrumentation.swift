@@ -64,6 +64,18 @@ enum AIChatHistorySidebarPixel: PixelKit.Event {
         case overlay
     }
 
+    /// Open means the sidebar's toolbar; closed means the floating buttons that stand in for it.
+    enum SidebarState: String {
+        case open
+        case closed
+    }
+
+    enum NewMenuItem: String {
+        case chat
+        case voiceChat = "voice_chat"
+        case image
+    }
+
     enum MenuAction: String {
         case syncSettings = "sync_settings"
         case duckAISettings = "duckai_settings"
@@ -90,6 +102,8 @@ enum AIChatHistorySidebarPixel: PixelKit.Event {
     case closed(source: CloseSource, layout: Layout)
     case newChatTapped
     case menuActionSelected(MenuAction)
+    case newMenuItemSelected(NewMenuItem, sidebar: SidebarState)
+    case upgradeTapped(sidebar: SidebarState)
     case chatOpenFallback(reason: ChatOpenFallbackReason)
     case openChatDeleted
 
@@ -99,6 +113,8 @@ enum AIChatHistorySidebarPixel: PixelKit.Event {
         case .closed: return "aichat_history_sidebar_closed"
         case .newChatTapped: return "aichat_history_sidebar_new_chat_tapped"
         case .menuActionSelected: return "aichat_history_sidebar_menu_action"
+        case .newMenuItemSelected: return "aichat_history_sidebar_new_menu_selected"
+        case .upgradeTapped: return "aichat_history_sidebar_upgrade_tapped"
         case .chatOpenFallback: return "aichat_history_sidebar_chat_open_fallback"
         case .openChatDeleted: return "aichat_history_sidebar_open_chat_deleted"
         }
@@ -112,6 +128,10 @@ enum AIChatHistorySidebarPixel: PixelKit.Event {
             return ["source": source.rawValue, "layout": layout.rawValue]
         case .menuActionSelected(let action):
             return ["action": action.rawValue]
+        case .newMenuItemSelected(let item, let sidebar):
+            return ["item": item.rawValue, "sidebar_state": sidebar.rawValue]
+        case .upgradeTapped(let sidebar):
+            return ["sidebar_state": sidebar.rawValue]
         case .chatOpenFallback(let reason):
             return ["reason": reason.rawValue]
         case .newChatTapped, .openChatDeleted:
@@ -127,6 +147,8 @@ protocol AIChatHistorySidebarInstrumentation {
     func sidebarClosed(source: AIChatHistorySidebarPixel.CloseSource, layout: AIChatHistorySidebarPixel.Layout)
     func floatingNewChatTapped()
     func menuActionSelected(_ action: AIChatHistorySidebarPixel.MenuAction)
+    func newMenuItemSelected(_ item: AIChatHistorySidebarPixel.NewMenuItem, sidebar: AIChatHistorySidebarPixel.SidebarState)
+    func upgradeTapped(sidebar: AIChatHistorySidebarPixel.SidebarState)
     func chatOpenFellBack(outcome: AIChatOpenChatOutcome?)
     func openChatDeleted()
 }
@@ -153,6 +175,14 @@ final class DefaultAIChatHistorySidebarInstrumentation: AIChatHistorySidebarInst
 
     func menuActionSelected(_ action: AIChatHistorySidebarPixel.MenuAction) {
         fire(.menuActionSelected(action))
+    }
+
+    func newMenuItemSelected(_ item: AIChatHistorySidebarPixel.NewMenuItem, sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        fire(.newMenuItemSelected(item, sidebar: sidebar))
+    }
+
+    func upgradeTapped(sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        fire(.upgradeTapped(sidebar: sidebar))
     }
 
     func chatOpenFellBack(outcome: AIChatOpenChatOutcome?) {

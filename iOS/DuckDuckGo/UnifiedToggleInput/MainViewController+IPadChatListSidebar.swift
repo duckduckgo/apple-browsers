@@ -67,7 +67,7 @@ extension MainViewController {
                                    isOpen: iPadChatListSidebarState.isOpen,
                                    onToggle: { [weak self] in self?.toggleIPadChatListSidebar(from: .chatsButton) },
                                    newMenu: makeIPadChatListFloatingNewMenu(),
-                                   onUpgrade: { [weak self] in self?.presentUpgradeFromIPadChatListSidebar() },
+                                   onUpgrade: { [weak self] in self?.presentUpgradeFromIPadChatListSidebar(sidebar: .closed) },
                                    onTabWidthChange: { [weak self] in self?.updateIPadChatListButtonPlacement() })
         sidebar.followCurrentChat(of: tab)
         applyIPadChatListSidebarUpgrade()
@@ -83,9 +83,10 @@ extension MainViewController {
     /// The floating button stands in for the list's "New" while it's closed; its Chat keeps the floating button's pixel.
     private func makeIPadChatListFloatingNewMenu() -> UIMenu {
         AIChatHistoryViewController.makeSidebarNewMenu(
-            onImage: { [weak self] in self?.startNewImageChatFromIPadChatListSidebar() },
-            onVoiceChat: { [weak self] in self?.startVoiceChatFromIPadChatListSidebar() },
+            onImage: { [weak self] in self?.startNewImageChatFromIPadChatListSidebar(sidebar: .closed) },
+            onVoiceChat: { [weak self] in self?.startVoiceChatFromIPadChatListSidebar(sidebar: .closed) },
             onChat: { [weak self] in
+                self?.iPadChatListSidebarState.instrumentation.newMenuItemSelected(.chat, sidebar: .closed)
                 self?.iPadChatListSidebarState.instrumentation.floatingNewChatTapped()
                 self?.startNewChatFromIPadChatListSidebar()
             })
@@ -199,15 +200,17 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.showExpanded(inputMode: .aiChat)
     }
 
-    fileprivate func startNewImageChatFromIPadChatListSidebar() {
+    fileprivate func startNewImageChatFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
         guard let tab = currentTab, tab.isAITab else { return }
+        iPadChatListSidebarState.instrumentation.newMenuItemSelected(.image, sidebar: sidebar)
         PixelKit.fire(Pixel.Event.aiChatNewImageTapped, frequency: .dailyAndCount)
         startNewChatFromIPadChatListSidebar()
         unifiedToggleInputCoordinator?.selectTool(.imageGeneration, createImageEntryPoint: .sidebarNewImage)
     }
 
     /// Voice opens over a new tab, as it does from the iPhone header, so the list closes first.
-    fileprivate func startVoiceChatFromIPadChatListSidebar() {
+    fileprivate func startVoiceChatFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        iPadChatListSidebarState.instrumentation.newMenuItemSelected(.voiceChat, sidebar: sidebar)
         if iPadChatListSidebarState.isOpen {
             setIPadChatListSidebarOpen(false)
         }
@@ -215,8 +218,9 @@ extension MainViewController {
     }
 
     /// The same purchase flow as the iPhone header's Upgrade, attributed to the sidebar this list replaces.
-    fileprivate func presentUpgradeFromIPadChatListSidebar() {
+    fileprivate func presentUpgradeFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
         guard let policy = unifiedToggleInputCoordinator?.subscriptionUpsellPolicy, policy.isPurchaseEligible else { return }
+        iPadChatListSidebarState.instrumentation.upgradeTapped(sidebar: sidebar)
         DuckAISubscriptionUpsellPresenter(policy: policy).presentPurchaseFlow(origin: .duckAIAiSidebar)
     }
 
@@ -416,15 +420,19 @@ extension IPadChatListSidebar: AIChatHistorySidebarDelegate {
     }
 
     func chatHistorySidebarDidRequestUpgrade() {
-        host?.presentUpgradeFromIPadChatListSidebar()
+        host?.presentUpgradeFromIPadChatListSidebar(sidebar: .open)
+    }
+
+    func chatHistorySidebarDidChooseNewChat() {
+        host?.iPadChatListSidebarState.instrumentation.newMenuItemSelected(.chat, sidebar: .open)
     }
 
     func chatHistorySidebarDidRequestNewImage() {
-        host?.startNewImageChatFromIPadChatListSidebar()
+        host?.startNewImageChatFromIPadChatListSidebar(sidebar: .open)
     }
 
     func chatHistorySidebarDidRequestNewVoiceChat() {
-        host?.startVoiceChatFromIPadChatListSidebar()
+        host?.startVoiceChatFromIPadChatListSidebar(sidebar: .open)
     }
 }
 

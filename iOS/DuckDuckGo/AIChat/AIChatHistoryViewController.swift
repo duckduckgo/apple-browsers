@@ -31,6 +31,8 @@ protocol AIChatHistorySidebarDelegate: AnyObject {
     func chatHistorySidebarDidRequestSyncSettings()
     func chatHistorySidebarDidRequestDuckAISettings()
     func chatHistorySidebarDidRequestUpgrade()
+    /// Reports the New menu's Chat; the list then starts the chat as its New Chat button always has.
+    func chatHistorySidebarDidChooseNewChat()
     func chatHistorySidebarDidRequestNewImage()
     func chatHistorySidebarDidRequestNewVoiceChat()
 }
@@ -447,7 +449,10 @@ final class AIChatHistoryViewController: UIViewController {
         Self.attachSidebarNewMenu(Self.makeSidebarNewMenu(
             onImage: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewImage() },
             onVoiceChat: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewVoiceChat() },
-            onChat: { [weak self] in self?.composeButtonTapped() }), to: button)
+            onChat: { [weak self] in
+                self?.sidebarDelegate?.chatHistorySidebarDidChooseNewChat()
+                self?.composeButtonTapped()
+            }), to: button)
         return item
     }
 

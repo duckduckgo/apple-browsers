@@ -853,6 +853,7 @@ class TabViewController: UIViewController {
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
     private(set) lazy var terminationReloadMonitor = TerminationReloadMonitor(
         pixelFiring: pixelFiring,
+        isReducedReloadOn: { [featureFlagger] in featureFlagger.isFeatureOn(.tabTerminationReducedReload) },
         blankFrameOptimizations: { [featureFlagger] in BlankFrameOptimizationsCohort(featureFlagger: featureFlagger) }
     )
     private(set) var reducedTerminationReloadScope: ReducedTerminationReloadScope?
@@ -2582,7 +2583,9 @@ class TabViewController: UIViewController {
         webpageDidFailToLoad(preservePrivacyInfo: true)
         let isReducedReloadOn = featureFlagger.isFeatureOn(.tabTerminationReducedReload)
         let blankFrameOptimizations = BlankFrameOptimizationsCohort(featureFlagger: featureFlagger)
-        tabTerminationErrorPageInstrumentation.errorPageShown(reducedReload: isReducedReloadOn, blankFrameOptimizations: blankFrameOptimizations)
+        tabTerminationErrorPageInstrumentation.errorPageShown(reducedReload: isReducedReloadOn,
+                                                              blankFrameOptimizations: blankFrameOptimizations,
+                                                              lastReload: terminationReloadMonitor.takeLastReload())
     }
 
     private var reloadWithoutProtectionsTitle: NSAttributedString {
@@ -6041,7 +6044,9 @@ extension TabViewController: UserContentControllerDelegate {
         case .safariRedirectLoop(let url):
             openExternally(url: makeXSafariHTTPSURL(from: url))
         case .tabTermination:
-            tabTerminationErrorPageInstrumentation.reloadSelected()
+            let isReducedReloadOn = featureFlagger.isFeatureOn(.tabTerminationReducedReload)
+            tabTerminationErrorPageInstrumentation.reloadSelected(reducedReload: isReducedReloadOn)
+            terminationReloadMonitor.didReloadFromErrorPage()
             refresh()
         case nil:
             return

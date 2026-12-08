@@ -15,6 +15,11 @@
                 "key": "blank_frame_optimizations",
                 "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
                 "enum": ["control", "treatment", "none"]
+            },
+            {
+                "key": "mode",
+                "description": "How the page was last reloaded before this error page: after a termination with all user scripts (normal), with only essential user scripts in subframes (reduced), with user scripts in the main frame only (main_frame_only), or from the error page's Reload button (error_page_reload). none: no reload since the previous error page",
+                "enum": ["normal", "reduced", "main_frame_only", "error_page_reload", "none"]
             }
         ],
         "expires": "2027-06-01"
@@ -24,8 +29,15 @@
         "owners": ["brindy"],
         "triggers": ["other"],
         "suffixes": ["platform", "form_factor", "daily_count"],
-        "parameters": ["appVersion"],
-        "expires": "2026-11-01"
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reduced_reload",
+                "description": "Whether the tabTerminationReducedReload subfeature is on. With it off, dividing tab-termination_error-page_shown with mode=error_page_reload by this pixel gives how often the page crashes again after Reload",
+                "type": "boolean"
+            }
+        ],
+        "expires": "2027-06-01"
     },
     "tab-termination_error-page_reload-without-protections": {
         "description": "Fires when the user reloads the page with user scripts in the main frame only from the tab termination error page.",

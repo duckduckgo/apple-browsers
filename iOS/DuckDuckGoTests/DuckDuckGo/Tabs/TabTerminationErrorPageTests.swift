@@ -191,9 +191,9 @@ final class TabTerminationErrorPageTests: XCTestCase {
     }
 
     func testPixelNames() {
-        XCTAssertEqual(TabTerminationErrorPagePixel.shown(reducedReload: false, blankFrameOptimizations: .notEnrolled).name,
+        XCTAssertEqual(TabTerminationErrorPagePixel.shown(reducedReload: false, blankFrameOptimizations: .notEnrolled, lastReload: .none).name,
                        "tab-termination_error-page_shown")
-        XCTAssertEqual(TabTerminationErrorPagePixel.reload.name, "tab-termination_error-page_reload")
+        XCTAssertEqual(TabTerminationErrorPagePixel.reload(reducedReload: false).name, "tab-termination_error-page_reload")
         XCTAssertEqual(TabTerminationErrorPagePixel.reloadWithoutProtections.name, "tab-termination_error-page_reload-without-protections")
         XCTAssertEqual(TabTerminationErrorPagePixel.sendFeedback.name, "tab-termination_error-page_send-feedback")
     }
@@ -202,8 +202,8 @@ final class TabTerminationErrorPageTests: XCTestCase {
         let pixelFiring = MockTabTerminationErrorPagePixelFiring()
         let instrumentation = DefaultTabTerminationErrorPageInstrumentation(pixelFiring: pixelFiring)
 
-        instrumentation.errorPageShown(reducedReload: true, blankFrameOptimizations: .treatment)
-        instrumentation.reloadSelected()
+        instrumentation.errorPageShown(reducedReload: true, blankFrameOptimizations: .treatment, lastReload: .mainFrameOnly)
+        instrumentation.reloadSelected(reducedReload: false)
         instrumentation.reloadWithoutProtectionsSelected()
         instrumentation.sendFeedbackSelected()
 
@@ -214,8 +214,11 @@ final class TabTerminationErrorPageTests: XCTestCase {
             "tab-termination_error-page_send-feedback"
         ])
         XCTAssertTrue(pixelFiring.calls.allSatisfy { $0.frequency == .dailyAndCount })
-        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["reduced_reload": "true", "blank_frame_optimizations": "treatment"])
-        XCTAssertTrue(pixelFiring.calls.dropFirst().allSatisfy { $0.event.parameters == nil })
+        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["reduced_reload": "true",
+                                                                   "blank_frame_optimizations": "treatment",
+                                                                   "mode": "main_frame_only"])
+        XCTAssertEqual(pixelFiring.calls[1].event.parameters, ["reduced_reload": "false"])
+        XCTAssertTrue(pixelFiring.calls.dropFirst(2).allSatisfy { $0.event.parameters == nil })
     }
 
     private func makeSettings(json: String?) -> TabTerminationErrorPageSettings {

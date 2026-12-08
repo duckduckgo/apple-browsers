@@ -32,7 +32,7 @@ final class WebContentHealthPixelTests: XCTestCase {
 
     func testWhenTerminationReloadEndsThenResultPixelFiresOnceWithOutcomeAndRecovery() throws {
         let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring) { .notEnrolled }
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { false }) { .notEnrolled }
 
         tracker.didFinish()
         XCTAssertTrue(pixelFiring.calls.isEmpty, "Navigations without a termination reload are not reported")
@@ -47,14 +47,14 @@ final class WebContentHealthPixelTests: XCTestCase {
 
         let call = try XCTUnwrap(pixelFiring.call(named: "web-content_termination-reload-result"))
         XCTAssertEqual(call.event.parameters, ["outcome": "finished", "recovery": "deferred", "mode": "normal", "termination": "1",
-                                               "blank_frame_optimizations": "none"])
+                                               "reduced_reload": "false", "blank_frame_optimizations": "none"])
         XCTAssertEqual(call.frequency, .dailyAndCount)
         XCTAssertEqual(pixelFiring.calls.count, 1)
     }
 
     func testWhenTerminationReloadFailsOrTerminatesThenOutcomeIsReported() {
         let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring) { .notEnrolled }
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { false }) { .notEnrolled }
 
         tracker.begin(.init(recovery: .immediate, mode: .normal, termination: .first))
         tracker.didFail(with: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
@@ -67,7 +67,7 @@ final class WebContentHealthPixelTests: XCTestCase {
 
     func testTerminationReloadResultReportsTheAttemptAndTheBlankFrameOptimizationsCohort() {
         let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring) { .treatment }
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { true }) { .treatment }
 
         tracker.begin(.init(recovery: .deferred, mode: .reduced, termination: .second))
         tracker.didFinish()
@@ -76,12 +76,13 @@ final class WebContentHealthPixelTests: XCTestCase {
                                                                    "recovery": "deferred",
                                                                    "mode": "reduced",
                                                                    "termination": "2",
+                                                                   "reduced_reload": "true",
                                                                    "blank_frame_optimizations": "treatment"])
     }
 
     func testTheReloadWithoutProtectionsIsReportedAsMainFrameOnly() {
         let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring) { .control }
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { true }) { .control }
 
         tracker.begin(.init(recovery: .immediate, mode: .mainFrameOnly, termination: .thirdOrLater))
         tracker.didTerminate()
@@ -90,7 +91,25 @@ final class WebContentHealthPixelTests: XCTestCase {
                                                                    "recovery": "immediate",
                                                                    "mode": "main_frame_only",
                                                                    "termination": "3-plus",
+                                                                   "reduced_reload": "true",
                                                                    "blank_frame_optimizations": "control"])
+    }
+
+    func testTheLastReloadIsKeptForTheNextErrorPageOnly() {
+        var tracker = TerminationReloadMonitor(pixelFiring: nil, isReducedReloadOn: { false }) { .notEnrolled }
+        XCTAssertEqual(tracker.takeLastReload(), .none)
+
+        tracker.begin(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        tracker.didFinish()
+        XCTAssertEqual(tracker.takeLastReload(), .reduced, "A finished reload is still reported with the next error page")
+        XCTAssertEqual(tracker.takeLastReload(), .none)
+
+        tracker.didReloadFromErrorPage()
+        XCTAssertEqual(tracker.takeLastReload(), .errorPageReload)
+
+        tracker.begin(.init(recovery: .immediate, mode: .mainFrameOnly, termination: .thirdOrLater))
+        XCTAssertEqual(tracker.takeLastReload(), .mainFrameOnly)
+        XCTAssertEqual(TerminationReloadMonitor.LastReload(.normal), .normal)
     }
 
     func testTerminationIsBucketedFromTheCount() {

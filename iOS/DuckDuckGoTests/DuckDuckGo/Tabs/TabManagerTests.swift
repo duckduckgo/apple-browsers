@@ -1700,13 +1700,36 @@ final class TabManagerTests: XCTestCase {
         XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .immediate, mode: .mainFrameOnly, termination: .second))
         let calls = pixelFiring.actualFireCalls.filter { $0.pixel is TabTerminationErrorPagePixel }
-        let shown = TabTerminationErrorPagePixel.shown(reducedReload: true, blankFrameOptimizations: .notEnrolled)
+        let shown = TabTerminationErrorPagePixel.shown(reducedReload: true, blankFrameOptimizations: .notEnrolled, lastReload: .reduced)
         XCTAssertEqual(calls.first, ExpectedFireCall(pixel: shown, frequency: .dailyAndCount))
         XCTAssertEqual(calls.last, ExpectedFireCall(pixel: TabTerminationErrorPagePixel.reloadWithoutProtections, frequency: .dailyAndCount))
     }
 
+    func testTheErrorPagePixelReportsHowThePageWasLastReloaded() async throws {
+        let pixelFiring = PixelKitMock()
+        let (controller, _) = try await makeReducedReloadTabViewController(pixelFiring: pixelFiring)
+        defer { controller.prepareForDataClearing() }
+
+        controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+        controller.onReloadWithoutProtectionsFromErrorPage()
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+        controller.onErrorPagePrimaryAction()
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+
+        let modes = pixelFiring.actualFireCalls
+            .filter { $0.pixel.name == "tab-termination_error-page_shown" }
+            .map { $0.pixel.parameters?["mode"] }
+        XCTAssertEqual(modes, ["reduced", "main_frame_only", "error_page_reload", "none"])
+        let reload = pixelFiring.actualFireCalls.first { $0.pixel.name == "tab-termination_error-page_reload" }
+        XCTAssertEqual(reload?.pixel.parameters, ["reduced_reload": "true"])
+    }
+
     func testWhenTheReducedReloadIsOffThenTheErrorPageOffersNoReloadWithoutProtections() async throws {
-        let (controller, userContentController) = try await makeReducedReloadTabViewController(featureFlagger: MockFeatureFlagger())
+        let pixelFiring = PixelKitMock()
+        let (controller, userContentController) = try await makeReducedReloadTabViewController(pixelFiring: pixelFiring,
+                                                                                               featureFlagger: MockFeatureFlagger())
         defer { controller.prepareForDataClearing() }
 
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
@@ -1716,6 +1739,8 @@ final class TabManagerTests: XCTestCase {
         controller.onErrorPagePrimaryAction()
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+        let reload = pixelFiring.actualFireCalls.first { $0.pixel.name == "tab-termination_error-page_reload" }
+        XCTAssertEqual(reload?.pixel.parameters, ["reduced_reload": "false"])
     }
 
     func testWhenTheErrorPageAfterReloadWithoutProtectionsIsReplacedThenTheNextPageKeepsItsOwnTextColor() async throws {

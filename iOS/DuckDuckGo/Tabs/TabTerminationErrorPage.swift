@@ -25,8 +25,10 @@ import WebKit
 import FeatureFlags_iOS
 
 protocol TabTerminationErrorPageInstrumenting {
-    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
-    func reloadSelected()
+    func errorPageShown(reducedReload: Bool,
+                        blankFrameOptimizations: BlankFrameOptimizationsCohort,
+                        lastReload: TerminationReloadMonitor.LastReload)
+    func reloadSelected(reducedReload: Bool)
     func reloadWithoutProtectionsSelected()
     func sendFeedbackSelected()
 }
@@ -39,13 +41,17 @@ final class DefaultTabTerminationErrorPageInstrumentation: TabTerminationErrorPa
         self.pixelFiring = pixelFiring
     }
 
-    func errorPageShown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort) {
-        let pixel = TabTerminationErrorPagePixel.shown(reducedReload: reducedReload, blankFrameOptimizations: blankFrameOptimizations)
+    func errorPageShown(reducedReload: Bool,
+                        blankFrameOptimizations: BlankFrameOptimizationsCohort,
+                        lastReload: TerminationReloadMonitor.LastReload) {
+        let pixel = TabTerminationErrorPagePixel.shown(reducedReload: reducedReload,
+                                                       blankFrameOptimizations: blankFrameOptimizations,
+                                                       lastReload: lastReload)
         pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
-    func reloadSelected() {
-        pixelFiring?.fire(TabTerminationErrorPagePixel.reload, frequency: .dailyAndCount)
+    func reloadSelected(reducedReload: Bool) {
+        pixelFiring?.fire(TabTerminationErrorPagePixel.reload(reducedReload: reducedReload), frequency: .dailyAndCount)
     }
 
     func reloadWithoutProtectionsSelected() {
@@ -61,8 +67,8 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature to a legacy, and incorrect, suffix ordering.
     var platformSuffixPolicy: PixelKitPlatformSuffixPolicy { .legacyBeforeFrequencySuffix }
 
-    case shown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort)
-    case reload
+    case shown(reducedReload: Bool, blankFrameOptimizations: BlankFrameOptimizationsCohort, lastReload: TerminationReloadMonitor.LastReload)
+    case reload(reducedReload: Bool)
     case reloadWithoutProtections
     case sendFeedback
 
@@ -81,9 +87,13 @@ enum TabTerminationErrorPagePixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .shown(let reducedReload, let blankFrameOptimizations):
-            return ["reduced_reload": String(reducedReload), "blank_frame_optimizations": blankFrameOptimizations.rawValue]
-        case .reload, .reloadWithoutProtections, .sendFeedback:
+        case .shown(let reducedReload, let blankFrameOptimizations, let lastReload):
+            return ["reduced_reload": String(reducedReload),
+                    "blank_frame_optimizations": blankFrameOptimizations.rawValue,
+                    "mode": lastReload.rawValue]
+        case .reload(let reducedReload):
+            return ["reduced_reload": String(reducedReload)]
+        case .reloadWithoutProtections, .sendFeedback:
             return nil
         }
     }

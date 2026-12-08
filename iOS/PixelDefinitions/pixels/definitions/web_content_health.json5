@@ -27,6 +27,11 @@
                 "enum": ["1", "2", "3-plus"]
             },
             {
+                "key": "reduced_reload",
+                "description": "Whether the tabTerminationReducedReload subfeature is on, so normal reloads with it on and off can be told apart",
+                "type": "boolean"
+            },
+            {
                 "key": "blank_frame_optimizations",
                 "description": "The device's cohort in the blankFrameOptimizations experiment, including a local override and the internal users' default cohort. none: no cohort",
                 "enum": ["control", "treatment", "none"]

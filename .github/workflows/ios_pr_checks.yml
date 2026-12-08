@@ -353,12 +353,12 @@ jobs:
 
     env:
       RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
-      # Use the same iPhone model for main baselines and PR comparisons.
+      # Use the iPhone 18 Pro for both main baselines and PR comparisons.
       IOS_SIZE_DEVICE: >-
         ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
              (github.ref == 'refs/heads/main' &&
               (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch))))
-            && 'iPhone16,1' || '' }}
+            && 'iPhone19,2' || '' }}
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
@@ -626,7 +626,7 @@ jobs:
           npx --yes -p danger@13.0.4 -p typescript@6 --
           danger ci --id ios-app-size --no-publish-check
           ${{ github.event.pull_request.head.repo.full_name != github.repository && '--text-only' || '' }}
-          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@10645a5f2e6980382c436a0cc00a36ef291cc761
+          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@b4b7d14316b7576964019204defd8aa633993594
 
   translation-check:
     name: Translated Strings

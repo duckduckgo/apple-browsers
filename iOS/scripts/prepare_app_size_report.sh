@@ -8,6 +8,7 @@ validate_report() {
     if ! report=$(jq -cse --arg expected_sha "$expected_sha" '
         def nonblank: type == "string" and test("\\S");
         def valid_kb: type == "number" and . > 0 and . <= 9007199254740991 and floor == .;
+        def valid_sizes: type == "object" and (.downloadKB | valid_kb) and (.installKB | valid_kb) and .installKB >= .downloadKB;
         select(length == 1) | .[0] |
         select(
             type == "object" and
@@ -18,7 +19,11 @@ validate_report() {
                 (.sdkBuild | nonblank) and (.xcode | nonblank) and
                 (.deviceModel | type == "string" and test("^iPhone[0-9]+,[0-9]+$")) and
                 .exportMethod == "release-testing") and
-            (.downloadKB | valid_kb) and (.installKB | valid_kb) and .installKB >= .downloadKB
+            (.universal | valid_sizes) and
+            (.iphones | type == "array" and length > 0 and all(.[];
+                valid_sizes and (.model | type == "string" and test("^iPhone[0-9]+,[0-9]+$")) and
+                (.osVersion | type == "string" and test("^[0-9]+(\\.[0-9]+)*$")))) and
+            ([.iphones[] | [.model, .osVersion]] | unique | length) == (.iphones | length)
         )
     '); then
         return 1
@@ -42,7 +47,9 @@ report_main() {
 
     jq -r '
         def mb: (. / 100 | round) as $tenths | "\($tenths / 10 | floor).\($tenths % 10)";
-        "## iOS app size\n\nDevice Release build `\(.sha)` for `\(.build.deviceModel)`.\n\n- Estimated download size: \(.downloadKB | mb) MB\n- Estimated installation size: \(.installKB | mb) MB"
+        "## iOS app size\n\nRelease build `\(.sha)`\n\n| Variant | iOS | Estimated download | Estimated install |\n| --- | --- | ---: | ---: |",
+        "| Universal | — | \(.universal.downloadKB | mb) MB | \(.universal.installKB | mb) MB |",
+        (.iphones[] | "| `\(.model)` | \(.osVersion) | \(.downloadKB | mb) MB | \(.installKB | mb) MB |")
     ' <<< "$report" >> "$GITHUB_STEP_SUMMARY"
 
     if [[ "${CACHE_HIT:-}" != true ]]; then

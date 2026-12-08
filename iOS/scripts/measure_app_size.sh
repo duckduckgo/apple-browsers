@@ -15,7 +15,7 @@ if [[ ! -d "$archive_path" ]]; then
     exit 1
 fi
 if [[ ! "$device_model" =~ ^iPhone[0-9]+,[0-9]+$ ]]; then
-    echo "Expected an iPhone model identifier, such as iPhone16,1." >&2
+    echo "Expected an iPhone model identifier, such as iPhone19,2." >&2
     exit 1
 fi
 
@@ -45,26 +45,22 @@ cp adhocExportOptions.plist "$export_options"
 plutil -replace method -string "$export_method" "$export_options"
 # Fastlane uses manual signing when the export options specify profiles.
 plutil -replace signingStyle -string manual "$export_options"
-plutil -replace thinning -string "$device_model" "$export_options"
+plutil -replace thinning -string '<thin-for-all-variants>' "$export_options"
 
 bundle exec fastlane sync_signing_adhoc readonly:true
 if ! xcodebuild -exportArchive \
     -archivePath "$archive_path" \
     -exportPath "$export_path" \
     -exportOptionsPlist "$export_options"; then
-    echo "Could not export $archive_path for $device_model using $export_method." >&2
+    echo "Could not export the variants for $archive_path using $export_method." >&2
     exit 1
 fi
 
-parser_output="$work_dir/size-output"
-: > "$parser_output"
-GITHUB_OUTPUT="$parser_output" bash ../.github/actions/measure-app-size/parse_app_size.sh \
-    "$export_path/App Thinning Size Report.txt" "$device_model"
-
-download_kb=$(sed -n 's/^download_kb=//p' "$parser_output")
-install_kb=$(sed -n 's/^installation_kb=//p' "$parser_output")
-if [[ ! "$download_kb" =~ ^[1-9][0-9]*$ || ! "$install_kb" =~ ^[1-9][0-9]*$ || "$install_kb" -lt "$download_kb" ]]; then
-    echo "Invalid download or installation size in the iOS app size report." >&2
+variants=$(bash ../.github/actions/measure-app-size/parse_app_size.sh \
+    "$export_path/App Thinning Size Report.txt" --iphone-variants)
+if ! jq -e --arg model "$device_model" 'any(.iphones[]; .model == $model)' <<< "$variants" >/dev/null; then
+    echo "Expected $device_model in the app size report. Models found:" >&2
+    jq -r '[.iphones[].model] | unique | join(", ")' <<< "$variants" >&2
     exit 1
 fi
 
@@ -87,9 +83,10 @@ cache_identity=$(printf '%s' "$identity_input" | shasum -a 256)
 report=$(jq -cn \
     --arg sha "$sha" \
     --argjson build "$build" \
-    --argjson downloadKB "$download_kb" \
-    --argjson installKB "$install_kb" \
-    '{sha: $sha, build: $build, downloadKB: $downloadKB, installKB: $installKB}')
+    --argjson variants "$variants" \
+    '{sha: $sha, build: $build} + $variants')
+
+jq -r '"Measured the universal variant and \(.iphones | length) iPhone model and iOS version pairs."' <<< "$variants"
 
 printf 'report=%s\nsha=%s\nbase_sha=%s\ncache_identity=%s\n' \
     "$report" "$sha" "$base_sha" "${cache_identity%% *}" >> "$GITHUB_OUTPUT"

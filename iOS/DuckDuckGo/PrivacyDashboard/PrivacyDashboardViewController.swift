@@ -327,7 +327,6 @@ extension PrivacyDashboardViewController {
         let loadedWebExtensions: String?
         let adBlockingExtensionScriptletsVersion: String?
         let cpmExtensionLoaded: Bool
-        let cpmExtensionDroppedCallbacks: Int
         let pageSignals: PageSignals?
     }
     
@@ -367,10 +366,7 @@ extension PrivacyDashboardViewController {
         let blockedTrackerDomains = privacyInfo.trackerInfo.trackersBlocked.compactMap { $0.domain }
         let protectionsState = privacyConfigurationManager.privacyConfig.isFeature(.contentBlocking,
                                                                                    enabledForDomain: breakageAdditionalInfo.currentURL.host)
-        let cookieConsentInfo = privacyInfo.cookieConsentManaged?.withCPMRuntimeInfo(
-            extensionLoaded: breakageAdditionalInfo.cpmExtensionLoaded,
-            droppedCallbacks: breakageAdditionalInfo.cpmExtensionDroppedCallbacks
-        )
+        let cookieConsentInfo = privacyInfo.cookieConsentManaged?.withCPMRuntimeInfo(extensionLoaded: breakageAdditionalInfo.cpmExtensionLoaded)
 
         var errors: [Error]?
         var statusCodes: [Int]?

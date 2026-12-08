@@ -134,6 +134,15 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo?
 
     @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet)
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String)
+
+    @MainActor
     func launcherPromoShown()
 
     @MainActor
@@ -206,6 +215,12 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
 
     /// Fires when the flag flips or the persisted count changes, so every open NTP re-reads the config.
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { get }
+
+    /// The prompt-suggestion chip sets, or nil when the chips may not show.
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? { get }
+
+    /// Fires when `promptSuggestions` may have changed, so every open NTP re-reads the config.
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { get }
 
     /// Whether the page turns long text pastes into pasted-text attachments (`enablePastedText`).
     var isPastedTextEnabled: Bool { get }

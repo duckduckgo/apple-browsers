@@ -159,7 +159,7 @@ final class AIChatTranslator: AIChatTranslating {
                                                     autoSubmit: true,
                                                     pageContext: .single(page))
         pixelFiring?.fire(AIChatPixel.aiChatTranslateText(source: .translateOffer), frequency: .dailyAndStandard)
-        revealTranslation(prompt)
+        revealTranslation(prompt, source: .translateOffer)
     }
 
     /// Sent to the model rather than shown in the UI, so it stays in English.
@@ -174,11 +174,11 @@ final class AIChatTranslator: AIChatTranslating {
     }
 
     @MainActor
-    private func revealTranslation(_ prompt: AIChatNativePrompt) {
+    private func revealTranslation(_ prompt: AIChatNativePrompt, source: AIChatSidebarOpenSource = .translation) {
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
             pixelFiring?.fire(
                 AIChatPixel.aiChatSidebarOpened(
-                    source: .translation,
+                    source: source,
                     shouldAutomaticallySendPageContext: aiChatMenuConfig.shouldAutomaticallySendPageContextTelemetryValue,
                     minutesSinceSidebarHidden: aiChatCoordinator.sidebarHiddenAtForCurrentTab()?.minutesSinceNow()
                 ),

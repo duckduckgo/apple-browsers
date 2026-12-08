@@ -294,9 +294,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214336846806516?focus=true
     case onboardingDuckAIFlow
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220296514602367
-    case contextualOnboardingTimeLimit
-
     /// https://app.asana.com/1/137249556945/project/1142021229838617/task/1214846580751519
     case onboardingDuckAIQueryTrackersDemoExperiment
 
@@ -603,8 +600,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219937997681296?focus=true
-    case scrollableEscapeHatch
+    /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
+    /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336
     case walletPassDownload
@@ -1054,8 +1053,6 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .onboardingDuckAIFlow:
             // To be removed in https://app.asana.com/1/137249556945/task/1220838451285071
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.customProductPageDuckAiOnboardingFlow))
-        case .contextualOnboardingTimeLimit:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.contextualOnboardingTimeLimit))
         case .onboardingDuckAIQueryTrackersDemoExperiment:
             Config(source: .remoteReleasable(AIChatSubfeature.onboardingDuckAIQueryTrackersDemoExperiment))
         case .standaloneMigration:
@@ -1248,8 +1245,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.duckAISessionWideEvent))
         case .newTabPageRedesign:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesign))
-        case .scrollableEscapeHatch:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.scrollableEscapeHatch), supportsLocalOverriding: true)
+        case .newTabPageRedesignNewUsers:
+            Config(defaultValue: .enabled,
+                   source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesignNewUsers),
+                   supportsLocalOverriding: false)
         case .walletPassDownload:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.walletPassDownload))
         case .aiChatChromeShortcutIPad:

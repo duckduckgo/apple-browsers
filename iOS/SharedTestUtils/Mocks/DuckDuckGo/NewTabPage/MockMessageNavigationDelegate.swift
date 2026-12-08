@@ -29,6 +29,7 @@ class MockMessageNavigationDelegate: MessageNavigationDelegate {
     private(set) var didCallSegueToFeedback: Bool = false
     private(set) var didCallSegueToSettingsSync: Bool = false
     private(set) var didCallSegueToPIR: Bool = false
+    private(set) var didCallSegueToSubscriptionSettings: Bool = false
     private(set) var capturedSettingsSyncSource: String?
     private(set) var capturedSettingsSyncPairingInfo: PairingInfo?
 
@@ -76,6 +77,11 @@ class MockMessageNavigationDelegate: MessageNavigationDelegate {
 
     func segueToPIR(presentationStyle: DuckDuckGo.PresentationContext.Style) {
         didCallSegueToPIR = true
+        capturedPresentationStyle = presentationStyle
+    }
+
+    func segueToSubscriptionSettings(presentationStyle: PresentationContext.Style) {
+        didCallSegueToSubscriptionSettings = true
         capturedPresentationStyle = presentationStyle
     }
 }

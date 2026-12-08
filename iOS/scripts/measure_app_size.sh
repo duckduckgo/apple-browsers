@@ -1,77 +1,95 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-    echo "Usage: $0 <app-path> [base-sha]" >&2
+if [[ $# -ne 2 ]]; then
+    echo "Usage from iOS/: $0 <archive-path> <device-model>" >&2
     exit 1
-fi
-
-app_path=$1
-base_sha=${2:-}
-if [[ $# -eq 1 && "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
-    base_sha=$(git rev-parse HEAD^1)
 fi
 : "${GITHUB_OUTPUT:?A GitHub Actions step output file is required.}"
 
-if [[ ! -d "$app_path" || -L "$app_path" ]]; then
-    echo "Expected an iOS app bundle directory at $app_path." >&2
+archive_path=$1
+device_model=$2
+export_method=release-testing
+if [[ ! -d "$archive_path" ]]; then
+    echo "Expected an Xcode archive at $archive_path." >&2
     exit 1
 fi
-
-if [[ -n "$base_sha" && ! "$base_sha" =~ ^[a-f0-9]{40}$ ]]; then
-    echo "Expected a full base commit SHA." >&2
-    exit 1
-fi
-
-executable_name=$(plutil -extract CFBundleExecutable raw -o - "$app_path/Info.plist")
-if [[ -z "$executable_name" || "$executable_name" == */* ]]; then
-    echo "Invalid CFBundleExecutable in the iOS app bundle." >&2
-    exit 1
-fi
-
-executable_path="$app_path/$executable_name"
-if [[ ! -f "$executable_path" || -L "$executable_path" ]]; then
-    echo "Expected a regular app executable file." >&2
-    exit 1
-fi
-
-executable_bytes=$(stat -f '%z' "$executable_path")
-# Count the logical size of regular files. Do not follow framework or resource symlinks.
-bundle_bytes=$(find "$app_path" -type f -exec stat -f '%z' {} + | awk '{ bytes += $1 } END { printf "%.0f\n", bytes }')
-if [[ "$executable_bytes" -le 0 || "$bundle_bytes" -lt "$executable_bytes" ]]; then
-    echo "Invalid iOS app bundle or executable size." >&2
+if [[ ! "$device_model" =~ ^iPhone[0-9]+,[0-9]+$ ]]; then
+    echo "Expected an iPhone model identifier, such as iPhone16,1." >&2
     exit 1
 fi
 
 sha=$(git rev-parse HEAD)
+base_sha=''
+if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+    base_sha=$(git rev-parse HEAD^1)
+fi
+if [[ ! "$sha" =~ ^[a-f0-9]{40}$ || ( -n "$base_sha" && ! "$base_sha" =~ ^[a-f0-9]{40}$ ) ]]; then
+    echo "Expected full commit SHAs for the measured build and its base." >&2
+    exit 1
+fi
+
 sdk_build=$(xcrun --sdk iphoneos --show-sdk-build-version)
 xcode_version=$(xcodebuild -version)
-architectures=$(xcrun lipo -archs "$executable_path")
-if [[ -z "$sdk_build" || -z "$xcode_version" || -z "$architectures" ]]; then
+if [[ -z "$sdk_build" || -z "$xcode_version" ]]; then
     echo "Missing iOS build metadata." >&2
+    exit 1
+fi
+
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/ios-app-size.XXXXXX")
+trap 'rm -rf -- "$work_dir"' EXIT
+
+export_options="$work_dir/ExportOptions.plist"
+export_path="$work_dir/export"
+cp adhocExportOptions.plist "$export_options"
+plutil -replace method -string "$export_method" "$export_options"
+# Fastlane uses manual signing when the export options specify profiles.
+plutil -replace signingStyle -string manual "$export_options"
+plutil -replace thinning -string "$device_model" "$export_options"
+
+bundle exec fastlane sync_signing_adhoc readonly:true
+if ! xcodebuild -exportArchive \
+    -archivePath "$archive_path" \
+    -exportPath "$export_path" \
+    -exportOptionsPlist "$export_options"; then
+    echo "Could not export $archive_path for $device_model using $export_method." >&2
+    exit 1
+fi
+
+parser_output="$work_dir/size-output"
+: > "$parser_output"
+GITHUB_OUTPUT="$parser_output" bash ../.github/actions/measure-app-size/parse_app_size.sh \
+    "$export_path/App Thinning Size Report.txt" "$device_model"
+
+download_kb=$(sed -n 's/^download_kb=//p' "$parser_output")
+install_kb=$(sed -n 's/^installation_kb=//p' "$parser_output")
+if [[ ! "$download_kb" =~ ^[1-9][0-9]*$ || ! "$install_kb" =~ ^[1-9][0-9]*$ || "$install_kb" -lt "$download_kb" ]]; then
+    echo "Invalid download or installation size in the iOS app size report." >&2
     exit 1
 fi
 
 build=$(jq -cn \
     --arg sdkBuild "$sdk_build" \
     --arg xcode "$xcode_version" \
-    --arg architectures "$architectures" \
+    --arg deviceModel "$device_model" \
+    --arg exportMethod "$export_method" \
     '{
         configuration: "Release",
         sdk: "iphoneos",
         sdkBuild: $sdkBuild,
         xcode: $xcode,
-        architectures: ($architectures | [scan("\\S+")] | sort)
+        deviceModel: $deviceModel,
+        exportMethod: $exportMethod
     }')
-identity_input=$(jq -c '[.configuration, .sdk, .sdkBuild, .xcode, .architectures]' <<< "$build")
+identity_input=$(jq -c '[.configuration, .sdk, .sdkBuild, .xcode, .deviceModel, .exportMethod]' <<< "$build")
 cache_identity=$(printf '%s' "$identity_input" | shasum -a 256)
 
 report=$(jq -cn \
     --arg sha "$sha" \
     --argjson build "$build" \
-    --argjson bundleBytes "$bundle_bytes" \
-    --argjson executableBytes "$executable_bytes" \
-    '{schemaVersion: 1, sha: $sha, build: $build, bundleBytes: $bundleBytes, executableBytes: $executableBytes}')
+    --argjson downloadKB "$download_kb" \
+    --argjson installKB "$install_kb" \
+    '{sha: $sha, build: $build, downloadKB: $downloadKB, installKB: $installKB}')
 
 printf 'report=%s\nsha=%s\nbase_sha=%s\ncache_identity=%s\n' \
     "$report" "$sha" "$base_sha" "${cache_identity%% *}" >> "$GITHUB_OUTPUT"

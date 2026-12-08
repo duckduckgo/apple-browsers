@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Script to parse App Thinning Size Report and extract app sizes
-# Usage: ./parse_app_size.sh "App Thinning Size Report.txt"
+# Usage: ./parse_app_size.sh "App Thinning Size Report.txt" [iPhone-model]
 
 # =============================================================================
 # CONSTANTS AND REGEX PATTERNS
@@ -17,12 +17,18 @@ UNCOMPRESSED_SIZE_REGEX="^.*compressed, \([0-9.]* [A-Z]*\) uncompressed.*"
 # Sets global variable: REPORT_FILE
 # =============================================================================
 validate_inputs() {
-    if [ $# -eq 0 ]; then
-        echo "Usage: $0 <path_to_app_thinning_size_report.txt>"
+    if [ $# -eq 0 ] || [ $# -gt 2 ]; then
+        echo "Usage: $0 <path_to_app_thinning_size_report.txt> [iPhone-model]"
         exit 1
     fi
 
     REPORT_FILE="$1"
+    DEVICE_MODEL="${2:-}"
+
+    if [ $# -eq 2 ] && [[ ! "$DEVICE_MODEL" =~ ^iPhone[0-9]+,[0-9]+$ ]]; then
+        echo "Error: Expected an iPhone model identifier such as iPhone16,1" >&2
+        exit 1
+    fi
 
     if [ ! -f "$REPORT_FILE" ]; then
         echo "Error: File '$REPORT_FILE' not found"
@@ -67,6 +73,53 @@ find_universal_app_size_line() {
     return 1
 }
 
+# Find the size from a single thinned variant that supports the requested model.
+find_device_app_size_line() {
+    awk -v model="$1" '
+        BEGIN {
+            descriptor = "\\[device: " model ", os-version: [0-9]+([.][0-9]+)*\\]"
+        }
+        function finish_variant() {
+            # The universal variants can also list matching device descriptors.
+            if (supports_model && variant !~ /^DuckDuckGo(-(Alpha|Experimental))?\.ipa$/) {
+                matches++
+                selected_size = app_size
+            }
+        }
+        /^App Thinning Size Report/ && report_title == "" { report_title = $0 }
+        /^Variant:/ {
+            finish_variant()
+            variant = $0
+            sub(/^Variant:[[:space:]]*/, "", variant)
+            sub(/[[:space:]]*$/, "", variant)
+            if (first_variant == "") first_variant = variant
+            supports_model = 0
+            app_size = ""
+            next
+        }
+        variant ~ /\.ipa$/ && $0 ~ descriptor { supports_model = 1 }
+        /^App size:/ { app_size = $0 }
+        END {
+            finish_variant()
+            if (matches == 0) {
+                print "Error: No thinned variant found for " model > "/dev/stderr"
+                if (report_title != "") print report_title > "/dev/stderr"
+                if (first_variant != "") print "First variant in report: " first_variant > "/dev/stderr"
+                exit 1
+            }
+            if (matches > 1) {
+                print "Error: Multiple thinned variants found for " model > "/dev/stderr"
+                exit 1
+            }
+            if (selected_size == "") {
+                print "Error: App size line missing for " model > "/dev/stderr"
+                exit 1
+            }
+            print selected_size
+        }
+    ' "$REPORT_FILE"
+}
+
 # =============================================================================
 # FUNCTION: Parse app size values from a given App size line
 # Input: App size line as parameter
@@ -86,8 +139,8 @@ parse_app_size_from_line() {
     
     if [ -n "$DOWNLOAD_SIZE" ] && [ -n "$INSTALLATION_SIZE" ]; then
         # Remove spaces from sizes to avoid URL encoding issues (space becomes +)
-        DOWNLOAD_SIZE=$(echo "$DOWNLOAD_SIZE" | sed 's/ //')
-        INSTALLATION_SIZE=$(echo "$INSTALLATION_SIZE" | sed 's/ //')
+        DOWNLOAD_SIZE=${DOWNLOAD_SIZE/ /}
+        INSTALLATION_SIZE=${INSTALLATION_SIZE/ /}
         
         echo ""
         echo "Results:"
@@ -102,13 +155,37 @@ parse_app_size_from_line() {
     fi
 }
 
+# Convert Xcode's decimal sizes to whole kilobytes for device build comparisons.
+normalize_device_sizes() {
+    if ! LC_ALL=C awk -v download="$DOWNLOAD_SIZE" -v installation="$INSTALLATION_SIZE" '
+        function kilobytes(size) {
+            if (size !~ /^[0-9]+([.][0-9]+)?(KB|MB|GB)$/) return -1
+            if (size ~ /GB$/) return size * 1000000
+            if (size ~ /MB$/) return size * 1000
+            return size + 0
+        }
+        function round_kb(size, whole) {
+            whole = int(size)
+            return whole + (size - whole >= 0.5)
+        }
+        BEGIN {
+            download_kb = kilobytes(download)
+            installation_kb = kilobytes(installation)
+            if (download_kb < 0.5 || installation_kb < download_kb || installation_kb > 9007199254740991) exit 1
+            printf "download_kb=%.0f\ninstallation_kb=%.0f\n", round_kb(download_kb), round_kb(installation_kb)
+        }
+    '; then
+        echo "Error: Expected valid positive sizes in KB, MB or GB, with installation size at least the download size" >&2
+        return 1
+    fi
+}
+
 # =============================================================================
 # FUNCTION: Save values to GitHub Actions output
 # =============================================================================
 save_to_github_output() {
     if [ -n "$GITHUB_OUTPUT" ]; then
-        echo "download_size=$DOWNLOAD_SIZE" >> "$GITHUB_OUTPUT"
-        echo "installation_size=$INSTALLATION_SIZE" >> "$GITHUB_OUTPUT"
+        printf '%s\n' "$1" >> "$GITHUB_OUTPUT" || return 1
         echo "Values saved to GitHub Actions output"
     else
         echo "Note: GITHUB_OUTPUT not set (not running in GitHub Actions)"
@@ -122,13 +199,15 @@ save_to_github_output() {
 # Step 1: Validate inputs
 validate_inputs "$@"
 
-# Step 2: Find the universal variant App size line (parsing from bottom)
+# Step 2: Find the selected variant App size line
 echo "Parsing App Thinning Size Report: $REPORT_FILE"
 echo "============================================="
-echo "Searching for universal variant App size line..."
-APP_SIZE_LINE=$(find_universal_app_size_line)
-if [ $? -ne 0 ]; then
-    exit 1
+if [ -n "$DEVICE_MODEL" ]; then
+    echo "Searching for a thinned variant for $DEVICE_MODEL..."
+    APP_SIZE_LINE=$(find_device_app_size_line "$DEVICE_MODEL") || exit 1
+else
+    echo "Searching for universal variant App size line..."
+    APP_SIZE_LINE=$(find_universal_app_size_line) || exit 1
 fi
 
 # Step 3: Parse the app size values from that line
@@ -137,7 +216,12 @@ if ! parse_app_size_from_line "$APP_SIZE_LINE"; then
 fi
 
 # Step 4: Save to GitHub Actions output
-save_to_github_output
+if [ -n "$DEVICE_MODEL" ]; then
+    output=$(normalize_device_sizes) || exit 1
+else
+    output=$(printf 'download_size=%s\ninstallation_size=%s' "$DOWNLOAD_SIZE" "$INSTALLATION_SIZE")
+fi
+save_to_github_output "$output" || exit 1
 
 echo ""
 echo "Parsing completed successfully!"

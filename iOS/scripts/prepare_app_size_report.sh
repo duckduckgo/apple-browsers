@@ -1,15 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+cache_key_prefix=ios-release-size
+
+validate_report() {
+    local expected_sha="${1:-}" report identity_input identity
+    if ! report=$(jq -cse --arg expected_sha "$expected_sha" '
+        def nonblank: type == "string" and test("\\S");
+        def valid_kb: type == "number" and . > 0 and . <= 9007199254740991 and floor == .;
+        select(length == 1) | .[0] |
+        select(
+            type == "object" and
+            (.sha | type == "string" and test("^[a-f0-9]{40}$")) and
+            ($expected_sha == "" or .sha == $expected_sha) and
+            (.build | type == "object" and
+                .configuration == "Release" and .sdk == "iphoneos" and
+                (.sdkBuild | nonblank) and (.xcode | nonblank) and
+                (.deviceModel | type == "string" and test("^iPhone[0-9]+,[0-9]+$")) and
+                .exportMethod == "release-testing") and
+            (.downloadKB | valid_kb) and (.installKB | valid_kb) and .installKB >= .downloadKB
+        )
+    '); then
+        return 1
+    fi
+
+    identity_input=$(jq -c '.build | [.configuration, .sdk, .sdkBuild, .xcode, .deviceModel, .exportMethod]' <<< "$report")
+    identity=$(printf '%s' "$identity_input" | shasum -a 256)
+    if [[ "${identity%% *}" != "$BUILD_IDENTITY" ]]; then
+        return 1
+    fi
+
+    printf '%s\n' "$report"
+}
+
 report_main() {
+    local report
+    if ! report=$(validate_report <<< "$IOS_SIZE_REPORT"); then
+        echo "The iOS size report did not match the Release device build." >&2
+        return 1
+    fi
+
     jq -r '
-        def kb: (. / 1000 | round);
-        "## iOS app size\n\nDevice Release build `\(.sha)`.\n\n- App bundle: \(.bundleBytes | kb) KB\n- Main executable: \(.executableBytes | kb) KB"
-    ' <<< "$IOS_SIZE_REPORT" >> "$GITHUB_STEP_SUMMARY"
+        def mb: (. / 100 | round) as $tenths | "\($tenths / 10 | floor).\($tenths % 10)";
+        "## iOS app size\n\nDevice Release build `\(.sha)` for `\(.build.deviceModel)`.\n\n- Estimated download size: \(.downloadKB | mb) MB\n- Estimated installation size: \(.installKB | mb) MB"
+    ' <<< "$report" >> "$GITHUB_STEP_SUMMARY"
 
     if [[ "${CACHE_HIT:-}" != true ]]; then
         mkdir -p "$RUNNER_TEMP/ios-app-size"
-        printf '%s\n' "$IOS_SIZE_REPORT" > "$RUNNER_TEMP/ios-app-size/size.json"
+        printf '%s\n' "$report" > "$RUNNER_TEMP/ios-app-size/size.json"
         echo 'cache-ready=true' >> "$GITHUB_OUTPUT"
     fi
 }
@@ -35,7 +73,7 @@ find_candidates() {
             ':(top,exclude)macOS/PixelDefinitions/**' \
             ':(top,exclude)macOS/UnitTests/**' \
             ':(top,exclude)macOS/UITests/**'; then
-            keys+=("ios-release-size-v1-$ancestor-$BUILD_IDENTITY")
+            keys+=("$cache_key_prefix-$ancestor-$BUILD_IDENTITY")
         fi
     done <<< "$ancestors"
 
@@ -62,7 +100,8 @@ select_baseline() {
     local baseline_path="$RUNNER_TEMP/ios-app-size/size.json"
     if [[ "${CACHE_HIT:-}" == true ]]; then
         measured_base_sha="${IOS_SIZE_BASE_SHA:-}"
-    elif [[ "${ANCESTOR_CACHE_KEY:-}" =~ ^ios-release-size-v1-([a-f0-9]{40})-[a-f0-9]{64}$ ]] &&
+    elif [[ "${ANCESTOR_CACHE_KEY:-}" =~ ^"$cache_key_prefix"-([a-f0-9]{40})-([a-f0-9]{64})$ ]] &&
+        [[ "${BASH_REMATCH[2]}" == "$BUILD_IDENTITY" ]] &&
         grep -Fxq -- "$ANCESTOR_CACHE_KEY" <<< "${BASELINE_CANDIDATES:-}"; then
         measured_base_sha="${BASH_REMATCH[1]}"
     fi
@@ -71,9 +110,7 @@ select_baseline() {
         return 0
     fi
 
-    if ! baseline=$(jq -cse --arg sha "$measured_base_sha" '
-        select(length == 1) | .[0] | select(type == "object" and .schemaVersion == 1 and .sha == $sha)
-    ' "$baseline_path" 2>/dev/null); then
+    if ! baseline=$(validate_report "$measured_base_sha" < "$baseline_path" 2>/dev/null); then
         echo "Cached iOS size report did not match $measured_base_sha." >&2
         return 0
     fi

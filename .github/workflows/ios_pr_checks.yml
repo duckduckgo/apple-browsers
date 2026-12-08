@@ -353,6 +353,12 @@ jobs:
 
     env:
       RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
+      # Use the same iPhone model for main baselines and PR comparisons.
+      IOS_SIZE_DEVICE: >-
+        ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+             (github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch))))
+            && 'iPhone16,1' || '' }}
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
@@ -443,29 +449,19 @@ jobs:
         APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
         APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
         MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-      run: |
-        bundle exec fastlane sync_signing
+        IOS_SIZE_ARCHIVE_PATH: ${{ env.IOS_SIZE_DEVICE != '' && format('{0}/ios-app-size.xcarchive', runner.temp) || '' }}
+      run: bash scripts/build_release_app.sh "$IOS_SIZE_ARCHIVE_PATH"
 
-        set -o pipefail && xcodebuild \
-        -scheme "iOS Browser" \
-        -sdk iphoneos \
-        -destination 'generic/platform=iOS' \
-        -derivedDataPath "DerivedData" \
-        -configuration "Release" \
-        -skipPackagePluginValidation \
-        -skipMacroValidation \
-        COMPILATION_CACHE_ENABLE_CACHING=YES \
-        OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-        | xcbeautify
-
-    - name: Measure the Release app
+    - name: Measure the Release app size
       id: measure-app
-      if: >-
-        (github.event_name == 'pull_request' && github.base_ref == 'main') ||
-        (github.ref == 'refs/heads/main' &&
-          (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch)))
+      if: env.IOS_SIZE_DEVICE != ''
       continue-on-error: true
-      run: bash scripts/measure_app_size.sh DerivedData/Build/Products/Release-iphoneos/DuckDuckGo.app
+      env:
+        APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      run: bash scripts/measure_app_size.sh "$RUNNER_TEMP/ios-app-size.xcarchive" "$IOS_SIZE_DEVICE"
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -517,7 +513,8 @@ jobs:
     env:
       IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
       IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
-      SIZE_CACHE_KEY: ios-release-size-v1-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
+      BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
+      SIZE_CACHE_KEY: ios-release-size-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
     outputs:
       baseline: ${{ steps.selected-baseline.outputs.baseline }}
       measured-base-sha: ${{ steps.selected-baseline.outputs.measured-base-sha }}
@@ -557,8 +554,6 @@ jobs:
       - name: Find equivalent main baselines
         id: baseline-candidates
         if: github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        env:
-          BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
         run: bash iOS/scripts/prepare_app_size_report.sh candidates
 
       - name: Restore a recent equivalent main baseline

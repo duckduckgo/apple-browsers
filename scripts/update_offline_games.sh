@@ -45,7 +45,7 @@ $(cat "${OFFLINE_GAMES_SUMMARY:-/dev/null}" 2>/dev/null || true)
 
 ### Testing Steps
 1. Turn off the network and load any page.
-2. On iOS, tap "Play a game"; on macOS, press Play on the error page's card.
+2. On the error page, tap (iOS) or click (macOS) the "Play a game?" link.
 3. Check that the list shows every game and that one of them plays with sound.
 EOF
     exit 0

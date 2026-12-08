@@ -45,24 +45,19 @@ cp adhocExportOptions.plist "$export_options"
 plutil -replace method -string "$export_method" "$export_options"
 # Fastlane uses manual signing when the export options specify profiles.
 plutil -replace signingStyle -string manual "$export_options"
-plutil -replace thinning -string '<thin-for-all-variants>' "$export_options"
+plutil -replace thinning -string "$device_model" "$export_options"
 
 bundle exec fastlane sync_signing_adhoc readonly:true
 if ! xcodebuild -exportArchive \
     -archivePath "$archive_path" \
     -exportPath "$export_path" \
     -exportOptionsPlist "$export_options"; then
-    echo "Could not export the variants for $archive_path using $export_method." >&2
+    echo "Could not export $archive_path for $device_model using $export_method." >&2
     exit 1
 fi
 
 variants=$(bash ../.github/actions/measure-app-size/parse_app_size.sh \
-    "$export_path/App Thinning Size Report.txt" --iphone-variants)
-if ! jq -e --arg model "$device_model" 'any(.iphones[]; .model == $model)' <<< "$variants" >/dev/null; then
-    echo "Expected $device_model in the app size report. Models found:" >&2
-    jq -r '[.iphones[].model] | unique | join(", ")' <<< "$variants" >&2
-    exit 1
-fi
+    "$export_path/App Thinning Size Report.txt" "$device_model")
 
 report=$(jq -cn \
     --arg sha "$sha" \
@@ -82,7 +77,7 @@ report=$(jq -cn \
 identity_input=$(jq -c '.build | [.configuration, .sdk, .sdkBuild, .xcode, .deviceModel, .exportMethod]' <<< "$report")
 cache_identity=$(printf '%s' "$identity_input" | shasum -a 256)
 
-jq -r '"Measured the universal variant and \(.iphones | length) iPhone model and iOS version pairs."' <<< "$variants"
+jq -r --arg model "$device_model" '"Measured Universal and \($model) (\(.iphones | length) iOS versions)."' <<< "$variants"
 
 printf 'report=%s\nsha=%s\nbase_sha=%s\ncache_identity=%s\n' \
     "$report" "$sha" "$base_sha" "${cache_identity%% *}" >> "$GITHUB_OUTPUT"

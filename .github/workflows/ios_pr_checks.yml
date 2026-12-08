@@ -510,7 +510,7 @@ jobs:
       IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
       IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
       BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
-      SIZE_CACHE_KEY: ios-release-size-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
+      SIZE_CACHE_KEY: ios-release-size-device-${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.size-sha }}-${{ needs.release-build.outputs.size-cache-identity }}
     outputs:
       baseline: ${{ steps.selected-baseline.outputs.baseline }}
       measured-base-sha: ${{ steps.selected-baseline.outputs.measured-base-sha }}

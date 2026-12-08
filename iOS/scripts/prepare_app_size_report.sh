@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cache_key_prefix=ios-release-size
+cache_key_prefix=ios-release-size-device
 
 validate_report() {
     local expected_sha="${1:-}" report identity_input identity
@@ -20,8 +20,8 @@ validate_report() {
                 (.deviceModel | type == "string" and test("^iPhone[0-9]+,[0-9]+$")) and
                 .exportMethod == "release-testing") and
             (.universal | valid_sizes) and
-            (.iphones | type == "array" and length > 0 and all(.[];
-                valid_sizes and (.model | type == "string" and test("^iPhone[0-9]+,[0-9]+$")) and
+            (.build.deviceModel as $model | .iphones | type == "array" and length > 0 and all(.[];
+                valid_sizes and .model == $model and
                 (.osVersion | type == "string" and test("^[0-9]+(\\.[0-9]+)*$")))) and
             ([.iphones[] | [.model, .osVersion]] | unique | length) == (.iphones | length)
         )

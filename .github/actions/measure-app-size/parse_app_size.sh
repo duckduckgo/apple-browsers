@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && "$2" != --iphone-variants ) ]]; then
-    echo "Usage: $0 <App Thinning Size Report.txt> [--iphone-variants]" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && ! "$2" =~ ^iPhone[0-9]+,[0-9]+$ ) ]]; then
+    echo "Usage: $0 <App Thinning Size Report.txt> [iPhone-model]" >&2
     exit 1
 fi
 report_file=$1
+device_model=${2:-}
 if [[ ! -f "$report_file" ]]; then
     echo "Error: File '$report_file' not found" >&2
     exit 1
 fi
 
 read_variants() {
-    LC_ALL=C awk -v include_iphones="$1" '
+    LC_ALL=C awk -v model="$device_model" '
+        BEGIN {
+            model_descriptor = "\\[device: " model ", os-version: [0-9]+([.][0-9]+)*\\]"
+        }
         function kilobytes(amount, unit) {
             if (unit == "GB") return amount * 1000000
             if (unit == "MB") return amount * 1000
@@ -25,7 +29,7 @@ read_variants() {
         }
         function finish_variant(    download, install, descriptor, fields) {
             if (!universal && !has_iphones) return
-            if (!include_iphones) {
+            if (model == "") {
                 if (download_amount != "" && install_amount != "") {
                     legacy_download = download_amount download_unit
                     legacy_install = install_amount install_unit
@@ -54,7 +58,7 @@ read_variants() {
             variant = $0
             sub(/^Variant:[[:space:]]*/, "", variant)
             sub(/[[:space:]]*$/, "", variant)
-            universal = include_iphones ? variant ~ /^DuckDuckGo(-(Alpha|Experimental))?\.ipa$/ : variant ~ /DuckDuckGo(-Alpha)?\.ipa$/
+            universal = model != "" ? variant ~ /^DuckDuckGo(-(Alpha|Experimental))?\.ipa$/ : variant ~ /DuckDuckGo(-Alpha)?\.ipa$/
             has_iphones = 0
             for (descriptor in iphones) delete iphones[descriptor]
             download_amount = download_unit = install_amount = install_unit = ""
@@ -68,9 +72,9 @@ read_variants() {
                 install_unit = $7
             }
         }
-        include_iphones && variant ~ /\.ipa$/ && !universal {
+        model != "" && variant ~ /\.ipa$/ && !universal {
             line = $0
-            while (match(line, /\[device: iPhone[0-9]+,[0-9]+, os-version: [0-9]+([.][0-9]+)*\]/)) {
+            while (match(line, model_descriptor)) {
                 descriptor = substr(line, RSTART, RLENGTH)
                 line = substr(line, RSTART + RLENGTH)
                 sub(/^\[device: /, "", descriptor)
@@ -82,7 +86,7 @@ read_variants() {
         END {
             if (failed) exit 1
             finish_variant()
-            if (!include_iphones) {
+            if (model == "") {
                 if (legacy_download == "") {
                     print "Error: Universal variant App size line not found" > "/dev/stderr"
                     exit 1
@@ -94,22 +98,22 @@ read_variants() {
     ' "$report_file"
 }
 
-if [[ "${2:-}" == --iphone-variants ]]; then
-    read_variants 1 | jq -Rsc '
+if [[ -n "$device_model" ]]; then
+    read_variants | jq -Rsc --arg model "$device_model" '
         def sizes: {downloadKB: (.[2] | tonumber), installKB: (.[3] | tonumber)};
         split("\n") | map(select(length > 0) | split("\t")) as $rows |
         ($rows | map(select(.[0] == "Universal") | sizes)) as $universal |
         ($rows | map(select(.[0] != "Universal") | sizes + {model: .[0], osVersion: .[1]}) |
             group_by(.model, .osVersion) | map(unique_by(.downloadKB, .installKB))) as $iphones |
         if ($universal | length) != 1 then error("Expected one universal app variant")
-        elif ($iphones | length) == 0 then error("No thinned iPhone variants found")
+        elif ($iphones | length) == 0 then error("No thinned variants found for \($model)")
         elif any($iphones[]; length != 1) then error("Conflicting sizes for an iPhone model and iOS version")
         else {universal: $universal[0], iphones: ($iphones | map(.[0]) |
-            sort_by((.model[6:] | split(",") | map(tonumber)), (.osVersion | split(".") | map(tonumber))))}
+            sort_by(.osVersion | split(".") | map(tonumber)))}
         end
     '
 else
-    sizes=$(read_variants 0)
+    sizes=$(read_variants)
     printf '%s\n' "$sizes"
     if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
         printf '%s\n' "$sizes" >> "$GITHUB_OUTPUT"

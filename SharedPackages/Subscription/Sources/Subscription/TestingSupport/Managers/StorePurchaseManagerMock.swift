@@ -24,6 +24,7 @@ public final class StorePurchaseManagerMock: StorePurchaseManager {
 
     public var purchasedProductIDs: [String] = []
     public var purchasedProductIDsAfterUpdate: [String]?
+    public var purchasedProductAppAccountTokens: [String: UUID] = [:]
     public var purchaseQueue: [String] = []
     public var areProductsAvailable: Bool = false
     public let areProductsAvailableSubject = PassthroughSubject<Bool, Never>()

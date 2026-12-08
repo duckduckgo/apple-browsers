@@ -133,7 +133,7 @@ public protocol AppStorePurchaseFlow {
 
     /// Turns renewal back on by re-purchasing `productID` for the signed-in account.
     /// Fails with `noProductsFound` if the launch product list is empty or does not hold `productID`,
-    /// or if this device's Apple ID does not own `productID`.
+    /// or if this device's Apple ID does not own `productID` for the signed-in account.
     /// On success, completes the purchase without its purchase side effects,
     /// and fails with `confirmationFailed` if the backend does not confirm it.
     @MainActor func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
@@ -255,6 +255,18 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         await storePurchaseManager.updatePurchasedProducts()
         guard storePurchaseManager.purchasedProductIDs.contains(productID) else {
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not owned by this device's Apple ID")
+            return .failure(.noProductsFound)
+        }
+        let externalID: String
+        do {
+            externalID = try await subscriptionManager.getTokenContainer(policy: .localValid).decodedAccessToken.externalID
+        } catch {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: failed to get token container: \(String(describing: error), privacy: .public)")
+            return .failure(.internalError(error))
+        }
+        guard let accountToken = UUID(uuidString: externalID),
+              storePurchaseManager.purchasedProductAppAccountTokens[productID] == accountToken else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is owned for a different account")
             return .failure(.noProductsFound)
         }
 

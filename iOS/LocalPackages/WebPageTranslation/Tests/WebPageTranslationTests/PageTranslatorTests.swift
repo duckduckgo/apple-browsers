@@ -79,6 +79,7 @@ struct PageTranslatorTests {
 
     private let installs = StubInstalls()
     private let installed = InstalledPairs([])
+    private let recorder = EventRecorder()
 
     private func makeTranslator(installed ids: Set<String> = ["fr-en", "de-en"]) -> PageTranslator {
         let engine = engine
@@ -88,7 +89,8 @@ struct PageTranslatorTests {
                               loadEngine: { spec in
                                   loads.specs.append(spec)
                                   return engine
-                              })
+                              },
+                              report: recorder.report)
     }
 
     static func pair(from source: String, to target: String) -> TranslationManifest.Pair {
@@ -143,6 +145,35 @@ struct PageTranslatorTests {
             try await makeTranslator().translate([Self.unit(1, "Hola")], pairID: "es-en")
         }
         #expect(loads.specs.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("loading a model reports its pair and time, once per load", .timeLimit(.minutes(1)))
+    func reportsEachModelLoad() async throws {
+        let translator = makeTranslator()
+
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        _ = try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+        _ = try await translator.translate([Self.unit(3, "Danke")], pairID: "de-en")
+
+        let loads = recorder.events.compactMap {
+            if case .modelLoaded(let pairID, let duration) = $0, duration >= 0 { return pairID }
+            return nil
+        }
+        #expect(loads == ["fr-en", "de-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pair is loaded only after it's translated, and until another pair is", .timeLimit(.minutes(1)))
+    func reportsWhichPairIsLoaded() async throws {
+        let translator = makeTranslator()
+        #expect(!translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        #expect(translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(2, "Danke")], pairID: "de-en")
+        #expect(!translator.isLoaded("fr-en"))
     }
 
     @available(iOS 16, macOS 13, *)

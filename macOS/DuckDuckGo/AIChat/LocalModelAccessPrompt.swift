@@ -71,7 +71,7 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
     private func show(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) -> Bool {
         // AppKit skips the pop-up for a hidden window.
         guard let webView, let window = webView.window, window.isVisible else { return false }
-        // Before the anchor is picked: the offer it closes may have been all that revealed the Duck.ai button.
+        // The prompt holds the Duck.ai button, so the translate dot hides until it closes.
         translateOffers?.localModelPromptWillShow(in: window)
 
         let content = LocalModelAccessPromptView(themeManager: themeManager,

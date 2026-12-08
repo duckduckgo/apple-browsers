@@ -35,14 +35,19 @@ public final class TranslationManifestStore: @unchecked Sendable {
     private let keyValueStore: ThrowingKeyValueStoring
     private let session: URLSession
     private let url: URL
+    private let report: PageTranslationEventReporter
     private let lock = NSLock()
     private var latest: TranslationManifest?
     private var isFetching = false
 
-    public init(keyValueStore: ThrowingKeyValueStoring, session: URLSession, url: URL = TranslationManifestStore.defaultURL) {
+    public init(keyValueStore: ThrowingKeyValueStoring,
+                session: URLSession,
+                url: URL = TranslationManifestStore.defaultURL,
+                report: @escaping PageTranslationEventReporter = { _ in }) {
         self.keyValueStore = keyValueStore
         self.session = session
         self.url = url
+        self.report = report
     }
 
     /// The newest manifest fetched since launch, else the last saved one; nil when there's neither.
@@ -77,6 +82,11 @@ public final class TranslationManifestStore: @unchecked Sendable {
               let response = response as? HTTPURLResponse,
               response.statusCode == 200,
               let manifest = try? TranslationManifest.decode(data) else {
+            let cached = cached
+            // Only reported when there's nothing to fall back on, since that's what stops every offer.
+            if cached == nil {
+                report(.manifestUnavailable(.fetch, error: nil))
+            }
             return cached
         }
 
@@ -88,6 +98,7 @@ public final class TranslationManifestStore: @unchecked Sendable {
             try keyValueStore.set(response.value(forHTTPHeaderField: "ETag"), forKey: Key.etag)
         } catch {
             Logger.webPageTranslation.error("Saving the translation manifest failed: \(error.localizedDescription, privacy: .public)")
+            report(.manifestUnavailable(.save, error: error))
         }
         return manifest
     }

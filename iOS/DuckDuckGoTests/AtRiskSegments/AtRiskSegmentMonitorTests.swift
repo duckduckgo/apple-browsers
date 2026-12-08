@@ -35,15 +35,18 @@ struct AtRiskSegmentMonitorTests {
         let store = InMemoryThrowingKeyValueStore()
         let notificationCenter = NotificationCenter()
         let pixelFiring = PixelKitMock()
+        let featureFlagger = MockFeatureFlagger()
+        var onEvaluate: () -> Void = {}
 
         func makeMonitor(flagOn: Bool = true) -> AtRiskSegmentMonitor {
-            AtRiskSegmentMonitor(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flagOn ? [.atRiskSegments] : []),
-                                 storage: store.throwingKeyedStoring(),
-                                 matchingSegments: { self.evaluations += 1; return self.result },
-                                 pixelFiring: pixelFiring,
-                                 scheduleEvaluation: { $0() },
-                                 dateProvider: { self.now },
-                                 notificationCenter: notificationCenter)
+            featureFlagger.enabledFeatureFlags = flagOn ? [.atRiskSegments] : []
+            return AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                        storage: store.throwingKeyedStoring(),
+                                        matchingSegments: { self.evaluations += 1; self.onEvaluate(); return self.result },
+                                        pixelFiring: pixelFiring,
+                                        scheduleEvaluation: { $0() },
+                                        dateProvider: { self.now },
+                                        notificationCenter: notificationCenter)
         }
     }
 
@@ -126,6 +129,19 @@ struct AtRiskSegmentMonitorTests {
         #expect(try storage.value(for: \.atbOffset) == nil)
         #expect(context.pixelFiring.actualFireCalls.isEmpty)
         withExtendedLifetime(monitor) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the flag off during an evaluation sends nothing", .timeLimit(.minutes(1)))
+    func flagTurnedOffDuringEvaluationFiresNothing() {
+        let context = Context()
+        context.result = [.daily]
+        context.onEvaluate = { context.featureFlagger.enabledFeatureFlags = [] }
+
+        context.makeMonitor().evaluateIfNeeded()
+
+        #expect(context.evaluations == 1)
+        #expect(context.pixelFiring.actualFireCalls.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)

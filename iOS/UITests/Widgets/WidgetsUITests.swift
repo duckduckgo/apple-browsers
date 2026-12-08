@@ -30,7 +30,10 @@ final class WidgetsUITests: UITestCase {
                                 "Search Passwords", "VPN", "Search"]
 
     override var additionalLaunchProfile: [String: Any] {
-        ["debug.disableAnimations": true]
+        [
+            "debug.disableAnimations": true,
+            "settings.keyboard.onNewTab": false,
+        ]
     }
 
     override func setUpWithError() throws {

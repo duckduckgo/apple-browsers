@@ -25,6 +25,10 @@ final class GlobalPrivacyControlUITests: UITestCase {
     private let timeout = UITestTimeouts.navigation
     private let gpcLabel = "Global Privacy Control (GPC)"
 
+    override var additionalLaunchProfile: [String: Any] {
+        ["settings.keyboard.onNewTab": false]
+    }
+
     func testGPCPreferencePersistsAfterReopeningAndRelaunching() {
         openWebTrackingProtection()
         assertGPC(isOn: true)
@@ -59,15 +63,8 @@ final class GlobalPrivacyControlUITests: UITestCase {
     }
 
     private func openWebTrackingProtection() {
-        let menu = app.descendants(matching: .any)["Browser.Toolbar.Button.Menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: timeout))
-        for identifier in ["UnifiedToggleInput.Button.Dismiss", "Browser.OmniBar.Button.Dismiss"] {
-            let dismiss = app.buttons[identifier]
-            if dismiss.isHittable {
-                dismiss.tap()
-            }
-        }
-        menu.tap()
+        app.dismissAddressBarEditing()
+        app.browserWindow.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
         let settings = app.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: timeout))
         settings.tap()

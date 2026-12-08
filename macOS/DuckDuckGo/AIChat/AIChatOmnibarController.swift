@@ -64,6 +64,11 @@ enum AIChatToolMode: Equatable {
     }
 }
 
+struct PromptSuggestionRef: Equatable {
+    let set: AIChatPromptSuggestionsProvider.ChipSet
+    let id: String
+}
+
 /// Controller that manages the state and actions for the AI Chat omnibar.
 /// This controller is shared between AIChatOmnibarContainerViewController and AIChatOmnibarTextContainerViewController
 /// to coordinate text input and submission.
@@ -1100,6 +1105,31 @@ final class AIChatOmnibarController {
         }
     }
 
+    /// From a submit until its attachments are cleared: the input is already empty, but the draft is being sent.
+    private(set) var isSubmitting = false
+
+    /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
+    let promptFills = PassthroughSubject<NSRange, Never>()
+
+    /// The chip that filled the input. Outlives edits to the text, so a prompt sent after one still counts.
+    /// Lives in the draft store so a tab switch or Search toggle that restores the text keeps it.
+    var filledPromptSuggestion: PromptSuggestionRef? { draftStore?.filledPromptSuggestion }
+
+    /// Fires when a prompt is sent while `filledPromptSuggestion` is set.
+    var onPromptSubmittedFromSuggestion: ((PromptSuggestionRef) -> Void)?
+
+    private func reportFilledPromptSuggestion() {
+        guard let suggestion = filledPromptSuggestion else { return }
+        onPromptSubmittedFromSuggestion?(suggestion)
+        draftStore?.filledPromptSuggestion = nil
+    }
+
+    func fillPrompt(_ text: String, selecting selection: NSRange, from suggestion: PromptSuggestionRef? = nil) {
+        updateText(text)
+        draftStore?.filledPromptSuggestion = suggestion
+        promptFills.send(selection)
+    }
+
     /// Persists the prompt text view's cursor position / selection to the current tab's shared state so it
     /// can be restored when the panel is re-activated (tab switch, refocus).
     func updateSelection(_ range: NSRange) {
@@ -1654,6 +1684,8 @@ final class AIChatOmnibarController {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)
         }
         onPromptSubmitted?()
+        reportFilledPromptSuggestion()
+        isSubmitting = true
 
         // Snapshot everything that could change between now and when the async submit Task
         // resumes. `await waitForAttachmentsReady?()` can take seconds for large images, and
@@ -1786,6 +1818,7 @@ final class AIChatOmnibarController {
                 snapshotDraftStore.setAIChatPastedTexts(snapshotDraftStore.aiChatPastedTexts.filter { !snapshotPastedTexts.contains($0) })
             }
             self.clearModelPick(in: snapshotDraftStore)
+            self.isSubmitting = false
             delegate?.aiChatOmnibarControllerDidSubmit(self)
         }
 

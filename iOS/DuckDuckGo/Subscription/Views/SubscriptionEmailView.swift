@@ -165,23 +165,14 @@ struct SubscriptionEmailView: View {
 
     @ViewBuilder
     private var baseView: some View {
-        if #available(iOS 16.0, *) {
-            // For activation/restore flow hide the toolbar background
-            ZStack {
-                VStack {
-                    AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
-                        .background()
-                }
-            }
-            .toolbarBackground(navigationBarVisibility, for: .navigationBar)
-        } else {
-            ZStack {
-                VStack {
-                    AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
-                        .background()
-                }
+        // For activation/restore flow hide the toolbar background
+        ZStack {
+            VStack {
+                AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
+                    .background()
             }
         }
+        .toolbarBackground(navigationBarVisibility, for: .navigationBar)
     }
 
     private var navigationBarVisibility: Visibility {

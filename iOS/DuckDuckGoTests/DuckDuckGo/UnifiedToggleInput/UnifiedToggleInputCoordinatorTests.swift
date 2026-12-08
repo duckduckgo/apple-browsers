@@ -2832,9 +2832,6 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_simplifiedPromptBoxPixels_reportTheToolRowsAndFollowTheFlagWhileTheAppRuns() throws {
-        guard #available(iOS 16.0, *) else {
-            throw XCTSkip("UIAction.performWithSender requires iOS 16")
-        }
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let pixelKitMock = PixelKitMock()
         sut = UnifiedToggleInputCoordinator(

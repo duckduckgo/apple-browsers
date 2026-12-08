@@ -73,7 +73,7 @@ final class AnimatableTypingTextModelTests: XCTestCase {
         XCTAssertTrue(timerMock.didCallInvalidate)
     }
 
-    func testWhenTimerFiresThenTypedTextIsPublished_iOS15() throws {
+    func testWhenTimerFiresThenTypedTextIsPublished() throws {
         // GIVEN
         let text = NSAttributedString(string: "Hello World!!!")
         var typedText: NSAttributedString = .init(string: "")
@@ -97,7 +97,7 @@ final class AnimatableTypingTextModelTests: XCTestCase {
         }
     }
 
-    func testWhenStopAnimatingIsCalledThenWholeTextIsPublished_iOS15() throws {
+    func testWhenStopAnimatingIsCalledThenWholeTextIsPublished() throws {
         // GIVEN
         let text = NSAttributedString(string: "Hello World!!!")
         var typedText: NSAttributedString = .init(string: "")

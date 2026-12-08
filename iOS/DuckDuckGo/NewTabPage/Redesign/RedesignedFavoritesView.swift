@@ -159,17 +159,11 @@ private struct RedesignedFavoritesSection: View {
 
     private var favoritesGrid: some View {
         Group {
-            if #available(iOS 16.0, *) {
-                // A lazy grid estimates the height of rows it has not built yet. Here every row is
-                // built anyway, and an estimate that changes while the viewport grows would resize
-                // the reveal on every animation frame.
-                FavoritesGridLayout(columnCount: columns.count, columnSpacing: Metrics.columnSpacing, rowSpacing: Metrics.rowSpacing) {
-                    favoritesGridItems
-                }
-            } else {
-                LazyVGrid(columns: columns, alignment: .center, spacing: Metrics.rowSpacing) {
-                    favoritesGridItems
-                }
+            // A lazy grid estimates the height of rows it has not built yet. Here every row is
+            // built anyway, and an estimate that changes while the viewport grows would resize
+            // the reveal on every animation frame.
+            FavoritesGridLayout(columnCount: columns.count, columnSpacing: Metrics.columnSpacing, rowSpacing: Metrics.rowSpacing) {
+                favoritesGridItems
             }
         }
         // Measure the complete grid independently of the animated viewport. Cells retain

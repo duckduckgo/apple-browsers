@@ -366,9 +366,7 @@ final class UnifiedToggleInputToolbarView: UIView {
             accessibilityLabel: UserText.aiChatToolbarAttachButtonAccessibilityLabel,
             action: nil
         )
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         button.addTarget(self, action: #selector(attachMenuShown), for: .touchDown)
         return button
     }()
@@ -381,9 +379,7 @@ final class UnifiedToggleInputToolbarView: UIView {
         )
         button.isHidden = true
         button.accessibilityIdentifier = "AIChat.Toolbar.Button.Reasoning"
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         button.addTarget(self, action: #selector(reasoningPickerShown), for: .touchDown)
         return button
     }()
@@ -392,9 +388,7 @@ final class UnifiedToggleInputToolbarView: UIView {
         let config = Self.modelChipConfiguration(title: modelName, showsMenuIndicator: !isModelChipMenuIndicatorHidden)
         let button = UIButton(configuration: config)
         button.accessibilityIdentifier = "AIChat.Toolbar.Button.ModelChip"
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         button.addTarget(self, action: #selector(modelPickerShown), for: .touchDown)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.setContentHuggingPriority(.defaultLow, for: .horizontal)

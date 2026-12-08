@@ -31,17 +31,7 @@ extension UIApplication {
 
     // MARK: notification settings
 
-    private static let notificationSettingsURL: URL? = {
-        let settingsString: String
-        if #available(iOS 16, *) {
-            settingsString = UIApplication.openNotificationSettingsURLString
-        } else if #available(iOS 15.4, *) {
-            settingsString = UIApplicationOpenNotificationSettingsURLString
-        } else {
-            settingsString = UIApplication.openSettingsURLString
-        }
-        return URL(string: settingsString)
-    }()
+    private static let notificationSettingsURL = URL(string: UIApplication.openNotificationSettingsURLString)
 
     func openAppNotificationSettings() async -> Bool {
         guard

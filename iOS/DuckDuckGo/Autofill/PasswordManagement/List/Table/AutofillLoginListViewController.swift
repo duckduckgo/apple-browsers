@@ -608,13 +608,9 @@ final class AutofillLoginListViewController: UIViewController {
         )
 
         if let presentationController = authConfirmationPromptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.deleteAllPromptMinHeight
-                })]
-            } else {
-                presentationController.detents = [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.deleteAllPromptMinHeight
+            })]
         }
 
         present(authConfirmationPromptViewController, animated: true)

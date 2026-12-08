@@ -124,12 +124,7 @@ extension MainViewController {
     /// Keeps a long prompt scrolling inside the card instead of growing past the top of the tab.
     func updateIPadFullTabChatInputHeightCap(coordinator: UnifiedToggleInputCoordinator) {
         guard let tabView = (coordinator.viewController.parent as? TabViewController)?.viewIfLoaded else { return }
-        let keyboardTop: CGFloat
-        if #available(iOS 16.0, *) {
-            keyboardTop = tabView.keyboardLayoutGuide.layoutFrame.minY
-        } else {
-            keyboardTop = tabView.bounds.maxY - tabView.safeAreaInsets.bottom
-        }
+        let keyboardTop = tabView.keyboardLayoutGuide.layoutFrame.minY
         let available = keyboardTop - tabView.safeAreaInsets.top - Constants.iPadFullTabChatInputTopClearance
         coordinator.viewController.setAvailableExpandedHeight(max(0, available))
     }
@@ -194,11 +189,7 @@ extension TabViewController {
         let webViewAboveInput = webViewContainer.bottomAnchor.constraint(equalTo: container.topAnchor)
         container.webViewContainerBottomConstraint = webViewAboveInput
         constraints.append(webViewAboveInput)
-        if #available(iOS 16.0, *) {
-            constraints.append(inputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor))
-        } else {
-            constraints.append(inputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor))
-        }
+        constraints.append(inputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor))
         webViewContainerBottomConstraint?.isActive = false
         NSLayoutConstraint.activate(constraints)
         inputViewController.didMove(toParent: self)

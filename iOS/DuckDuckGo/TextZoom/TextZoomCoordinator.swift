@@ -131,17 +131,13 @@ final class TextZoomCoordinator: TextZoomCoordinating {
         )
 
         zoomController.modalPresentationStyle = .formSheet
-        if #available(iOS 16.0, *) {
-            zoomController.sheetPresentationController?.detents = [.custom(resolver: { _ in
-                return 152
-            })]
+        zoomController.sheetPresentationController?.detents = [.custom(resolver: { _ in
+            return 152
+        })]
 
-            zoomController.sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = false
-            zoomController.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = true
-            zoomController.sheetPresentationController?.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-        } else {
-            zoomController.sheetPresentationController?.detents = [.medium()]
-        }
+        zoomController.sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = false
+        zoomController.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = true
+        zoomController.sheetPresentationController?.widthFollowsPreferredContentSizeWhenEdgeAttached = true
 
         controller.present(zoomController, animated: true)
     }

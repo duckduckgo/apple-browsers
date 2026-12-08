@@ -66,11 +66,7 @@ struct ZipContentSelectionView: View {
     private func shouldUseScrollView() -> Bool {
         var useScrollView: Bool = false
 
-        if #available(iOS 16.0, *) {
-            useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
-        } else {
-            useScrollView = viewModel.contentHeight > frame.height + Const.Size.ios15scrollOffset
-        }
+        useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
 
         return useScrollView
     }
@@ -207,7 +203,6 @@ private struct ContinueButton: View {
 private enum Const {
 
     enum Size {
-        static let ios15scrollOffset: CGFloat = 80.0
         static let maxWidth: CGFloat = 480.0
     }
 }

@@ -46,9 +46,7 @@ extension MainViewController {
         state.hasWebsite = currentTab?.link != nil && currentTab?.isError != true
         state.isLoading = currentTab?.isLoading == true
         state.findActive = findInPageView?.findInPage != nil
-        if #available(iOS 16, *) {
-            state.findActive = state.findActive || currentTab?.webView.findInteraction?.isFindNavigatorVisible == true
-        }
+        state.findActive = state.findActive || currentTab?.webView.findInteraction?.isFindNavigatorVisible == true
         state.omnibarEditing = viewCoordinator.omniBar.isTextFieldEditing
         state.fireModeEnabled = fireModeCapability.isFireModeEnabled
         state.voiceSearchEnabled = voiceSearchHelper.isVoiceSearchEnabled

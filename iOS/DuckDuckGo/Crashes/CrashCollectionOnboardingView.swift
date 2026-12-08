@@ -29,14 +29,10 @@ struct CrashCollectionOnboardingView: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if #available(iOS 16.0, *) {
-                // This is only required because on iPad you get semi-transparent bars either side.
-                // Previously it was closed to place the close button but we're placing that explicitly now like
-                //  in other sheets.
-                NavigationStack {
-                    contents
-                }
-            } else {
+            // This is only required because on iPad you get semi-transparent bars either side.
+            // Previously it was closed to place the close button but we're placing that explicitly now like
+            //  in other sheets.
+            NavigationStack {
                 contents
             }
             closeButton
@@ -158,10 +154,7 @@ private struct ScrollDisabledIfAvailable: ViewModifier {
     let isDisabled: Bool
 
     func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) {
-            return content.scrollDisabled(isDisabled)
-        }
-        return content
+        content.scrollDisabled(isDisabled)
     }
 }
 

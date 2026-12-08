@@ -317,11 +317,7 @@ private struct SectionSpacingModifier: ViewModifier {
 /// so the hairline ends the same distance from the cell's right edge as the content.
 private struct SeparatorTrailingToContentModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 16, *) {
-            content.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-        } else {
-            content
-        }
+        content.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
     }
 }
 

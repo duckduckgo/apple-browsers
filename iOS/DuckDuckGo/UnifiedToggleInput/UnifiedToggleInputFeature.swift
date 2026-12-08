@@ -74,8 +74,6 @@ struct UnifiedToggleInputFeature: UnifiedToggleInputFeatureProviding {
 
     var isFullTabChatInputAvailable: Bool {
         if devicePlatform.isIphone { return true }
-        // The iPad input rides the keyboard layout guide, which iOS 15 doesn't drive.
-        guard #available(iOS 16, *) else { return false }
         return UserDefaults.app.bool(forKey: Self.isIPadFullTabChatInputEnabledKey)
     }
 

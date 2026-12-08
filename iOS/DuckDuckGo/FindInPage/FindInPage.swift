@@ -38,7 +38,7 @@ enum FindInPageImplementation {
             self = .delegateSessionExperiment
             return
         }
-        if #available(iOS 16.0, *), !featureFlagger.isFeatureOn(.legacyFindInPage) {
+        if !featureFlagger.isFeatureOn(.legacyFindInPage) {
             self = .system
         } else {
             self = .legacy

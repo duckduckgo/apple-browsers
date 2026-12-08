@@ -107,11 +107,7 @@ private struct CompactSectionSpacing: ViewModifier {
 
 private struct HideScrollContentBackground: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 16, *) {
-            content.scrollContentBackground(.hidden)
-        } else {
-            content
-        }
+        content.scrollContentBackground(.hidden)
     }
 }
 

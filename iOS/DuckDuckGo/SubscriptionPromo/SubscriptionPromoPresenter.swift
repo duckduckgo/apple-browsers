@@ -81,15 +81,9 @@ private extension SubscriptionPromoPresenter {
     func configurePresentationStyle(hostingController: UIHostingController<AnyView>) {
         guard let presentationController = hostingController.sheetPresentationController else { return }
 
-        if #available(iOS 16.0, *) {
-            presentationController.detents = [
-                .custom(resolver: customDetentsHeightFor)
-            ]
-        } else {
-            presentationController.detents = [
-                .medium()
-            ]
-        }
+        presentationController.detents = [
+            .custom(resolver: customDetentsHeightFor)
+        ]
 
         presentationController.prefersGrabberVisible = false
         presentationController.preferredCornerRadius = MainActor.assumeIsolated { SheetMetrics.cornerRadius }

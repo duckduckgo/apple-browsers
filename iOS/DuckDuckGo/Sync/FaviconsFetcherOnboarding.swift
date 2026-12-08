@@ -44,9 +44,7 @@ final class FaviconsFetcherOnboarding {
         didPresentFaviconsFetchingOnboarding = true
 
         let controller = UIHostingController(rootView: FaviconsFetcherOnboardingView(model: viewModel))
-        if #available(iOS 16.0, *) {
-            controller.sheetPresentationController?.detents = [.custom(resolver: { _ in 462 })]
-        }
+        controller.sheetPresentationController?.detents = [.custom(resolver: { _ in 462 })]
 
         viewModel.onDismiss = { [weak self, weak viewController] in
             viewController?.dismiss(animated: true)

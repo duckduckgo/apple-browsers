@@ -123,9 +123,7 @@ final class UnifiedToggleInputModelMenuTests: XCTestCase {
         let menuActions = actions(in: menu)
         XCTAssertEqual(sections.map(\.title), ["", "Plus", "Pro"])
         XCTAssertEqual(menuActions.map(\.title), ["free-model", "plus-model", "pro-model"])
-        if #available(iOS 16.0, *) {
-            XCTAssertTrue(menuActions.allSatisfy { $0.subtitle == nil })
-        }
+        XCTAssertTrue(menuActions.allSatisfy { $0.subtitle == nil })
     }
 
     // MARK: - Updated Menu
@@ -155,10 +153,8 @@ final class UnifiedToggleInputModelMenuTests: XCTestCase {
 
         let actions = availableActions(in: menu)
         XCTAssertEqual(actions.map(\.title), ["with-1", "unknown", "without-1", "without-2"])
-        if #available(iOS 16.0, *) {
-            XCTAssertEqual(actions.first?.subtitle, AIChatModelLabel.everydayUse.localizedText)
-            XCTAssertNil(actions[1].subtitle)
-        }
+        XCTAssertEqual(actions.first?.subtitle, AIChatModelLabel.everydayUse.localizedText)
+        XCTAssertNil(actions[1].subtitle)
     }
 
     func testWhenUpdatedMenuGatedModelsHaveLabelsThenKeepsBackendOrderAndOmitsSubtitles() {
@@ -170,9 +166,7 @@ final class UnifiedToggleInputModelMenuTests: XCTestCase {
         let gatedActions = gatedSection(in: menu)?.children.compactMap { $0 as? UIAction } ?? []
         XCTAssertTrue(availableActions(in: menu).isEmpty)
         XCTAssertEqual(gatedActions.map(\.title), ["gated-without…", "gated-with…"])
-        if #available(iOS 16.0, *) {
-            XCTAssertTrue(gatedActions.allSatisfy { $0.subtitle == nil })
-        }
+        XCTAssertTrue(gatedActions.allSatisfy { $0.subtitle == nil })
     }
 
     func testWhenUpdatedMenuModelIsAccessibleThenDoesNotAddTierBadgeToTitle() {

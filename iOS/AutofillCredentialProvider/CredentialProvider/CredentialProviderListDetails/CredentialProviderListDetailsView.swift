@@ -32,14 +32,9 @@ struct CredentialProviderListDetailsView: View {
 
     @ViewBuilder
     private var listWithBackground: some View {
-        if #available(iOS 16.0, *) {
-            list
-                .scrollContentBackground(.hidden)
-                .background(Color(designSystemColor: .background))
-        } else {
-            list
-                .background(Color(designSystemColor: .background))
-        }
+        list
+            .scrollContentBackground(.hidden)
+            .background(Color(designSystemColor: .background))
     }
 
     private var list: some View {

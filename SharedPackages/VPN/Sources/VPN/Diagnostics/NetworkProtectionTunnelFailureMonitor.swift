@@ -210,7 +210,7 @@ extension Network.NWPath {
 
         description += "status: \(status), "
 
-        if #available(iOS 14.2, *), case .unsatisfied = status {
+        if case .unsatisfied = status {
             description += "unsatisfiedReason: \(unsatisfiedReason), "
         }
 
@@ -234,7 +234,7 @@ extension Network.NWPath {
         let counts = interfaceCounts
 
         var unsatisfiedReasonDescription: String?
-        if #available(iOS 14.2, *), case .unsatisfied = status {
+        if case .unsatisfied = status {
             unsatisfiedReasonDescription = String(describing: unsatisfiedReason)
         }
 

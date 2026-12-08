@@ -102,13 +102,9 @@ private struct SaveLoginDebugSheet: View {
     
     @ViewBuilder
     private var sheetContent: some View {
-        if #available(iOS 16.0, *) {
-            content
-                .presentationDetents([.height(viewModel.contentHeight)])
-                .presentationDragIndicator(.hidden)
-        } else {
-            content
-        }
+        content
+            .presentationDetents([.height(viewModel.contentHeight)])
+            .presentationDragIndicator(.hidden)
     }
     
     @ViewBuilder

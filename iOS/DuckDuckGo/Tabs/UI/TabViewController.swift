@@ -1428,7 +1428,7 @@ class TabViewController: UIViewController {
     /// Tells WebKit how far the chrome can move, from fully hidden to fully shown, so it can place
     /// page-fixed content continuously while the obscured insets change mid-scroll.
     private func updateWebViewViewportInsetRange() {
-        guard #available(iOS 15.5, *), let webView, let chromeDelegate else { return }
+        guard let webView, let chromeDelegate else { return }
         let (minimum, maximum) = Self.edgewiseRange(chromeDelegate.floatingWebViewObscuredInsets(for: 0),
                                                     chromeDelegate.floatingWebViewObscuredInsets(for: 1))
         if let applied = appliedViewportInsetRange, applied.minimum == minimum, applied.maximum == maximum { return }
@@ -1670,7 +1670,7 @@ class TabViewController: UIViewController {
         scrollViewAdjustmentBehaviorBeforeFloatingUI = nil
         setInteractiveObscuredInsetsChange(active: false)
         (webView as? WebView)?.floatingChromeInsets = nil
-        if #available(iOS 15.5, *), appliedViewportInsetRange != nil {
+        if appliedViewportInsetRange != nil {
             appliedViewportInsetRange = nil
             webView.setMinimumViewportInset(.zero, maximumViewportInset: .zero)
         }
@@ -2377,7 +2377,7 @@ class TabViewController: UIViewController {
         webView.configuration.defaultWebpagePreferences.preferredContentMode = tabModel.isDesktop ? .desktop : .mobile
 
         // Desktop sites expect the Fullscreen API that iPhone Safari's mobile mode doesn't expose.
-        if #available(iOS 16.0, *), UIDevice.current.userInterfaceIdiom == .phone {
+        if UIDevice.current.userInterfaceIdiom == .phone {
             webView.configuration.preferences.isElementFullscreenEnabled = tabModel.isDesktop && featureFlagger.isFeatureOn(.elementFullscreen)
         }
     }
@@ -2809,7 +2809,6 @@ class TabViewController: UIViewController {
     }
 
     private func observeFullscreenStateForLayoutRestoration() {
-        guard #available(iOS 16.0, *) else { return }
         fullscreenStateObserver = webView.observe(\.fullscreenState) { [weak self] webView, _ in
             self?.handleFullscreenStateChange(webView.fullscreenState)
         }
@@ -5704,7 +5703,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
             delegate?.tabDidRequestFindInPage(tab: self)
             return
         }
-        if #available(iOS 16.0, *), findInPageImplementation == .system {
+        if findInPageImplementation == .system {
             webView.isFindInteractionEnabled = true
             let findInteraction = webView.findInteraction
             guard findInteraction?.isFindNavigatorVisible == false else { return }
@@ -6167,13 +6166,9 @@ extension TabViewController: SecureVaultManagerDelegate {
             saveLoginController.delegate = self
 
             if let presentationController = saveLoginController.presentationController as? UISheetPresentationController {
-                if #available(iOS 16.0, *) {
-                    presentationController.detents = [.custom(resolver: { _ in
-                        saveLoginController.viewModel?.minHeight
-                    })]
-                } else {
-                    presentationController.detents = [.medium()]
-                }
+                presentationController.detents = [.custom(resolver: { _ in
+                    saveLoginController.viewModel?.minHeight
+                })]
                 presentationController.prefersScrollingExpandsWhenScrolledToEdge = false
             }
 
@@ -6191,13 +6186,9 @@ extension TabViewController: SecureVaultManagerDelegate {
         self.domainSaveCreditCardPromptLastShownOn = self.url?.host
         saveCreditCardController.delegate = self
         if let presentationController = saveCreditCardController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    saveCreditCardController.viewModel.minHeight
-                })]
-            } else {
-                presentationController.detents = [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                saveCreditCardController.viewModel.minHeight
+            })]
             presentationController.prefersScrollingExpandsWhenScrolledToEdge = false
         }
         
@@ -6291,7 +6282,7 @@ extension TabViewController: SecureVaultManagerDelegate {
         if accounts.count > 0 {
             let accountMatches = autofillWebsiteAccountMatcher.findDeduplicatedSortedMatches(accounts: accounts, for: domain)
 
-            presentAutofillPromptViewController(accountMatches: accountMatches, domain: domain, trigger: trigger, useLargeDetent: false) { [weak self] account in
+            presentAutofillPromptViewController(accountMatches: accountMatches, domain: domain, trigger: trigger) { [weak self] account in
                 onAccountSelected(account)
 
                 guard let domain = account?.domain else { return }
@@ -6383,13 +6374,9 @@ extension TabViewController: SecureVaultManagerDelegate {
         }
 
         if let presentationController = creditCardPromptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.loginPromptMinHeight
-                })]
-            } else {
-                presentationController.detents =  [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.loginPromptMinHeight
+            })]
         }
 
         prepareForAutofillPrompt(creditCardPromptViewController)
@@ -6445,24 +6432,18 @@ extension TabViewController: SecureVaultManagerDelegate {
         }
 
         if let presentationController = passwordGenerationPromptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.passwordGenerationMinHeight
-                })]
-            } else {
-                presentationController.detents = [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.passwordGenerationMinHeight
+            })]
         }
 
         prepareForAutofillPrompt(passwordGenerationPromptViewController)
         self.present(passwordGenerationPromptViewController, animated: true)
     }
 
-    /// Using Bool for detent size parameter to be backward compatible with iOS 14
     func presentAutofillPromptViewController(accountMatches: AccountMatches,
                                              domain: String,
                                              trigger: AutofillUserScript.GetTriggerType,
-                                             useLargeDetent: Bool,
                                              onAccountSelected: @escaping (SecureVaultModels.WebsiteAccount?) -> Void,
                                              completionHandler: @escaping (SecureVaultModels.WebsiteAccount?) -> Void) {
 
@@ -6499,7 +6480,6 @@ extension TabViewController: SecureVaultManagerDelegate {
                 self.presentAutofillPromptViewController(accountMatches: accountMatches,
                                                          domain: domain,
                                                          trigger: trigger,
-                                                         useLargeDetent: showExpanded,
                                                          onAccountSelected: { account in
                     onAccountSelected(account)
                 },
@@ -6512,13 +6492,9 @@ extension TabViewController: SecureVaultManagerDelegate {
         })
 
         if let presentationController = autofillPromptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.loginPromptMinHeight
-                })]
-            } else {
-                presentationController.detents = useLargeDetent ? [.large()] : [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.loginPromptMinHeight
+            })]
         }
 
         prepareForAutofillPrompt(autofillPromptViewController)
@@ -6560,13 +6536,9 @@ extension TabViewController: SecureVaultManagerDelegate {
         }
 
         if let presentationController = promptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.loginPromptMinHeight
-                })]
-            } else {
-                presentationController.detents =  [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.loginPromptMinHeight
+            })]
         }
 
         prepareForAutofillPrompt(promptViewController)
@@ -6591,13 +6563,9 @@ extension TabViewController: SecureVaultManagerDelegate {
         }
 
         if let presentationController = promptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.loginPromptMinHeight
-                })]
-            } else {
-                presentationController.detents =  [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.loginPromptMinHeight
+            })]
         }
 
         prepareForAutofillPrompt(promptViewController)

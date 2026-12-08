@@ -105,9 +105,7 @@ final class LaunchTimeMetricsSubscriber: NSObject, MXMetricManagerSubscriber {
             .coldStart: buckets(from: launch.histogrammedTimeToFirstDraw),
             .resume: buckets(from: launch.histogrammedApplicationResumeTime)
         ]
-        if #available(iOS 15.2, *) {
-            histograms[.optimizedFirstDraw] = buckets(from: launch.histogrammedOptimizedTimeToFirstDraw)
-        }
+        histograms[.optimizedFirstDraw] = buckets(from: launch.histogrammedOptimizedTimeToFirstDraw)
         return LaunchMetricsReport(appVersion: payload.latestApplicationVersion,
                                    includesMultipleAppVersions: payload.includesMultipleApplicationVersions,
                                    timeStampEnd: payload.timeStampEnd,

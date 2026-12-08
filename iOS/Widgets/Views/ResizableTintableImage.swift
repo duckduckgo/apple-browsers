@@ -29,13 +29,7 @@ struct ResizableTintableImage: View {
 
     var body: some View {
         Group {
-            if #available(iOS 16, *) {
-                RenderingAwareImage(fullColor: fullColor, tintable: tintable)
-            } else {
-                Image(uiImage: fullColor)
-                    .resizable()
-                    .useFullColorRendering()
-            }
+            RenderingAwareImage(fullColor: fullColor, tintable: tintable)
         }
         .aspectRatio(contentMode: .fit)
     }

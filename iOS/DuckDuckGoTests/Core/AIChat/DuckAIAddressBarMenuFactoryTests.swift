@@ -78,9 +78,6 @@ final class DuckAIAddressBarMenuFactoryTests: XCTestCase {
     }
 
     func testHomeTabActionsInvokeOnlyNewChatAndHistoryHandlers() throws {
-        guard #available(iOS 16.0, *) else {
-            throw XCTSkip("UIAction.performWithSender requires iOS 16")
-        }
         var selected: [String] = []
         let actions = flattenedActions(makeActions(isHomeTab: true,
                                                   onNewChat: { selected.append("new") },
@@ -174,10 +171,6 @@ final class DuckAIAddressBarMenuFactoryTests: XCTestCase {
     // MARK: - Handlers
 
     func testSelectingAnActionInvokesItsOwnHandler() throws {
-        guard #available(iOS 16.0, *) else {
-            throw XCTSkip("UIAction.performWithSender requires iOS 16")
-        }
-
         var newChatCount = 0
         var askAboutPageCount = 0
         var recentChatsCount = 0

@@ -100,11 +100,7 @@ public extension Text {
             }
             self = text
         case .attributed(let attributedString):
-            if #available(iOS 15, *) {
-                self = Text(AttributedString(attributedString))
-            } else {
-                self = Text(attributedString.string)
-            }
+            self = Text(AttributedString(attributedString))
         case .image(let image, let color):
             var imageText = Text(image.swiftUIImage).baselineOffset(image.baselineOffset)
             if let color {

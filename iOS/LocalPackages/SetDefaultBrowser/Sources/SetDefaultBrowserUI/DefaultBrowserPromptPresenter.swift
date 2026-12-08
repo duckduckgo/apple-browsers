@@ -106,15 +106,9 @@ private extension DefaultBrowserModalPresenter {
     func configurePresentationStyle(hostingController: UIHostingController<AnyView>) {
         guard let presentationController = hostingController.sheetPresentationController else { return }
 
-        if #available(iOS 16.0, *) {
-            presentationController.detents = [
-                .custom(resolver: customDetentsHeightFor)
-            ]
-        } else {
-            presentationController.detents = [
-                .large()
-            ]
-        }
+        presentationController.detents = [
+            .custom(resolver: customDetentsHeightFor)
+        ]
     }
 
     @available(iOS 16.0, *)

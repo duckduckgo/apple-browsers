@@ -93,11 +93,9 @@ extension ZipContentSelectionViewController: ZipContentSelectionViewModelDelegat
     }
     
     func zipContentSelectionViewModelDidResizeContent(_ viewModel: ZipContentSelectionViewModel, contentHeight: CGFloat) {
-        if #available(iOS 16.0, *) {
-            if let sheetPresentationController = self.presentationController as? UISheetPresentationController {
-                sheetPresentationController.animateChanges {
-                    sheetPresentationController.detents = [.custom(resolver: { _ in contentHeight })]
-                }
+        if let sheetPresentationController = self.presentationController as? UISheetPresentationController {
+            sheetPresentationController.animateChanges {
+                sheetPresentationController.detents = [.custom(resolver: { _ in contentHeight })]
             }
         }
     }

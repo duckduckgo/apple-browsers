@@ -420,11 +420,6 @@ class RemoteMessagingDebugViewModel: ObservableObject {
 
     @MainActor
     func fetchLogs() async {
-        guard #available(iOS 15.0, *) else {
-            recentLogs = []
-            return
-        }
-
         isLoadingLogs = true
 
         let logs = await Task.detached {

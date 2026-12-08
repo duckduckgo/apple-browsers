@@ -941,16 +941,11 @@ class BookmarksViewController: UIViewController, UITableViewDelegate {
         hostingController.view.backgroundColor = .clear
         hostingController.view.translatesAutoresizingMaskIntoConstraints = false
 
-        // This is needed to ensure the toolbar displays correctly on iOS 15
-        if #available(iOS 16.0, *) {
-            addChild(hostingController)
-        }
+        addChild(hostingController)
 
         headerView.addSubview(hostingController.view)
 
-        if #available(iOS 16.0, *) {
-            hostingController.didMove(toParent: self)
-        }
+        hostingController.didMove(toParent: self)
 
         searchBarBottomConstraint.isActive = false
 

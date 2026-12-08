@@ -245,9 +245,7 @@ final class UnifiedToggleInputAttachmentPresenter: NSObject {
         let menu = UIMenu(title: UserText.aiChatAttachmentRecentTabsSectionTitle,
                           options: .displayInline,
                           children: tabActions)
-        if #available(iOS 16.0, *) {
-            menu.preferredElementSize = .large
-        }
+        menu.preferredElementSize = .large
         if #available(iOS 17.4, *) {
             let displayPreferences = UIMenuDisplayPreferences()
             displayPreferences.maximumNumberOfTitleLines = 1

@@ -46,11 +46,7 @@ extension View {
     }
 
     func makeAccentable(_ isAccentable: Bool = true) -> some View {
-        if #available(iOSApplicationExtension 16.0, *) {
-            return self.widgetAccentable(isAccentable)
-        } else {
-            return self
-        }
+        self.widgetAccentable(isAccentable)
     }
 
     /// Applies the same shadow used on the search bar to widget tiles. Only applied on iOS 26+,

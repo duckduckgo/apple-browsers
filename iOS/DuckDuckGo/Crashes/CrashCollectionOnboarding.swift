@@ -76,26 +76,24 @@ final class CrashCollectionOnboarding: NSObject {
 
         let controller = CrashCollectionOnboardingViewController(rootView: CrashCollectionOnboardingView(model: viewModel))
 
-        if #available(iOS 16.0, *) {
-            let identifier = UISheetPresentationController.Detent.Identifier("crashReportHidden")
-            controller.sheetPresentationController?.detents = [.custom(identifier: identifier, resolver: { _ in return 560 }), .large()]
-            controller.sheetPresentationController?.delegate = self
+        let identifier = UISheetPresentationController.Detent.Identifier("crashReportHidden")
+        controller.sheetPresentationController?.detents = [.custom(identifier: identifier, resolver: { _ in return 560 }), .large()]
+        controller.sheetPresentationController?.delegate = self
 
-            detailsCancellable = viewModel.$isViewExpanded
-                .dropFirst()
-                .removeDuplicates()
-                .sink { [weak controller] isViewExpanded in
-                    guard let sheet = controller?.sheetPresentationController else {
-                        return
-                    }
-                    let newDetentIdentifier: UISheetPresentationController.Detent.Identifier = isViewExpanded ? .large : identifier
-                    DispatchQueue.main.async {
-                        sheet.animateChanges {
-                            sheet.selectedDetentIdentifier = newDetentIdentifier
-                        }
+        detailsCancellable = viewModel.$isViewExpanded
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak controller] isViewExpanded in
+                guard let sheet = controller?.sheetPresentationController else {
+                    return
+                }
+                let newDetentIdentifier: UISheetPresentationController.Detent.Identifier = isViewExpanded ? .large : identifier
+                DispatchQueue.main.async {
+                    sheet.animateChanges {
+                        sheet.selectedDetentIdentifier = newDetentIdentifier
                     }
                 }
-        }
+            }
 
         viewModel.setReportDetails(with: payloads)
         viewModel.onDismiss = { [weak self, weak viewController] optInStatus in

@@ -204,11 +204,7 @@ private struct CompactIssueDescriptionFormView: View {
 
     @ViewBuilder
     private func configuredForm() -> some View {
-        if #available(iOS 16, *) {
-            form().scrollDismissesKeyboard(.interactively)
-        } else {
-            form()
-        }
+        form().scrollDismissesKeyboard(.interactively)
     }
 
     @ViewBuilder
@@ -277,11 +273,7 @@ private struct IssueDescriptionFormView: View {
 
     @ViewBuilder
     private func configuredForm() -> some View {
-        if #available(iOS 16, *) {
-            form().scrollDismissesKeyboard(.interactively)
-        } else {
-            form()
-        }
+        form().scrollDismissesKeyboard(.interactively)
     }
 
     @ViewBuilder
@@ -414,18 +406,10 @@ private struct TextEditorWithPlaceholder: View {
 
     @ViewBuilder
     private var editor: some View {
-        if #available(iOS 16.0, *) {
-            TextEditor(text: text)
-                .scrollContentBackground(.hidden)
-                .background(Color.clear)
-                .padding(.horizontal, 12)
-        } else {
-            TextEditor(text: text)
-                .padding(.horizontal, 12)
-                .background(Color.clear)
-                .onAppear { UITextView.appearance().backgroundColor = .clear }
-                .onDisappear { UITextView.appearance().backgroundColor = nil }
-        }
+        TextEditor(text: text)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
+            .padding(.horizontal, 12)
     }
 }
 

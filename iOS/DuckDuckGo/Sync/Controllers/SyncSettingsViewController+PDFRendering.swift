@@ -39,12 +39,8 @@ extension SyncSettingsViewController {
             .saveToCameraRoll,
             .addToReadingList
         ]
-        if #available(iOS 15.4, *) {
-            types.append(.sharePlay)
-        }
-        if #available(iOS 16.0, *) {
-            types.append(contentsOf: [.collaborationInviteWithLink, .collaborationCopyLink])
-        }
+        types.append(.sharePlay)
+        types.append(contentsOf: [.collaborationInviteWithLink, .collaborationCopyLink])
         if #available(iOS 16.4, *) {
             types.append(.addToHomeScreen)
         }

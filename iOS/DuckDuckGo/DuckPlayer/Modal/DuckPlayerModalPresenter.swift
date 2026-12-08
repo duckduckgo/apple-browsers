@@ -50,13 +50,8 @@ struct DuckPlayerModalPresenter {
     private func configurePresentationStyle(for hostingController: UIHostingController<DuckPlayerFeaturePresentationView>, on viewController: UIViewController) {
         if let sheet = hostingController.presentationController as? UISheetPresentationController {
 
-            if #available(iOS 16.0, *) {
-                let targetSize = getTargetSizeForPresentationView(on: viewController)
-                sheet.detents = [.custom { _ in targetSize.height }]
-            } else {
-                sheet.detents = [.large()]
-
-            }
+            let targetSize = getTargetSizeForPresentationView(on: viewController)
+            sheet.detents = [.custom { _ in targetSize.height }]
         }
     }
 

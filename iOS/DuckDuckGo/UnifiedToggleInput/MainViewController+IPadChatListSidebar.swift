@@ -68,6 +68,7 @@ extension MainViewController {
                                    onToggle: { [weak self] in self?.toggleIPadChatListSidebar(from: .chatsButton) },
                                    newMenu: makeIPadChatListFloatingNewMenu(),
                                    onUpgrade: { [weak self] in self?.presentUpgradeFromIPadChatListSidebar(sidebar: .closed) },
+                                   onOutsideTap: { [weak self] in self?.closeIPadChatListSidebar(from: .outsideTap) },
                                    onTabWidthChange: { [weak self] in self?.updateIPadChatListButtonPlacement() })
         sidebar.followCurrentChat(of: tab)
         applyIPadChatListSidebarUpgrade()
@@ -150,9 +151,9 @@ extension MainViewController {
     }
 
     /// Closes that follow a new chat or a picked chat go through `setIPadChatListSidebarOpen` and aren't reported.
-    fileprivate func closeIPadChatListSidebarFromCloseButton() {
+    fileprivate func closeIPadChatListSidebar(from source: AIChatHistorySidebarPixel.CloseSource) {
         if iPadChatListSidebarState.isOpen, let tab = iPadChatListSidebarTab {
-            iPadChatListSidebarState.instrumentation.sidebarClosed(source: .closeButton,
+            iPadChatListSidebarState.instrumentation.sidebarClosed(source: source,
                                                                   layout: iPadChatListSidebarLayout(tabWidth: tab.view.bounds.width))
         }
         setIPadChatListSidebarOpen(false)
@@ -406,7 +407,7 @@ extension IPadChatListSidebar: AIChatHistorySidebarDelegate {
     }
 
     func chatHistorySidebarDidRequestClose() {
-        host?.closeIPadChatListSidebarFromCloseButton()
+        host?.closeIPadChatListSidebar(from: .closeButton)
     }
 
     func chatHistorySidebarDidRequestSyncSettings() {
@@ -472,6 +473,16 @@ final class IPadChatListSidebarContainerView: UIView {
     fileprivate var overlayWidthConstraint: NSLayoutConstraint?
     fileprivate var onToggle: (() -> Void)?
     fileprivate var onUpgrade: (() -> Void)?
+    fileprivate var onOutsideTap: (() -> Void)?
+    /// A tap on the chat beside the open column closes it; the tap still reaches the page.
+    fileprivate lazy var outsideTap: UITapGestureRecognizer = {
+        let recognizer = UITapGestureRecognizer(target: self, action: #selector(outsideTapped))
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = self
+        return recognizer
+    }()
+    /// The view whose taps count as outside the list: the tab's web view.
+    fileprivate var outsideTapArea: (() -> UIView?)?
     fileprivate var onTabWidthChange: (() -> Void)?
     fileprivate(set) var isOpen = false
     fileprivate(set) var isOverlay = false
@@ -580,6 +591,10 @@ final class IPadChatListSidebarContainerView: UIView {
         onUpgrade?()
     }
 
+    @objc private func outsideTapped() {
+        onOutsideTap?()
+    }
+
     fileprivate static func animate(_ changes: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
         UIView.animate(withDuration: Constants.animationDuration,
                        delay: 0,
@@ -617,6 +632,22 @@ final class IPadChatListSidebarContainerView: UIView {
         button.tintColor = UIColor(designSystemColor: .icons)
         button.accessibilityLabel = accessibilityLabel
         return button
+    }
+}
+
+extension IPadChatListSidebarContainerView: UIGestureRecognizerDelegate {
+
+    /// An overlay list covers the whole tab, so only the open column has a chat beside it to tap.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === outsideTap, isOpen, !isOverlay,
+              let area = outsideTapArea?(), let touched = touch.view else { return false }
+        return touched.isDescendant(of: area)
+    }
+
+    /// The web view's own gestures (scrolling, links, selection) keep working alongside it.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === outsideTap
     }
 }
 
@@ -689,11 +720,13 @@ extension TabViewController {
                                 onToggle: @escaping () -> Void,
                                 newMenu: UIMenu,
                                 onUpgrade: @escaping () -> Void,
+                                onOutsideTap: @escaping () -> Void,
                                 onTabWidthChange: @escaping () -> Void) {
         if let chatListSidebarContainer, listViewController.parent === self {
             chatListSidebarContainer.onToggle = onToggle
             AIChatHistoryViewController.attachSidebarNewMenu(newMenu, to: chatListSidebarContainer.newChatButton)
             chatListSidebarContainer.onUpgrade = onUpgrade
+            chatListSidebarContainer.onOutsideTap = onOutsideTap
             chatListSidebarContainer.onTabWidthChange = onTabWidthChange
             bringChatListSidebarControlsToFront()
             if chatListSidebarContainer.isOpen != isOpen {
@@ -709,7 +742,10 @@ extension TabViewController {
         container.onToggle = onToggle
         AIChatHistoryViewController.attachSidebarNewMenu(newMenu, to: container.newChatButton)
         container.onUpgrade = onUpgrade
+        container.onOutsideTap = onOutsideTap
+        container.outsideTapArea = { [weak self] in self?.webView }
         container.onTabWidthChange = onTabWidthChange
+        view.addGestureRecognizer(container.outsideTap)
         view.insertSubview(container.widthProbe, at: 0)
         view.addSubview(container)
         view.addSubview(container.showChatsButton)
@@ -757,6 +793,7 @@ extension TabViewController {
             child.view.removeFromSuperview()
             child.removeFromParent()
         }
+        view.removeGestureRecognizer(container.outsideTap)
         container.showChatsButton.removeFromSuperview()
         container.newChatButton.removeFromSuperview()
         container.upgradeButton.removeFromSuperview()

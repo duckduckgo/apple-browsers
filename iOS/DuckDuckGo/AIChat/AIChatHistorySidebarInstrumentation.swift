@@ -35,6 +35,8 @@ enum AIChatHistorySidebarPixel: PixelKit.Event {
         case closeButton = "close_button"
         case chatsButton = "chats_button"
         case inputChatsButton = "input_chats_button"
+        /// A tap on the chat beside the open sidebar.
+        case outsideTap = "outside_tap"
     }
 
     /// The buttons that toggle the sidebar.

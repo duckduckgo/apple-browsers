@@ -23,7 +23,7 @@
         ]
     },
     "aichat_history_sidebar_closed": {
-        "description": "The user closed the iPad Duck.ai chat list sidebar with its close button or a Chats button. Doesn't fire when the sidebar closes on its own after New Chat or after picking a chat",
+        "description": "The user closed the iPad Duck.ai chat list sidebar with its close button, a Chats button, or a tap on the chat beside it. Doesn't fire when the sidebar closes on its own after New Chat or after picking a chat",
         "owners": ["Bunn"],
         "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -31,9 +31,9 @@
             "appVersion",
             {
                 "key": "source",
-                "description": "What closed the sidebar: its close button, the floating Chats button, or the Chats button beside the collapsed input",
+                "description": "What closed the sidebar: its close button, the floating Chats button, the Chats button beside the collapsed input, or a tap on the chat beside the open sidebar",
                 "type": "string",
-                "enum": ["close_button", "chats_button", "input_chats_button"]
+                "enum": ["close_button", "chats_button", "input_chats_button", "outside_tap"]
             },
             {
                 "key": "layout",

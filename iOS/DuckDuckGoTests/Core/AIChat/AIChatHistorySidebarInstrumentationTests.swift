@@ -52,6 +52,13 @@ final class AIChatHistorySidebarInstrumentationTests: XCTestCase {
                          parameters: ["source": "input_chats_button", "layout": "column"])
     }
 
+    func testWhenTapOutsideClosesSidebarThenClosedSourceIsOutsideTap() {
+        instrumentation.sidebarClosed(source: .outsideTap, layout: .column)
+
+        assertSingleFire(name: "aichat_history_sidebar_closed",
+                         parameters: ["source": "outside_tap", "layout": "column"])
+    }
+
     func testWhenFloatingNewChatTappedThenFiresNewChatTapped() {
         instrumentation.floatingNewChatTapped()
 

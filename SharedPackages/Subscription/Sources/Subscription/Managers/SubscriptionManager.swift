@@ -374,7 +374,6 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
             userDefaults.cachedHasAppStoreProductsAvailable = storePurchaseManager().areProductsAvailable
             hasResolvedAppStoreProducts = true
             hasAppStoreProductsAvailableSubject.send(hasAppStoreProductsAvailable)
-            await storePurchaseManager().updatePurchasedProducts()
         }
     }
 

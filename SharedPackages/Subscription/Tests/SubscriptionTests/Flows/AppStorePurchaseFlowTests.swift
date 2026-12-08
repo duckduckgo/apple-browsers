@@ -288,6 +288,19 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
     }
 
+    func test_keepSubscription_whenAppleIDChangedSinceLastUpdate_checksOwnershipForCurrentAppleID() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchasedProductIDsAfterUpdate = []
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
+    }
+
     func test_keepSubscription_whenProductListEmpty_returnsNoProductsFoundWithoutPurchasing() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         storePurchaseManagerMock.areProductsAvailable = false

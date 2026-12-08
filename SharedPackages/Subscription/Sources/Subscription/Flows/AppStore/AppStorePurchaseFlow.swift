@@ -245,6 +245,7 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: launch product list is empty")
             return .failure(.noProductsFound)
         }
+        await storePurchaseManager.updatePurchasedProducts()
         guard storePurchaseManager.purchasedProductIDs.contains(productID) else {
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not owned by this device's Apple ID")
             return .failure(.noProductsFound)

@@ -228,6 +228,7 @@ final class AIChatLocalModelServiceTests {
 
         #expect(result == .allowed)
         #expect(asked == .connect(engine.model))
+        #expect(asked?.engineKind == .appleIntelligence)
         #expect(storage.pageSummariesModel == .appleIntelligence)
     }
 

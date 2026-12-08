@@ -319,6 +319,7 @@ final class AIChatLocalModelServiceDownloadableTests {
         }
 
         #expect(asked == .install(llama.model, bytes: installer.spec.bytes))
+        #expect(asked?.engineKind == .llama)
         #expect(result == .installing)
         #expect(installer.userCalls == [.install])
         #expect(page.updates.last == AIChatLocalModelStateUpdate(state: .downloading))

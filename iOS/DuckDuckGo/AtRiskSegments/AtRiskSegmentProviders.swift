@@ -24,7 +24,6 @@ import Foundation
 import Persistence
 import PrivacyConfig
 import SetDefaultBrowserCore
-import UIKit
 
 enum AtRiskSegmentCalendar {
     static let eastern: Calendar = {
@@ -99,22 +98,11 @@ protocol DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool?
 }
 
-struct DefaultBrowserStatusProvider: DefaultBrowserStatusProviding {
-    let manager: DefaultBrowserManaging
-    let storage: DefaultBrowserContextStorage
-
+/// Reads only the status the default browser check last saved.
+/// Does not check for the latest status, to avoid competing with the existing default browser prompt.
+extension DefaultBrowserInfoStore: DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool? {
-        if let saved = storage.defaultBrowserContext {
-            return saved.isDefaultBrowser
-        }
-        switch manager.defaultBrowserInfo() {
-        case .success(let newInfo):
-            return newInfo.isDefaultBrowser
-        case .failure(.rateLimitReached(let updatedStoredInfo)):
-            return updatedStoredInfo?.isDefaultBrowser
-        case .failure(.notSupportedOnCurrentOSVersion), .failure(.unknownError):
-            return nil
-        }
+        defaultBrowserContext?.isDefaultBrowser
     }
 }
 
@@ -126,14 +114,9 @@ struct AtRiskSegmentAppInputs {
 
     init(storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>) {
         let installDate = { StatisticsUserDefaults().installDate }
-        let defaultBrowserInfoStore = DefaultBrowserInfoStore()
-        let defaultBrowserManager = DefaultBrowserManager(defaultBrowserInfoStore: defaultBrowserInfoStore,
-                                                          defaultBrowserEventMapper: DefaultBrowserPromptManagerDebugPixelHandler(),
-                                                          defaultBrowserChecker: SystemCheckDefaultBrowserService(application: UIApplication.shared))
         self.installDate = installDate
         self.activeDays = ActiveDaysProvider(storage: storage,
                                              usageSegmentationStorage: UsageSegmentationStorage())
-        self.defaultBrowser = DefaultBrowserStatusProvider(manager: defaultBrowserManager,
-                                                           storage: defaultBrowserInfoStore)
+        self.defaultBrowser = DefaultBrowserInfoStore()
     }
 }

@@ -22,7 +22,6 @@ import Core
 import FeatureFlags_iOS
 import Foundation
 @_spi(Testing) import Persistence
-import SetDefaultBrowserCore
 import Testing
 @testable import DuckDuckGo
 
@@ -193,80 +192,6 @@ struct AtRiskSegmentEvaluatorTests {
         let segments = makeEvaluator(featureUsage: StubFeatureUsage()).matchingSegments()
 
         #expect(segments == [.daily, .weekly, .highVolume, .singleUse])
-    }
-}
-
-private final class StubDefaultBrowserManager: DefaultBrowserManaging {
-    var result: DefaultBrowserInfoResult = .failure(.notSupportedOnCurrentOSVersion)
-    private(set) var callCount = 0
-    func defaultBrowserInfo() -> DefaultBrowserInfoResult {
-        callCount += 1
-        return result
-    }
-}
-
-private final class StubDefaultBrowserContextStorage: DefaultBrowserContextStorage {
-    var defaultBrowserContext: DefaultBrowserContext?
-}
-
-struct DefaultBrowserStatusProviderTests {
-
-    private let manager = StubDefaultBrowserManager()
-    private let storage = StubDefaultBrowserContextStorage()
-
-    private func context(isDefault: Bool) -> DefaultBrowserContext {
-        DefaultBrowserContext(isDefaultBrowser: isDefault,
-                              lastSuccessfulCheckDate: 0,
-                              lastAttemptedCheckDate: 0,
-                              numberOfTimesChecked: 1,
-                              nextRetryAvailableDate: nil)
-    }
-
-    private func makeProvider() -> DefaultBrowserStatusProvider {
-        DefaultBrowserStatusProvider(manager: manager, storage: storage)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A saved answer is used without asking the system", .timeLimit(.minutes(1)), arguments: [true, false])
-    func savedAnswerSkipsSystemCheck(isDefault: Bool) {
-        storage.defaultBrowserContext = context(isDefault: isDefault)
-        manager.result = .success(newInfo: context(isDefault: !isDefault))
-
-        #expect(makeProvider().isDefaultBrowser() == isDefault)
-        #expect(manager.callCount == 0)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("With no saved answer, the system is asked", .timeLimit(.minutes(1)))
-    func noSavedAnswerAsksSystem() {
-        manager.result = .success(newInfo: context(isDefault: false))
-
-        #expect(makeProvider().isDefaultBrowser() == false)
-        #expect(manager.callCount == 1)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("When rate-limited with no saved answer, the status is unknown", .timeLimit(.minutes(1)))
-    func rateLimitedWithoutSavedAnswer() {
-        manager.result = .failure(.rateLimitReached(updatedStoredInfo: nil))
-
-        #expect(makeProvider().isDefaultBrowser() == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("An unsupported OS leaves the status unknown", .timeLimit(.minutes(1)))
-    func unsupportedOS() {
-        manager.result = .failure(.notSupportedOnCurrentOSVersion)
-
-        #expect(makeProvider().isDefaultBrowser() == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("An unknown error leaves the status unknown", .timeLimit(.minutes(1)))
-    func unknownError() {
-        manager.result = .failure(.unknownError(NSError(domain: "test", code: 1)))
-
-        #expect(makeProvider().isDefaultBrowser() == nil)
     }
 }
 

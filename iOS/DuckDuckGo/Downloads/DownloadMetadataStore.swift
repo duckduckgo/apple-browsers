@@ -67,10 +67,6 @@ final class DownloadMetadataStore: @unchecked Sendable {
         case unsupportedRegistry
     }
 
-    private struct RegistryVersion: Decodable {
-        let version: Int
-    }
-
     private struct Registry: Codable {
         static let currentVersion = 3
 
@@ -325,15 +321,9 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private func loadRegistry(from store: any ThrowingKeyValueStoring) throws -> Registry {
         guard let value = try store.object(forKey: Self.registryKey) else { return Registry() }
         guard let data = value as? Data else { throw StoreError.unsupportedRegistry }
-        let decoder = PropertyListDecoder()
-        let version = try decoder.decode(RegistryVersion.self, from: data).version
-        if version == 1 || version == 2 {
-            // Discard records written by the earlier download search implementations.
-            try store.removeObject(forKey: Self.registryKey)
-            return Registry()
-        }
-        guard version == Registry.currentVersion else { throw StoreError.unsupportedRegistry }
-        return try decoder.decode(Registry.self, from: data)
+        let registry = try PropertyListDecoder().decode(Registry.self, from: data)
+        guard registry.version == Registry.currentVersion else { throw StoreError.unsupportedRegistry }
+        return registry
     }
 
     private func persist(_ registry: Registry, to store: any ThrowingKeyValueStoring) throws {

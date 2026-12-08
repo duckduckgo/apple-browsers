@@ -519,13 +519,13 @@ struct UserText {
     // MARK: Error Pages
     static let tabErrorTitle = NSLocalizedString("tab.error.title", value: "Failed to open page", comment: "Tab error title")
     static let errorPageHeader = NSLocalizedString("page.error.header", value: "DuckDuckGo can’t load this page.", comment: "Error page heading text")
-    static let offlineGamesCardTitle = NSLocalizedString("offline-games.card.title", value: "DuckDuckGo Games", comment: "Title of the card on the no-connection error page that offers games that work offline")
+    static let offlineGamesCardTitle = NSLocalizedString("offline-games.card.title", value: "Stuck offline? Play a game", comment: "Title of the card on the no-connection error page that offers games that work offline")
     static let offlineGamesCardPlay = NSLocalizedString("offline-games.card.play", value: "Play", comment: "Button on the no-connection error page's games card that opens the games")
-    static let offlineGamesCardSubtitleWithoutCount = NSLocalizedString("offline-games.card.subtitle.no-count", value: "Games that work without a connection", comment: "Subtitle of the no-connection error page's games card when the number of games is unknown")
+    static let offlineGamesCardSubtitleWithoutCount = NSLocalizedString("offline-games.card.subtitle.no-count", value: "Games that need no connection", comment: "Subtitle of the no-connection error page's games card when the number of games is unknown")
     static func offlineGamesCardSubtitle(gameCount: Int) -> String {
         let template = NSLocalizedString(
             "offline-games.card.subtitle",
-            value: "%d games that work without a connection",
+            value: "%d games, no connection needed",
             comment: "Subtitle of the no-connection error page's games card, with the number of games"
         )
         return String.localizedStringWithFormat(template, gameCount)

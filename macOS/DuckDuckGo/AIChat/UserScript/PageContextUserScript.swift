@@ -32,16 +32,28 @@ struct PageContextCollectionPayload: Codable {
     let error: String?
 }
 
-/// With `pageContextError` set, `pageContext` is nil and Duck.ai shows its "No page content available" error.
-struct PageContextResponse: Codable, Equatable {
-    enum PageContextError: String, Codable {
-        case unavailable
+/// With `pageContextError` set, `pageContext` is nil and Duck.ai shows an error for it instead of attaching a page.
+struct PageContextResponse: Codable, Equatable, Sendable {
+    typealias PageContextError = AIChatPageContextError
+
+    private enum CodingKeys: String, CodingKey {
+        case pageContext
+        case pageContextError
     }
 
     let pageContext: AIChatPageContextData?
     var pageContextError: PageContextError?
+    /// Native-only: marks the answer to a collect the user asked for, so an attach waiting on it takes
+    /// the error as its result. An unavailable linked page carries the same error but isn't that answer.
+    var isCollectionFailure = false
 
+    /// A linked page that failed to load.
     static let unavailable = PageContextResponse(pageContext: nil, pageContextError: .unavailable)
+
+    /// A collect the user asked for that produced nothing to attach.
+    static func collectionFailed(_ error: PageContextError) -> PageContextResponse {
+        PageContextResponse(pageContext: nil, pageContextError: error, isCollectionFailure: true)
+    }
 }
 
 struct SelectionContextResponse: Codable {

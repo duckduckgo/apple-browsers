@@ -56,7 +56,8 @@ struct PasswordManagerPromoOfferDecider {
         self.keyValueStore = keyValueStore
     }
 
-    var offer: PasswordManagerPromoOffer? {
+    /// What to offer right now, or `nil` for nothing.
+    func decideOffer() -> PasswordManagerPromoOffer? {
         guard
             availability.isExtensionManagementAvailable,
             featureFlagger.isFeatureOn(.passwordManagerExtensionPromos),
@@ -74,7 +75,8 @@ struct PasswordManagerPromoOfferDecider {
             return (identifier, listing)
         }
 
-        let isOneInstalled = passwordManagers.contains { store.status(for: $0.identifier) == .installed }
+        // Every known one counts: internal users can install some the catalog doesn't list.
+        let isOneInstalled = ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
         guard !passwordManagers.isEmpty, !isOneInstalled else {
             return nil
         }

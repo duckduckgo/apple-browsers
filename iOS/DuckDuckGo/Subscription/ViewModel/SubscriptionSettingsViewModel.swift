@@ -72,6 +72,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var isShowingUpgradeView: Bool = false
         var pendingUpgradeTier: String?
         var subscriptionInfo: DuckDuckGoSubscription?
+        var displayedRenewalStatus: DuckDuckGoSubscription.Status?
         var isLoadingSubscriptionInfo: Bool = false
         var cancelPendingDowngradeDetails: String?
         var cancelDowngradeTransactionStatus: CancelDowngradeOverlayStatus?
@@ -170,7 +171,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     }
 
     var isEligibleToCancel: Bool {
-        state.subscriptionInfo?.status == .autoRenewable && isAppleSubscriptionWithCancellationFlowEnabled
+        state.displayedRenewalStatus == .autoRenewable && isAppleSubscriptionWithCancellationFlowEnabled
     }
 
     private var isAppleSubscriptionWithCancellationFlowEnabled: Bool {
@@ -333,6 +334,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 Logger.subscription.log("No subscription available — resetting subscription state")
                 state.isLoadingSubscriptionInfo = false
                 state.subscriptionInfo = nil
+                state.displayedRenewalStatus = nil
                 state.subscriptionDetails = ""
                 state.cancelPendingDowngradeDetails = nil
                 return false
@@ -507,9 +509,14 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     }
 
     @MainActor
-    private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription, date: Date, product: String, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
+    private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription,
+                                                  date: Date,
+                                                  product: String,
+                                                  billingPeriod: DuckDuckGoSubscription.BillingPeriod,
+                                                  renewalStatus: DuckDuckGoSubscription.Status? = nil) {
         state.cancelPendingDowngradeDetails = nil
         state.subscriptionInfo = subscription
+        state.displayedRenewalStatus = renewalStatus ?? subscription.status
 
         // Check for pending plan first (downgrade scheduled) — only show downgrade copy when pending tier differs from current
         if let pendingPlan = subscription.firstPendingPlan,
@@ -526,7 +533,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
         let hasActiveTrialOffer = subscription.hasActiveTrialOffer
 
-        switch subscription.status {
+        switch state.displayedRenewalStatus {
         case .autoRenewable:
             if hasActiveTrialOffer {
                 state.subscriptionDetails = UserText.renewingTrialSubscriptionInfo(billingPeriod: billingPeriod, renewalDate: date)
@@ -631,9 +638,10 @@ final class SubscriptionSettingsViewModel: ObservableObject {
             let url = subscriptionManager.url(for: .manageSubscriptionsInAppStore)
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                 do {
+                    let wasAutoRenewing = state.displayedRenewalStatus == .autoRenewable
                     try await AppStore.showManageSubscriptions(in: windowScene)
                     cancellationInstrumentation.manageSubscriptionSheetShown()
-                    await refetchAndDetectCancellation(since: subscriptionBefore, entry: entry)
+                    await manageSubscriptionsSheetDidClose(wasAutoRenewing: wasAutoRenewing, subscriptionBefore: subscriptionBefore, entry: entry)
                 } catch {
                     cancellationInstrumentation.appStoreSheetFailed(error)
                     self.openURL(url)
@@ -644,12 +652,43 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
     }
 
-    @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry) async {
-        // Force a refetch so the status reflects any change made in the App Store, and update Settings with it.
-        _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: true, loadingIndicator: false)
-        guard subscriptionBefore.status == .autoRenewable,
-              state.subscriptionInfo?.status == .notAutoRenewable else { return }
-        cancellationInstrumentation.appStoreSubscriptionCancelled(entry: entry, subscription: subscriptionBefore)
+    @MainActor
+    func manageSubscriptionsSheetDidClose(wasAutoRenewing: Bool,
+                                          subscriptionBefore: DuckDuckGoSubscription,
+                                          entry: SubscriptionCancellationEntry) async {
+        guard let willAutoRenew = await storeKitWillAutoRenew() else { return }
+        showAppleRenewalStatus(willAutoRenew: willAutoRenew)
+        if wasAutoRenewing && !willAutoRenew {
+            cancellationInstrumentation.appStoreSubscriptionCancelled(entry: entry, subscription: subscriptionBefore)
+        }
+    }
+
+    // TODO: Call from the undo flow https://app.asana.com/1/137249556945/task/1220346546977103
+    /// Called by the undo flow once Keep Subscription completes.
+    @MainActor
+    func confirmRenewalStatusAfterAppleSheet(expectedWillAutoRenew: Bool) async -> Bool {
+        guard await storeKitWillAutoRenew() == expectedWillAutoRenew else { return false }
+        showAppleRenewalStatus(willAutoRenew: expectedWillAutoRenew)
+        return true
+    }
+
+    @MainActor
+    private func showAppleRenewalStatus(willAutoRenew: Bool) {
+        // Apple's result only replaces a renewal state; any other backend status, such as expired, wins.
+        guard let subscription = state.subscriptionInfo,
+              subscription.status == .autoRenewable || subscription.status == .notAutoRenewable else { return }
+        updateSubscriptionsStatusMessage(subscription: subscription,
+                                         date: subscription.expiresOrRenewsAt,
+                                         product: subscription.productId,
+                                         billingPeriod: subscription.billingPeriod,
+                                         renewalStatus: willAutoRenew ? .autoRenewable : .notAutoRenewable)
+    }
+
+    @MainActor
+    private func storeKitWillAutoRenew() async -> Bool? {
+        guard let subscription = state.subscriptionInfo, subscription.platform == .apple else { return nil }
+        let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
+        return await subscriptionManager.storePurchaseManager().willAutoRenew(productID: productID)
     }
 
     private func manageStripeSubscription() async {

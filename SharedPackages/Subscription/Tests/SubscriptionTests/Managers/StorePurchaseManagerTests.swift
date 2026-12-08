@@ -57,6 +57,72 @@ final class StorePurchaseManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testWillAutoRenewReturnsRenewalStatusOfCachedProduct() async {
+        // Given
+        let monthlyProduct = createMonthlyProduct()
+        monthlyProduct.willAutoRenewResult = false
+        let yearlyProduct = createYearlyProduct()
+        yearlyProduct.willAutoRenewResult = true
+        mockProductFetcher.mockProducts = [monthlyProduct, yearlyProduct]
+        await sut.updateAvailableProducts()
+
+        // When
+        let monthlyWillAutoRenew = await sut.willAutoRenew(productID: monthlyProduct.id)
+        let yearlyWillAutoRenew = await sut.willAutoRenew(productID: yearlyProduct.id)
+
+        // Then
+        XCTAssertEqual(monthlyWillAutoRenew, false)
+        XCTAssertEqual(yearlyWillAutoRenew, true)
+    }
+
+    @MainActor
+    func testWillAutoRenewReturnsNilWhenRenewalInfoIsUnavailable() async {
+        // Given
+        let monthlyProduct = createMonthlyProduct()
+        monthlyProduct.willAutoRenewResult = nil
+        mockProductFetcher.mockProducts = [monthlyProduct]
+        await sut.updateAvailableProducts()
+
+        // When
+        let willAutoRenew = await sut.willAutoRenew(productID: monthlyProduct.id)
+
+        // Then
+        XCTAssertNil(willAutoRenew)
+    }
+
+    @MainActor
+    func testWillAutoRenewReturnsNilWithoutFetchingWhenProductIsNotCached() async {
+        // Given
+        let monthlyProduct = createMonthlyProduct()
+        monthlyProduct.willAutoRenewResult = true
+        mockProductFetcher.mockProducts = [monthlyProduct]
+        await sut.updateAvailableProducts()
+        let fetchCountBefore = mockProductFetcher.fetchCount
+
+        // When
+        let willAutoRenew = await sut.willAutoRenew(productID: "com.test.other")
+
+        // Then
+        XCTAssertNil(willAutoRenew)
+        XCTAssertEqual(mockProductFetcher.fetchCount, fetchCountBefore)
+    }
+
+    @MainActor
+    func testWillAutoRenewReturnsNilWithoutFetchingWhenNoProductsAreCached() async {
+        // Given
+        let monthlyProduct = createMonthlyProduct()
+        monthlyProduct.willAutoRenewResult = true
+        mockProductFetcher.mockProducts = [monthlyProduct]
+
+        // When
+        let willAutoRenew = await sut.willAutoRenew(productID: monthlyProduct.id)
+
+        // Then
+        XCTAssertNil(willAutoRenew)
+        XCTAssertEqual(mockProductFetcher.fetchCount, 0)
+    }
+
+    @MainActor
     func testUpdateAvailableProductsWithError() async {
         // Given
         mockProductFetcher.fetchError = MockProductError.fetchFailed
@@ -745,6 +811,7 @@ private class MockSubscriptionProduct: StoreProduct {
     private let mockIsEligibleForFreeTrial: Bool
 
     var eligibilityAfterRefresh: Bool?
+    var willAutoRenewResult: Bool?
 
     init(id: String,
          displayName: String = "Mock Product",
@@ -776,6 +843,10 @@ private class MockSubscriptionProduct: StoreProduct {
 
     func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult {
         fatalError("Not implemented for tests")
+    }
+
+    func willAutoRenew() async -> Bool? {
+        willAutoRenewResult
     }
 
     static func == (lhs: MockSubscriptionProduct, rhs: MockSubscriptionProduct) -> Bool {

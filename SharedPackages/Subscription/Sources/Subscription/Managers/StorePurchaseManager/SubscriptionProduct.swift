@@ -71,6 +71,11 @@ public protocol SubscriptionProduct {
     /// - Returns: The result of the purchase attempt.
     /// - Throws: An error if the purchase fails.
     func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult
+
+    /// Reads from StoreKit on this device whether Apple will renew this subscription.
+    /// - Returns: `true` if renewal is on, `false` if it is off, or `nil` if there is no subscription to it
+    ///   on this device's Apple ID or its renewal info is unavailable.
+    func willAutoRenew() async -> Bool?
 }
 @available(iOS 15.0, *)
 struct AppStoreSubscriptionProduct: SubscriptionProduct {
@@ -148,6 +153,10 @@ struct AppStoreSubscriptionProduct: SubscriptionProduct {
     public func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult {
         return try await product.purchase(options: options)
     }
+
+    public func willAutoRenew() async -> Bool? {
+        await product.willAutoRenew()
+    }
 }
 
 /// Protocol that captures the Product interface required by AppStoreSubscriptionProduct
@@ -176,6 +185,7 @@ protocol StoreProduct {
     /// - Returns: The result of the purchase attempt.
     /// - Throws: An error if the purchase fails or encounters issues.
     func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult
+    func willAutoRenew() async -> Bool?
 }
 
 /// Extends StoreKit's Product to conform to StoreProduct.
@@ -217,4 +227,26 @@ extension Product: StoreProduct {
             return await subscription.isEligibleForIntroOffer
         }
     }
+
+    func willAutoRenew() async -> Bool? {
+        let statuses = (try? await subscription?.status) ?? []
+        let renewals = statuses.compactMap { status -> StoreKitRenewal? in
+            guard let transaction = try? status.transaction.payloadValue,
+                  let renewalInfo = try? status.renewalInfo.payloadValue else { return nil }
+            return StoreKitRenewal(productID: transaction.productID,
+                                   purchaseDate: transaction.purchaseDate,
+                                   willAutoRenew: renewalInfo.willAutoRenew)
+        }
+        return Self.latestWillAutoRenew(for: id, in: renewals)
+    }
+
+    static func latestWillAutoRenew(for productID: String, in renewals: [StoreKitRenewal]) -> Bool? {
+        renewals.filter { $0.productID == productID }.max { $0.purchaseDate < $1.purchaseDate }?.willAutoRenew
+    }
+}
+
+struct StoreKitRenewal {
+    let productID: String
+    let purchaseDate: Date
+    let willAutoRenew: Bool
 }

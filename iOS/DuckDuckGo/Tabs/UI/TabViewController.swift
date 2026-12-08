@@ -3505,11 +3505,32 @@ extension TabViewController: WKNavigationDelegate {
         }
     }
 
-    /// Single-page sites show another page without loading one, so its content isn't translated. The offer stays, for
-    /// the same site, so the menu can translate the new content.
+    /// Single-page sites show another page without loading one. The offer stays, for the same site, so the menu can
+    /// translate the new content.
+    /// Remove this once single-page sites are supported properly, with new content translated as it arrives.
     private func forgetTranslationIfLeavingPage(for newURL: URL) {
         guard let pageTranslationOffer, Self.isOtherPage(newURL, than: pageTranslationOffer.url) else { return }
         self.pageTranslationOffer = PageTranslationOffer(offer: pageTranslationOffer.offer, showsBanner: false, url: newURL)
+        guard isPageTranslated else {
+            forgetPageTranslation()
+            return
+        }
+        // Some sites only change the path and keep the translated text. Once the new content has had time to show,
+        // it's new only if it reads in the page's language again.
+        let pageLoad = pageLoads
+        Task { [weak self] in
+            try? await Task.sleep(interval: Self.translatedContentCheckDelay)
+            guard let self, pageLoads == pageLoad, isPageTranslated, let webView, webView.url?.path == newURL.path,
+                  let language = await pageTranslationOfferProvider?.pageLanguage(in: webView),
+                  pageLoads == pageLoad, pageTranslationOffer.offer.isSourceLanguage(language) else { return }
+            forgetPageTranslation()
+        }
+    }
+
+    /// How long a single-page site gets to show the new page's content before its language is checked.
+    private static let translatedContentCheckDelay: TimeInterval = 0.5
+
+    private func forgetPageTranslation() {
         cancelPageTranslation()
         translatedPageID = nil
     }

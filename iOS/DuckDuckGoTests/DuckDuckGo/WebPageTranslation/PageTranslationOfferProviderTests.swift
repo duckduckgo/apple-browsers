@@ -67,6 +67,14 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertEqual(decision, .banner(TranslationOffer(source: "fr", target: "en", pairID: "fr-en", downloadBytes: 1)))
     }
 
+    func testReadsThePageLanguageWithoutTheOfferRules() async throws {
+        let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
+        // French for a French reader has no offer, but its language is still read.
+        let provider = try makeProvider(deviceLanguages: ["fr-FR"])
+        let language = await provider.pageLanguage(in: webView)
+        XCTAssertEqual(language, "fr")
+    }
+
     func testOfferShowsTheBanner() async throws {
         let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
         let provider = try makeProvider(deviceLanguages: ["en-US"])

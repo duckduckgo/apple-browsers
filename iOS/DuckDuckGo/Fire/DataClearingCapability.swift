@@ -17,28 +17,22 @@
 //  limitations under the License.
 //
 
-import Core
 import Foundation
-import PrivacyConfig
-import FeatureFlags_iOS
 
 protocol DataClearingCapable {
     var isFireButtonRefinementsEnabled: Bool { get }
 }
 
 enum DataClearingCapability {
-    static func create(using featureFlagger: FeatureFlagger,
-                       fireModeCapability: FireModeCapable = FireModeCapability.create()) -> DataClearingCapable {
-        DataClearingDefaultCapability(featureFlagger: featureFlagger, fireModeCapability: fireModeCapability)
+    static func create(fireModeCapability: FireModeCapable = FireModeCapability.create()) -> DataClearingCapable {
+        DataClearingDefaultCapability(fireModeCapability: fireModeCapability)
     }
 }
 
 struct DataClearingDefaultCapability: DataClearingCapable {
-    private let featureFlagger: FeatureFlagger
     private let fireModeCapability: FireModeCapable
 
-    init(featureFlagger: FeatureFlagger, fireModeCapability: FireModeCapable) {
-        self.featureFlagger = featureFlagger
+    init(fireModeCapability: FireModeCapable) {
         self.fireModeCapability = fireModeCapability
     }
 
@@ -46,11 +40,10 @@ struct DataClearingDefaultCapability: DataClearingCapable {
         if #available(iOS 17, *) {
             // On iOS 17+ the refinements are gated on fire mode being enabled.
             fireModeCapability.isFireModeEnabled
-                && featureFlagger.isFeatureOn(for: FeatureFlag.fireButtonRefinements)
         } else {
             // Fire mode requires iOS 17+ so it's never enabled on older OSes,
             // but the refinements should still apply independently.
-            featureFlagger.isFeatureOn(for: FeatureFlag.fireButtonRefinements)
+            true
         }
     }
 }

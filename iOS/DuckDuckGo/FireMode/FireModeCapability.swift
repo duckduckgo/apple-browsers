@@ -19,15 +19,13 @@
 
 import Core
 import Foundation
-import PrivacyConfig
-import FeatureFlags_iOS
 
 /// Protocol for resolving fire mode feature state.
 ///
-/// Fire mode is only enabled when the `fireMode` feature flag is enabled AND iOS 17 is available.
+/// Fire mode is only enabled when iOS 17 is available.
 protocol FireModeCapable {
     /// Whether fire mode is enabled.
-    /// This requires the `fireMode` feature flag to be enabled and iOS 17+ availability.
+    /// This requires iOS 17+ availability.
     var isFireModeEnabled: Bool { get }
 }
 
@@ -35,13 +33,13 @@ enum FireModeCapability {
 
     static let isFireModeEnabledKey = "com.duckduckgo.fireMode.session.enabled"
 
-    /// Evaluate the feature flag once and persist the result for the session.
+    /// Evaluate availability once and persist the result for the session.
     /// Must be called early in the app launch sequence, before any consumer
     /// reads `isFireModeEnabled`, so that every component sees the same value.
-    static func resolve(using featureFlagger: FeatureFlagger) {
+    static func resolve() {
         let enabled: Bool
         if #available(iOS 17, *) {
-            enabled = featureFlagger.isFeatureOn(for: FeatureFlag.fireMode)
+            enabled = true
         } else {
             enabled = false
         }

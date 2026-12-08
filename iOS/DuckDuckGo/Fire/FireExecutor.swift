@@ -208,7 +208,7 @@ class FireExecutor: FireExecuting {
         self.idManager = idManager
         self.dataStoreWarmupWorker = dataStoreWarmupWorker
         self.fireModeCapability = FireModeCapability.create()
-        self.dataClearingCapability = DataClearingCapability.create(using: featureFlagger)
+        self.dataClearingCapability = DataClearingCapability.create()
         self.historyCleanerProvider = historyCleanerProvider ??
         { dataStore, isFireMode in
             let nativeHandler: DuckAiNativeStorageHandling? = isFireMode

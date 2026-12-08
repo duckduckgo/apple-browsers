@@ -226,18 +226,27 @@ class DownloadManager: DownloadManaging {
         }
     }
     
-    private func moveToDownloadDirectoryIfNeeded(_ download: Download) throws {
-        guard !download.temporary else { return }
-        guard let location = download.location else { throw CocoaError(.fileNoSuchFile) }
-
-        downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
-        let destination = downloadsDirectoryHandler.downloadsDirectory.appendingPathComponent(download.filename)
-        if let downloadMetadataStore {
-            try downloadMetadataStore.saveDownload(from: location, to: destination, sourceURL: download.url, origin: download.origin)
-        } else {
-            try FileManager.default.moveItem(at: location, to: destination)
+    private func move(_ download: Download, toPath path: URL, recordMetadata: Bool) {
+        guard let location = download.location else { return }
+        do {
+            let newPath = path.appendingPathComponent(download.filename)
+            // Read the original file's identity before the destination can be replaced.
+            let identity = recordMetadata ? downloadMetadataStore?.identityForRecording(at: location, origin: download.origin) : nil
+            try? FileManager.default.removeItem(at: newPath)
+            try FileManager.default.moveItem(at: location, to: newPath)
+            download.location = newPath
+            if let identity, case .regular(let siteDomain) = download.origin {
+                downloadMetadataStore?.recordSavedDownload(at: newPath, identity: identity, sourceURL: download.url, siteDomain: siteDomain)
+            }
+        } catch {
+            Logger.general.error("Error moving file to downloads directory: \(error.localizedDescription, privacy: .public)")
         }
-        download.location = destination
+    }
+
+    private func moveToDownloadDirectoryIfNeeded(_ download: Download, recordMetadata: Bool) {
+        guard !download.temporary else { return }
+        downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
+        move(download, toPath: downloadsDirectoryHandler.downloadsDirectory, recordMetadata: recordMetadata)
     }
 }
 
@@ -254,9 +263,7 @@ extension DownloadManager {
             Logger.general.error("Failed to generate unique filename: \(error.localizedDescription, privacy: .public)")
             throw DownloadError.failedToGenerateUniqueFilename(underlying: error)
         }
-        let list = downloadingFilenames
-            .union(downloadedFilenames)
-            .union(downloadMetadataStore?.pendingDeletionFileNames ?? [])
+        let list = downloadingFilenames.union(downloadedFilenames)
 
         var fileExtension = downloadsDirectoryHandler.downloadsDirectory.appendingPathComponent(filename).pathExtension
         fileExtension = fileExtension.count > 0 ? ".\(fileExtension)" : ""
@@ -313,21 +320,11 @@ extension DownloadManager {
 }
 
 extension DownloadManager: DownloadDelegate {
-    @discardableResult
-    func downloadDidFinish(_ download: Download, error: Error?) -> Error? {
-        var completionError = error
-        if error == nil {
-            do {
-                try moveToDownloadDirectoryIfNeeded(download)
-            } catch {
-                Logger.general.error("Failed to move file to Downloads")
-                completionError = error
-            }
-        }
-
+    func downloadDidFinish(_ download: Download, error: Error?) {
+        moveToDownloadDirectoryIfNeeded(download, recordMetadata: error == nil)
         var userInfo: [AnyHashable: Any] = [UserInfoKeys.download: download]
-        if let completionError {
-            userInfo[UserInfoKeys.error] = completionError
+        if let error = error {
+            userInfo[UserInfoKeys.error] = error
         } else if !download.temporary && !download.hasBeenSeenInDownloads {
             unseenDownloadsAvailable = true
             // The Fire button keeps downloaded files, so it keeps the names of the unseen ones too.
@@ -339,7 +336,6 @@ extension DownloadManager: DownloadDelegate {
         downloadList.remove(download)
 
         notificationCenter.post(name: .downloadFinished, object: nil, userInfo: userInfo)
-        return completionError
     }
 }
 

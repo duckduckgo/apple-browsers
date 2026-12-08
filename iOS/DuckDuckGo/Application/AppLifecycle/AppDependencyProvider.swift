@@ -98,11 +98,7 @@ final class AppDependencyProvider: DependencyProvider {
     let contentScopeExperimentsManager: ContentScopeExperimentsManaging
 
     let storageCache = StorageCache()
-    let downloadManager: DownloadManager = {
-        let directory = DownloadsDirectoryHandler()
-        return DownloadManager(downloadsDirectoryHandler: directory,
-                               downloadMetadataStore: DownloadMetadataStore(downloadsDirectory: directory.downloadsDirectory))
-    }()
+    let downloadManager: DownloadManager
     let autofillLoginSession = AutofillLoginSession()
     lazy var autofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager()
 
@@ -222,6 +218,13 @@ final class AppDependencyProvider: DependencyProvider {
             self.featureFlagger = defaultFeatureFlagger
             featureFlagger = defaultFeatureFlagger
         }
+
+        let downloadsDirectory = DownloadsDirectoryHandler()
+        let downloadMetadataStore = DownloadMetadataStore(downloadsDirectory: downloadsDirectory.downloadsDirectory, isEnabled: { [featureFlagger] in
+            ChatToBrowserToolCallingFeature(featureFlagger: featureFlagger).isAvailable
+                && featureFlagger.isFeatureOn(.aiChatBrowserToolSearchDownloads)
+        })
+        downloadManager = DownloadManager(downloadsDirectoryHandler: downloadsDirectory, downloadMetadataStore: downloadMetadataStore)
 
         isSitePermissionsEnabled = Self.isSitePermissionsSupportedOS()
         isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch = featureFlagger.isFeatureOn(.duckAIAndInputLiquidGlass)

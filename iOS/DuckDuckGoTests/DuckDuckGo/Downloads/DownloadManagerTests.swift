@@ -345,6 +345,77 @@ class DownloadManagerTests: XCTestCase {
         XCTAssertFalse(handler.downloadsDirectoryExists(), "Directory should not exist after temporary download")
     }
 
+    func testReplacesDestinationAndReportsSuccessWhenMetadataStoreCannotOpen() throws {
+        let handler = DownloadsDirectoryHandler()
+        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, isEnabled: { true }) { _ in
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        let notifications = NotificationCenter()
+        let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler, downloadMetadataStore: store)
+        let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: "collision.zip")
+        let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
+                                                          downloadSession: setup.session,
+                                                          origin: .regular(siteDomain: nil)))
+        let source = try XCTUnwrap(setup.session.temporaryFilePath)
+        let replacement = Data("replacement".utf8)
+        try replacement.write(to: source)
+        handler.createDownloadsDirectoryIfNeeded()
+        let destination = handler.downloadsDirectory.appendingPathComponent(download.filename)
+        try Data("existing".utf8).write(to: destination)
+
+        let finished = expectation(description: "Download completed")
+        let observer = notifications.addObserver(forName: .downloadFinished, object: nil, queue: nil) { notification in
+            XCTAssertNil(notification.userInfo?[DownloadManager.UserInfoKeys.error])
+            finished.fulfill()
+        }
+        defer { notifications.removeObserver(observer) }
+        manager.startDownload(download)
+        wait(for: [finished], timeout: 5)
+
+        XCTAssertEqual(download.location, destination)
+        XCTAssertEqual(try Data(contentsOf: destination), replacement)
+    }
+
+    func testFilenameCanBeReusedWhileUndoIsAvailable() throws {
+        let handler = DownloadsDirectoryHandler()
+        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, isEnabled: { true })
+        let manager = DownloadManager(downloadsDirectoryHandler: handler, downloadMetadataStore: store)
+        let file = handler.downloadsDirectory.appendingPathComponent("undo.zip")
+        let undoDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        store.beginDeletion(of: [file], in: undoDirectory)
+        defer { store.endDeletion(in: undoDirectory) }
+
+        let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: "undo.zip")
+        defer {
+            if let source = setup.session.temporaryFilePath {
+                try? FileManager.default.removeItem(at: source)
+            }
+        }
+        let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
+                                                          downloadSession: setup.session,
+                                                          origin: .fire))
+        XCTAssertEqual(download.filename, file.lastPathComponent)
+    }
+
+    func testMissingTemporaryFilePreservesSessionCompletionResult() throws {
+        let notifications = NotificationCenter()
+        let manager = DownloadManager(notifications)
+        let setup = MockSessionSetup(mimeType: "model/vnd.usdz+zip", downloadManager: manager)
+        let source = try XCTUnwrap(setup.session.temporaryFilePath)
+        try FileManager.default.removeItem(at: source)
+        let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
+                                                          downloadSession: setup.session,
+                                                          temporary: true))
+
+        let finished = expectation(description: "Session completion returned")
+        manager.startDownload(download) { error in
+            XCTAssertNil(error)
+            finished.fulfill()
+        }
+        wait(for: [finished], timeout: 5)
+        XCTAssertNil(download.location)
+    }
+
     // MARK: - New downloads count
 
     func testWhenUnseenDownloadIsActiveThenItCounts() throws {

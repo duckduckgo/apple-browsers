@@ -22,7 +22,7 @@ import WebKit
 import Core
 
 protocol DownloadDelegate: AnyObject {
-    func downloadDidFinish(_ download: Download, error: Error?) -> Error?
+    func downloadDidFinish(_ download: Download, error: Error?)
 }
 
 class Download: NSObject, Identifiable, ObservableObject {
@@ -112,16 +112,15 @@ extension Download: DownloadSessionDelegate {
     }
 
     func downloadSession(_ session: DownloadSession, didFinishWith result: Result<URL, Error>) {
-        let error: Error?
         switch result {
         case .success(let location):
             self.location = renameFile(location, newFilename: filename)
-            error = self.location == nil ? CocoaError(.fileNoSuchFile) : nil
-        case .failure(let sessionError):
-            error = sessionError
+            delegate?.downloadDidFinish(self, error: nil)
+            completionBlock?(nil)
+        case .failure(let error):
+            delegate?.downloadDidFinish(self, error: error)
+            completionBlock?(error)
         }
-        let completionError = delegate?.downloadDidFinish(self, error: error) ?? error
-        completionBlock?(completionError)
     }
 
 }

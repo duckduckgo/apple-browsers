@@ -211,6 +211,10 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
     }
 
     @objc private func customizeButtonTapped() {
+        // UIKit drops a presentation while another is on screen or in flight, such as on a double
+        // tap, and nothing would then report the sheet closing.
+        guard presentedViewController == nil else { return }
+
         let model = NewTabPageCustomizationModel(returnSettings: returnSettings)
         model.reportOpening()
         let customizationViewController = NewTabPageCustomizationViewController(model: model)
@@ -218,7 +222,12 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             guard let self else { return }
             delegate?.newTabPageDidRequestSettings(self)
         }
+        customizationViewController.onDismissed = { [weak self] in
+            guard let self else { return }
+            delegate?.newTabPageDidCloseCustomization(self)
+        }
 
+        delegate?.newTabPageDidOpenCustomization(self)
         present(customizationViewController, animated: true)
     }
 
@@ -796,5 +805,11 @@ extension RedesignedNewTabPageViewController: UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         updateStickySearchInput()
+    }
+
+    // A drag rather than every offset change, so restoring the resting scroll position does not
+    // count as the user scrolling.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        delegate?.newTabPageDidScroll(self)
     }
 }

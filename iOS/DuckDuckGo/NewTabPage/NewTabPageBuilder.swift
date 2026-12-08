@@ -109,6 +109,10 @@ struct NewTabPageBuilder {
             guard let newTabPage else { return }
             newTabPage.delegate?.newTabPageDidRequestFaviconsFetcherOnboarding(newTabPage)
         }
+        favoritesModel.onUserChangedExpansion = {
+            guard let newTabPage else { return }
+            newTabPage.delegate?.newTabPageDidChangeFavoritesExpansion(newTabPage)
+        }
 
         let page = RedesignedNewTabPageViewController(blocks: [
             NewTabPageSwiftUIBlock(id: .welcome, rootView: NewTabPageWelcomeView(

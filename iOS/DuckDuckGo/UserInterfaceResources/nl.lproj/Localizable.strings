@@ -2956,6 +2956,9 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Ga terug naar…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Ga terug naar";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Terug naar %1$@, %2$@";
 

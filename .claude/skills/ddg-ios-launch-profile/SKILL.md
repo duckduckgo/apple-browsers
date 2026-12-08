@@ -54,6 +54,8 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
+| `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
+| `settings.syncNotifications.permissionCardDismissed` | Bool | Saved | Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false. |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |
 | `duckAI.addressBar`, `.searchInput`, `.browsingMenu`, `.voiceSearch`, `.tabSwitcher` | Bool | Saved | Duck.ai entry points; `searchInput` is the search and Duck.ai toggle in the address bar |
 | `duckAI.defaultOmnibarMode` | `search`, `duckAI`, `lastUsed` | Saved | Mode the address bar starts in (needs the `aiChatOmnibarDefaultPosition` flag) |
@@ -65,6 +67,8 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
 | `debug.subscription.simulatedState` * | String: `signedOut`, `signedOutWinBackEligible`, `signedInNoSubscription`, `expired`, `expiredWinBackEligible`, `activeMissingEntitlements`, `active`, `activeFreeTrial` or `none` | Saved | Shows this fake subscription state in Settings instead of the real one; `none` removes it |
+| `debug.segmentSkip.analyticsEnabled` | Bool | Saved | Segment Skip analytics consent, as the Ad Blocking debug screen sets it; it counts only while Segment Skip is on |
+| `debug.segmentSkip.shouldHideDisclosure` | Bool | Saved | Pins the Segment Skip analytics disclaimer hidden (`true`) or shown (`false`); turning Segment Skip on while it shows grants consent. Set `segmentSkip` too: while no mode is stored, Settings re-pins it from the default |
 | `debug.syncEnvironment` | `Production`, `Development` | Saved | Sync server; use it signed out of Sync |
 | `debug.daysSinceInstall` | Int ≥ 0 | Saved | Install date that many days back, as Remote Messaging's "Set Days Since Installed" sets it; a fresh install's first statistics request can still reset it to today, so relaunch with the profile before relying on it |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |

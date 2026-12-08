@@ -108,6 +108,9 @@ extension DebugScreensViewModel {
             .view(title: "Ad Blocking", { d in
                 AdBlockingDebugView(keyValueStore: d.keyValueStore)
             }),
+            .view(title: "Segment Skip", { d in
+                SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
+            }),
             .view(title: "AI Chat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
                                 aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,

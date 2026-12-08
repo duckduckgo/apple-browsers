@@ -602,6 +602,7 @@ extension MainViewController {
         ])
         inputVC.didMove(toParent: self)
         viewCoordinator.unifiedToggleInputViewController = inputVC
+        newChatHintsPresenter?.pinToInputCard()
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {
@@ -738,6 +739,7 @@ extension MainViewController {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) {
                 self?.recomputeNavigationBarContainerHeightIfNeeded()
             }
+            self?.refreshFocusedNewTabPagePose()
         }
     }
 
@@ -1276,7 +1278,7 @@ extension MainViewController {
     /// Selects presentation only. The content controller and its view stay installed for the session.
     func updateUnifiedInputContentPresentation(presentation: NewTabPageInputPresentation, isOnAITab: Bool) {
         let surface = presentation.redesignedFocusedSurface(isOnAITab: isOnAITab, isOnWebPage: currentTab?.link != nil)
-        let isWebPageSurfaceAvailable = NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable
+        let isWebPageSurfaceAvailable = NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable
         let contentViewController = unifiedToggleInputCoordinator?.contentViewController
         contentViewController?.redesignedFocusedSurface =
             surface == .webPage && !isWebPageSurfaceAvailable ? nil : surface
@@ -1754,7 +1756,20 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidRequestAIVoiceChat() {
-        onDuckAIVoiceModeRequested()
+        let isEmptyDuckAIChat = currentTab?.isAITab == true && unifiedToggleInputCoordinator?.hasSubmittedPrompt == false
+        guard featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat), isEmptyDuckAIChat else {
+            onDuckAIVoiceModeRequested()
+            return
+        }
+        startDuckAIVoiceMode(from: .addressBar, entrySource: isPad ? .ipadTogglePrompt : .addressBarPrompt, staysInCurrentTab: true)
+    }
+
+    func unifiedToggleInputDidRequestAIVoiceChatInCurrentChat() {
+        pixelFiring?.fire(Pixel.Event.voiceEntryPointTapped,
+                          options: .parameters([PixelParameters.source: VoiceEntryPointSource.duckAIChat.rawValue]))
+        guard !presentNoMicPermissionReminderIfNeeded() else { return }
+        unifiedToggleInputCoordinator?.dismissOmnibarKeyboard()
+        unifiedToggleInputCoordinator?.startVoiceSessionInCurrentChat()
     }
 
     func unifiedToggleInputDidRequestAIChat(prefilledText: String) {

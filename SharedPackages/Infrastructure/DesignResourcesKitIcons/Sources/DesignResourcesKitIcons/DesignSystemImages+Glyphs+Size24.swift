@@ -27,6 +27,7 @@ extension DesignSystemImages.Glyphs.Size24 {
     public static var arrowCircleDownLeft: DesignSystemImage { .init(resource: .arrowCircleDownLeft24) }
     public static var arrowIndent: DesignSystemImage { .init(resource: .arrowIndent24) }
     public static var arrowUpLeft: DesignSystemImage { .init(resource: .arrowUpLeft24) }
+    public static var bellNotification: DesignSystemImage { .init(resource: .bellNotification24) }
     public static var block: DesignSystemImage { .init(resource: .block24) }
     public static var blockRecolorable: DesignSystemImage { .init(resource: .blockRecolorable24) }
     public static var bookmarksSolid: DesignSystemImage { .init(resource: .bookmarksSolid24) }

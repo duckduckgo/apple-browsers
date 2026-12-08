@@ -18,4 +18,5 @@
 
 extension DesignSystemImages.Color.Size72 {
     public static var fire: DesignSystemImage { .init(resource: .fireColor72) }
+    public static var syncActivity: DesignSystemImage { .init(resource: .syncActivityColor72) }
 }

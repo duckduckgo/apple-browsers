@@ -22,7 +22,9 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var aiChatRecolorable: DesignSystemImage { .init(resource: .aiChatRecolorable16) }
     public static var aiChatSolid: DesignSystemImage { .init(resource: .aiChatSolid16) }
     public static var aiChatSolidNew: DesignSystemImage { .init(resource: .aiChatSolidNew16) }
+    public static var aiSummary: DesignSystemImage { .init(resource: .aiSummary16) }
     public static var alertSolid: DesignSystemImage { .init(resource: .alertSolid16) }
+    public static var answer: DesignSystemImage { .init(resource: .answer16) }
     public static var arrowCircleDown: DesignSystemImage { .init(resource: .arrowCircleDown16) }
     public static var arrowCircleLeft: DesignSystemImage { .init(resource: .arrowCircleLeft16) }
     public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp16) }
@@ -32,6 +34,7 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var aThruZ: DesignSystemImage { .init(resource: .aThruZ16) }
     public static var audioSolid: DesignSystemImage { .init(resource: .audioSolid16) }
     public static var bookmarksBook: DesignSystemImage { .init(resource: .bookmarksBook16) }
+    public static var bug: DesignSystemImage { .init(resource: .bug16) }
     public static var calculator: DesignSystemImage { .init(resource: .calculator16) }
     public static var calendar: DesignSystemImage { .init(resource: .calendar16) }
     public static var calendarDate: DesignSystemImage { .init(resource: .calendarDate16) }
@@ -41,6 +44,7 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var chart: DesignSystemImage { .init(resource: .chart16) }
     public static var chartPie: DesignSystemImage { .init(resource: .chartPie16) }
     public static var chatNew: DesignSystemImage { .init(resource: .chatNew16) }
+    public static var chatTranscript: DesignSystemImage { .init(resource: .chatTranscript16) }
     public static var checkbox: DesignSystemImage { .init(resource: .checkbox16) }
     public static var checkRecolorable: DesignSystemImage { .init(resource: .checkRecolorable16) }
     public static var checkSolid: DesignSystemImage { .init(resource: .checkSolid16) }
@@ -49,12 +53,14 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var clearRecolorable: DesignSystemImage { .init(resource: .clearRecolorable16) }
     public static var clearSmall: DesignSystemImage { .init(resource: .clearSmall16) }
     public static var closeSolidAltRecolorable: DesignSystemImage { .init(resource: .closeSolidAltRecolorable16) }
+    public static var code: DesignSystemImage { .init(resource: .code16) }
     public static var contract: DesignSystemImage { .init(resource: .contract16) }
     public static var convert: DesignSystemImage { .init(resource: .convert16) }
     public static var copyWin: DesignSystemImage { .init(resource: .copyWin16) }
     public static var darkMode: DesignSystemImage { .init(resource: .darkMode16) }
     public static var darkTheme: DesignSystemImage { .init(resource: .darkTheme16) }
     public static var dashboard: DesignSystemImage { .init(resource: .dashboard16) }
+    public static var define: DesignSystemImage { .init(resource: .define16) }
     public static var deviceDesktopLock: DesignSystemImage { .init(resource: .deviceDesktopLock16) }
     public static var deviceLaptopUnlock: DesignSystemImage { .init(resource: .deviceLaptopUnlock16) }
     public static var deviceMobileUnlock: DesignSystemImage { .init(resource: .deviceMobileUnlock16) }
@@ -63,6 +69,7 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var downloading: DesignSystemImage { .init(resource: .downloading16) }
     public static var emailAdd: DesignSystemImage { .init(resource: .emailAdd16) }
     public static var emailCheck: DesignSystemImage { .init(resource: .emailCheck16) }
+    public static var emoji: DesignSystemImage { .init(resource: .emoji16) }
     public static var erase: DesignSystemImage { .init(resource: .erase16) }
     public static var favoriteRemove: DesignSystemImage { .init(resource: .favoriteRemove16) }
     public static var favoritesNewtab: DesignSystemImage { .init(resource: .favoritesNewtab16) }
@@ -85,6 +92,8 @@ extension DesignSystemImages.Glyphs.Size16 {
     public static var meanings: DesignSystemImage { .init(resource: .meanings16) }
     public static var menuCircle: DesignSystemImage { .init(resource: .menuCircle16) }
     public static var menuDotsVertical: DesignSystemImage { .init(resource: .menuDotsVertical16) }
+    public static var menuList: DesignSystemImage { .init(resource: .menuList16) }
+    public static var messageShort: DesignSystemImage { .init(resource: .messageShort16) }
     public static var news: DesignSystemImage { .init(resource: .news16) }
     public static var notification: DesignSystemImage { .init(resource: .notification16) }
     public static var openInAlt: DesignSystemImage { .init(resource: .openInAlt16) }

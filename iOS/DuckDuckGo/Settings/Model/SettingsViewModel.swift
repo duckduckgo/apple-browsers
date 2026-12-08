@@ -41,6 +41,7 @@ import Networking
 import FeatureFlags_iOS
 import PixelKit
 import SitePermissions
+import WideEvent
 
 enum YouTubeAdBlockingStorageKeys: String, StorageKeyDescribing {
     case youTubeAdBlockingEnabled = "com_duckduckgo_ios_youTubeAdBlockingEnabled"
@@ -130,6 +131,8 @@ final class SettingsViewModel: ObservableObject {
     // Subscription Dependencies
     let subscriptionManager: any SubscriptionManager
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
+    private let wideEvent: WideEventManaging
+    private let expirationReminderScheduler: SubscriptionExpirationReminderScheduling
     private var subscriptionSignOutObserver: Any?
     var duckPlayerContingencyHandler: DuckPlayerContingencyHandler {
         DefaultDuckPlayerContingencyHandler(privacyConfigurationManager: privacyConfigurationManager)
@@ -244,6 +247,18 @@ final class SettingsViewModel: ObservableObject {
 
     var meetsLocaleRequirement: Bool {
         runPrerequisitesDelegate?.meetsLocaleRequirement ?? false
+    }
+
+    var subscriptionFlowContext: SubscriptionFlowContext {
+        SubscriptionFlowContext(
+            subscriptionManager: subscriptionManager,
+            subscriptionFeatureAvailability: subscriptionFeatureAvailability,
+            userScriptsDependencies: userScriptsDependencies,
+            internalUserDecider: userScriptsDependencies.internalUserDecider,
+            dataBrokerProtectionViewControllerProvider: dataBrokerProtectionViewControllerProvider,
+            wideEvent: wideEvent,
+            featureFlagger: featureFlagger,
+            expirationReminderScheduler: expirationReminderScheduler)
     }
 
     /// Whether this customer can use PIR: the feature flag is on and the app exposes a PIR view controller.
@@ -863,9 +878,20 @@ final class SettingsViewModel: ObservableObject {
             get: { self.segmentSkipPreferences.setting },
             set: {
                 self.objectWillChange.send()
-                self.segmentSkipPreferences.setting = $0
+                if self.segmentSkipPreferences.select($0) {
+                    self.pixelFiring?.fire(SegmentSkipPixel.settingsUpdated($0), frequency: .dailyAndCount)
+                }
             }
         )
+    }
+
+    /// Turning Segment Skip on while this is shown grants its analytics consent.
+    var isSegmentSkipDisclaimerVisible: Bool {
+        segmentSkipPreferences.isDisclaimerVisible
+    }
+
+    func segmentSkipPickerOpened() {
+        pixelFiring?.fire(SegmentSkipPixel.settingsClicked, frequency: .dailyAndCount)
     }
 
     func setYouTubeAnalyticsEnabled(_ enabled: Bool) {
@@ -1138,7 +1164,9 @@ final class SettingsViewModel: ObservableObject {
          autoplaySettings: AutoplaySettings = DefaultAutoplaySettings(),
          darkReaderFeatureSettings: DarkReaderFeatureSettings,
          adBlockingAvailability: AdBlockingAvailabilityProviding,
-         sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled
+         sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled,
+         wideEvent: WideEventManaging,
+         expirationReminderScheduler: SubscriptionExpirationReminderScheduling
     ) {
 
         self.isSitePermissionsEnabled = sitePermissionsEnabled
@@ -1149,6 +1177,8 @@ final class SettingsViewModel: ObservableObject {
         self.legacyViewProvider = legacyViewProvider
         self.subscriptionManager = subscriptionManager
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
+        self.wideEvent = wideEvent
+        self.expirationReminderScheduler = expirationReminderScheduler
         self.voiceSearchHelper = voiceSearchHelper
         self.deepLinkTarget = deepLink
         self.opensAtDataClearing = deepLink == .dataClearing
@@ -1288,6 +1318,10 @@ extension SettingsViewModel {
         } else {
             try? youTubeAdBlockingStorage.set(adBlockingAvailability.defaultYouTubeAdBlockingEnabled,
                                               for: \YouTubeAdBlockingKeys.shouldHideYouTubeAdBlockingDisclosure)
+        }
+        // Same reasoning for the Segment Skip analytics disclaimer.
+        if isSegmentSkipAvailable {
+            segmentSkipPreferences.pinDisclosure()
         }
 
         self.state = SettingsState(
@@ -1677,10 +1711,10 @@ extension SettingsViewModel {
         presentLegacyView(.autofill)
     }
 
-    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true) {
+    @MainActor func shouldPresentSyncViewWithSource(_ source: String? = nil, animated: Bool = true, showDeviceActivity: Bool = false) {
         state.syncSource = source
         defer { state.syncSource = nil }
-        presentLegacyView(.sync(nil), animated: animated)
+        presentLegacyView(.sync(nil, showDeviceActivity: showDeviceActivity), animated: animated)
     }
 
     func openEmailProtection() {
@@ -1803,8 +1837,10 @@ extension SettingsViewModel {
         
         case .addToDock:
             presentViewController(legacyViewProvider.addToDock, modal: true)
-        case .sync(let pairingInfo):
-            pushViewController(legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo), animated: animated)
+        case .sync(let pairingInfo, let showDeviceActivity):
+            let controller = legacyViewProvider.syncSettings(source: state.syncSource, pairingInfo: pairingInfo)
+            if showDeviceActivity { controller.showDeviceActivity() }
+            pushViewController(controller, animated: animated)
         case .appIcon: pushViewController(legacyViewProvider.appIconSettings(onChange: { [weak self] appIcon in
             self?.state.appIcon = appIcon
         }))

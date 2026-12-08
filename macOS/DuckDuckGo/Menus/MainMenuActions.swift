@@ -35,6 +35,7 @@ import Persistence
 import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
+import SegmentSkipPrefixList
 import Subscription
 import SwiftUI
 import Utilities
@@ -846,6 +847,15 @@ extension AppDelegate {
     @objc func resetFavorites(_ sender: Any?) {
         let favoriteIDs = bookmarkManager.list?.favoriteBookmarks.map(\.id) ?? []
         bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
+    }
+
+    /// Checks now, even with the feature off.
+    @objc func forceRefreshSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.forceRefresh() }
+    }
+
+    @objc func clearSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.clearStoredList() }
     }
 
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {

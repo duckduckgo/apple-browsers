@@ -260,12 +260,12 @@ final class OnboardingUserScriptTests: XCTestCase {
 
     @MainActor
     func testShouldShowTopSitesPicker_ReturnsManagerAnswer() async throws {
-        mockManager.topSitesPickerAnswerStub = TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/"])
+        mockManager.topSitesPickerAnswerStub = TopSitesPickerAnswer(show: true)
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "shouldShowTopSitesPicker"))
 
         let result = try await handler([:], WKScriptMessage.mock())
 
-        XCTAssertEqual(result as? TopSitesPickerAnswer, TopSitesPickerAnswer(show: true, existingFavorites: ["https://www.youtube.com/"]))
+        XCTAssertEqual(result as? TopSitesPickerAnswer, TopSitesPickerAnswer(show: true))
     }
 
     @MainActor

@@ -59,6 +59,7 @@ struct Launching: LaunchingHandling {
     private let didFinishLaunchingStartTime = CFAbsoluteTimeGetCurrent()
 
     private let configuration: AppConfiguration
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
     private let services: AppServices
     private let mainCoordinator: MainCoordinator
     private let launchTaskManager = LaunchTaskManager()
@@ -68,7 +69,10 @@ struct Launching: LaunchingHandling {
 
     // MARK: - Handle application(_:didFinishLaunchingWithOptions:) logic here
 
-    init() throws {
+    init(startupFailureInstrumentation: any StartupFailureInstrumentation) throws {
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+        startupFailureInstrumentation.recordUserReturnedToApp()
         let launchBackgroundTask = LaunchBackgroundTask(featureFlagger: featureFlagger)
         defer { launchBackgroundTask.end() }
 
@@ -124,6 +128,12 @@ struct Launching: LaunchingHandling {
         // Pre-mark existing installs (before statistics load) so first_prompt_new_install can only fire on brand-new installs.
         DuckAIFirstPromptNewInstallCohort.assignIfNeeded(statisticsStore: StatisticsUserDefaults())
 
+        // Mark brand-new installs (before statistics load) so the redesigned New Tab Page rollout can target them separately.
+        NewTabPageRedesignNewUserCohort.assignIfNeeded(
+            storage: appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring(),
+            statisticsStore: StatisticsUserDefaults()
+        )
+
         // MARK: - Service Initialization (continued)
         // Create and initialize remaining core services
         // These services are instantiated early in the app lifecycle for two main reasons:
@@ -148,6 +158,7 @@ struct Launching: LaunchingHandling {
                                       keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                       faviconStoring: favicons,
                                       duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+        syncService.registerAuditLogBackgroundTask(featureFlagger: featureFlagger)
         launchBreadcrumb.mark(.sync)
 
         let webExtensionManagerHolder = WebExtensionManagerHolder()
@@ -186,6 +197,8 @@ struct Launching: LaunchingHandling {
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -194,6 +207,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
@@ -247,8 +261,7 @@ struct Launching: LaunchingHandling {
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
-            timeLimit: ContextualOnboardingTimeLimit(featureFlagger: featureFlagger,
-                                                     privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
+            timeLimit: ContextualOnboardingTimeLimit(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
             timeLimitReporter: reportingService.onboardingPixelReporter
         )
 
@@ -428,6 +441,7 @@ struct Launching: LaunchingHandling {
                                               whatsNewRepository: whatsNewRepository,
                                               sharedSecureVault: configuration.persistentStoresConfiguration.sharedSecureVault,
                                               wideEvent: AppDependencyProvider.shared.wideEvent,
+                                              subscriptionExpirationReminderScheduler: AppDependencyProvider.shared.subscriptionExpirationReminderScheduler,
                                               onboardingManager: onboardingManager,
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
@@ -452,7 +466,10 @@ struct Launching: LaunchingHandling {
         )
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
-            inactivityStateStore: inactivityStateStore
+            inactivityStateStore: inactivityStateStore,
+            handleAppAction: { action in
+                (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
+            }
         )
 
         let vpnService = VPNService(mainCoordinator: mainCoordinator,
@@ -519,6 +536,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,
@@ -649,12 +667,22 @@ struct Launching: LaunchingHandling {
         }
 
         // Translation gets its own store, so its cached manifest never shares a file with app settings.
-        guard let keyValueStore = try? KeyValueFileStore(location: applicationSupport, name: "WebPageTranslationStore") else {
+        let instrumentation = WebPageTranslationInstrumentation()
+        let keyValueStore: KeyValueFileStore
+        do {
+            keyValueStore = try KeyValueFileStore(location: applicationSupport, name: "WebPageTranslationStore")
+        } catch {
+            instrumentation.report(.setupFailed(.modelStore, error: error))
             return nil
         }
 
         let modelsDirectory = applicationSupport.appendingPathComponent("WebPageTranslation")
-        return try? TranslationModels(directory: modelsDirectory, keyValueStore: keyValueStore)
+        do {
+            return try TranslationModels(directory: modelsDirectory, keyValueStore: keyValueStore, report: { instrumentation.report($0) })
+        } catch {
+            instrumentation.report(.setupFailed(.modelStore, error: error))
+            return nil
+        }
     }
 
     private func logAppLaunchTime() {
@@ -667,6 +695,7 @@ struct Launching: LaunchingHandling {
 
     private var appDependencies: AppDependencies {
         .init(
+            startupFailureInstrumentation: startupFailureInstrumentation,
             mainCoordinator: mainCoordinator,
             services: services,
             launchTaskManager: launchTaskManager,

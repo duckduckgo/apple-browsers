@@ -20,6 +20,7 @@
 #if DEBUG || ALPHA
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import Core
 import DDGSync
@@ -37,7 +38,8 @@ extension IOSLaunchSettings {
                           aiChatDebugSettings: AIChatDebugSettingsHandling,
                           statistics: StatisticsUserDefaults,
                           customConfigurationURLs urlStore: CustomConfigurationURLStoring,
-                          appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+                          appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
          duckAICustomURL(aiChatDebugSettings),
@@ -47,6 +49,19 @@ extension IOSLaunchSettings {
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
         + [subscriptionSimulatedState(appKeyValueStore)]
+        + segmentSkipAnalytics(keyValueStore)
+    }
+
+    /// The same stored flags as the Segment Skip section of the Ad Blocking debug screen.
+    static func segmentSkipAnalytics(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+        [LaunchSetting("debug.segmentSkip.analyticsEnabled",
+                       summary: "Stores the Segment Skip analytics consent.") { (isOn: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).analyticsEnabled = isOn
+        },
+         LaunchSetting("debug.segmentSkip.shouldHideDisclosure",
+                       summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
+        }]
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {

@@ -92,7 +92,7 @@ class BookmarksViewController: UIViewController, UITableViewDelegate {
     private lazy var moreBarButtonItem = UIBarButtonItem(customView: moreButton)
     private lazy var moreButton: UIButton = {
         let button = UIButton(type: .system)
-        button.setImage(DesignSystemImages.Glyphs.Size24.moreApple, for: .normal)
+        button.setImage(DesignSystemImages.Glyphs.Size24.menuDotsHorizontal, for: .normal)
         button.showsMenuAsPrimaryAction = true
         button.tintColor = UIColor(designSystemColor: .icons)
         return button

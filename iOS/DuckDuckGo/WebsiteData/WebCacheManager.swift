@@ -232,8 +232,6 @@ public class WebCacheManager: WebsiteDataManaging {
     /// checks fireproofing on the displayName, then filters by whether the domain was visited.
     /// This matches the behavior of "Burn All" for consistency.
     public func clear(dataStore: any DDGWebsiteDataStore, forDomains domains: [String], isFireMode: Bool) async -> WebsiteDataClearingResult {
-        let optimized = featureFlagger.isFeatureOn(.singleTabBurnOptimization)
-
         // Normalize visited domains to eTLD+1 upfront for matching against data records
         let tld = TLD()
         let visitedETLDplus1 = Set(domains.compactMap { tld.eTLDplus1($0) ?? $0 })
@@ -249,7 +247,7 @@ public class WebCacheManager: WebsiteDataManaging {
         let scope = Scope.limited(dataRecords: dataRecordInScope, cookies: cookieInScope)
         await performMigrationIfNeeded(dataStoreIDManager: dataStoreIDManager, cookieStorage: cookieStorage, destinationStore: dataStore)
         let excludedDataTypes = scheduleDeferredRemovalIfEnabled(ofSites: visitedETLDplus1, isFireMode: isFireMode)
-        return await clearData(inDataStore: dataStore, withFireproofing: fireproofing, scope: scope, optimized: optimized, excludedDataTypes: excludedDataTypes)
+        return await clearData(inDataStore: dataStore, withFireproofing: fireproofing, scope: scope, excludedDataTypes: excludedDataTypes)
     }
 
     public func cancelMemoryCacheCleanup(isFireMode: Bool) async {
@@ -312,14 +310,12 @@ extension WebCacheManager {
     private func clearData(inDataStore dataStore: any DDGWebsiteDataStore,
                            withFireproofing fireproofing: Fireproofing,
                            scope: Scope,
-                           optimized: Bool = false,
                            excludedDataTypes: Set<String>) async -> WebsiteDataClearingResult {
         let startTime = CACurrentMediaTime()
 
         var safelyRemovableInterval = WideEvent.MeasuredInterval.startingNow()
         let safelyRemovableResult = await clearDataForSafelyRemovableDataTypes(fromStore: dataStore,
                                                                                scope: scope,
-                                                                               optimized: optimized,
                                                                                excludedDataTypes: excludedDataTypes)
         safelyRemovableInterval.complete()
 
@@ -328,7 +324,7 @@ extension WebCacheManager {
         fireproofableDataInterval.complete()
 
         var cookiesInterval = WideEvent.MeasuredInterval.startingNow()
-        let cookiesResult = await clearCookiesForNonFireproofedDomains(fromStore: dataStore, usingFireproofing: fireproofing, scope: scope, optimized: optimized)
+        let cookiesResult = await clearCookiesForNonFireproofedDomains(fromStore: dataStore, usingFireproofing: fireproofing, scope: scope)
         cookiesInterval.complete()
 
         var observationsInterval = WideEvent.MeasuredInterval.startingNow()
@@ -360,7 +356,6 @@ extension WebCacheManager {
     @MainActor
     private func clearDataForSafelyRemovableDataTypes(fromStore dataStore: some DDGWebsiteDataStore,
                                                       scope: Scope,
-                                                      optimized: Bool,
                                                       excludedDataTypes: Set<String>) async -> Result<Void, Error> {
         let removableTypes = Self.safelyRemovableWebsiteDataTypes.subtracting(excludedDataTypes)
         switch scope {
@@ -368,8 +363,7 @@ extension WebCacheManager {
             await dataStore.removeData(ofTypes: removableTypes, modifiedSince: Date.distantPast)
         case .limited(let dataRecords, _):
             // Listing the memory cache waits for every web view, so it's left out when the cleaner removes it.
-            let types = optimized ? Self.safelyRemovableWebsiteDataTypes : WKWebsiteDataStore.allWebsiteDataTypes()
-            let allRecords = await dataStore.dataRecords(ofTypes: types.subtracting(excludedDataTypes))
+            let allRecords = await dataStore.dataRecords(ofTypes: removableTypes)
             let removableRecords = allRecords.filter { record in
                 dataRecords(record.displayName)
             }
@@ -397,8 +391,7 @@ extension WebCacheManager {
     @MainActor
     private func clearCookiesForNonFireproofedDomains(fromStore dataStore: any DDGWebsiteDataStore,
                                                       usingFireproofing fireproofing: Fireproofing,
-                                                      scope: Scope,
-                                                      optimized: Bool) async -> Result<Void, Error> {
+                                                      scope: Scope) async -> Result<Void, Error> {
         let cookieStore = dataStore.httpCookieStore
         let cookies = await cookieStore.allCookies()
 
@@ -407,7 +400,7 @@ extension WebCacheManager {
             return !fireproofed && scope.cookiesEvaluator(cookie)
         }
 
-        if optimized {
+        if case .limited = scope {
             await withTaskGroup(of: Void.self) { group in
                 var cookies = cookiesToRemove.makeIterator()
                 for _ in 0..<8 {

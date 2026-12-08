@@ -82,6 +82,17 @@ final class AIChatTabOpenerTests: XCTestCase {
         XCTAssertEqual(mockManager.insertAIChatTabRequestingOpenSettingsCalls.count, 1)
     }
 
+    @MainActor
+    func testDefaultModelSettingsTriggerShowsSettingsAtTheDefaultModelPickerInARegularWindow() {
+        let mockManager = WindowControllersManagerMock()
+        let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared, aiChatTabManaging: mockManager)
+
+        opener.openAIChatTab(with: .defaultModelSettings, behavior: .newTab(selected: true))
+
+        XCTAssertEqual(mockManager.showAIChatSettingsInRegularWindowCalls, [.defaultModelPicker])
+        XCTAssertTrue(mockManager.insertAIChatTabRequestingOpenSettingsCalls.isEmpty, "Preferences keep their own route")
+    }
+
     // MARK: - Entry point pixel
 
     private func makeOpener(_ mockManager: WindowControllersManagerMock, pixelFiring: PixelKitMock? = nil) -> AIChatTabOpener {

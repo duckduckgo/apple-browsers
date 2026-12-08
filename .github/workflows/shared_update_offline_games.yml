@@ -14,17 +14,31 @@ jobs:
       contents: write
       pull-requests: write
     env:
-      OFFLINE_GAMES_ASANA_TASK_URL: https://app.asana.com/1/137249556945/task/1221253538627318
+      ASANA_PROJECT_ID: "1220743049711416"
+      ASANA_SECTION_ID: "1220743049711419" # Incoming
+      OWNER: jotaemepereira
+      PR_BRANCH: update-offline-games
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
+      # create-pull-request replaces the whole body of an open PR, so carry its task link over.
+      - name: Find the open PR's Asana task
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          task_url="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$PR_BRANCH" --state open --json body --jq '.[0].body // ""' \
+            | sed -n 's|^Task/Issue URL: *\(https://app\.asana\.com/[^ ]*\).*|\1|p' | head -1)"
+          echo "task_url=${task_url}" >> "$GITHUB_OUTPUT"
+
       - name: Update offline games
         id: update
         env:
           OFFLINE_GAMES_SUMMARY: ${{ runner.temp }}/offline-games-summary.md
+          OFFLINE_GAMES_ASANA_TASK_URL: ${{ steps.existing.outputs.task_url }}
         run: |
           output="$(bash ./scripts/update_offline_games.sh)"
           echo "$output"
@@ -39,6 +53,7 @@ jobs:
           fi
 
       - name: Create or update PR
+        id: create-pr
         if: steps.update.outputs.version != ''
         uses: peter-evans/create-pull-request@v8
         with:
@@ -46,9 +61,42 @@ jobs:
             SharedPackages/BrowserServicesKit/Sources/OfflineGames/Resources/games/
             SharedPackages/BrowserServicesKit/Sources/OfflineGames/games-offline.json
           # One branch, so a newer build updates the open PR instead of opening another.
-          branch: update-offline-games
+          branch: ${{ env.PR_BRANCH }}
           commit-message: Update offline games to ${{ steps.update.outputs.version }}
           title: Update offline games to ${{ steps.update.outputs.version }}
           body: ${{ steps.update.outputs.body }}
-          reviewers: jotaemepereira
+          reviewers: ${{ env.OWNER }}
+
+      - name: Create Asana task
+        id: create-asana-task
+        if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
+        env:
+          ASANA_ACCESS_TOKEN: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          VERSION: ${{ steps.update.outputs.version }}
+          PR_URL: ${{ steps.create-pr.outputs.pull-request-url }}
+        run: |
+          mapping="$(curl -fLSs "https://raw.githubusercontent.com/duckduckgo/apple-toolbox/main/actions/asana-get-user-id-for-github-handle/github-asana-user-id-mapping.yml")"
+          assignee="$(echo "$mapping" | grep "^${OWNER}:" | awk '{print $2}' | tr -d '"')" || true
+          [ -n "$assignee" ] || echo "::warning::No Asana user found for ${OWNER}"
+
+          payload="$(jq -n --arg project "$ASANA_PROJECT_ID" --arg section "$ASANA_SECTION_ID" \
+            --arg name "Update offline games to ${VERSION}" --arg notes "PR: ${PR_URL}" --arg assignee "$assignee" \
+            '{data: ({memberships: [{project: $project, section: $section}], name: $name, notes: $notes}
+              + (if $assignee == "" then {} else {assignee: $assignee} end))}')"
+          task_id="$(curl -fLSs "https://app.asana.com/api/1.0/tasks" \
+            --header "Authorization: Bearer ${ASANA_ACCESS_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "$payload" | jq -r '.data.gid')"
+          echo "task_url=https://app.asana.com/0/0/${task_id}/f" >> "$GITHUB_OUTPUT"
+
+      - name: Add the Asana task to the PR
+        if: steps.create-asana-task.outputs.task_url
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+          TASK_URL: ${{ steps.create-asana-task.outputs.task_url }}
+        run: |
+          gh pr view -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --json body --jq '.body' \
+            | sed "s|^Task/Issue URL:.*|Task/Issue URL: ${TASK_URL}|" \
+            | gh pr edit -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --body-file -
 

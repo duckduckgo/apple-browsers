@@ -66,6 +66,17 @@ final class StatisticsUserDefaultsTests: XCTestCase {
         XCTAssertFalse(testee.hasInstallStatistics)
     }
 
+    func testWhenAtbAndVariantChangeThenCombinedValueUsesCurrentDefaults() {
+        userDefaults.set(Constants.variant, forKey: Constants.variantKey)
+        XCTAssertNil(testee.atbWithVariant)
+
+        userDefaults.set(Constants.atb, forKey: Constants.atbKey)
+        XCTAssertEqual(testee.atbWithVariant, "v123-4ru")
+
+        userDefaults.removeObject(forKey: Constants.variantKey)
+        XCTAssertEqual(testee.atbWithVariant, Constants.atb)
+    }
+
     func testWhenValuesAreWrittenThenLegacyKeysContainExpectedRepresentations() {
         testee.installDate = Constants.installDate
         testee.atb = Constants.atb

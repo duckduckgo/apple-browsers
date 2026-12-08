@@ -22,6 +22,7 @@ import Core
 import FeatureFlags_iOS
 import Foundation
 import Persistence
+import PixelKit
 import PrivacyConfig
 
 private enum AtRiskSegmentMonitorStorageKeys: String, StorageKeyDescribing {
@@ -47,6 +48,7 @@ final class AtRiskSegmentMonitor {
     private let featureFlagger: FeatureFlagger
     private let storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>
     private let matchingSegments: () -> Set<AtRiskSegment>?
+    private let pixelFiring: PixelFiring?
     private let scheduleEvaluation: (@escaping () -> Void) -> Void
     private let dateProvider: () -> Date
     private let notificationCenter: NotificationCenter
@@ -55,12 +57,14 @@ final class AtRiskSegmentMonitor {
     init(featureFlagger: FeatureFlagger,
          storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>,
          matchingSegments: @escaping () -> Set<AtRiskSegment>?,
+         pixelFiring: PixelFiring? = PixelKit.shared,
          scheduleEvaluation: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .utility).async(execute: $0) },
          dateProvider: @escaping () -> Date = Date.init,
          notificationCenter: NotificationCenter = .default) {
         self.featureFlagger = featureFlagger
         self.storage = storage
         self.matchingSegments = matchingSegments
+        self.pixelFiring = pixelFiring
         self.scheduleEvaluation = scheduleEvaluation
         self.dateProvider = dateProvider
         self.notificationCenter = notificationCenter
@@ -88,12 +92,12 @@ final class AtRiskSegmentMonitor {
             return
         }
 
-        scheduleEvaluation { [matchingSegments, storage] in
+        scheduleEvaluation { [self] in
             guard let segments = matchingSegments() else {
                 try? storage.set(lastEvaluationDate, for: \.lastEvaluationDate)
                 return
             }
-            Self.report(segments)
+            report(segments)
         }
     }
 
@@ -105,10 +109,11 @@ final class AtRiskSegmentMonitor {
         try? storage.set(atbOffset, for: \.atbOffset)
     }
 
-    private static func report(_ segments: Set<AtRiskSegment>) {
-#if DEBUG
-        let result = segments.isEmpty ? "none" : segments.map(\.rawValue).sorted().joined(separator: ",")
-        Logger.lifecycle.info("At-risk segments: \(result, privacy: .public)")
-#endif
+    private func report(_ segments: Set<AtRiskSegment>) {
+        guard featureFlagger.isFeatureOn(.atRiskSegments), !segments.isEmpty else { return }
+        pixelFiring?.fire(AtRiskSegmentPixel.firstEntered(segments), frequency: .uniqueByName)
+        for segment in segments.sorted(by: { $0.pixelValue < $1.pixelValue }) {
+            pixelFiring?.fire(AtRiskSegmentPixel.entered(segment), frequency: .uniqueByNameAndParameters, options: .withoutAppVersion)
+        }
     }
 }

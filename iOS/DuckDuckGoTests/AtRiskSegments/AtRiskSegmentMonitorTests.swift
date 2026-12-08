@@ -22,6 +22,7 @@ import Core
 import FeatureFlags_iOS
 import Foundation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import Testing
 @testable import DuckDuckGo
 
@@ -33,14 +34,19 @@ struct AtRiskSegmentMonitorTests {
         var result: Set<AtRiskSegment>? = []
         let store = InMemoryThrowingKeyValueStore()
         let notificationCenter = NotificationCenter()
+        let pixelFiring = PixelKitMock()
+        let featureFlagger = MockFeatureFlagger()
+        var onEvaluate: () -> Void = {}
 
         func makeMonitor(flagOn: Bool = true) -> AtRiskSegmentMonitor {
-            AtRiskSegmentMonitor(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flagOn ? [.atRiskSegments] : []),
-                                 storage: store.throwingKeyedStoring(),
-                                 matchingSegments: { self.evaluations += 1; return self.result },
-                                 scheduleEvaluation: { $0() },
-                                 dateProvider: { self.now },
-                                 notificationCenter: notificationCenter)
+            featureFlagger.enabledFeatureFlags = flagOn ? [.atRiskSegments] : []
+            return AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                        storage: store.throwingKeyedStoring(),
+                                        matchingSegments: { self.evaluations += 1; self.onEvaluate(); return self.result },
+                                        pixelFiring: pixelFiring,
+                                        scheduleEvaluation: { $0() },
+                                        dateProvider: { self.now },
+                                        notificationCenter: notificationCenter)
         }
     }
 
@@ -111,6 +117,7 @@ struct AtRiskSegmentMonitorTests {
     @Test("Nothing is evaluated or stored while the flag is off", .timeLimit(.minutes(1)))
     func flagOffDoesNothing() throws {
         let context = Context()
+        context.result = [.daily]
         let monitor = context.makeMonitor(flagOn: false)
 
         monitor.evaluateIfNeeded()
@@ -120,6 +127,77 @@ struct AtRiskSegmentMonitorTests {
         let storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = context.store.throwingKeyedStoring()
         #expect(try storage.value(for: \.lastEvaluationDate) == nil)
         #expect(try storage.value(for: \.atbOffset) == nil)
+        #expect(context.pixelFiring.actualFireCalls.isEmpty)
         withExtendedLifetime(monitor) {}
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the flag off during an evaluation sends nothing", .timeLimit(.minutes(1)))
+    func flagTurnedOffDuringEvaluationFiresNothing() {
+        let context = Context()
+        context.result = [.daily]
+        context.onEvaluate = { context.featureFlagger.enabledFeatureFlags = [] }
+
+        context.makeMonitor().evaluateIfNeeded()
+
+        #expect(context.evaluations == 1)
+        #expect(context.pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No segments sends nothing", .timeLimit(.minutes(1)))
+    func noSegmentsFiresNothing() {
+        let context = Context()
+        context.makeMonitor().evaluateIfNeeded()
+        #expect(context.pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Segments send first entered once ever and entered once per segment", .timeLimit(.minutes(1)))
+    func segmentsFireBothPixels() {
+        let context = Context()
+        context.result = [.weekly, .daily]
+        context.makeMonitor().evaluateIfNeeded()
+        let calls = context.pixelFiring.actualFireCalls
+        #expect(calls.map(\.pixel.name) == ["at-risk-segments_first-entered_u", "at-risk-segments_entered", "at-risk-segments_entered"])
+        #expect(calls.map { $0.pixel.parameters ?? [:] } == [["segments": "daily,weekly"], ["segment": "daily"], ["segment": "weekly"]])
+        #expect(calls.map(\.frequency) == [.uniqueByName, .uniqueByNameAndParameters, .uniqueByNameAndParameters])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Entered leaves out the app version, so an app update doesn't send it again", .timeLimit(.minutes(1)))
+    func enteredOmitsAppVersion() {
+        let context = Context()
+        context.result = [.weekly, .daily]
+        context.makeMonitor().evaluateIfNeeded()
+        let calls = context.pixelFiring.actualFireCalls
+        #expect(calls.map(\.includeAppVersionParameter) == [true, false, false])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A segment entered on a later day is sent as entered", .timeLimit(.minutes(1)))
+    func laterSegmentFiresEntered() {
+        let context = Context()
+        let monitor = context.makeMonitor()
+        context.result = [.singleUse]
+        monitor.evaluateIfNeeded()
+        context.now.addTimeInterval(24 * 60 * 60)
+        context.result = [.singleUse, .daily]
+        monitor.evaluateIfNeeded()
+        let entered = context.pixelFiring.actualFireCalls.filter { $0.pixel.name == "at-risk-segments_entered" }
+        #expect(entered.map { $0.pixel.parameters?["segment"] } == ["single_use", "daily", "single_use"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An unknown result sends nothing, and the same-day retry sends the segments", .timeLimit(.minutes(1)))
+    func unknownResultFiresOnRetry() {
+        let context = Context()
+        let monitor = context.makeMonitor()
+        context.result = nil
+        monitor.evaluateIfNeeded()
+        #expect(context.pixelFiring.actualFireCalls.isEmpty)
+        context.result = [.weekly]
+        monitor.evaluateIfNeeded()
+        #expect(context.pixelFiring.actualFireCalls.map(\.pixel.name) == ["at-risk-segments_first-entered_u", "at-risk-segments_entered"])
     }
 }

@@ -20,6 +20,7 @@ import Foundation
 import Combine
 import Common
 import FoundationExtensions
+import WideEvent
 @_spi(Testing) import Networking
 
 @_spi(Testing)
@@ -99,14 +100,33 @@ public final class SubscriptionManagerMock: SubscriptionManager,
 
     // MARK: - Purchase and restore flows
 
-    public var appStorePurchaseFlow: any AppStorePurchaseFlow = AppStorePurchaseFlowMock()
+    /// The wide event the App Store purchase flow reports to when ``appStorePurchaseFlow`` isn't set.
+    public var wideEvent: WideEventManaging?
+
+    /// The flow returned by ``makeAppStorePurchaseFlow()``. When nil, the mock returns a real flow built around
+    /// ``resultStorePurchaseManager``, ``wideEvent`` and ``pendingTransactionHandler``, or an unconfigured
+    /// `AppStorePurchaseFlowMock` if there's no store purchase manager.
+    public var appStorePurchaseFlow: (any AppStorePurchaseFlow)?
     public func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
-        appStorePurchaseFlow
+        if let appStorePurchaseFlow { return appStorePurchaseFlow }
+        guard let resultStorePurchaseManager else { return AppStorePurchaseFlowMock() }
+        return DefaultAppStorePurchaseFlow(subscriptionManager: self,
+                                           storePurchaseManager: resultStorePurchaseManager,
+                                           appStoreRestoreFlow: makeAppStoreRestoreFlow(),
+                                           wideEvent: wideEvent,
+                                           pendingTransactionHandler: pendingTransactionHandler)
     }
 
-    public var appStoreRestoreFlow: any AppStoreRestoreFlow = AppStoreRestoreFlowMock()
+    /// The flow returned by ``makeAppStoreRestoreFlow()``. When nil, the mock returns a real flow built around
+    /// ``resultStorePurchaseManager`` and ``pendingTransactionHandler``, or an unconfigured
+    /// `AppStoreRestoreFlowMock` if there's no store purchase manager.
+    public var appStoreRestoreFlow: (any AppStoreRestoreFlow)?
     public func makeAppStoreRestoreFlow() -> any AppStoreRestoreFlow {
-        appStoreRestoreFlow
+        if let appStoreRestoreFlow { return appStoreRestoreFlow }
+        guard let resultStorePurchaseManager else { return AppStoreRestoreFlowMock() }
+        return DefaultAppStoreRestoreFlow(subscriptionManager: self,
+                                          storePurchaseManager: resultStorePurchaseManager,
+                                          pendingTransactionHandler: pendingTransactionHandler)
     }
 
     public var stripePurchaseFlow: any StripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))

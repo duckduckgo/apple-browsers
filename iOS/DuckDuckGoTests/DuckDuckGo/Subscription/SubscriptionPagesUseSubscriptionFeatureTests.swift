@@ -369,9 +369,8 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         let webView = MockURLWebView(url: originURL)
         let message = WKScriptMessage.mock(name: "subscriptionSelected", body: "", webView: webView)
 
-        let storeManager = StorePurchaseManagerMock()
-        storeManager.isEligibleForFreeTrialResult = true
-        mockSubscriptionManager.resultStorePurchaseManager = storeManager
+        mockSubscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        mockSubscriptionManager.isEligibleForFreeTrialResult = true
 
         let purchaseFlow = AppStorePurchaseFlowMock()
         purchaseFlow.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false, accountCreationDuration: nil))

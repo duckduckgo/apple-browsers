@@ -1307,6 +1307,26 @@ class BuildCurrentTests(unittest.TestCase):
         env.update_state(lambda st: st.__setitem__("runnerBuild", dict(source=env.runner_stamp())))
         self.assertEqual(self.device.Device.check_build_current()["source"], {"stamp": "now"})
 
+    def up_to_date(self):
+        """What `build` reports as already built, from a build whose xcodebuild then fails."""
+        d = self.device
+        with mock.patch.object(d.Device, "_ensure", return_value=False), \
+                mock.patch.object(d.Device, "udid", new_callable=mock.PropertyMock, return_value="UDID"), \
+                mock.patch.object(d.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)):
+            with self.assertRaises(env.Failed) as e:
+                d.Device("iphone").build()
+        return e.exception.extra["upToDate"]
+
+    def test_build_reports_up_to_date_parts_with_the_same_artifact_checks(self):
+        binary = os.path.join(self.device.APP, "DuckDuckGo")
+        env.update_state(lambda st: (st["appBuild"].__setitem__("stat", self.device._stat(binary)),
+                                     st.__setitem__("runnerBuild", dict(source=env.runner_stamp()))))
+        self.assertEqual(self.up_to_date(), ["app", "runner"])
+        with open(binary, "w") as f:
+            f.write("replaced binary")
+        os.remove(os.path.join(self.dd, "Build", "Products", "VRunner.xctestrun"))
+        self.assertEqual(self.up_to_date(), [])
+
     def test_no_records_means_build_both(self):
         env.update_state(lambda st: [st.pop(k, None) for k in ("appBuild", "runnerBuild")])
         with self.assertRaises(env.Failed) as e:

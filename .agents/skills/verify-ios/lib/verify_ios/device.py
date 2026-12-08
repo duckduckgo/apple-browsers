@@ -69,6 +69,21 @@ def native(locator):
     return loc["sel"]
 
 
+
+def _stat(path):
+    """[size, mtime_ns] of a build product, or None: a cheap check that it is still the one `build` made."""
+    try:
+        st = os.stat(path)
+        return [st.st_size, st.st_mtime_ns]
+    except OSError:
+        return None
+
+
+def _has_xctestrun():
+    products = f"{RUNNER_DD}/Build/Products"
+    return os.path.isdir(products) and any(f.endswith(".xctestrun") for f in os.listdir(products))
+
+
 class Device:
     def __init__(self, device):
         if device not in env.PORT_OFFSET:
@@ -165,9 +180,11 @@ class Device:
         source = env.source_stamp() if app else None
         runner_source = env.runner_stamp() if runner else None
         st = env.load_state()
-        out["upToDate"] = [part for part, stamp, product in (("app", source, os.path.exists(f"{APP}/DuckDuckGo")),
-                                                             ("runner", runner_source, os.path.isdir(f"{RUNNER_DD}/Build/Products")))
-                           if stamp and product and (st.get(f"{part}Build") or {}).get("source") == stamp]
+        app_rec, runner_rec = st.get("appBuild") or {}, st.get("runnerBuild") or {}
+        out["upToDate"] = [part for part, current in (
+            ("app", source and app_rec.get("source") == source and app_rec.get("stat") == _stat(f"{APP}/DuckDuckGo")),
+            ("runner", runner_source and runner_rec.get("source") == runner_source and _has_xctestrun()))
+            if current]   # the same checks as check_build_current, from stamps computed here anyway and no hashing
         for name, cmd in jobs:
             log = f"{HOME}/logs/{name}-build.log"
             t0 = time.time()
@@ -187,7 +204,8 @@ class Device:
             if env.source_stamp() != source:
                 env.update_state(lambda st: st.pop("appBuild", None))
                 raise Failed("the app source changed while it was building; build again")
-            built = dict(source=source, sha256=env.sha256(f"{APP}/DuckDuckGo"), at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+            built = dict(source=source, sha256=env.sha256(f"{APP}/DuckDuckGo"), stat=_stat(f"{APP}/DuckDuckGo"),
+                         at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
             env.update_state(lambda st: st.__setitem__("appBuild", built))
             out["appSha"] = built["sha256"]
         return out
@@ -205,8 +223,7 @@ class Device:
         elif env.source_stamp() != built["source"]:
             stale["app"] = "the app source changed since it was built"
         runner = st.get("runnerBuild")
-        products = f"{RUNNER_DD}/Build/Products"
-        if not runner or not os.path.isdir(products) or not any(f.endswith(".xctestrun") for f in os.listdir(products)):
+        if not runner or not _has_xctestrun():
             stale["runner"] = "no record of a runner build"
         elif env.runner_stamp() != runner["source"]:
             stale["runner"] = "the runner source changed since it was built"

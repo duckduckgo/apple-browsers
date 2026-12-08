@@ -13,21 +13,24 @@ no tool calls, no ids. Lines are filtered by a substring before they are parsed,
   the latest turn_context. Codex counts cache reads and cache writes inside input_tokens, so both are subtracted.
   Its session_meta line, which names the account, is never parsed.
 
-Reads are incremental: with a cache dir, each session keeps where it stopped in each file and the sums so far, so a
-command parses only the lines written since the session's previous verify command. A file that shrank or was replaced
-is read again from the start.
+Reads are incremental and streamed: with a cache dir, each session keeps where it stopped in each file and the sums so
+far, so a command parses only the lines written since the session's previous verify command. A file that shrank, was
+replaced or was rewritten (the last line read before changed) is read again from the start. The cache, owner
+only, holds digests of paths and message ids, never the ids or paths themselves.
 
 Checked against Claude Code (desktop, 2026-12) and Codex rollouts on 2026-12-07. Anything unreadable gives None.
 """
 import glob, hashlib, json, os, re, time
 
 from .schema import MODELS
+from .store import write_json
 
 FIELDS = ("input", "output", "cache_read", "cache_write")
 _ID = re.compile(r"[0-9A-Za-z_-]{8,64}")
 _CLAUDE = re.compile(r"(opus|sonnet|haiku|fable)-(\d)(?:[-.](\d))?")
 _GPT = re.compile(r"gpt-(\d)(?:\.(\d))?(?:-([a-z-]+))?")
-MAX_IDS = 20_000   # Claude message ids kept for de-duplication; older ones are folded into the sums
+MAX_IDS = 20_000   # Claude message ids kept with their counts; older ones are folded into the sums, digest kept
+TAIL = 1 << 20     # at most this much of the last line read must be unchanged to resume after it
 CACHE_DAYS = 7     # a session cache unused this long is deleted
 
 
@@ -93,63 +96,91 @@ def _codex_paths(environ, thread):
     return []
 
 
-def _new_lines(path, files, needles):
-    """Decoded lines of path containing a needle, from where files[path] says the last read stopped; only whole
-    lines are consumed. Returns (lines, reset): reset when the file shrank or was replaced, so the caller starts over."""
+def _digest(text):
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def _resumable(path, entry):
+    """Whether a file can be read on from its saved [ident, offset, n, digest of the n bytes before offset]: the end
+    of the last line read, which carries its own ids and time, so a rewrite of the same size still shows."""
+    if not entry:
+        return True
     try:
         st = os.stat(path)
-    except OSError:
-        return [], False
-    ident, (was, offset) = f"{st.st_dev}:{st.st_ino}", files.get(path, ["", 0])
-    if was and (was != ident or st.st_size < offset):
-        return [], True
-    out = []
-    try:
+        ident, offset, n, tail = entry
+        if f"{st.st_dev}:{st.st_ino}" != ident or st.st_size < offset or not 0 <= n <= min(offset, TAIL):
+            return False
         with open(path, "rb") as f:
-            f.seek(offset if was else 0)
-            data = f.read()
+            f.seek(offset - n)
+            return hashlib.sha256(f.read(n)).hexdigest()[:16] == tail
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _stream(path, files, needles):
+    """Decoded dict lines of path containing a needle, one at a time, from its saved offset. Only whole lines are
+    consumed; the saved offset moves once the file is read to its end."""
+    entry = files.get(_digest(path))
+    try:
+        st = os.stat(path)
+        with open(path, "rb") as f:
+            offset, n = (entry[1], entry[2]) if entry else (0, 0)
+            f.seek(offset - n)
+            tail = f.read(n)
+            for raw in iter(f.readline, b""):
+                if not raw.endswith(b"\n"):
+                    break   # still being written: left for the next read
+                offset, tail = offset + len(raw), raw[-TAIL:]
+                line = raw.decode("utf-8", "replace")
+                if not any(n in line for n in needles):
+                    continue
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    yield d
     except OSError:
-        return [], False
-    whole = data[:data.rfind(b"\n") + 1]
-    for raw in whole.splitlines():
-        line = raw.decode("utf-8", "replace")
-        if any(n in line for n in needles):
-            try:
-                d = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(d, dict):
-                out.append(d)
-    files[path] = [ident, (offset if was else 0) + len(whole)]
-    return out, False
+        return
+    files[_digest(path)] = [f"{st.st_dev}:{st.st_ino}", offset, len(tail), hashlib.sha256(tail).hexdigest()[:16]]
+
+
+def _start(cache, paths):
+    """Drops the cache unless every file can be read on from where it stopped."""
+    files = cache.get("files") if isinstance(cache.get("files"), dict) else {}
+    if cache.get("v") != 3 or not all(_resumable(p, files.get(_digest(p))) for p in paths):
+        cache.clear()
+    cache["v"] = 3
+    return cache.setdefault("files", {})
 
 
 def _claude_read(paths, cache):
     """Across the session's file and its subagents' files: a message id seen in two files is counted once, at the
     largest counts any of its lines carry."""
-    for attempt in range(2):
-        files, ids, base = cache.setdefault("files", {}), cache.setdefault("ids", {}), cache.setdefault("base", {})
-        batches = [_new_lines(p, files, ('"usage"',)) for p in paths]
-        if not any(reset for _, reset in batches) or attempt:
-            break
-        cache.clear()
-    for d in (d for lines, _ in batches for d in lines):
+    files = _start(cache, paths)
+    ids, base, gone = cache.setdefault("ids", {}), cache.setdefault("base", {}), set(cache.get("gone", ()))
+    for d in (d for p in paths for d in _stream(p, files, ('"usage"',))):
         m = d.get("message") if d.get("type") == "assistant" else None
         u = m.get("usage") if isinstance(m, dict) else None
         if not isinstance(u, dict) or m.get("model") in (None, "<synthetic>"):
             continue
         counts = [_int(u.get("input_tokens")), _int(u.get("output_tokens")), _int(u.get("cache_read_input_tokens")),
                   _int(u.get("cache_creation_input_tokens"))]
-        model, mid = model_name(m.get("model")), m.get("id")
-        if not isinstance(mid, str):
+        model = model_name(m.get("model"))
+        if not isinstance(m.get("id"), str):
             _add(base, {model: counts})
             continue
+        mid = _digest(m["id"])
+        if mid in gone:
+            continue   # folded into base long ago: counted once already
         was = ids.pop(mid, [model, 0, 0, 0, 0])
         ids[mid] = [was[0]] + [max(a, b) for a, b in zip(counts, was[1:])]   # re-inserted: newest last
     while len(ids) > MAX_IDS:
         oldest = next(iter(ids))
         model, *counts = ids.pop(oldest)
         _add(base, {model: counts})
+        gone.add(oldest)
+    cache["gone"] = sorted(gone)
     totals = {m: list(c) for m, c in base.items()}
     for model, *counts in ids.values():
         _add(totals, {model: counts})
@@ -158,17 +189,12 @@ def _claude_read(paths, cache):
 
 def _codex_read(paths, cache):
     path = paths[0]
-    if set(cache.get("files", {})) - {path}:   # a newer rollout of the thread: its totals start over
+    if set(cache.get("files") or {}) - {_digest(path)}:   # a newer rollout of the thread: its totals start over
         cache.clear()
-    for attempt in range(2):
-        files = cache.setdefault("files", {})
-        lines, reset = _new_lines(path, files, ('"turn_context"', '"token_count"'))
-        if not reset or attempt:
-            break
-        cache.clear()
+    files = _start(cache, paths)
     totals, model = cache.setdefault("totals", {}), cache.get("model", "other")
     prev = cache.get("prev", [0] * 4)
-    for d in lines:
+    for d in _stream(path, files, ('"turn_context"', '"token_count"')):
         if d.get("type") == "session_meta":
             continue
         p = d.get("payload") if isinstance(d.get("payload"), dict) else {}
@@ -191,9 +217,8 @@ def _cache_path(cache_dir, key):
 
 
 def _load(cache_dir, key):
-    path = _cache_path(cache_dir, key)
     try:
-        with open(path) as f:
+        with open(_cache_path(cache_dir, key)) as f:
             cache = json.load(f)
         return cache if isinstance(cache, dict) else {}
     except (OSError, ValueError, TypeError):
@@ -201,17 +226,13 @@ def _load(cache_dir, key):
 
 
 def _save(cache_dir, key, cache):
-    """Written whole and renamed into place, so a reader sees one consistent read; a lost race only costs a re-read.
-    Prunes other sessions' caches unused for CACHE_DAYS."""
+    """Written whole (owner only) and renamed into place, so a reader sees one consistent read; a lost race only costs
+    a re-read. Prunes other sessions' caches unused for CACHE_DAYS."""
     path = _cache_path(cache_dir, key)
     if not path:
         return
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = f"{path}.{os.getpid()}"
-        with open(tmp, "w") as f:
-            json.dump(cache, f, separators=(",", ":"))
-        os.replace(tmp, path)
+        write_json(path, cache)
         cutoff = time.time() - CACHE_DAYS * 86400
         for other in glob.glob(os.path.join(os.path.dirname(path), "*.json")):
             if os.path.getmtime(other) < cutoff:

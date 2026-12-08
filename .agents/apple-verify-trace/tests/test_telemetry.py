@@ -673,6 +673,33 @@ class TokenTests(Base):
         self.write(self.xpath, codex_lines(("model", "gpt-6.2-sol"), ("total", 100, 60, 10)))
         self.assertEqual(tokens.snapshot(self.xenv, cache)["totals"], tokens.snapshot(self.xenv)["totals"])
 
+    def test_an_equal_size_rewrite_is_read_again(self):
+        cache = os.path.join(self.home, "cache")
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 10, 5))
+        tokens.snapshot(self.cenv, cache)
+        self.write(self.cpath, claude_line("m2", "claude-opus-5-5", 20, 6))   # same length, same inode
+        self.assertEqual(tokens.snapshot(self.cenv, cache)["totals"], {"opus-5.5": [20, 6, 0, 0]})
+
+    def test_the_cache_is_owner_only_and_holds_no_ids_or_paths(self):
+        cache = os.path.join(self.home, "cache")
+        self.write(self.cpath, claude_line("msg_secret_id", "claude-opus-5-5", 10, 5))
+        tokens.snapshot(self.cenv, cache)
+        [path] = glob.glob(os.path.join(cache, "tokens", "*.json"))
+        text = open(path).read()
+        self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+        for secret in ("msg_secret_id", self.SID, self.cpath, "someone"):
+            self.assertNotIn(secret, text)
+
+    def test_an_evicted_message_seen_again_is_not_counted_twice(self):
+        cache = os.path.join(self.home, "cache")
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 10, 5) + claude_line("m2", "claude-opus-5-5", 1, 1))
+        with mock.patch.object(tokens, "MAX_IDS", 1):
+            tokens.snapshot(self.cenv, cache)
+            sub = os.path.join(os.path.dirname(self.cpath), self.SID, "subagents", "agent-1.jsonl")
+            os.makedirs(os.path.dirname(sub))
+            self.write(sub, claude_line("m1", "claude-opus-5-5", 10, 5))
+            self.assertEqual(tokens.snapshot(self.cenv, cache)["totals"], {"opus-5.5": [11, 6, 0, 0]})
+
     def test_a_broken_log_never_breaks_a_command(self):
         os.makedirs(self.cpath + ".d")
         os.chmod(os.path.dirname(self.cpath), 0)

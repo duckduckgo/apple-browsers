@@ -66,6 +66,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
+| `debug.subscription.simulatedState` * | String: `signedOut`, `signedOutWinBackEligible`, `signedInNoSubscription`, `expired`, `expiredWinBackEligible`, `activeMissingEntitlements`, `active`, `activeFreeTrial` or `none` | Saved | Shows this fake subscription state in Settings instead of the real one; `none` removes it |
 | `debug.segmentSkip.analyticsEnabled` | Bool | Saved | Segment Skip analytics consent, as the Ad Blocking debug screen sets it; it counts only while Segment Skip is on |
 | `debug.segmentSkip.shouldHideDisclosure` | Bool | Saved | Pins the Segment Skip analytics disclaimer hidden (`true`) or shown (`false`); turning Segment Skip on while it shows grants consent. Set `segmentSkip` too: while no mode is stored, Settings re-pins it from the default |
 | `debug.syncEnvironment` | `Production`, `Development` | Saved | Sync server; use it signed out of Sync |

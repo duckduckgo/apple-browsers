@@ -79,21 +79,36 @@ public final class PageTranslator: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.duckduckgo.webPageTranslation.translation", qos: .userInitiated)
     private let modelsProvider: TranslationModelsProviding
     private let customLoadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)?
+    private let report: PageTranslationEventReporter
     /// Set up on first use, so launch never waits on TranslateKit, and kept: the models it loads live in its
-    /// context. A failed setup isn't retried. Touched only on `queue`.
-    private lazy var translateKit = Result { try TranslateKit() }
+    /// context. A failed setup isn't retried, and is reported once. Touched only on `queue`.
+    private lazy var translateKit = Result { try TranslateKit() }.mapError { error -> Error in
+        report(.setupFailed(.translator, error: error))
+        return error
+    }
     /// Touched only on `queue`.
-    private var loaded: (pairID: String, version: String, engine: TranslationEngine)?
+    private var loaded: (pairID: String, version: String, engine: TranslationEngine)? {
+        didSet { loadedPairIDLock.withLock { loadedPairID = loaded?.pairID } }
+    }
+    /// `loaded`'s pair, readable from any thread without waiting behind a batch on `queue`. Touched only under its lock.
+    private var loadedPairID: String?
+    private let loadedPairIDLock = NSLock()
 
     /// - Parameter loadEngine: loads a model; TranslateKit's `loadModel` when `nil`.
     public init(modelsProvider: TranslationModelsProviding,
-                loadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)? = nil) {
+                loadEngine: (@Sendable (ModelSpec) throws -> TranslationEngine)? = nil,
+                report: @escaping PageTranslationEventReporter = { _ in }) {
         self.modelsProvider = modelsProvider
         self.customLoadEngine = loadEngine
+        self.report = report
     }
 
     public func isInstalled(_ pairID: String) -> Bool {
         modelsProvider.installedPair(pairID) != nil
+    }
+
+    public func isLoaded(_ pairID: String) -> Bool {
+        loadedPairIDLock.withLock { loadedPairID == pairID }
     }
 
     /// Whether translating would start a new download: the pair isn't installed and no one is downloading it.
@@ -162,11 +177,13 @@ public final class PageTranslator: @unchecked Sendable {
         }
         // Drop the previous model first, so two are never in memory at once.
         loaded = nil
+        let start = ProcessInfo.processInfo.systemUptime
         let engine = try loadEngine(pair.modelSpec(in: folder))
         // An update that swapped the folder while its files were opened can mix two versions.
         guard modelsProvider.installedPair(pairID)?.version == version else {
             throw PageTranslatorError.packChanged(pairID)
         }
+        report(.modelLoaded(pairID: pairID, duration: ProcessInfo.processInfo.systemUptime - start))
         loaded = (pairID, version, engine)
         return engine
     }

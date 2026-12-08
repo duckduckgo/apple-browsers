@@ -140,6 +140,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
+    private let pixelFiring: PixelFiring?
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private var cancellables = Set<AnyCancellable>()
 
@@ -241,6 +242,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     private var didRequestDefaultBrowser: Bool = false
+    private var didAddTopSitesPickerFavorites: Bool = false
 
     // MARK: Chrome extension install
 
@@ -315,6 +317,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
+        pixelFiring: PixelFiring? = PixelKit.shared,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     ) {
         self.navigation = navigationDelegate
@@ -333,6 +336,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
+        self.pixelFiring = pixelFiring
         self.chromeExtensionInstaller = chromeExtensionInstaller
     }
 
@@ -412,10 +416,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     func topSitesPickerAnswer() -> TopSitesPickerAnswer {
         guard isStepActive(.topSitesPicker), topSitesPickerExperiment.shouldShowStep() else {
-            return TopSitesPickerAnswer(show: false, existingFavorites: nil)
+            return TopSitesPickerAnswer(show: false)
         }
-        let existingFavorites = bookmarkManager.list?.favoriteBookmarks.map(\.url) ?? []
-        return TopSitesPickerAnswer(show: true, existingFavorites: existingFavorites)
+        return TopSitesPickerAnswer(show: true)
     }
 
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
@@ -425,6 +428,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
         if !sites.isEmpty {
             appearancePreferences.showBookmarksBar = true
+            didAddTopSitesPickerFavorites = true
         }
         var newFavorites: [WebsiteInfo] = []
         for site in sites {
@@ -439,6 +443,17 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
+        }
+        fireTopSitesPickerPixels(for: sites.map { TopSitesPickerSitePixel.Site(rawValue: $0.id) ?? .other })
+    }
+
+    /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
+    private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
+        guard !pickedSites.isEmpty else { return }
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
+        guard featureFlagger.isFeatureOn(.onboardingFavoritesStepSitePixels) else { return }
+        for site in pickedSites {
+            pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
         }
     }
 
@@ -508,7 +523,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // No pixel for addressBarMode as it's the last step before final
             pixel = nil
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
         case .searchOrChat:
             // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
@@ -551,8 +566,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            // The page sends no message for Skip: leaving the step without picking a site is a dismiss.
+            // Picked sites fire from addFavorites.
+            pixel = didAddTopSitesPickerFavorites ? nil : .topSitesPicker(.dismissed)
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
@@ -583,8 +599,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             pixel = .searchExperience(.shown)
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
         }

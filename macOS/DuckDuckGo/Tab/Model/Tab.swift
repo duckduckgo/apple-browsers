@@ -70,6 +70,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         var contentScopeExperimentsManager: ContentScopeExperimentsManaging
         var aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
         var aiChatSessionStore: AIChatSessionStoring
+        let selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
         var tabCrashAggregator: TabCrashAggregator
         var tabsPreferences: TabsPreferences
         var autoplayPreferences: AutoplayPreferences
@@ -166,6 +167,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      pageRefreshMonitor: PageRefreshMonitoring = PageRefreshMonitor(onDidDetectRefreshPattern: PageRefreshMonitor.onDidDetectRefreshPattern),
                      aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable? = nil,
                      aiChatSessionStore: AIChatSessionStoring? = nil,
+                     selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>? = nil,
                      tabCrashAggregator: TabCrashAggregator? = nil,
                      themeManager: ThemeManaging? = nil,
                      eventHub: EventHubManaging? = nil,
@@ -240,6 +242,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   pageRefreshMonitor: pageRefreshMonitor,
                   aiChatMenuConfiguration: aiChatMenuConfiguration ?? NSApp.delegateTyped.aiChatMenuConfiguration,
                   aiChatSessionStore: aiChatSessionStore ?? NSApp.delegateTyped.aiChatSessionStore,
+                  selectionToolsAvailability: selectionToolsAvailability ?? NSApp.delegateTyped.selectionToolsConfigs.availabilityPublisher,
                   tabCrashAggregator: tabCrashAggregator ?? NSApp.delegateTyped.tabCrashAggregator,
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
@@ -294,6 +297,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          pageRefreshMonitor: PageRefreshMonitoring,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatSessionStore: AIChatSessionStoring,
+         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>,
          tabCrashAggregator: TabCrashAggregator,
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
@@ -380,6 +384,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           contentScopeExperimentsManager: contentScopeExperimentsManager,
                                                           aiChatMenuConfiguration: aiChatMenuConfiguration,
                                                           aiChatSessionStore: aiChatSessionStore,
+                                                          selectionToolsAvailability: selectionToolsAvailability,
                                                           tabCrashAggregator: tabCrashAggregator,
                                                           tabsPreferences: tabsPreferences,
                                                           autoplayPreferences: autoplayPreferences,

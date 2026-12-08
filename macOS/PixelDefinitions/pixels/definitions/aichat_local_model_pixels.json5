@@ -187,7 +187,7 @@
             },
             {
                 "key": "duration",
-                "description": "Seconds from setup_started to now, across relaunches, rounded down to the nearest of these buckets.",
+                "description": "Seconds from setup_started until the model is ready, including time the app was closed, rounded down to the nearest of these buckets.",
                 "type": "integer",
                 "enum": [0, 15, 30, 60, 120, 300, 600, 1200]
             }

@@ -39,6 +39,7 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
         case isAutoconsentSettingEnabled
         case getCookiePopupPreference
         case extensionLog
+        case cpmPerf // CPM rule-count measurement only
     }
 
     private static let successResponse: [String: String] = ["response": "ok"]
@@ -96,7 +97,26 @@ public final class AutoconsentWebExtensionMessageHandler: WebExtensionMessageHan
             return handleGetCookiePopupPreference(message.params)
         case .extensionLog:
             return handleExtensionLog(message.params)
+        case .cpmPerf:
+            return handleCpmPerf(message.params)
         }
+    }
+
+    /// CPM rule-count measurement only: logs a perf record forwarded by the extension's background script.
+    private func handleCpmPerf(_ params: [String: Any]?) -> WebExtensionMessageResult {
+        guard let params else {
+            return .failure(WebExtensionMessageHandlerError.missingParameter("params"))
+        }
+        let config = privacyConfigurationManager.privacyConfig
+        var fields = params
+        fields["impl"] = "embedded"
+        fields["source"] = "extension"
+        fields["set"] = CPMPerfLog.ruleSetLabel(configIdentifier: config.identifier)
+        fields["nativeConfigVersion"] = config.version
+        fields["pageUrl"] = params["tabUrl"]
+        fields["receivedAtEpochMs"] = CPMPerfLog.epochMs()
+        CPMPerfLog.log(fields)
+        return .success(Self.successResponse)
     }
 
     private func handleSendPixel(_ params: [String: Any]?) -> WebExtensionMessageResult {

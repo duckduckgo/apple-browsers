@@ -280,23 +280,54 @@ extension AutoconsentUserScript {
 
     @MainActor
     func handleInit(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        // CPM rule-count measurement only: time the handler, its rule filtering and the reply call.
+        let cpmStart = CPMPerfLog.nowMs()
+        let cpmStartEpoch = CPMPerfLog.epochMs()
+        var cpmFilterMs: Double?
+        let cpmLog = { [config, webExtensionAvailability] (outcome: String, replyCallMs: Double?, reply: Any?) in
+            let end = CPMPerfLog.nowMs()
+            let extensionActive = webExtensionAvailability?.isAutoconsentExtensionAvailable == true
+            CPMPerfLog.log([
+                "kind": "init",
+                "impl": extensionActive ? "embedded" : "legacy",
+                "source": "legacyScript",
+                "set": CPMPerfLog.ruleSetLabel(configIdentifier: config.identifier),
+                "nativeConfigVersion": config.version,
+                "outcome": outcome,
+                "pageUrl": message.webView?.url?.absoluteString as Any,
+                "frameUrl": message.frameInfo.request.url?.absoluteString as Any,
+                "url": (message.body as? [String: Any])?["url"] as Any,
+                "instanceId": (message.body as? [String: Any])?["instanceId"] as Any,
+                "mainFrame": message.frameInfo.isMainFrame,
+                "handlerStartEpochMs": cpmStartEpoch,
+                "handlerMs": end - cpmStart,
+                "filterMs": cpmFilterMs as Any,
+                "replyCallMs": replyCallMs as Any
+            ], measureBytesOf: reply)
+        }
+        let cpmReply = { (outcome: String, reply: Any?, error: String?) in
+            let replyStart = CPMPerfLog.nowMs()
+            replyHandler(reply, error)
+            cpmLog(outcome, CPMPerfLog.nowMs() - replyStart, reply)
+        }
+
         guard let messageData: InitMessage = decodeMessageBody(from: message.body),
               let url = URL(string: messageData.url) else {
             assertionFailure("Received a malformed message from autoconsent")
-            replyHandler(nil, "cannot decode message")
+            cpmReply("malformed", nil, "cannot decode message")
             return
         }
 
         if ignoreNonHTTPURLs && !url.isHttp && !url.isHttps {
             // ignore special schemes
             Logger.autoconsent.debug("Ignoring special URL scheme: \(messageData.url)")
-            replyHandler([ "type": "ok" ], nil) // this is just to prevent a Promise rejection
+            cpmReply("nonHttp", [ "type": "ok" ], nil) // this is just to prevent a Promise rejection
             return
         }
 
         if webExtensionAvailability?.isAutoconsentExtensionAvailable == true {
             Logger.autoconsent.debug("Web extension active, deferring autoconsent to extension")
-            replyHandler([ "type": "ok" ], nil)
+            cpmReply("deferredToExtension", [ "type": "ok" ], nil)
             return
         }
 
@@ -309,7 +340,7 @@ extension AutoconsentUserScript {
 
         if preferences.cookiePopupPreference == .off {
             // this will only happen if the user has just declined a prompt in this tab
-            replyHandler([ "type": "ok" ], nil) // this is just to prevent a Promise rejection
+            cpmReply("settingOff", [ "type": "ok" ], nil) // this is just to prevent a Promise rejection
             if message.frameInfo.isMainFrame {
                 cpmStage = .settingDisabled
                 refreshCPMDiagnostics()
@@ -323,7 +354,7 @@ extension AutoconsentUserScript {
         let topURLDomain = message.webView?.url?.host
         guard config.isFeature(.autoconsent, enabledForDomain: topURLDomain) else {
             Logger.autoconsent.info("disabled for site: \(url.shortDescription)")
-            replyHandler([ "type": "ok" ], nil) // this is just to prevent a Promise rejection
+            cpmReply("siteDisabled", [ "type": "ok" ], nil) // this is just to prevent a Promise rejection
             if message.frameInfo.isMainFrame {
                 cpmStage = .siteDisabled
                 refreshCPMDiagnostics()
@@ -358,12 +389,15 @@ extension AutoconsentUserScript {
             autoAction = "optOut"
         }
 
-        replyHandler([
-            "type": "initResp",
-            "rules": [
-                "compact": AutoconsentCompactRuleFilter.ruleList(remoteConfig["compactRuleList"],
+        let cpmFilterStart = CPMPerfLog.nowMs()
+        let compactRules = AutoconsentCompactRuleFilter.ruleList(remoteConfig["compactRuleList"],
                                                                  frameURL: messageData.url,
                                                                  isMainFrame: message.frameInfo.isMainFrame)
+        cpmFilterMs = CPMPerfLog.nowMs() - cpmFilterStart
+        cpmReply("initResp", [
+            "type": "initResp",
+            "rules": [
+                "compact": compactRules
             ],
             "config": [
                 "enabled": true,
@@ -380,6 +414,27 @@ extension AutoconsentUserScript {
                 "heuristicPopupSearchTimeout": Self.heuristicPopupSearchTimeout(from: remoteConfig)
             ] as [String: Any?]
         ] as [String: Any?], nil)
+    }
+
+    /// CPM rule-count measurement only: logs a `report` that carries the instrumented bundle's `cpmPerf` snapshot.
+    @MainActor
+    private func logCPMPerfReport(message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let perf = body["cpmPerf"] else { return }
+        let extensionActive = webExtensionAvailability?.isAutoconsentExtensionAvailable == true
+        CPMPerfLog.log([
+            "kind": "report",
+            "impl": extensionActive ? "embedded" : "legacy",
+            "source": "legacyScript",
+            "set": CPMPerfLog.ruleSetLabel(configIdentifier: config.identifier),
+            "nativeConfigVersion": config.version,
+            "pageUrl": message.webView?.url?.absoluteString as Any,
+            "frameUrl": message.frameInfo.request.url?.absoluteString as Any,
+            "url": body["url"] as Any,
+            "mainFrame": message.frameInfo.isMainFrame,
+            "instanceId": body["instanceId"] as Any,
+            "receivedAtEpochMs": CPMPerfLog.epochMs(),
+            "cpmPerf": perf
+        ])
     }
 
     @MainActor
@@ -573,6 +628,7 @@ extension AutoconsentUserScript {
 
     @MainActor
     private func handleReport(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        logCPMPerfReport(message: message)
         guard let report: AutoconsentReportMessage = decodeMessageBody(from: message.body) else {
             replyHandler(nil, "cannot decode message")
             return

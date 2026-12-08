@@ -370,6 +370,7 @@ jobs:
       size-base-sha: ${{ steps.size-build.outputs.base-sha }}
       size-cache-identity: ${{ steps.size-build.outputs.cache-identity }}
       size-cache-key: ${{ steps.size-build.outputs.cache-key }}
+      preview-baseline: ${{ steps.cached-preview-baseline.outputs.report || steps.measure-preview-baseline.outputs.report }}
 
     steps:
 
@@ -438,6 +439,39 @@ jobs:
       with:
         working-directory: iOS
         cache-key-prefix: ios-ruby
+
+    - name: Identify the exact main baseline for PR 8935
+      id: preview-size-build
+      if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.number == 8935
+      run: bash scripts/prepare_app_size_report.sh build
+
+    - name: Restore the previously measured main baseline on Mac
+      id: preview-size-cache
+      if: steps.preview-size-build.outputs.cache-key != ''
+      uses: actions/cache/restore@v5
+      continue-on-error: true
+      with:
+        key: ${{ steps.preview-size-build.outputs.cache-key }}
+        path: ${{ env.IOS_SIZE_CACHE_PATH }}
+
+    - name: Read the cached test baseline
+      id: cached-preview-baseline
+      if: steps.preview-size-cache.outputs.cache-hit == 'true'
+      working-directory: .
+      env:
+        BUILD_IDENTITY: ${{ steps.preview-size-build.outputs.cache-identity }}
+        IOS_SIZE_SHA: ${{ steps.preview-size-build.outputs.base-sha }}
+      run: bash iOS/scripts/prepare_app_size_report.sh restore
+
+    - name: Measure a fresh main baseline for PR 8935
+      id: measure-preview-baseline
+      if: steps.preview-size-build.outputs.cache-key != '' && steps.cached-preview-baseline.outputs.report == ''
+      env:
+        APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      run: bash scripts/seed_app_size_baseline.sh
 
     - name: Temporarily increase the bundled size for the iOS warning test
       if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935
@@ -573,6 +607,22 @@ jobs:
           persist-credentials: false
           sparse-checkout: iOS/scripts/prepare_app_size_report.sh
           sparse-checkout-cone-mode: false
+
+      - name: Validate the exact main baseline for PR 8935
+        id: preview-report
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935 && needs.release-build.outputs.preview-baseline != ''
+        env:
+          IOS_SIZE_REPORT: ${{ needs.release-build.outputs.preview-baseline }}
+          IOS_SIZE_SHA: ${{ env.IOS_SIZE_BASE_SHA }}
+        run: bash iOS/scripts/prepare_app_size_report.sh main
+
+      - name: Seed the shared cache for PR 8935
+        if: steps.preview-report.outputs.cache-ready == 'true'
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          key: ${{ env.SIZE_CACHE_KEY }}
+          path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
       # Bitrise Mac runners and GitHub-hosted Ubuntu use separate cache backends.
       - name: Look up the exact size report in the shared cache

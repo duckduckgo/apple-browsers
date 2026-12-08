@@ -1,113 +1,143 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/bash
 
-if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && ! "$2" =~ ^iPhone[0-9]+,[0-9]+$ ) ]]; then
-    echo "Usage: $0 <App Thinning Size Report.txt> [iPhone-model]" >&2
-    exit 1
-fi
-report_file=$1
-device_model=${2:-}
-if [[ ! -f "$report_file" ]]; then
-    echo "Error: File '$report_file' not found" >&2
-    exit 1
-fi
+# Script to parse App Thinning Size Report and extract app sizes
+# Usage: ./parse_app_size.sh "App Thinning Size Report.txt"
 
-read_variants() {
-    LC_ALL=C awk -v model="$device_model" '
-        BEGIN {
-            model_descriptor = "\\[device: " model ", os-version: [0-9]+([.][0-9]+)*\\]"
-        }
-        function kilobytes(amount, unit) {
-            if (unit == "GB") return amount * 1000000
-            if (unit == "MB") return amount * 1000
-            if (unit == "KB") return amount + 0
-            return -1
-        }
-        function round_kb(size, whole) {
-            whole = int(size)
-            return whole + (size - whole >= 0.5)
-        }
-        function finish_variant(    download, install, descriptor, fields) {
-            if (model == "") {
-                if (universal && download_amount != "" && install_amount != "") {
-                    legacy_download = download_amount download_unit
-                    legacy_install = install_amount install_unit
-                    legacy_variant = variant
-                }
-                return
-            }
-            if (!has_iphones) return
-            download = kilobytes(download_amount, download_unit)
-            install = kilobytes(install_amount, install_unit)
-            if (download < 0.5 || install < download || install > 9007199254740991) {
-                print "Error: Invalid App size line for " variant > "/dev/stderr"
-                failed = 1
-                exit 1
-            }
-            for (descriptor in iphones) {
-                split(descriptor, fields, ", os-version: ")
-                printf "%s\t%s\t%.0f\t%.0f\n", fields[1], fields[2], round_kb(download), round_kb(install)
-            }
-        }
-        /^Variant:/ {
-            finish_variant()
-            variant = $0
-            sub(/^Variant:[[:space:]]*/, "", variant)
-            sub(/[[:space:]]*$/, "", variant)
-            universal = model != "" ? variant ~ /^DuckDuckGo(-(Alpha|Experimental))?\.ipa$/ : variant ~ /DuckDuckGo(-Alpha)?\.ipa$/
-            has_iphones = 0
-            for (descriptor in iphones) delete iphones[descriptor]
-            download_amount = download_unit = install_amount = install_unit = ""
-            next
-        }
-        /^App size:/ && $5 == "compressed," && $8 == "uncompressed" {
-            if ($3 ~ /^[0-9]+([.][0-9]+)?$/ && $6 ~ /^[0-9]+([.][0-9]+)?$/ && $4 ~ /^[A-Z]+$/ && $7 ~ /^[A-Z]+$/) {
-                download_amount = $3
-                download_unit = $4
-                install_amount = $6
-                install_unit = $7
-            }
-        }
-        model != "" && variant ~ /\.ipa$/ && !universal {
-            line = $0
-            while (match(line, model_descriptor)) {
-                descriptor = substr(line, RSTART, RLENGTH)
-                line = substr(line, RSTART + RLENGTH)
-                sub(/^\[device: /, "", descriptor)
-                sub(/\]$/, "", descriptor)
-                iphones[descriptor] = 1
-                has_iphones = 1
-            }
-        }
-        END {
-            if (failed) exit 1
-            finish_variant()
-            if (model == "") {
-                if (legacy_download == "") {
-                    print "Error: Universal variant App size line not found" > "/dev/stderr"
-                    exit 1
-                }
-                print "Found universal variant: " legacy_variant > "/dev/stderr"
-                printf "download_size=%s\ninstallation_size=%s\n", legacy_download, legacy_install
-            }
-        }
-    ' "$report_file"
+# =============================================================================
+# CONSTANTS AND REGEX PATTERNS
+# =============================================================================
+VARIANT_PATTERN="^Variant:.*DuckDuckGo(-Alpha)?\.ipa$"
+APP_SIZE_PATTERN="^App size:"
+COMPRESSED_SIZE_REGEX="^App size: \([0-9.]* [A-Z]*\) compressed.*"
+UNCOMPRESSED_SIZE_REGEX="^.*compressed, \([0-9.]* [A-Z]*\) uncompressed.*"
+
+# =============================================================================
+# FUNCTION: Validate script inputs
+# Returns: 0 if valid, exits with 1 if invalid
+# Sets global variable: REPORT_FILE
+# =============================================================================
+validate_inputs() {
+    if [ $# -eq 0 ]; then
+        echo "Usage: $0 <path_to_app_thinning_size_report.txt>"
+        exit 1
+    fi
+
+    REPORT_FILE="$1"
+
+    if [ ! -f "$REPORT_FILE" ]; then
+        echo "Error: File '$REPORT_FILE' not found"
+        exit 1
+    fi
+
+    return 0
 }
 
-if [[ -n "$device_model" ]]; then
-    read_variants | jq -Rsc --arg model "$device_model" '
-        split("\n") | map(select(length > 0) | split("\t") |
-            {model: .[0], osVersion: .[1], downloadKB: (.[2] | tonumber), installKB: (.[3] | tonumber)}) |
-        group_by(.osVersion) | map(unique_by(.downloadKB, .installKB)) |
-        if length == 0 then error("No thinned variants found for \($model)")
-        elif any(.[]; length != 1) then error("Conflicting sizes for an iPhone model and iOS version")
-        else map(.[0]) | sort_by(.osVersion | split(".") | map(tonumber))
-        end
-    '
-else
-    sizes=$(read_variants)
-    printf '%s\n' "$sizes"
-    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-        printf '%s\n' "$sizes" >> "$GITHUB_OUTPUT"
+# =============================================================================
+# FUNCTION: Find the App size line for the universal variant
+# Parses from bottom up to find the first (universal) variant encountered
+# Returns: Outputs the App size line to stdout, returns 0 if found, 1 if not found
+# =============================================================================
+find_universal_app_size_line() {
+    # Read file into array (from bottom up)
+    local lines=()
+    while IFS= read -r line; do
+        lines=("$line" "${lines[@]}")
+    done < "$REPORT_FILE"
+    
+    local target_app_size_line=""
+    
+    # Parse from bottom (which is now top of array)
+    for line in "${lines[@]}"; do
+        # If we find an App size line first, store it
+        if [[ "$line" =~ $APP_SIZE_PATTERN ]]; then
+            target_app_size_line="$line"
+        fi
+        
+        # If we then find the universal variant, this App size line belongs to it
+        if [[ "$line" =~ $VARIANT_PATTERN ]]; then
+            echo "Found universal variant: $line" >&2
+            if [ -n "$target_app_size_line" ]; then
+                echo "$target_app_size_line"  # Output the line to stdout
+                return 0
+            fi
+        fi
+    done
+    
+    echo "Error: Universal variant App size line not found" >&2
+    return 1
+}
+
+# =============================================================================
+# FUNCTION: Parse app size values from a given App size line
+# Input: App size line as parameter
+# Returns: 0 if successfully parsed, 1 if parsing failed
+# Outputs: Sets DOWNLOAD_SIZE and INSTALLATION_SIZE variables
+# =============================================================================
+parse_app_size_from_line() {
+    local app_size_line="$1"
+    
+    echo "Parsing app size line: $app_size_line"
+    
+    # Extract compressed size (download size) with unit
+    DOWNLOAD_SIZE=$(echo "$app_size_line" | sed -n "s/$COMPRESSED_SIZE_REGEX/\1/p")
+    
+    # Extract uncompressed size (installation size) with unit
+    INSTALLATION_SIZE=$(echo "$app_size_line" | sed -n "s/$UNCOMPRESSED_SIZE_REGEX/\1/p")
+    
+    if [ -n "$DOWNLOAD_SIZE" ] && [ -n "$INSTALLATION_SIZE" ]; then
+        # Remove spaces from sizes to avoid URL encoding issues (space becomes +)
+        DOWNLOAD_SIZE=$(echo "$DOWNLOAD_SIZE" | sed 's/ //')
+        INSTALLATION_SIZE=$(echo "$INSTALLATION_SIZE" | sed 's/ //')
+        
+        echo ""
+        echo "Results:"
+        echo "--------"
+        echo "Download size (compressed): $DOWNLOAD_SIZE"
+        echo "Installation size (uncompressed): $INSTALLATION_SIZE"
+        
+        return 0
+    else
+        echo "Error: Could not extract size values from line: $app_size_line"
+        return 1
     fi
+}
+
+# =============================================================================
+# FUNCTION: Save values to GitHub Actions output
+# =============================================================================
+save_to_github_output() {
+    if [ -n "$GITHUB_OUTPUT" ]; then
+        echo "download_size=$DOWNLOAD_SIZE" >> "$GITHUB_OUTPUT"
+        echo "installation_size=$INSTALLATION_SIZE" >> "$GITHUB_OUTPUT"
+        echo "Values saved to GitHub Actions output"
+    else
+        echo "Note: GITHUB_OUTPUT not set (not running in GitHub Actions)"
+    fi
+}
+
+# =============================================================================
+# MAIN EXECUTION
+# =============================================================================
+
+# Step 1: Validate inputs
+validate_inputs "$@"
+
+# Step 2: Find the universal variant App size line (parsing from bottom)
+echo "Parsing App Thinning Size Report: $REPORT_FILE"
+echo "============================================="
+echo "Searching for universal variant App size line..."
+APP_SIZE_LINE=$(find_universal_app_size_line)
+if [ $? -ne 0 ]; then
+    exit 1
 fi
+
+# Step 3: Parse the app size values from that line
+if ! parse_app_size_from_line "$APP_SIZE_LINE"; then
+    exit 1
+fi
+
+# Step 4: Save to GitHub Actions output
+save_to_github_output
+
+echo ""
+echo "Parsing completed successfully!"

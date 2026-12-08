@@ -529,24 +529,28 @@ final class NewTabPageOmnibarModelsProviderTests: XCTestCase {
 
     /// `NewTabPageOmnibarClient` refetches whenever this fires — the only way an already-open NTP
     /// tab (one webview reused per window) notices a subscription purchase completing mid-session.
-    func testWhenSubscriptionDidChangeNotificationFiresThenModelsDidChangePublisherEmits() async {
+    func testWhenTheSubscriptionChangesThenModelsDidChangePublisherEmits() async {
         let expectation = expectation(description: "modelsDidChangeEmitted")
         let cancellable = provider.modelsDidChangePublisher.sink { expectation.fulfill() }
 
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         await fulfillment(of: [expectation], timeout: 1)
         cancellable.cancel()
     }
 
-    /// Losing a plan or signing out never posts `subscriptionDidChange`, so an open NTP tab kept
-    /// serving the old tier's models until these were observed too.
-    func testWhenEntitlementsOrAccountNotificationsFireThenModelsDidChangePublisherEmits() async {
-        for name in [Notification.Name.entitlementsDidChange, .accountDidSignOut, .accountDidSignIn] {
-            let expectation = expectation(description: "modelsDidChangeEmitted for \(name.rawValue)")
+    /// Losing a plan or signing out changes no subscription, so an open NTP tab must also refetch on these.
+    func testWhenEntitlementsChangeOrTheUserSignsInOrOutThenModelsDidChangePublisherEmits() async {
+        let updates = [
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: true, entitlements: []),
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []),
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: [])
+        ]
+        for update in updates {
+            let expectation = expectation(description: "modelsDidChangeEmitted for \(update.event)")
             let cancellable = provider.modelsDidChangePublisher.sink { expectation.fulfill() }
 
-            NotificationCenter.default.post(name: name, object: nil)
+            mockSubscriptionManager.sendUpdate(update)
 
             await fulfillment(of: [expectation], timeout: 1)
             cancellable.cancel()

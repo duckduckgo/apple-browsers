@@ -660,7 +660,7 @@ extension MainViewController {
                                                                    productSurfaceTelemetry: self.productSurfaceTelemetry)
 
                 // We are still presenting legacy views, so use a Navcontroller
-                let navController = SettingsUINavigationController(rootViewController: settingsController)
+                let navController = SettingsUINavigationController(rootViewController: settingsController, subscriptionStatusProvider: subscriptionManager)
                 // When Settings is opened purely to host the onboarding subscription purchase, backing out
                 // without buying should return home rather than land on Settings (see the override).
                 navController.dismissesModalOnSubscriptionBailout = deepLinkTarget?.isOnboardingSubscriptionFlow ?? false
@@ -769,24 +769,17 @@ class SettingsUINavigationController: UINavigationController {
 
     /// Whether a subscription was acquired while the subscription flow was presented
     private var didAcquireSubscription = false
-    private var subscriptionChangeObserver: Any?
+    private var subscriptionChangeObserver: AnyCancellable?
 
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    init(rootViewController: SettingsHostingController) {
+    init(rootViewController: SettingsHostingController, subscriptionStatusProvider: any SubscriptionStatusProviding) {
         super.init(rootViewController: rootViewController)
-        subscriptionChangeObserver = NotificationCenter.default.addObserver(forName: .subscriptionDidChange,
-                                                                            object: nil,
-                                                                            queue: .main) { [weak self] _ in
+        subscriptionChangeObserver = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event else { return }
             self?.didAcquireSubscription = true
-        }
-    }
-
-    deinit {
-        if let subscriptionChangeObserver {
-            NotificationCenter.default.removeObserver(subscriptionChangeObserver)
         }
     }
 

@@ -576,6 +576,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let authManager = DataBrokerAuthenticationManagerBuilder.buildAuthenticationManager(subscriptionManager: subscriptionManager)
         return DataBrokerProtectionSubscriptionEventHandler(featureDisabler: DataBrokerProtectionFeatureDisabler(),
                                                             authenticationManager: authManager,
+                                                            subscriptionStatusProvider: subscriptionManager,
                                                             pixelHandler: DataBrokerProtectionMacOSPixelsHandler())
     }()
 

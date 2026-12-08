@@ -18,19 +18,23 @@
 //
 
 import XCTest
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 final class SubscriptionAIChatStateHandlerTests: XCTestCase {
 
+    var subscriptionManager: SubscriptionManagerMock!
     var sut: SubscriptionAIChatStateHandler!
 
     override func setUp() {
         super.setUp()
-        sut = SubscriptionAIChatStateHandler()
+        subscriptionManager = SubscriptionManagerMock()
+        sut = SubscriptionAIChatStateHandler(subscriptionStatusProvider: subscriptionManager)
     }
 
     override func tearDown() {
         sut = nil
+        subscriptionManager = nil
         super.tearDown()
     }
 
@@ -42,40 +46,54 @@ final class SubscriptionAIChatStateHandlerTests: XCTestCase {
 
     // MARK: - Subscription Did Change
 
-    func testWhenSubscriptionDidChangeNotificationPosted_onSubscriptionStateChangedIsCalled() {
+    func testWhenSubscriptionChanges_onSubscriptionStateChangedIsCalled() {
         let expectation = expectation(description: "onSubscriptionStateChanged called")
         sut.onSubscriptionStateChanged = {
             expectation.fulfill()
         }
 
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         waitForExpectations(timeout: 1.0)
     }
 
     // MARK: - Account Did Sign In
 
-    func testWhenAccountDidSignInNotificationPosted_onSubscriptionStateChangedIsCalled() {
+    func testWhenUserSignsIn_onSubscriptionStateChangedIsCalled() {
         let expectation = expectation(description: "onSubscriptionStateChanged called")
         sut.onSubscriptionStateChanged = {
             expectation.fulfill()
         }
 
-        NotificationCenter.default.post(name: .accountDidSignIn, object: nil)
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
 
         waitForExpectations(timeout: 1.0)
     }
 
     // MARK: - Account Did Sign Out
 
-    func testWhenAccountDidSignOutNotificationPosted_onSubscriptionStateChangedIsCalled() {
+    func testWhenUserSignsOut_onSubscriptionStateChangedIsCalled() {
         let expectation = expectation(description: "onSubscriptionStateChanged called")
         sut.onSubscriptionStateChanged = {
             expectation.fulfill()
         }
 
-        NotificationCenter.default.post(name: .accountDidSignOut, object: nil)
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
 
         waitForExpectations(timeout: 1.0)
+    }
+
+    // MARK: - Entitlements
+
+    func testWhenOnlyEntitlementsChange_onSubscriptionStateChangedIsNotCalled() {
+        let expectation = expectation(description: "onSubscriptionStateChanged not called")
+        expectation.isInverted = true
+        sut.onSubscriptionStateChanged = {
+            expectation.fulfill()
+        }
+
+        subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
+
+        waitForExpectations(timeout: 0.5)
     }
 }

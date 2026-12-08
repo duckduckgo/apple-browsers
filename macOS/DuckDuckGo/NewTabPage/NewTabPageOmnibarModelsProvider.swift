@@ -47,24 +47,15 @@ final class NewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
     private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding
     private let featureFlagger: FeatureFlagger
 
-    /// NTP reuses one webview per window rather than creating a fresh one per "new tab", so an
-    /// already-open tab has no other way to notice its tier changing mid-session. The address bar
-    /// gets this for free by rebuilding its menu on every open.
-    ///
-    /// All four signals matter: a purchase or renewal posts `subscriptionDidChange`, losing or
-    /// gaining a plan posts `entitlementsDidChange`, and signing out or in posts the account
-    /// notifications without either of the other two.
-    private static let modelsDidChangeNotifications: [Notification.Name] = [
-        .subscriptionDidChange, .entitlementsDidChange, .accountDidSignIn, .accountDidSignOut
-    ]
-
+    /// Emits when the models available to the user may have changed: on every subscription update
+    /// (sign-in, sign-out, entitlement or subscription change) and when App Store products load.
     var modelsDidChangePublisher: AnyPublisher<Void, Never> {
         Publishers.Merge(
-            Publishers.MergeMany(Self.modelsDidChangeNotifications.map { NotificationCenter.default.publisher(for: $0) }).map { _ in () },
+            subscriptionManager.subscriptionUpdatesPublisher().map { _ in () },
             // Purchase eligibility is false until App Store products first load.
             subscriptionManager.hasAppStoreProductsAvailablePublisher.map { _ in () }
         )
-            // Sign-out posts two of these back to back; one refetch is enough.
+            // Sign-out delivers two updates back to back; one refetch is enough.
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .eraseToAnyPublisher()
     }

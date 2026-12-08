@@ -437,6 +437,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private let featureFlagger: FeatureFlagger
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let simplifiedPromptBoxFeature: SimplifiedPromptBoxFeatureProviding
     private var openingChatModelId: String?
     /// The model onboarding opened this chat with, kept until its first prompt for the pixel.
@@ -519,6 +520,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
+        self.subscriptionStatusProvider = subscriptionManager
         let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
         self.newChatHintsFeature = newChatHintsFeature
         let newChatHintsUsage = newChatHintsUsage ?? NewChatHintsUsage(isFeatureEnabled: { newChatHintsFeature.isEnabled })
@@ -3700,13 +3702,11 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     func subscribeToSubscriptionChanges() {
-        NotificationCenter.default.publisher(for: .subscriptionDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.refreshModelsAfterSubscriptionChange()
-            }
-            .store(in: &cancellables)
+        subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event else { return }
+            self?.refreshModelsAfterSubscriptionChange()
+        }
+        .store(in: &cancellables)
     }
 
     func subscribeToAppLifecycle() {

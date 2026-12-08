@@ -793,16 +793,14 @@ extension MainViewController {
             }
             .store(in: &unifiedToggleInputCancellables)
 
-        NotificationCenter.default.publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.unifiedToggleInputCoordinator?.fetchModels()
-                if self.currentTab?.isAITab == true {
-                    self.refreshAIChatTabChatHeaderSubscriptionState()
-                }
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .entitlementsChanged = update.event, let self else { return }
+            self.unifiedToggleInputCoordinator?.fetchModels()
+            if self.currentTab?.isAITab == true {
+                self.refreshAIChatTabChatHeaderSubscriptionState()
             }
-            .store(in: &unifiedToggleInputCancellables)
+        }
+        .store(in: &unifiedToggleInputCancellables)
 
         // Voice chrome syncs off the FE's paint events (`voiceModeOpened`/`Closed`), not the mic events.
         NotificationCenter.default.publisher(for: .aiChatVoiceModeOpened)

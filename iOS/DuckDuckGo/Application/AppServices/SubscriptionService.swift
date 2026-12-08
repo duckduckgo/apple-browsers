@@ -52,6 +52,7 @@ final class SubscriptionService {
                                                    maxRefreshTokenAge: intervals.maxRefreshTokenAge,
                                                    retryInterval: intervals.retryInterval)
         tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,
+                                                        subscriptionStatusProvider: subscriptionManager,
                                                         debugSettings: debugSettings,
                                                         retryInterval: intervals.retryInterval)
         tokenRefreshTask.register()

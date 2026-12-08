@@ -132,6 +132,7 @@ extension WideEventService {
                                                              subscriptionManager: any SubscriptionStatusProviding) -> SubscriptionCancellationWideEventObserving {
         let observer = SubscriptionCancellationWideEventObserver(
             wideEvent: wideEvent,
+            subscriptionStatusProvider: subscriptionManager,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
         )
         observer.startObservingSubscriptionChanges()

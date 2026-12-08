@@ -206,6 +206,27 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         resultTokenContainer != nil
     }
 
+    private lazy var updateBroadcaster = SubscriptionUpdateBroadcaster { [weak self] in
+        (self?.isUserAuthenticated ?? false, self?.resultTokenContainer?.decodedAccessToken.subscriptionEntitlements ?? [])
+    }
+
+    public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
+        updateBroadcaster.updates()
+    }
+
+    /// Delivers `event` to the open update streams, with the mock's current state: `isUserAuthenticated`, and the
+    /// entitlements of `resultTokenContainer`.
+    /// - Parameter event: The event to deliver.
+    public func sendUpdate(_ event: SubscriptionEvent) {
+        updateBroadcaster.update { [event] }
+    }
+
+    /// Delivers `update` as it is to the open update streams.
+    /// - Parameter update: The update to deliver.
+    public func sendUpdate(_ update: SubscriptionUpdate) {
+        updateBroadcaster.deliver(update)
+    }
+
     public var localTokenStateResult: LocalSubscriptionTokenState?
     public func localTokenState() -> LocalSubscriptionTokenState {
         if let localTokenStateResult {

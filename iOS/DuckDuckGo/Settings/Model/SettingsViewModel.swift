@@ -130,7 +130,7 @@ final class SettingsViewModel: ObservableObject {
     // Subscription Dependencies
     let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
-    private var subscriptionSignOutObserver: Any?
+    private var subscriptionSignOutObserver: AnyCancellable?
     var duckPlayerContingencyHandler: DuckPlayerContingencyHandler {
         DefaultDuckPlayerContingencyHandler(privacyConfigurationManager: privacyConfigurationManager)
     }
@@ -2046,10 +2046,8 @@ extension SettingsViewModel {
     }
     
     private func setupNotificationObservers() {
-        subscriptionSignOutObserver = NotificationCenter.default.addObserver(forName: .accountDidSignOut,
-                                                                             object: nil,
-                                                                             queue: .main) { [weak self] _ in
-            guard let strongSelf = self else { return }
+        subscriptionSignOutObserver = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard update.event == .authenticationChanged, !update.isAuthenticated, let strongSelf = self else { return }
             Task {
                 strongSelf.subscriptionStateCache.reset()
                 await strongSelf.setupSubscriptionEnvironment()

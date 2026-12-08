@@ -403,7 +403,6 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
                 PixelKit.fire(SubscriptionPixel.subscriptionActivated, frequency: .uniqueByName)
                 subscriptionSuccessPixelHandler.fireSuccessfulSubscriptionAttributionPixel(freeTrial: freeTrialEligible)
                 sendSubscriptionUpgradeFromFreemiumNotificationIfFreemiumActivated()
-                notificationCenter.post(name: .subscriptionDidChange, object: self)
                 await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: purchaseUpdate)
 
                 accountActivationDuration.complete()
@@ -645,7 +644,6 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         sendFreemiumSubscriptionPixelIfFreemiumActivated()
         saveSubscriptionUpgradeTimestampIfFreemiumActivated()
         sendSubscriptionUpgradeFromFreemiumNotificationIfFreemiumActivated()
-        notificationCenter.post(name: .subscriptionDidChange, object: self)
 
         // Complete the appropriate wide event based on whether this is a new purchase or tier change.
         // planChangeWideEventData is set when subscriptionChangeSelected runs the Stripe tier change path.

@@ -247,6 +247,7 @@ final class MainCoordinator {
                                 userScriptsDependencies: contentBlockingService.userScriptsDependencies,
                                 contentBlockingAssetsPublisher: contentBlockingService.updating.userContentBlockingAssets,
                                 subscriptionDataReporter: reportingService.subscriptionDataReporter,
+                                subscriptionStatusProvider: subscriptionManager,
                                 contextualOnboardingPresenter: contextualOnboardingPresenter,
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,

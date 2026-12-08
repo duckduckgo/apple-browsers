@@ -43,8 +43,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing
     private let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
-    private var signOutObserver: Any?
-    private var subscriptionChangeObserver: Any?
+    private var subscriptionUpdatesObserver: AnyCancellable?
     private let featureFlagger: FeatureFlagger
     let internalUserDecider: InternalUserDecider
     let wideEvent: WideEventManaging
@@ -495,15 +494,16 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     // MARK: -
 
     private func setupNotificationObservers() {
-        signOutObserver = NotificationCenter.default.addObserver(forName: .accountDidSignOut, object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.async {
+        subscriptionUpdatesObserver = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            switch update.event {
+            case .authenticationChanged where !update.isAuthenticated:
                 self?.state.shouldDismissView = true
-            }
-        }
-
-        subscriptionChangeObserver = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: .main) { [weak self] _ in
-            Task { [weak self] in
-                _ = await self?.fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            case .subscriptionChanged:
+                Task { [weak self] in
+                    _ = await self?.fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+                }
+            default:
+                break
             }
         }
     }
@@ -699,8 +699,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     }
 
     deinit {
-        signOutObserver = nil
-        subscriptionChangeObserver = nil
+        subscriptionUpdatesObserver = nil
     }
 }
 

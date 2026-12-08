@@ -5175,26 +5175,19 @@ class MainViewController: UIViewController {
             }
             .store(in: &vpnCancellables)
 
-        NotificationCenter.default.publisher(for: .accountDidSignIn)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.onNetworkProtectionAccountSignIn(notification)
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            switch update.event {
+            case .authenticationChanged where update.isAuthenticated:
+                self?.onNetworkProtectionAccountSignIn()
+            case .authenticationChanged:
+                self?.onNetworkProtectionAccountSignOut()
+            case .entitlementsChanged(let userInitiated):
+                self?.onEntitlementsChange(entitlements: update.entitlements, userInitiated: userInitiated)
+            case .current, .subscriptionChanged:
+                break
             }
-            .store(in: &vpnCancellables)
-
-        NotificationCenter.default.publisher(for: .entitlementsDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.onEntitlementsChange(notification)
-            }
-            .store(in: &vpnCancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignOut)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.onNetworkProtectionAccountSignOut(notification)
-            }
-            .store(in: &vpnCancellables)
+        }
+        .store(in: &vpnCancellables)
 
         NotificationCenter.default.publisher(for: .vpnEntitlementMessagingDidChange)
             .receive(on: DispatchQueue.main)
@@ -5268,16 +5261,14 @@ class MainViewController: UIViewController {
         presenter.showEntitlementNotification()
     }
 
-    @objc
-    private func onNetworkProtectionAccountSignIn(_ notification: Notification) {
+    private func onNetworkProtectionAccountSignIn() {
         Task {
-            let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
             let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
 
             PixelKit.fire(
                 VPNSubscriptionStatusPixel.signedIn(
                     isSubscriptionActive: isSubscriptionActive,
-                    sourceObject: notification.object),
+                    sourceObject: subscriptionManager),
                 frequency: .dailyAndCount)
             tunnelDefaults.resetEntitlementMessaging()
             Logger.networkProtection.info("[NetP Subscription] Reset expired entitlement messaging")
@@ -5332,31 +5323,22 @@ class MainViewController: UIViewController {
         performClientCheck(trigger: .appStartup)
     }
 
-    @objc
-    private func onEntitlementsChange(_ notification: Notification) {
+    private func onEntitlementsChange(entitlements: [SubscriptionEntitlement], userInitiated userInitiatedSignOut: Bool) {
         Task {
-            guard let userInfo = notification.userInfo,
-                  let payload = EntitlementsDidChangePayload(notificationUserInfo: userInfo) else {
-                assertionFailure("Missing entitlements payload")
-                Logger.subscription.fault("Missing entitlements payload")
-                return
-            }
-
-            let userInitiatedSignOut = (userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] as? Bool) ?? false
-            let hasVPNEntitlements = payload.entitlements.contains(.networkProtection)
+            let hasVPNEntitlements = entitlements.contains(.networkProtection)
             let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
 
             if hasVPNEntitlements {
                 PixelKit.fire(
                     VPNSubscriptionStatusPixel.vpnFeatureEnabled(
                         isSubscriptionActive: isSubscriptionActive,
-                        sourceObject: notification.object),
+                        sourceObject: subscriptionManager),
                     frequency: .dailyAndCount)
             } else {
                 PixelKit.fire(
                     VPNSubscriptionStatusPixel.vpnFeatureDisabled(
                         isSubscriptionActive: isSubscriptionActive,
-                        sourceObject: notification.object),
+                        sourceObject: subscriptionManager),
                     frequency: .dailyAndCount)
 
                 // Suppress entitlement messaging before stopping the VPN during user-initiated sign-out.
@@ -5382,16 +5364,14 @@ class MainViewController: UIViewController {
         }
     }
 
-    @objc
-    private func onNetworkProtectionAccountSignOut(_ notification: Notification) {
+    private func onNetworkProtectionAccountSignOut() {
         Task {
-            let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
             let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
 
             PixelKit.fire(
                 VPNSubscriptionStatusPixel.signedOut(
                     isSubscriptionActive: isSubscriptionActive,
-                    sourceObject: notification.object),
+                    sourceObject: subscriptionManager),
                 frequency: .dailyAndCount)
 
             // Suppress entitlement messaging to prevent the "subscription expired" alert

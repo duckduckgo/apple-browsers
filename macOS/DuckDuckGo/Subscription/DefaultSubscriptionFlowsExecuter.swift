@@ -121,7 +121,6 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
         switch completePurchaseResult {
         case .success(let purchaseUpdate):
             Logger.subscription.log("[TierChange] Tier change completed successfully")
-            notificationCenter.post(name: .subscriptionDidChange, object: self)
             wideData.confirmationDuration?.complete()
             wideEvent.updateFlow(wideData)
             wideEvent.completeFlow(wideData, status: .success, onComplete: { _, _ in })

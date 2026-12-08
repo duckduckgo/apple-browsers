@@ -611,7 +611,6 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             Pixel.fireAttribution(pixel: .subscriptionSuccessfulSubscriptionAttribution, origin: subscriptionAttributionOrigin, freeTrial: freeTrialEligible, subscriptionDataReporter: subscriptionDataReporter)
             fireFreemiumUpsellPixel()
             setTransactionStatus(.idle)
-            NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
             NotificationCenter.default.post(name: .userDidStartNewSubscription, object: self)
             await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: PurchaseUpdate.completed)
 
@@ -805,7 +804,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
         subscriptionManager.clearSubscriptionCache()
         await subscriptionManager.refreshEntitlements()
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
+        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
         let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
         pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
 

@@ -66,12 +66,11 @@ final class DefaultSubscriptionExpirationReminderScheduler: SubscriptionExpirati
         self.dateProvider = dateProvider
         self.pixelFiring = pixelFiring
 
-        // In-app subscription operations post .subscriptionDidChange after updating the cache.
-        notificationCenterObserver.publisher(for: .subscriptionDidChange)
-            .sink { [weak self] _ in
-                Task { [weak self] in await self?.cancelReminderIfInactive(forceRefresh: false) }
-            }
-            .store(in: &cancellables)
+        subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event else { return }
+            Task { [weak self] in await self?.cancelReminderIfInactive(forceRefresh: false) }
+        }
+        .store(in: &cancellables)
 
         // External changes (App Store cancellation, billing failure) happen without our knowledge,
         // so re-read from the backend on every foreground.

@@ -143,6 +143,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     private let isAuthV2WideEventEnabled: () -> Bool
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
+    /// Delivers the subscription updates. The authentication flag and the entitlements change only through it.
+    private let updateBroadcaster: SubscriptionUpdateBroadcaster
 
     convenience init(storePurchaseManager: StorePurchaseManager? = nil,
                      oAuthClient: any OAuthClient,
@@ -201,6 +203,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
+        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults] in
+            (userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
+        }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,
             storePurchaseManager: storePurchaseManager,
@@ -373,7 +378,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 // No subscription on backend — clear cache and notify if state changed
                 subscriptionCachingService.reset()
                 if previousSubscription != nil {
-                    NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: nil)
+                    notifySubscriptionDidChange(nil)
                 }
                 return nil
             } catch {
@@ -395,7 +400,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
             // Notify only if the subscription actually changed
             if finalSubscription != previousSubscription {
-                NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: finalSubscription])
+                notifySubscriptionDidChange(finalSubscription)
             }
             subscription = finalSubscription
         }
@@ -442,11 +447,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             // Enrichment failed (e.g. transient tier-features error) — cache the raw subscription
             // so isSubscriptionPresent() stays truthful for a caller that just confirmed a purchase.
             await subscriptionCachingService.set(subscription)
-            NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: subscription])
+            notifySubscriptionDidChange(subscription)
             throw error
         }
         await subscriptionCachingService.set(enrichedSubscription)
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: [UserDefaultsCacheKey.subscription: enrichedSubscription])
+        notifySubscriptionDidChange(enrichedSubscription)
         return enrichedSubscription
     }
 
@@ -607,8 +612,23 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     private func updateCachedIsUserAuthenticated(_ newValue: Bool, userInitiated: Bool = false) {
         // Only the browser owns the shared flag: other processes never sign in or out on its behalf
         guard process == .browser else { return }
-        let currentCachedIsAuthenticated = self.userDefaults.isUserAuthenticated
-        self.userDefaults.isUserAuthenticated = newValue
+        var currentCachedIsAuthenticated = false
+        var entitlementsChange: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])?
+        updateBroadcaster.update {
+            currentCachedIsAuthenticated = userDefaults.isUserAuthenticated
+            userDefaults.isUserAuthenticated = newValue
+            var events: [SubscriptionEvent] = []
+            if currentCachedIsAuthenticated != newValue {
+                events.append(.authenticationChanged)
+            }
+            if newValue == false {
+                entitlementsChange = writeCachedUserEntitlements([])
+                if entitlementsChange != nil {
+                    events.append(.entitlementsChanged(userInitiated: userInitiated))
+                }
+            }
+            return events
+        }
 
         // Send notification when the login changes
         switch (currentCachedIsAuthenticated, newValue) {
@@ -622,8 +642,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             Logger.subscription.log("Login state unchanged - Current: \(currentCachedIsAuthenticated, privacy: .public), new: \(newValue, privacy: .public)")
         }
 
-        if newValue == false {
-            self.updateCachedUserEntitlements([], userInitiated: userInitiated)
+        if let entitlementsChange {
+            postEntitlementsDidChange(entitlementsChange, userInitiated: userInitiated)
         }
     }
 
@@ -632,18 +652,48 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     private func updateCachedUserEntitlements(_ newEntitlements: [SubscriptionEntitlement], userInitiated: Bool = false) {
-        let currentCachedUserEntitlements = self.userDefaults.userEntitlements
-        self.userDefaults.userEntitlements = newEntitlements
-
-        // Send notification when entitlements change
-        if !SubscriptionEntitlement.areEntitlementsEqual(currentCachedUserEntitlements, newEntitlements) {
-            Logger.subscription.log("Entitlements changed - New \(String(describing: newEntitlements), privacy: .public) Old \(String(describing: currentCachedUserEntitlements), privacy: .public)")
-            let payload = EntitlementsDidChangePayload(entitlements: newEntitlements)
-
-            var userInfo = payload.notificationUserInfo
-            userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] = userInitiated
-            NotificationCenter.default.post(name: .entitlementsDidChange, object: self, userInfo: userInfo)
+        var entitlementsChange: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])?
+        updateBroadcaster.update {
+            entitlementsChange = writeCachedUserEntitlements(newEntitlements)
+            return entitlementsChange == nil ? [] : [.entitlementsChanged(userInitiated: userInitiated)]
         }
+        if let entitlementsChange {
+            postEntitlementsDidChange(entitlementsChange, userInitiated: userInitiated)
+        }
+    }
+
+    /// Stores `newEntitlements` as the cached entitlements. Called under the update broadcaster's lock.
+    /// - Parameter newEntitlements: The entitlements to store.
+    /// - Returns: The old and new entitlements when they differ, otherwise nil.
+    private func writeCachedUserEntitlements(_ newEntitlements: [SubscriptionEntitlement]) -> (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])? {
+        let currentCachedUserEntitlements = userDefaults.userEntitlements
+        userDefaults.userEntitlements = newEntitlements
+        guard !SubscriptionEntitlement.areEntitlementsEqual(currentCachedUserEntitlements, newEntitlements) else { return nil }
+        return (currentCachedUserEntitlements, newEntitlements)
+    }
+
+    /// Posts `entitlementsDidChange` for a change of the cached entitlements.
+    /// - Parameters:
+    ///   - change: The old and new entitlements.
+    ///   - userInitiated: Whether a user action caused the change.
+    private func postEntitlementsDidChange(_ change: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement]), userInitiated: Bool) {
+        Logger.subscription.log("Entitlements changed - New \(String(describing: change.new), privacy: .public) Old \(String(describing: change.old), privacy: .public)")
+        let payload = EntitlementsDidChangePayload(entitlements: change.new)
+        var userInfo = payload.notificationUserInfo
+        userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] = userInitiated
+        NotificationCenter.default.post(name: .entitlementsDidChange, object: self, userInfo: userInfo)
+    }
+
+    /// Delivers a change of the cached subscription to the update streams and posts `subscriptionDidChange`.
+    /// - Parameter subscription: The new subscription, or nil when the cached one was removed.
+    private func notifySubscriptionDidChange(_ subscription: DuckDuckGoSubscription?) {
+        updateBroadcaster.update { [.subscriptionChanged(subscription)] }
+        let userInfo: [AnyHashable: Any]? = subscription.map { [UserDefaultsCacheKey.subscription: $0] }
+        NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: userInfo)
+    }
+
+    public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
+        updateBroadcaster.updates()
     }
 
     // MARK: - Tokens
@@ -1120,12 +1170,15 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         subscriptionCachingService.reset()
 
         if notifyUI {
-                updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
+            updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
         } else {
-            // skipping cached setter for avoiding notification
+            // Clear the state without notifications or update events
             if process == .browser {
-                userDefaults.isUserAuthenticated = false
-                userDefaults.userEntitlements = []
+                updateBroadcaster.update {
+                    userDefaults.isUserAuthenticated = false
+                    userDefaults.userEntitlements = []
+                    return []
+                }
             }
         }
     }

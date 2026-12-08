@@ -40,6 +40,7 @@ final class ApplicationShortcutItemsService {
     private var cancellables: Set<AnyCancellable> = []
 
     init(shortcutItemProviders: [ShortcutItemProvider],
+         subscriptionStatusProvider: any SubscriptionStatusProviding,
          notificationCenter: NotificationCenter = .default,
          applicationStateProvider: @escaping ApplicationStateProvider = { UIApplication.shared.applicationState },
          currentShortcutItemsProvider: @escaping CurrentShortcutItemsProvider = { UIApplication.shared.shortcutItems ?? [] },
@@ -51,18 +52,17 @@ final class ApplicationShortcutItemsService {
         self.shortcutItemsFilter = shortcutItemsFilter
         self.shortcutItemsUpdater = shortcutItemsUpdater
 
-        Publishers.MergeMany([
-            notificationCenter.publisher(for: .aiChatSettingsChanged),
-            notificationCenter.publisher(for: .accountDidSignIn),
-            notificationCenter.publisher(for: .accountDidSignOut),
-            notificationCenter.publisher(for: .entitlementsDidChange),
-            notificationCenter.publisher(for: .subscriptionDidChange)
-        ])
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self] _ in
-            Task { @MainActor in
-                self?.refresh()
+        notificationCenter.publisher(for: .aiChatSettingsChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    self?.refresh()
+                }
             }
+            .store(in: &cancellables)
+
+        subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] _ in
+            self?.refresh()
         }
         .store(in: &cancellables)
     }

@@ -19,6 +19,7 @@
 
 import Combine
 import Foundation
+import Subscription
 
 /// Notifies when AI Chat needs to reload because the subscription changed.
 ///
@@ -30,36 +31,17 @@ protocol SubscriptionAIChatStateHandling: AnyObject {
 
 final class SubscriptionAIChatStateHandler: SubscriptionAIChatStateHandling {
     var onSubscriptionStateChanged: (() -> Void)?
-    private var subscriptionCancellables = Set<AnyCancellable>()
+    private var subscriptionUpdatesObservation: AnyCancellable?
 
-    init() {
-        setupSubscriptionStateObservers()
-    }
-
-    private func setupSubscriptionStateObservers() {
-        NotificationCenter.default.publisher(for: .subscriptionDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
+    /// - Parameter subscriptionStatusProvider: Where sign-ins, sign-outs and subscription changes are observed.
+    init(subscriptionStatusProvider: any SubscriptionStatusProviding) {
+        subscriptionUpdatesObservation = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            switch update.event {
+            case .authenticationChanged, .subscriptionChanged:
+                self?.onSubscriptionStateChanged?()
+            case .current, .entitlementsChanged:
+                break
             }
-            .store(in: &subscriptionCancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignIn)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
-            }
-            .store(in: &subscriptionCancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignOut)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                self?.handleSubscriptionStateChange(notification)
-            }
-            .store(in: &subscriptionCancellables)
-    }
-
-    private func handleSubscriptionStateChange(_ notification: Notification) {
-        onSubscriptionStateChanged?()
+        }
     }
 }

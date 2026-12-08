@@ -22,7 +22,7 @@ import Foundation
 import Testing
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo
 
 @Suite("Subscription cancellation wide event")
@@ -180,9 +180,12 @@ struct SubscriptionCancellationWideEventTests {
         let instrumentation = SubscriptionCancellationInstrumentation(pixelFiring: nil, wideEvent: wideEvent, now: { tapDate })
         instrumentation.cancelSubscriptionTapped(subscription: subscription(status: .autoRenewable))
         instrumentation.appStoreSheetFailed(TestError())
-        let observer = SubscriptionCancellationWideEventObserver(wideEvent: wideEvent, subscriptionFetcher: { nil }, now: { tapDate })
+        let observer = SubscriptionCancellationWideEventObserver(wideEvent: wideEvent,
+                                                                 subscriptionStatusProvider: SubscriptionManagerMock(),
+                                                                 subscriptionFetcher: { nil },
+                                                                 now: { tapDate })
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: .notAutoRenewable)))
+        await observer.handleSubscriptionChange(subscription(status: .notAutoRenewable))
 
         let completion = try #require(wideEvent.completions.first)
         #expect(completion.1 == .success(reason: "not_auto_renewable"))
@@ -194,20 +197,14 @@ struct SubscriptionCancellationWideEventTests {
             .jsonParameters()[WideEventParameter.Feature.statusReason] as? String
     }
 
-    private func subscriptionChange(_ subscription: DuckDuckGoSubscription?) -> Notification {
-        Notification(name: .subscriptionDidChange,
-                     object: nil,
-                     userInfo: subscription.map { [UserDefaultsCacheKey.subscription: $0] })
-    }
-
-    private func makePendingObserver(notificationCenter: NotificationCenter = .default,
+    private func makePendingObserver(subscriptionManager: SubscriptionManagerMock = SubscriptionManagerMock(),
                                      hoursSinceTap: Int = 1,
                                      fetcher: @escaping () async throws -> DuckDuckGoSubscription? = { nil })
     -> (WideEventMock, SubscriptionCancellationWideEventObserver) {
         let wideEvent = WideEventMock()
         wideEvent.startFlow(makeData())
         let observer = SubscriptionCancellationWideEventObserver(wideEvent: wideEvent,
-                                                                 notificationCenter: notificationCenter,
+                                                                 subscriptionStatusProvider: subscriptionManager,
                                                                  subscriptionFetcher: fetcher,
                                                                  now: { tapDate.addingTimeInterval(.hours(hoursSinceTap)) })
         return (wideEvent, observer)
@@ -226,7 +223,7 @@ struct SubscriptionCancellationWideEventTests {
                                                           expectedReason: String) async {
         let (wideEvent, observer) = makePendingObserver(hoursSinceTap: 25)
 
-        await observer.handleSubscriptionChange(subscriptionChange(subscription(status: status)))
+        await observer.handleSubscriptionChange(subscription(status: status))
 
         #expect(wideEvent.completions.map(\.1) == [expectedStatus])
         #expect(sentStatusReason(wideEvent) == expectedReason)
@@ -309,7 +306,7 @@ struct SubscriptionCancellationWideEventTests {
         let (wideEvent, observer) = makePendingObserver()
         let changed = subscription(status: status, productId: planChanged ? "ddg.privacy.pro.yearly.renews.us" : nil)
 
-        await observer.handleSubscriptionChange(subscriptionChange(changed))
+        await observer.handleSubscriptionChange(changed)
 
         #expect(wideEvent.completions.map(\.1) == expectedStatuses)
         #expect(sentStatusReason(wideEvent) == expectedReason)
@@ -327,7 +324,7 @@ struct SubscriptionCancellationWideEventTests {
             }
         })
 
-        await observer.handleSubscriptionChange(subscriptionChange(nil))
+        await observer.handleSubscriptionChange(nil)
 
         let expectedStatuses: [WideEventStatus] = switch fetch {
         case .cancelledSubscription: [.success(reason: "not_auto_renewable")]
@@ -338,15 +335,15 @@ struct SubscriptionCancellationWideEventTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A posted subscription change reaches the observer once it starts observing", .timeLimit(.minutes(1)))
-    func postedSubscriptionChangeCompletesPendingFlow() async {
-        let notificationCenter = NotificationCenter()
-        let (wideEvent, observer) = makePendingObserver(notificationCenter: notificationCenter)
+    @Test("A subscription change reaches the observer once it starts observing", .timeLimit(.minutes(1)))
+    func subscriptionChangeCompletesPendingFlow() async {
+        let subscriptionManager = SubscriptionManagerMock()
+        let (wideEvent, observer) = makePendingObserver(subscriptionManager: subscriptionManager)
         observer.startObservingSubscriptionChanges()
 
         let status = await withCheckedContinuation { continuation in
             wideEvent.onComplete = { _, status in continuation.resume(returning: status) }
-            notificationCenter.post(subscriptionChange(subscription(status: .notAutoRenewable)))
+            subscriptionManager.sendUpdate(.subscriptionChanged(subscription(status: .notAutoRenewable)))
         }
 
         #expect(status == .success(reason: "not_auto_renewable"))

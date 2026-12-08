@@ -1,0 +1,272 @@
+//
+//  SubscriptionUpdatesTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Combine
+import XCTest
+@_spi(Testing) @_spi(SubscriptionDebug) @testable import Subscription
+@_spi(Testing) @testable import Networking
+
+final class SubscriptionUpdatesTests: XCTestCase {
+
+    private var oAuthClient: MockOAuthClient!
+    private var endpointService: SubscriptionEndpointServiceMock!
+    private var userDefaults: UserDefaults!
+    private var manager: DefaultSubscriptionManager!
+
+    override func setUp() {
+        super.setUp()
+        executionTimeAllowance = 60
+        oAuthClient = MockOAuthClient()
+        endpointService = SubscriptionEndpointServiceMock()
+        userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionUpdatesTests.\(UUID().uuidString)")!
+        manager = DefaultSubscriptionManager(oAuthClient: oAuthClient,
+                                             userDefaults: userDefaults,
+                                             subscriptionEndpointService: endpointService,
+                                             subscriptionCachingService: SubscriptionCachingServiceMock(),
+                                             subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                             process: .browser,
+                                             pixelHandler: MockPixelHandler(),
+                                             initForPurchase: false)
+    }
+
+    override func tearDown() {
+        oAuthClient = nil
+        endpointService = nil
+        userDefaults = nil
+        manager = nil
+        super.tearDown()
+    }
+
+    func testWhenAStreamStartsThenTheFirstUpdateIsTheCurrentState() async throws {
+        try await signIn()
+        let entitlements = manager.cachedUserEntitlements
+
+        let updates = await collect(1, from: manager.subscriptionUpdates())
+
+        XCTAssertEqual(updates, [SubscriptionUpdate(event: .current, isAuthenticated: true, entitlements: entitlements)])
+    }
+
+    func testWhenTheUserSignsInThenTheUpdatesCarryTheNewState() async throws {
+        let stream = manager.subscriptionUpdates()
+
+        try await signIn()
+
+        let updates = await collect(3, from: stream)
+        let entitlements = manager.cachedUserEntitlements
+        XCTAssertFalse(entitlements.isEmpty)
+        XCTAssertEqual(updates, [
+            SubscriptionUpdate(event: .current, isAuthenticated: false, entitlements: []),
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: false, entitlements: entitlements),
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements)
+        ])
+    }
+
+    func testWhenTheUserSignsOutThenTheUpdatesCarryTheSignedOutState() async throws {
+        try await signIn()
+        let stream = manager.subscriptionUpdates()
+
+        await manager.signOut(notifyUI: true, userInitiated: true)
+
+        let updates = await collect(3, from: stream)
+        XCTAssertEqual(Array(updates.dropFirst()), [
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []),
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: true), isAuthenticated: false, entitlements: [])
+        ])
+        XCTAssertFalse(manager.isUserAuthenticated)
+    }
+
+    func testWhenTheUserSignsOutWithoutNotifyingTheUIThenNoUpdateIsDeliveredAndTheNextUpdateHasTheNewState() async throws {
+        try await signIn()
+        let stream = manager.subscriptionUpdates()
+
+        await manager.signOut(notifyUI: false, userInitiated: false)
+        try await signIn()
+
+        let updates = await collect(3, from: stream)
+        XCTAssertEqual(updates.map(\.event), [.current, .entitlementsChanged(userInitiated: false), .authenticationChanged])
+        XCTAssertTrue(updates[2].isAuthenticated)
+    }
+
+    func testWhenTheStateDoesNotChangeThenNoUpdateIsDelivered() async throws {
+        try await signIn()
+        let stream = manager.subscriptionUpdates()
+
+        // Getting the same token again changes nothing
+        _ = try await manager.getTokenContainer(policy: .localValid)
+        await manager.signOut(notifyUI: true, userInitiated: false)
+
+        let updates = await collect(2, from: stream)
+        XCTAssertEqual(updates.map(\.event), [.current, .authenticationChanged])
+    }
+
+    func testWhenTheSubscriptionIsIngestedThenTheUpdateCarriesIt() async throws {
+        let stream = manager.subscriptionUpdates()
+        let subscription = SubscriptionMockFactory.appleSubscription
+        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+
+        _ = try await manager.ingestSubscription(subscription)
+
+        let updates = await collect(2, from: stream)
+        guard case .subscriptionChanged(let delivered) = updates.last?.event else {
+            return XCTFail("Expected subscriptionChanged, got \(String(describing: updates.last))")
+        }
+        XCTAssertEqual(delivered?.productId, subscription.productId)
+    }
+
+    func testWhenTheStateChangesConcurrentlyThenEachUpdateCarriesTheStateItsChangeLeft() async {
+        // Each change flips the flag, so updates delivered in the order the state changed alternate between true and false
+        let state = LockedFlag()
+        let broadcaster = SubscriptionUpdateBroadcaster { (state.value, []) }
+        let stream = broadcaster.updates()
+        let changes = 200
+
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<changes {
+                group.addTask {
+                    broadcaster.update {
+                        state.toggle()
+                        return [.authenticationChanged]
+                    }
+                }
+            }
+        }
+
+        let updates = await collect(changes + 1, from: stream)
+        XCTAssertEqual(updates.first?.event, .current)
+        XCTAssertFalse(updates[0].isAuthenticated)
+        for (index, update) in updates.enumerated().dropFirst() {
+            XCTAssertEqual(update.isAuthenticated, !index.isMultiple(of: 2), "Update \(index) is out of order")
+        }
+        XCTAssertEqual(updates.last?.isAuthenticated, state.value)
+    }
+
+    func testWhenAStreamEndsThenLaterChangesStillReachTheOtherStreams() async throws {
+        let ended = manager.subscriptionUpdates()
+        let open = manager.subscriptionUpdates()
+        let endedTask = Task { await collect(1, from: ended) }
+        _ = await endedTask.value
+
+        try await signIn()
+
+        let updates = await collect(3, from: open)
+        XCTAssertEqual(updates.last?.event, .authenticationChanged)
+    }
+
+    @MainActor
+    func testWhenObservingThenTheHandlerReceivesTheChangesButNotTheCurrentState() async throws {
+        try await signIn()
+        var received: [SubscriptionUpdate] = []
+        let delivered = expectation(description: "Sign-out delivered")
+        delivered.expectedFulfillmentCount = 2
+        let observation = manager.observeSubscriptionUpdates { update in
+            MainActor.assertIsolated()
+            received.append(update)
+            delivered.fulfill()
+        }
+
+        await manager.signOut(notifyUI: true, userInitiated: true)
+
+        await fulfillment(of: [delivered], timeout: 5)
+        XCTAssertEqual(received.map(\.event), [.authenticationChanged, .entitlementsChanged(userInitiated: true)])
+        observation.cancel()
+    }
+
+    @MainActor
+    func testWhenObservingIncludingTheCurrentStateThenTheHandlerReceivesItFirst() async {
+        let delivered = expectation(description: "Current state delivered")
+        var received: [SubscriptionUpdate] = []
+        let observation = manager.observeSubscriptionUpdates(includingCurrent: true) { update in
+            received.append(update)
+            delivered.fulfill()
+        }
+
+        await fulfillment(of: [delivered], timeout: 5)
+        XCTAssertEqual(received, [SubscriptionUpdate(event: .current, isAuthenticated: false, entitlements: [])])
+        observation.cancel()
+    }
+
+    @MainActor
+    func testWhenTheObservationIsCancelledThenLaterChangesAreNotDelivered() async throws {
+        let notDelivered = expectation(description: "No update after cancel")
+        notDelivered.isInverted = true
+        let observation = manager.observeSubscriptionUpdates { _ in
+            notDelivered.fulfill()
+        }
+        observation.cancel()
+
+        try await signIn()
+
+        await fulfillment(of: [notDelivered], timeout: 0.5)
+    }
+
+    @MainActor
+    func testWhenSubscribedToThePublisherThenItPublishesTheChangesInOrder() async throws {
+        try await signIn()
+        var received: [SubscriptionUpdate] = []
+        let delivered = expectation(description: "Sign-out published")
+        delivered.expectedFulfillmentCount = 2
+        let cancellable = manager.subscriptionUpdatesPublisher().sink { update in
+            received.append(update)
+            delivered.fulfill()
+        }
+
+        await manager.signOut(notifyUI: true, userInitiated: true)
+
+        await fulfillment(of: [delivered], timeout: 5)
+        XCTAssertEqual(received.map(\.event), [.authenticationChanged, .entitlementsChanged(userInitiated: true)])
+        cancellable.cancel()
+    }
+
+    // MARK: - Helpers
+
+    /// Signs the user in by getting a valid token with entitlements.
+    private func signIn() async throws {
+        let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        oAuthClient.internalCurrentTokenContainer = token
+        oAuthClient.getTokensResponse = .success(token)
+        _ = try await manager.getTokenContainer(policy: .localValid)
+    }
+
+    /// Reads the first `count` updates of `stream`.
+    private func collect(_ count: Int, from stream: AsyncStream<SubscriptionUpdate>) async -> [SubscriptionUpdate] {
+        var updates: [SubscriptionUpdate] = []
+        for await update in stream {
+            updates.append(update)
+            if updates.count == count { break }
+        }
+        return updates
+    }
+}
+
+/// A flag that can be read and toggled from any thread.
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedValue = false
+
+    var value: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedValue
+    }
+
+    func toggle() {
+        lock.lock()
+        defer { lock.unlock() }
+        storedValue.toggle()
+    }
+}

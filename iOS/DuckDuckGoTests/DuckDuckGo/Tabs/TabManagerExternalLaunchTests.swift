@@ -19,6 +19,7 @@
 
 import Testing
 import Combine
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 @testable import Core
 @_spi(Testing) import Persistence
@@ -231,6 +232,7 @@ final class TabManagerExternalLaunchTests {
             userScriptsDependencies: DefaultScriptSourceProvider.Dependencies.makeMock(),
             contentBlockingAssetsPublisher: PassthroughSubject<ContentBlockingUpdating.NewContent, Never>().eraseToAnyPublisher(),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             contextualOnboardingPresenter: ContextualOnboardingPresenterMock(),
             contextualOnboardingLogic: ContextualOnboardingLogicMock(),
             onboardingPixelReporter: OnboardingPixelReporterMock(),

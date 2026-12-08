@@ -482,7 +482,7 @@ struct Launching: LaunchingHandling {
         let applicationShortcutItemsService = ApplicationShortcutItemsService(shortcutItemProviders: [
             { aiChatService.shortcutItem() },
             { await vpnService.shortcutItem() }
-        ], shortcutItemsFilter: { shortcutItems in
+        ], subscriptionStatusProvider: subscriptionManager, shortcutItemsFilter: { shortcutItems in
             guard !vpnService.isSubscriptionPresent else { return shortcutItems }
             return shortcutItems.filter { $0.type != ShortcutKey.openVPNSettings }
         })

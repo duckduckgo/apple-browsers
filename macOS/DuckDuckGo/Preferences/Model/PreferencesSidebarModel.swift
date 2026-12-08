@@ -463,13 +463,10 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     private func subscriptionEventsPublisher() -> AnyPublisher<Void, Never> {
-        return Publishers.Merge7(notificationCenter.publisher(for: .accountDidSignIn),
-                                 notificationCenter.publisher(for: .accountDidSignOut),
-                                 notificationCenter.publisher(for: .availableAppStoreProductsDidChange),
-                                 notificationCenter.publisher(for: .subscriptionDidChange),
-                                 notificationCenter.publisher(for: .entitlementsDidChange),
-                                 notificationCenter.publisher(for: .dbpLoginItemEnabled).delay(for: 2, scheduler: RunLoop.main),
-                                 notificationCenter.publisher(for: .dbpLoginItemDisabled).delay(for: 2, scheduler: RunLoop.main))
+        return Publishers.Merge4(subscriptionManager.subscriptionUpdatesPublisher().asVoid(),
+                                 notificationCenter.publisher(for: .availableAppStoreProductsDidChange).asVoid(),
+                                 notificationCenter.publisher(for: .dbpLoginItemEnabled).delay(for: 2, scheduler: RunLoop.main).asVoid(),
+                                 notificationCenter.publisher(for: .dbpLoginItemDisabled).delay(for: 2, scheduler: RunLoop.main).asVoid())
         .debounce(for: .seconds(0.5), scheduler: RunLoop.main)
         .asVoid()
         .eraseToAnyPublisher()

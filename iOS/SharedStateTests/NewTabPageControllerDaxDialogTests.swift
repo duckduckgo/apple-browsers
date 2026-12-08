@@ -114,7 +114,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     func testWhenFocusedContentIsConfiguredBeforeLoadingThenHostedPageIsTransparent() throws {
         let configuration = makeConfiguration()
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         XCTAssertFalse(controller.isViewLoaded)
 
         controller.setFocusedContent(LegacyFocusedNewTabPageContent(isAddressBarAtBottom: false))
@@ -244,7 +244,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     func testWhenSearchChangesToDuckAIThenLogoGeometryRemainsAvailable() throws {
         let configuration = makeConfiguration()
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .search, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: false, resultsPending: false))
         let host = UnifiedSuggestionsHost(config: UnifiedSuggestionsHostConfig(
@@ -348,7 +348,7 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         resetsScrolledContent: Bool = false
     ) throws {
         let configuration = makeConfiguration()
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .aiChat, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: true, resultsPending: false))
         let host = UnifiedSuggestionsHost(config: UnifiedSuggestionsHostConfig(
@@ -563,14 +563,10 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// Builds an NTP the way the focused UTI embedded surface does: a shared messages config and the
-    /// after-idle signal passed in (the embedded surface suppresses its own escape hatch, so the
-    /// signal can't be derived from it).
-    private func makeNewTabPage(openedAfterIdle: Bool,
-                                homePageMessagesConfiguration: HomePageMessagesConfiguration) -> NewTabPageViewController {
+    /// Builds an NTP the way the focused UTI embedded surface does, with a shared messages config.
+    private func makeNewTabPage(homePageMessagesConfiguration: HomePageMessagesConfiguration) -> NewTabPageViewController {
         NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: openedAfterIdle,
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageMessagesConfiguration,

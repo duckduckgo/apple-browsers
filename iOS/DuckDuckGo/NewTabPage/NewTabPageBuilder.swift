@@ -53,15 +53,12 @@ struct NewTabPageBuilder {
 
     /// `daxDialogFactory` is supplied per page rather than stored.
     func makeNewTabPage(tab: Tab,
-                        openedAfterIdle: Bool,
                         daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         if usesRedesignedPage(for: tab) {
-            return makeRedesignedNewTabPage(tab: tab, openedAfterIdle: openedAfterIdle, daxDialogFactory: daxDialogFactory)
+            return makeRedesignedNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
         }
 
-        return makeCurrentNewTabPage(tab: tab,
-                                     openedAfterIdle: openedAfterIdle,
-                                     daxDialogFactory: daxDialogFactory)
+        return makeCurrentNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
     }
 
     func usesRedesignedPage(for tab: Tab) -> Bool {
@@ -70,12 +67,10 @@ struct NewTabPageBuilder {
     }
 
     private func makeRedesignedNewTabPage(tab: Tab,
-                                          openedAfterIdle: Bool,
                                           daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         // The callbacks are created before their owning page; keep the back-reference weak.
         weak var newTabPage: RedesignedNewTabPageViewController?
         let pageModel = NewTabPageViewModel(fireTab: false)
-        pageModel.openedAfterIdle = openedAfterIdle
         let messagesModel = NewTabPageMessagesModel(
             homePageMessagesConfiguration: homePageMessagesConfiguration,
             subscriptionDataReporter: subscriptionDataReporting,
@@ -135,10 +130,8 @@ struct NewTabPageBuilder {
     }
 
     private func makeCurrentNewTabPage(tab: Tab,
-                                       openedAfterIdle: Bool,
                                        daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         NewTabPageViewController(isFocussedState: false,
-                                 openedAfterIdle: openedAfterIdle,
                                  tab: tab,
                                  interactionModel: favoritesInteractionModel,
                                  homePageMessagesConfiguration: homePageMessagesConfiguration,

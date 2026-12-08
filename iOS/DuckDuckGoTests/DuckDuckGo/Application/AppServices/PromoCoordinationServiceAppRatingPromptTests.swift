@@ -57,7 +57,7 @@ final class PromoCoordinationServiceAppRatingPromptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("App rating is counted once when requested in either coordination mode", .timeLimit(.minutes(1)), arguments: [false, true])
+    @Test("App rating is counted once when requested, whether or not the rating prompt is coordinated", .timeLimit(.minutes(1)), arguments: [false, true])
     func appRatingExposureIsReportedOnlyForTheRequest(coordinated: Bool) {
         let reporter = MockPromptExposureReporter()
         let provider = MockModalPromptProvider(shouldReturnPrompt: false)
@@ -69,6 +69,7 @@ final class PromoCoordinationServiceAppRatingPromptTests {
             promptExposureReporter: reporter
         )
         ratingCoordinator.isCoordinationEnabled = coordinated
+        provider.isEligibleToPresentResult = coordinated
         ratingCoordinator.uncoordinatedDecision = true
         let service = PromoCoordinationService(
             launchSourceManager: launchSourceManager,

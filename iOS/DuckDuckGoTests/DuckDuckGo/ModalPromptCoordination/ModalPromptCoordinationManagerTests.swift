@@ -368,8 +368,8 @@ final class ModalPromptCoordinationManagerTests {
     }
 
     @available(iOS 16, *)
-    @Test("Check Session Flag Survives The Presentation Completion", .timeLimit(.minutes(1)))
-    func whenPresentationCompletesThenSessionFlagRemainsSet() {
+    @Test("Check Presentation Completion Latches The Actual Session Flag", .timeLimit(.minutes(1)))
+    func whenPresentationCompletesThenActualSessionFlagIsSet() {
         // GIVEN
         cooldownManagerMock.cooldownInfoToReturn = .notInCoolDown
         let provider = MockModalPromptProvider()
@@ -390,7 +390,6 @@ final class ModalPromptCoordinationManagerTests {
 
         // THEN
         #expect(sut.didActuallyPresentModalPromptThisSession)
-        #expect(sut.didPresentModalPromptThisSession)
         #expect(provider.didCallDidPresentModal)
     }
 

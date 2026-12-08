@@ -406,15 +406,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         refreshVisibleContent(animateContentUpdates: false)
     }
 
-    private var sessionOpenedAfterIdle: Bool {
-        suggestionTrayDependencies?.tabsModelProvider().currentTab?.openedAfterIdle ?? false
-    }
-
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         let hatchPresenceChanged = (escapeHatchModel != nil) != (model != nil)
         escapeHatchModel = model
         unifiedSuggestionsHost?.setEscapeHatch(model)
-        unifiedSuggestionsHost?.updateOpenedAfterIdle(sessionOpenedAfterIdle)
         updateFocusedContent()
         updateSingleHostTopOffset()
         // The sync-promo sits below the hatch, so its layout changes when the hatch is added/removed.
@@ -865,7 +860,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         let ntpDeps = dependencies.newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: sessionOpenedAfterIdle,
             tab: Tab(fireTab: dependencies.tabsModelProvider().shouldCreateFireTabs),
             interactionModel: ntpDeps.favoritesModel,
             homePageMessagesConfiguration: ntpDeps.homePageMessagesConfiguration,

@@ -237,7 +237,13 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
     public func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         Logger.subscriptionAppStorePurchaseFlow.log("Changing Subscription Tier")
 
-        let result = await purchaseWithExistingAccount(subscriptionIdentifier)
+        let externalID: String
+        switch await existingAccountExternalID() {
+        case .success(let existingExternalID): externalID = existingExternalID
+        case .failure(let error): return .failure(error)
+        }
+
+        let result = await purchaseWithExistingAccount(subscriptionIdentifier, externalID: externalID)
         if case .success = result {
             NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
         }
@@ -258,11 +264,9 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             return .failure(.noProductsFound)
         }
         let externalID: String
-        do {
-            externalID = try await subscriptionManager.getTokenContainer(policy: .localValid).decodedAccessToken.externalID
-        } catch {
-            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: failed to get token container: \(String(describing: error), privacy: .public)")
-            return .failure(.internalError(error))
+        switch await existingAccountExternalID() {
+        case .success(let existingExternalID): externalID = existingExternalID
+        case .failure(let error): return .failure(error)
         }
         guard let accountToken = UUID(uuidString: externalID),
               storePurchaseManager.purchasedProductAppAccountTokens[productID] == accountToken else {
@@ -270,7 +274,7 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             return .failure(.noProductsFound)
         }
 
-        let result = await purchaseWithExistingAccount(productID)
+        let result = await purchaseWithExistingAccount(productID, externalID: externalID)
         switch result {
         case .success(let transactionJWS):
             if case .failure(let error) = await confirmPurchase(with: transactionJWS, experimentAttribution: nil) {
@@ -287,18 +291,19 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         return result
     }
 
-    private func purchaseWithExistingAccount(_ subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
+    private func existingAccountExternalID() async -> Result<String, AppStorePurchaseFlowError> {
         // Get the externalID from the existing token (user already has an active subscription)
-        let externalID: String
         do {
             let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-            externalID = tokenContainer.decodedAccessToken.externalID
             Logger.subscriptionAppStorePurchaseFlow.log("Retrieved externalID from existing subscription")
+            return .success(tokenContainer.decodedAccessToken.externalID)
         } catch {
             Logger.subscriptionAppStorePurchaseFlow.error("Failed to get token container for purchase with existing account: \(String(describing: error), privacy: .public)")
             return .failure(.internalError(error))
         }
+    }
 
+    private func purchaseWithExistingAccount(_ subscriptionIdentifier: String, externalID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         // Make the purchase with the existing account's externalID
         switch await storePurchaseManager.purchaseSubscription(with: subscriptionIdentifier, externalID: externalID) {
         case .success(let purchase):

@@ -1131,6 +1131,7 @@ class MainViewController: UIViewController {
         subscribeToUnifiedFeedbackNotifications()
         subscribeToAIChatSettingsEvents()
         subscribeToAIChatResponseEvents()
+        subscribeToDeletedAIChats()
         subscribeToDuckAIChatCount()
         subscribeToRefreshButtonSettingsEvents()
         subscribeToCustomizationSettingsEvents()
@@ -5154,6 +5155,21 @@ class MainViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.showFireDialogAfterAIChatResponseIfReady()
+            }
+            .store(in: &aiChatCancellables)
+    }
+
+    /// Closes background tabs still showing chats the user deleted. Posted on the main actor, so it runs synchronously.
+    private func subscribeToDeletedAIChats() {
+        NotificationCenter.default.publisher(for: .aiChatsDeletedByUser)
+            .sink { [weak self] notification in
+                guard let self,
+                      let chatIDs = notification.userInfo?[AIChatsDeletedByUser.chatIDsKey] as? Set<String>,
+                      let isFireMode = notification.userInfo?[AIChatsDeletedByUser.isFireModeKey] as? Bool else { return }
+                let mode: BrowsingMode = isFireMode ? .fire : .normal
+                let tabs = self.tabManager.backgroundTabs(showingChatIDs: chatIDs, in: mode)
+                guard !tabs.isEmpty else { return }
+                self.closeTabs(tabs, in: self.tabManager.tabsModel(for: mode)) { _ in true }
             }
             .store(in: &aiChatCancellables)
     }
@@ -9400,7 +9416,8 @@ extension MainViewController: TabSwitcherDelegate {
         }
     }
 
-    func closeTabsForBrowserTool(_ tabs: [Tab], in model: TabsModelManaging, canClose: (Tab) -> Bool) -> Set<String> {
+    @discardableResult
+    func closeTabs(_ tabs: [Tab], in model: TabsModelManaging, canClose: (Tab) -> Bool) -> Set<String> {
         let selectedTab = model.currentTab
         var closedIDs = Set<String>()
         for tab in tabs where canClose(tab) {
@@ -9417,8 +9434,7 @@ extension MainViewController: TabSwitcherDelegate {
                 closedIDs.insert(tab.uid)
             }
         }
-        guard !closedIDs.isEmpty, isViewLoaded, tabManager.currentBrowsingMode == .normal,
-              tabManager.currentTabsModel === model else { return closedIDs }
+        guard !closedIDs.isEmpty, isViewLoaded, tabManager.currentTabsModel === model else { return closedIDs }
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
         if model.currentTab !== selectedTab {

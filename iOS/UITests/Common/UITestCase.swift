@@ -119,14 +119,15 @@ class UITestCase: XCTestCase {
     /// Replaces the `-launchProfile` argument with the current profile.
     private func applyLaunchProfile(file: StaticString = #filePath, line: UInt = #line) {
         guard JSONSerialization.isValidJSONObject(launchProfile),
-              let json = try? JSONSerialization.data(withJSONObject: launchProfile, options: [.sortedKeys]) else {
+              let json = try? JSONSerialization.data(withJSONObject: launchProfile, options: [.sortedKeys]),
+              let encodedProfile = String(bytes: json, encoding: .utf8) else {
             XCTFail("A launch profile holds only JSON values: \(launchProfile)", file: file, line: line)
             return
         }
         if let index = app.launchArguments.firstIndex(of: "-launchProfile") {
             app.launchArguments.removeSubrange(index...index + 1)
         }
-        app.launchArguments += ["-launchProfile", String(decoding: json, as: UTF8.self)]
+        app.launchArguments += ["-launchProfile", encodedProfile]
     }
 
     private func isInternalUserModeEnabled() throws -> Bool {

@@ -17,7 +17,7 @@
 //
 
 import XCTest
-@_spi(Testing) @testable import Subscription
+@_spi(Testing) @_spi(SubscriptionDebug) @testable import Subscription
 @_spi(Testing) @testable import Networking
 
 final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
@@ -228,7 +228,7 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         let entitlements = manager.cachedUserEntitlements
         loseToken()
 
-        await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localValid) }
+        await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
 
         XCTAssertFalse(entitlements.isEmpty)
         XCTAssertEqual(manager.cachedUserEntitlements, entitlements)
@@ -364,7 +364,7 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
             _ = try await body()
             XCTFail("Error expected", file: file, line: line)
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable, file: file, line: line)
+            XCTAssertEqual(error as? SubscriptionTokenError, .noTokenAvailable, file: file, line: line)
         }
     }
 
@@ -373,8 +373,8 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
             _ = try await body()
             XCTFail("Error expected", file: file, line: line)
         } catch {
-            guard case .errorRetrievingTokenContainer = error as? SubscriptionManagerError else {
-                return XCTFail("Expected errorRetrievingTokenContainer, got \(error)", file: file, line: line)
+            guard case .tokenTemporarilyUnavailable = error as? SubscriptionTokenError else {
+                return XCTFail("Expected tokenTemporarilyUnavailable, got \(error)", file: file, line: line)
             }
         }
     }

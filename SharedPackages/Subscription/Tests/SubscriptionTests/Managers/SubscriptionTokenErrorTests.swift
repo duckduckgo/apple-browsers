@@ -35,6 +35,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     private var appStoreRestoreFlow: AppStoreRestoreFlowMock!
     private var oAuthClient: DefaultOAuthClient!
     private var subscriptionManager: DefaultSubscriptionManager!
+    private var userDefaults: UserDefaults!
 
     private let storedBackup = OAuthTokensFactory.makeTokenContainer(accessToken: "backupA", refreshToken: "backupR")
     private let rejectedRefresh = OAuthTokensFactory.makeAuthAPIError(.invalidTokenRequest, tokenStatus: .reused)
@@ -50,7 +51,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = NSError(domain: "AppStore", code: 1)
         refresher = DefaultTokenRefresher(authService: oAuthService, clientID: "c", refreshEventMapping: nil)
 
-        let userDefaults = UserDefaults(suiteName: "SubscriptionTokenErrorTests.\(UUID().uuidString)")!
+        userDefaults = UserDefaults(suiteName: "SubscriptionTokenErrorTests.\(UUID().uuidString)")!
         isBackupEnabled = false
         oAuthClient = DefaultOAuthClient(tokensStorage: primaryStorage,
                                          authService: oAuthService,
@@ -70,6 +71,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             subscriptionEndpointService: subscriptionEndpointService,
             subscriptionCachingService: SubscriptionCachingServiceMock(),
             subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+            process: .browser,
             pixelHandler: MockPixelHandler(),
             wideEvent: wideEvent,
             isAuthV2WideEventEnabled: { true },
@@ -89,6 +91,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         appStoreRestoreFlow = nil
         oAuthClient = nil
         subscriptionManager = nil
+        userDefaults = nil
         super.tearDown()
     }
 
@@ -105,7 +108,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testStoredTokenUnreadable_throwsTokenTemporarilyUnavailable_andKeepsTheSession() async throws {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
-        try primaryStorage.saveTokenContainer(stored)
+        try signIn(with: stored)
         _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
         let keychainError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
         primaryStorage.readError = keychainError
@@ -120,7 +123,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testUnknownAccount_signsOut_andThrowsNoTokenAvailable() async throws {
         isBackupEnabled = true
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         try backupStorage.saveTokenContainer(storedBackup)
         oAuthService.refreshAccessTokenResponse = .failure(OAuthTokensFactory.makeAuthAPIError(.unknownAccount, tokenStatus: nil))
 
@@ -134,7 +137,8 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testRefreshRejected_andRecoveryFails_signsOut_andThrowsNoTokenAvailable() async throws {
         isBackupEnabled = true
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = AppStoreRestoreFlowError.missingAccountOrTransactions
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         try backupStorage.saveTokenContainer(storedBackup)
         oAuthService.refreshAccessTokenResponse = .failure(rejectedRefresh)
 
@@ -146,9 +150,27 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         XCTAssertNil(try primaryStorage.getTokenContainer())
     }
 
+    func testRefreshRejected_andRecoveryFailsTemporarily_keepsTheSession_andThrowsTokenTemporarilyUnavailable() async throws {
+        isBackupEnabled = true
+        let expired = OAuthTokensFactory.makeExpiredTokenContainer()
+        try signIn(with: expired)
+        try backupStorage.saveTokenContainer(storedBackup)
+        oAuthService.refreshAccessTokenResponse = .failure(rejectedRefresh)
+        appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenError = URLError(.notConnectedToInternet)
+
+        let error = await tokenError()
+
+        guard case .tokenTemporarilyUnavailable = error else {
+            return XCTFail("Expected tokenTemporarilyUnavailable, got \(String(describing: error))")
+        }
+        XCTAssertTrue(appStoreRestoreFlow.restoreSubscriptionAfterExpiredRefreshTokenCalled)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
+        XCTAssertEqual(try primaryStorage.getTokenContainer(), expired)
+    }
+
     func testRefreshFailsOnTheNetwork_keepsTheSession_andThrowsTokenTemporarilyUnavailable() async throws {
         let expired = OAuthTokensFactory.makeExpiredTokenContainer()
-        try primaryStorage.saveTokenContainer(expired)
+        try signIn(with: expired)
         let networkError = URLError(.notConnectedToInternet)
         oAuthService.refreshAccessTokenResponse = .failure(networkError)
 
@@ -171,7 +193,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             XCTAssertEqual(error, .noTokenAvailable)
         }
 
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         do {
             _ = try await subscriptionManager.accessToken()
             XCTFail("Expected an error")
@@ -185,10 +207,12 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     // MARK: - Session changed during the recovery
 
     func testSessionChangedDuringRecovery_toSignedOut_throwsNoTokenAvailable() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         oAuthService.refreshAccessTokenResponse = .failure(rejectedRefresh)
-        useRecovery { [primaryStorage] in
+        useRecovery { [primaryStorage, userDefaults] in
+            // The browser signed out meanwhile: it removes the token and clears the shared flag
             try? primaryStorage?.saveTokenContainer(nil)
+            userDefaults?.set(false, forKey: "com.duckduckgo.subscription.isUserAuthenticated")
             return .sessionChanged
         }
 
@@ -200,7 +224,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testSessionChangedDuringRecovery_withTheSessionStillStored_throwsTokenTemporarilyUnavailable() async throws {
         let expired = OAuthTokensFactory.makeExpiredTokenContainer()
-        try primaryStorage.saveTokenContainer(expired)
+        try signIn(with: expired)
         oAuthService.refreshAccessTokenResponse = .failure(rejectedRefresh)
         useRecovery { .sessionChanged }
 
@@ -254,7 +278,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testFlagOffOnOff_refreshFailsOnTheNetwork_throwsTokenTemporarilyUnavailableEachTime() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
 
         for isEnabled in [false, true, false] {
             isBackupEnabled = isEnabled
@@ -267,7 +291,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testSignOutWhileOff_thenOn_throwsNoTokenAvailable_withoutRestoring() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeValidTokenContainer())
         try backupStorage.saveTokenContainer(storedBackup)
         oAuthService.logoutError = nil
         await subscriptionManager.signOut(notifyUI: false, userInitiated: true)
@@ -294,7 +318,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testAccount_readsTheStoredToken_withoutRefreshingIt() async throws {
         let stored = OAuthTokensFactory.makeExpiredTokenContainer()
-        try primaryStorage.saveTokenContainer(stored)
+        try signIn(with: stored)
 
         let account = try await subscriptionManager.account()
 
@@ -305,7 +329,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testAccount_whenTheStoredTokenIsUnreadable_throwsTokenTemporarilyUnavailable() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeValidTokenContainer())
         let keychainError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
         primaryStorage.readError = keychainError
 
@@ -343,7 +367,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testAccount_signOutWhileOff_thenOn_throwsNoTokenAvailable() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeValidTokenContainer())
         try backupStorage.saveTokenContainer(storedBackup)
         oAuthService.logoutError = nil
         await subscriptionManager.signOut(notifyUI: false, userInitiated: true)
@@ -361,7 +385,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     // MARK: - Entitlements
 
     func testEntitlements_withAnExpiredToken_refreshesItAndReturnsTheNewEntitlements() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         let refreshed = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         await refresher.setTestingDecodedTokenContainers([refreshed])
@@ -373,7 +397,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testEntitlements_whenTheRefreshFailsOnTheNetwork_throwsTokenTemporarilyUnavailable() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
 
         do {
             _ = try await subscriptionManager.entitlements()
@@ -389,7 +413,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     // MARK: - Refresh entitlements
 
     func testRefreshEntitlements_refreshesAValidToken_andPostsTheChangedEntitlements() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeValidTokenContainer())
         _ = try await subscriptionManager.account()
         oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         let refreshed = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
@@ -405,7 +429,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testRefreshEntitlements_whenTheRefreshFailsOnTheNetwork_keepsTheSession() async throws {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
-        try primaryStorage.saveTokenContainer(stored)
+        try signIn(with: stored)
 
         await subscriptionManager.refreshEntitlements()
 
@@ -428,7 +452,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testSessionHandoff_holdsTheStoredToken_inTheFormatOlderTunnelsRead_thenBranches() async throws {
         let stored = OAuthTokensFactory.makeTokenContainer(accessToken: "storedA", refreshToken: "storedR")
-        try primaryStorage.saveTokenContainer(stored)
+        try signIn(with: stored)
         let branched = OAuthTokensFactory.makeTokenContainer(accessToken: "branchedA", refreshToken: "branchedR")
         oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         await refresher.setTestingDecodedTokenContainers([branched])
@@ -441,7 +465,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testSessionHandoff_withAnExpiredToken_handsOffARefreshedToken_thenBranches() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeExpiredTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeExpiredTokenContainer())
         let refreshed = OAuthTokensFactory.makeTokenContainer(accessToken: "refreshedA", refreshToken: "refreshedR")
         let branched = OAuthTokensFactory.makeTokenContainer(accessToken: "branchedA", refreshToken: "branchedR")
         oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
@@ -456,7 +480,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
     func testSessionHandoff_whenTheBranchFailsOnTheNetwork_throwsTokenTemporarilyUnavailable_andKeepsTheSession() async throws {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
-        try primaryStorage.saveTokenContainer(stored)
+        try signIn(with: stored)
 
         do {
             _ = try await subscriptionManager.makeSessionHandoff()
@@ -495,7 +519,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
     }
 
     func testSessionHandoff_signOutWhileOff_thenOn_throwsNoTokenAvailable() async throws {
-        try primaryStorage.saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+        try signIn(with: OAuthTokensFactory.makeValidTokenContainer())
         try backupStorage.saveTokenContainer(storedBackup)
         oAuthService.logoutError = nil
         await subscriptionManager.signOut(notifyUI: false, userInitiated: true)
@@ -578,6 +602,13 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         let strategy = StubRecoveryStrategy(recover: recover)
         subscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [strategy],
                                                                                 missingTokenStrategies: [strategy])
+    }
+
+    /// Stores `tokenContainer` as the current token of a signed-in user.
+    /// - Parameter tokenContainer: The token container to store.
+    private func signIn(with tokenContainer: TokenContainer) throws {
+        try primaryStorage.saveTokenContainer(tokenContainer)
+        userDefaults.set(true, forKey: "com.duckduckgo.subscription.isUserAuthenticated")
     }
 }
 

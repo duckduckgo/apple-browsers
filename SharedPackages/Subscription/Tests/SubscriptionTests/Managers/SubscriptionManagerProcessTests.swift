@@ -17,7 +17,7 @@
 //
 
 import XCTest
-@_spi(Testing) @testable import Subscription
+@_spi(Testing) @_spi(SubscriptionDebug) @testable import Subscription
 @_spi(Testing) @testable import Networking
 
 final class SubscriptionManagerProcessTests: XCTestCase {
@@ -80,6 +80,21 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         await assertTokenKeptAndNotSignedOut(makeManager(process: .pir))
     }
 
+    func testWhenVPNProcessRefreshIsRejectedAfterTheBrowserSignedOutThenNoTokenIsAvailable() async {
+        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+        let manager = makeManager(process: .vpn)
+
+        do {
+            _ = try await manager.getTokenContainer(policy: .localValid)
+            XCTFail("Error expected")
+        } catch {
+            XCTAssertEqual(error, .noTokenAvailable)
+        }
+        XCTAssertNotNil(oAuthClient.internalCurrentTokenContainer)
+        XCTAssertEqual(oAuthClient.logoutCallCount, 0)
+    }
+
     // MARK: - Signing out
 
     func testWhenBrowserProcessAccountIsUnknownThenUserIsSignedOut() async {
@@ -133,7 +148,9 @@ final class SubscriptionManagerProcessTests: XCTestCase {
             _ = try await manager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected", file: file, line: line)
         } catch {
-            XCTAssertEqual(error as? SubscriptionManagerError, .noTokenAvailable, file: file, line: line)
+            guard case .tokenTemporarilyUnavailable = error else {
+                return XCTFail("Expected tokenTemporarilyUnavailable, got \(error)", file: file, line: line)
+            }
         }
         XCTAssertNotNil(oAuthClient.internalCurrentTokenContainer, file: file, line: line)
         XCTAssertEqual(oAuthClient.removeLocalAccountCallCount, 0, file: file, line: line)

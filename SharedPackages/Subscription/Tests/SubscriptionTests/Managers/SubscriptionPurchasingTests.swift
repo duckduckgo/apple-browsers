@@ -115,6 +115,7 @@ final class SubscriptionPurchasingTests: XCTestCase {
                                           subscriptionEndpointService: SubscriptionEndpointServiceMock(),
                                           subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .staging,
                                                                                            purchasePlatform: .appStore),
+                                          process: .browser,
                                           pixelHandler: pixelHandler,
                                           initForPurchase: withStoreKit)
     }

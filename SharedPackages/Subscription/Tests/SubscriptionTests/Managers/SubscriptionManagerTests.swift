@@ -538,7 +538,10 @@ class SubscriptionManagerTests: XCTestCase {
     }
 
     func testInvalidToken_SessionChangedWhileTheRejectedTokenIsStillStored_DoesNotReturnIt_AndKeepsTheSession() async throws {
-        mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        let storedToken = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
+        mockOAuthClient.internalCurrentTokenContainer = storedToken
+        mockOAuthClient.getTokensResponse = .success(storedToken)
+        _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .failure(TokenBackupError.sessionChanged), appStoreSucceeds: true)
 

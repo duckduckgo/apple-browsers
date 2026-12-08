@@ -897,7 +897,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             switch report.result {
             case .recovered:
                 // Success with no usable token is unrecoverable, but a token that can't be read may still be there
-                return (error as? SubscriptionManagerError) == .noTokenAvailable ? .unrecoverable(error) : .pending(error)
+                return (error as? SubscriptionTokenError) == .noTokenAvailable ? .unrecoverable(error) : .pending(error)
             case .deferred:
                 return .pending(nil)
             case .notApplicable, .failed, .sessionChanged:

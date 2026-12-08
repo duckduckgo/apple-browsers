@@ -371,6 +371,9 @@ jobs:
       size-cache-identity: ${{ steps.size-build.outputs.cache-identity }}
       size-cache-key: ${{ steps.size-build.outputs.cache-key }}
       preview-baseline: ${{ steps.cached-preview-baseline.outputs.report || steps.measure-preview-baseline.outputs.report }}
+      preview-base-sha: ${{ steps.preview-size-build.outputs.base-sha }}
+      preview-cache-identity: ${{ steps.preview-size-build.outputs.cache-identity }}
+      preview-cache-key: ${{ steps.preview-size-build.outputs.cache-key }}
 
     steps:
 
@@ -582,7 +585,7 @@ jobs:
   ios-app-size:
     name: iOS App Size
     needs: release-build
-    if: needs.release-build.outputs.size-report != ''
+    if: always() && (needs.release-build.outputs.size-report != '' || needs.release-build.outputs.preview-baseline != '')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -592,9 +595,9 @@ jobs:
     env:
       IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
       IOS_SIZE_SHA: ${{ needs.release-build.outputs.size-sha }}
-      IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
-      BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
-      SIZE_CACHE_KEY: ${{ needs.release-build.outputs.size-cache-key }}
+      IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha || needs.release-build.outputs.preview-base-sha }}
+      BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity || needs.release-build.outputs.preview-cache-identity }}
+      SIZE_CACHE_KEY: ${{ needs.release-build.outputs.size-cache-key || needs.release-build.outputs.preview-cache-key }}
     outputs:
       baseline: ${{ steps.selected-baseline.outputs.baseline }}
       measured-base-sha: ${{ steps.selected-baseline.outputs.measured-base-sha }}

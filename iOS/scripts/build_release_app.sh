@@ -19,6 +19,8 @@ xcodebuild "${build_action[@]}" \
     -destination 'generic/platform=iOS' \
     -derivedDataPath DerivedData \
     -configuration Release \
+    -disableAutomaticPackageResolution \
+    -skipPackageUpdates \
     -skipPackagePluginValidation \
     -skipMacroValidation \
     COMPILATION_CACHE_ENABLE_CACHING=YES \

@@ -1244,7 +1244,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatDefaultModelNudge:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge), category: .duckAI)
         case .aiChatOfferTranslationAndSummarize:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
         case .aiChatSelectionTools:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
         case .fastTrackingParameterFilter:

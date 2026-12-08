@@ -72,21 +72,24 @@ final class DownloadMetadataStoreTests: XCTestCase {
     func testUnindexedReplacementDoesNotInheritMetadataAfterRestart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let store = fixture.makeStore()
-        try fixture.save("reused.txt", to: store)
-        try fixture.save("unrelated.zip", to: store)
-        let before = try await store.searchableDownloads()
-        XCTAssertEqual(Set(before.map(\.fileName)), ["reused.txt", "unrelated.zip"])
-
         let file = fixture.downloads.appendingPathComponent("reused.txt")
-        try FileManager.default.removeItem(at: file)
-        let write = store.beginUnindexedWrite(fileName: file.lastPathComponent)
         let replacement = Data("chat export".utf8)
-        try replacement.write(to: file)
-        write.cancel()
+        do {
+            let store = fixture.makeStore()
+            try fixture.save("reused.txt", to: store)
+            try fixture.save("unrelated.zip", to: store)
+            let before = try await store.searchableDownloads()
+            XCTAssertEqual(Set(before.map(\.fileName)), ["reused.txt", "unrelated.zip"])
 
-        let remaining = try await store.searchableDownloads()
-        XCTAssertEqual(remaining.map(\.fileName), ["unrelated.zip"])
+            try FileManager.default.removeItem(at: file)
+            let write = store.beginUnindexedWrite(fileName: file.lastPathComponent)
+            try replacement.write(to: file)
+            write.cancel()
+
+            let remaining = try await store.searchableDownloads()
+            XCTAssertEqual(remaining.map(\.fileName), ["unrelated.zip"])
+        }
+
         let reopened = try await fixture.makeStore().searchableDownloads()
         XCTAssertEqual(reopened.map(\.fileName), ["unrelated.zip"])
         XCTAssertEqual(try Data(contentsOf: file), replacement)

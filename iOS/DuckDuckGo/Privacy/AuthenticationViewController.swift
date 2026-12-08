@@ -103,7 +103,8 @@ extension AuthenticationViewController {
         unlockInstructions.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(unlockInstructions)
 
-        let unlockImageView = UIImageView(image: UIImage(named: "AuthRequired"))
+        let unlockImageView = UIImageView(image: UIImage(named: "AuthRequired")?.withRenderingMode(.alwaysTemplate))
+        unlockImageView.tintColor = UIColor(designSystemColor: .accentPrimary)
         unlockImageView.translatesAutoresizingMaskIntoConstraints = false
         unlockInstructions.addSubview(unlockImageView)
 
@@ -113,7 +114,7 @@ extension AuthenticationViewController {
         unlockInstructionsLabel.textAlignment = .center
         unlockInstructionsLabel.numberOfLines = Constants.unlockInstructionsNumberOfLines
         unlockInstructionsLabel.font = .systemFont(ofSize: Constants.unlockInstructionsFontSize)
-        unlockInstructionsLabel.textColor = UIColor(designSystemColor: .accentPrimary)
+        unlockInstructionsLabel.textColor = UIColor(designSystemColor: .textSecondary)
         unlockInstructions.addSubview(unlockInstructionsLabel)
 
         NSLayoutConstraint.activate([

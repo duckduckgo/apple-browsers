@@ -240,6 +240,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
 
+    case onboardingFavoritesStepSitePixels
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
 
@@ -568,6 +570,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Enables the Duck.ai suggested-prompt chips below the New Tab Page omnibar's Duck.ai input
     case ntpSuggestedPrompts
+
+    /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
+    case promptSuggestions
 
     /// Enables the Duck.ai top-level main menu shortcut (macOS only)
     case mainMenuShortcut

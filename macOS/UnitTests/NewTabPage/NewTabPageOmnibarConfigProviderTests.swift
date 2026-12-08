@@ -1206,6 +1206,23 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
+    func testPromptSuggestions_followFlagAndChatLimit() throws {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": false]
+        let storage = ObservableChatStorage()
+        let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: featureFlagger, duckAiStorageHandler: storage)
+        XCTAssertNil(provider.promptSuggestions)
+
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": true]
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertNotNil(provider.promptSuggestions)
+
+        sendChats(5, through: storage)
+        XCTAssertNil(provider.promptSuggestions)
+    }
+
+    @MainActor
     func testShowSuggestedPrompts_staysFalseOnceChatsAreDeleted() throws {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub = ["aiChatNtpSuggestedPrompts": true]

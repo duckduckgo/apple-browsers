@@ -34,6 +34,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
     private(set) var aiChatPastedTexts: [AIChatPastedText] = []
     private(set) var aiChatModelPick: DuckAIModelPick = .empty
+    var filledPromptSuggestion: PromptSuggestionRef?
 
     var textPublisher: AnyPublisher<String, Never> {
         $text.eraseToAnyPublisher()
@@ -47,6 +48,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
         if markInteraction && !newText.isEmpty {
             hasUserInteractedWithText = true
         }
+        if newText.isEmpty { filledPromptSuggestion = nil }
         text = newText
         selectionRange = selectionRange.clamped(toTextLength: newText.count)
     }
@@ -92,6 +94,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     /// carousel.
     func reset() {
         hasUserInteractedWithText = false
+        filledPromptSuggestion = nil
         selectionRange = NSRange(location: 0, length: 0)
         aiChatToolMode = nil
         aiChatAttachments = []

@@ -79,20 +79,17 @@ final class ContextualOnboardingTimeLimit {
     }
 
     private let store: KeyValueStoring
-    private let featureFlagger: FeatureFlagger
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let statisticsStore: StatisticsStore
     private let launchOptionsHandler: LaunchOptionsHandler
     private let dateProvider: () -> Date
 
     init(store: KeyValueStoring = UserDefaults.app,
-         featureFlagger: FeatureFlagger,
          privacyConfigurationManager: PrivacyConfigurationManaging,
          statisticsStore: StatisticsStore = StatisticsUserDefaults(),
          launchOptionsHandler: LaunchOptionsHandler = LaunchOptionsHandler(),
          dateProvider: @escaping () -> Date = Date.init) {
         self.store = store
-        self.featureFlagger = featureFlagger
         self.privacyConfigurationManager = privacyConfigurationManager
         self.statisticsStore = statisticsStore
         self.launchOptionsHandler = launchOptionsHandler
@@ -151,8 +148,7 @@ final class ContextualOnboardingTimeLimit {
 
     func reachedLimit() -> OnboardingSharedPixelEvent.TimeLimitReason? {
         let start = startDate
-        guard !endedByTimeLimit,
-              featureFlagger.isFeatureOn(for: FeatureFlag.contextualOnboardingTimeLimit) else { return nil }
+        guard !endedByTimeLimit else { return nil }
         if dateProvider().timeIntervalSince(start) >= Double(maxDaysSinceInstall) * 24 * 60 * 60 {
             return .days
         }

@@ -408,7 +408,10 @@ final class UnifiedSuggestionsHost {
         let animation: Animation? = coreAnimatedContentView == nil && duration > 0 && !UIAccessibility.isReduceMotionEnabled
             ? .easeInOut(duration: duration) : nil
         let updateLayout = { [self] in
-            viewModel.chromeInsetTop = top
+            // Each publish re-lays out the whole suggestions list, which can exceed the scene-snapshot watchdog.
+            if viewModel.chromeInsetTop != top {
+                viewModel.chromeInsetTop = top
+            }
             withAnimation(animation) {
                 if viewModel.contentTopInset != contentTopInset {
                     viewModel.contentTopInset = contentTopInset

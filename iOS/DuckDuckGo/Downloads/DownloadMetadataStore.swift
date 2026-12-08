@@ -19,6 +19,7 @@
 
 import Common
 import Foundation
+import FoundationExtensions
 import os.log
 import Persistence
 
@@ -78,7 +79,6 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private let makeStore: (_ createIfNeeded: Bool) throws -> (any ThrowingKeyValueStoring)?
     private let removeRegistryFile: () throws -> Void
     private let isEnabled: () -> Bool
-    private let tld = TLD()
 
     // A caller can enqueue an event before moving a file without waiting for disk I/O.
     private let eventLock = NSLock()
@@ -93,6 +93,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private var pendingClearing: ClearingScope?
     private var indexUnavailableForSession = false
 
+    private static let tld = TLD()
     private static let registryKey = "registry"
     private static let fileName = "DownloadMetadata.plist"
 
@@ -275,7 +276,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
                 self.pendingClearing = .all
                 clearedSites = nil
             case .sites(let domains):
-                let sites = Set(domains.compactMap { self.tld.eTLDplus1($0.lowercased()) })
+                let sites = Set(domains.compactMap { Self.normalizedSite($0) })
                 guard !sites.isEmpty else { return }
                 if case .sites(let pendingSites) = self.pendingClearing {
                     self.pendingClearing = .sites(pendingSites.union(sites))
@@ -294,11 +295,22 @@ final class DownloadMetadataStore: @unchecked Sendable {
         }
     }
 
+    static func normalizedSite(_ host: String?) -> String? {
+        guard let host = host?.lowercased(), !host.isEmpty else { return nil }
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            let address = String(host.dropFirst().dropLast())
+            if address.contains(":"), address.isValidIpHost {
+                return address
+            }
+        }
+        return tld.eTLDplus1(host) ?? host
+    }
+
     private func retainingEntries(in entries: [String: Entry], clearing sites: Set<String>?) -> [String: Entry] {
         guard let sites else { return [:] }
         return entries.filter { _, entry in
-            let sourceDomain = tld.eTLDplus1(entry.sourceURL?.host?.lowercased())
-            return ![entry.originatingSiteDomain, sourceDomain].compactMap { $0 }.contains(where: sites.contains)
+            let entrySites = [entry.originatingSiteDomain, entry.sourceURL?.host].compactMap(Self.normalizedSite)
+            return !entrySites.contains(where: sites.contains)
         }
     }
 

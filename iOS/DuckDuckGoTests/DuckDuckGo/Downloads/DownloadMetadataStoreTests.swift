@@ -269,8 +269,10 @@ final class DownloadMetadataStoreTests: XCTestCase {
         let cases = [
             (site: "www.example.com", origin: "Downloads.EXAMPLE.COM", source: "https://cdn.example.com/file"),
             (site: "LOCALHOST", origin: "localhost", source: "http://localhost:8000/file"),
+            (site: "intranet", origin: "INTRANET", source: "http://intranet:8000/file"),
             (site: "127.0.0.1", origin: "127.0.0.1", source: "http://127.0.0.1:8000/file"),
-            (site: "[2001:db8::7]", origin: "[2001:DB8::7]", source: "http://[2001:db8::7]:8000/file")
+            (site: "[2001:db8::7]", origin: "2001:DB8::7", source: "http://[2001:db8::7]:8000/file"),
+            (site: "2001:db8::7", origin: "[2001:DB8::7]", source: "http://[2001:db8::7]:8000/file")
         ]
 
         for testCase in cases {

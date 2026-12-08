@@ -365,7 +365,8 @@ jobs:
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
-      size-report: ${{ steps.measure-app.outputs.report }}
+      size-report: ${{ steps.cached-main-size.outputs.report || steps.measure-app.outputs.report }}
+      size-sha: ${{ steps.size-build.outputs.sha }}
       size-base-sha: ${{ steps.size-build.outputs.base-sha }}
       size-cache-identity: ${{ steps.size-build.outputs.cache-identity }}
       size-cache-key: ${{ steps.size-build.outputs.cache-key }}
@@ -457,7 +458,7 @@ jobs:
       continue-on-error: true
       run: bash scripts/prepare_app_size_report.sh build
 
-    - name: Restore the exact main size report
+    - name: Restore the main report from the Mac runner cache
       id: main-size-cache
       if: github.ref == 'refs/heads/main' && steps.size-build.outputs.cache-key != ''
       uses: actions/cache/restore@v5
@@ -499,7 +500,7 @@ jobs:
         IOS_SIZE_REPORT: ${{ steps.measure-app.outputs.report }}
       run: bash iOS/scripts/prepare_app_size_report.sh main
 
-    - name: Cache the main size report
+    - name: Cache the main report on the Mac runners
       if: steps.main-report.outputs.cache-ready == 'true'
       uses: actions/cache/save@v5
       continue-on-error: true
@@ -547,7 +548,7 @@ jobs:
   ios-app-size:
     name: iOS App Size
     needs: release-build
-    if: github.event_name == 'pull_request' && needs.release-build.outputs.size-report != ''
+    if: needs.release-build.outputs.size-report != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -555,6 +556,8 @@ jobs:
       run:
         working-directory: .
     env:
+      IOS_SIZE_REPORT: ${{ needs.release-build.outputs.size-report }}
+      IOS_SIZE_SHA: ${{ needs.release-build.outputs.size-sha }}
       IOS_SIZE_BASE_SHA: ${{ needs.release-build.outputs.size-base-sha }}
       BUILD_IDENTITY: ${{ needs.release-build.outputs.size-cache-identity }}
       SIZE_CACHE_KEY: ${{ needs.release-build.outputs.size-cache-key }}
@@ -563,25 +566,40 @@ jobs:
       measured-base-sha: ${{ steps.selected-baseline.outputs.measured-base-sha }}
 
     steps:
-      - name: Look up the exact size report
+      - uses: actions/checkout@v6
+        with:
+          # A PR cache miss needs the merge commit, its first parent, and 20 ancestors.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 22 || 1 }}
+          persist-credentials: false
+          sparse-checkout: iOS/scripts/prepare_app_size_report.sh
+          sparse-checkout-cone-mode: false
+
+      # Bitrise Mac runners and GitHub-hosted Ubuntu use separate cache backends.
+      - name: Look up the exact size report in the shared cache
         id: cache
         uses: actions/cache/restore@v5
         continue-on-error: true
         with:
           key: ${{ env.SIZE_CACHE_KEY }}
           path: ${{ env.IOS_SIZE_CACHE_PATH }}
+          lookup-only: ${{ github.event_name != 'pull_request' }}
 
-      - uses: actions/checkout@v6
+      - name: Prepare the shared main size report
+        id: shared-main-report
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        run: bash iOS/scripts/prepare_app_size_report.sh main
+
+      - name: Publish the main size report to the shared cache
+        if: steps.shared-main-report.outputs.cache-ready == 'true'
+        uses: actions/cache/save@v5
+        continue-on-error: true
         with:
-          # A cache miss needs the PR merge, its first parent, and 20 ancestors.
-          fetch-depth: ${{ steps.cache.outputs.cache-hit != 'true' && 22 || 1 }}
-          persist-credentials: false
-          sparse-checkout: iOS/scripts/prepare_app_size_report.sh
-          sparse-checkout-cone-mode: false
+          key: ${{ env.SIZE_CACHE_KEY }}
+          path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
       - name: Find equivalent main baselines
         id: baseline-candidates
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         run: bash iOS/scripts/prepare_app_size_report.sh candidates
 
       - name: Restore a recent equivalent main baseline
@@ -606,6 +624,7 @@ jobs:
 
       - name: Prepare the cached baseline for comparison
         id: selected-baseline
+        if: github.event_name == 'pull_request'
         env:
           CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
           BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}

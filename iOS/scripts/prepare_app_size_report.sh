@@ -67,7 +67,7 @@ restore_main_report() {
     local report
     if [[ -f "$IOS_SIZE_CACHE_PATH" ]] && report=$(validate_report "$IOS_SIZE_SHA" < "$IOS_SIZE_CACHE_PATH" 2>/dev/null); then
         summarize_report <<< "$report"
-        echo 'cache-ready=true' >> "$GITHUB_OUTPUT"
+        printf 'cache-ready=true\nreport=%s\n' "$report" >> "$GITHUB_OUTPUT"
     fi
 }
 

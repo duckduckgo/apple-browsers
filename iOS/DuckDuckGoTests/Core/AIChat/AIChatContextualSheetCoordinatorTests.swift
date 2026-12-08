@@ -1517,13 +1517,14 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         sheet.present(modal, animated: false) { modalPresented.fulfill() }
         await fulfillment(of: [modalPresented], timeout: 5)
         XCTAssertTrue(sheet.presentedViewController === modal)
+        XCTAssertNotNil(modal.viewIfLoaded?.window)
 
         let dismissed = expectation(description: "Contextual chat dismissed")
         sut.dismissSheet(animated: false) { dismissed.fulfill() }
         await fulfillment(of: [dismissed], timeout: 5)
 
         XCTAssertNil(presenter.presentedViewController)
-        XCTAssertNil(modal.presentingViewController)
+        XCTAssertNil(modal.viewIfLoaded?.window)
         XCTAssertFalse(sut.isSheetPresented)
     }
 

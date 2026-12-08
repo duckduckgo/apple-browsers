@@ -376,6 +376,8 @@ extension IPadChatListSidebar: AIChatHistoryViewModelDelegate {
     }
 
     func viewModelDidRequestChatProtection() {
+        // Opens in the page, like Duck.ai settings, so the list gets out of the way.
+        host?.setIPadChatListSidebarOpen(false)
         host?.currentTab?.submitOpenChatProtectionAction()
     }
 

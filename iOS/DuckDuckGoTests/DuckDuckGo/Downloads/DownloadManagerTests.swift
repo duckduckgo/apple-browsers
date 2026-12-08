@@ -353,8 +353,7 @@ class DownloadManagerTests: XCTestCase {
                                           removeRegistryFile: { throw CocoaError(.fileWriteNoPermission) },
                                           clearIntentURL: nil)
         let notifications = NotificationCenter()
-        let observation = store.observeDownloads(notificationCenter: notifications)
-        defer { observation.cancel() }
+        store.startObservingDownloads(notificationCenter: notifications)
         let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler)
         let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: "collision.zip")
         let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
@@ -409,8 +408,7 @@ class DownloadManagerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, storageDirectory: directory, isEnabled: { true })
         let notifications = NotificationCenter()
-        let observation = store.observeDownloads(notificationCenter: notifications)
-        defer { observation.cancel() }
+        store.startObservingDownloads(notificationCenter: notifications)
         let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler)
 
         for (name, origin, isTemporary, isMissing) in [

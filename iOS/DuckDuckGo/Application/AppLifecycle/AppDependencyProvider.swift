@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Combine
 import Foundation
 import Core
 import BrowserServicesKit
@@ -102,7 +101,6 @@ final class AppDependencyProvider: DependencyProvider {
     let storageCache = StorageCache()
     let downloadManager = DownloadManager()
     let downloadMetadataStore: DownloadMetadataStore?
-    private let downloadMetadataObservation: AnyCancellable
     let autofillLoginSession = AutofillLoginSession()
     lazy var autofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager()
 
@@ -228,7 +226,7 @@ final class AppDependencyProvider: DependencyProvider {
                 && featureFlagger.isFeatureOn(.aiChatBrowserToolSearchDownloads)
         })
         self.downloadMetadataStore = downloadMetadataStore
-        downloadMetadataObservation = downloadMetadataStore.observeDownloads()
+        downloadMetadataStore.startObservingDownloads()
 
         isSitePermissionsEnabled = Self.isSitePermissionsSupportedOS()
         isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch = featureFlagger.isFeatureOn(.duckAIAndInputLiquidGlass)

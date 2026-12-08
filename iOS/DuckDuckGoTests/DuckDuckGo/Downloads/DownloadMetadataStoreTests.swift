@@ -228,7 +228,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("enabled.zip").path))
     }
 
-    func testReusedFilenameWhileFeatureIsOffCannotBeReturnedAfterReenabling() async throws {
+    func testDownloadObservationInvalidatesReusedFilenameWhileFeatureIsOff() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let flag = Flag()
@@ -238,7 +238,22 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertEqual(original.map(\.fileName), ["same.zip"])
 
         flag.isOn = false
-        try fixture.save("same.zip", to: store, origin: .fire)
+        let notifications = NotificationCenter()
+        store.startObservingDownloads(notificationCenter: notifications)
+        let session = MockDownloadSession()
+        defer { session.delegate = nil }
+        let download = Download(url: fixture.defaultSource,
+                                filename: "same.zip",
+                                mimeType: .octetStream,
+                                temporary: false,
+                                downloadSession: session,
+                                origin: .fire)
+        let userInfo = [DownloadManager.UserInfoKeys.download: download]
+        notifications.post(name: .downloadStarted, object: nil, userInfo: userInfo)
+        let destination = fixture.downloads.appendingPathComponent(download.filename)
+        try Data("replacement".utf8).write(to: destination)
+        download.location = destination
+        notifications.post(name: .downloadFinished, object: nil, userInfo: userInfo)
         let disabled = try await store.searchableDownloads()
         XCTAssertTrue(disabled.isEmpty)
 

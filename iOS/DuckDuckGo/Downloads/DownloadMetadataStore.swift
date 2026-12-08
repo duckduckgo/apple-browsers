@@ -88,6 +88,8 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private let clearIntentURL: URL?
     private let isEnabled: () -> Bool
     private let tld = TLD()
+    private let observationLock = NSLock()
+    private var downloadObservation: AnyCancellable?
 
     // A caller can enqueue an event before moving a file without waiting for disk I/O.
     private let eventLock = NSLock()
@@ -376,7 +378,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
                     return
                 }
                 // The intent records only that a clear was interrupted.
-                try Data([1]).write(to: intentURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                try Data().write(to: intentURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
         } catch {
             indexUnavailableForSession = true
@@ -452,8 +454,12 @@ final class DownloadMetadataStore: @unchecked Sendable {
 }
 
 extension DownloadMetadataStore {
-    func observeDownloads(notificationCenter: NotificationCenter = .default) -> AnyCancellable {
-        notificationCenter.publisher(for: .downloadStarted)
+    func startObservingDownloads(notificationCenter: NotificationCenter = .default) {
+        observationLock.lock()
+        defer { observationLock.unlock() }
+        guard downloadObservation == nil else { return }
+
+        downloadObservation = notificationCenter.publisher(for: .downloadStarted)
             .merge(with: notificationCenter.publisher(for: .downloadFinished))
             .sink { [weak self] notification in
                 guard let self,

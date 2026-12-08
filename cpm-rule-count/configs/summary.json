@@ -1,0 +1,180 @@
+{
+  "baseVersion": 1796750214407,
+  "autoconsentCommit": "bec4ff87850f8e693a92290d92e5d1516d3241f2",
+  "sets": [
+    {
+      "set": "off",
+      "version": 1796750214408,
+      "state": "disabled",
+      "generic": 911,
+      "siteSpecific": 978,
+      "frame": 16,
+      "frameSiteSpecific": 16,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          911
+        ],
+        "frameRuleRange": [
+          911,
+          927
+        ],
+        "specificRuleRange": [
+          911,
+          1889
+        ],
+        "genericStringEnd": 4148,
+        "frameStringEnd": 4191
+      },
+      "compactBytes": 704539,
+      "configBytes": 1138101,
+      "sha256": "e32c684a64963ad7"
+    },
+    {
+      "set": "empty",
+      "version": 1796750214409,
+      "state": "enabled",
+      "generic": 0,
+      "siteSpecific": 0,
+      "frame": 0,
+      "frameSiteSpecific": 0,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          0
+        ],
+        "frameRuleRange": [
+          0,
+          0
+        ],
+        "specificRuleRange": [
+          0,
+          0
+        ],
+        "genericStringEnd": 0,
+        "frameStringEnd": 0
+      },
+      "compactBytes": 145,
+      "configBytes": 433706,
+      "sha256": "b7b2d53317b015af"
+    },
+    {
+      "set": "current",
+      "version": 1796750214410,
+      "state": "enabled",
+      "generic": 911,
+      "siteSpecific": 978,
+      "frame": 16,
+      "frameSiteSpecific": 16,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          911
+        ],
+        "frameRuleRange": [
+          911,
+          927
+        ],
+        "specificRuleRange": [
+          911,
+          1889
+        ],
+        "genericStringEnd": 4148,
+        "frameStringEnd": 4191
+      },
+      "compactBytes": 704539,
+      "configBytes": 1138100,
+      "sha256": "72420d601d3fa98f"
+    },
+    {
+      "set": "site-only",
+      "version": 1796750214411,
+      "state": "enabled",
+      "generic": 0,
+      "siteSpecific": 978,
+      "frame": 16,
+      "frameSiteSpecific": 16,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          0
+        ],
+        "frameRuleRange": [
+          0,
+          16
+        ],
+        "specificRuleRange": [
+          0,
+          978
+        ],
+        "genericStringEnd": 0,
+        "frameStringEnd": 53
+      },
+      "compactBytes": 360485,
+      "configBytes": 794046,
+      "sha256": "8627e28f859ff044"
+    },
+    {
+      "set": "generic-only",
+      "version": 1796750214412,
+      "state": "enabled",
+      "generic": 911,
+      "siteSpecific": 0,
+      "frame": 0,
+      "frameSiteSpecific": 0,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          911
+        ],
+        "frameRuleRange": [
+          911,
+          911
+        ],
+        "specificRuleRange": [
+          911,
+          911
+        ],
+        "genericStringEnd": 4148,
+        "frameStringEnd": 4148
+      },
+      "compactBytes": 383577,
+      "configBytes": 817138,
+      "sha256": "02df61e67415eddb"
+    },
+    {
+      "set": "double",
+      "version": 1796750214413,
+      "state": "enabled",
+      "generic": 1822,
+      "siteSpecific": 1956,
+      "frame": 16,
+      "frameSiteSpecific": 16,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          1822
+        ],
+        "frameRuleRange": [
+          1822,
+          1838
+        ],
+        "specificRuleRange": [
+          1822,
+          3778
+        ],
+        "genericStringEnd": 8703,
+        "frameStringEnd": 8746
+      },
+      "compactBytes": 1420080,
+      "configBytes": 1853641,
+      "sha256": "e67ba0450a3f5d51"
+    }
+  ]
+}

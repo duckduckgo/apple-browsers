@@ -24,7 +24,10 @@ final class BookmarksUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
         // Avoid XCTest's repeated animation-idle timeouts in bookmark workflows.
-        ["debug.disableAnimations": true]
+        [
+            "debug.disableAnimations": true,
+            "settings.keyboard.onNewTab": false,
+        ]
     }
 
     override func setUpWithError() throws {
@@ -149,7 +152,7 @@ final class BookmarksUITests: UITestCase {
                 site.navigate(to: page, in: app)
                 app.openNewTab()
             }
-            app.buttons["UnifiedToggleInput.Button.Dismiss"].tapWhenHittable(in: app)
+            app.dismissAddressBarEditing()
         }
 
         XCTContext.runActivity(named: "Bookmark all open tabs") { _ in

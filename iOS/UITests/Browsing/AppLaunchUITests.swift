@@ -352,10 +352,11 @@ final class AppLaunchUITests: UITestCase {
             "featureFlags.floatingUIiOS26": true,
             "featureFlags.floatingUIiOS27": true,
             "featureFlags.fireMode": true,
+            "settings.keyboard.onNewTab": false,
             "debug.disableAnimations": true,
         ])
         app.launch()
-        app.dismissLaunchKeyboard()
+        app.dismissAddressBarEditing()
         let tabSwitcher = app.buttons["Browser.Toolbar.Button.TabSwitcher"]
         XCTAssertTrue(tabSwitcher.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation))
         tabSwitcher.press(forDuration: 1)
@@ -375,7 +376,7 @@ final class AppLaunchUITests: UITestCase {
 
         let newTabPage = app.browserWindow.scrollViews.firstMatch
         XCTAssertTrue(
-            newTabPage.wait(for: NSPredicate(format: "isHittable == true"), timeout: UITestTimeouts.navigation),
+            newTabPage.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
             "The New Tab page did not appear after automatic tab clearing.")
         app.openTabSwitcher()
         for tab in originalTabs {

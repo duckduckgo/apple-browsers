@@ -17,7 +17,8 @@ def run(mac):
     mac.expect_tab_count(1)
     mac.expect_url_contains(first)
 
-    mac.click("History")   # the menu bar item; opening the menu sets its items' titles and ids
+    # The menu bar item has no id, and a closed menu holds another item titled "History": the menu bar item is nth=0.
+    mac.click("History", nth=0)   # opening the menu sets its items' titles and ids
     mac.click("HistoryMenu.reopenLastClosedTab")   # "Reopen Last Closed Tab"
     mac.expect_tab_count(2)
     mac.expect_url_contains(second)   # the reopened tab is selected and shows the page it had

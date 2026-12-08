@@ -73,7 +73,7 @@ Preconditions:
 Per sub-feature:
 
 - `session-reopen-last-closed`: on one fixture page, `key("cmd+t")` and `navigate()` a second fixture page with
-  another token, then `key("cmd+w")`. `click("History")` (the menu bar item, an exact title), then
+  another token, then `key("cmd+w")`. `click("History", nth=0)` (the menu bar item; see Gotchas), then
   `click("HistoryMenu.reopenLastClosedTab")`. Proof: the tab count is back to 2, `url()` contains the closed tab's
   token (the reopened tab is selected), and its tab title shows the token. Close it again and `key("shift+cmd+t")`
   for the same proof through the key equivalent. Proved by `examples/t8_reopen_closed_tab.py`. Reopen Last Closed
@@ -108,7 +108,9 @@ Per sub-feature:
 
 - An empty New Tab Page and Fire Window tabs aren't kept as recently closed: close a tab that shows a page, or
   Reopen Last Closed Tab stays disabled (the harness refuses a disabled target).
-- The History menu sets Reopen Last Closed's title and id each time it opens: `click("History")` first. Before the
+- The History menu bar item has no AX id, and a closed menu holds another item titled exactly "History" (0x0, off
+  screen): `click("History")` is refused as ambiguous. The menu bar item is `nth=0`.
+- The History menu sets Reopen Last Closed's title and id each time it opens: `click("History", nth=0)` first. Before the
   first open the item has neither `HistoryMenu.` id, so a `press` by that id finds nothing.
 - Shift+Cmd+T is two entry points: Reopen All Windows and Tabs From Last Session in the initial state with a last
   session, Reopen Last Closed Tab otherwise. On this Mac the engineer's last session can make it restore their tabs:

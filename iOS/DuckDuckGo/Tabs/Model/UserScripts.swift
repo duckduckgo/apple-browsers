@@ -230,7 +230,7 @@ final class UserScripts: UserScriptsProvider {
             userScripts.append(specialPages)
         }
         specialErrorPageUserScript = SpecialErrorPageUserScript(localeStrings: SpecialErrorPageUserScript.localeStrings(),
-                                                                languageCode: Locale.current.languageCode ?? "en")
+                                                                languageCode: Locale.current.language.languageCode?.identifier ?? "en")
         specialErrorPageUserScript.map { specialPages?.registerSubfeature(delegate: $0) }
     }
 

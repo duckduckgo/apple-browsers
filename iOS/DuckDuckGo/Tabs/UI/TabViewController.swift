@@ -5060,7 +5060,7 @@ extension TabViewController: WKNavigationDelegate {
 
         let parameters: [String: String] = [
             "website": url.absoluteString,
-            "language": Locale.current.languageCode ?? "en",
+            "language": Locale.current.language.languageCode?.identifier ?? "en",
             "autofill_enabled": appSettings.autofillCredentialsEnabled ? "true" : "false",
             "privacy_protection": (privacyInfo?.isFor(self.url) ?? false) ? "true" : "false",
             "email_protection": (emailManager?.isSignedIn ?? false) ? "true" : "false",

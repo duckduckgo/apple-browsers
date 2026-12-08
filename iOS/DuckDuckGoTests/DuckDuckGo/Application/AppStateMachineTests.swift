@@ -271,7 +271,7 @@ final class LaunchingTests {
     @Test("handle(_:) if current state is Launching should pass that action to Foreground and actionToHandle should be consumed afterwards")
     func handleAppAction() {
         stateMachine.handle(.didFinishLaunching(isTesting: false))
-        stateMachine.handle(.openURL(URL("www.duckduckgo.com")!))
+        stateMachine.handle(.openURL(URL(string: "www.duckduckgo.com")!))
         #expect(stateMachine.actionToHandle != nil)
         stateMachine.handle(.willConnectToWindow(window: UIWindow()))
         stateMachine.handle(.didBecomeActive)
@@ -290,7 +290,7 @@ final class LaunchingTests {
     @Test("An action handled before willConnectTo should be passed to Connected", .timeLimit(.minutes(1)))
     func actionBeforeConnectReachesConnected() {
         stateMachine.handle(.didFinishLaunching(isTesting: false))
-        stateMachine.handle(.openURL(URL("www.duckduckgo.com")!))
+        stateMachine.handle(.openURL(URL(string: "www.duckduckgo.com")!))
         stateMachine.handle(.willConnectToWindow(window: UIWindow()))
 
         if case .connected(let connected) = stateMachine.currentState,
@@ -437,7 +437,7 @@ final class ConnectedTests {
 
     @Test("handle(_:) if we transition to Background then actionToHandle should be consumed afterwards")
     func handleAppActionWhenTransitionsFromLaunchingToBackground() {
-        stateMachine.handle(.openURL(URL("www.duckduckgo.com")!))
+        stateMachine.handle(.openURL(URL(string: "www.duckduckgo.com")!))
         #expect(stateMachine.actionToHandle != nil)
         stateMachine.handle(.didEnterBackground)
         #expect(stateMachine.actionToHandle == nil)
@@ -506,7 +506,7 @@ final class ForegroundTests {
 
     @Test("handle(_:) if current state is Foreground should call handle(_:) on that state")
     func handleAppAction() {
-        stateMachine.handle(.openURL(URL("www.duckduckgo.com")!))
+        stateMachine.handle(.openURL(URL(string: "www.duckduckgo.com")!))
         if case .foreground(let foreground) = stateMachine.currentState,
            let mockForeground = foreground as? MockForeground {
             #expect(mockForeground.handleActionCalled)
@@ -572,7 +572,7 @@ final class BackgroundTests {
 
     @Test("handle(_:) if current state is Background should pass that action to Foreground and be consumed afterwards")
     func handleAppAction() {
-        stateMachine.handle(.openURL(URL("www.duckduckgo.com")!))
+        stateMachine.handle(.openURL(URL(string: "www.duckduckgo.com")!))
         #expect(stateMachine.actionToHandle != nil)
         stateMachine.handle(.didBecomeActive)
         #expect(stateMachine.actionToHandle == nil)

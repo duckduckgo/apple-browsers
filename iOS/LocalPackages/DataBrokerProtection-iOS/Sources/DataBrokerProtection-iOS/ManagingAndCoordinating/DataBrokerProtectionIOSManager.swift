@@ -1104,7 +1104,7 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.RunPrerequisitesDelega
         #if DEBUG || ALPHA || REVIEW
         return true
         #else
-        return (Locale.current.regionCode == "US") || privacyConfigManager.internalUserDecider.isInternalUser
+        return (Locale.current.region?.identifier == "US") || privacyConfigManager.internalUserDecider.isInternalUser
         #endif
     }
 

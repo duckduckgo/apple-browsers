@@ -29,6 +29,10 @@ public extension Locale {
     }
 
     var isEnglishUnitedStates: Bool {
-        languageCode == "en" && regionCode == "US"
+        if #available(macOS 13, *) {
+            return language.languageCode?.identifier == "en" && region?.identifier == "US"
+        } else {
+            return languageCode == "en" && regionCode == "US"
+        }
     }
 }

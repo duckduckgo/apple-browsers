@@ -174,7 +174,7 @@ final class TabSwitcherOpenDailyPixelTests: XCTestCase {
 
 private extension Tab {
     static func mock(lastViewedDate: Date? = nil) -> Tab {
-        Tab(link: Link(title: nil, url: URL("https://example.com")!), lastViewedDate: lastViewedDate)
+        Tab(link: Link(title: nil, url: URL(string: "https://example.com")!), lastViewedDate: lastViewedDate)
     }
 
     static func stubCollectionForSecondInterval(baseDate: Date) -> [Tab] {

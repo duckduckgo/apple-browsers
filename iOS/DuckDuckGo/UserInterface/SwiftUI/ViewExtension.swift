@@ -20,15 +20,6 @@
 import SwiftUI
 
 extension View {
-    /// Disables scroll if available for current system version
-    @available(iOS, deprecated: 16.0, renamed: "scrollDisabled")
-    @ViewBuilder
-    func withoutScroll(_ isScrollDisabled: Bool = true) -> some View {
-        scrollDisabled(isScrollDisabled)
-    }
-}
-
-extension View {
     /// Adds a preference key observer for views' frame in a given coordinate space.
     ///
     /// - Parameters:

@@ -149,7 +149,11 @@ public final class ContentScopeProperties: Encodable {
         self.sessionKey = sessionKey
         self.messageSecret = messageSecret
         self.platform = ContentScopePlatform(isInternal: isInternalUser, version: AppVersion.shared.versionNumber)
-        languageCode = Locale.current.languageCode ?? "en"
+        if #available(macOS 13, *) {
+            languageCode = Locale.current.language.languageCode?.identifier ?? "en"
+        } else {
+            languageCode = Locale.current.languageCode ?? "en"
+        }
         features = [
             "autofill": ContentScopeFeature(featureToggles: featureToggles)
         ]

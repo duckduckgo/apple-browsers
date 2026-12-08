@@ -289,7 +289,7 @@ extension OnboardingView {
                         }
                     }
                 }
-                .withoutScroll(dialogContentHeight <= geometry.size.height)
+                .scrollDisabled(dialogContentHeight <= geometry.size.height)
                 .onPreferenceChange(OnboardingDialogHeightPreferenceKey.self) { height in
                     dialogContentHeight = height
                 }

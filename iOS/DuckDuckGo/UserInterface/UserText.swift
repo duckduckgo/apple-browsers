@@ -1405,7 +1405,7 @@ public struct UserText {
     public static func omnibarNotificationTrackersBlocked(count: Int) -> String {
         // In English + Display Zoom mode, use shorter text to fit the UI
         let isDisplayZoomed = UIScreen.main.scale != UIScreen.main.nativeScale
-        let isEnglish = Locale.current.languageCode == "en"
+        let isEnglish = Locale.current.language.languageCode?.identifier == "en"
 
         if isDisplayZoomed && isEnglish {
             return count == 1 ? "\(count) Tracker" : "\(count) Trackers"

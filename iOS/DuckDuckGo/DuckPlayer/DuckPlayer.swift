@@ -311,7 +311,7 @@ final class DuckPlayer: NSObject, DuckPlayerControlling {
     private var nativePlayerCancellables = Set<AnyCancellable>()
 
     private lazy var localeStrings: String? = {
-        let languageCode = Locale.current.languageCode ?? Constants.defaultLocale
+        let languageCode = Locale.current.language.languageCode?.identifier ?? Constants.defaultLocale
         if let localizedFile = ContentScopeScripts.Bundle.path(forResource: Constants.translationFile,
                                                                ofType: Constants.translationFileExtension,
                                                                inDirectory: "\(Constants.translationPath)\(languageCode)") {
@@ -759,7 +759,7 @@ final class DuckPlayer: NSObject, DuckPlayerControlling {
         let pip = InitialPlayerSettings.PIP(status: isPiPEnabled ? .enabled : .disabled)
         let customError = InitialPlayerSettings.CustomError(state: settings.customError ? .enabled : .disabled, settings: settings.customErrorSettings)
         let platform = InitialPlayerSettings.Platform(name: "ios")
-        let locale = Locale.current.languageCode ?? "en"
+        let locale = Locale.current.language.languageCode?.identifier ?? "en"
         let playerSettings = InitialPlayerSettings.PlayerSettings(pip: pip, customError: customError)
 
         let userValues = encodeUserValues()

@@ -53,7 +53,6 @@ protocol DependencyProvider {
     var contentScopeExperimentsManager: ContentScopeExperimentsManaging { get }
     var storageCache: StorageCache { get }
     var downloadManager: DownloadManager { get }
-    var downloadMetadataStore: DownloadMetadataStore? { get }
     var autofillLoginSession: AutofillLoginSession { get }
     var autofillNeverPromptWebsitesManager: AutofillNeverPromptWebsitesManager { get }
     var configurationManager: ConfigurationManager { get }
@@ -100,7 +99,6 @@ final class AppDependencyProvider: DependencyProvider {
 
     let storageCache = StorageCache()
     let downloadManager = DownloadManager()
-    let downloadMetadataStore: DownloadMetadataStore?
     let autofillLoginSession = AutofillLoginSession()
     lazy var autofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager()
 
@@ -220,13 +218,6 @@ final class AppDependencyProvider: DependencyProvider {
             self.featureFlagger = defaultFeatureFlagger
             featureFlagger = defaultFeatureFlagger
         }
-
-        let downloadMetadataStore = DownloadMetadataStore(downloadsDirectory: downloadManager.downloadsDirectory, isEnabled: { [featureFlagger] in
-            ChatToBrowserToolCallingFeature(featureFlagger: featureFlagger).isAvailable
-                && featureFlagger.isFeatureOn(.aiChatBrowserToolSearchDownloads)
-        })
-        self.downloadMetadataStore = downloadMetadataStore
-        downloadMetadataStore.startObservingDownloads()
 
         isSitePermissionsEnabled = Self.isSitePermissionsSupportedOS()
         isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch = featureFlagger.isFeatureOn(.duckAIAndInputLiquidGlass)

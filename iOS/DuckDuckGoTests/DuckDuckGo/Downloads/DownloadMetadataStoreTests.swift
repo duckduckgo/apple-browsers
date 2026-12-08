@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import Persistence
 import XCTest
@@ -66,6 +67,60 @@ final class DownloadMetadataStoreTests: XCTestCase {
         let downloads = try await reopened.searchableDownloads()
         XCTAssertTrue(downloads.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    func testUnindexedReplacementDoesNotInheritMetadataAfterRestart() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        try fixture.save("reused.txt", to: store)
+        try fixture.save("unrelated.zip", to: store)
+        let before = try await store.searchableDownloads()
+        XCTAssertEqual(Set(before.map(\.fileName)), ["reused.txt", "unrelated.zip"])
+
+        let file = fixture.downloads.appendingPathComponent("reused.txt")
+        try FileManager.default.removeItem(at: file)
+        let write = store.beginUnindexedWrite(fileName: file.lastPathComponent)
+        let replacement = Data("chat export".utf8)
+        try replacement.write(to: file)
+        write.cancel()
+
+        let remaining = try await store.searchableDownloads()
+        XCTAssertEqual(remaining.map(\.fileName), ["unrelated.zip"])
+        let reopened = try await fixture.makeStore().searchableDownloads()
+        XCTAssertEqual(reopened.map(\.fileName), ["unrelated.zip"])
+        XCTAssertEqual(try Data(contentsOf: file), replacement)
+    }
+
+    func testAnOverlappingUnindexedWriteSuppressesOnlyTheOverlappingDownload() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        let file = "overlap.zip"
+        let outcome = DownloadMetadataStore.SaveOutcome.regular(sourceURL: fixture.defaultSource, siteDomain: nil)
+
+        for unindexedWriteStartsFirst in [true, false] {
+            let id = UUID()
+            let origin = DownloadOrigin.regular(siteDomain: nil)
+            let start = DownloadMetadataStore.Event.downloadStarted(id: id, fileName: file, origin: origin, sourceURL: fixture.defaultSource)
+            let write: AnyCancellable
+            if unindexedWriteStartsFirst {
+                write = store.beginUnindexedWrite(fileName: file)
+                store.receive(start)
+            } else {
+                store.receive(start)
+                write = store.beginUnindexedWrite(fileName: file)
+            }
+            write.cancel()
+            try fixture.finishSave(file, id: id, in: store, outcome: outcome)
+
+            let results = try await store.searchableDownloads()
+            XCTAssertTrue(results.isEmpty)
+        }
+
+        try fixture.save(file, to: store)
+        let laterResults = try await store.searchableDownloads()
+        XCTAssertEqual(laterResults.map(\.fileName), [file])
     }
 
     func testRegistryFileIsRemovedWhenReplacingAnEntryCannotBePersisted() async throws {
@@ -344,6 +399,8 @@ final class DownloadMetadataStoreTests: XCTestCase {
         let downloads = [
             (id: UUID(), name: "matching-tab.zip", site: "example.com", source: "https://cdn.example.net/file"),
             (id: UUID(), name: "matching-source.zip", site: "example.net", source: "https://cdn.example.com/file"),
+            (id: UUID(), name: "matching-local-tab.zip", site: "LOCALHOST", source: "https://cdn.example.net/file"),
+            (id: UUID(), name: "matching-local-source.zip", site: "example.net", source: "https://localhost:8000/file"),
             (id: UUID(), name: "unrelated.zip", site: "example.net", source: "https://cdn.example.org/file")
         ]
         for download in downloads {
@@ -351,7 +408,7 @@ final class DownloadMetadataStoreTests: XCTestCase {
                                            origin: .regular(siteDomain: download.site), sourceURL: URL(string: download.source)))
         }
 
-        try await store.clear(.sites(["www.example.com"]))
+        try await store.clear(.sites(["www.example.com", "localhost"]))
         for download in downloads {
             let source = try XCTUnwrap(URL(string: download.source))
             try fixture.finishSave(download.name, id: download.id, in: store,

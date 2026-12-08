@@ -53,6 +53,8 @@ final class DownloadMetadataStore: @unchecked Sendable {
     enum Event: Sendable {
         case downloadStarted(id: UUID, fileName: String, origin: DownloadOrigin?, sourceURL: URL?)
         case downloadFinished(id: UUID, fileName: String, outcome: SaveOutcome)
+        case unindexedWriteStarted(id: UUID, fileName: String)
+        case unindexedWriteFinished(id: UUID, fileName: String)
         case deletionStarted(directory: URL, fileNames: Set<String>)
         case deletionFinished(directory: URL, restoredNames: Set<String>)
     }
@@ -69,6 +71,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
         let originatingSiteDomain: String?
         let sourceDomain: String?
         var suppressMetadata = false
+        var overlapsUnindexedWrite = false
     }
 
     private enum StoreError: Error {
@@ -99,6 +102,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private var appliedRevision: UInt64 = 0
     private var fileStore: (any ThrowingKeyValueStoring)?
     private var activeDownloads: [String: ActiveDownload] = [:]
+    private var unindexedWrites: [String: Set<UUID>] = [:]
     private var undoEntries: [URL: [String: Entry]] = [:]
     private var deferredRestorations: [String: Entry] = [:]
     private var indexUnavailableForSession = false
@@ -142,6 +146,15 @@ final class DownloadMetadataStore: @unchecked Sendable {
         self.clearIntentURL = clearIntentURL
     }
 
+    /// Drops stale metadata before a direct write and suppresses metadata for overlapping writes.
+    func beginUnindexedWrite(fileName: String) -> AnyCancellable {
+        let id = UUID()
+        receive(.unindexedWriteStarted(id: id, fileName: fileName))
+        return AnyCancellable { [weak self] in
+            self?.receive(.unindexedWriteFinished(id: id, fileName: fileName))
+        }
+    }
+
     func receive(_ event: Event) {
         let receivedAt = Date()
         let canRecord = isEnabled()
@@ -171,14 +184,15 @@ final class DownloadMetadataStore: @unchecked Sendable {
             }
             activeDownloads[fileName] = ActiveDownload(id: id,
                                                        originatingSiteDomain: originatingSiteDomain,
-                                                       sourceDomain: sourceDomain)
+                                                       sourceDomain: sourceDomain,
+                                                       overlapsUnindexedWrite: unindexedWrites[fileName] != nil)
             deferredRestorations[fileName] = nil
             _ = invalidateEntries(named: [fileName])
         case let .downloadFinished(id, fileName, outcome):
             guard let activeDownload = activeDownloads[fileName], activeDownload.id == id else { return }
             activeDownloads[fileName] = nil
             let restored = deferredRestorations.removeValue(forKey: fileName)
-            guard canRecord, isEnabled() else { return }
+            guard canRecord, isEnabled(), !activeDownload.overlapsUnindexedWrite else { return }
             switch outcome {
             case let .regular(sourceURL, siteDomain) where !activeDownload.suppressMetadata:
                 save([fileName: Entry(sourceURL: Self.sanitizedURL(sourceURL), originatingSiteDomain: siteDomain, modified: receivedAt)])
@@ -189,6 +203,13 @@ final class DownloadMetadataStore: @unchecked Sendable {
             case .regular, .savedWithoutMetadata:
                 break
             }
+        case let .unindexedWriteStarted(id, fileName):
+            unindexedWrites[fileName, default: []].insert(id)
+            activeDownloads[fileName]?.overlapsUnindexedWrite = true
+            deferredRestorations[fileName] = nil
+            _ = invalidateEntries(named: [fileName])
+        case let .unindexedWriteFinished(id, fileName):
+            finishUnindexedWrite(id: id, fileName: fileName)
         case let .deletionStarted(directory, fileNames):
             var removed = invalidateEntries(named: fileNames)
             for name in fileNames {
@@ -200,7 +221,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
         case let .deletionFinished(directory, restoredNames):
             guard let entries = undoEntries.removeValue(forKey: directory), canRecord, isEnabled() else { return }
             var restored: [String: Entry] = [:]
-            for (name, entry) in entries where restoredNames.contains(name) {
+            for (name, entry) in entries where restoredNames.contains(name) && unindexedWrites[name] == nil {
                 if activeDownloads[name] == nil {
                     restored[name] = entry
                 } else {
@@ -209,6 +230,13 @@ final class DownloadMetadataStore: @unchecked Sendable {
                 }
             }
             save(restored)
+        }
+    }
+
+    private func finishUnindexedWrite(id: UUID, fileName: String) {
+        unindexedWrites[fileName]?.remove(id)
+        if unindexedWrites[fileName]?.isEmpty == true {
+            unindexedWrites[fileName] = nil
         }
     }
 
@@ -244,6 +272,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
         } catch {
             indexUnavailableForSession = true
             activeDownloads.removeAll()
+            unindexedWrites.removeAll()
             Logger.general.error("Failed to remove the download metadata registry")
         }
     }

@@ -29,11 +29,6 @@ class DownloadsListDataSource {
     
     private var bag: Set<AnyCancellable> = []
     
-    convenience init() {
-        let dependencies = AppDependencyProvider.shared
-        self.init(downloadManager: dependencies.downloadManager, metadataStore: dependencies.downloadMetadataStore)
-    }
-
     init(downloadManager: DownloadManaging, metadataStore: DownloadMetadataStore? = nil) {
         self.downloadManager = downloadManager
         self.deleteDownloadsHelper = DownloadsDeleteHelper(metadataStore: metadataStore)

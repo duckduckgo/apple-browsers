@@ -857,6 +857,7 @@ class TabViewController: UIViewController {
     private var lastMainFramePageContextResponse: (url: URL, mimeType: String?)?
 
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     private var browserToolsSurfaceVisible = false
     private var browserToolsPermissionPresenter: AIChatToolPermissionPresenter?
 
@@ -988,6 +989,7 @@ class TabViewController: UIViewController {
         )
         coordinator.browserToolsOwner = tabModel
         coordinator.browserToolsService = browserToolsService
+        coordinator.downloadMetadataStore = downloadMetadataStore
         coordinator.browserToolScopeFactory = browserToolScopeFactory
         coordinator.delegate = self
         initializedAIChatContextualSheetCoordinator = coordinator
@@ -5094,8 +5096,8 @@ extension TabViewController {
 
     private var downloadOrigin: DownloadOrigin {
         guard !tabModel.fireTab else { return .fire }
-        let host = webView.backForwardList.currentItem?.url.host?.lowercased()
-        return .regular(siteDomain: storageCache.tld.eTLDplus1(host))
+        let host = webView.backForwardList.currentItem?.url.host
+        return .regular(siteDomain: DownloadMetadataStore.normalizedSite(host))
     }
 
     private func startDownload(with navigationResponse: WKNavigationResponse, origin: DownloadOrigin) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {

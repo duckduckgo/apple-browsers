@@ -205,6 +205,8 @@ jobs:
         # This forces DEBUG on for the package build. Read in SyncUI-iOS/Package.swift.
         SPM_FORCE_DEBUG: "1"
         TEST_RUNNER_REQUIRE_SNAPSHOT_REFERENCES: "1"
+        # Slow tests (e.g. waiting on WebKit timers) skip on pull requests and run on main pushes and scheduled runs.
+        TEST_RUNNER_RUN_SLOW_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
       run: |
         echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
         echo "Destination: ${{ steps.select-simulator.outputs.destination }}"

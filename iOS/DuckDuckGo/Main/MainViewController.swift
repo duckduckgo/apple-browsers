@@ -2697,6 +2697,21 @@ class MainViewController: UIViewController {
         handlePressEvent(event: event)
     }
 
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        guard super.shouldUpdateFocus(in: context) else { return false }
+        // iOS 27 hands Tab in a web form field to the focus system instead of WebKit, which would move focus,
+        // and the user's next keystrokes, into the address bar.
+        return !isTabFocusMoveFromWebContentToAddressBar(context)
+    }
+
+    private func isTabFocusMoveFromWebContentToAddressBar(_ context: UIFocusUpdateContext) -> Bool {
+        guard !context.focusHeading.isDisjoint(with: [.next, .previous]),
+              let nextFocusedView = context.nextFocusedItem as? UIView,
+              nextFocusedView.isDescendant(of: viewCoordinator.omniBar.barView),
+              let webView = currentTab?.webView else { return false }
+        return UIResponder.currentFirstResponder()?.isInViewHierarchy(of: webView) == true
+    }
+
     private func attachOmniBar() {
         viewCoordinator.omniBar.omniDelegate = self
     }

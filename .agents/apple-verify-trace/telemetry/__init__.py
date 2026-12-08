@@ -144,7 +144,7 @@ class Telemetry:
     def _tokens(self):
         """This command's agent session token totals (read outside the store's lock), or None."""
         try:
-            return tokens.snapshot(self.environ) if self.enabled() else None
+            return tokens.snapshot(self.environ, self.dir) if self.enabled() else None
         except Exception:
             return None
 

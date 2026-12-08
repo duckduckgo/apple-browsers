@@ -13,9 +13,13 @@ no tool calls, no ids. Lines are filtered by a substring before they are parsed,
   the latest turn_context. Codex counts cache reads and cache writes inside input_tokens, so both are subtracted.
   Its session_meta line, which names the account, is never parsed.
 
+Reads are incremental: with a cache dir, each session keeps where it stopped in each file and the sums so far, so a
+command parses only the lines written since the session's previous verify command. A file that shrank or was replaced
+is read again from the start.
+
 Checked against Claude Code (desktop, 2026-12) and Codex rollouts on 2026-12-07. Anything unreadable gives None.
 """
-import glob, hashlib, json, os, re
+import glob, hashlib, json, os, re, time
 
 from .schema import MODELS
 
@@ -23,6 +27,8 @@ FIELDS = ("input", "output", "cache_read", "cache_write")
 _ID = re.compile(r"[0-9A-Za-z_-]{8,64}")
 _CLAUDE = re.compile(r"(opus|sonnet|haiku|fable)-(\d)(?:[-.](\d))?")
 _GPT = re.compile(r"gpt-(\d)(?:\.(\d))?(?:-([a-z-]+))?")
+MAX_IDS = 20_000   # Claude message ids kept for de-duplication; older ones are folded into the sums
+CACHE_DAYS = 7     # a session cache unused this long is deleted
 
 
 def model_name(raw):
@@ -39,19 +45,24 @@ def model_name(raw):
     return name if name in MODELS else "other"
 
 
-def snapshot(environ):
+def snapshot(environ, cache_dir=None):
     """{'key', 'agent', 'totals': {model: [input, output, cache_read, cache_write]}} for the session running this
-    command, or None outside an agent or when its log can't be read. key is a digest, kept locally only."""
+    command, or None outside an agent or when its log can't be read. key is a digest, kept locally only. With
+    cache_dir, the read resumes where this session's previous one stopped."""
     codex, claude = environ.get("CODEX_THREAD_ID", ""), environ.get("CLAUDE_CODE_SESSION_ID", "")
     if _ID.fullmatch(codex):   # first: Codex started from Claude Code inherits Claude's session variable
-        paths = _codex_paths(environ, codex)
-        return _snap("codex", codex, _codex_totals(paths[0])) if paths else None
-    if _ID.fullmatch(claude):
-        paths = _claude_paths(environ, claude)
-        if not paths:
-            return None
-        return _snap("claude", claude, _claude_totals(paths))
-    return None
+        agent, session, paths, read = "codex", codex, _codex_paths(environ, codex)[:1], _codex_read
+    elif _ID.fullmatch(claude):
+        agent, session, paths, read = "claude", claude, _claude_paths(environ, claude), _claude_read
+    else:
+        return None
+    if not paths:
+        return None
+    key = hashlib.sha256(f"{agent}\0{session}".encode()).hexdigest()[:24]
+    cache = _load(cache_dir, key)
+    totals = read(paths, cache)
+    _save(cache_dir, key, cache)
+    return dict(key=key, agent=agent, totals=totals)
 
 
 def delta(base, last, monotonic=False):
@@ -64,11 +75,6 @@ def delta(base, last, monotonic=False):
         if any(d):
             out[model] = d
     return out
-
-
-def _snap(agent, session, totals):
-    key = hashlib.sha256(f"{agent}\0{session}".encode()).hexdigest()[:24]
-    return None if totals is None else dict(key=key, agent=agent, totals=totals)
 
 
 def _claude_paths(environ, session):
@@ -87,41 +93,82 @@ def _codex_paths(environ, thread):
     return []
 
 
-def _lines(path, needles):
+def _new_lines(path, files, needles):
+    """Decoded lines of path containing a needle, from where files[path] says the last read stopped; only whole
+    lines are consumed. Returns (lines, reset): reset when the file shrank or was replaced, so the caller starts over."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if any(n in line for n in needles):
-                    try:
-                        yield json.loads(line)
-                    except ValueError:
-                        pass
+        st = os.stat(path)
     except OSError:
-        return
+        return [], False
+    ident, (was, offset) = f"{st.st_dev}:{st.st_ino}", files.get(path, ["", 0])
+    if was and (was != ident or st.st_size < offset):
+        return [], True
+    out = []
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset if was else 0)
+            data = f.read()
+    except OSError:
+        return [], False
+    whole = data[:data.rfind(b"\n") + 1]
+    for raw in whole.splitlines():
+        line = raw.decode("utf-8", "replace")
+        if any(n in line for n in needles):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(d, dict):
+                out.append(d)
+    files[path] = [ident, (offset if was else 0) + len(whole)]
+    return out, False
 
 
-def _claude_totals(paths):
-    """Across the session's file and its subagents' files: a message id seen in two files is counted once."""
-    by_id = {}
-    for d in (d for p in paths for d in _lines(p, ('"usage"',))):
+def _claude_read(paths, cache):
+    """Across the session's file and its subagents' files: a message id seen in two files is counted once, at the
+    largest counts any of its lines carry."""
+    for attempt in range(2):
+        files, ids, base = cache.setdefault("files", {}), cache.setdefault("ids", {}), cache.setdefault("base", {})
+        batches = [_new_lines(p, files, ('"usage"',)) for p in paths]
+        if not any(reset for _, reset in batches) or attempt:
+            break
+        cache.clear()
+    for d in (d for lines, _ in batches for d in lines):
         m = d.get("message") if d.get("type") == "assistant" else None
         u = m.get("usage") if isinstance(m, dict) else None
         if not isinstance(u, dict) or m.get("model") in (None, "<synthetic>"):
             continue
         counts = [_int(u.get("input_tokens")), _int(u.get("output_tokens")), _int(u.get("cache_read_input_tokens")),
                   _int(u.get("cache_creation_input_tokens"))]
-        key = m.get("id") or id(d)
-        was = by_id.get(key, (None, [0] * 4))[1]
-        by_id[key] = (model_name(m.get("model")), [max(a, b) for a, b in zip(counts, was)])
-    totals = {}
-    for model, counts in by_id.values():
+        model, mid = model_name(m.get("model")), m.get("id")
+        if not isinstance(mid, str):
+            _add(base, {model: counts})
+            continue
+        was = ids.pop(mid, [model, 0, 0, 0, 0])
+        ids[mid] = [was[0]] + [max(a, b) for a, b in zip(counts, was[1:])]   # re-inserted: newest last
+    while len(ids) > MAX_IDS:
+        oldest = next(iter(ids))
+        model, *counts = ids.pop(oldest)
+        _add(base, {model: counts})
+    totals = {m: list(c) for m, c in base.items()}
+    for model, *counts in ids.values():
         _add(totals, {model: counts})
     return totals
 
 
-def _codex_totals(path):
-    totals, model, prev = {}, "other", [0] * 4
-    for d in _lines(path, ('"turn_context"', '"token_count"')):
+def _codex_read(paths, cache):
+    path = paths[0]
+    if set(cache.get("files", {})) - {path}:   # a newer rollout of the thread: its totals start over
+        cache.clear()
+    for attempt in range(2):
+        files = cache.setdefault("files", {})
+        lines, reset = _new_lines(path, files, ('"turn_context"', '"token_count"'))
+        if not reset or attempt:
+            break
+        cache.clear()
+    totals, model = cache.setdefault("totals", {}), cache.get("model", "other")
+    prev = cache.get("prev", [0] * 4)
+    for d in lines:
         if d.get("type") == "session_meta":
             continue
         p = d.get("payload") if isinstance(d.get("payload"), dict) else {}
@@ -135,7 +182,42 @@ def _codex_totals(path):
             now = [max(0, _int(t.get("input_tokens")) - cached - written), _int(t.get("output_tokens")), cached, written]
             _add(totals, {model: [n - w if n >= w else n for n, w in zip(now, prev)]})
             prev = now
-    return totals
+    cache["model"], cache["prev"] = model, prev
+    return {m: list(c) for m, c in totals.items()}
+
+
+def _cache_path(cache_dir, key):
+    return os.path.join(cache_dir, "tokens", key + ".json") if cache_dir else None
+
+
+def _load(cache_dir, key):
+    path = _cache_path(cache_dir, key)
+    try:
+        with open(path) as f:
+            cache = json.load(f)
+        return cache if isinstance(cache, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _save(cache_dir, key, cache):
+    """Written whole and renamed into place, so a reader sees one consistent read; a lost race only costs a re-read.
+    Prunes other sessions' caches unused for CACHE_DAYS."""
+    path = _cache_path(cache_dir, key)
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}"
+        with open(tmp, "w") as f:
+            json.dump(cache, f, separators=(",", ":"))
+        os.replace(tmp, path)
+        cutoff = time.time() - CACHE_DAYS * 86400
+        for other in glob.glob(os.path.join(os.path.dirname(path), "*.json")):
+            if os.path.getmtime(other) < cutoff:
+                os.remove(other)
+    except OSError:
+        pass
 
 
 def _add(totals, more):

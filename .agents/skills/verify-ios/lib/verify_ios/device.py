@@ -164,6 +164,10 @@ class Device:
                                     "-derivedDataPath", RUNNER_DD]))
         source = env.source_stamp() if app else None
         runner_source = env.runner_stamp() if runner else None
+        st = env.load_state()
+        out["upToDate"] = [part for part, stamp, product in (("app", source, os.path.exists(f"{APP}/DuckDuckGo")),
+                                                             ("runner", runner_source, os.path.isdir(f"{RUNNER_DD}/Build/Products")))
+                           if stamp and product and (st.get(f"{part}Build") or {}).get("source") == stamp]
         for name, cmd in jobs:
             log = f"{HOME}/logs/{name}-build.log"
             t0 = time.time()

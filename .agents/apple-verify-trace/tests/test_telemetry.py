@@ -2,6 +2,7 @@
 Run: python3 -m unittest discover -s .agents/apple-verify-trace/tests -p 'test_*.py'
 """
 import glob, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, urllib.parse
+from unittest import mock
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -648,6 +649,29 @@ class TokenTests(Base):
         os.makedirs(os.path.dirname(sub))
         self.write(sub, claude_line("m1", "claude-opus-5-5", 10, 5))
         self.assertEqual(tokens.snapshot(self.cenv)["totals"], {"opus-5.5": [10, 5, 0, 0]})
+
+    def test_cached_reads_parse_only_new_whole_lines_and_match_a_full_read(self):
+        cache = os.path.join(self.home, "cache")
+        self.write(self.cpath, claude_line("m1", "claude-opus-5-5", 10, 5))
+        self.assertEqual(tokens.snapshot(self.cenv, cache)["totals"], {"opus-5.5": [10, 5, 0, 0]})
+        line = claude_line("m1", "claude-opus-5-5", 10, 40) + claude_line("m2", "claude-opus-5-5", 1, 1)
+        self.write(self.cpath, line[:-20], "a")   # m2 half written
+        self.assertEqual(tokens.snapshot(self.cenv, cache)["totals"], {"opus-5.5": [10, 40, 0, 0]})
+        self.write(self.cpath, line[-20:], "a")
+        parsed = []
+        real = tokens.json.loads
+        with mock.patch.object(tokens.json, "loads", side_effect=lambda t, **kw: parsed.append(t) or real(t, **kw)):
+            got = tokens.snapshot(self.cenv, cache)["totals"]
+        self.assertEqual(got, {"opus-5.5": [11, 41, 0, 0]})
+        self.assertEqual(len([t for t in parsed if '"usage"' in t]), 1)   # only m2's line
+        self.assertEqual(got, tokens.snapshot(self.cenv)["totals"])
+
+    def test_a_rewritten_log_is_read_again_from_the_start(self):
+        cache = os.path.join(self.home, "cache")
+        self.write(self.xpath, codex_lines(("model", "gpt-6.2-sol"), ("total", 300, 160, 30)))
+        tokens.snapshot(self.xenv, cache)
+        self.write(self.xpath, codex_lines(("model", "gpt-6.2-sol"), ("total", 100, 60, 10)))
+        self.assertEqual(tokens.snapshot(self.xenv, cache)["totals"], tokens.snapshot(self.xenv)["totals"])
 
     def test_a_broken_log_never_breaks_a_command(self):
         os.makedirs(self.cpath + ".d")

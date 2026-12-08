@@ -243,7 +243,7 @@ class UsageTests(unittest.TestCase):
 
     def test_build_setup_and_selftest_pixels(self):
         args = types.SimpleNamespace(cmd="build", app_only=False, runner_only=True)
-        usage.finished(args, 0, {}, 125.4, dict(cached=1, other_builds=2))
+        usage.finished(args, 0, {"upToDate": ["runner"]}, 125.4, dict(other_builds=2))
         usage.finished(types.SimpleNamespace(cmd="setup"), 1, {}, 30)
         steps = [dict(step="iphone simulator ready", ok=True), dict(step="tool tests", ok=False)]
         usage.finished(types.SimpleNamespace(cmd="selftest"), 1, dict(steps=steps), 300)
@@ -256,6 +256,15 @@ class UsageTests(unittest.TestCase):
                                ("setup", dict(kind="selftest", outcome="failure", seconds="300", failed_step="tests"))])
         for name, params in self.net.sent():
             allowlisted(self, name, params)
+
+    def test_build_does_no_extra_work_for_telemetry(self):
+        args = types.SimpleNamespace(cmd="build", app_only=False, runner_only=False)
+        with mock.patch("subprocess.run") as run:
+            run.return_value = types.SimpleNamespace(stdout="1 2\n")
+            self.assertEqual(usage.before(args), dict(other_builds=2))
+            usage.tel().set_enabled(False)
+            self.assertEqual(usage.before(args), {})
+        self.assertEqual([c.args[0][0] for c in run.call_args_list], ["pgrep"])   # no build check, no git
 
     def test_a_prove_that_runs_no_device_sends_refused(self):
         for code, out, reason in ((2, dict(preflight=["x"]), "preflight"), (env.EXIT_BUSY, {}, "busy"),

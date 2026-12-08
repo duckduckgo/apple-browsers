@@ -254,23 +254,15 @@ def start(cmd):
 
 @safe
 def before(args):
-    """What a command's pixel needs from before it ran: for `build`, whether the build was already current and how
-    many other xcodebuilds are running."""
-    if args.cmd != "build":
+    """What a command's pixel needs from before it ran: for `build`, how many other xcodebuilds are running."""
+    if args.cmd != "build" or not tel().enabled():
         return {}
-    from .device import Device
-    try:
-        Device.check_build_current()
-        stale = set()
-    except env.Failed as e:
-        stale = set((e.extra or {}).get("stale") or ["app", "runner"])
-    parts = {"app"} if args.app_only else {"runner"} if args.runner_only else {"app", "runner"}
     try:
         p = subprocess.run(["pgrep", "-x", "xcodebuild"], capture_output=True, text=True, timeout=2)
         others = len(p.stdout.split())
     except (OSError, subprocess.SubprocessError):
         others = None
-    return dict(cached=int(not (parts & stale)), other_builds=others)
+    return dict(other_builds=others)
 
 
 def _outcome(code):
@@ -300,7 +292,10 @@ def finished(args, code, out, secs, pre=None):
         t.mark()   # starts the agent session's token cursor, so the next flow is charged from here
     if c == "build":
         kind = "app" if args.app_only else "runner" if args.runner_only else "both"
-        return t.emit("build", kind=kind, outcome=_outcome(code), seconds=secs, **(pre or {}))
+        parts = {"app"} if args.app_only else {"runner"} if args.runner_only else {"app", "runner"}
+        current = (out or {}).get("upToDate")   # what build found already built from the current source
+        cached = None if current is None else int(parts <= set(current))
+        return t.emit("build", kind=kind, outcome=_outcome(code), seconds=secs, cached=cached, **(pre or {}))
     if c == "setup":
         return t.emit("setup", kind="setup", outcome=_outcome(code), seconds=secs,
                       failed_step=None if code == 0 else "sim_boot" if code == 1 else "other")

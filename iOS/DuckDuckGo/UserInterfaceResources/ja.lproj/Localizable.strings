@@ -275,7 +275,7 @@
 "aichat.appMenu.header.chatSettings" = "チャット設定";
 
 /* Error message displayed when the user has attached more files than are allowed in a conversation. Parameter is the backend-provided maximum number of files. */
-"aichat.attachment.file.count.limit" = "ファイルは会話ごとに点しか添付できません。";
+"aichat.attachment.file.count.limit" = "ファイルは会話ごとに%d点しか添付できません。";
 
 /* Error message displayed when one or more attached files are encrypted and cannot be read */
 "aichat.attachment.file.encrypted" = "添付ファイルのうち少なくとも1つが暗号化されているため、内容を読み取ることができません。";
@@ -296,7 +296,7 @@
 "aichat.attachment.image.count.limit" = "画像は会話ごとに%d点しか添付できません。";
 
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
-"aichat.attachment.image.turn.limit" = "一度に添付できる画像は枚までです。";
+"aichat.attachment.image.turn.limit" = "一度に添付できる画像は%d枚までです。";
 
 /* Attachment menu option to add one or more files to a Duck.ai message */
 "aichat.attachment.option.add.files" = "ファイルを追加";

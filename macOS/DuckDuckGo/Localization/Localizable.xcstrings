@@ -3074,7 +3074,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Załączone pliki przekraczają całkowity limit rozmiaru MB."
+            "value" : "Załączone pliki przekraczają całkowity limit rozmiaru %d MB."
           }
         },
         "pt" : {

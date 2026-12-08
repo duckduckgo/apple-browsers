@@ -39,6 +39,11 @@ import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
 
+private final class MockSubscriptionExpirationReminderSchedulerForMainVC: SubscriptionExpirationReminderScheduling {
+    func scheduleReminder(daysBeforeCancel: Int) async {}
+    func scheduleReminder(timeBeforeCancel: TimeInterval) async {}
+}
+
 private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibilityManaging {
     func isFeatureAvailable() -> Bool { false }
     func isEligibleForNTPAfterIdle() -> Bool { false }
@@ -76,7 +81,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             featureFlagger: MockFeatureFlagger()
         )
 
-        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
+        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                                                          subscriptionDataReporter: MockSubscriptionDataReporter(),
+                                                          isStillOnboarding: { false },
+                                                          promoGate: ActivationPromoGate(),
+                                                          promptExposureReporter: MockPromptExposureReporter())
         let tabsModel = TabsModel(desktop: true)
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contextualOnboardingLogicMock = ContextualOnboardingLogicMock()
@@ -235,7 +244,9 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 darkReaderFeatureSettings: MockDarkReaderFeatureSettings(),
                 onboardingManager: OnboardingManagerMock(),
                 usageContextProvider: UsageContextProvider(),
-                promptExposureReporter: MockPromptExposureReporter()
+                promptExposureReporter: MockPromptExposureReporter(),
+                wideEvent: WideEventMock(),
+                subscriptionExpirationReminderScheduler: MockSubscriptionExpirationReminderSchedulerForMainVC()
             )
         }
         sut = makeHost(homePageConfiguration)
@@ -258,8 +269,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
+        configuration.prepareForNTP(openedAfterIdle: false)
+        XCTAssertFalse(configuration.homeMessages.isEmpty)
         let host = makeHost(configuration)
 
         host.loadViewIfNeeded()
@@ -277,6 +291,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
         let host = makeHost(configuration)
@@ -315,7 +330,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(tray.eligibilityRequests.contains(.autocomplete(query: query)))
     }
 
-    func testWhenSuggestionTrayActivatesThenPromoPreparationRespectsCoordinationMode() throws {
+    func testWhenSuggestionTrayActivatesThenRemoteMessageIsPreparedBeforeEligibility() throws {
         let websiteURL = try XCTUnwrap(URL(string: "https://example.com"))
         let message = RemoteMessageModel(
             id: "message",
@@ -325,25 +340,6 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             exclusionRules: [],
             isMetricsEnabled: false
         )
-        let legacyStore = ActivationRemoteMessagingStore(message: message)
-        let legacyConfiguration = HomePageConfiguration(
-            remoteMessagingStore: legacyStore,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            promptExposureReporter: MockPromptExposureReporter()
-        )
-        let legacyHost = makeHost(legacyConfiguration)
-        let legacyTray = makeSuggestionTraySpy(for: legacyHost, websiteURL: websiteURL)
-        legacyHost.suggestionTrayController = legacyTray
-        let legacyMessagesBeforeFocus = legacyConfiguration.homeMessages
-        legacyStore.resetFetches()
-
-        legacyHost.onTextFieldWillBeginEditing(legacyHost.viewCoordinator.omniBar.barView, tapped: false)
-
-        XCTAssertEqual(legacyTray.eligibilityRequests, [.favorites])
-        XCTAssertTrue(legacyStore.fetchedTriggerFilters.isEmpty)
-        XCTAssertEqual(legacyConfiguration.homeMessages, legacyMessagesBeforeFocus)
-
         let coordinatedStore = ActivationRemoteMessagingStore(message: message)
         let gate = ActivationPromoGate()
         let coordinatedConfiguration = HomePageConfiguration(
@@ -714,7 +710,6 @@ private final class SuggestionTrayEligibilitySpy: SuggestionTrayViewController {
 
 @MainActor
 private final class ActivationPromoGate: PromoGating {
-    let mode = PromoCoordinationMode.coordinated
     private let arbiter = PromoQueueLeaseArbiter()
     private let cooldownPolicy = MockPromoQueueCooldownPolicy()
     private(set) var acquiredMessageIDs: [String] = []

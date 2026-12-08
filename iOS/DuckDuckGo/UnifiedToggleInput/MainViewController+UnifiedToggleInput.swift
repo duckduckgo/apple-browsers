@@ -739,6 +739,7 @@ extension MainViewController {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) {
                 self?.recomputeNavigationBarContainerHeightIfNeeded()
             }
+            self?.refreshFocusedNewTabPagePose()
         }
     }
 
@@ -1277,7 +1278,7 @@ extension MainViewController {
     /// Selects presentation only. The content controller and its view stay installed for the session.
     func updateUnifiedInputContentPresentation(presentation: NewTabPageInputPresentation, isOnAITab: Bool) {
         let surface = presentation.redesignedFocusedSurface(isOnAITab: isOnAITab, isOnWebPage: currentTab?.link != nil)
-        let isWebPageSurfaceAvailable = NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable
+        let isWebPageSurfaceAvailable = NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable
         let contentViewController = unifiedToggleInputCoordinator?.contentViewController
         contentViewController?.redesignedFocusedSurface =
             surface == .webPage && !isWebPageSurfaceAvailable ? nil : surface

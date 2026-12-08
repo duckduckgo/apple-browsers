@@ -171,8 +171,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var chromeHeightConstraint: NSLayoutConstraint?
     private var chromeMeasuredHeight: CGFloat = 0
     private var isSyncPromoCardVisible = false
-
-    private var notificationCancellable: AnyCancellable?
+    private var syncPromoLayoutSize: CGSize?
 
     private weak var contentAnimator: UIViewPropertyAnimator?
 
@@ -195,9 +194,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         self.switchBarHandler = switchBarHandler
         self.appSettings = appSettings
         self.featureFlagger = featureFlagger
-        // The minimum OS version is independent of the rollout flag. 16.4 brings the scroll bounce control.
+        // 16.4 brings the scroll bounce control.
         if #available(iOS 16.4, *) {
-            self.usesScrollableEscapeHatch = featureFlagger.isFeatureOn(.scrollableEscapeHatch)
+            self.usesScrollableEscapeHatch = true
         } else {
             self.usesScrollableEscapeHatch = false
         }
@@ -236,7 +235,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         setupView()
         installComponents()
         setupSubscriptions()
-        observeRemoteMessagesChanges()
         observeAddressBarPositionChanges()
 
         refreshSyncPromoIfActive()
@@ -278,8 +276,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         rebuildDuckAISuggestionsCoordinator()
 
         guard isContentActive,
-              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              homePageMessagesConfiguration.mode == .coordinated else {
+              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration else {
             return
         }
 
@@ -308,7 +305,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         markNeedsVisibleRefresh()
         if active {
             if let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-               homePageMessagesConfiguration.mode == .coordinated,
                !switchBarHandler.isFireTab {
                 homePageMessagesConfiguration.prepareForNTP(openedAfterIdle: escapeHatchModel != nil)
             }
@@ -411,15 +407,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         refreshVisibleContent(animateContentUpdates: false)
     }
 
-    private var sessionOpenedAfterIdle: Bool {
-        suggestionTrayDependencies?.tabsModelProvider().currentTab?.openedAfterIdle ?? false
-    }
-
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         let hatchPresenceChanged = (escapeHatchModel != nil) != (model != nil)
         escapeHatchModel = model
         unifiedSuggestionsHost?.setEscapeHatch(model)
-        unifiedSuggestionsHost?.updateOpenedAfterIdle(sessionOpenedAfterIdle)
         updateFocusedContent()
         updateSingleHostTopOffset()
         // The sync-promo sits below the hatch, so its layout changes when the hatch is added/removed.
@@ -511,6 +502,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
 
+    /// The redesigned page drops the hatch entirely once the user turns the return shortcut off.
+    private var hasPresentableEscapeHatch: Bool {
+        guard let escapeHatchModel else { return false }
+        return !usesRedesignedNewTabPageLayout || escapeHatchModel.isLastTabShortcutEnabled
+    }
+
     private var chromePlacement: (escapeHatch: FocusedContentPlacement, syncPromo: FocusedContentPlacement) {
         UnifiedSuggestionsContentResolver.resolveChromePlacement(
             usesScrollableEscapeHatch: usesScrollableEscapeHatch,
@@ -520,7 +517,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             isTyping: UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
                                                               hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText),
             isFireTab: switchBarHandler.isFireTab,
-            hasEscapeHatch: escapeHatchModel != nil,
+            hasEscapeHatch: hasPresentableEscapeHatch,
             showsSyncPromo: isSyncPromoCardVisible)
     }
 
@@ -592,7 +589,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             markNeedsVisibleRefresh()
             return
         }
-        self.refreshSyncPromoIfActive()
+        // Layout runs on every pass, including system snapshots, and the refresh rebuilds the SwiftUI host.
+        // Other promo inputs refresh it themselves, so layout only needs to on a size change.
+        if syncPromoLayoutSize != size {
+            syncPromoLayoutSize = size
+            self.refreshSyncPromoIfActive()
+        }
         self.updateLayoutForCurrentOrientation()
     }
 
@@ -693,7 +695,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             !dependencies.newTabPageDependencies.homePageMessagesConfiguration.homeMessages.isEmpty
         }
 
-        var searchStateChanged = dependencies.favoritesViewModel.localUpdates
+        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
+        let searchStateChanged = dependencies.favoritesViewModel.localUpdates
             .merge(with: dependencies.favoritesViewModel.externalUpdates)
             // Favorites changes fire on the Core Data context queue; marshal here so the merged
             // inputs (and the view model's `@Published content` mutation) stay on main.
@@ -702,13 +705,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             // so the re-resolve it drives stays synchronous, landing before the host becomes visible.
             .merge(with: activationResolveTrigger)
             .merge(with: customizationStore.favoritesVisibilityPublisher.dropFirst().map { _ in () }.receive(on: DispatchQueue.main))
+            .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
             .eraseToAnyPublisher()
-        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
-        if homePageMessagesConfiguration.mode == .coordinated {
-            searchStateChanged = searchStateChanged
-                .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
-                .eraseToAnyPublisher()
-        }
         let inputsPublisher = makeMergedInputsPublisher(hasFavorites: hasFavorites,
                                                         hasMessages: hasMessages,
                                                         searchStateChanged: searchStateChanged)
@@ -874,7 +872,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         let ntpDeps = dependencies.newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: sessionOpenedAfterIdle,
             tab: Tab(fireTab: dependencies.tabsModelProvider().shouldCreateFireTabs),
             interactionModel: ntpDeps.favoritesModel,
             homePageMessagesConfiguration: ntpDeps.homePageMessagesConfiguration,
@@ -943,18 +940,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private func onAddressBarPositionChanged() {
         isUsingTopBarPosition = !forceBottomBarLayout && (appSettings.currentAddressBarPosition == .top || isLandscapeOrientation)
         updateLayoutForCurrentOrientation()
-    }
-
-    private func observeRemoteMessagesChanges() {
-        guard let configuration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              configuration.mode == .legacy else { return }
-
-        notificationCancellable = NotificationCenter.default.publisher(for: RemoteMessagingStore.Notifications.remoteMessagesDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.refreshVisibleContent(animateContentUpdates: false)
-            }
     }
 
     private func markNeedsVisibleRefresh() {

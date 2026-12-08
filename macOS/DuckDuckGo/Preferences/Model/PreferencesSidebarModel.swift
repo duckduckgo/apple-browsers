@@ -74,7 +74,7 @@ final class PreferencesSidebarModel: ObservableObject {
     }
 
     let vpnTunnelIPCClient: VPNControllerXPCClient
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing
     let settingsIconProvider: SettingsIconsProviding
     let defaultBrowserPreferences: DefaultBrowserPreferences
     let downloadsPreferences: DownloadsPreferences
@@ -124,7 +124,7 @@ final class PreferencesSidebarModel: ObservableObject {
         privacyConfigurationManager: PrivacyConfigurationManaging,
         syncService: DDGSyncing,
         vpnTunnelIPCClient: VPNControllerXPCClient = .shared,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing,
         notificationCenter: NotificationCenter = .default,
         featureFlagger: FeatureFlagger,
         settingsIconProvider: SettingsIconsProviding = NSApp.delegateTyped.themeManager.theme.iconsProvider.settingsIconProvider,
@@ -202,7 +202,7 @@ final class PreferencesSidebarModel: ObservableObject {
         includeDuckPlayer: Bool,
         includeAIChat: Bool,
         userDefaults: UserDefaults = .netP,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing,
         defaultBrowserPreferences: DefaultBrowserPreferences,
         downloadsPreferences: DownloadsPreferences,
         searchPreferences: SearchPreferences,

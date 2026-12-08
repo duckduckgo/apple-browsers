@@ -20,9 +20,9 @@ import AppKit
 import SwiftUI
 import Combine
 import StoreKit
-import Subscription
+@_spi(SubscriptionDebug) import Subscription
 
-public final class DebugPurchaseViewControllerV2: NSViewController {
+final class DebugPurchaseViewControllerV2: NSViewController {
 
     private let manager: DefaultStorePurchaseManager
     private let model: DebugPurchaseModelV2
@@ -33,7 +33,7 @@ public final class DebugPurchaseViewControllerV2: NSViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public init(storePurchaseManager: DefaultStorePurchaseManager, appStorePurchaseFlow: DefaultAppStorePurchaseFlow) {
+    init(storePurchaseManager: DefaultStorePurchaseManager, appStorePurchaseFlow: any AppStorePurchaseFlow) {
         manager = storePurchaseManager
         model = DebugPurchaseModelV2(manager: manager, appStorePurchaseFlow: appStorePurchaseFlow)
 

@@ -68,7 +68,7 @@ protocol DependencyProvider {
     var vpnSettings: VPNSettings { get }
     var wideEvent: WideEventManaging { get }
     var freeTrialConversionService: FreeTrialConversionInstrumentationService { get }
-    var subscriptionManager: any SubscriptionManager { get }
+    var subscriptionManager: any MainAppSubscription { get }
     var tokenHandlerProvider: any SubscriptionTokenHandling { get }
     var subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling { get }
     var dbpSettings: DataBrokerProtectionSettings { get }
@@ -108,7 +108,7 @@ final class AppDependencyProvider: DependencyProvider {
     let pageRefreshMonitor = PageRefreshMonitor(onDidDetectRefreshPattern: PageRefreshMonitor.onDidDetectRefreshPattern)
 
     // Subscription
-    var subscriptionManager: any SubscriptionManager
+    var subscriptionManager: any MainAppSubscription
     var tokenHandlerProvider: any SubscriptionTokenHandling
     let subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling
     let subscriptionOnboardingSession: SubscriptionOnboardingSessionStateManaging = SubscriptionOnboardingSessionState()
@@ -238,7 +238,7 @@ final class AppDependencyProvider: DependencyProvider {
         // Configure Subscription
         let pixelHandler = SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
         var tokenHandler: any SubscriptionTokenHandling
         var authenticationStateProvider: (any SubscriptionAuthenticationStateProvider)!
 

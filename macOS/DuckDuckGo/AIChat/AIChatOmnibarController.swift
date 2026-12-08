@@ -114,7 +114,7 @@ final class AIChatOmnibarController {
     /// suppressed entirely — see `isSuggestionsEnabled`.
     private let isBurner: Bool
     private let modelsService: AIChatModelsProviding
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding
     private let subscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselling
     private let usageLimitsStore: DuckAiUsageLimitsStore?
     private lazy var attachedTabsTracker = AIChatAttachedTabsTracker(
@@ -319,7 +319,7 @@ final class AIChatOmnibarController {
     }
 
     /// Whether the subscription-upsell CTA (tag + dialog primary button) should read "Try for
-    /// free" rather than "Upgrade". `SubscriptionManager.isUserEligibleForFreeTrial()` reflects
+    /// free" rather than "Upgrade". `SubscriptionPurchasing.isUserEligibleForFreeTrial()` reflects
     /// StoreKit's on-device introductory-offer eligibility (has this Apple ID/device already used
     /// a free trial?), not the user's tier — so this only ever applies to a free user; an existing
     /// Plus subscriber upgrading to Pro always sees "Upgrade", trial eligibility notwithstanding.
@@ -414,7 +414,7 @@ final class AIChatOmnibarController {
         isBurner: Bool = false,
         preferences: AIChatPreferencesPersisting = AIChatPreferencesPersistor(),
         modelsService: AIChatModelsProviding? = nil,
-        subscriptionManager: any SubscriptionManager = Application.appDelegate.subscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager,
         // `AIChatOmnibarSubscriptionUpsellPresenter.init` and `Application.appDelegate.subscriptionNavigationCoordinator`
         // are both @MainActor-isolated; a default *parameter value* is evaluated in a nonisolated
         // context even though this initializer's body is not, so the real default is resolved below.

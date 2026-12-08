@@ -76,7 +76,7 @@ struct OnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHel
     private let featureFlagger: FeatureFlagger
 
     /// The subscription manager used to check if the user can purchase a subscription.
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
 
     /// The pixel firing service used to track user interactions with the promotion.
     private let pixelFiring: (any PixelKitFiring)?
@@ -96,7 +96,7 @@ struct OnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHel
     ///   - statisticsStore: The statistics store. Defaults to StatisticsUserDefaults.
     ///   - downloadReasonProvider: The onboarding download reason. Defaults to the persisted tutorial setting.
     init(featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any SubscriptionPurchasing = AppDependencyProvider.shared.subscriptionManager,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          statisticsStore: StatisticsStore = StatisticsUserDefaults(),
          downloadReasonProvider: @escaping () -> OnboardingDownloadReason? = { DefaultTutorialSettings().onboardingDownloadReason }) {

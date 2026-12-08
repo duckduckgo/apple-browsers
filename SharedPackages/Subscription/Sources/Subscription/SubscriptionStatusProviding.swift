@@ -53,6 +53,11 @@ public protocol SubscriptionStatusProviding: SubscriptionAuthenticationStateProv
     /// Returns the enabled status of all entitlements in a single token fetch.
     /// This is more efficient than calling `isFeatureEnabled` multiple times.
     func getAllEntitlementStatus() async -> EntitlementStatus
+
+    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
+    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
+    /// refresh, which goes through token recovery as any other refresh does.
+    func refreshEntitlements() async
 }
 
 extension SubscriptionStatusProviding {

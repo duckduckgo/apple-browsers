@@ -166,7 +166,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     private let subscriptionAttributionOrigin: String?
     private let wideEventOrigin: String?
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let appStoreRestoreFlow: AppStoreRestoreFlow
     private let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
@@ -188,7 +188,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private let subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding
     private let pixelFiring: PixelFiring?
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
          subscriptionAttributionOrigin: String?,
          planChangeEntry: String? = nil,
@@ -489,7 +489,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let pendingScheduleNotification = subscriptionSelection.scheduleNotification
 
         // 2: Check for active subscriptions
-        if await subscriptionManager.storePurchaseManager().hasActiveSubscription() {
+        if await subscriptionManager.hasActiveAppStoreSubscription() {
             Logger.subscription.log("Subscription already active")
             setTransactionError(.activeSubscriptionAlreadyPresent)
             PixelKit.fire(Pixel.Event.subscriptionRestoreAfterPurchaseAttempt)
@@ -498,7 +498,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         }
 
         // 3: Configure wide event and start the flow
-        let freeTrialEligible = subscriptionManager.storePurchaseManager().isUserEligibleForFreeTrial()
+        let freeTrialEligible = subscriptionManager.isUserEligibleForFreeTrial()
 
         let data = SubscriptionPurchaseWideEventData(
             purchasePlatform: .appStore,

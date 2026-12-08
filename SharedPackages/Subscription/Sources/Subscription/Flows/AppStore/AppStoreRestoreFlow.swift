@@ -73,14 +73,14 @@ public protocol AppStoreRestoreFlow {
 }
 
 @available(iOS 15.0, *)
-public final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
+final class DefaultAppStoreRestoreFlow: AppStoreRestoreFlow {
     private let subscriptionManager: any SubscriptionManager
     private let storePurchaseManager: any StorePurchaseManager
     private let pendingTransactionHandler: PendingTransactionHandling?
 
-    public init(subscriptionManager: any SubscriptionManager,
-                storePurchaseManager: any StorePurchaseManager,
-                pendingTransactionHandler: PendingTransactionHandling? = nil) {
+    init(subscriptionManager: any SubscriptionManager,
+         storePurchaseManager: any StorePurchaseManager,
+         pendingTransactionHandler: PendingTransactionHandling? = nil) {
         self.subscriptionManager = subscriptionManager
         self.storePurchaseManager = storePurchaseManager
         self.pendingTransactionHandler = pendingTransactionHandler

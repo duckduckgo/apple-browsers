@@ -150,6 +150,7 @@ public enum StorePurchaseManagerError: DDGError {
     }
 }
 
+@_spi(SubscriptionDebug)
 public protocol StorePurchaseManager {
     typealias TransactionJWS = String
     typealias PurchasedTransaction = (transactionJWS: TransactionJWS, isFreeTrial: Bool)
@@ -182,6 +183,7 @@ public protocol StorePurchaseManager {
 @available(iOS 15.0, *) typealias Transaction = StoreKit.Transaction
 
 @available(iOS 15.0, *)
+@_spi(SubscriptionDebug)
 public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseManager {
 
     private let storeSubscriptionConfiguration: any StoreSubscriptionConfiguration

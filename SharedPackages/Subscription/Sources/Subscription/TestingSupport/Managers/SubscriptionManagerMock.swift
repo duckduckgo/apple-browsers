@@ -23,7 +23,16 @@ import FoundationExtensions
 @_spi(Testing) import Networking
 
 @_spi(Testing)
-public final class SubscriptionManagerMock: SubscriptionManager {
+public final class SubscriptionManagerMock: SubscriptionManager,
+                                            SubscriptionStatusProviding,
+                                            SubscriptionURLProviding,
+                                            SubscriptionAccountManaging,
+                                            SubscriptionPurchasing,
+                                            SubscriptionAccessTokenProviding,
+                                            SubscriptionSessionExporting,
+                                            SubscriptionSessionAdopting,
+                                            SubscriptionTokenRefreshing,
+                                            SubscriptionDebugging {
 
     public var isEligibleForFreeTrialResult: Bool = false
 
@@ -86,6 +95,47 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var resultStorePurchaseManager: (any StorePurchaseManager)?
     public func storePurchaseManager() -> any StorePurchaseManager {
         return resultStorePurchaseManager!
+    }
+
+    // MARK: - Purchase and restore flows
+
+    public var appStorePurchaseFlow: any AppStorePurchaseFlow = AppStorePurchaseFlowMock()
+    public func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
+        appStorePurchaseFlow
+    }
+
+    public var appStoreRestoreFlow: any AppStoreRestoreFlow = AppStoreRestoreFlowMock()
+    public func makeAppStoreRestoreFlow() -> any AppStoreRestoreFlow {
+        appStoreRestoreFlow
+    }
+
+    public var stripePurchaseFlow: any StripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+    public func makeStripePurchaseFlow() -> any StripePurchaseFlow {
+        stripePurchaseFlow
+    }
+
+    public var pendingTransactionHandler: any PendingTransactionHandling = PendingTransactionHandlerMock()
+
+    // MARK: - App Store
+
+    public var purchasedProductIDs: [String] {
+        resultStorePurchaseManager?.purchasedProductIDs ?? []
+    }
+
+    public var syncAppleIDAccountCalled = false
+    @MainActor public func syncAppleIDAccount() async throws {
+        syncAppleIDAccountCalled = true
+        try await resultStorePurchaseManager?.syncAppleIDAccount()
+    }
+
+    public var updateAvailableProductsCalled = false
+    @MainActor public func updateAvailableProducts() async {
+        updateAvailableProductsCalled = true
+        await resultStorePurchaseManager?.updateAvailableProducts()
+    }
+
+    @MainActor public func hasActiveAppStoreSubscription() async -> Bool {
+        await resultStorePurchaseManager?.hasActiveSubscription() ?? false
     }
 
     public var resultURL: URL!
@@ -338,4 +388,19 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     }
 
     public var currentStorefrontRegion: SubscriptionRegion = .usa
+}
+
+extension SubscriptionManagerMock: SubscriptionTokenHandling {
+
+    public func getToken() async throws -> String {
+        try await getTokenContainer(policy: .localValid).accessToken
+    }
+
+    public func removeToken() async throws {
+        try removeLocalAccount()
+    }
+
+    public func refreshToken() async throws {
+        _ = try await getTokenContainer(policy: .localForceRefresh)
+    }
 }

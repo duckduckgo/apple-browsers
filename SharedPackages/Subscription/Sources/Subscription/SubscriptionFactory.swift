@@ -89,6 +89,15 @@ public struct SubscriptionFeatures {
     }
 }
 
+/// The roles the browser uses: the subscription state, its URLs, the account, purchases and the access token, and its background refresh.
+public typealias MainAppSubscription = SubscriptionStatusProviding
+    & SubscriptionURLProviding
+    & SubscriptionAccountManaging
+    & SubscriptionPurchasing
+    & SubscriptionAccessTokenProviding
+    & SubscriptionTokenRefreshing
+    & SubscriptionTokenHandling
+
 /// Builds the subscription stack of a process.
 public enum SubscriptionFactory {
 
@@ -102,7 +111,7 @@ public enum SubscriptionFactory {
     ///   - wideEvent: Records the subscription wide events.
     ///   - features: The feature flags and settings the stack reads while it runs.
     ///   - monthlyFreeTrialDecider: Decides the monthly free trial eligibility, or nil for the default decider.
-    /// - Returns: The subscription manager, with token recovery set up.
+    /// - Returns: The subscription, with token recovery set up.
     public static func makeMainApp(environment: SubscriptionEnvironment,
                                    keychainType: KeychainType,
                                    userDefaults: UserDefaults,
@@ -110,7 +119,7 @@ public enum SubscriptionFactory {
                                    pixelHandler: SubscriptionPixelHandling,
                                    wideEvent: WideEventManaging,
                                    features: SubscriptionFeatures,
-                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> any SubscriptionManager & SubscriptionTokenHandling {
+                                   monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) -> any MainAppSubscription {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .mainApp,
                                        keychainType: keychainType,
@@ -184,13 +193,13 @@ public enum SubscriptionFactory {
     ///   - userAgent: The user agent of the subscription and auth requests.
     ///   - pixelHandler: Receives the subscription pixels.
     ///   - wideEvent: Records the token refresh wide events.
-    /// - Returns: The subscription manager.
+    /// - Returns: The subscription state, the access token, and the free trial eligibility and environment from purchasing.
     public static func makePIRAgent(environment: SubscriptionEnvironment,
                                     keychainType: KeychainType,
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> any SubscriptionManager {
+                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .pirAgent,
                                        keychainType: keychainType,

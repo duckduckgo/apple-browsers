@@ -66,7 +66,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         HostnameMatchingRule.makeExactRule(for: subscriptionManager.url(for: .baseURL)) ?? .exact(hostname: OriginDomains.duckduckgo)
     ])
 
-    let subscriptionManager: SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     var subscriptionPlatform: SubscriptionEnvironment.PurchasePlatform { subscriptionManager.currentEnvironment.purchasePlatform }
     let stripePurchaseFlow: any StripePurchaseFlow
     let subscriptionEventReporter: SubscriptionEventReporter
@@ -94,7 +94,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     private let pendingTransactionHandler: PendingTransactionHandling
     private let flowPerformer: any SubscriptionFlowsExecuting
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                 subscriptionSuccessPixelHandler: SubscriptionAttributionPixelHandling = SubscriptionAttributionPixelHandler(),
                 stripePurchaseFlow: StripePurchaseFlow,
                 uiHandler: SubscriptionUIHandling,
@@ -299,7 +299,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             await uiHandler.presentProgressViewController(withTitle: UserText.purchasingSubscriptionTitle)
 
             // 3: Check for active subscriptions
-            if await subscriptionManager.storePurchaseManager().hasActiveSubscription() {
+            if await subscriptionManager.hasActiveAppStoreSubscription() {
                 // Sandbox note: Looks like our BE is not receiving updates when a subscription transitions from grace period to expired, so during testing we can end up with a subscription in grace period and we will not be able to purchase a new one, only restore it because Transaction.currentEntitlements will not return the subscription to restore.
                 PixelKit.fire(SubscriptionPixel.subscriptionRestoreAfterPurchaseAttempt)
                 Logger.subscription.log("[Purchase] Found active subscription during purchase")
@@ -310,7 +310,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             }
 
             // 4: Configure wide event and start the flow
-            let freeTrialEligible = subscriptionManager.storePurchaseManager().isUserEligibleForFreeTrial()
+            let freeTrialEligible = subscriptionManager.isUserEligibleForFreeTrial()
             let data = SubscriptionPurchaseWideEventData(purchasePlatform: .appStore,
                                                          subscriptionIdentifier: subscriptionSelection.id,
                                                          freeTrialEligible: freeTrialEligible,
@@ -321,12 +321,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             // 5: No existing subscription was found, so proceed with the remaining purchase flow
             let purchaseTransactionJWS: String
             let purchaseIsFreeTrial: Bool
-            let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                   storePurchaseManager: subscriptionManager.storePurchaseManager())
-            let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                                     storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                                     appStoreRestoreFlow: appStoreRestoreFlow,
-                                                                     wideEvent: wideEvent)
+            let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
             // 6: Execute App Store purchase (account creation + StoreKit transaction) and handle the result
             Logger.subscription.log("[Purchase] Purchasing")
             let purchaseResult = await appStorePurchaseFlow.purchaseSubscription(with: subscriptionSelection.id)
@@ -784,8 +779,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         case .alertFirstButtonReturn:
             restorePrePurcahseBackgroundWideEventData.appleAccountRestoreDuration = WideEvent.MeasuredInterval.startingNow()
             wideEvent.startFlow(restorePrePurcahseBackgroundWideEventData)
-            let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                   storePurchaseManager: subscriptionManager.storePurchaseManager())
+            let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
             let result = await appStoreRestoreFlow.restoreAccountFromPastPurchase()
             switch result {
             case .success:
@@ -808,19 +802,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     // MARK: - Purchase Flow Helpers
 
     /// Creates an App Store purchase flow with the required dependencies.
-    private func makeAppStorePurchaseFlow() -> DefaultAppStorePurchaseFlow {
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(
-            subscriptionManager: subscriptionManager,
-            storePurchaseManager: subscriptionManager.storePurchaseManager(),
-            pendingTransactionHandler: pendingTransactionHandler
-        )
-        return DefaultAppStorePurchaseFlow(
-            subscriptionManager: subscriptionManager,
-            storePurchaseManager: subscriptionManager.storePurchaseManager(),
-            appStoreRestoreFlow: appStoreRestoreFlow,
-            wideEvent: wideEvent,
-            pendingTransactionHandler: pendingTransactionHandler
-        )
+    private func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
+        return subscriptionManager.makeAppStorePurchaseFlow()
     }
 
     /// Reports a purchase flow error to the subscription event reporter.
@@ -866,8 +849,7 @@ extension SubscriptionPagesUseSubscriptionFeature: SubscriptionAccessActionHandl
 
     func subscriptionAccessActionRestorePurchases(message: WKScriptMessage) {
         Task { @MainActor in
-            let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                   storePurchaseManager: subscriptionManager.storePurchaseManager())
+            let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
             let subscriptionRestoreAppleOfferPageWideEventData = SubscriptionRestoreWideEventData(
                 restorePlatform: .appleAccount,
                 funnelName: SubscriptionRestoreFunnelOrigin.purchaseOffer.rawValue

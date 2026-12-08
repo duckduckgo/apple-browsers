@@ -31,24 +31,11 @@ import Persistence
 
 enum SubscriptionContainerViewFactory {
 
-    private static var subscriptionUserDefaults: UserDefaults {
-        let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
-        return UserDefaults(suiteName: subscriptionAppGroup)!
-    }
-
     /// Creates a tier-change performer for native cancel-pending-downgrade (Settings). Caller owns the instance.
-    static func makeSubscriptionFlowsExecuter(subscriptionManager: SubscriptionManager,
+    static func makeSubscriptionFlowsExecuter(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
                                               wideEvent: WideEventManaging) -> DefaultSubscriptionFlowsExecuter {
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         return DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                 appStorePurchaseFlow: appStorePurchaseFlow,
                                                 wideEvent: wideEvent,
@@ -58,7 +45,7 @@ enum SubscriptionContainerViewFactory {
     static func makeSubscribeFlowV2(redirectURLComponents: URLComponents?,
                                     landingURL: URL? = nil,
                                     navigationCoordinator: SubscriptionNavigationCoordinator,
-                                    subscriptionManager: SubscriptionManager,
+                                    subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                     subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                     subscriptionDataReporter: SubscriptionDataReporting?,
                                     userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
@@ -75,17 +62,10 @@ enum SubscriptionContainerViewFactory {
                                     onFlowEvent: ((SubscriptionFlowEvent) -> Void)?,
                                     onRequestDuckAIChat: ((String?) -> Bool)? = nil) -> some View {
 
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
 
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                    appStorePurchaseFlow: appStorePurchaseFlow,
                                                                    wideEvent: wideEvent,
@@ -139,7 +119,7 @@ enum SubscriptionContainerViewFactory {
     @ViewBuilder
     static func makePurchaseFlowV2(redirectURLComponents: URLComponents?,
                                    navigationCoordinator: SubscriptionNavigationCoordinator,
-                                   subscriptionManager: SubscriptionManager,
+                                   subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                    subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                    subscriptionDataReporter: SubscriptionDataReporting?,
                                    userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
@@ -189,7 +169,7 @@ enum SubscriptionContainerViewFactory {
     }
 
     static func makeRestoreFlowV2(navigationCoordinator: SubscriptionNavigationCoordinator,
-                                  subscriptionManager: SubscriptionManager,
+                                  subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                   subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                   userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
                                   internalUserDecider: InternalUserDecider,
@@ -197,17 +177,10 @@ enum SubscriptionContainerViewFactory {
                                   dataBrokerProtectionViewControllerProvider: DBPIOSInterface.DataBrokerProtectionViewControllerProvider?,
                                   featureFlagger: FeatureFlagger) -> some View {
 
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
 
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                                 storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                                 appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                    appStorePurchaseFlow: appStorePurchaseFlow,
                                                                    wideEvent: wideEvent,
@@ -245,7 +218,7 @@ enum SubscriptionContainerViewFactory {
 
     static func makePlansFlowV2(redirectURLComponents: URLComponents?,
                                 navigationCoordinator: SubscriptionNavigationCoordinator,
-                                subscriptionManager: SubscriptionManager,
+                                subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                 subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                 userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
                                 internalUserDecider: InternalUserDecider,
@@ -253,17 +226,10 @@ enum SubscriptionContainerViewFactory {
                                 wideEvent: WideEventManaging,
                                 featureFlagger: FeatureFlagger) -> some View {
 
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
 
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                    appStorePurchaseFlow: appStorePurchaseFlow,
                                                                    wideEvent: wideEvent,
@@ -316,7 +282,7 @@ enum SubscriptionContainerViewFactory {
             .environmentObject(navigationCoordinator)
     }
 
-    static func makeCancellationFlowViewModel(subscriptionManager: SubscriptionManager,
+    static func makeCancellationFlowViewModel(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                               subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                               userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
                                               internalUserDecider: InternalUserDecider,
@@ -324,17 +290,10 @@ enum SubscriptionContainerViewFactory {
                                               wideEvent: WideEventManaging,
                                               featureFlagger: FeatureFlagger) -> SubscriptionContainerViewModel {
 
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
 
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                    appStorePurchaseFlow: appStorePurchaseFlow,
                                                                    wideEvent: wideEvent,
@@ -368,7 +327,7 @@ enum SubscriptionContainerViewFactory {
     }
 
     static func makeEmailFlowV2(navigationCoordinator: SubscriptionNavigationCoordinator,
-                                subscriptionManager: SubscriptionManager,
+                                subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                 subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
                                 userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
                                 internalUserDecider: InternalUserDecider,
@@ -377,17 +336,10 @@ enum SubscriptionContainerViewFactory {
                                 wideEvent: WideEventManaging,
                                 featureFlagger: FeatureFlagger,
                                 onDisappear: @escaping () -> Void) -> some View {
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
-        let appStoreRestoreFlow: AppStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                                  storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                                                  pendingTransactionHandler: pendingTransactionHandler)
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
+        let appStoreRestoreFlow: AppStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
 
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                    appStorePurchaseFlow: appStorePurchaseFlow,
                                                                    wideEvent: wideEvent,
@@ -431,7 +383,7 @@ enum SubscribeFlowInitialURLBuilder {
 
     static func makeInitialURL(redirectURLComponents: URLComponents?,
                                landingURL: URL?,
-                               subscriptionManager: SubscriptionManager,
+                               subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                                tld: TLD,
                                performanceOptimizedPaywalls: any PerformanceOptimizedPaywallsProviding,
                                featureFlagger: FeatureFlagger) -> URL {

@@ -182,7 +182,7 @@ class ProductionSubscriptionPurchaseViewModel: ObservableObject {
         let manager = AppDependencyProvider.shared.subscriptionManager
         do {
             // Try to get existing external ID from authenticated account
-            let tokenContainer = try await manager.getTokenContainer(policy: .local)
+            let tokenContainer = try await manager.debugging.getTokenContainer(policy: .local)
             existingExternalID = tokenContainer.decodedAccessToken.externalID
             Logger.subscription.info("[ProductionSubscriptionDebug] Found existing external ID: \(self.existingExternalID ?? "nil")")
         } catch {
@@ -195,7 +195,7 @@ class ProductionSubscriptionPurchaseViewModel: ObservableObject {
     
     func loadPurchasedProductIDs() async {
         let manager = AppDependencyProvider.shared.subscriptionManager
-        let productIDs = manager.storePurchaseManager().purchasedProductIDs
+        let productIDs = manager.purchasedProductIDs
         purchasedProductIDs = productIDs
         Logger.subscription.info("[ProductionSubscriptionDebug] Found \(productIDs.count) purchased product(s): \(productIDs)")
     }
@@ -204,7 +204,7 @@ class ProductionSubscriptionPurchaseViewModel: ObservableObject {
         isLoadingProducts = true
         let manager = AppDependencyProvider.shared.subscriptionManager
         // Cast to DefaultStorePurchaseManager to access availableProducts
-        guard let defaultManager = manager.storePurchaseManager() as? DefaultStorePurchaseManager else {
+        guard let defaultManager = manager.debugging.storePurchaseManager() as? DefaultStorePurchaseManager else {
             Logger.subscription.error("[ProductionSubscriptionDebug] Could not cast to DefaultStorePurchaseManager")
             isLoadingProducts = false
             return
@@ -285,7 +285,7 @@ class ProductionSubscriptionPurchaseViewModel: ObservableObject {
         
         // Direct purchase bypassing AppStorePurchaseFlow
         let manager = AppDependencyProvider.shared.subscriptionManager
-        let result = await manager.storePurchaseManager().purchaseSubscription(with: identifier, externalID: externalID)
+        let result = await manager.debugging.storePurchaseManager().purchaseSubscription(with: identifier, externalID: externalID)
 
         switch result {
         case .success:

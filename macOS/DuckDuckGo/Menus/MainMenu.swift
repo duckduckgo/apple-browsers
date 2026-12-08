@@ -243,7 +243,7 @@ final class MainMenu: NSMenu {
     private let contentScopePreferences: ContentScopePreferences
     private let quitSurveyPersistor: QuitSurveyPersistor
     private let pinningManager: PinningManager
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
 
     private var webExtensionsMenuItem: NSMenuItem?
 
@@ -274,7 +274,7 @@ final class MainMenu: NSMenu {
          contentScopePreferences: ContentScopePreferences,
          quitSurveyPersistor: QuitSurveyPersistor,
          pinningManager: PinningManager,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding,
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager()) {
 
         self.featureFlagger = featureFlagger
@@ -1167,29 +1167,26 @@ final class MainMenu: NSMenu {
             let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
             let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
 
-            var currentEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+            var currentEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
             let updateServiceEnvironment: (SubscriptionEnvironment.ServiceEnvironment) -> Void = { env in
                 currentEnvironment.serviceEnvironment = env
-                DefaultSubscriptionManager.save(subscriptionEnvironment: currentEnvironment, userDefaults: subscriptionUserDefaults)
+                currentEnvironment.save(in: subscriptionUserDefaults)
             }
             let updatePurchasingPlatform: (SubscriptionEnvironment.PurchasePlatform) -> Void = { platform in
                 currentEnvironment.purchasePlatform = platform
-                DefaultSubscriptionManager.save(subscriptionEnvironment: currentEnvironment, userDefaults: subscriptionUserDefaults)
+                currentEnvironment.save(in: subscriptionUserDefaults)
             }
 
             let updateCustomBaseSubscriptionURL: (URL?) -> Void = { url in
                 currentEnvironment.customBaseSubscriptionURL = url
-                DefaultSubscriptionManager.save(subscriptionEnvironment: currentEnvironment, userDefaults: subscriptionUserDefaults)
+                currentEnvironment.save(in: subscriptionUserDefaults)
             }
 
             // Closure to handle subscription selection via the user script handler
             let subscriptionSelectionHandler: SubscriptionSelectionHandler = { @MainActor (productId: String, changeType: String?) async in
                 let subscriptionManager = Application.appDelegate.subscriptionManager
-                let stripePurchaseFlow = DefaultStripePurchaseFlow(subscriptionManager: subscriptionManager)
-                let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
-                let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-                let pixelHandler = SubscriptionPixelHandler(source: .mainApp, pixelKit: nil)
-                let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults, pixelHandler: pixelHandler)
+                let stripePurchaseFlow = subscriptionManager.makeStripePurchaseFlow()
+                let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
 
                 let flowPerformer = DefaultSubscriptionFlowsExecuter(
                     subscriptionManager: subscriptionManager,
@@ -1243,7 +1240,7 @@ final class MainMenu: NSMenu {
                                                                                 apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: UserAgent.duckDuckGoUserAgent()))
                                       return SubscriptionTokensDebugViewModel(keychainManager: keychainManager,
                                                                               getTokenContainer: { policy in
-                                                                                  try await subscriptionManager.getTokenContainer(policy: policy)
+                                                                                  try await subscriptionManager.debugging.getTokenContainer(policy: policy)
                                                                               },
                                                                               invalidate: invalidator.map { invalidator in
                                                                                   { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }

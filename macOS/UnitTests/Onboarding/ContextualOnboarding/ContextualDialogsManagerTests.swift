@@ -512,7 +512,7 @@ class MockBlockedTrackerStoring: BlockedTrackerStoring {
 extension ContextualDialogsManager {
     /// The manager with the real paths, the search path backed by storage the test controls instead of UserDefaults.
     static func withSearchPath(trackerMessageProvider: TrackerMessageProviding,
-                               subscriptionManager: any SubscriptionManager,
+                               subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
                                stateStorage: ContextualOnboardingStateStoring,
                                searchPathStorage: BlockedTrackerStoring,
                                settings: any ThrowingKeyedStoring<ContextualOnboardingSettings>,

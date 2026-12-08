@@ -92,10 +92,10 @@ public protocol StripePurchaseFlow {
     func completeSubscriptionPurchase() async
 }
 
-public final class DefaultStripePurchaseFlow: StripePurchaseFlow {
+final class DefaultStripePurchaseFlow: StripePurchaseFlow {
     private let subscriptionManager: any SubscriptionManager
 
-    public init(subscriptionManager: any SubscriptionManager) {
+    init(subscriptionManager: any SubscriptionManager) {
         self.subscriptionManager = subscriptionManager
     }
 

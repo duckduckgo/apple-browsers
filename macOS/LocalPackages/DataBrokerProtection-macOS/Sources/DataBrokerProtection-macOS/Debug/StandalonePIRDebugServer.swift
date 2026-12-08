@@ -29,7 +29,7 @@ public final class StandalonePIRDebugServer: DataBrokerProtectionDebugReadProvid
     private let settings: DataBrokerProtectionSettings
 
     @MainActor
-    public init(subscriptionManager: any SubscriptionManager, featureFlagger: DBPFeatureFlagging,
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, featureFlagger: DBPFeatureFlagging,
                 privacyConfigManager: DBPPrivacyConfigurationManager, configuration: DebugModeLaunchConfiguration) throws {
         settings = DataBrokerProtectionSettings(defaults: .dbp, debugEnvironment: configuration.environment)
         let settings = self.settings

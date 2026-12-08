@@ -31,7 +31,7 @@ public protocol DataBrokerProtectionSubscriptionManaging {
 
 public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtectionSubscriptionManaging {
 
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     let runTypeProvider: AppRunTypeProviding
 
     #if DEBUG
@@ -68,7 +68,7 @@ public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtection
         subscriptionManager.isUserEligibleForFreeTrial()
     }
 
-    public init(subscriptionManager: any SubscriptionManager, runTypeProvider: AppRunTypeProviding) {
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, runTypeProvider: AppRunTypeProviding) {
         self.subscriptionManager = subscriptionManager
         self.runTypeProvider = runTypeProvider
         #if DEBUG
@@ -77,7 +77,7 @@ public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtection
     }
 
     #if DEBUG
-    private init(subscriptionManager: any SubscriptionManager, runTypeProvider: AppRunTypeProviding, debugAccessToken: String) {
+    private init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, runTypeProvider: AppRunTypeProviding, debugAccessToken: String) {
         self.subscriptionManager = subscriptionManager
         self.runTypeProvider = runTypeProvider
         self.debugAccessToken = debugAccessToken

@@ -79,7 +79,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         }
     }
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
     private let userEventHandler: (PreferencesPurchaseSubscriptionModel.UserEvent) -> Void
     private let sheetActionHandler: SubscriptionAccessActionHandlers
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
@@ -93,7 +93,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
              didClickPurchase
     }
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionPurchasing,
                 winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
                 userEventHandler: @escaping (PreferencesPurchaseSubscriptionModel.UserEvent) -> Void,
                 sheetActionHandler: SubscriptionAccessActionHandlers,
@@ -141,7 +141,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
     }
 
     var isPaidAIChatEnabled: Bool {
-        subscriptionManager is DefaultSubscriptionManager
+        true
     }
 
     /// Updates the user's eligibility for a free trial based on subscription manager checks.

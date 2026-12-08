@@ -36,7 +36,7 @@ final class BurnerHomePageViewController: NSViewController {
 
     init(appearancePreferences: AppearancePreferences? = nil,
          themeManager: ThemeManager? = nil,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          promoDelegate: FireWindowSubscriptionPromoDelegate?,
          dateProvider: @escaping () -> Date = Date.init) {
         self.appearancePreferences = appearancePreferences ?? NSApp.delegateTyped.appearancePreferences

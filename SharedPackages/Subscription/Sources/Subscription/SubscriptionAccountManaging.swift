@@ -38,6 +38,13 @@ public protocol SubscriptionAccountManaging {
 
     /// Sign out the user, clear and invalidate the access token and clear the subscription cache
     func signOut(notifyUI: Bool, userInitiated: Bool) async
+
+    /// Tries to get an authentication token and the subscription. The app calls it at launch.
+    func loadInitialData() async
+
+    /// Restores the current token from the backup when none is stored, then refreshes the cached subscription.
+    /// Does nothing when a token is stored, no recovery is configured, or the restore fails.
+    func restoreMissingTokenIfPossible() async
 }
 
 extension SubscriptionAccountManaging {

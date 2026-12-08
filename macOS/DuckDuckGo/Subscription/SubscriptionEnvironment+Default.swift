@@ -38,10 +38,11 @@ extension SubscriptionEnvironment {
     }
 }
 
-extension DefaultSubscriptionManager {
+extension SubscriptionEnvironment {
 
-    static public func getSavedOrDefaultEnvironment(userDefaults: UserDefaults) -> SubscriptionEnvironment {
-        if let savedEnvironment = loadEnvironmentFrom(userDefaults: userDefaults) {
+    /// Returns the environment the debug menu saved, or the default one for this build.
+    static public func savedOrDefault(userDefaults: UserDefaults) -> SubscriptionEnvironment {
+        if let savedEnvironment = SubscriptionEnvironment.saved(in: userDefaults) {
             return savedEnvironment
         }
         return SubscriptionEnvironment.default

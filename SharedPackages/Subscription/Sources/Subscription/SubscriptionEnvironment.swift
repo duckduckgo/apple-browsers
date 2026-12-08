@@ -68,3 +68,22 @@ public struct SubscriptionEnvironment: Codable {
         "ServiceEnvironment: \(serviceEnvironment.rawValue), PurchasePlatform: \(purchasePlatform.rawValue), CustomBaseSubscriptionURL: \(customBaseSubscriptionURL?.absoluteString ?? "")"
     }
 }
+
+extension SubscriptionEnvironment {
+
+    private static let storageKey = "com.duckduckgo.subscription.environment"
+
+    /// Returns the environment stored with ``save(in:)``, or `nil` when none is stored.
+    /// - Parameter userDefaults: The subscription's user defaults.
+    public static func saved(in userDefaults: UserDefaults) -> SubscriptionEnvironment? {
+        guard let data = userDefaults.object(forKey: storageKey) as? Data else { return nil }
+        return try? JSONDecoder().decode(SubscriptionEnvironment.self, from: data)
+    }
+
+    /// Stores the environment, so ``saved(in:)`` returns it on the next launch.
+    /// - Parameter userDefaults: The subscription's user defaults.
+    public func save(in userDefaults: UserDefaults) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        userDefaults.set(data, forKey: Self.storageKey)
+    }
+}

@@ -137,9 +137,11 @@ private struct CopyActionOverlay: UIViewRepresentable {
     let copyText: String
     let onCopy: () -> Void
 
-    class Coordinator: NSObject {
+    class Coordinator: NSObject, UIEditMenuInteractionDelegate {
         var copyText: String
         var onCopy: () -> Void
+
+        lazy var menu = UIEditMenuInteraction(delegate: self)
 
         init(copyText: String, onCopy: @escaping () -> Void) {
             self.copyText = copyText
@@ -148,16 +150,22 @@ private struct CopyActionOverlay: UIViewRepresentable {
 
         @objc func showMenu(_ sender: UITapGestureRecognizer) {
             guard let view = sender.view else { return }
-            view.becomeFirstResponder()
-
-            let menuController = UIMenuController.shared
-            menuController.menuItems = [
-                UIMenuItem(title: UserText.copyButton, action: #selector(copyTextAction))
-            ]
-            menuController.showMenu(from: view, rect: view.bounds)
+            menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: view.bounds.midX, y: view.bounds.midY)))
         }
 
-        @objc func copyTextAction() {
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            UIMenu(children: [
+                UIAction(title: UserText.copyButton) { [weak self] _ in
+                    self?.copyTextAction()
+                }
+            ])
+        }
+
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
+            interaction.view?.bounds ?? .null
+        }
+
+        func copyTextAction() {
             UIPasteboard.general.string = copyText
 
             onCopy()
@@ -169,37 +177,18 @@ private struct CopyActionOverlay: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UIView {
-        let view = CopyableUIView()
+        let view = UIView()
         view.backgroundColor = .clear
         view.isUserInteractionEnabled = true
 
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.showMenu(_:)))
         view.addGestureRecognizer(tapGesture)
+        view.addInteraction(context.coordinator.menu)
 
-        view.copyAction = context.coordinator.copyTextAction
         return view
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {}
-}
-
-private class CopyableUIView: UIView {
-    var copyAction: (() -> Void)?
-
-    override var canBecomeFirstResponder: Bool {
-        return true
-    }
-
-    override func copy(_ sender: Any?) {
-        copyAction?()
-    }
-
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(copy(_:)) {
-            return true
-        }
-        return super.canPerformAction(action, withSender: sender)
-    }
 }
 
 #if DEBUG

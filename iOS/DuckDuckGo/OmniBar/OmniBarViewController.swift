@@ -170,7 +170,6 @@ class OmniBarViewController: UIViewController, OmniBar {
         configureTextField()
         registerNotifications()
         assignActions()
-        configureEditingMenu()
         configureLongPressMenuProvider()
 
         enableInteractionsWithPointer()
@@ -304,11 +303,6 @@ class OmniBarViewController: UIViewController, OmniBar {
         expandableBarView?.onAIChatSendPressed = { [weak self] in
             self?.onAIChatSendPressed()
         }
-    }
-
-    private func configureEditingMenu() {
-        let title = UserText.actionPasteAndGo
-        UIMenuController.shared.menuItems = [UIMenuItem(title: title, action: #selector(self.pasteURLAndGo))]
     }
 
     // MARK: - OmniBar conformance
@@ -880,7 +874,7 @@ class OmniBarViewController: UIViewController, OmniBar {
         omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false)
     }
 
-    @objc private func pasteURLAndGo(sender: UIMenuItem) {
+    private func pasteURLAndGo() {
         guard let pastedText = UIPasteboard.general.string else { return }
         textField.text = pastedText
         onQuerySubmitted()
@@ -1114,6 +1108,13 @@ extension OmniBarViewController: UITextFieldDelegate {
             }
             self.omniDelegate?.onDidBeginEditing()
         }
+    }
+
+    func textField(_ textField: UITextField, editMenuForCharactersIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        let pasteAndGo = UIAction(title: UserText.actionPasteAndGo) { [weak self] _ in
+            self?.pasteURLAndGo()
+        }
+        return UIMenu(children: suggestedActions + [pasteAndGo])
     }
 
     @objc func textFieldShouldReturn(_ textField: UITextField) -> Bool {

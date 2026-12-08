@@ -23,10 +23,13 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
     public var purchaseSubscriptionResult: Result<PurchaseResult, AppStorePurchaseFlowError>?
     public var completeSubscriptionPurchaseResult: Result<PurchaseUpdate, AppStorePurchaseFlowError>?
     public var changeTierResult: Result<TransactionJWS, AppStorePurchaseFlowError>?
+    public var keepSubscriptionResult: Result<TransactionJWS, AppStorePurchaseFlowError>?
 
     public var purchaseSubscriptionCalled = false
     public var changeTierCalled = false
     public var changeTierSubscriptionIdentifier: String?
+    public var keepSubscriptionCalled = false
+    public var keepSubscriptionProductID: String?
     public var completeSubscriptionExperimentAttribution: PurchaseExperimentAttribution?
 
     public init() { }
@@ -49,5 +52,11 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
         changeTierCalled = true
         changeTierSubscriptionIdentifier = subscriptionIdentifier
         return changeTierResult!
+    }
+
+    public func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
+        keepSubscriptionCalled = true
+        keepSubscriptionProductID = productID
+        return keepSubscriptionResult!
     }
 }

@@ -31,6 +31,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
     var mockSubscriptionManager: SubscriptionManagerMock!
     var cancellables = Set<AnyCancellable>()
     var mockFeatureFlagger: MockFeatureFlagger!
+    var appStorePurchaseFlow: AppStorePurchaseFlowMock!
     fileprivate var onboardingKeyValueStore: InMemoryThrowingStore!
 
     override func setUp() {
@@ -38,6 +39,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         mockSubscriptionManager = SubscriptionManagerMock()
         mockSubscriptionManager.resultURL = URL(string: "https://example.com")!
         mockSubscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
+        appStorePurchaseFlow = AppStorePurchaseFlowMock()
         mockFeatureFlagger = MockFeatureFlagger()
         onboardingKeyValueStore = InMemoryThrowingStore()
         cancellables = Set<AnyCancellable>()
@@ -46,6 +48,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
     override func tearDown() {
         sut = nil
         mockSubscriptionManager = nil
+        appStorePurchaseFlow = nil
         cancellables.removeAll()
         super.tearDown()
     }
@@ -944,6 +947,149 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.appStoreSubscriptionCancelledCount, 0)
     }
 
+    // MARK: - Keep Subscription
+
+    func testIsEligibleToKeepSubscription_WhenFlagChangesWhileRunning_FollowsTheFlag() async {
+        mockFeatureFlagger.enabledFeatureFlags = []
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertFalse(sut.isEligibleToKeepSubscription)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        XCTAssertTrue(sut.isEligibleToKeepSubscription)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertFalse(sut.isEligibleToKeepSubscription)
+    }
+
+    func testIsEligibleToKeepSubscription_WhenFlagOnAndNotApple_ReturnsFalse() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+
+        for platform in [DuckDuckGoSubscription.Platform.stripe, .google, .unknown] {
+            mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: platform))
+            sut = makeSUT()
+            await loadSubscriptionWithoutRefresh()
+
+            XCTAssertFalse(sut.isEligibleToKeepSubscription, "Expected ineligible for \(platform)")
+        }
+    }
+
+    func testIsEligibleToKeepSubscription_WhenFlagOnAndNotExpiring_ReturnsFalse() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+
+        for status in [DuckDuckGoSubscription.Status.autoRenewable, .gracePeriod, .inactive, .expired, .unknown] {
+            mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: status, platform: .apple))
+            sut = makeSUT()
+            await loadSubscriptionWithoutRefresh()
+
+            XCTAssertFalse(sut.isEligibleToKeepSubscription, "Expected ineligible for \(status)")
+        }
+    }
+
+    func testIsEligibleToKeepSubscription_WhenFlagOnAndNotEnglishUS_ReturnsTrue() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT(locale: Locale(identifier: "de_DE"))
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertTrue(sut.isEligibleToKeepSubscription)
+    }
+
+    func testKeepSubscription_WhenRepurchaseSucceeds_ShowsConfirmedStatusWhenLoadingEnds() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertTrue(appStorePurchaseFlow.keepSubscriptionCalled)
+        XCTAssertFalse(sut.state.isKeepingSubscription)
+        XCTAssertEqual(sut.state.subscriptionInfo?.status, .autoRenewable)
+        XCTAssertFalse(sut.isEligibleToKeepSubscription)
+    }
+
+    func testKeepSubscription_ShowsLoadingFromTapUntilDone() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+        var loadingStates: [Bool] = []
+        sut.$state
+            .map(\.isKeepingSubscription)
+            .removeDuplicates()
+            .sink { loadingStates.append($0) }
+            .store(in: &cancellables)
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(loadingStates, [false, true, false])
+    }
+
+    func testKeepSubscription_WhenCurrentProductIdPresent_RepurchasesCurrentProductId() async {
+        let availableChanges = DuckDuckGoSubscription.AvailableChanges(currentProductId: "current-product-id")
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable,
+                                                                                                    platform: .apple,
+                                                                                                    availableChanges: availableChanges))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionProductID, "current-product-id")
+    }
+
+    func testKeepSubscription_WhenNoCurrentProductId_RepurchasesProductId() async {
+        let subscription = SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple)
+        mockSubscriptionManager.resultSubscription = .success(subscription)
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionProductID, subscription.productId)
+    }
+
+    func testKeepSubscription_WhenCancelledByUser_KeepsStatusWithoutRefresh() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.cancelledByUser)
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(sut.state.subscriptionInfo?.status, .notAutoRenewable)
+    }
+
+    func testKeepSubscription_WhenPurchasePending_KeepsStatusWithoutRefresh() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.transactionPendingAuthentication)
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(sut.state.subscriptionInfo?.status, .notAutoRenewable)
+    }
+
     // MARK: - Withdrawal
 
     func testWithdrawal_WhenConfirmationIsSet_NotifiesSettingsViewModel() async {
@@ -1008,6 +1154,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
             onboardingKeyValueStore: onboardingKeyValueStore,
             userScriptsDependencies: DefaultScriptSourceProvider.Dependencies.makeMock(),
             subscriptionFlowsExecuter: subscriptionFlowsExecuter,
+            appStorePurchaseFlow: appStorePurchaseFlow,
             locale: locale,
             cancellationInstrumentation: cancellationInstrumentation
         )

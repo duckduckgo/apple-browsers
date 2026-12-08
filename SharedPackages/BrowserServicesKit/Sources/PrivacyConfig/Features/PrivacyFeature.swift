@@ -920,6 +920,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// Gates the cancellation flow shown from "Cancel Subscription" in Subscription Settings.
     case subscriptionCancellationFlow
 
+    /// Gates "Keep Subscription" in Subscription Settings, which turns renewal back on for an App Store subscription.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
+    case subscriptionUndoCancellation
+
     /// Gates "Withdraw from Contract" in Subscription Settings, letting international Stripe subscribers withdraw for a full refund.
     case stripeInternationalSubscriptionWithdrawal
 

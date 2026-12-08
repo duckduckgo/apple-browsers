@@ -18,6 +18,7 @@
 //
 
 import SwiftUI
+import DuckUI
 
 struct SubscriptionSettingsHeaderView: View {
 
@@ -32,10 +33,17 @@ struct SubscriptionSettingsHeaderView: View {
 
     let state: HeaderState
     let tierBadge: TierBadgeView.Variant?
+    let keepSubscription: (() -> Void)?
+    let isKeepingSubscription: Bool
 
-    init(state: HeaderState, tierBadge: TierBadgeView.Variant? = nil) {
+    init(state: HeaderState,
+         tierBadge: TierBadgeView.Variant? = nil,
+         keepSubscription: (() -> Void)? = nil,
+         isKeepingSubscription: Bool = false) {
         self.state = state
         self.tierBadge = tierBadge
+        self.keepSubscription = keepSubscription
+        self.isKeepingSubscription = isKeepingSubscription
     }
 
     var body: some View {
@@ -67,6 +75,22 @@ struct SubscriptionSettingsHeaderView: View {
                             .frame(width: 1, height: 12)
                         TierBadgeView(variant: variant)
                     }
+                }
+                if let keepSubscription {
+                    Button(action: keepSubscription) {
+                        Text(UserText.subscriptionKeepSubscription)
+                            .opacity(isKeepingSubscription ? 0 : 1)
+                            .accessibilityHidden(isKeepingSubscription)
+                            .overlay {
+                                if isKeepingSubscription {
+                                    SwiftUI.ProgressView()
+                                        .accessibilityLabel(UserText.subscriptionKeepSubscriptionLoading)
+                                }
+                            }
+                    }
+                    .buttonStyle(SecondaryFillButtonStyle(compact: true, fullWidth: false))
+                    .disabled(isKeepingSubscription)
+                    .padding(.top, 16)
                 }
             case .expired(let details):
                 Text(details)
@@ -116,6 +140,8 @@ struct SubscriptionSettingsHeaderView: View {
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .plus)
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .pro)
         SubscriptionSettingsHeaderView(state: .expiring, tierBadge: .plus)
+        SubscriptionSettingsHeaderView(state: .expiring, tierBadge: .plus, keepSubscription: {})
+        SubscriptionSettingsHeaderView(state: .expiring, tierBadge: .plus, keepSubscription: {}, isKeepingSubscription: true)
         SubscriptionSettingsHeaderView(state: .expired("Your subscription expired on April 20, 2027"))
         SubscriptionSettingsHeaderView(state: .activating)
     }

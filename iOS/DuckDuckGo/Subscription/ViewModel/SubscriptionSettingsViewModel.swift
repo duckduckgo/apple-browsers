@@ -49,6 +49,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     let internalUserDecider: InternalUserDecider
     let wideEvent: WideEventManaging
     private let subscriptionFlowsExecuter: SubscriptionFlowsExecuting
+    private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let onboardingKeyValueStore: ThrowingKeyValueStoring
     private let aiChatSettings: AIChatSettingsProvider
     private let locale: Locale
@@ -73,6 +74,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var pendingUpgradeTier: String?
         var subscriptionInfo: DuckDuckGoSubscription?
         var isLoadingSubscriptionInfo: Bool = false
+        var isKeepingSubscription: Bool = false
         var cancelPendingDowngradeDetails: String?
         var cancelDowngradeTransactionStatus: CancelDowngradeOverlayStatus?
         var cancelDowngradeError: SubscriptionPurchaseError?
@@ -173,6 +175,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         state.subscriptionInfo?.status == .autoRenewable && isAppleSubscriptionWithCancellationFlowEnabled
     }
 
+    var isEligibleToKeepSubscription: Bool {
+        state.subscriptionInfo?.status == .notAutoRenewable
+            && state.subscriptionInfo?.platform == .apple
+            && featureFlagger.isFeatureOn(.subscriptionUndoCancellation)
+    }
+
     private var isAppleSubscriptionWithCancellationFlowEnabled: Bool {
         state.subscriptionInfo?.platform == .apple && locale.isEnglishUnitedStates && featureFlagger.isFeatureOn(.subscriptionCancellationFlow)
     }
@@ -184,6 +192,25 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     @MainActor
     func openStoreCancellation() async {
         await manageAppleSubscription(entry: .cancellation)
+    }
+
+    /// Turns renewal back on by re-purchasing the current product, or opens Apple's Manage Subscriptions sheet
+    /// if the re-purchase fails for any reason other than the user cancelling or the purchase pending approval.
+    @MainActor
+    func keepSubscription() async {
+        guard !state.isKeepingSubscription, let subscription = state.subscriptionInfo else { return }
+        state.isKeepingSubscription = true
+        defer { state.isKeepingSubscription = false }
+
+        let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
+        switch await appStorePurchaseFlow.keepSubscription(productID: productID) {
+        case .success:
+            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+        case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
+            break
+        case .failure:
+            await manageAppleSubscription(entry: .undoCancellation)
+        }
     }
 
     /// Handles navigation to plans page based on subscription platform
@@ -230,6 +257,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
          onboardingKeyValueStore: ThrowingKeyValueStoring,
          userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
          subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
+         appStorePurchaseFlow: AppStorePurchaseFlow? = nil,
          aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
          locale: Locale = .current,
          cancellationInstrumentation: SubscriptionCancellationInstrumenting? = nil,
@@ -247,9 +275,10 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                                                       featureFlagger: featureFlagger,
                                                       locale: locale,
                                                       instrumentation: withdrawalInstrumentation)
-        self.subscriptionFlowsExecuter = subscriptionFlowsExecuter ?? SubscriptionPagesUseSubscriptionFeatureDependencies.make(
-            subscriptionManager: subscriptionManager,
-            wideEvent: wideEvent).subscriptionFlowsExecuter
+        let dependencies = SubscriptionPagesUseSubscriptionFeatureDependencies.make(subscriptionManager: subscriptionManager,
+                                                                                     wideEvent: wideEvent)
+        self.subscriptionFlowsExecuter = subscriptionFlowsExecuter ?? dependencies.subscriptionFlowsExecuter
+        self.appStorePurchaseFlow = appStorePurchaseFlow ?? dependencies.appStorePurchaseFlow
         let subscriptionFAQURL = subscriptionManager.url(for: .faq)
         let learnMoreURL = subscriptionFAQURL.appendingPathComponent("adding-email")
         self.state = State(faqURL: subscriptionFAQURL, learnMoreURL: learnMoreURL, userScriptsDependencies: userScriptsDependencies, featureFlagger: featureFlagger)

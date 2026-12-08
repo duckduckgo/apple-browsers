@@ -124,6 +124,12 @@ public protocol AppStorePurchaseFlow {
     /// - Parameter subscriptionIdentifier: The identifier of the new subscription tier to change to.
     /// - Returns: A `Result` containing the transaction JWS on success or an `AppStorePurchaseFlowError` on failure.
     func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
+
+    /// Turns renewal back on by re-purchasing `productID` for the signed-in account.
+    /// Fails with `noProductsFound` if the launch product list is empty or does not hold `productID`,
+    /// or if this device's Apple ID does not own `productID`.
+    /// On success, completes the purchase without its purchase side effects.
+    @MainActor func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
 }
 
 @available(iOS 15.0, *)
@@ -224,6 +230,42 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
     public func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         Logger.subscriptionAppStorePurchaseFlow.log("Changing Subscription Tier")
 
+        let result = await purchaseWithExistingAccount(subscriptionIdentifier)
+        if case .success = result {
+            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
+        }
+        return result
+    }
+
+    @MainActor
+    public func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
+        Logger.subscriptionAppStorePurchaseFlow.log("Keeping Subscription")
+
+        guard storePurchaseManager.areProductsAvailable else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: launch product list is empty")
+            return .failure(.noProductsFound)
+        }
+        guard storePurchaseManager.purchasedProductIDs.contains(productID) else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not owned by this device's Apple ID")
+            return .failure(.noProductsFound)
+        }
+
+        let result = await purchaseWithExistingAccount(productID)
+        switch result {
+        case .success(let transactionJWS):
+            _ = await confirmPurchase(with: transactionJWS, experimentAttribution: nil)
+        case .failure(.purchaseFailed(StorePurchaseManagerError.productNotFound)):
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not in the launch product list")
+            return .failure(.noProductsFound)
+        case .failure(.transactionPendingAuthentication):
+            pendingTransactionHandler?.markPurchasePending()
+        case .failure:
+            break
+        }
+        return result
+    }
+
+    private func purchaseWithExistingAccount(_ subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         // Get the externalID from the existing token (user already has an active subscription)
         let externalID: String
         do {
@@ -231,17 +273,16 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             externalID = tokenContainer.decodedAccessToken.externalID
             Logger.subscriptionAppStorePurchaseFlow.log("Retrieved externalID from existing subscription")
         } catch {
-            Logger.subscriptionAppStorePurchaseFlow.error("Failed to get token container for tier change: \(String(describing: error), privacy: .public)")
+            Logger.subscriptionAppStorePurchaseFlow.error("Failed to get token container for purchase with existing account: \(String(describing: error), privacy: .public)")
             return .failure(.internalError(error))
         }
 
         // Make the purchase with the existing account's externalID
         switch await storePurchaseManager.purchaseSubscription(with: subscriptionIdentifier, externalID: externalID) {
         case .success(let purchase):
-            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
             return .success(purchase.transactionJWS)
         case .failure(let error):
-            Logger.subscriptionAppStorePurchaseFlow.error("Tier change purchase error: \(String(describing: error), privacy: .public)")
+            Logger.subscriptionAppStorePurchaseFlow.error("Purchase with existing account error: \(String(describing: error), privacy: .public)")
 
             switch error {
             case .purchaseCancelledByUser:
@@ -261,6 +302,18 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         with transactionJWS: TransactionJWS,
         isFreeTrial: Bool?,
         experimentAttribution: PurchaseExperimentAttribution?) async -> Result<PurchaseUpdate, AppStorePurchaseFlowError> {
+        let result = await confirmPurchase(with: transactionJWS, experimentAttribution: experimentAttribution)
+        if case .success = result {
+            pendingTransactionHandler?.handleSubscriptionActivated()
+            let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
+            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
+        }
+        return result
+    }
+
+    private func confirmPurchase(
+        with transactionJWS: TransactionJWS,
+        experimentAttribution: PurchaseExperimentAttribution?) async -> Result<PurchaseUpdate, AppStorePurchaseFlowError> {
         Logger.subscriptionAppStorePurchaseFlow.log("Completing Subscription Purchase")
         subscriptionManager.clearSubscriptionCache()
 
@@ -273,9 +326,6 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
                     Logger.subscriptionAppStorePurchaseFlow.error("Missing entitlements")
                     return .failure(.missingEntitlements)
                 } else {
-                    pendingTransactionHandler?.handleSubscriptionActivated()
-                    let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
-                    NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
                     return .success(.completed)
                 }
             } else {

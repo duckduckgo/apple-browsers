@@ -260,6 +260,103 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         await fulfillment(of: [notificationPosted], timeout: 1.0)
     }
 
+    // MARK: - changeTier Tests
+
+    func test_changeTier_withSuccess_postsUserDidPurchaseSubscription() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let notificationPosted = expectation(forNotification: .userDidPurchaseSubscription, object: nil, notificationCenter: .default)
+
+        let result = await sut.changeTier(to: "testSubscriptionID")
+
+        XCTAssertEqual(result, .success("transactionJWS"))
+        await fulfillment(of: [notificationPosted], timeout: 1.0)
+    }
+
+    // MARK: - keepSubscription Tests
+
+    func test_keepSubscription_whenProductNotOwned_returnsNoProductsFoundWithoutPurchasing() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["otherSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
+    }
+
+    func test_keepSubscription_whenProductListEmpty_returnsNoProductsFoundWithoutPurchasing() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = false
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
+    }
+
+    func test_keepSubscription_whenProductNotInProductList_returnsNoProductsFound() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .failure(.productNotFound)
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.noProductsFound))
+    }
+
+    func test_keepSubscription_whenProductOwned_returnsTransactionJWSWithoutPurchaseSideEffects() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        let subscription = SubscriptionMockFactory.appleSubscription
+        subscriptionManagerMock.resultSubscription = .success(subscription)
+        subscriptionManagerMock.confirmPurchaseResponse = .success(subscription)
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        var notificationPosted = false
+        let observer = NotificationCenter.default.addObserver(forName: .userDidPurchaseSubscription, object: nil, queue: nil) { _ in
+            notificationPosted = true
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .success("transactionJWS"))
+        XCTAssertTrue(storePurchaseManagerMock.purchaseSubscriptionCalled)
+        XCTAssertFalse(notificationPosted)
+        XCTAssertFalse(pendingTransactionHandlerMock.handleSubscriptionActivatedCalled)
+    }
+
+    func test_keepSubscription_purchaseCancelledByUser_returnsCancelledError() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .failure(.purchaseCancelledByUser)
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.cancelledByUser))
+    }
+
+    func test_keepSubscription_transactionPendingAuthentication_marksPurchasePending() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .failure(.transactionPendingAuthentication)
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        XCTAssertEqual(result, .failure(.transactionPendingAuthentication))
+        XCTAssertTrue(pendingTransactionHandlerMock.markPurchasePendingCalled)
+    }
+
     // MARK: - PendingTransactionHandler Tests
 
     func test_completeSubscriptionPurchase_withSuccess_callsHandleSubscriptionActivated() async {

@@ -140,6 +140,8 @@ protocol NewTabPageInputTransitionSource: AnyObject {
     func searchInputTransitionFrame(in view: UIView) -> CGRect?
     /// The resting card's frame at the scroll offset editing began from, so a refreshed pose ignores scrolling while focused.
     func focusedPoseSearchInputFrame(in view: UIView) -> CGRect?
+    /// How far the first module's block starts above the bottom of the resting input frame.
+    var modulesOverlapWithSearchInput: CGFloat { get }
     func setSearchInputEditing(_ isEditing: Bool)
     var focusedPose: NewTabPageFocusedPose? { get }
     /// Moves the live blocks to the pose, or back to rest with nil. Call inside an animation to animate.

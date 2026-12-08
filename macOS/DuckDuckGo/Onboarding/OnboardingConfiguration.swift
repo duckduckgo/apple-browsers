@@ -56,6 +56,4 @@ struct OnboardingImportResponse: Codable, Equatable {
 /// Answer to the page's `shouldShowTopSitesPicker` request, sent right before the user would reach the step
 struct TopSitesPickerAnswer: Encodable, Equatable {
     let show: Bool
-    /// URLs of the user's favorites, which the page shows as picked and locked
-    let existingFavorites: [String]?
 }

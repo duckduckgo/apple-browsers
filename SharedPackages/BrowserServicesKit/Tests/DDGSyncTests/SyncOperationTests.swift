@@ -310,6 +310,30 @@ class SyncOperationTests: XCTestCase {
         }
     }
 
+    func testCancellationSkipsRemainingCustomOperations() async {
+        let queue = OperationQueue()
+        let syncOperation = SyncOperation(
+            dataProviders: [],
+            storage: storage,
+            crypter: crypter,
+            requestMaker: requestMaker,
+            customOperations: [
+                CustomOperationStub { [weak queue] in queue?.cancelAllOperations() },
+                CustomOperationStub { XCTFail("Cancelled Sync ran another custom operation") }
+            ]
+        )
+        let finished = expectation(description: "Sync finished")
+        syncOperation.didFinish = { error in
+            XCTAssertNil(error)
+            finished.fulfill()
+        }
+
+        queue.addOperation(syncOperation)
+        await fulfillment(of: [finished], timeout: 5)
+
+        XCTAssertTrue(syncOperation.isCancelled)
+    }
+
     func testPatchRequestMakerCrashesWhenUsedFromMultipleThreads() {
         let maker = requestMaker!
         let syncRequest = SyncRequest(
@@ -338,6 +362,14 @@ class SyncOperationTests: XCTestCase {
         }
 
         done.wait()
+    }
+}
+
+private struct CustomOperationStub: SyncCustomOperation {
+    let onRun: () -> Void
+
+    func run() async {
+        onRun()
     }
 }
 

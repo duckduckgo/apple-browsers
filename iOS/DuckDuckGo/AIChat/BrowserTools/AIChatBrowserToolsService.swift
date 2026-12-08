@@ -67,7 +67,7 @@ final class AIChatBrowserToolsService {
     private let openBrowserAccessSettings: @MainActor (String) -> Bool
     private let instrumentation: BrowserToolsPixelInstrumentation
 
-    private var supportedCapabilities: [ClientToolCapability] = [
+    private(set) var supportedCapabilities: [ClientToolCapability] = [
         .listOpenTabs,
         .switchToTab,
         .readTabContent,

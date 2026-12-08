@@ -22,11 +22,11 @@ import SwiftUI
 /// Shared module arrangement. Each presentation owns its scrolling and supplies existing models.
 struct RedesignedNewTabPageModulesView: View {
     enum Metrics {
-        /// The input-to-modules gap, even when the first visible module is the escape hatch.
-        static let topPadding: CGFloat = 20
+        /// The gap above every visible module and below the last one. Each module owns only the gap above itself,
+        /// and only while it shows, so modules can be reordered or hidden without changing the spacing.
+        static let moduleGap: CGFloat = 20
         fileprivate static let moduleSpacing: CGFloat = 28
         fileprivate static let horizontalPadding: CGFloat = 16
-        fileprivate static let bottomPadding: CGFloat = 20
     }
 
     let favoritesModel: FavoritesViewModel?
@@ -48,10 +48,9 @@ struct RedesignedNewTabPageModulesView: View {
             if isFavoritesSectionVisible, let favoritesModel {
                 RedesignedFavoritesView(model: favoritesModel, onAddFavorite: onAddFavorite)
                     .padding(.horizontal, Metrics.horizontalPadding)
-                    .padding(.bottom, Metrics.bottomPadding)
+                    .padding(.top, Metrics.moduleGap)
             }
         }
-        .padding(.top, Metrics.topPadding)
         .onReceive(customizationStore.favoritesVisibilityPublisher.receive(on: DispatchQueue.main)) { isVisible in
             isFavoritesSectionVisible = isVisible
         }

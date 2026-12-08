@@ -122,9 +122,16 @@ struct SyncEnabledView<ViewModel>: View where ViewModel: ManagementViewModel {
                     .disabled(!notificationSettings.canChangeToggle)
                     .accessibilityIdentifier("SyncSettings.notifyOnNewConnections")
 
-                    SyncUIViews.Caption(text: notificationSettings.isPermissionDenied
-                                        ? notificationDeniedDescription
-                                        : UserText.syncNotificationDescription)
+                    if notificationSettings.isPermissionDenied {
+                        SyncUIViews.Caption(text: notificationDeniedDescription)
+                            .environment(\.openURL, OpenURLAction { url in
+                                guard url.absoluteString == "about:notification-settings" else { return .discarded }
+                                notificationSettings.openNotificationSettings()
+                                return .handled
+                            })
+                    } else {
+                        SyncUIViews.Caption(text: UserText.syncNotificationDescription)
+                    }
                 }
                 .padding(.top, 16)
                 .padding(.bottom, 8)

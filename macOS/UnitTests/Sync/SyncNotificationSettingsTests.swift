@@ -25,20 +25,26 @@ import XCTest
 
 @MainActor
 final class SyncNotificationSettingsTests: XCTestCase {
-    private let flags = MockSyncFeatureFlagger()
-    private let authorization = UserNotificationAuthorizationServiceMock()
+    private var flags: MockSyncFeatureFlagger!
+    private var authorization: UserNotificationAuthorizationServiceMock!
     private let suiteName = "SyncNotificationSettingsTests.\(UUID().uuidString)"
     private var defaults: UserDefaults!
     private var openedURLs: [URL] = []
 
     override func setUpWithError() throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        flags = MockSyncFeatureFlagger()
+        authorization = UserNotificationAuthorizationServiceMock()
         flags.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
         flags.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        defaults?.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        authorization = nil
+        flags = nil
+        openedURLs.removeAll()
     }
 
     func testOptOutUpdatesAnotherOpenWindow() async {

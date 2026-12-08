@@ -4,6 +4,9 @@ defaults:
   run:
     working-directory: iOS
 
+env:
+  IOS_SIZE_SEED_BASELINE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.number == 8935 }}
+
 on:
   push:
     branches: [ main, "release/ios/**" ]
@@ -388,6 +391,10 @@ jobs:
       with:
         ref: ${{ inputs.branch || github.ref_name }}
 
+    - name: Check out the exact main commit for the size baseline
+      if: env.IOS_SIZE_SEED_BASELINE == 'true'
+      run: bash scripts/seed_app_size_baseline.sh
+
     - name: Print macOS version
       run: sw_vers
 
@@ -439,7 +446,7 @@ jobs:
         cache-key-prefix: ios-ruby
 
     - name: Temporarily increase the bundled size for the iOS warning test
-      if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935
+      if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935 && env.IOS_SIZE_SEED_BASELINE != 'true'
       run: bash scripts/pad_app_size_test_fixture.sh
 
     - name: Build the app
@@ -460,7 +467,8 @@ jobs:
         APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
         APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
         MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-      run: bash scripts/measure_app_size.sh "$RUNNER_TEMP/ios-app-size.xcarchive" "$IOS_SIZE_DEVICE"
+        SIZE_REPORT_EVENT: ${{ env.IOS_SIZE_SEED_BASELINE == 'true' && 'push' || github.event_name }}
+      run: GITHUB_EVENT_NAME="$SIZE_REPORT_EVENT" bash scripts/measure_app_size.sh "$RUNNER_TEMP/ios-app-size.xcarchive" "$IOS_SIZE_DEVICE"
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -526,7 +534,7 @@ jobs:
         with:
           key: ${{ env.SIZE_CACHE_KEY }}
           path: ${{ runner.temp }}/ios-app-size/size.json
-          lookup-only: ${{ github.event_name != 'pull_request' }}
+          lookup-only: ${{ github.event_name != 'pull_request' || env.IOS_SIZE_SEED_BASELINE == 'true' }}
 
       - uses: actions/checkout@v6
         with:
@@ -538,7 +546,7 @@ jobs:
 
       - name: Prepare the main size report
         id: main-report
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || env.IOS_SIZE_SEED_BASELINE == 'true'
         env:
           CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
         run: bash iOS/scripts/prepare_app_size_report.sh main
@@ -552,7 +560,7 @@ jobs:
 
       - name: Find equivalent main baselines
         id: baseline-candidates
-        if: github.event_name == 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'pull_request' && env.IOS_SIZE_SEED_BASELINE != 'true' && steps.cache.outputs.cache-hit != 'true'
         run: bash iOS/scripts/prepare_app_size_report.sh candidates
 
       - name: Restore a recent equivalent main baseline
@@ -577,7 +585,7 @@ jobs:
 
       - name: Prepare the cached baseline for comparison
         id: selected-baseline
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.IOS_SIZE_SEED_BASELINE != 'true'
         env:
           CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
           BASELINE_CANDIDATES: ${{ steps.baseline-candidates.outputs.keys }}
@@ -587,7 +595,7 @@ jobs:
   ios-app-size-comparison:
     name: iOS App Size Comparison
     needs: [release-build, ios-app-size]
-    if: github.event_name == 'pull_request' && needs.release-build.outputs.size-report != ''
+    if: github.event_name == 'pull_request' && needs.release-build.outputs.size-report != '' && needs.release-build.outputs.size-base-sha != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

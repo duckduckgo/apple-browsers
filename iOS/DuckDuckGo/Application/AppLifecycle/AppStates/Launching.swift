@@ -295,6 +295,15 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: AtRiskSegmentAppInputs(storage: atRiskSegmentStorage))
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: atRiskSegmentStorage,
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -547,7 +556,8 @@ struct Launching: LaunchingHandling {
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
-                               searchCountMonitor: searchCountMonitor
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch

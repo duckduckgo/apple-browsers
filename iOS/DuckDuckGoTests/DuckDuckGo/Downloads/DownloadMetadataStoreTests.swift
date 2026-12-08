@@ -68,30 +68,60 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
     }
 
-    func testFireReplacementStaysUnsearchableWhenStaleMetadataCannotBeRemoved() async throws {
+    func testRegistryFileIsRemovedWhenReplacingAnEntryCannotBePersisted() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let disk = try FailingStore(location: fixture.storage)
-        let store = DownloadMetadataStore(downloadsDirectory: fixture.downloads, isEnabled: { true }, makeStore: { _ in disk })
+        let faults = Faults()
+        do {
+            let store = fixture.makeStore(faults: faults)
+            try fixture.save("same.zip", to: store)
+            try fixture.save("other.zip", to: store)
+            let before = try await store.searchableDownloads()
+            XCTAssertEqual(Set(before.map(\.fileName)), ["same.zip", "other.zip"])
+
+            faults.failWrites = true
+            try fixture.save("same.zip", to: store, origin: .fire)
+            let after = try await store.searchableDownloads()
+            XCTAssertTrue(after.isEmpty)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.registry.path))
+        }
+
+        let reopened = try await fixture.makeStore().searchableDownloads()
+        XCTAssertTrue(reopened.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("same.zip").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("other.zip").path))
+    }
+
+    func testSearchStaysEmptyForTheSessionWhenBothRegistryRemovalsFail() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let faults = Faults()
+        let store = fixture.makeStore(faults: faults)
         try fixture.save("same.zip", to: store)
         let before = try await store.searchableDownloads()
         XCTAssertEqual(before.map(\.fileName), ["same.zip"])
-        let destination = fixture.downloads.appendingPathComponent("same.zip")
-        try FileManager.default.removeItem(at: destination)
-        disk.failWrites = true
 
+        faults.failWrites = true
+        faults.failRemoval = true
         try fixture.save("same.zip", to: store, origin: .fire)
         let after = try await store.searchableDownloads()
         XCTAssertTrue(after.isEmpty)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.registry.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("same.zip").path))
+
+        faults.failWrites = false
+        faults.failRemoval = false
+        try fixture.save("new.zip", to: store)
+        let later = try await store.searchableDownloads()
+        XCTAssertTrue(later.isEmpty)
     }
 
     func testCompletedFileRemainsWhenMetadataCannotBeWritten() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let disk = try FailingStore(location: fixture.storage)
-        disk.failWrites = true
-        let store = DownloadMetadataStore(downloadsDirectory: fixture.downloads, isEnabled: { true }, makeStore: { _ in disk })
+        let faults = Faults()
+        faults.failWrites = true
+        let store = fixture.makeStore(faults: faults)
         try fixture.save("saved.zip", to: store)
 
         let downloads = try await store.searchableDownloads()
@@ -104,31 +134,72 @@ final class DownloadMetadataStoreTests: XCTestCase {
         defer { fixture.cleanUp() }
         let store = fixture.makeStore()
         try fixture.save("undo.zip", to: store)
-        _ = try await store.searchableDownloads()
-        let file = fixture.downloads.appendingPathComponent("undo.zip")
-        let undoDirectory = fixture.root.appendingPathComponent("undo", isDirectory: true)
-        try FileManager.default.createDirectory(at: undoDirectory, withIntermediateDirectories: false)
-        let staged = undoDirectory.appendingPathComponent("undo.zip")
-        store.beginDeletion(of: [file], in: undoDirectory)
-        try FileManager.default.moveItem(at: file, to: staged)
+        let deleted = try fixture.beginDeletion("undo.zip", in: store)
         let pending = try await store.searchableDownloads()
         XCTAssertTrue(pending.isEmpty)
 
-        try fixture.save("undo.zip", to: store, origin: .fire)
-        let fireWhileUndoIsAvailable = try await store.searchableDownloads()
-        XCTAssertTrue(fireWhileUndoIsAvailable.isEmpty)
-        try FileManager.default.removeItem(at: file)
-        try FileManager.default.moveItem(at: staged, to: file)
-        store.endDeletion(in: undoDirectory)
+        try fixture.undo(deleted, in: store)
         let restored = try await store.searchableDownloads()
         XCTAssertEqual(restored.map(\.fileName), ["undo.zip"])
 
-        store.beginDeletion(of: [file], in: undoDirectory)
-        try FileManager.default.moveItem(at: file, to: staged)
-        try FileManager.default.removeItem(at: staged)
-        store.endDeletion(in: undoDirectory)
+        let deletedAgain = try fixture.beginDeletion("undo.zip", in: store)
+        store.receive(.deletionFinished(directory: deletedAgain.deletingLastPathComponent(), restoredNames: []))
         let expired = try await store.searchableDownloads()
         XCTAssertTrue(expired.isEmpty)
+    }
+
+    func testUndoDoesNotIndexTheFileWhenAnInFlightFireDownloadReplacesIt() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let id = UUID()
+        do {
+            let store = fixture.makeStore()
+            try fixture.save("same.zip", to: store)
+            let deleted = try fixture.beginDeletion("same.zip", in: store)
+
+            store.receive(.downloadStarted(id: id, fileName: "same.zip"))
+            try fixture.undo(deleted, in: store)
+            let pending = try await store.searchableDownloads()
+            XCTAssertTrue(pending.isEmpty)
+
+            try fixture.finishSave("same.zip", id: id, in: store, outcome: .savedWithoutMetadata)
+            let after = try await store.searchableDownloads()
+            XCTAssertTrue(after.isEmpty)
+        }
+
+        let reopened = try await fixture.makeStore().searchableDownloads()
+        XCTAssertTrue(reopened.isEmpty)
+    }
+
+    func testUndoMetadataReturnsIfTheInFlightDownloadFailsAndLeavesTheRestoredFile() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        try fixture.save("same.zip", to: store)
+        let deleted = try fixture.beginDeletion("same.zip", in: store)
+
+        let id = UUID()
+        store.receive(.downloadStarted(id: id, fileName: "same.zip"))
+        try fixture.undo(deleted, in: store)
+        store.receive(.downloadFinished(id: id, fileName: "same.zip", outcome: .failed))
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(results.map(\.fileName), ["same.zip"])
+    }
+
+    func testClearingDuringUndoDoesNotRestoreClearedMetadata() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = fixture.makeStore()
+        try fixture.save("same.zip", to: store, origin: .regular(siteDomain: "example.com"))
+        let deleted = try fixture.beginDeletion("same.zip", in: store)
+
+        try await store.clear(.sites(["example.com"]))
+        try fixture.undo(deleted, in: store)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("same.zip").path))
     }
 
     func testFeatureOffDoesNotCreateStorageAndFireCanClearExistingMetadata() async throws {
@@ -157,21 +228,44 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("enabled.zip").path))
     }
 
-    func testFilenameOnlyEntriesAreNotReturnedForExistingFiles() async throws {
+    func testReusedFilenameWhileFeatureIsOffCannotBeReturnedAfterReenabling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let flag = Flag()
+        let store = fixture.makeStore(isEnabled: { flag.isOn })
+        try fixture.save("same.zip", to: store)
+        let original = try await store.searchableDownloads()
+        XCTAssertEqual(original.map(\.fileName), ["same.zip"])
+
+        flag.isOn = false
+        try fixture.save("same.zip", to: store, origin: .fire)
+        let disabled = try await store.searchableDownloads()
+        XCTAssertTrue(disabled.isEmpty)
+
+        flag.isOn = true
+        let reenabling = try await store.searchableDownloads()
+        XCTAssertTrue(reenabling.isEmpty)
+    }
+
+    func testEarlierRegistryFormatsAreDiscardedForExistingFiles() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         try Data().write(to: fixture.downloads.appendingPathComponent("old.zip"))
         try FileManager.default.createDirectory(at: fixture.storage, withIntermediateDirectories: true)
-        let legacy = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "entries": ["old.zip": [:]]],
-                                                       format: .binary, options: 0)
-        do {
-            let store = try KeyValueFileStore(location: fixture.storage, name: "DownloadMetadata.plist")
-            try store.set(legacy, forKey: "registry")
-        }
+        for version in [1, 2] {
+            let legacy = try PropertyListSerialization.data(fromPropertyList: ["version": version, "entries": ["old.zip": [:]]],
+                                                            format: .binary, options: 0)
+            do {
+                let store = try KeyValueFileStore(location: fixture.storage, name: "DownloadMetadata.plist")
+                try store.set(legacy, forKey: "registry")
+            }
 
-        let downloads = try await fixture.makeStore().searchableDownloads()
-        XCTAssertTrue(downloads.isEmpty)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("old.zip").path))
+            let downloads = try await fixture.makeStore().searchableDownloads()
+            XCTAssertTrue(downloads.isEmpty)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.downloads.appendingPathComponent("old.zip").path))
+            let persisted = try KeyValueFileStore(location: fixture.storage, name: "DownloadMetadata.plist")
+            XCTAssertNil(try persisted.object(forKey: "registry"))
+        }
     }
 
     func testClearsMetadataByOriginOrSourceDomainAndKeepsFiles() async throws {
@@ -228,22 +322,60 @@ final class DownloadMetadataStoreTests: XCTestCase {
             DownloadMetadataStore(downloadsDirectory: downloads, storageDirectory: storage, isEnabled: isEnabled)
         }
 
+        var registry: URL { storage.appendingPathComponent("DownloadMetadata.plist") }
+
+        func makeStore(faults: Faults) -> DownloadMetadataStore {
+            DownloadMetadataStore(downloadsDirectory: downloads, isEnabled: { true }, makeStore: { createIfNeeded in
+                if createIfNeeded {
+                    try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
+                } else if !FileManager.default.fileExists(atPath: registry.path) {
+                    return nil
+                }
+                return try FailingStore(location: storage, faults: faults)
+            }, removeRegistryFile: {
+                if faults.failRemoval { throw CocoaError(.fileWriteNoPermission) }
+                try FileManager.default.removeItem(at: registry)
+            })
+        }
+
         func save(_ name: String,
                   to store: DownloadMetadataStore,
                   origin: DownloadOrigin = .regular(siteDomain: nil),
                   source: String? = nil) throws {
+            let id = UUID()
+            let outcome: DownloadMetadataStore.SaveOutcome
+            switch origin {
+            case .fire:
+                outcome = .savedWithoutMetadata
+            case .regular(let siteDomain):
+                outcome = .regular(sourceURL: source.flatMap { URL(string: $0) } ?? defaultSource, siteDomain: siteDomain)
+            }
+            store.receive(.downloadStarted(id: id, fileName: name))
+            try finishSave(name, id: id, in: store, outcome: outcome)
+        }
+
+        func finishSave(_ name: String, id: UUID, in store: DownloadMetadataStore, outcome: DownloadMetadataStore.SaveOutcome) throws {
             let temporary = root.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: temporary) }
             try Data().write(to: temporary)
-            let identity = store.identityForRecording(at: temporary, origin: origin)
             let destination = downloads.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: destination)
             try FileManager.default.moveItem(at: temporary, to: destination)
-            if let identity, case .regular(let siteDomain) = origin {
-                store.recordSavedDownload(at: destination,
-                                          identity: identity,
-                                          sourceURL: source.flatMap { URL(string: $0) } ?? defaultSource,
-                                          siteDomain: siteDomain)
-            }
+            store.receive(.downloadFinished(id: id, fileName: name, outcome: outcome))
+        }
+
+        func beginDeletion(_ name: String, in store: DownloadMetadataStore) throws -> URL {
+            let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            let staged = directory.appendingPathComponent(name)
+            store.receive(.deletionStarted(directory: directory, fileNames: [name]))
+            try FileManager.default.moveItem(at: downloads.appendingPathComponent(name), to: staged)
+            return staged
+        }
+
+        func undo(_ staged: URL, in store: DownloadMetadataStore) throws {
+            try FileManager.default.moveItem(at: staged, to: downloads.appendingPathComponent(staged.lastPathComponent))
+            store.receive(.deletionFinished(directory: staged.deletingLastPathComponent(), restoredNames: [staged.lastPathComponent]))
         }
     }
 
@@ -257,13 +389,28 @@ final class DownloadMetadataStoreTests: XCTestCase {
         }
     }
 
+    private final class Faults {
+        private let writes = Flag()
+        private let removal = Flag()
+
+        var failWrites: Bool {
+            get { !writes.isOn }
+            set { writes.isOn = !newValue }
+        }
+
+        var failRemoval: Bool {
+            get { !removal.isOn }
+            set { removal.isOn = !newValue }
+        }
+    }
+
     private final class FailingStore: ThrowingKeyValueStoring {
         private let store: KeyValueFileStore
-        var failWrites = false
+        private let faults: Faults
 
-        init(location: URL) throws {
-            try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
-            store = try KeyValueFileStore(location: location, name: "test.plist")
+        init(location: URL, faults: Faults) throws {
+            self.faults = faults
+            store = try KeyValueFileStore(location: location, name: "DownloadMetadata.plist")
         }
 
         func object(forKey key: String) throws -> Any? {
@@ -271,12 +418,12 @@ final class DownloadMetadataStoreTests: XCTestCase {
         }
 
         func set(_ value: Any?, forKey key: String) throws {
-            if failWrites { throw CocoaError(.fileWriteNoPermission) }
+            if faults.failWrites { throw CocoaError(.fileWriteNoPermission) }
             try store.set(value, forKey: key)
         }
 
         func removeObject(forKey key: String) throws {
-            if failWrites { throw CocoaError(.fileWriteNoPermission) }
+            if faults.failWrites { throw CocoaError(.fileWriteNoPermission) }
             try store.removeObject(forKey: key)
         }
     }

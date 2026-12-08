@@ -209,23 +209,8 @@ jobs:
         echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
         echo "Destination: ${{ steps.select-simulator.outputs.destination }}"
 
-        # Avoid Xcode's verbose simulator collection for runtime warnings in passing tests.
-        # Keep the console log, result bundle, and crash reports for failed runs.
-        set -o pipefail && xcodebuild test \
-          -scheme "iOS Browser" \
-          -destination "${{ steps.select-simulator.outputs.destination }}" \
-          -derivedDataPath "DerivedData" \
-          -resultBundlePath "DerivedData/Logs/Test/iOS-UnitTests.xcresult" \
-          -skipPackagePluginValidation \
-          -skipMacroValidation \
-          -test-iterations 3 \
-          -retry-tests-on-failure \
-          -collect-test-diagnostics never \
-          DDG_SLOW_COMPILE_CHECK_THRESHOLD=250 \
-          COMPILATION_CACHE_ENABLE_CACHING=YES \
-          OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-          2>&1 | tee xcodebuild.log \
-          | xcbeautify --report junit --report-path . --junit-report-filename unittests.xml
+        # Builds once, then runs UnitTests and the other test bundles at the same time on two simulators.
+        ../scripts/run-ios-unit-tests-concurrently.sh "${{ steps.select-simulator.outputs.destination }}"
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'

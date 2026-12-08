@@ -29,9 +29,14 @@ class DownloadsListDataSource {
     
     private var bag: Set<AnyCancellable> = []
     
-    init(downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager) {
+    convenience init() {
+        let dependencies = AppDependencyProvider.shared
+        self.init(downloadManager: dependencies.downloadManager, metadataStore: dependencies.downloadMetadataStore)
+    }
+
+    init(downloadManager: DownloadManaging, metadataStore: DownloadMetadataStore? = nil) {
         self.downloadManager = downloadManager
-        self.deleteDownloadsHelper = DownloadsDeleteHelper(metadataStore: downloadManager.downloadMetadataStore)
+        self.deleteDownloadsHelper = DownloadsDeleteHelper(metadataStore: metadataStore)
         let downloadsDirectoryFiles = (try? downloadManager.downloadsDirectoryFiles) ?? []
         model = DownloadsListModel(ongoingDownloads: downloadManager.downloadList.filter { !$0.temporary }.map { AnyDownloadListRepresentable($0) },
                                    completeDownloads: downloadsDirectoryFiles.map { AnyDownloadListRepresentable($0) })

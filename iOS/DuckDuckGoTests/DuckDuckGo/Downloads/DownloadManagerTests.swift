@@ -347,11 +347,14 @@ class DownloadManagerTests: XCTestCase {
 
     func testReplacesDestinationAndReportsSuccessWhenMetadataStoreCannotOpen() throws {
         let handler = DownloadsDirectoryHandler()
-        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, isEnabled: { true }) { _ in
-            throw CocoaError(.fileWriteNoPermission)
-        }
+        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory,
+                                          isEnabled: { true },
+                                          makeStore: { _ in throw CocoaError(.fileWriteNoPermission) },
+                                          removeRegistryFile: { throw CocoaError(.fileWriteNoPermission) })
         let notifications = NotificationCenter()
-        let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler, downloadMetadataStore: store)
+        let observation = store.observeDownloads(notificationCenter: notifications)
+        defer { observation.cancel() }
+        let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler)
         let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: "collision.zip")
         let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
                                                           downloadSession: setup.session,
@@ -378,12 +381,14 @@ class DownloadManagerTests: XCTestCase {
 
     func testFilenameCanBeReusedWhileUndoIsAvailable() throws {
         let handler = DownloadsDirectoryHandler()
-        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, isEnabled: { true })
-        let manager = DownloadManager(downloadsDirectoryHandler: handler, downloadMetadataStore: store)
+        let manager = DownloadManager(downloadsDirectoryHandler: handler)
+        handler.createDownloadsDirectoryIfNeeded()
         let file = handler.downloadsDirectory.appendingPathComponent("undo.zip")
+        try Data().write(to: file)
         let undoDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        store.beginDeletion(of: [file], in: undoDirectory)
-        defer { store.endDeletion(in: undoDirectory) }
+        try FileManager.default.createDirectory(at: undoDirectory, withIntermediateDirectories: false)
+        try FileManager.default.moveItem(at: file, to: undoDirectory.appendingPathComponent(file.lastPathComponent))
+        defer { try? FileManager.default.removeItem(at: undoDirectory) }
 
         let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: "undo.zip")
         defer {
@@ -395,6 +400,43 @@ class DownloadManagerTests: XCTestCase {
                                                           downloadSession: setup.session,
                                                           origin: .fire))
         XCTAssertEqual(download.filename, file.lastPathComponent)
+    }
+
+    func testMetadataObservesOnlySuccessfulPermanentRegularDownloads() async throws {
+        let handler = DownloadsDirectoryHandler()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DownloadMetadataStore(downloadsDirectory: handler.downloadsDirectory, storageDirectory: directory, isEnabled: { true })
+        let notifications = NotificationCenter()
+        let observation = store.observeDownloads(notificationCenter: notifications)
+        defer { observation.cancel() }
+        let manager = DownloadManager(notifications, downloadsDirectoryHandler: handler)
+
+        for (name, origin, isTemporary, isMissing) in [
+            ("regular.zip", DownloadOrigin.regular(siteDomain: nil), false, false),
+            ("fire.zip", .fire, false, false),
+            ("missing.zip", .regular(siteDomain: nil), false, true),
+            ("preview.zip", .regular(siteDomain: nil), true, false)
+        ] {
+            let setup = MockSessionSetup(mimeType: "application/octet-stream", downloadManager: manager, filename: name)
+            if isMissing {
+                try FileManager.default.removeItem(at: XCTUnwrap(setup.session.temporaryFilePath))
+            }
+            let download = try XCTUnwrap(manager.makeDownload(navigationResponse: setup.response,
+                                                              downloadSession: setup.session,
+                                                              temporary: isTemporary,
+                                                              origin: origin))
+            let finished = expectFinish(of: download, on: notifications)
+            manager.startDownload(download)
+            await fulfillment(of: [finished], timeout: 5)
+            if isTemporary, let location = download.location {
+                try? FileManager.default.removeItem(at: location)
+            }
+        }
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(results.map(\.fileName), ["regular.zip"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: handler.downloadsDirectory.appendingPathComponent("fire.zip").path))
     }
 
     func testMissingTemporaryFilePreservesSessionCompletionResult() throws {

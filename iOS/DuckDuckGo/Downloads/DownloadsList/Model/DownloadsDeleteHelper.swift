@@ -59,7 +59,7 @@ class DownloadsDeleteHelper {
             return
         }
         
-        metadataStore?.beginDeletion(of: fileURLsForRemoval, in: undoDirectoryURL)
+        metadataStore?.receive(.deletionStarted(directory: undoDirectoryURL, fileNames: Set(fileURLsForRemoval.map(\.lastPathComponent))))
         move(fileURLsForRemoval, to: undoDirectoryURL)
         
         // Add temporary directory to tracking
@@ -98,7 +98,7 @@ class DownloadsDeleteHelper {
     private func makeTimerForRemovingDirectory(_ directory: URL, withDelay delay: TimeInterval) -> Timer {
         Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self, metadataStore] _ in
             try? FileManager.default.removeItem(at: directory)
-            metadataStore?.endDeletion(in: directory)
+            metadataStore?.receive(.deletionFinished(directory: directory, restoredNames: []))
             
             // Remove this directory from tracking
             self?.temporaryDirectoryURLs.value.removeAll { $0 == directory }
@@ -113,13 +113,16 @@ class DownloadsDeleteHelper {
                                                                                 includingPropertiesForKeys: nil,
                                                                                 options: .skipsHiddenFiles)) ?? []
 
+            var restoredNames = Set<String>()
             for fileURL in filesToMoveURLs {
                 let destinationURL = destinationDirectory.appendingPathComponent(fileURL.lastPathComponent)
-                try? FileManager.default.moveItem(at: fileURL, to: destinationURL)
+                if (try? FileManager.default.moveItem(at: fileURL, to: destinationURL)) != nil {
+                    restoredNames.insert(fileURL.lastPathComponent)
+                }
             }
 
             try? FileManager.default.removeItem(at: directory)
-            metadataStore?.endDeletion(in: directory)
+            metadataStore?.receive(.deletionFinished(directory: directory, restoredNames: restoredNames))
             
             // Remove this directory from tracking
             self?.temporaryDirectoryURLs.value.removeAll { $0 == directory }

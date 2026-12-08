@@ -283,6 +283,7 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadMetadataStore: AppDependencyProvider.shared.downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,

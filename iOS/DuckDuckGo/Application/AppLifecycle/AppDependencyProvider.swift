@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import Core
 import BrowserServicesKit
@@ -53,6 +54,7 @@ protocol DependencyProvider {
     var contentScopeExperimentsManager: ContentScopeExperimentsManaging { get }
     var storageCache: StorageCache { get }
     var downloadManager: DownloadManager { get }
+    var downloadMetadataStore: DownloadMetadataStore? { get }
     var autofillLoginSession: AutofillLoginSession { get }
     var autofillNeverPromptWebsitesManager: AutofillNeverPromptWebsitesManager { get }
     var configurationManager: ConfigurationManager { get }
@@ -78,6 +80,10 @@ protocol DependencyProvider {
     var subscriptionOnboardingSession: SubscriptionOnboardingSessionStateManaging { get }
 }
 
+extension DependencyProvider {
+    var downloadMetadataStore: DownloadMetadataStore? { nil }
+}
+
 /// Provides dependencies for objects that are not directly instantiated
 /// through `init` call (e.g. ViewControllers created from Storyboards).
 ///
@@ -98,7 +104,9 @@ final class AppDependencyProvider: DependencyProvider {
     let contentScopeExperimentsManager: ContentScopeExperimentsManaging
 
     let storageCache = StorageCache()
-    let downloadManager: DownloadManager
+    let downloadManager = DownloadManager()
+    let downloadMetadataStore: DownloadMetadataStore?
+    private let downloadMetadataObservation: AnyCancellable
     let autofillLoginSession = AutofillLoginSession()
     lazy var autofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager()
 
@@ -219,12 +227,12 @@ final class AppDependencyProvider: DependencyProvider {
             featureFlagger = defaultFeatureFlagger
         }
 
-        let downloadsDirectory = DownloadsDirectoryHandler()
-        let downloadMetadataStore = DownloadMetadataStore(downloadsDirectory: downloadsDirectory.downloadsDirectory, isEnabled: { [featureFlagger] in
+        let downloadMetadataStore = DownloadMetadataStore(downloadsDirectory: downloadManager.downloadsDirectory, isEnabled: { [featureFlagger] in
             ChatToBrowserToolCallingFeature(featureFlagger: featureFlagger).isAvailable
                 && featureFlagger.isFeatureOn(.aiChatBrowserToolSearchDownloads)
         })
-        downloadManager = DownloadManager(downloadsDirectoryHandler: downloadsDirectory, downloadMetadataStore: downloadMetadataStore)
+        self.downloadMetadataStore = downloadMetadataStore
+        downloadMetadataObservation = downloadMetadataStore.observeDownloads()
 
         isSitePermissionsEnabled = Self.isSitePermissionsSupportedOS()
         isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch = featureFlagger.isFeatureOn(.duckAIAndInputLiquidGlass)

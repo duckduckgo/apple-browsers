@@ -3181,7 +3181,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertNil(sut.selectedTool)
 
         sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
-        sut.handleModelsUpdated()
+        sut.modelStore.onModelsUpdated?()
 
         XCTAssertEqual(sut.selectedTool, .imageGeneration)
         XCTAssertEqual(sut.viewController.selectedTool, .imageGeneration)
@@ -3194,7 +3194,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
 
         sut.startNewChat()
         sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
-        sut.handleModelsUpdated()
+        sut.modelStore.onModelsUpdated?()
 
         XCTAssertNil(sut.selectedTool)
     }

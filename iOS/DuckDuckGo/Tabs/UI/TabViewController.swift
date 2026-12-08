@@ -2567,7 +2567,7 @@ class TabViewController: UIViewController {
         applyErrorPageStyle(offersReloadWithoutProtections: offersReloadWithoutProtections)
         if offersReloadWithoutProtections {
             errorHeader.attributedText = errorPageText(UserText.tabTerminationErrorPageKeepsCrashingTitle, font: errorHeader.font, lineHeight: 28, kern: 0.35)
-            errorMessage.attributedText = errorPageText(UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage, font: errorMessage.font, lineHeight: 21)
+            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: errorMessage.font, lineHeight: 21)
         } else {
             errorHeader.text = UserText.tabTerminationErrorPageTitle
             errorMessage.text = UserText.tabTerminationErrorPageMessage
@@ -2588,6 +2588,13 @@ class TabViewController: UIViewController {
                                                               lastReload: terminationReloadMonitor.takeLastReload())
     }
 
+    /// Says tracker blocking stays on only where our protections are on.
+    private var reloadWithoutProtectionsMessage: String {
+        let message = UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage
+        guard privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host) else { return message }
+        return message + " " + UserText.tabTerminationErrorPageTrackerBlockingStaysOn
+    }
+
     private var reloadWithoutProtectionsTitle: NSAttributedString {
         NSAttributedString(string: UserText.tabTerminationErrorPageReloadWithoutProtectionsButton,
                            attributes: [.font: UIFont.systemFont(ofSize: 16),
@@ -2596,19 +2603,10 @@ class TabViewController: UIViewController {
     }
 
     /// Users with the reduced reload get the reload without protections on sites where our protections are on.
-    /// Elsewhere its text, which says tracker blocking stays on, would be wrong.
     /// Not offered again for a page that already crashed with user scripts in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {
         featureFlagger.isFeatureOn(.tabTerminationReducedReload)
             && privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
-            && userContentController.userScriptFrameScope != .mainFrameOnly
-    }
-
-    /// On sites where our protections are already off, the kill that would show the error page first reloads the page
-    /// with user scripts in the main frame only, without asking; the next kill shows the error page.
-    var shouldReloadMainFrameOnlyWithoutConsent: Bool {
-        featureFlagger.isFeatureOn(.tabTerminationReducedReload)
-            && !privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
             && userContentController.userScriptFrameScope != .mainFrameOnly
     }
 

@@ -969,7 +969,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             // recorded when the app becomes active. `termination` is the tab's kill count in the window, for pixels.
             let action = reloadCurrent ? tabTerminationErrorPageDetector.recoveryAction(forTabID: tabID) : .reload
             let termination = TerminationReloadMonitor.Termination(count: tabTerminationErrorPageDetector.terminationCount(forTabID: tabID))
-            if action == .errorPage, !controller.shouldReloadMainFrameOnlyWithoutConsent {
+            if action == .errorPage {
                 controller.showTabTerminationErrorPage(recovery: recovery, termination: termination)
                 return
             }
@@ -981,14 +981,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                     PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
                 }
 
-                // User scripts for this reload; `.errorPage` gets here only on sites with protections off. The result
-                // pixel reports the attempt, and the reload keeps the scripts' frame scope set by `beginTerminationReload`.
-                let mode: TerminationReloadMonitor.Mode
-                switch action {
-                case .reload: mode = .normal
-                case .reducedReload: mode = .reduced
-                case .errorPage: mode = .mainFrameOnly
-                }
+                // User scripts for this reload. The result pixel reports the attempt, and the reload keeps the scripts'
+                // frame scope set by `beginTerminationReload`.
+                let mode: TerminationReloadMonitor.Mode = action == .reducedReload ? .reduced : .normal
                 let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
                 controller.beginTerminationReload(attempt)
                 controller.reloadKeepingUserScriptFrameScope()

@@ -18,12 +18,12 @@
             },
             {
                 "key": "mode",
-                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on). main_frame_only: user scripts run in the main frame only: after the error page's Reload on a protected site, or automatically instead of the error page on a site where our protections are off; termination reloads of that page afterwards keep it",
+                "description": "normal: reloaded with all our user scripts. reduced: the termination that reached the tab termination error page's terminationCount, reloaded once with only essential user scripts in subframes before the error page (tabTerminationReducedReload subfeature on). main_frame_only: user scripts run in the main frame only, after the user tapped the error page's Reload Without Protections; termination reloads of that page afterwards keep it",
                 "enum": ["normal", "reduced", "main_frame_only"]
             },
             {
                 "key": "termination",
-                "description": "Which kill of the tab this reload follows, counted per tab within the tab termination error page's time window (user reloads don't reset it). 1: first kill, normal reload. 2: with terminationCount 2, the reduced reload when the subfeature is on. 3-plus: the main_frame_only reload after the error page, or the automatic one on a site with protections off; also any kill when terminationCount is 3 or more, or on a form factor the error page doesn't support",
+                "description": "Which kill of the tab this reload follows, counted per tab within the tab termination error page's time window (user reloads don't reset it). 1: first kill, normal reload. 2: with terminationCount 2, the reduced reload when the subfeature is on. 3-plus: the main_frame_only reload after the error page; also any kill when terminationCount is 3 or more, or on a form factor the error page doesn't support",
                 "enum": ["1", "2", "3-plus"]
             },
             {

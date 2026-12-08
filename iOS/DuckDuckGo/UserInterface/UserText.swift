@@ -264,8 +264,12 @@ public struct UserText {
         comment: "Error page title shown after repeated tab terminations, when it offers to reload the page without protections in embedded content")
     public static let tabTerminationErrorPageReloadWithoutProtectionsMessage = NSLocalizedString(
         "prompt.tab-termination-error-page.message-reload-without-protections-may-fix",
-        value: "Reloading without privacy protections may fix the issue. Tracker blocking stays on.",
+        value: "Reloading without privacy protections may fix the issue.",
         comment: "Error page message shown after repeated tab terminations, above the button that reloads the page without our protection scripts in embedded content")
+    public static let tabTerminationErrorPageTrackerBlockingStaysOn = NSLocalizedString(
+        "prompt.tab-termination-error-page.tracker-blocking-stays-on",
+        value: "Tracker blocking stays on.",
+        comment: "Sentence appended to the error page message about reloading without privacy protections, shown only on sites where our protections are on")
     public static let tabTerminationErrorPageReloadWithoutProtectionsButton = NSLocalizedString(
         "prompt.tab-termination-error-page.reload-without-protections",
         value: "Reload Without Protections",

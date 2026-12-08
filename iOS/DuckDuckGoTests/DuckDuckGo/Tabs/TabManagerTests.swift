@@ -1577,7 +1577,7 @@ final class TabManagerTests: XCTestCase {
         XCTAssertFalse(controller.error.isHidden)
     }
 
-    func testWhenTheSiteIsUnprotectedThenTheKillThatWouldShowTheErrorPageReloadsWithUserScriptsInTheMainFrameOnly() throws {
+    func testWhenTheSiteIsUnprotectedThenTheKillAfterTheReducedReloadShowsTheErrorPage() throws {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
         let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger,
                                                                    settings: thresholdTwo,
@@ -1588,12 +1588,11 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         manager.invalidateCache(forController: controller, reloadCurrent: true)
-        XCTAssertTrue(controller.error.isHidden)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
-        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .mainFrameOnly)
-
-        manager.invalidateCache(forController: controller, reloadCurrent: true)
         XCTAssertFalse(controller.error.isHidden)
+        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
+        XCTAssertTrue(controller.errorReloadWithoutProtectionsButton.isHidden)
+        XCTAssertNotEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .reduced, "No main-frame-only reload starts")
     }
 
     func testWhenTheProtectionsToggleChangesAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
@@ -1689,7 +1688,8 @@ final class TabManagerTests: XCTestCase {
         defer { controller.prepareForDataClearing() }
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageKeepsCrashingTitle)
-        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage)
+        XCTAssertEqual(controller.errorMessage.text,
+                       UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage + " " + UserText.tabTerminationErrorPageTrackerBlockingStaysOn)
         XCTAssertEqual(controller.errorHeader.font, .systemFont(ofSize: 22, weight: .bold))
         XCTAssertTrue(controller.errorActionButton.isHidden)
         XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)

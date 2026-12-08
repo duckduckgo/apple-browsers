@@ -80,10 +80,6 @@ protocol DependencyProvider {
     var subscriptionOnboardingSession: SubscriptionOnboardingSessionStateManaging { get }
 }
 
-extension DependencyProvider {
-    var downloadMetadataStore: DownloadMetadataStore? { nil }
-}
-
 /// Provides dependencies for objects that are not directly instantiated
 /// through `init` call (e.g. ViewControllers created from Storyboards).
 ///

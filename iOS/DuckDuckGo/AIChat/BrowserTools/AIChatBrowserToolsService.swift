@@ -20,6 +20,7 @@
 import AIChat
 import Combine
 import Core
+import DDGError
 import FeatureFlags_iOS
 import Foundation
 import FoundationExtensions
@@ -30,6 +31,14 @@ import SitePermissions
 
 @MainActor
 final class AIChatBrowserToolsService {
+    private enum SearchDownloadsError: Int, DDGError {
+        case metadataStoreUnavailable = 1
+
+        static let errorDomain = "com.duckduckgo.searchDownloads"
+        var errorCode: Int { rawValue }
+        var description: String { "Download metadata store is unavailable." }
+    }
+
     private var lastClientToolsConfiguration: ClientToolsConfiguration?
     private var featureFlagChanges: AnyCancellable?
     private var bindings: [ObjectIdentifier: AIChatBrowserToolsBinding] = [:]
@@ -134,7 +143,7 @@ final class AIChatBrowserToolsService {
             })
         }
         let searchDownloads = SearchDownloadsBrowserTool(readDownloads: { [downloadMetadataStore] in
-            guard let downloadMetadataStore else { throw CocoaError(.fileReadUnknown) }
+            guard let downloadMetadataStore else { throw SearchDownloadsError.metadataStoreUnavailable }
             return try await downloadMetadataStore.searchableDownloads()
         }, scopeProvider: { [weak self] context in
             guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchDownloads.name) else { return nil }

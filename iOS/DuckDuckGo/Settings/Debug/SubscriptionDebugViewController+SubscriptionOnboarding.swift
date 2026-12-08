@@ -280,6 +280,7 @@ extension SubscriptionDebugViewController {
             SubscriptionOnboardingVPNActivationView(
                 viewModel: SubscriptionOnboardingVPNActivationViewModel(
                     prefetcher: SubscriptionOnboardingPrefetcher(),
+                    source: .subscriptionOnboarding,
                     onNext: self.dismissOnboarding),
                 navigationButton: .close(self.dismissOnboarding))
                 .subscriptionOnboardingNavigationContainer()

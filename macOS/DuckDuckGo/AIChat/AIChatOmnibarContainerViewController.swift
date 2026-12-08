@@ -205,6 +205,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private let promptSuggestionsRowView = AIChatPromptSuggestionsRowView(leadingInset: Constants.toolButtonLeadingInset + Constants.contentLeadingInset)
     private let promptSuggestionsProvider: AIChatPromptSuggestionsProvider?
     private var promptSuggestionsCancellable: AnyCancellable?
+    /// The set the row is showing, so each appearance is reported once.
+    private var shownPromptSuggestionSet: AIChatPromptSuggestionsProvider.ChipSet?
 
     /// Marks the panel's bottom edge. Only needed where the host paints the surface, since
     /// elsewhere the panel's own border already draws it.
@@ -383,8 +385,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     // MARK: - Tab Navigation Callbacks
 
-    /// Called when a tool button receives a Tab key press. Wire this to advance focus to the next visible button.
-    var onToolButtonTabPressed: (() -> Void)?
+    /// Puts focus back in the text view, caret at the end: after Tab on the last control, or a control that hides once used.
+    var onReturnFocusToText: (() -> Void)?
 
     /// Ordered list of focusable tool buttons. Tab cycles through visible/enabled buttons in this
     /// order, then proceeds to the model picker. Reasoning picker is last so focus flows
@@ -455,7 +457,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// The chips sit below every control, so they come last before focus returns to the text.
     private func advanceFocusToChipsOrText() {
         if !focusFirstPromptSuggestion() {
-            onToolButtonTabPressed?()
+            onReturnFocusToText?()
         }
     }
 
@@ -1326,11 +1328,21 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             promptSuggestionsRowView.leadingAnchor.constraint(equalTo: suggestionsView.leadingAnchor),
             promptSuggestionsRowView.trailingAnchor.constraint(equalTo: suggestionsView.trailingAnchor)
         ])
-        promptSuggestionsRowView.onTabPressedOnLastChip = { [weak self] in self?.onToolButtonTabPressed?() }
+        promptSuggestionsRowView.onTabPressedOnLastChip = { [weak self] in self?.onReturnFocusToText?() }
         promptSuggestionsRowView.onChipClicked = { [weak self] chip in
             let selection = chip.selection.map { NSRange(location: $0.start, length: $0.length) }
                 ?? NSRange(location: (chip.text as NSString).length, length: 0)
-            self?.omnibarController.fillPrompt(chip.text, selecting: selection)
+            guard let self else { return }
+            var suggestion: PromptSuggestionRef?
+            if let set = shownPromptSuggestionSet {
+                suggestion = PromptSuggestionRef(set: set, id: chip.id)
+                promptSuggestionsProvider?.reportClicked(set: set, id: chip.id, surface: pixelSurface)
+            }
+            omnibarController.fillPrompt(chip.text, selecting: selection, from: suggestion)
+        }
+        omnibarController.onPromptSubmittedFromSuggestion = { [weak self] suggestion in
+            guard let self else { return }
+            promptSuggestionsProvider?.reportPromptSent(set: suggestion.set, id: suggestion.id, surface: pixelSurface)
         }
         promptSuggestionsCancellable = promptSuggestionsProvider?.changesPublisher
             .receive(on: DispatchQueue.main)
@@ -1340,6 +1352,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
         // Bind to view model with height change callback
         suggestionsView.bind(to: omnibarController.suggestionsViewModel) { [weak self] newHeight in
+            self?.lastKnownSuggestionsHeight = newHeight
             self?.updateSuggestionsHeight(newHeight)
         }
     }
@@ -1754,7 +1767,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         omnibarController.makeHighUsageNoticeSource()
     }()
 
-    /// The last known suggestions height before image gen mode suppressed it.
+    /// The recent chats' own height, kept up to date while they are suppressed so lifting the suppression
+    /// shows what the list holds now, not what it held when it was hidden.
     private var lastKnownSuggestionsHeight: CGFloat = 0
 
     /// Whether suggestions are collapsed due to the address bar being unfocused while in duck.ai mode.
@@ -1781,29 +1795,43 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         onPassthroughHeightNeedsUpdate?()
     }
 
-    private var visiblePromptSuggestions: [AIChatPromptSuggestionsRowView.Chip] {
+    private var pixelSurface: AIChatPromptSuggestionsPixelSurface {
+        AIChatPromptSuggestionsPixelSurface(omnibarController.surface)
+    }
+
+    private var visiblePromptSuggestions: (set: AIChatPromptSuggestionsProvider.ChipSet, chips: [AIChatPromptSuggestionsRowView.Chip])? {
         guard let promptSuggestionsProvider,
               !isInputBlockedByUsageLimit,
               !isSuggestionsCollapsedByUnfocus,
-              !omnibarController.isSubmitting else { return [] }
-        return promptSuggestionsProvider.chips(attachments: attachmentsCarouselView.attachments,
-                                               isCreateImageOn: omnibarController.isImageGenerationMode,
-                                               text: omnibarController.currentText)
+              !omnibarController.isSubmitting else { return nil }
+        return promptSuggestionsProvider.suggestions(attachments: attachmentsCarouselView.attachments,
+                                                     isCreateImageOn: omnibarController.isImageGenerationMode,
+                                                     text: omnibarController.currentText)
     }
 
-    private func refreshPromptSuggestions() {
-        guard visiblePromptSuggestions != promptSuggestionsRowView.chips else { return }
-        suggestionsHeight = -1
+    /// The host hid the panel without a cleanup: the next show is a new appearance of the row.
+    func promptSuggestionsPanelDidHide() {
+        shownPromptSuggestionSet = nil
+        promptSuggestionsRowView.setChips([])
+    }
+
+    func refreshPromptSuggestions() {
+        if (visiblePromptSuggestions?.chips ?? []) != promptSuggestionsRowView.chips {
+            suggestionsHeight = -1
+        }
         updateSuggestionsHeight(lastKnownSuggestionsHeight)
     }
 
     private func updateSuggestionsHeight(_ newHeight: CGFloat) {
-        // Record the real height even when suppressed
-        if !shouldSuppressSuggestions {
-            lastKnownSuggestionsHeight = newHeight
+        let suggestions = visiblePromptSuggestions
+        let chips = suggestions?.chips ?? []
+        // A row nobody can see is not an appearance: the host refreshes again once the panel is shown.
+        if !view.isHiddenOrHasHiddenAncestor, suggestions?.set != shownPromptSuggestionSet {
+            shownPromptSuggestionSet = suggestions?.set
+            if let set = suggestions?.set {
+                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface)
+            }
         }
-
-        let chips = visiblePromptSuggestions
         promptSuggestionsRowView.setChips(chips)
         promptSuggestionsRowView.isHidden = chips.isEmpty
 
@@ -1875,6 +1903,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         suggestionsHeightConstraint?.constant = 0
         promptSuggestionsRowView.setChips([])
         promptSuggestionsRowView.isHidden = true
+        shownPromptSuggestionSet = nil
         // The reservation has to come off too, or the next open sizes the panel as if it were up.
         highUsageNoticeSource?.clear()
         isShowingLauncherPromo = false
@@ -1970,6 +1999,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         omnibarController.pixelHandler.fire(.imageGenerationDeactivated)
         omnibarController.toggleImageGenerationMode()
         clearCreateImageModelSwitchNotice()
+        onReturnFocusToText?()
     }
 
     @objc private func webSearchActiveButtonClicked() {

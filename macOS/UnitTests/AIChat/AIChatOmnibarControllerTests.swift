@@ -164,6 +164,62 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertEqual(mockDelegate.lastNavigationURL?.host, "github.com")
     }
 
+    // MARK: - Prompt suggestion pixels
+
+    func testWhenPromptIsSentAfterChipFilledInput_ThenSuggestionIsReportedEvenIfTextWasEdited() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("Summarize this file in French")
+        controller.submit()
+
+        XCTAssertEqual(reported, [PromptSuggestionRef(set: .file, id: "summarize")])
+        XCTAssertNil(controller.filledPromptSuggestion)
+    }
+
+    func testWhenTabSwitchesAwayAndBackOrCleanupRuns_ThenChipAttributionStaysWithTheDraft() {
+        let ref = PromptSuggestionRef(set: .file, id: "summarize")
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: ref)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertNil(controller.filledPromptSuggestion, "Tab 2's draft was not filled by a chip")
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.cleanup()
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.updateText("Summarize this file")
+
+        XCTAssertEqual(controller.filledPromptSuggestion, ref)
+        controller.submit()
+        XCTAssertEqual(reported, [ref])
+    }
+
+    func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("")
+        controller.updateText("something else")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testWhenPromptIsTyped_ThenNoSuggestionIsReported() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.updateText("what is privacy")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
     // MARK: - Terms of Service
 
     func testWhenSubmittedWithAskWhileDisclaimerIsShown_ThenTermsAreAcceptedAndPromptCarriesIt() async {

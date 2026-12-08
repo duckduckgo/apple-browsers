@@ -56,7 +56,7 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     var reportedTelemetryEvent: OnboardingUserScript.TelemetryEvent?
     var submittedQuery: OnboardingUserScript.SubmitQuery?
     var addedFavorites: [OnboardingUserScript.FavoriteSite]?
-    var topSitesPickerAnswerStub = TopSitesPickerAnswer(show: false, existingFavorites: nil)
+    var topSitesPickerAnswerStub = TopSitesPickerAnswer(show: false)
 
     func onboardingStarted() {
         onboardingStartedCalled = true

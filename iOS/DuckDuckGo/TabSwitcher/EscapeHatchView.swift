@@ -30,30 +30,35 @@ struct EscapeHatchView: View {
     var backdropFrame: CGRect?
 
     var body: some View {
-        HStack(spacing: model.isReturnToTabCardVisible ? Metrics.spacing : 0) {
-            ReturnToTabCard(model: model, showsBackground: !usesMaterialBackground, backdropFrame: backdropFrame)
-                .frame(maxWidth: model.isReturnToTabCardVisible ? .infinity : 0)
-                .clipped()
-                .opacity(model.isReturnToTabCardVisible ? 1 : 0)
-                .allowsHitTesting(model.isReturnToTabCardVisible)
+        if usesMaterialBackground && !model.isReturnToTabCardVisible {
+            RedesignedTabSwitcherModuleView(count: model.openTabCount, onTap: model.onTabSwitcherTap)
+                .id(model.targetTab.uid)
+        } else {
+            HStack(spacing: model.isReturnToTabCardVisible ? Metrics.spacing : 0) {
+                ReturnToTabCard(model: model, showsBackground: !usesMaterialBackground, backdropFrame: backdropFrame)
+                    .frame(maxWidth: model.isReturnToTabCardVisible ? .infinity : 0)
+                    .clipped()
+                    .opacity(model.isReturnToTabCardVisible ? 1 : 0)
+                    .allowsHitTesting(model.isReturnToTabCardVisible)
 
-            TabSwitcherPill(count: model.openTabCount,
-                            isExpanded: !model.isReturnToTabCardVisible,
-                            showsBackground: !usesMaterialBackground,
-                            backdropFrame: backdropFrame,
-                            onTap: model.onTabSwitcherTap)
-                .frame(maxWidth: model.isReturnToTabCardVisible ? TabSwitcherPill.compactSize : .infinity)
-                .frame(height: TabSwitcherPill.compactSize)
-        }
-        .animation(.easeInOut(duration: Metrics.collapseDuration), value: model.isReturnToTabCardVisible)
-        .frame(height: TabSwitcherPill.compactSize)
-        .padding(usesMaterialBackground ? Self.materialPadding : 0)
-        .background {
-            if usesMaterialBackground {
-                RedesignedNewTabPageModuleBackground()
+                TabSwitcherPill(count: model.openTabCount,
+                                isExpanded: !model.isReturnToTabCardVisible,
+                                showsBackground: !usesMaterialBackground,
+                                backdropFrame: backdropFrame,
+                                onTap: model.onTabSwitcherTap)
+                    .frame(maxWidth: model.isReturnToTabCardVisible ? TabSwitcherPill.compactSize : .infinity)
+                    .frame(height: TabSwitcherPill.compactSize)
             }
+            .animation(.easeInOut(duration: Metrics.collapseDuration), value: model.isReturnToTabCardVisible)
+            .frame(height: TabSwitcherPill.compactSize)
+            .padding(usesMaterialBackground ? Self.materialPadding : 0)
+            .background {
+                if usesMaterialBackground {
+                    RedesignedNewTabPageModuleBackground()
+                }
+            }
+            .id(model.targetTab.uid)
         }
-        .id(model.targetTab.uid)
     }
 
     private enum Metrics {

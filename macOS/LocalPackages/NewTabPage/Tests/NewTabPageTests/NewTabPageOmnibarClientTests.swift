@@ -1552,6 +1552,64 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         XCTAssertNil(mock.lastSubmitChatTextPasted)
     }
 
+    @MainActor
+    func testPromptSuggestionsShownMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "createImage"])
+
+        XCTAssertEqual(configProvider.promptSuggestionsShownSets, [.createImage])
+    }
+
+    @MainActor
+    func testPromptSuggestionClickedMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "file", "id": "summarize"])
+
+        XCTAssertEqual(configProvider.promptSuggestionClickedRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testPromptSuggestionMessageWithUnknownSetIsIgnored() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "video"])
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "video", "id": "x"])
+
+        XCTAssertTrue(configProvider.promptSuggestionsShownSets.isEmpty)
+        XCTAssertTrue(configProvider.promptSuggestionClickedRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithPromptSuggestionReportsIt() async throws {
+        let action: [String: Any] = ["chat": "Summarize this file", "target": "same-tab", "promptSuggestion": ["set": "file", "id": "summarize"]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(configProvider.promptSuggestionSentRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testSubmitChatWithMalformedPromptSuggestionStillSends() async throws {
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        let sent = expectation(description: "chat sent")
+        sent.expectedFulfillmentCount = 4
+        mock.submitChatHandler = { chat, _, _, _, _, _, _, _, _ in
+            XCTAssertEqual(chat, "Hello")
+            sent.fulfill()
+        }
+
+        for suggestion: Any in [["set": "video", "id": "x"], ["set": "file"], ["set": 3, "id": 4], "file"] {
+            let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": suggestion]
+            try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+        }
+
+        await fulfillment(of: [sent], timeout: 1)
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithoutPromptSuggestionReportsNothing() async throws {
+        let action: [String: Any] = ["chat": "Hello", "target": "same-tab"]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
     func testSubmitChatDecodesWithAndWithoutPastedText() throws {
         let withPaste = Data(#"{"chat":"Hi","target":"same-tab","textPasted":[{"content":"a"},{"content":"b"}]}"#.utf8)
         let decoded = try JSONDecoder().decode(NewTabPageDataModel.SubmitChatAction.self, from: withPaste)

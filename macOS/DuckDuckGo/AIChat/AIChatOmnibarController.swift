@@ -64,6 +64,11 @@ enum AIChatToolMode: Equatable {
     }
 }
 
+struct PromptSuggestionRef: Equatable {
+    let set: AIChatPromptSuggestionsProvider.ChipSet
+    let id: String
+}
+
 /// Controller that manages the state and actions for the AI Chat omnibar.
 /// This controller is shared between AIChatOmnibarContainerViewController and AIChatOmnibarTextContainerViewController
 /// to coordinate text input and submission.
@@ -1106,8 +1111,22 @@ final class AIChatOmnibarController {
     /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
     let promptFills = PassthroughSubject<NSRange, Never>()
 
-    func fillPrompt(_ text: String, selecting selection: NSRange) {
+    /// The chip that filled the input. Outlives edits to the text, so a prompt sent after one still counts.
+    /// Lives in the draft store so a tab switch or Search toggle that restores the text keeps it.
+    var filledPromptSuggestion: PromptSuggestionRef? { draftStore?.filledPromptSuggestion }
+
+    /// Fires when a prompt is sent while `filledPromptSuggestion` is set.
+    var onPromptSubmittedFromSuggestion: ((PromptSuggestionRef) -> Void)?
+
+    private func reportFilledPromptSuggestion() {
+        guard let suggestion = filledPromptSuggestion else { return }
+        onPromptSubmittedFromSuggestion?(suggestion)
+        draftStore?.filledPromptSuggestion = nil
+    }
+
+    func fillPrompt(_ text: String, selecting selection: NSRange, from suggestion: PromptSuggestionRef? = nil) {
         updateText(text)
+        draftStore?.filledPromptSuggestion = suggestion
         promptFills.send(selection)
     }
 
@@ -1665,6 +1684,7 @@ final class AIChatOmnibarController {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)
         }
         onPromptSubmitted?()
+        reportFilledPromptSuggestion()
         isSubmitting = true
 
         // Snapshot everything that could change between now and when the async submit Task

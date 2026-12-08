@@ -58,7 +58,7 @@ struct DownloadFileIdentity: Codable, Hashable, Sendable {
     }
 }
 
-/// Records completed downloads and verifies file identity before returning search results.
+/// Stores download metadata and checks that files still match before returning search results.
 final class DownloadMetadataStore: @unchecked Sendable {
 
     enum ClearingScope: Sendable {
@@ -156,6 +156,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     }
 
     func identityForRecording(at source: URL, origin: DownloadOrigin?) -> DownloadFileIdentity? {
+        // Record metadata only for regular downloads. Fire files still go to Downloads.
         guard case .regular = origin, isEnabled() else { return nil }
         return DownloadFileIdentity(at: source)
     }

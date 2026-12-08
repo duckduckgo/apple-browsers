@@ -4595,9 +4595,10 @@ class MainViewController: UIViewController {
         // Show the reminder only if users have not seen the Add to Dock promo.
         // iPhone users would have seen Add to Dock promo during the onboarding.
         // iPad users don't see the Add to Dock promo during the onboarding.
-        // Hold the reminder while a Dax onboarding dialog may be on screen.
+        // Hold the reminder until Dax onboarding ends. isStillOnboarding() is false between dialogs,
+        // e.g. after the first search dialog while the next site dialog is still pending.
         guard !onboardingManager.userHasSeenAddToDockPromoDuringOnboarding,
-              !daxDialogsManager.isStillOnboarding() else { return }
+              daxDialogsManager.hasSeenOnboarding else { return }
         let feature = HomeRowReminder()
         if feature.showNow() {
             let didShow = showNotification(title: UserText.homeRowReminderTitle, message: UserText.homeRowReminderMessage) { tapped in

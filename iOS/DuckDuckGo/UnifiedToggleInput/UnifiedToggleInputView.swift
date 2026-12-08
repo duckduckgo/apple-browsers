@@ -492,8 +492,19 @@ final class UnifiedToggleInputView: UIView {
         reportFooterVisibility()
     }
 
+    private var isFooterVisibilityHeld = false
+
+    func holdingFooterVisibility(during body: () -> Void) {
+        isFooterVisibilityHeld = true
+        body()
+        isFooterVisibilityHeld = false
+        reportFooterVisibility()
+    }
+
     private func reportFooterVisibility() {
+        guard !isFooterVisibilityHeld else { return }
         let ids = isFooterPresentationActive && window != nil && bottomCardSlot == .footer ? renderedFooterMessages.map(\.id) : []
+        topFocusPOCLogger.debug("[POC] footerVis active=\(self.isFooterPresentationActive) window=\(self.window != nil) slot=\(String(describing: self.bottomCardSlot), privacy: .public) rendered=\(self.renderedFooterMessages.count) ids=\(ids.count) prev=\(self.reportedFooterIDs.count)")
         guard ids != reportedFooterIDs else { return }
         reportedFooterIDs = ids
         onFooterVisibilityChanged?(ids)
@@ -1903,7 +1914,12 @@ final class UnifiedToggleInputView: UIView {
         cardTrailingConstraint.constant = -restingCardHorizontalMargin
     }
 
+    func restartToggleSlideFromCurrentPosition() {
+        toggleView.restartIndicatorSlideFromCurrentPosition()
+    }
+
     private func updateToolbarVisibility(for mode: TextEntryMode, animated: Bool) {
+        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "TopFocusPOC").debug("[POC] toolbarVisibility mode=\(mode.rawValue, privacy: .public) animated=\(animated) expanded=\(self.isExpanded) inherited=\(UIView.inheritedAnimationDuration) applying=\(self.isApplyingInputMode) anims=\(UIView.areAnimationsEnabled)")
         guard isExpanded else { return }
 
         let showToolbar = mode == .aiChat

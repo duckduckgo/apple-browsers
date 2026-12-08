@@ -79,9 +79,22 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         didSet {
             updateSingleHostTopOffset()
             unifiedSuggestionsHost?.setIsAddressBarAtBottom(!isUsingTopBarPosition)
+            syncEscapeHatchAboveInput()
         }
     }
     private var isAdjustedForTopBar: Bool
+    private var isInputCardAtBottom = false
+
+    func setIsInputCardAtBottom(_ isAtBottom: Bool) {
+        guard isInputCardAtBottom != isAtBottom else { return }
+        isInputCardAtBottom = isAtBottom
+        syncEscapeHatchAboveInput()
+    }
+
+    /// With the bar at the top, a card that moved down to the keyboard takes the escape hatch with it.
+    private func syncEscapeHatchAboveInput() {
+        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(isUsingTopBarPosition && isInputCardAtBottom)
+    }
 
     private weak var contentContainerViewLeadingConstraint: NSLayoutConstraint?
     private weak var contentContainerViewTrailingConstraint: NSLayoutConstraint?
@@ -369,6 +382,14 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             return
         }
         unifiedSuggestionsHost.slideContentWithCoreAnimation(changes)
+    }
+
+    func placeContentWithoutAnimation(_ changes: () -> Void) {
+        guard let unifiedSuggestionsHost else {
+            changes()
+            return
+        }
+        unifiedSuggestionsHost.placeContentWithoutAnimation(changes)
     }
 
     func performInputModeChange(to mode: TextEntryMode, onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {

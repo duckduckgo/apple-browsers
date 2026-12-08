@@ -131,8 +131,11 @@ extension MainViewController {
             // Reparents before the session state the placement resolver reads exists, since focus follows at once.
             self?.placeUnifiedToggleInputInChrome()
         }
-        coordinator.onNewTabPageRestingModePicked = { [weak self] in
-            self?.scheduleRestingNewTabPageActivation()
+        coordinator.contentExtentBelowBottomCard = { [weak self] in
+            self?.viewCoordinator.contentExtentBelowBottomCard() ?? 0
+        }
+        coordinator.onNewTabPageRestingModePicked = { [weak self] mode in
+            self?.scheduleRestingNewTabPageActivation(in: mode)
         }
 
         if let omniBarVC = viewCoordinator.omniBar as? DefaultOmniBarViewController {
@@ -639,6 +642,11 @@ extension MainViewController {
     }
 
     func subscribeToModeChanges(_ coordinator: UnifiedToggleInputCoordinator) {
+        coordinator.onModeChangeStarted = { [weak self, weak coordinator] mode in
+            guard let self, let coordinator else { return }
+            self.viewCoordinator.startTopFocusPOCProbe("mode tap")
+            self.moveTopFocusPOCCardIfNeeded(for: mode, coordinator: coordinator)
+        }
         coordinator.modeChangePublisher
             .sink { [weak self] mode in
                 self?.handleModeChange(mode)
@@ -699,15 +707,133 @@ extension MainViewController {
             .store(in: &unifiedToggleInputCancellables)
     }
 
+    /// The content behind the moving card (NTP or focused logo) crossfades in place while the card glides over it.
+    /// Mode changes arrive inside an outer animation block, so every step here overrides the inherited timing.
+    private func crossFadeBackdropForTopFocusPOC() {
+        guard let backdrop = topFocusPOCBackdropView, let container = backdrop.superview else { return }
+        let snapshot = frozenImageSnapshot(of: backdrop)
+        UIView.performWithoutAnimation {
+            snapshot.frame = backdrop.frame
+            snapshot.isUserInteractionEnabled = false
+            container.insertSubview(snapshot, aboveSubview: backdrop)
+            backdrop.alpha = 0
+        }
+        logLottieAncestorsForTopFocusPOC(in: view)
+        topFocusPOCLogger.debug("[POC] crossfade backdrop=\(String(describing: type(of: backdrop)), privacy: .public) inheriting=\(UIView.inheritedAnimationDuration)")
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]) {
+            snapshot.alpha = 0
+        } completion: { _ in
+            snapshot.removeFromSuperview()
+        }
+        fadeInUnderGlidingCard(backdrop)
+        let lottie = firstVisibleLottie(in: backdrop)
+        viewCoordinator.topFocusPOCProbeExtra = { [weak backdrop, weak snapshot, weak lottie] in
+            var chain: [String] = []
+            var cursor: UIView? = lottie
+            while let current = cursor {
+                let opacity = current.layer.presentation()?.opacity ?? current.layer.opacity
+                if opacity < 0.999 || current === backdrop { chain.append("\(type(of: current))=\(String(format: "%.2f", opacity))") }
+                cursor = current.superview
+            }
+            let lottieY = lottie.map { $0.layer.presentation()?.frame.midY ?? 0 } ?? -1
+            return "bdKeys=\(backdrop?.layer.animationKeys() ?? []) bdA=\(backdrop?.layer.presentation()?.opacity ?? -1) snapA=\(snapshot?.layer.presentation()?.opacity ?? -1) lottieMidY=\(lottieY) chain=\(chain.joined(separator: ","))"
+        }
+    }
+
+    private func firstVisibleLottie(in root: UIView) -> UIView? {
+        var stack = [root]
+        while let next = stack.popLast() {
+            if String(describing: type(of: next)).contains("LottieAnimationView"), next.window != nil, !next.isHidden { return next }
+            stack.append(contentsOf: next.subviews)
+        }
+        return nil
+    }
+
+    /// The page's modules stay in place and fade in as the card glides over them, as the backdrop does.
+    private func fadeInNewTabPageModulesUnderGlidingCard() {
+        guard let page = newTabPageViewController as? NewTabPageInputTransitionSource,
+              page.focusedPose?.showsModules == true else { return }
+        page.focusedModuleViews.forEach(fadeInUnderGlidingCard)
+    }
+
+    /// Keyframes hold the view hidden for a moment; a delayed `UIView.animate` shows the end value during its delay.
+    private func fadeInUnderGlidingCard(_ backdrop: UIView) {
+        let reveal = CAKeyframeAnimation(keyPath: "opacity")
+        reveal.values = [0, 0, 1]
+        reveal.keyTimes = [0, 0.25, 1]
+        reveal.duration = 0.4
+        reveal.timingFunctions = [CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeOut)]
+        UIView.performWithoutAnimation { backdrop.alpha = 1 }
+        backdrop.layer.add(reveal, forKey: "topFocusPOCReveal")
+    }
+
+    /// `snapshotView` returns a live replica that keeps mirroring SwiftUI content as it moves; a bitmap stays put.
+    private func frozenImageSnapshot(of view: UIView) -> UIView {
+        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+        return UIImageView(image: image)
+    }
+
+    private func logLottieAncestorsForTopFocusPOC(in root: UIView) {
+        var stack = [root]
+        while let next = stack.popLast() {
+            stack.append(contentsOf: next.subviews)
+            guard String(describing: type(of: next)).contains("Lottie"), !next.isHidden, next.window != nil else { continue }
+            var chain: [String] = []
+            var cursor: UIView? = next
+            while let current = cursor {
+                chain.append("\(type(of: current))(a=\(current.alpha))")
+                cursor = current.superview
+            }
+            topFocusPOCLogger.debug("[POC] lottie frame=\(NSCoder.string(for: next.convert(next.bounds, to: nil)), privacy: .public) chain=\(chain.joined(separator: " < "), privacy: .public)")
+        }
+    }
+
+    /// The layer behind the card: the page while the inline NTP shows through, the focused content once it covers it.
+    private var topFocusPOCBackdropView: UIView? {
+        if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput, !isFocusedContentCoveringPage {
+            return redesignedNewTabPage?.view
+        }
+        return unifiedToggleInputCoordinator?.contentViewController.view
+    }
+
+    private var isFocusedContentCoveringPage: Bool {
+        let content: UIView = viewCoordinator.unifiedInputContentContainer
+        return !content.isHidden && content.alpha > 0.01
+    }
+
+    @discardableResult
+    private func moveTopFocusPOCCardIfNeeded(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
+        let pocMode = TopOmnibarFocusPOC.current
+        guard appSettings.currentAddressBarPosition == .top, pocMode != .off else { return false }
+        let wantsKeyboard = mode == .aiChat
+        guard wantsKeyboard != (viewCoordinator.topFocusPOCMode != nil) else { return false }
+        crossFadeBackdropForTopFocusPOC()
+        // The page's modules sit against the card, so they travel on the card's glide.
+        let moveModulesWithCard: () -> Void = { [weak self] in
+            self?.refreshFocusedNewTabPagePose(animated: false)
+            self?.fadeInNewTabPageModulesUnderGlidingCard()
+        }
+        // The content crossfades in place, so its insets for the new card position apply at once.
+        coordinator.contentViewController.placeContentWithoutAnimation {
+            if wantsKeyboard {
+                viewCoordinator.moveFocusedCardToKeyboardForTopFocusPOC(pocMode,
+                                                                       applyCardPosition: { coordinator.moveOmnibarCard(to: .bottom, inputMode: mode) },
+                                                                       alongsideCardLayout: moveModulesWithCard)
+            } else {
+                viewCoordinator.moveFocusedCardToTopForTopFocusPOC(applyCardPosition: { coordinator.moveOmnibarCard(to: .top, inputMode: mode) },
+                                                                   alongsideCardLayout: moveModulesWithCard)
+            }
+        }
+        return true
+    }
+
     func handleModeChange(_ mode: TextEntryMode) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         updateDuckAIKeyboardEdgeSweep()
 
-        if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
-            ntpAfterIdleInstrumentation.toggleUsedFromNTP(afterIdle: tab.openedAfterIdle)
-        }
-        postIdleSessionInstrumentation.toggleUsed()
-        recordNewTabPageSessionToggleSwitch(to: mode)
+        recordToggleUse(switchingTo: mode)
         if coordinator.isOmnibarSession, let page = redesignedNewTabPage {
             page.selectedInputMode = mode
         }
@@ -725,6 +851,14 @@ extension MainViewController {
         updateFloatingReturnKeyVisibility()
     }
 
+    func recordToggleUse(switchingTo mode: TextEntryMode) {
+        if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
+            ntpAfterIdleInstrumentation.toggleUsedFromNTP(afterIdle: tab.openedAfterIdle)
+        }
+        postIdleSessionInstrumentation.toggleUsed()
+        recordNewTabPageSessionToggleSwitch(to: mode)
+    }
+
     func handleOmnibarModeChange(_ mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
         // The empty-state logo morph is driven by the SwiftUI host (`FocusedLogoModel`) off the committed
         // mode — no manager animation here.
@@ -733,6 +867,7 @@ extension MainViewController {
         adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
         unifiedToggleInputCoordinator?.syncContentInputMode(mode)
         updateFloatingReturnKeyVisibility()
+        moveTopFocusPOCCardIfNeeded(for: mode, coordinator: coordinator)
         guard viewCoordinator.newTabPageInputPresentation.transition == .inlineInput else { return }
         // The card can report its new height before the toolbar change has laid out; measure again once it has.
         DispatchQueue.main.async { [weak self] in
@@ -1667,10 +1802,13 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         if tapped {
             onExperimentalAddressBarTapped()
         }
-        let position: UnifiedToggleInputCardPosition = appSettings.currentAddressBarPosition == .bottom ? .bottom : .top
         let inputMode = textEntryMode
             ?? tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) }
             ?? .search
+        let pocMode = TopOmnibarFocusPOC.current
+        let isPOCActive = appSettings.currentAddressBarPosition == .top && pocMode != .off && inputMode == .aiChat
+        viewCoordinator.topFocusPOCMode = isPOCActive ? pocMode : nil
+        let position: UnifiedToggleInputCardPosition = (appSettings.currentAddressBarPosition == .bottom || isPOCActive) ? .bottom : .top
         let isToggleEnabled = isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
         coordinator.updateToggleEnabled(isToggleEnabled)
         resetSERPFlowForQuery(currentText)

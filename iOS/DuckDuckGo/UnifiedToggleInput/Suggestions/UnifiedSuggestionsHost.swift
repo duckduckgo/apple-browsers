@@ -36,6 +36,7 @@ final class UnifiedSuggestionsHost {
     /// Tap-ahead arrow direction follows the UTI's live position, so it's mutable (not just the
     /// config's install-time value, which is stale once the bar position is finalized).
     private var isAddressBarAtBottom: Bool
+    private var placesEscapeHatchAboveInput = false
     private var hostingController: UIHostingController<UnifiedSuggestionsView>?
     private var escapeHatchTopInset: CGFloat = 0
     private var escapeHatch: EscapeHatchModel?
@@ -46,6 +47,7 @@ final class UnifiedSuggestionsHost {
     private let logoReveal: FocusedLogoRevealScheduler
     /// True while a mode switch or an expand runs, so its inset changes move the content with Core Animation.
     private var slidesContentWithCoreAnimation = false
+    private var placesContentWithoutAnimation = false
     private var isChangingInputMode = false
     private var heldModeChangeLayers: [HeldLayerAnimation] = []
     private var modeChangeAnimator: UIViewPropertyAnimator?
@@ -235,6 +237,14 @@ final class UnifiedSuggestionsHost {
         changes()
     }
 
+    /// Content placed inside `changes` takes its final layout at once, whatever animation surrounds it.
+    func placeContentWithoutAnimation(_ changes: () -> Void) {
+        let wasPlacing = placesContentWithoutAnimation
+        placesContentWithoutAnimation = true
+        defer { placesContentWithoutAnimation = wasPlacing }
+        changes()
+    }
+
     func performInputModeChange(to mode: TextEntryMode, contentLayers: [CALayer] = [], onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {
         stopModeChangeAnimator()
         viewModel.prepareLogoModeChange(to: mode)
@@ -391,6 +401,12 @@ final class UnifiedSuggestionsHost {
         rebuildRootView()
     }
 
+    func setPlacesEscapeHatchAboveInput(_ value: Bool) {
+        guard placesEscapeHatchAboveInput != value else { return }
+        placesEscapeHatchAboveInput = value
+        rebuildRootView()
+    }
+
     /// Single-host path: the content inset the container would otherwise set on the swipe-container
     /// parent VC. Combined with the escape-hatch inset since there's no intermediate container here.
     func setContentInsets(_ insets: UIEdgeInsets) {
@@ -401,16 +417,19 @@ final class UnifiedSuggestionsHost {
     private func applyCombinedInsets() {
         let top = escapeHatchTopInset + contentInsets.top
         let contentTopInset = usesScrollableEscapeHatch ? top : 0
-        let duration = UIView.inheritedAnimationDuration
+        let duration = placesContentWithoutAnimation ? 0 : UIView.inheritedAnimationDuration
         let delta = contentTopInset - viewModel.contentTopInset
         let coreAnimatedContentView = coreAnimatedContentView(moving: delta, duration: duration)
-        let suppressesUIKitAnimations = slidesContentWithCoreAnimation && usesScrollableEscapeHatch
+        let suppressesUIKitAnimations = (slidesContentWithCoreAnimation && usesScrollableEscapeHatch) || placesContentWithoutAnimation
         let animation: Animation? = coreAnimatedContentView == nil && duration > 0 && !UIAccessibility.isReduceMotionEnabled
             ? .easeInOut(duration: duration) : nil
         let updateLayout = { [self] in
             // Each publish re-lays out the whole suggestions list, which can exceed the scene-snapshot watchdog.
             if viewModel.chromeInsetTop != top {
                 viewModel.chromeInsetTop = top
+            }
+            if viewModel.inputBottomClearance != contentInsets.bottom {
+                viewModel.inputBottomClearance = contentInsets.bottom
             }
             withAnimation(animation) {
                 if viewModel.contentTopInset != contentTopInset {
@@ -539,6 +558,7 @@ final class UnifiedSuggestionsHost {
         UnifiedSuggestionsView(
             viewModel: viewModel,
             isAddressBarAtBottom: isAddressBarAtBottom,
+            placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
             favoritesPresentation: favoritesPresentation,
             usesScrollableEscapeHatch: usesScrollableEscapeHatch,
             usesRedesignedNewTabPageLayout: redesignedFocusedSurface != nil,

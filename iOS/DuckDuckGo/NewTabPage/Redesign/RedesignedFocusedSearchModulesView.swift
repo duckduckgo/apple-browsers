@@ -19,6 +19,7 @@
 
 import DesignResourcesKit
 import SwiftUI
+import UIComponents
 
 struct RedesignedFocusedSearchModulesView: View {
     /// Set when no live page sits behind the editor (a loaded web page), so this view draws the modules itself.
@@ -29,6 +30,9 @@ struct RedesignedFocusedSearchModulesView: View {
     var showsEscapeHatch = true
     var syncPromo: AnyView?
     var isAddressBarAtBottom = false
+    /// The input card sits at the bottom, so the hatch sits right above it instead of leading the content.
+    var placesEscapeHatchAboveInput = false
+    var inputBottomClearance: CGFloat = 0
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
     var onEscapeHatchGeometryChange: ((EmbeddedEscapeHatchGeometry?) -> Void)?
@@ -37,16 +41,10 @@ struct RedesignedFocusedSearchModulesView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
-                    if let escapeHatch {
-                        RedesignedEscapeHatchView(model: escapeHatch)
-                            .modifier(EmbeddedEscapeHatchGeometryReader())
-                            .frame(maxWidth: .infinity)
+                    if let escapeHatch, !placesEscapeHatchAboveInput {
+                        escapeHatchView(escapeHatch)
                             .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
-                            .padding(.horizontal, 16)
-                            .opacity(showsEscapeHatch ? 1 : 0)
-                            .allowsHitTesting(showsEscapeHatch)
-                            .accessibilityHidden(!showsEscapeHatch)
-                            .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+                            .transition(.identity)
                     }
                     if let embeddedModules {
                         RedesignedNewTabPageModulesView(favoritesModel: embeddedModules.favoritesModel)
@@ -78,6 +76,7 @@ struct RedesignedFocusedSearchModulesView: View {
                 .animation(nil, value: embeddedModules?.isVisible)
                 .animation(nil, value: showsEscapeHatch)
                 .animation(nil, value: recentChats != nil)
+                .animation(nil, value: placesEscapeHatchAboveInput)
                 .modifier(FocusedContentGeometryGroup(isEnabled: usesScrollableEscapeHatch))
                 .modifier(FocusedContentTopInset(topInset: contentTopInset,
                                                  fixedTopInset: fixedContentTopInset,
@@ -92,6 +91,33 @@ struct RedesignedFocusedSearchModulesView: View {
             .modifier(FocusedContentVerticalBounce(isEnabled: usesScrollableEscapeHatch))
             .scrollDismissesKeyboardIfAvailable()
         }
+        // The reader spans the whole area above the input; the scroll view only spans its content.
+        .overlay(alignment: .bottom) {
+            if let escapeHatch, placesEscapeHatchAboveInput {
+                escapeHatchAboveInput(escapeHatch)
+            }
+        }
+    }
+
+    /// Placed from the host's bottom edge, so it lands with the card instead of riding the safe area's animation.
+    private func escapeHatchAboveInput(_ escapeHatch: EscapeHatchModel) -> some View {
+        escapeHatchView(escapeHatch)
+            .padding(.bottom, inputBottomClearance + Metrics.escapeHatchGapAboveInput)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea(.container, edges: .bottom)
+            .transition(.identity)
+    }
+
+    private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {
+        RedesignedEscapeHatchView(model: escapeHatch)
+            // Only the hatch leading the content reports its place, so the logo keeps clear of it.
+            .if(!placesEscapeHatchAboveInput) { $0.modifier(EmbeddedEscapeHatchGeometryReader()) }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .opacity(showsEscapeHatch ? 1 : 0)
+            .allowsHitTesting(showsEscapeHatch)
+            .accessibilityHidden(!showsEscapeHatch)
+            .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
     }
 
     /// Lines the first module up with where the page draws it in Search mode.
@@ -104,6 +130,7 @@ struct RedesignedFocusedSearchModulesView: View {
     private enum Metrics {
         /// The UTI card's 8pt bottom margin plus the container's 4pt top bar clearance.
         static let topBarInputBottomMargin: CGFloat = 12
+        static let escapeHatchGapAboveInput: CGFloat = 8
     }
 }
 

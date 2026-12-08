@@ -27,6 +27,7 @@ struct UnifiedSuggestionsView: View {
 
     @ObservedObject var viewModel: UnifiedSuggestionsViewModel
     let isAddressBarAtBottom: Bool
+    var placesEscapeHatchAboveInput = false
     let favoritesPresentation: FocusedFavoritesPresentation
     var usesScrollableEscapeHatch = true
     var usesRedesignedNewTabPageLayout = false
@@ -100,6 +101,8 @@ struct UnifiedSuggestionsView: View {
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
+                                                   placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
+                                                   inputBottomClearance: viewModel.inputBottomClearance,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
                                                    // The hidden hatch has no logo to place, so it reports no geometry.

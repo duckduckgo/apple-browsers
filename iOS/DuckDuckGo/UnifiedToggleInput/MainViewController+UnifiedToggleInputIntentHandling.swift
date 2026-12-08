@@ -235,7 +235,8 @@ private extension MainViewController {
         // Measure the resting omnibar pill + placeholder text before ownership transfer detaches the
         // omnibar from the toolbar (bottom floating), so the collapsed UTI pose and its text can
         // align to them with no hand-off snap. Measured live first; once detached it reads `nil`.
-        let omnibarPillWindowFrame = coordinator.cardPosition.isBottom ? currentOmnibarPillWindowFrame() : nil
+        let isBottomBarHandoff = coordinator.cardPosition.isBottom && viewCoordinator.topFocusPOCMode == nil
+        let omnibarPillWindowFrame = isBottomBarHandoff ? currentOmnibarPillWindowFrame() : nil
         coordinator.viewController.omnibarPillWindowFrame = omnibarPillWindowFrame
         let omnibarPlaceholderWindowX = currentOmnibarPlaceholderWindowX()
         // Cached so the symmetric dismiss can slide the text back onto the omnibar even though the

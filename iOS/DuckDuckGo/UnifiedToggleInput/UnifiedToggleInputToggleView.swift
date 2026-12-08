@@ -317,6 +317,16 @@ final class UnifiedToggleInputToggleView: UIView {
         }
     }
 
+    /// Restarts an in-flight selection slide from where it is on screen, on the caller's animation block.
+    func restartIndicatorSlideFromCurrentPosition() {
+        let onScreenFrame = indicator.layer.presentation()?.frame ?? indicator.frame
+        topFocusPOCLogger.debug("[POC] pillRestart pres=\(String(describing: self.indicator.layer.presentation()?.frame), privacy: .public) model=\(String(describing: self.indicator.frame), privacy: .public) keys=\(self.indicator.layer.animationKeys() ?? [], privacy: .public)")
+        indicator.layer.removeAllAnimations()
+        UIView.performWithoutAnimation { indicator.frame = onScreenFrame }
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
+
     private func updateButtonAppearance() {
         // Icons are template-rendered so they inherit the text color — no per-state image swap needed.
     }

@@ -437,6 +437,12 @@ extension MainViewFactory {
     final class UnifiedInputContentContainer: UIView {
         var passesTouchThrough: ((CGPoint) -> Bool)?
 
+        override var alpha: CGFloat {
+            didSet {
+                topFocusPOCLogger.debug("[POC] content alpha \(oldValue) -> \(self.alpha) inh=\(UIView.inheritedAnimationDuration)")
+            }
+        }
+
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
             guard !isHidden, isUserInteractionEnabled, alpha > 0.01, passesTouchThrough?(point) != true else { return nil }
             return super.hitTest(point, with: event)

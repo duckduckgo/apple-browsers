@@ -267,7 +267,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
-    private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom
+    private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom {
+        didSet { syncBottomInputCard() }
+    }
     private(set) var isInputVisibleForKeyboard: Bool = true
     /// Window-space X of the resting omnibar placeholder text, captured at focus time (before the
     /// bottom floating omnibar is detached from the toolbar). Reused on dismiss to slide the UTI
@@ -369,7 +371,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var onWillActivateFromOmnibar: (() -> Void)?
 
-    var onNewTabPageRestingModePicked: (() -> Void)?
+    var onNewTabPageRestingModePicked: ((TextEntryMode) -> Void)?
+
+    /// How far the focused content reaches below a card held at the bottom, e.g. behind the toolbar holding it up.
+    var contentExtentBelowBottomCard: (() -> CGFloat)?
 
     private var isOmnibarNewAIChatPrompt: Bool {
         isOmnibarSession && inputMode == .aiChat && !hasSubmittedPrompt
@@ -1807,6 +1812,23 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         requestOmnibarInputFocus(isRequestValid: isFocusRequestValid, completion: onFocus, allowsInactive: allowsInactiveFocus)
     }
 
+    /// POC: fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
+    var onModeChangeStarted: ((TextEntryMode) -> Void)?
+
+    /// POC: moves a focused omnibar card between the top bar and the keyboard; returns its new editing height.
+    /// `inputMode` is the mode the user just picked: it commits first, so nothing (toggle pill, toolbar,
+    /// "Ask" label) re-applies the previous mode mid-glide.
+    func moveOmnibarCard(to position: UnifiedToggleInputCardPosition, inputMode: TextEntryMode) -> CGFloat {
+        guard isOmnibarSession, cardPosition != position else { return editingHeight() }
+        // Runs inside the caller's glide, so the card resizes, and the toggle slides, on the same spring as it moves.
+        viewController.restartToggleSlideFromCurrentPosition()
+        updateInputMode(inputMode, animated: true)
+        cardPosition = position
+        viewController.apply(computeRenderState().viewConfig, animated: false)
+        viewController.view.layoutIfNeeded()
+        return editingHeight()
+    }
+
     /// Resumes the existing editor without resetting its draft, mode, tools, or entrance presentation.
     func restoreOmnibarInputOnAppOpen(isRequestValid: @escaping () -> Bool = { true }, completion: @escaping (Bool) -> Void) {
         guard isOmnibarSession, !isOnboardingLocked, isRequestValid() else {
@@ -2264,11 +2286,16 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // constraint) while editing, so the content inset animates in lockstep with the
         // input instead of chasing transient frame values mid-animation.
         let utiHeight = isInputEditing ? editingHeight() : viewController.view.frame.height
+        syncBottomInputCard()
         if cardPosition == .top {
             contentViewController.setContentInset(top: utiHeight, bottom: 0)
         } else {
-            contentViewController.setContentInset(top: 0, bottom: utiHeight)
+            contentViewController.setContentInset(top: 0, bottom: utiHeight + (contentExtentBelowBottomCard?() ?? 0))
         }
+    }
+
+    private func syncBottomInputCard() {
+        contentViewController.setIsInputCardAtBottom(cardPosition == .bottom)
     }
 
     func syncContentInputMode(_ mode: TextEntryMode, animated: Bool = true) {
@@ -3122,13 +3149,13 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
+        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "TopFocusPOC").debug("[POC] timing didChangeMode t=\(CACurrentMediaTime(), privacy: .public) parked=\(self.isParkedOnNewTabPage, privacy: .public)")
         if isParkedOnNewTabPage {
-            // No suggestions show at rest, and the host starts editing right away,
-            // so an animated switch in the page would only play before the card leaves.
-            updateInputMode(mode, animated: false)
-            onNewTabPageRestingModePicked?()
+            // The session applies the picked mode once the card has left the page, so the page never resizes for it.
+            onNewTabPageRestingModePicked?(mode)
             return
         }
+        onModeChangeStarted?(mode)
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
             if vc.isInputExpanded {

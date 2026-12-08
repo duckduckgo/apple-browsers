@@ -181,8 +181,10 @@ extension MainViewController {
         // The first layout after the reparent can land inside a running animation, which would crossfade the toggle labels.
         UIView.performWithoutAnimation {
             if inputViewController.parent !== self {
-                inputViewController.detachFromParent()
-                installUnifiedToggleInputViewController(inputViewController)
+                inputViewController.moveBetweenParents {
+                    inputViewController.detachFromParent()
+                    installUnifiedToggleInputViewController(inputViewController)
+                }
             }
             coordinator.unparkFromNewTabPage()
             viewCoordinator.unifiedToggleInputContainer.layoutIfNeeded()
@@ -209,19 +211,31 @@ extension MainViewController {
     }
 
     /// The single way a resting pick (tap, mode, attachment) starts a session.
-    func scheduleRestingNewTabPageActivation() {
+    func scheduleRestingNewTabPageActivation(in pickedMode: TextEntryMode? = nil) {
+        topFocusPOCLogger.debug("[POC] timing restingPick t=\(CACurrentMediaTime(), privacy: .public)")
         // The resting card never edits in place: the session runs in the chrome. The text control must finish
         // refusing focus before the input is moved there, and a mode pick arrives inside the toggle's own
         // animation, where starting the travel would animate its starting pose too.
         DispatchQueue.main.async { [weak self] in
-            self?.activateRestingNewTabPageInput()
+            self?.activateRestingNewTabPageInput(in: pickedMode)
         }
     }
 
-    private func activateRestingNewTabPageInput() {
+    private func activateRestingNewTabPageInput(in pickedMode: TextEntryMode?) {
         guard let coordinator = unifiedToggleInputCoordinator, coordinator.isParkedOnNewTabPage,
               let page = newTabPageViewController else { return }
-        newTabPageDidRequestSearch(page, textEntryMode: coordinator.inputMode)
+        let start = CACurrentMediaTime()
+        topFocusPOCLogger.debug("[POC] timing restingActivate start t=\(start, privacy: .public)")
+        if let pickedMode {
+            recordRestingModePick(pickedMode)
+        }
+        newTabPageDidRequestSearch(page, textEntryMode: pickedMode ?? coordinator.inputMode)
+        topFocusPOCLogger.debug("[POC] timing restingActivate took=\(Int((CACurrentMediaTime() - start) * 1000), privacy: .public)ms")
+    }
+
+    private func recordRestingModePick(_ mode: TextEntryMode) {
+        recordToggleUse(switchingTo: mode)
+        redesignedNewTabPage?.selectedInputMode = mode
     }
 
     private func parkUnifiedToggleInput(in slot: NewTabPageInputSlotViewController, coordinator: UnifiedToggleInputCoordinator) {
@@ -233,7 +247,7 @@ extension MainViewController {
         // The first layout after the reparent can land inside a running animation, which would slide the toggle labels in.
         UIView.performWithoutAnimation {
             coordinator.parkOnNewTabPage(inputMode: mode)
-            slot.park(inputViewController)
+            inputViewController.moveBetweenParents { slot.park(inputViewController) }
             resizeNewTabPageInputSlot()?.view.layoutIfNeeded()
         }
     }

@@ -657,7 +657,7 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         applyScrollInsets()
     }
 
-    private var focusedModuleViews: [UIView] {
+    var focusedModuleViews: [UIView] {
         blocks.filter { Self.focusedModuleIDs.contains($0.id) }.compactMap { $0.viewController.view }
     }
 

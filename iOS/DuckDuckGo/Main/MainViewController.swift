@@ -2285,6 +2285,10 @@ class MainViewController: UIViewController {
         } else {
             animateAccessoryChange = false
         }
+        topFocusPOCLogger.debug("[POC] keyboardWillChangeFrame end=\(String(describing: keyboard.frame), privacy: .public) dur=\(keyboard.duration)")
+        viewCoordinator.animateTopFocusPOCAlongsideKeyboard(duration: keyboard.duration,
+                                                            curveRaw: keyboard.animationCurve.rawValue,
+                                                            keyboardVisible: view.convert(keyboard.frame, from: nil).minY < view.bounds.maxY)
         adjustUI(withKeyboardFrame: keyboard.frame,
                  in: animateAccessoryChange ? 0.25 : keyboard.duration,
                  animationCurve: animateAccessoryChange ? .curveEaseInOut : keyboard.animationCurve,
@@ -2377,7 +2381,8 @@ class MainViewController: UIViewController {
         }
 
         if !isNavigationBarEffectivelyAtBottom {
-            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession {
+            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, !TopOmnibarFocusPOC.isSessionActive {
+                topFocusPOCLogger.debug("[POC] adjustUI(top) navHeight \(self.viewCoordinator.constraints.navigationBarContainerHeight.constant) -> \(baseInputHeight)")
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
             return
@@ -7264,7 +7269,7 @@ extension MainViewController: OmniBarDelegate {
             isPrivacyProtectionEnabled = false
         }
 
-        return longPressBarMenuBuilder.makeOmniBarMenu(context: .init(
+        let baseMenu = longPressBarMenuBuilder.makeOmniBarMenu(context: .init(
             state: state,
             isFeatureEnabled: featureFlagger.isFeatureOn(.omniBarLongPressMenu),
             currentURL: currentTab?.url,
@@ -7312,6 +7317,7 @@ extension MainViewController: OmniBarDelegate {
                 self?.closeTabOnUserRequest(tab.tabModel)
             }
         ))
+        return UIMenu(title: "", children: [TopOmnibarFocusPOC.menuSection()] + (baseMenu?.children ?? []))
     }
 
     func onOmniBarLongPressMenuDisplayed() {

@@ -385,6 +385,34 @@ final class DownloadMetadataStoreTests: XCTestCase {
                        ["matching.zip", "unrelated.zip"])
     }
 
+    func testSiteClearMatchesStoredOriginAndSourceAcrossHostTypes() async throws {
+        let cases = [
+            (site: "www.example.com", origin: "Downloads.EXAMPLE.COM", source: "https://cdn.example.com/file"),
+            (site: "LOCALHOST", origin: "localhost", source: "http://localhost:8000/file"),
+            (site: "intranet", origin: "INTRANET", source: "http://intranet:8000/file"),
+            (site: "127.0.0.1", origin: "127.0.0.1", source: "http://127.0.0.1:8000/file"),
+            (site: "[2001:db8::7]", origin: "2001:DB8::7", source: "http://[2001:db8::7]:8000/file"),
+            (site: "2001:db8::7", origin: "[2001:DB8::7]", source: "http://[2001:db8::7]:8000/file")
+        ]
+
+        for testCase in cases {
+            let fixture = try Fixture()
+            defer { fixture.cleanUp() }
+            let store = fixture.makeStore()
+            try fixture.save("by-origin.zip", to: store, origin: .regular(siteDomain: testCase.origin))
+            try fixture.save("by-source.zip", to: store, origin: .regular(siteDomain: "example.net"), source: testCase.source)
+            try fixture.save("unrelated.zip", to: store, origin: .regular(siteDomain: "example.org"))
+
+            let before = try await store.searchableDownloads()
+            XCTAssertEqual(Set(before.map(\.fileName)), ["by-origin.zip", "by-source.zip", "unrelated.zip"], testCase.site)
+
+            try await store.clear(.sites([testCase.site]))
+
+            let remaining = try await store.searchableDownloads()
+            XCTAssertEqual(remaining.map(\.fileName), ["unrelated.zip"], testCase.site)
+        }
+    }
+
     func testUnavailableRegistryReadIsPropagated() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

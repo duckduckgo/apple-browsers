@@ -20,6 +20,7 @@
 import Combine
 import Common
 import Foundation
+import FoundationExtensions
 import os.log
 import Persistence
 
@@ -87,7 +88,6 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private let removeRegistryFile: () throws -> Void
     private let clearIntentURL: URL?
     private let isEnabled: () -> Bool
-    private let tld = TLD()
     private let observationLock = NSLock()
     private var downloadObservation: AnyCancellable?
 
@@ -103,6 +103,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private var deferredRestorations: [String: Entry] = [:]
     private var indexUnavailableForSession = false
 
+    private static let tld = TLD()
     private static let registryKey = "registry"
     private static let fileName = "DownloadMetadata.plist"
     private static let clearIntentName = "DownloadMetadataClearIntent"
@@ -162,8 +163,8 @@ final class DownloadMetadataStore: @unchecked Sendable {
             let sourceDomain: String?
             switch origin {
             case .regular(let siteDomain):
-                originatingSiteDomain = normalizedDomain(siteDomain)
-                sourceDomain = normalizedDomain(sourceURL?.host)
+                originatingSiteDomain = Self.normalizedSite(siteDomain)
+                sourceDomain = Self.normalizedSite(sourceURL?.host)
             case .fire, nil:
                 originatingSiteDomain = nil
                 sourceDomain = nil
@@ -295,7 +296,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
             case .all:
                 sites = nil
             case .sites(let domains):
-                let normalized = Set(domains.compactMap { self.normalizedDomain($0) })
+                let normalized = Set(domains.compactMap { Self.normalizedSite($0) })
                 guard !normalized.isEmpty else { return }
                 sites = normalized
             }
@@ -313,8 +314,15 @@ final class DownloadMetadataStore: @unchecked Sendable {
         }
     }
 
-    private func normalizedDomain(_ domain: String?) -> String? {
-        tld.eTLDplus1(domain?.lowercased())
+    static func normalizedSite(_ host: String?) -> String? {
+        guard let host = host?.lowercased(), !host.isEmpty else { return nil }
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            let address = String(host.dropFirst().dropLast())
+            if address.contains(":"), address.isValidIpHost {
+                return address
+            }
+        }
+        return tld.eTLDplus1(host) ?? host
     }
 
     private func matchesClear(_ sites: Set<String>?, originatingSiteDomain: String?, sourceDomain: String?) -> Bool {
@@ -326,8 +334,8 @@ final class DownloadMetadataStore: @unchecked Sendable {
         guard let sites else { return [:] }
         return entries.filter { _, entry in
             !matchesClear(sites,
-                          originatingSiteDomain: normalizedDomain(entry.originatingSiteDomain),
-                          sourceDomain: normalizedDomain(entry.sourceURL?.host))
+                          originatingSiteDomain: Self.normalizedSite(entry.originatingSiteDomain),
+                          sourceDomain: Self.normalizedSite(entry.sourceURL?.host))
         }
     }
 

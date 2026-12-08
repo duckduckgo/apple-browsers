@@ -115,14 +115,14 @@ struct NewTabPageBuilder {
                 model: NewTabPageWelcomeModel(greetingProvider: daxGreetingProvider,
                                              contextChanges: daxGreetingChanges))),
             NewTabPageInputSlotBlock(),
+            NewTabPageSwiftUIBlock(id: .escapeHatch,
+                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .favorites, rootView: RedesignedNewTabPageModulesView(
                 favoritesModel: favoritesModel,
                 onAddFavorite: {
                     guard let newTabPage else { return }
                     newTabPage.delegate?.newTabPageDidRequestAddFavorite(newTabPage)
                 })),
-            NewTabPageSwiftUIBlock(id: .escapeHatch,
-                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .messages,
                                   rootView: RedesignedNewTabPageMessagesView(messagesModel: messagesModel))
         ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel,

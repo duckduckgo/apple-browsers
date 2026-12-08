@@ -877,6 +877,7 @@ struct UserText {
     static let aiChatMenuOpenDuckAI = NSLocalizedString("duckai.menu.open-duck-ai", value: "Open Duck.ai", comment: "Duck.ai menu item to open Duck.ai")
     static let aiChatMenuNewChat = NSLocalizedString("duckai.menu.new-chat", value: "New Chat", comment: "Duck.ai menu item to start a new chat")
     static let aiChatMenuAskAboutPage = NSLocalizedString("duckai.menu.ask-about-page", value: "Ask About Page", comment: "Duck.ai menu item to open the sidebar and attach the current page's content")
+    static let aiChatMenuTranslateAndSummarize = NSLocalizedString("duckai.menu.translate-and-summarize", value: "Translate", comment: "Duck.ai menu item shown on a page in another language. It opens the sidebar with the page attached and asks Duck.ai to translate and summarize it")
     static let aiChatMenuOpenSidebar = NSLocalizedString("duckai.menu.open-sidebar", value: "Open Sidebar", comment: "Duck.ai menu item to open the sidebar when the current page's content can't be attached (e.g. the new tab page)")
     static let aiChatMenuCloseSidebar = NSLocalizedString("duckai.menu.close-sidebar", value: "Close Sidebar", comment: "Duck.ai menu item to close the sidebar (or detached window) when a chat is already open")
     static let aiChatMenuNewVoiceChat = NSLocalizedString("duckai.menu.new-voice-chat", value: "New Voice Chat", comment: "Duck.ai main menu item to start a new voice chat")
@@ -1241,6 +1242,24 @@ struct UserText {
         )
         return String(format: message, modelShortName)
     }
+    // MARK: - Duck.ai prompt suggestions
+
+    static let promptSuggestionsImageRemoveBackground = NSLocalizedString("aichat.promptSuggestions.image.remove-background", value: "Remove the background", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageCleanUp = NSLocalizedString("aichat.promptSuggestions.image.clean-up", value: "Clean up image", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageDescribe = NSLocalizedString("aichat.promptSuggestions.image.describe", value: "Describe this image", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageSketch = NSLocalizedString("aichat.promptSuggestions.image.sketch", value: "Turn into a sketch", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsFileSummarize = NSLocalizedString("aichat.promptSuggestions.file.summarize", value: "Summarize this file", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileKeyPoints = NSLocalizedString("aichat.promptSuggestions.file.key-points", value: "List the key points", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileTranslate = NSLocalizedString("aichat.promptSuggestions.file.translate", value: "Translate this file", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileActionItems = NSLocalizedString("aichat.promptSuggestions.file.action-items", value: "Find action items", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsCreateBirthdayCard = NSLocalizedString("aichat.promptSuggestions.create.birthday-card", value: "Make a birthday card", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateSticker = NSLocalizedString("aichat.promptSuggestions.create.sticker", value: "Design a sticker", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateComic = NSLocalizedString("aichat.promptSuggestions.create.comic", value: "Create a comic", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateSpace = NSLocalizedString("aichat.promptSuggestions.create.space", value: "Design your space", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateTextBirthdayCard = NSLocalizedString("aichat.promptSuggestions.create.birthday-card.text", value: "Make a birthday card for a [30th] birthday", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextSticker = NSLocalizedString("aichat.promptSuggestions.create.sticker.text", value: "Draw a sticker of [a duck wearing sunglasses]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextComic = NSLocalizedString("aichat.promptSuggestions.create.comic.text", value: "Create a comic strip of [a duck learning to surf]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextSpace = NSLocalizedString("aichat.promptSuggestions.create.space.text", value: "Redesign my living room in [a cozy, minimal style]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
     static let moreSearchSettings = NSLocalizedString("settings.more-search-settings", value: "More Search Settings", comment: "The button name in preferences for More Search Settings")
     static let moreSearchSettingsDescription = NSLocalizedString("settings.more-search-settings.description", value: "Customize your language, region, and more.", comment: "Subtitle of the 'More Search Settings' button")
     static let moreSearchSettingsLink = NSLocalizedString("settings.more-search-settings.link", value: "Open DuckDuckGo Search Settings", comment: "Button to open Search Settings on duckduckgo.com")
@@ -1794,17 +1813,6 @@ struct UserText {
     static let websitePermissionsDefaultAccessibilityLabel = NSLocalizedString("preferences.website-permissions.default.accessibility", value: "Default behavior for %@", comment: "Accessibility label for the default behavior radio group, %@ is the permission name")
     // MARK: - Duck.ai browser tool permission prompt
 
-    static let translateOfferTitle = NSLocalizedString("translate-offer.title", value: "Translate this page with Duck.ai?", comment: "Title of the pop-up that offers to translate a page in another language with Duck.ai")
-    static func translateOfferDetail(userLanguage: String) -> String {
-        let localized = NSLocalizedString("translate-offer.detail", value: "Get a summary of this page in %@ and continue the conversation.", comment: "Body of the pop-up that offers to translate a page with Duck.ai. Parameter is the user's language name, e.g. English")
-        return String(format: localized, userLanguage)
-    }
-    static func translateOfferDontAskAgain(pageLanguage: String) -> String {
-        let localized = NSLocalizedString("translate-offer.dont-ask-again", value: "Don't ask again for %@", comment: "Checkbox in the pop-up that offers to translate a page with Duck.ai. Parameter is the page's language name, e.g. Spanish")
-        return String(format: localized, pageLanguage)
-    }
-    static let translateOfferNoThanks = NSLocalizedString("translate-offer.no-thanks", value: "No Thanks", comment: "Button in the pop-up that offers to translate a page with Duck.ai. It closes the pop-up without translating")
-    static let translateOfferTranslate = NSLocalizedString("translate-offer.translate", value: "Translate", comment: "Button in the pop-up that offers to translate a page with Duck.ai. It opens Duck.ai to translate and summarize the page")
     static let browserToolInUse = NSLocalizedString("browser-tool.in-use", value: "Duck.ai is using a browser tool", comment: "Tooltip on the tab bar icon shown while Duck.ai runs a browser tool")
     static let browserToolPermissionAllowOnce = NSLocalizedString("browser-tool.permission.allow-once", value: "Allow once", comment: "Duck.ai browser tool permission prompt button that lets one tool call run")
     static let browserToolPermissionTitleListOpenTabs = NSLocalizedString("browser-tool.permission.title.list-open-tabs", value: "Allow Duck.ai to see your open tabs?", comment: "Duck.ai browser tool permission prompt title")
@@ -1852,14 +1860,6 @@ struct UserText {
         let localized = NSLocalizedString("browser-tool.settings.reset-tool", value: "Reset %@ to default", comment: "Accessibility label of the button that resets one browser tool permission to its default. Parameter is the tool name, e.g. Search Downloads")
         return String(format: localized, toolName)
     }
-    static let translatePagesSettingsTitle = NSLocalizedString("translate-pages.settings.title", value: "Translate Pages", comment: "Name of the Browser Access setting for offering to translate pages with Duck.ai")
-    /// What precedes the language menu link in the Translate Pages detail.
-    static let translatePagesSettingsDetailPrefix = NSLocalizedString("translate-pages.settings.detail", value: "Summarize pages that aren't in %@", comment: "Detail of the Translate Pages setting. The parameter is replaced by a menu link naming the user's language and the languages excluded from the offer, e.g. English, Spanish")
-        .replacingOccurrences(of: "%@", with: "")
-        .trimmingCharacters(in: .whitespaces)
-    static let translatePagesSettingsSystemLanguage = NSLocalizedString("translate-pages.settings.system-language", value: "System Language", comment: "Label next to the user's language in the Translate Pages language menu; it is always checked")
-    static let translatePagesSettingsAlwaysAsk = NSLocalizedString("translate-pages.settings.always-ask", value: "Always Ask", comment: "Translate Pages dropdown option to offer translation on pages in other languages")
-    static let translatePagesSettingsNeverAsk = NSLocalizedString("translate-pages.settings.never-ask", value: "Never Ask", comment: "Translate Pages dropdown option to never offer translation")
     static let browserToolPanelScope = NSLocalizedString("browser-tool.panel.scope", value: "These apply to every site and chat.", comment: "Note at the bottom of the Browser Permissions panel opened from the Duck.ai button menu")
     static let browserToolPanelAllDefault = NSLocalizedString("browser-tool.panel.all-default", value: "All browser permissions are back to their defaults.", comment: "Note at the bottom of the Browser Permissions panel once every browser tool permission is back to its default")
     static let browserToolPanelManageInSettings = NSLocalizedString("browser-tool.panel.manage-in-settings", value: "Manage in Settings", comment: "Link in the Browser Permissions panel that opens the Browser Permissions section in Settings")

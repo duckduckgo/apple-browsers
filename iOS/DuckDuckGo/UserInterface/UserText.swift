@@ -1861,6 +1861,7 @@ public struct UserText {
     // Escape Hatch (Return to Tab Card)
     public static let escapeHatchShowAllTabs = NSLocalizedString("escapeHatch.showAllTabs.label", value: "Show All Tabs", comment: "Button in the Return to module header that opens the tab switcher")
     public static let escapeHatchReturnToLabel = NSLocalizedString("escapeHatch.returnTo.label", value: "Return to…", comment: "Label shown on the escape hatch card above the tab title")
+    public static let escapeHatchRedesignedReturnToLabel = NSLocalizedString("escapeHatch.returnTo.redesigned.label", value: "Return to", comment: "Label shown on the redesigned New Tab Page escape hatch card above the tab title")
     public static let escapeHatchReturnToAccessibilityLabelFormat = NSLocalizedString("escapeHatch.returnTo.accessibility.label", value: "Return to %@", comment: "Accessibility label for escape hatch card; %@ is the tab title")
     public static let escapeHatchReturnToWithSubtitleAccessibilityLabelFormat = NSLocalizedString("escapeHatch.returnTo.withSubtitle.accessibility.label", value: "Return to %@, %@", comment: "Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain")
     public static let escapeHatchAccessibilityHint = NSLocalizedString("escapeHatch.accessibility.hint", value: "Switches to this tab", comment: "Accessibility hint for the escape hatch card")
@@ -3608,7 +3609,7 @@ public struct UserText {
     }
 
     public static let translationDownloadSheetTitle = NSLocalizedString("translation.download-sheet.title.language-pack", value: "Download Language Pack?", comment: "Title of the sheet asking to download what's needed to translate pages in a language on the device")
-    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.this-language", value: "This one-time download lets you translate pages in this language privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
+    public static let translationDownloadSheetMessage = NSLocalizedString("translation.download-sheet.message.privately", value: "This one-time download lets you translate pages privately on your device.", comment: "Explains the language pack download in the translation sheet; the language is named on the line below")
 
     public static func translationDownloadSheetLanguage(_ languages: String) -> String {
         let message = NSLocalizedString("translation.download-sheet.language", value: "Language: %@", comment: "Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English")

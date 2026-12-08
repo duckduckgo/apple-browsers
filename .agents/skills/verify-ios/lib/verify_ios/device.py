@@ -179,12 +179,15 @@ class Device:
                                     "-derivedDataPath", RUNNER_DD]))
         source = env.source_stamp() if app else None
         runner_source = env.runner_stamp() if runner else None
-        st = env.load_state()
-        app_rec, runner_rec = st.get("appBuild") or {}, st.get("runnerBuild") or {}
-        out["upToDate"] = [part for part, current in (
-            ("app", source and app_rec.get("source") == source and app_rec.get("stat") == _stat(f"{APP}/DuckDuckGo")),
-            ("runner", runner_source and runner_rec.get("source") == runner_source and _has_xctestrun()))
-            if current]   # the same checks as check_build_current, from stamps computed here anyway and no hashing
+        try:   # only for the usage pixel, so it never fails a build
+            st = env.load_state()
+            app_rec, runner_rec = st.get("appBuild") or {}, st.get("runnerBuild") or {}
+            out["upToDate"] = [part for part, current in (
+                ("app", source and app_rec.get("source") == source and app_rec.get("stat") == _stat(f"{APP}/DuckDuckGo")),
+                ("runner", runner_source and runner_rec.get("source") == runner_source and _has_xctestrun()))
+                if current]   # the same checks as check_build_current, from stamps computed here anyway and no hashing
+        except Exception:
+            pass
         for name, cmd in jobs:
             log = f"{HOME}/logs/{name}-build.log"
             t0 = time.time()

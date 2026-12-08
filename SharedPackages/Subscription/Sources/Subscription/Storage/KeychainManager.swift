@@ -28,7 +28,7 @@ import UIKit
 import AppKit
 #endif
 
-public extension Logger {
+extension Logger {
     private static let subscriptionSubsystem = "Subscription"
     static let keychainManager = Logger(subsystem: Self.subscriptionSubsystem, category: "KeychainManager")
 }

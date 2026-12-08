@@ -25,14 +25,18 @@ public extension NSNotification.Name {
     static let openPersonalInformationRemoval = Notification.Name("com.duckduckgo.subscription.open.personal-information-removal")
     static let openIdentityTheftRestoration = Notification.Name("com.duckduckgo.subscription.open.identity-theft-restoration")
 
+    static let availableAppStoreProductsDidChange = Notification.Name("com.duckduckgo.subscription.AvailableAppStoreProductsDidChange")
+    static let userDidPurchaseSubscription = Notification.Name("com.duckduckgo.subscription.UserDidPurchase")
+}
+
+extension NSNotification.Name {
+
     static let accountDidSignIn = Notification.Name("com.duckduckgo.subscription.AccountDidSignIn")
     static let accountDidSignOut = Notification.Name("com.duckduckgo.subscription.AccountDidSignOut")
     /// Subscription features or user entitlements did change.
     /// Note: do not use the entitlements in userInfo as source of truth but always fetch new ones
     static let entitlementsDidChange = Notification.Name("com.duckduckgo.subscription.EntitlementsDidChange")
     static let subscriptionDidChange = Notification.Name("com.duckduckgo.subscription.SubscriptionDidChange")
-    static let availableAppStoreProductsDidChange = Notification.Name("com.duckduckgo.subscription.AvailableAppStoreProductsDidChange")
-    static let userDidPurchaseSubscription = Notification.Name("com.duckduckgo.subscription.UserDidPurchase")
 }
 
 public enum UserDidPurchaseSubscriptionUserInfoKey {
@@ -40,21 +44,21 @@ public enum UserDidPurchaseSubscriptionUserInfoKey {
     public static let isFreeTrial = "isFreeTrial"
 }
 
-public struct EntitlementsDidChangePayload {
+struct EntitlementsDidChangePayload {
 
     private let entitlementsKey = "entitlements"
-    public static let userInitiatedEntitlementChangeKey = "userInitiatedEntitlementChange"
+    static let userInitiatedEntitlementChangeKey = "userInitiatedEntitlementChange"
 
-    public let entitlements: [SubscriptionEntitlement]
-    public var notificationUserInfo: [AnyHashable: Any] {
+    let entitlements: [SubscriptionEntitlement]
+    var notificationUserInfo: [AnyHashable: Any] {
         return [entitlementsKey: entitlements]
     }
 
-    public init(entitlements: [SubscriptionEntitlement]) {
+    init(entitlements: [SubscriptionEntitlement]) {
         self.entitlements = entitlements
     }
 
-    public init?(notificationUserInfo: [AnyHashable: Any]) {
+    init?(notificationUserInfo: [AnyHashable: Any]) {
         guard let entitlements = notificationUserInfo[entitlementsKey] as? [SubscriptionEntitlement] else {
                   assertionFailure("Missing required payload entitlements")
                   return nil

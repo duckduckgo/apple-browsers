@@ -25,6 +25,7 @@ import Common
 final class SubscriptionFactoryTests: XCTestCase {
 
     private var userDefaults: UserDefaults!
+    private var debugSettings: SubscriptionDebugSettings { SubscriptionDebugSettings(userDefaults: userDefaults) }
     private var isInternalUser = false
 
     override func setUp() {
@@ -119,7 +120,7 @@ final class SubscriptionFactoryTests: XCTestCase {
 
     func testPurchaseOverrides_internalUserOnStaging_withNoOverride_areOff() {
         isInternalUser = true
-        userDefaults.storefrontRegionOverride = nil
+        debugSettings.storefrontRegionOverride = nil
 
         XCTAssertEqual(enabledOverrides(on: .staging), [])
     }
@@ -127,34 +128,34 @@ final class SubscriptionFactoryTests: XCTestCase {
     func testPurchaseOverrides_internalUserOnStaging_followTheStoredOverrides() {
         isInternalUser = true
 
-        userDefaults.storefrontRegionOverride = .usa
+        debugSettings.storefrontRegionOverride = .usa
         XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionUSARegionOverride])
 
-        userDefaults.storefrontRegionOverride = .restOfWorld
+        debugSettings.storefrontRegionOverride = .restOfWorld
         XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionROWRegionOverride])
 
-        userDefaults.storefrontRegionOverride = nil
-        userDefaults.noSubscriptionProductsOverride = true
+        debugSettings.storefrontRegionOverride = nil
+        debugSettings.noSubscriptionProductsOverride = true
         XCTAssertEqual(enabledOverrides(on: .staging), [.useSubscriptionNoProductsOverride])
     }
 
     func testPurchaseOverrides_forANonInternalUser_areOff() {
-        userDefaults.storefrontRegionOverride = .usa
-        userDefaults.noSubscriptionProductsOverride = true
+        debugSettings.storefrontRegionOverride = .usa
+        debugSettings.noSubscriptionProductsOverride = true
 
         XCTAssertEqual(enabledOverrides(on: .staging), [])
     }
 
     func testPurchaseOverrides_onProduction_areOff() {
         isInternalUser = true
-        userDefaults.storefrontRegionOverride = .restOfWorld
-        userDefaults.noSubscriptionProductsOverride = true
+        debugSettings.storefrontRegionOverride = .restOfWorld
+        debugSettings.noSubscriptionProductsOverride = true
 
         XCTAssertEqual(enabledOverrides(on: .production), [])
     }
 
     func testPurchaseOverrides_followTheInternalUserStateWhileRunning() {
-        userDefaults.storefrontRegionOverride = .usa
+        debugSettings.storefrontRegionOverride = .usa
         let flags = SubscriptionFactory.purchaseOverrideFlags(environment: SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .appStore),
                                                               userDefaults: userDefaults,
                                                               isInternalUser: { [unowned self] in isInternalUser })

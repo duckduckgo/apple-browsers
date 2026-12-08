@@ -112,6 +112,12 @@ struct AtRiskSegmentAppInputs {
     let activeDays: ActiveDaysProviding
     let defaultBrowser: DefaultBrowserStatusProviding
 
+    init(installDate: @escaping () -> Date?, activeDays: ActiveDaysProviding, defaultBrowser: DefaultBrowserStatusProviding) {
+        self.installDate = installDate
+        self.activeDays = activeDays
+        self.defaultBrowser = defaultBrowser
+    }
+
     init(storage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys>) {
         let installDate = { StatisticsUserDefaults().installDate }
         self.installDate = installDate

@@ -377,16 +377,13 @@ jobs:
           ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
 
     - name: Check out the code
-      if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch)
       uses: actions/checkout@v6
       with:
         fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
-
-    - name: Check out the requested branch
-      if: github.event_name != 'pull_request' && github.event_name != 'push' && (github.event_name != 'schedule' || inputs.branch)
-      uses: actions/checkout@v6
-      with:
-        ref: ${{ inputs.branch || github.ref_name }}
+        # An empty ref uses the event commit, so a scheduled build stays on the same SHA if main advances.
+        ref: >-
+          ${{ (github.event_name != 'pull_request' && github.event_name != 'push' &&
+               (inputs.branch || (github.event_name != 'schedule' && github.ref_name))) || '' }}
 
     - name: Print macOS version
       run: sw_vers

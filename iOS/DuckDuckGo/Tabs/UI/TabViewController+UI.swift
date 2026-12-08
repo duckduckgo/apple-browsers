@@ -52,14 +52,16 @@ extension TabViewController {
 
     /// The error page that offers the reload without protections follows its own design; other error pages keep theirs.
     func applyErrorPageStyle(offersReloadWithoutProtections: Bool) {
+        typealias Standard = Constants.ErrorPage.Standard
+        typealias KeepsCrashing = Constants.ErrorPage.KeepsCrashing
         let isKeepsCrashing = offersReloadWithoutProtections
-        errorHeader.font = isKeepsCrashing ? .systemFont(ofSize: 22, weight: .bold) : .systemFont(ofSize: 20, weight: .semibold)
-        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? 24 : 11, after: errorHeader)
-        errorLabelsStackWidthConstraint.constant = isKeepsCrashing ? 350 : 400
-        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? 17 : 21, after: errorMessage)
-        errorContentStack.setCustomSpacing(isKeepsCrashing ? 23 : 24, after: errorInfoImage)
-        errorContentStack.setCustomSpacing(isKeepsCrashing ? 42 : 8, after: errorLabelsStack)
-        setErrorReportBrokenSiteButtonFont(isKeepsCrashing ? .systemFont(ofSize: 17, weight: .medium) : .daxBodyRegular())
+        errorHeader.font = isKeepsCrashing ? KeepsCrashing.headerFont : Standard.headerFont
+        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterHeader : Standard.spacingAfterHeader, after: errorHeader)
+        errorLabelsStackWidthConstraint.constant = isKeepsCrashing ? KeepsCrashing.labelsMaxWidth : Standard.labelsMaxWidth
+        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterMessage : Standard.spacingAfterMessage, after: errorMessage)
+        errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterImage : Standard.spacingAfterImage, after: errorInfoImage)
+        errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterLabels : Standard.spacingAfterLabels, after: errorLabelsStack)
+        setErrorReportBrokenSiteButtonFont(isKeepsCrashing ? KeepsCrashing.feedbackButtonFont : .daxBodyRegular())
         errorPageOffersReloadWithoutProtections = isKeepsCrashing
         applyErrorPageTextColor()
     }
@@ -226,10 +228,10 @@ extension TabViewController {
         labelsStack.addArrangedSubview(errorHeader)
         labelsStack.addArrangedSubview(errorMessage)
         labelsStack.addArrangedSubview(errorReloadWithoutProtectionsButton)
-        labelsStack.setCustomSpacing(21, after: errorMessage)
+        labelsStack.setCustomSpacing(Constants.ErrorPage.Standard.spacingAfterMessage, after: errorMessage)
         errorLabelsStack = labelsStack
         self.errorContentStack = errorContentStack
-        errorLabelsStackWidthConstraint = labelsStack.widthAnchor.constraint(lessThanOrEqualToConstant: 400)
+        errorLabelsStackWidthConstraint = labelsStack.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.ErrorPage.Standard.labelsMaxWidth)
         errorContentStack.addArrangedSubview(errorInfoImage)
         errorContentStack.addArrangedSubview(labelsStack)
         errorContentStack.addArrangedSubview(errorReportBrokenSiteButton)

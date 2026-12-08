@@ -135,12 +135,42 @@ struct HTTPSUpgradeNavigationTracker {
 
 class TabViewController: UIViewController {
 
-    private struct Constants {
+    enum Constants {
         static let frameLoadInterruptedErrorCode = 102
         static let trackerNetworksAnimationDelay: TimeInterval = 0.7
         static let secGPCHeader = "Sec-GPC"
         static let navigationExpectationInterval = 3.0
         static let floatingRefreshControlClearance: CGFloat = 12
+
+        /// Layout of the native error page.
+        enum ErrorPage {
+            static let tabTerminationImageSize = CGSize(width: 128, height: 96)
+            static let reloadWithoutProtectionsFontSize: CGFloat = 16
+
+            /// Every error page except the one that offers the reload without protections.
+            enum Standard {
+                static let headerFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
+                static let spacingAfterHeader: CGFloat = 11
+                static let labelsMaxWidth: CGFloat = 400
+                static let spacingAfterMessage: CGFloat = 21
+                static let spacingAfterImage: CGFloat = 24
+                static let spacingAfterLabels: CGFloat = 8
+            }
+
+            /// "This page keeps crashing", which offers the reload without protections.
+            enum KeepsCrashing {
+                static let headerFont = UIFont.systemFont(ofSize: 22, weight: .bold)
+                static let headerLineHeight: CGFloat = 28
+                static let headerKern: CGFloat = 0.35
+                static let messageLineHeight: CGFloat = 21
+                static let spacingAfterHeader: CGFloat = 24
+                static let labelsMaxWidth: CGFloat = 350
+                static let spacingAfterMessage: CGFloat = 17
+                static let spacingAfterImage: CGFloat = 23
+                static let spacingAfterLabels: CGFloat = 42
+                static let feedbackButtonFont = UIFont.systemFont(ofSize: 17, weight: .medium)
+            }
+        }
     }
 
     /// Set by `loadVoiceMode()` so that `refreshUnifiedToggleInput` can suppress
@@ -2563,11 +2593,14 @@ class TabViewController: UIViewController {
         actionableErrorPage = .tabTermination(recovery: recovery, termination: termination)
         setNativeErrorPageVisible(true)
         let offersReloadWithoutProtections = shouldOfferReloadWithoutProtections
-        setErrorInfoImage(resource: offersReloadWithoutProtections ? .pageCrash128 : .webAlert128, size: CGSize(width: 128, height: 96))
+        setErrorInfoImage(resource: offersReloadWithoutProtections ? .pageCrash128 : .webAlert128, size: Constants.ErrorPage.tabTerminationImageSize)
         applyErrorPageStyle(offersReloadWithoutProtections: offersReloadWithoutProtections)
         if offersReloadWithoutProtections {
-            errorHeader.attributedText = errorPageText(UserText.tabTerminationErrorPageKeepsCrashingTitle, font: errorHeader.font, lineHeight: 28, kern: 0.35)
-            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: errorMessage.font, lineHeight: 21)
+            errorHeader.attributedText = errorPageText(UserText.tabTerminationErrorPageKeepsCrashingTitle, font: errorHeader.font,
+                                                     lineHeight: Constants.ErrorPage.KeepsCrashing.headerLineHeight,
+                                                     kern: Constants.ErrorPage.KeepsCrashing.headerKern)
+            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: errorMessage.font,
+                                                      lineHeight: Constants.ErrorPage.KeepsCrashing.messageLineHeight)
         } else {
             errorHeader.text = UserText.tabTerminationErrorPageTitle
             errorMessage.text = UserText.tabTerminationErrorPageMessage
@@ -2597,7 +2630,7 @@ class TabViewController: UIViewController {
 
     private var reloadWithoutProtectionsTitle: NSAttributedString {
         NSAttributedString(string: UserText.tabTerminationErrorPageReloadWithoutProtectionsButton,
-                           attributes: [.font: UIFont.systemFont(ofSize: 16),
+                           attributes: [.font: UIFont.systemFont(ofSize: Constants.ErrorPage.reloadWithoutProtectionsFontSize),
                                         .foregroundColor: UIColor(designSystemColor: .textPrimary),
                                         .underlineStyle: NSUnderlineStyle.single.rawValue])
     }

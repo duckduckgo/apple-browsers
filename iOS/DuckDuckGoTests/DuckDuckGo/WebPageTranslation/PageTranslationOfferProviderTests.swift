@@ -118,6 +118,11 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertFalse(TabViewController.isOtherPage(URL(string: "https://a.es/?utm=x#top")!, than: page))
     }
 
+    func testAZeroBannerDelayShowsTheBannerAtOnce() async {
+        // The sleep helper asserts a positive interval, so a zero delay must not reach it.
+        await TabViewController.waitBeforeTranslationBanner(milliseconds: 0)
+    }
+
     func testTheTranslatedPageMarkStaysInOurScriptWorldUntilThePageLoadsAgain() async throws {
         let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
         let unmarked = await webView.translatedPageID()

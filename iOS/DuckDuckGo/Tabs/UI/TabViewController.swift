@@ -3325,7 +3325,7 @@ extension TabViewController: WKNavigationDelegate {
                   Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
             // Some pages redirect right after loading; showing the banner at once would flash it.
             let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
-            try? await Task.sleep(interval: TimeInterval(delay) / 1000)
+            await Self.waitBeforeTranslationBanner(milliseconds: delay)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
             if showTranslationBanner(pageOffer.offer) {
@@ -3451,6 +3451,12 @@ extension TabViewController: WKNavigationDelegate {
             return true
         }
         return !isSamePage(url, as: reverted)
+    }
+
+    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
+    static func waitBeforeTranslationBanner(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
     }
 
     /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.

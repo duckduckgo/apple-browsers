@@ -114,9 +114,11 @@ extension MainViewController {
         // Voice and Duck.ai's `hideChatInput` hide the input, and its button with it.
         let isInputShown = tab?.fullTabChatInputContainer?.isHidden == false
         let isBesideInput = container?.floatingButtonCoversPage == true && isInputShown
-        // Only the collapsed input has room for Chats; while it's expanded the floating button stays.
-        let isChatsInInput = isBesideInput && unifiedToggleInputCoordinator?.isAITabCollapsed == true
-        container?.setFloatingButtonsHidden(chats: isChatsInInput, bottom: isBesideInput)
+        let isInputExpanded = isInputShown && unifiedToggleInputCoordinator?.isAITabCollapsed == false
+        // In narrow windows Chats goes beside the collapsed input; while typing there it steps aside entirely.
+        let isChatsInInput = isBesideInput && !isInputExpanded
+        // The expanded input reaches the tab's leading edge, over New and Upgrade.
+        container?.setFloatingButtonsHidden(chats: isBesideInput, bottom: isBesideInput || isInputExpanded)
         unifiedToggleInputCoordinator?.viewController.setFlankingAccessoriesVisible(isChatsInInput ? .chats : [])
     }
 

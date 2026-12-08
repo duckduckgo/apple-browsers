@@ -100,7 +100,7 @@
         ]
     },
     "aichat_local_model_selected_macos": {
-        "description": "The user changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. Try Again after a failed download is not a change.",
+        "description": "The user changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. When Apple Intelligence was turned on before and writes summaries again, stopping the download or uninstalling sends engine system instead. Try Again after a failed download is not a change.",
         "owners": ["tomasstrba"],
         "triggers": ["user_interaction"],
         "parameters": [

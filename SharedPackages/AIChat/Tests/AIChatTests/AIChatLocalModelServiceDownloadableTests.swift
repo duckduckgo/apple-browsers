@@ -164,6 +164,17 @@ final class AIChatLocalModelServiceDownloadableTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Uninstall hands summaries back to Apple Intelligence when it was turned on before", .timeLimit(.minutes(1)))
+    func uninstallHandsSummariesBackToAppleIntelligence() {
+        storage.pageSummariesModel = .appleIntelligence
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+
+        service.uninstallDownloadableModel(source: .settings)
+
+        #expect(choicePixels == [.removed(model: AIChatLocalModelSpec.gemma4E2B.info), .selected(.local(.appleIntelligence), source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The debug menu's uninstall and Turn Off send nothing", .timeLimit(.minutes(1)))
     func silentUninstallSendsNothing() {
         installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))

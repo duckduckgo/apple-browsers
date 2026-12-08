@@ -74,6 +74,15 @@ struct OfflineGamesTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The game count comes from the bundled manifest", .timeLimit(.minutes(1)))
+    func gameCount() throws {
+        let manifest = try #require(OfflineGame.folder?.appendingPathComponent("manifest.json"))
+        let games = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])["games"] as? [Any]
+        #expect(OfflineGame.gameCount == games?.count)
+        #expect((OfflineGame.gameCount ?? 0) >= 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Only a missing connection counts as offline", .timeLimit(.minutes(1)))
     func offlineError() {
         #expect(OfflineGame.isOffline(URLError(.notConnectedToInternet)))

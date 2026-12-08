@@ -45,6 +45,18 @@ public enum OfflineGame {
         Bundle.module.resourceURL?.appendingPathComponent("games", isDirectory: true).standardizedFileURL
     }
 
+    /// How many games the bundled build holds, from the frontend's manifest.json.
+    public static var gameCount: Int? {
+        guard let url = folder?.appendingPathComponent("manifest.json"),
+              let data = try? Data(contentsOf: url),
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return nil }
+        return manifest.games.count
+    }
+
+    private struct Manifest: Decodable {
+        let games: [String]
+    }
+
     public static func isOffline(_ error: Error) -> Bool {
         let error = error as NSError
         return error.domain == NSURLErrorDomain && error.code == NSURLErrorNotConnectedToInternet

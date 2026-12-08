@@ -415,8 +415,7 @@ let package = Package(
             name: "OfflineGames",
             exclude: ["games-offline.json"],
             resources: [
-                .copy("Resources/games"),
-                .copy("Resources/dax-bricks-card.html")
+                .copy("Resources/games")
             ]
         ),
         .target(

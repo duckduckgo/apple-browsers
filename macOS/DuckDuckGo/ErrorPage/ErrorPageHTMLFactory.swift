@@ -67,13 +67,24 @@ private extension String {
 
     /// Adds the game card under the error description. Play opens the games list in this tab.
     func addingOfflineGameCard() -> String {
-        guard let card = OfflineGame.cardHTML else { return self }
+        guard let card = String.offlineGamesCard else { return self }
         let script = """
         <script>
         window.daxPlay = function() { location.href = '\(OfflineGame.indexURL.absoluteString)'; };
         </script>
         """
         return replacingOccurrences(of: "</body>", with: card + script + "</body>")
+    }
+
+    /// games-card.html with its text filled in. Its Play button calls `window.daxPlay()`.
+    static var offlineGamesCard: String? {
+        guard let url = Bundle.main.url(forResource: "games-card", withExtension: "html"),
+              let html = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let subtitle = OfflineGame.gameCount.map(UserText.offlineGamesCardSubtitle(gameCount:)) ?? UserText.offlineGamesCardSubtitleWithoutCount
+        return html
+            .replacingOccurrences(of: "$GAMES_TITLE$", with: UserText.offlineGamesCardTitle.escapedUnicodeHtmlString(), options: .literal)
+            .replacingOccurrences(of: "$GAMES_SUBTITLE$", with: subtitle.escapedUnicodeHtmlString(), options: .literal)
+            .replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
     }
 
     func replaceThemePlaceholder(themeName: ThemeName) -> String {

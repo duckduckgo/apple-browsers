@@ -80876,6 +80876,66 @@
         }
       }
     },
+    "offline-games.card.play" : {
+      "comment" : "Button on the no-connection error page's games card that opens the games",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Play"
+          }
+        }
+      }
+    },
+    "offline-games.card.subtitle" : {
+      "comment" : "Subtitle of the no-connection error page's games card, with the number of games",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%d game that works without a connection"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%d games that work without a connection"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "offline-games.card.subtitle.no-count" : {
+      "comment" : "Subtitle of the no-connection error page's games card when the number of games is unknown",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Games that work without a connection"
+          }
+        }
+      }
+    },
+    "offline-games.card.title" : {
+      "comment" : "Title of the card on the no-connection error page that offers games that work offline",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo Games"
+          }
+        }
+      }
+    },
     "ok" : {
       "comment" : "OK button",
       "extractionState" : "extracted_with_value",

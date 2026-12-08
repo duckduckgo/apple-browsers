@@ -18,6 +18,7 @@
 
 import Foundation
 import MaliciousSiteProtection
+import OfflineGames
 import PrivacyConfig
 import SpecialErrorPages
 import WebKit
@@ -116,11 +117,15 @@ class ErrorPageHTMLFactoryTests: XCTestCase {
         XCTAssertTrue(html.contains("onClick: function() {}"))
     }
 
-    func testWhenOfflineAndGamesAreOfferedThenTheGamesCardIsShown() {
+    func testWhenOfflineAndGamesAreOfferedThenTheGamesCardIsShown() throws {
         let error = WKError(_nsError: URLError(.notConnectedToInternet, userInfo: [NSURLErrorFailingURLErrorKey: URL(string: "https://example.com")!]) as NSError)
         let html = ErrorPageHTMLFactory.html(for: error, themeName: .default, offersGames: true)
 
         XCTAssertTrue(html.contains("id=\"dax-card\""))
+        XCTAssertTrue(html.contains(UserText.offlineGamesCardTitle))
+        XCTAssertTrue(html.contains(UserText.offlineGamesCardSubtitle(gameCount: try XCTUnwrap(OfflineGame.gameCount))))
+        XCTAssertTrue(html.contains(">\(UserText.offlineGamesCardPlay)</button>"))
+        XCTAssertFalse(html.contains("$GAMES_"))
         XCTAssertTrue(html.contains("window.daxPlay = function() { location.href = 'duck://games/"))
     }
 

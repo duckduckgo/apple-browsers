@@ -28,9 +28,8 @@ struct AtRiskSegmentDiagnostics {
     let thresholds: AtRiskSegmentThresholds
     let actualInstallAgeDays: Int?
     let actualActiveDayOffsets: Set<Int>?
-    /// The default-browser answer from the system (or its rate-limit fallback), and the last one saved.
+    /// The last saved default-browser status.
     let actualIsDefaultBrowser: Bool?
-    let savedIsDefaultBrowser: Bool?
     let featureUsage: [FeatureUsageRow]
     /// Searches on each day, indexed by days before today (0 is today).
     let dailySearchCounts: [Int]
@@ -67,7 +66,6 @@ struct AtRiskSegmentDebugSupport {
                                         actualInstallAgeDays: inputs.installDate().map { AtRiskSegmentCalendar.days(from: $0, to: now) },
                                         actualActiveDayOffsets: inputs.activeDays.activeDayOffsets(now: now),
                                         actualIsDefaultBrowser: inputs.defaultBrowser.isDefaultBrowser(),
-                                        savedIsDefaultBrowser: inputs.defaultBrowser.savedIsDefaultBrowser(),
                                         featureUsage: featureUsageRows(),
                                         dailySearchCounts: searchCounts.dailySearchCounts(daysBefore: now))
     }

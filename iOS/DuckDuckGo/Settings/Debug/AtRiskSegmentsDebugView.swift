@@ -282,7 +282,7 @@ struct AtRiskSegmentsDebugView: View {
 
     private var defaultBrowserSection: some View {
         Section(header: Text(verbatim: "Default browser"),
-                footer: Text(verbatim: "Last saved check: \(Self.defaultBrowserText(model.diagnostics.savedIsDefaultBrowser)).")) {
+                footer: Text(verbatim: "Last saved check: \(Self.defaultBrowserText(model.diagnostics.actualIsDefaultBrowser)).")) {
             Picker(selection: Binding(get: { model.defaultBrowserChoice },
                                       set: { model.setDefaultBrowserChoice($0) })) {
                 ForEach(AtRiskSegmentsDebugViewModel.DefaultBrowserChoice.allCases) { choice in

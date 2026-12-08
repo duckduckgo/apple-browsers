@@ -96,7 +96,6 @@ struct ActiveDaysProvider: ActiveDaysProviding {
 protocol DefaultBrowserStatusProviding {
     /// `nil` when the status can't be determined.
     func isDefaultBrowser() -> Bool?
-    func savedIsDefaultBrowser() -> Bool?
 }
 
 /// Reads only the status the default browser check last saved.
@@ -104,10 +103,6 @@ protocol DefaultBrowserStatusProviding {
 extension DefaultBrowserInfoStore: DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool? {
         defaultBrowserContext?.isDefaultBrowser
-    }
-
-    func savedIsDefaultBrowser() -> Bool? {
-        storage.defaultBrowserContext?.isDefaultBrowser
     }
 }
 

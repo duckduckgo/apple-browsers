@@ -65,8 +65,4 @@ private struct DebugOverriddenDefaultBrowser: DefaultBrowserStatusProviding {
     func isDefaultBrowser() -> Bool? {
         overrides.isDefaultBrowser ?? base.isDefaultBrowser()
     }
-
-    func savedIsDefaultBrowser() -> Bool? {
-        overrides.isDefaultBrowser ?? base.savedIsDefaultBrowser()
-    }
 }

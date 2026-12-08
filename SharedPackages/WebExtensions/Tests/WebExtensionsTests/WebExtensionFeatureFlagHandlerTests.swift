@@ -230,6 +230,40 @@ final class WebExtensionFeatureFlagHandlerTests: XCTestCase {
         XCTAssertEqual(enabledCallCount, 1)
     }
 
+    // MARK: - Web Scriptlets Flag Tests
+
+    func testWhenWebScriptletsFlagDisabledThenWebScriptletsExtensionIsUninstalled() async throws {
+        let webScriptletsFlagSubject = PassthroughSubject<Bool, Never>()
+        let uninstallExpectation = expectation(description: "uninstallEmbeddedExtension called")
+        mockWebExtensionManager.uninstallEmbeddedExtensionHandler = {
+            uninstallExpectation.fulfill()
+        }
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            webScriptletsFlagPublisher: webScriptletsFlagSubject.eraseToAnyPublisher()
+        )
+
+        webScriptletsFlagSubject.send(false)
+
+        await fulfillment(of: [uninstallExpectation], timeout: 1.0)
+        XCTAssertEqual(mockWebExtensionManager.uninstalledEmbeddedType, .webScriptlets)
+    }
+
+    func testWhenWebScriptletsFlagEnabledThenCallbackIsCalledAndNothingIsUninstalled() async throws {
+        let webScriptletsFlagSubject = PassthroughSubject<Bool, Never>()
+        let enabledExpectation = expectation(description: "onWebScriptletsFlagEnabled called")
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            webScriptletsFlagPublisher: webScriptletsFlagSubject.eraseToAnyPublisher(),
+            onWebScriptletsFlagEnabled: { enabledExpectation.fulfill() }
+        )
+
+        webScriptletsFlagSubject.send(true)
+
+        await fulfillment(of: [enabledExpectation], timeout: 1.0)
+        XCTAssertFalse(mockWebExtensionManager.uninstallEmbeddedExtensionCalled)
+    }
+
     // MARK: - Ad Blocking Defaults Flag Tests
 
     func testWhenAdBlockingDefaultsFlagFlipsToTrueThenChangeCallbackIsCalled() async throws {

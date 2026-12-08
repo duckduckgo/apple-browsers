@@ -580,7 +580,7 @@ final class CPMMessagingHealthMonitorTests: XCTestCase {
         advance(31)
         monitor.handle(.interruptionEnded)
         commit("b", path: "b")
-        for type in [DuckDuckGoWebExtensionType.darkReader, .adBlockingExtension, .searchToken] {
+        for type in [DuckDuckGoWebExtensionType.darkReader, .adBlockingExtension, .webScriptlets, .searchToken] {
             monitor.handle(.extensionLifecycle(.willReload(identifier: "x", type: type, trigger: .explicit)))
             monitor.handle(.extensionLifecycle(.reloaded(identifier: "x", type: type, trigger: .explicit)))
         }

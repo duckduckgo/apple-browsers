@@ -198,6 +198,52 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
                        "V1 should record version 1.0 (captured at publish time), not 999.0 (current provider version)")
     }
 
+    // MARK: - Rules
+
+    func testWhenRulesChangeUnderTheSameVersionThenScriptletsAreReinstalledAndExtensionReloaded() async throws {
+        let oldRules = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js", rulesJSON: #"["old"]"#)]
+        let newRules = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js", rulesJSON: #"["new"]"#)]
+        mockProvider.scriptletsMap[testType] = oldRules
+        mockProvider.versionMap[testType] = "1.0"
+        await coordinator.onExtensionEnabled(for: testType)
+        XCTAssertEqual(mockInstaller.installCallCount, 1)
+
+        mockProvider.scriptletsMap[testType] = newRules
+        mockProvider.availabilitySubjects[testType]?.send(.available(newRules))
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertEqual(mockInstaller.allInstalledScriptlets, [oldRules, newRules])
+        XCTAssertEqual(mockPathResolver.reloadCallCount, 2)
+    }
+
+    func testWhenRulesAreUnchangedThenScriptletsAreNotReinstalled() async throws {
+        let scriptlets = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js", rulesJSON: #"["a"]"#)]
+        mockProvider.scriptletsMap[testType] = scriptlets
+        mockProvider.versionMap[testType] = "1.0"
+        await coordinator.onExtensionEnabled(for: testType)
+
+        mockProvider.availabilitySubjects[testType]?.send(.available(scriptlets))
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertEqual(mockInstaller.installCallCount, 1)
+    }
+
+    func testWhenScriptletsHaveNoRulesThenInstalledVersionIsTheVersion() {
+        XCTAssertEqual(WebExtensionScriptletCoordinator.installationKey(version: "1.0", scriptlets: testScriptlets), "1.0")
+    }
+
+    func testWhenScriptletsHaveRulesThenInstalledVersionDependsOnTheRules() {
+        let withA = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js", rulesJSON: #"["a"]"#)]
+        let withB = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js", rulesJSON: #"["b"]"#)]
+
+        let keyA = WebExtensionScriptletCoordinator.installationKey(version: "1.0", scriptlets: withA)
+        let keyB = WebExtensionScriptletCoordinator.installationKey(version: "1.0", scriptlets: withB)
+
+        XCTAssertTrue(keyA.hasPrefix("1.0+rules."))
+        XCTAssertNotEqual(keyA, keyB)
+        XCTAssertEqual(keyA, WebExtensionScriptletCoordinator.installationKey(version: "1.0", scriptlets: withA))
+    }
+
     // MARK: - Held until the initial load
 
     func testWhenExtensionEnabledBeforeInitialLoadThenInstallAndReloadAreHeldUntilItFinishes() async {

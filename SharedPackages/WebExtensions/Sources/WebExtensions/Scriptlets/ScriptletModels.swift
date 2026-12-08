@@ -31,9 +31,18 @@ public struct Scriptlet: Equatable, Codable {
     /// The path to the cached file, relative to the cache root directory.
     public let relativeCachedPath: String
 
-    public init(path: String, relativeCachedPath: String) {
+    /// The config's rules as a JSON array. When set, the installer wraps the cached file in a function that
+    /// receives them; otherwise it installs the cached file unchanged.
+    public let rulesJSON: String?
+
+    public init(path: String, relativeCachedPath: String, rulesJSON: String? = nil) {
         self.path = path
         self.relativeCachedPath = relativeCachedPath
+        self.rulesJSON = rulesJSON
+    }
+
+    func withRulesJSON(_ rulesJSON: String?) -> Scriptlet {
+        Scriptlet(path: path, relativeCachedPath: relativeCachedPath, rulesJSON: rulesJSON)
     }
 }
 
@@ -41,9 +50,14 @@ public struct ScriptletManifest: Equatable, Codable {
     public let version: String
     public let scriptlets: [ScriptletDescriptor]
 
-    public init(version: String, scriptlets: [ScriptletDescriptor]) {
+    /// The config's rules as a JSON array, for extension types whose scriptlets are installed wrapped with them.
+    /// A change to it alone reinstalls the cached scriptlets without fetching them again.
+    public let rulesJSON: String?
+
+    public init(version: String, scriptlets: [ScriptletDescriptor], rulesJSON: String? = nil) {
         self.version = version
         self.scriptlets = scriptlets
+        self.rulesJSON = rulesJSON
     }
 }
 

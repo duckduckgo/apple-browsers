@@ -18,6 +18,7 @@
 
 import Combine
 import Foundation
+import FoundationExtensions
 import os.log
 
 /// Coordinates scriptlet installation into web extension directories.
@@ -172,8 +173,8 @@ public final class WebExtensionScriptletCoordinator {
     private func performInstallation(_ scriptlets: [Scriptlet], version: String, for type: DuckDuckGoWebExtensionType) async {
         guard enabledTypes.contains(type) else { return }
 
-        let installedVersion = installationTracker.installedVersion(for: type)
-        guard version != installedVersion else { return }
+        let installationKey = Self.installationKey(version: version, scriptlets: scriptlets)
+        guard installationKey != installationTracker.installedVersion(for: type) else { return }
 
         guard let installationDirectory = resolveInstallationDirectory(for: type) else {
             return
@@ -184,7 +185,7 @@ public final class WebExtensionScriptletCoordinator {
 
             guard !Task.isCancelled, enabledTypes.contains(type) else { return }
 
-            installationTracker.setInstalledVersion(version, for: type)
+            installationTracker.setInstalledVersion(installationKey, for: type)
             pixelFiring.fire(.scriptletInstalled(type: type, version: version))
             Logger.webExtensions.info("[Scriptlets] Installed v\(version) for '\(type.rawValue)'")
             try await installationPathResolver?.reloadExtension(for: type)
@@ -192,5 +193,13 @@ public final class WebExtensionScriptletCoordinator {
             Logger.webExtensions.error("[Scriptlets] Failed to install scriptlets for '\(type.rawValue)': \(error)")
             pixelFiring.fire(.scriptletInstallError(type: type, error: error))
         }
+    }
+
+    /// The value recorded as the installed version. For scriptlets installed wrapped with rules it adds a hash of
+    /// the rules, so new rules under the same version are installed again.
+    static func installationKey(version: String, scriptlets: [Scriptlet]) -> String {
+        let rulesJSON = scriptlets.compactMap(\.rulesJSON)
+        guard !rulesJSON.isEmpty else { return version }
+        return "\(version)+rules.\(rulesJSON.joined(separator: "\n").sha256.prefix(16))"
     }
 }

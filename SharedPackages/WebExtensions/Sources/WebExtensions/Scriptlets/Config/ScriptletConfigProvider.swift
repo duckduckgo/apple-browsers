@@ -24,6 +24,9 @@ import os.log
 @available(macOS 15.4, iOS 18.4, *)
 public final class ScriptletConfigProvider: ScriptletConfigProviding {
 
+    /// The only `scriptlets` entry read for `.webScriptlets`. The bundled extension's manifest loads this file.
+    static let webScriptletsPath = "web-scriptlets/main/scriptlets.js"
+
     private let privacyConfigManager: PrivacyConfigurationManaging
 
     public init(privacyConfigManager: PrivacyConfigurationManaging) {
@@ -33,7 +36,12 @@ public final class ScriptletConfigProvider: ScriptletConfigProviding {
     public func currentManifest(for extensionType: DuckDuckGoWebExtensionType) -> ScriptletManifest? {
         guard let feature = privacyFeature(for: extensionType) else { return nil }
 
-        let settings = privacyConfigManager.privacyConfig.settings(for: feature)
+        let privacyConfig = privacyConfigManager.privacyConfig
+        if extensionType == .webScriptlets, !privacyConfig.isEnabled(featureKey: feature) {
+            return nil
+        }
+
+        let settings = privacyConfig.settings(for: feature)
 
         guard let version = settings["version"] as? String,
               let scriptletsDict = settings["scriptlets"] as? [String: [String: Any]] else {
@@ -41,6 +49,9 @@ public final class ScriptletConfigProvider: ScriptletConfigProviding {
         }
 
         let descriptors = scriptletsDict.compactMap { (name, scriptletDict) -> ScriptletDescriptor? in
+            if extensionType == .webScriptlets, name != Self.webScriptletsPath {
+                return nil
+            }
             guard let urlString = scriptletDict["url"] as? String,
                   let url = URL(string: urlString),
                   let signature = scriptletDict["signature"] as? String else {
@@ -60,7 +71,8 @@ public final class ScriptletConfigProvider: ScriptletConfigProviding {
             return nil
         }
 
-        return ScriptletManifest(version: version, scriptlets: descriptors)
+        let rulesJSON = extensionType == .webScriptlets ? Self.rulesJSON(from: settings["rules"]) : nil
+        return ScriptletManifest(version: version, scriptlets: descriptors, rulesJSON: rulesJSON)
     }
 
     public var configUpdatedPublisher: AnyPublisher<Void, Never> {
@@ -71,8 +83,24 @@ public final class ScriptletConfigProvider: ScriptletConfigProviding {
         switch extensionType {
         case .adBlockingExtension:
             return .adBlockingExtension
+        case .webScriptlets:
+            return .webScriptlets
         case .embedded, .darkReader, .searchToken:
             return nil
         }
+    }
+
+    /// Serialises the `rules` setting with sorted keys, so the same rules always give the same JSON.
+    /// A missing or invalid value gives an empty array, so no scriptlets run.
+    static func rulesJSON(from rules: Any?) -> String {
+        guard let rules else { return "[]" }
+        guard let rulesArray = rules as? [Any],
+              JSONSerialization.isValidJSONObject(rulesArray),
+              let data = try? JSONSerialization.data(withJSONObject: rulesArray, options: [.sortedKeys]),
+              let json = String(data: data, encoding: .utf8) else {
+            Logger.webExtensions.error("[Scriptlets] Ignoring web scriptlets rules that aren't a JSON array")
+            return "[]"
+        }
+        return json
     }
 }

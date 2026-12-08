@@ -38,6 +38,9 @@ import os.log
 ///
 /// Call ``stop(for:)`` to deactivate an extension type and cancel any in-flight fetch.
 ///
+/// When the manifest has `rulesJSON`, the published scriptlets include it. A change to the rules alone republishes
+/// the cached scriptlets with the new rules, so they're installed again without a fetch.
+///
 /// ## Validation
 ///
 /// Fetched scriptlets are validated via ``ScriptletValidating`` (ECDSA signature check).
@@ -134,7 +137,10 @@ public final class ScriptletManager: ScriptletProviding {
         }
 
         let cachedVersion = store.cachedVersion(for: extensionType)
-        guard manifest.version != cachedVersion else { return }
+        guard manifest.version != cachedVersion else {
+            publishRulesIfChanged(manifest.rulesJSON, for: extensionType)
+            return
+        }
 
         Logger.webExtensions.info("[Scriptlets] Refreshing '\(extensionType.rawValue)': \(cachedVersion ?? "none") -> \(manifest.version)")
         await fetchAndUpdate(for: extensionType, manifest: manifest)
@@ -158,7 +164,15 @@ public final class ScriptletManager: ScriptletProviding {
         }
 
         Logger.webExtensions.info("[Scriptlets] Loaded \(cached.scriptlets.count) cached scriptlet(s) v\(cached.version) for '\(extensionType.rawValue)'")
-        availabilities[extensionType] = .available(cached.scriptlets)
+        availabilities[extensionType] = .available(cached.scriptlets.map { $0.withRulesJSON(currentManifest.rulesJSON) })
+    }
+
+    private func publishRulesIfChanged(_ rulesJSON: String?, for extensionType: DuckDuckGoWebExtensionType) {
+        guard case .available(let scriptlets) = availability(for: extensionType),
+              scriptlets.contains(where: { $0.rulesJSON != rulesJSON }) else { return }
+
+        Logger.webExtensions.info("[Scriptlets] Rules changed for '\(extensionType.rawValue)'")
+        availabilities[extensionType] = .available(scriptlets.map { $0.withRulesJSON(rulesJSON) })
     }
 
     private func subscribeToConfigUpdatesIfNeeded() {
@@ -205,6 +219,7 @@ public final class ScriptletManager: ScriptletProviding {
             }
 
             let scriptlets = try store.save(fetched, version: manifest.version, for: extensionType)
+                .map { $0.withRulesJSON(manifest.rulesJSON) }
 
             availabilities[extensionType] = .available(scriptlets)
             pixelFiring.fire(.scriptletFetchSuccess(type: extensionType, version: manifest.version, count: scriptlets.count))

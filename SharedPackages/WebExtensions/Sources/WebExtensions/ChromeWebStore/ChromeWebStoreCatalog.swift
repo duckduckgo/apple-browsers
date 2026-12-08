@@ -26,18 +26,22 @@ public enum ChromeWebStoreID: String {
     case lastPass = "hdokiejnpimakedhajhdlcegeplioahd"
     case protonPass = "ghmbeldphafepmbegfdlkpapadhbakde"
     case dashlane = "fdjamakpfbbddfjaooikfcpapjohcfmg"
+    case nordPass = "eiaeiblijfjekdanodkjadfinkhbfgcd"
+    case roboForm = "pnlccmojcmeohlpggmfnbbiapkmbliob"
 
     /// Password managers that take over DuckDuckGo autofill while they are loaded, because they never
     /// turn `chrome.privacy.services.passwordSavingEnabled` off to become the default password manager.
     /// Proton Pass can, but only after the user grants its optional `privacy` permission.
     public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass, .protonPass]
 
-    /// Catalog entries that pixels use to name an extension the remote catalog doesn't list. Proton Pass
-    /// and Dashlane are installed only through the Web Store's override for internal users, so pixels
-    /// would report them as `other` without this.
+    /// Catalog entries that pixels use to name an extension the remote catalog doesn't list. Proton Pass,
+    /// Dashlane, NordPass and RoboForm are installed only through the Web Store's override for internal
+    /// users, so pixels would report them as `other` without this.
     public static let pixelEntriesOutsideTheCatalog: [String: ExtensionsCatalogSubfeature] = [
         ChromeWebStoreID.protonPass.rawValue: .protonPass,
-        ChromeWebStoreID.dashlane.rawValue: .dashlane
+        ChromeWebStoreID.dashlane.rawValue: .dashlane,
+        ChromeWebStoreID.nordPass.rawValue: .nordPass,
+        ChromeWebStoreID.roboForm.rawValue: .roboForm
     ]
 }
 
@@ -53,7 +57,7 @@ public struct ChromeWebStoreListing: Equatable, Identifiable {
 
     public var isPasswordManager: Bool {
         switch entry {
-        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords, .protonPass, .dashlane: true
+        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords, .protonPass, .dashlane, .nordPass, .roboForm: true
         case .darkReader: false
         }
     }

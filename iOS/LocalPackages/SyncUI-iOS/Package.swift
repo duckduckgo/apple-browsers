@@ -29,7 +29,7 @@ let package = Package(
     name: "SyncUI-iOS",
     defaultLocalization: "en",
     platforms: [
-        .iOS(.v15)
+        .iOS(.v16)
     ],
     products: [
         // Products define the executables and libraries a package produces, and make them visible to other packages.

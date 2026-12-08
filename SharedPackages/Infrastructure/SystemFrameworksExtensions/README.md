@@ -55,7 +55,7 @@ Swift Package Manager doesn't directly support per-target platforms. The solutio
 ```swift
 // In SwiftUIExtensions/View+PlatformSpecific.swift
   .platforms: [
-    .iOS(.v15),
+    .iOS(.v16),
     .macOS(.v11),
   ],
   .products: [

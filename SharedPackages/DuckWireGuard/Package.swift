@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "DuckWireGuard",
-    platforms: [.iOS("15.0"), .macOS("12.3")],
+    platforms: [.iOS("16.0"), .macOS("12.3")],
     products: [
         .library(name: "DuckWireGuard", targets: ["DuckWireGuard"]),
         .executable(name: "duck-wireguard-probe", targets: ["DuckWireGuardProbe"])

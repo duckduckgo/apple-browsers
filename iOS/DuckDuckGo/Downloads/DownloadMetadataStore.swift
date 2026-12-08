@@ -35,7 +35,7 @@ struct SearchableDownload: Sendable {
     let modified: Date
 }
 
-/// Identifies a regular file across renames on the same volume.
+/// Identifies a regular file across renames.
 struct DownloadFileIdentity: Codable, Hashable, Sendable {
     private let device: Int32
     private let inode: UInt64

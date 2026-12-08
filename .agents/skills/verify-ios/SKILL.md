@@ -39,7 +39,8 @@ pass `tests/must_fail.py` before it is used.
 ## Check it works here
 
 ```bash
-$V selftest                    # all targets; --devices iphone for a quicker check
+$V selftest                    # iPhone and iPad
+$V selftest --devices matrix   # opt in to the five-target matrix
 ```
 
 Sets up the simulators, builds the app and runner if the build isn't current (a first build takes 3–20 minutes), runs
@@ -51,17 +52,23 @@ new checkout, or after an Xcode update.
 
 | Target | Simulator | Runtime |
 |---|---|---|
-| `iphone` | iPhone 17 Pro | iOS 26 |
-| `ipad` | iPad Pro 11-inch (M5) | iOS 26 |
+| `iphone` | iPhone 17 Pro | Newest compatible iOS |
+| `ipad` | iPad Pro 11-inch (M5) | Newest compatible iOS |
+| `iphone-ios26` | iPhone 17 Pro | iOS 26 |
+| `ipad-ios26` | iPad Pro 11-inch (M5) | iOS 26 |
 | `iphone-ios18` | iPhone 16 Pro | iOS 18 |
 | `ipad-ios18` | iPad Pro 11-inch (M4) | iOS 18 |
 | `iphone-duo` | iPhone Duo | An iOS runtime that lists iPhone Duo support |
 
-Each target uses the newest installed, available runtime that matches its row. Install the runtimes you need in
-Xcode. A missing runtime produces a setup error for that target. iPhone Duo screenshots and recordings use
-the primary display. Pass a comma-separated list to
-`prove --devices` or `selftest --devices` to run a subset. For an exploration command or a build, use
-`--device <target>` before the command.
+Proofs and selftest default to `iphone,ipad`. Each target uses the newest compatible installed runtime in its
+row. Set a proof's `DEVICES` list or pass a comma-separated `--devices` override to choose targets.
+Use `--devices matrix` for the five iOS 18, iOS 26, and Duo targets, or `--devices all` to include the two
+default targets as well.
+
+If a compatible runtime is missing, the report marks the target SKIPPED and explains what to install in
+Xcode Settings > Components. The remaining targets still run. If every target is skipped, the command
+can exit successfully with no device checks. iPhone Duo screenshots and recordings use the primary display.
+For an exploration command or a build, use `--device <target>` before the command.
 
 ## First time in a worktree
 
@@ -86,7 +93,8 @@ since, so a proof can't pass against a stale build. It records the runner's sour
 proof=$($V --json new-proof fire-clears-tabs | python3 -c 'import json,sys; print(json.load(sys.stdin)["proof"])')
 # edit "$proof", then:
 $V check "$proof"                      # compile + import + shape; touches no device (fast)
-$V prove "$proof"                      # all targets unless DEVICES or --devices selects a subset
+$V prove "$proof"                      # iPhone and iPad unless the proof selects other targets
+$V prove "$proof" --devices matrix      # five-target matrix
 ```
 
 A proof file:
@@ -95,7 +103,7 @@ A proof file:
 """The Fire button closes all tabs and clears site data."""   # required: what it proves, user-visible
 from verify_ios import steps
 
-# DEVICES = ["iphone", "ipad"]  # omit to run every target
+DEVICES = ["iphone", "ipad"]
 LIVE = []                      # live services it depends on, e.g. ["duck.ai"]; empty = local fixture / app only
 FLAGS = {}                     # remote feature flags to pin for this proof
 # PROFILE = {"tabs": [url]}     # launch profile keys for fresh_start
@@ -302,7 +310,7 @@ After changing the runner, the driver or the library, run both test suites:
 
 ```bash
 python3 -m unittest discover -s .agents/skills/verify-ios/tests -p 'test_*.py'   # no simulator
-$V prove .agents/skills/verify-ios/tests/must_fail.py                                # every refusal on all targets
+$V prove .agents/skills/verify-ios/tests/must_fail.py                                # every refusal on the default targets
 $V prove .agents/skills/verify-ios/examples/*.py                                     # the worked proofs still pass
 ```
 

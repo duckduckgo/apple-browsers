@@ -25,12 +25,16 @@ class Target:
 
 # The second port range keeps the original iPhone, iPad and fixture ports stable across worktrees.
 TARGETS = {
-    "iphone": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", 26, 0),
-    "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 2),
+    "iphone": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", None, 0),
+    "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", None, 2),
     "iphone-ios18": Target("iphone", "iPhone-16-Pro", "iPhone 16 Pro", 18, 8000),
     "ipad-ios18": Target("ipad", "iPad-Pro-11-inch-M4-8GB", "iPad Pro 11-inch (M4)", 18, 8002),
     "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004, capture_display="primary"),
+    "iphone-ios26": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", 26, 6),
+    "ipad-ios26": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 8006),
 }
+DEFAULT_TARGETS = ("iphone", "ipad")
+MATRIX_TARGETS = ("iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26")
 FIXTURE_OFFSET = 4
 EXIT_BUSY = 75
 # Remote feature flags pinned on every launch (through LaunchOptionsHandler's `-ff.<flag> true|false` arguments), so
@@ -58,6 +62,10 @@ class Missed(Failed):
 class SetupFailed(Failed):
     """Setting up the device failed (launch, reset, a simulator setting), even when a proof asked for it: reported
     as an error (exit 2, INCONCLUSIVE), never as a product failure."""
+
+
+class RuntimeUnavailable(Failed):
+    """No installed runtime supports the requested simulator target."""
 
 
 class Unsupported(Exception):

@@ -24,7 +24,7 @@ from .video import Video
 TEMPLATE = '''"""What this proves, in one sentence (the user-visible behavior, not the code path)."""
 from verify_ios import steps
 
-# DEVICES = ["iphone", "ipad"]  # omit to run every target
+DEVICES = ["iphone", "ipad"]
 LIVE = []    # live services this proof depends on, e.g. ["duck.ai"]; empty means local fixture / app only
 FLAGS = {}   # remote feature flags to pin for this proof, e.g. {"someFlag": True}
 PROFILE = {} # app state for steps.fresh_start, as launch profile keys, e.g. {"settings": {"theme": "dark"}}
@@ -496,7 +496,7 @@ def load(path):
         problems.append("must define run(ios) taking exactly one argument")
     elif inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn) or inspect.isasyncgenfunction(fn):
         problems.append("run(ios) must be a plain function: an async or generator run() would return without running")
-    devices = getattr(mod, "DEVICES", list(env.TARGETS))
+    devices = getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS))
     if not isinstance(devices, list) or not devices or any(not isinstance(d, str) or d not in env.TARGETS for d in devices) or len(set(devices)) != len(devices):
         problems.append(f"DEVICES must be a non-empty list of distinct {list(env.TARGETS)}")
     live = getattr(mod, "LIVE", [])
@@ -629,7 +629,7 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
     mod, problems = load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = check_devices(devices or getattr(mod, "DEVICES", list(env.TARGETS)))
+    devices = check_devices(devices if devices is not None else getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)))
     attempt, proof_path = attempt_dir(path, evidence_root(decision_log, evidence_dir))
     live, flags, language = getattr(mod, "LIVE", []), getattr(mod, "FLAGS", {}), getattr(mod, "LANGUAGE", env.LANGUAGE)
     profile = getattr(mod, "PROFILE", {})
@@ -637,16 +637,16 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
     results, build = [], None
     old = _catch(_on_signal)
     try:
+        build_error = None
         try:
             build = Device.check_build_current()
         except Failed as e:
-            results = [dict(device=d, status="error", reason=f"setup: {e}", checks=[], problems=[], evidence=None) for d in devices]
-        else:
-            for dev in devices:
-                results.append(_run_device(mod, dev, f"{attempt}/{dev}", keep, flags, language=language, video=video,
-                                           as_base=as_base, profile=profile))
-                if results[-1]["status"] == "cancelled":
-                    break
+            build_error = str(e)
+        for dev in devices:
+            results.append(_run_device(mod, dev, f"{attempt}/{dev}", keep, flags, language=language, video=video,
+                                       as_base=as_base, profile=profile, build_error=build_error))
+            if results[-1]["status"] == "cancelled":
+                break
     except _Stop as e:   # between devices, or before the first one started
         results.append(dict(device="-", status="cancelled", reason=f"cancelled by {e}", checks=[], problems=[], evidence=None))
     finally:
@@ -665,10 +665,11 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
         _restore(old)
     code = exit_code([r["status"] for r in results], any(r.get("problems") for r in results))
     return code, dict(proof=proof_path, evidence=attempt, report=f"{attempt}/report.md",
-                      results=[{k: r[k] for k in ("device", "status", "reason", "problems") if r.get(k)} for r in results])
+                      results=[{k: r[k] for k in ("device", "status", "reason", "problems", "warnings") if r.get(k)} for r in results])
 
 
-def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=None, video=True, as_base=False, profile=None):
+def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=None, video=True, as_base=False, profile=None,
+                build_error=None):
     lock = DeviceLock(device)
     try:
         lock.acquire(f"prove {os.path.basename(os.path.dirname(evidence))}")
@@ -679,6 +680,10 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
     status, reason, ios, phase, recording, problems = "error", None, None, "setup", None, []
     try:
         try:
+            device_obj = device_obj or Device(device)
+            device_obj.require_runtime()
+            if build_error is not None:
+                raise SetupFailed(build_error)
             ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
             fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
             ios.launch()
@@ -702,6 +707,8 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
             status, reason = _verdict(ios)
         except _Stop as e:
             status, reason = "cancelled", f"cancelled by {e}"
+        except env.RuntimeUnavailable as e:
+            status, reason = "skipped", str(e)
         except SetupFailed as e:
             status, reason = "error", f"setup: {e}"
         except (Failed, AssertionError) as e:
@@ -725,13 +732,13 @@ def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=No
                 if ios and ios.pixels:
                     ios.pixels.stop()
             finally:
-                if not keep:
+                if ios and not keep:
                     problems += _cleanup(device)
                 lock.release()
                 _restore(handlers)
         result = dict(device=device, status=status, reason=reason, secs=round(time.time() - t0, 1),
                       checks=ios.checks if ios else [], unverified=ios.unverified_items if ios else [],
-                      notes=ios.notes if ios else [], warnings=ios.warnings if ios else [], problems=problems,
+                      notes=ios.notes if ios else [], warnings=[reason] if status == "skipped" else (ios.warnings if ios else []), problems=problems,
                       shots=ios.shots if ios else [],
                       liveHostsSeen=sorted(ios.hosts) if ios else [], launched=ios.launched if ios else None,
                       capture=ios.capture if ios else {}, evidence=evidence,
@@ -764,7 +771,7 @@ def _verdict(ios):
 
 
 def exit_code(statuses, problems=False):
-    """cancelled 130 > error 2 > fail 1 > busy 75 > pass 0. A pass with cleanup or evidence problems exits 2."""
+    """cancelled 130 > error 2 > fail 1 > busy 75 > pass or skipped 0. A pass with cleanup or evidence problems exits 2."""
     for status, code in (("cancelled", 130), ("error", 2), ("fail", 1), ("busy", env.EXIT_BUSY)):
         if status in statuses:
             return code
@@ -869,7 +876,7 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
 
 
 def _manifest_results(results):
-    return [{k: r.get(k) for k in ("device", "status", "reason", "secs", "problems")} for r in results]
+    return [{k: r.get(k) for k in ("device", "status", "reason", "secs", "problems", "warnings")} for r in results]
 
 
 def add_problems(pairs):
@@ -913,7 +920,11 @@ def _report(mod, m, results, attempt):
     lines += ["", "## Outcome", ""]
     for r in results:
         label = "INCONCLUSIVE" if r["status"] == "error" and (r.get("reason") or "").startswith("setup") else r["status"].upper()
-        lines.append(f"### {r['device']}: {label}" + (f" ({r['reason']})" if r.get("reason") else ""))
+        reason = f" ({r['reason']})" if r.get("reason") and r["status"] != "skipped" else ""
+        lines.append(f"### {r['device']}: {label}{reason}")
+        if r["status"] == "skipped":
+            lines += ["", f"**Warning:** {r['reason']}", ""]
+            continue
         passed = [c["check"] for c in r.get("checks", []) if c["ok"]]
         failed = [c["check"] for c in r.get("checks", []) if not c["ok"]]
         lines += ["", "Passed:"] + [f"- {c}" for c in passed or ["(none)"]]
@@ -940,7 +951,9 @@ def _report(mod, m, results, attempt):
     lines += [f"- Capture conditions, {r['device']}: " + ", ".join(f"{k} {v}" for k, v in r["capture"].items() if k != "window")
               for r in runs if r.get("capture")]
     lines += [f"- Rerun: `{m['rerun']}`", "", "## Unverified", ""]
-    lines += [f"- {r['device']}: {u['what']}: {u['why']}" for r in runs for u in r.get("unverified", [])] or ["- (none)"]
+    unverified = [f"- {r['device']}: {u['what']}: {u['why']}" for r in runs for u in r.get("unverified", [])]
+    unverified += [f"- {r['device']}: skipped because its runtime is unavailable" for r in runs if r["status"] == "skipped"]
+    lines += unverified or ["- (none)"]
     return "\n".join(lines) + "\n"
 
 
@@ -979,14 +992,14 @@ def check_only(paths):
     for p in paths:
         mod, problems = load(p)
         out.append(dict(proof=p, ok=not problems, problems=problems,
-                        devices=getattr(mod, "DEVICES", list(env.TARGETS)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
+                        devices=getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
     return out
 
 
 def run_proofs(paths, devices=None, keep=False, decision_log=None, evidence_dir=None, video=True, as_base=False):
     """Preflight every file first: a broken proof fails before any device is touched."""
     evidence_root(decision_log, evidence_dir)   # a bad --decision-log or --evidence-dir fails before anything runs
-    if devices:
+    if devices is not None:
         check_devices(devices)
     checked = check_only(paths)
     if not all(c["ok"] for c in checked):

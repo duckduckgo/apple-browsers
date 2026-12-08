@@ -131,7 +131,7 @@ class SimulatorLifecycleTests(unittest.TestCase):
 
     def setUp(self):
         self.calls, self.sims = [], []
-        self.runtimes = [runtime("26.5", ["iphone", "ipad"])]
+        self.runtimes = [runtime("26.5", ["iphone", "ipad", "iphone-ios26", "ipad-ios26"])]
         self.saved = device.run
         device.run = self.fake_run
 
@@ -197,8 +197,10 @@ class SimulatorLifecycleTests(unittest.TestCase):
                           runtime("18.12", ["iphone-ios18"], available=False), runtime("27.2", ["iphone", "ipad"]),
                           runtime("27.2", ["iphone-duo"], identifier=duo_runtime)]
         expected = [
-            ("iphone", PHONE_RUNTIME, "iPhone-17-Pro"),
-            ("ipad", PHONE_RUNTIME, "iPad-Pro-11-inch-M5-12GB"),
+            ("iphone", RUNTIME_PREFIX + "27-2", "iPhone-17-Pro"),
+            ("ipad", RUNTIME_PREFIX + "27-2", "iPad-Pro-11-inch-M5-12GB"),
+            ("iphone-ios26", PHONE_RUNTIME, "iPhone-17-Pro"),
+            ("ipad-ios26", PHONE_RUNTIME, "iPad-Pro-11-inch-M5-12GB"),
             ("iphone-ios18", RUNTIME_PREFIX + "18-11", "iPhone-16-Pro"),
             ("ipad-ios18", newer_runtime["identifier"], "iPad-Pro-11-inch-M4-8GB"),
             ("iphone-duo", duo_runtime, "iPhone-Duo"),
@@ -231,7 +233,7 @@ class SimulatorLifecycleTests(unittest.TestCase):
 
     def test_missing_duo_runtime_names_the_target_and_never_creates_a_simulator(self):
         self.runtimes += [runtime("27.2", ["iphone", "ipad"])]
-        with self.assertRaisesRegex(env.Failed, r"iphone-duo.*iPhone Duo.*Install it in Xcode"):
+        with self.assertRaisesRegex(env.RuntimeUnavailable, r"iphone-duo.*iPhone Duo.*Install it in Xcode"):
             device.Device("iphone-duo").setup()
         self.assertFalse(any(c[2] == "create" for c in self.calls))
 
@@ -713,6 +715,9 @@ class FakeWeb:
 
 
 class FakeDevice:
+    def require_runtime(self):
+        pass
+
     """Stands in for Device: records calls, can be told to fail at launch or report the app gone."""
 
     def __init__(self, fail_launch=False, foreground=True, left=None, fail_screenshot=False):
@@ -1022,7 +1027,7 @@ class HarnessTests(unittest.TestCase):
         with open(os.path.join(out["evidence"], "index.html")) as f:
             html = f.read()
         self.assertIn("<h1>The thing works.</h1>", html)
-        self.assertIn('<span class="badge fail">iPhone 17 Pro · iOS 26: FAIL</span>', html)
+        self.assertIn('<span class="badge fail">iPhone 17 Pro: FAIL</span>', html)
         self.assertIn('poster="iphone/poster.png" src="iphone/recording.mp4"', html)
         self.assertIn('<a href="iphone/key-frames.png"><img src="iphone/key-frames.png"', html)
         self.assertLess(html.index("broken thing"), html.index("fine thing"), "failures come first")
@@ -1035,7 +1040,7 @@ class HarnessTests(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(out["evidence"], urllib_unquote(link))), link)
         self.assertNotIn("<script", html)
 
-    def test_proof_defaults_to_the_matrix_and_keeps_layout_keys(self):
+    def test_proof_defaults_to_iphone_and_ipad_and_accepts_an_explicit_matrix(self):
         path = os.path.join(tempfile.mkdtemp(dir=TMP), "layout.py")
         with open(path, "w") as f:
             f.write('"""Each target exposes the correct layout API."""\n'
@@ -1044,25 +1049,57 @@ class HarnessTests(unittest.TestCase):
                     '    form_factor = "phone" if family == "iphone" else "tablet"\n'
                     '    ios.check("layout family", ios.device == family and ios.form_factor == form_factor)\n')
         code, out = harness.prove(path, evidence_dir=tempfile.mkdtemp(dir=TMP), video=False)
-        targets = ["iphone", "ipad", "iphone-ios18", "ipad-ios18", "iphone-duo"]
+        targets = ["iphone", "ipad"]
         self.assertEqual(code, 0, out)
         self.assertEqual([r["device"] for r in out["results"]], targets)
         with open(os.path.join(out["evidence"], "manifest.json")) as f:
             manifest = json.load(f)
         self.assertEqual(list(manifest["simulators"]), targets)
         self.assertEqual(manifest["simulators"]["iphone"]["runtime"], PHONE_RUNTIME)
-        selected, out = harness.prove(path, ["iphone-duo"], keep=True, evidence_dir=tempfile.mkdtemp(dir=TMP), video=False)
-        self.assertEqual(selected, 0, out)
-        self.assertEqual([r["device"] for r in out["results"]], ["iphone-duo"])
+        matrix = ["iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26"]
+        with open(path, "a") as f:
+            f.write(f"DEVICES = {matrix!r}\n")
+        code, out = harness.prove(path, keep=True, evidence_dir=tempfile.mkdtemp(dir=TMP), video=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([r["device"] for r in out["results"]], matrix)
         with open(os.path.join(out["evidence"], "manifest.json")) as f:
             self.assertIn("--keep", shlex.split(json.load(f)["rerun"]))
+
+    def test_missing_runtime_warns_and_other_targets_pass(self):
+        original = harness.Device
+        missing = mock.Mock()
+        missing.require_runtime.side_effect = env.RuntimeUnavailable(
+            "iphone-ios18 needs iOS 18. Install it in Xcode Settings > Components.")
+        with mock.patch.object(harness, "Device", wraps=original) as make_device:
+            make_device.side_effect = lambda target: missing if target == "iphone-ios18" else self.fake
+            make_device.check_build_current.return_value = {}
+            code, out = self.prove_file('    ios.check("the thing", True)\n', devices='["iphone-ios18", "iphone"]')
+        self.assertEqual(code, 0, out)
+        skipped, passed = out["results"]
+        self.assertEqual((skipped["device"], skipped["status"]), ("iphone-ios18", "skipped"))
+        self.assertEqual((passed["device"], passed["status"]), ("iphone", "pass"))
+        self.assertIn("Xcode Settings > Components", skipped["warnings"][0])
+        self.assertEqual(missing.mock_calls, [mock.call.require_runtime()])
+        with open(out["report"]) as f:
+            report = f.read()
+        self.assertIn("iphone-ios18: SKIPPED", report)
+        self.assertIn("**Warning:** iphone-ios18 needs iOS 18", report)
+        with open(os.path.join(out["evidence"], "index.html")) as f:
+            self.assertIn('<span class="badge warn">iPhone 16 Pro · iOS 18: SKIPPED</span>', f.read())
+
+    def test_all_targets_can_skip_without_a_current_build(self):
+        with mock.patch.object(self.fake, "require_runtime", side_effect=env.RuntimeUnavailable("Install iOS 18")), \
+                mock.patch.object(harness.Device, "check_build_current", side_effect=env.Failed("no app build")):
+            code, out = self.prove_file('    ios.check("the thing", True)\n', devices='["iphone-ios18"]')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["results"][0]["status"], "skipped")
 
     def test_two_devices_get_a_side_by_side_image(self):
         code, out = self.prove_file('    ios.check("the thing", True)\n', devices='["iphone", "ipad"]')
         self.assertEqual(code, 0, out)
         sides = [j for j in self.composed if j["out"].endswith("/devices.png")]
         self.assertEqual([c["caption"] for c in sides[0]["rows"][0]["cells"]],
-                         ["iPhone 17 Pro · iOS 26", "iPad Pro 11-inch (M5) · iOS 26"])
+                         ["iPhone 17 Pro", "iPad Pro 11-inch (M5)"])
         with open(out["report"]) as f:
             self.assertIn('[<img src="devices.png" width="200" alt="Final screen per device">](devices.png)', f.read())
 
@@ -1455,6 +1492,30 @@ class SelftestTests(unittest.TestCase):
         finally:
             env.update_state(lambda st: st.get("devices", {}).pop("ipad", None))
 
+    def test_selftest_skips_missing_runtime_and_builds_for_available_target(self):
+        from verify_ios import selftest
+        warning = "iphone-ios18 needs iOS 18. Install it in Xcode Settings > Components."
+        calls = []
+
+        def cli(*args, **kwargs):
+            calls.append(args)
+            if args == ("--device", "iphone-ios18", "setup"):
+                return 1, dict(code="RUNTIME_UNAVAILABLE", message=warning), ""
+            return 0, dict(proofs=[dict(proof="p.py", report="r.md", results=[
+                dict(device="iphone-ios18", status="skipped", reason=warning),
+                dict(device="ipad", status="pass"),
+            ])]), ""
+
+        with mock.patch.object(selftest, "_cli", side_effect=cli), \
+                mock.patch.object(selftest.Device, "check_build_current", side_effect=env.Failed("no build")), \
+                mock.patch.object(selftest.Device, "_all", return_value=[]), \
+                mock.patch.object(selftest.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "OK")):
+            code, out = selftest.run(["iphone-ios18", "ipad"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["warnings"], [warning])
+        self.assertIn(("--device", "ipad", "build"), calls)
+        self.assertEqual(out["reports"], ["r.md"])
+
     def test_proofs_write_their_attempts_in_the_given_evidence_dir(self):
         from verify_ios import selftest
         calls, out_dir = [], tempfile.mkdtemp(dir=TMP)
@@ -1623,6 +1684,30 @@ class ReaperTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    @staticmethod
+    def cli():
+        import runpy
+        return runpy.run_path(os.path.join(env.SKILL, "bin", "verify-ios"))
+
+    def test_selftest_defaults_to_two_targets_and_opts_into_matrix(self):
+        from verify_ios import selftest
+        cli = self.cli()
+        for args, expected in [
+            ([], ["iphone", "ipad"]),
+            (["--devices", "iphone-ios18,iphone-duo"], ["iphone-ios18", "iphone-duo"]),
+            (["--devices", "matrix"], ["iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26"]),
+        ]:
+            with self.subTest(args=args), mock.patch.object(selftest, "run", return_value=(0, {})) as run:
+                cli["dispatch"](cli["build_parser"]().parse_args(["selftest", *args]))
+                run.assert_called_once_with(expected, None)
+
+    def test_prove_device_override_can_select_duo(self):
+        cli = self.cli()
+        args = cli["build_parser"]().parse_args(["prove", "p.py", "--devices", "iphone-duo"])
+        with mock.patch.object(harness, "run_proofs", return_value=(0, {})) as prove:
+            cli["dispatch"](args)
+        self.assertEqual(prove.call_args.args[1], ["iphone-duo"])
+
     def test_check_rejects_a_bad_proof_with_exit_2(self):
         bad = os.path.join(TMP, "bad_proof.py")
         with open(bad, "w") as f:
@@ -1988,7 +2073,7 @@ class CompareReportTests(unittest.TestCase):
                       'width="200" alt="Recording on iphone">](after/run2/iphone/recording.mp4) '
                       '[▶ Watch video](after/run2/iphone/recording.mp4) |', text)
         html = page.comparison_page(mod, cmp, devices, attempt)
-        self.assertIn('<span class="badge fail">iPhone 17 Pro · iOS 26: UNEXPECTED</span>', html)
+        self.assertIn('<span class="badge fail">iPhone 17 Pro: UNEXPECTED</span>', html)
         self.assertIn('<img src="before-after-iphone.png"', html)
         self.assertIn('src="before/run1/iphone/recording.mp4"', html)
         self.assertIn('poster="after/run2/iphone/poster.png" src="after/run2/iphone/recording.mp4"', html)
@@ -2088,12 +2173,24 @@ class GalleryTests(unittest.TestCase):
 
 
 class ProveAgainstBaseTests(unittest.TestCase):
+    def setUp(self):
+        inventory = mock.patch.object(compare, "simctl_list", return_value=[runtime("27.0", ["iphone", "ipad"])])
+        inventory.start()
+        self.addCleanup(inventory.stop)
+
     @staticmethod
     def proof():
         path = os.path.join(tempfile.mkdtemp(dir=TMP), "p.py")
         with open(path, "w") as f:
             f.write('"""Proves a thing."""\nDEVICES = ["iphone"]\n\ndef run(ios):\n    ios.check("x", True)\n')
         return path
+
+    def test_comparison_builds_with_the_first_available_target(self):
+        with mock.patch.object(compare.Device, "check_build_current"), \
+                mock.patch.object(compare, "_prove_base", return_value=(None, "stop here")) as base:
+            compare.prove_against_base(self.proof(), "HEAD", ["iphone-ios18", "ipad"],
+                                       evidence_dir=tempfile.mkdtemp(dir=TMP))
+        self.assertEqual(base.call_args.args[-1], "ipad")
 
     def test_a_stale_build_here_fails_before_the_base_is_touched(self):
         def stale():

@@ -8,7 +8,7 @@ removed afterwards. Both runs use this checkout's skill and the same proof, devi
 import json, os, shlex, shutil, signal, subprocess, sys, time
 
 from . import env, gallery, harness, page
-from .device import Device
+from .device import Device, select_runtime, simctl_list
 from .env import ROOT, SKILL, Failed, run
 
 VERIFY_IOS = os.path.join(SKILL, "bin", "verify-ios")
@@ -54,6 +54,10 @@ def verdict(before, after, rows, capture_differs=()):
     """A device's verdict and why, from both runs' statuses, the judged rows and capture conditions that differ."""
     if "cancelled" in (before, after):
         return "CANCELLED", "a run was cancelled"
+    if "skipped" in (before, after) and before in ("pass", "fail", "skipped") and after in ("pass", "skipped"):
+        return "SKIPPED", None
+    if before == "skipped" and after == "fail":
+        return "UNEXPECTED", "this checkout's run failed"
     if before not in ("pass", "fail"):
         return "INCONCLUSIVE", f"the base run did not finish ({before})"
     if after not in ("pass", "fail"):
@@ -92,11 +96,14 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     mod, problems = harness.load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = harness.check_devices(devices or getattr(mod, "DEVICES", list(env.TARGETS)))
-    try:   # before a base build that can take 20 minutes, so a stale build here fails fast
-        Device.check_build_current()
-    except Failed as e:
-        return 2, dict(proof=path, ok=False, code="BUILD_NOT_CURRENT", message=str(e))
+    devices = harness.check_devices(devices if devices is not None else getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)))
+    runtimes = simctl_list("runtimes")
+    build_target = next((d for d in devices if select_runtime(env.TARGETS[d], runtimes)), None)
+    if build_target:
+        try:   # fail fast before an expensive base build
+            Device.check_build_current()
+        except Failed as e:
+            return 2, dict(proof=path, ok=False, code="BUILD_NOT_CURRENT", message=str(e))
     resolved = run(["git", "-C", ROOT, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
     if resolved.returncode:
         return 2, dict(proof=path, ok=False, code="BAD_BASE", message=f"--base {ref!r} is not a commit")
@@ -115,7 +122,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     skipped, missing = dict(status="cancelled", reason="cancelled"), "error"
     old = harness._catch(harness._on_signal)
     try:
-        before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems)
+        before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems, build_target)
         if before:
             harness._restore(old)   # harness.prove handles its own signals
             code, out = harness.prove(proof, devices, evidence_dir=f"{attempt}/after", video=video)
@@ -134,9 +141,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     for dev in devices:
         b = _result(before, dev) if before else skipped
         a = _result(after, dev, missing) if after else dict(skipped, reason=f"not run: {skipped['reason']}")
-        rows = judge(b.get("checks", []), a.get("checks", []))
+        rows = [] if "skipped" in (b["status"], a["status"]) else judge(b.get("checks", []), a.get("checks", []))
         differs = capture_differs(b.get("capture"), a.get("capture")) if b.get("capture") and a.get("capture") else []
         v, why = verdict(b["status"], a["status"], rows, differs)
+        if v == "SKIPPED":
+            why = next(r["reason"] for r in (b, a) if r["status"] == "skipped")
         devices_out[dev] = dict(verdict=v, reason=why, rows=rows, before=b, after=a, captureDiffers=differs)
     cmp = dict(proof="proof.py", base=dict(ref=ref, sha=sha), started=started, finished=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                before=_rel(before, attempt), after=_rel(after, attempt),
@@ -169,7 +178,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
                       problems=problems)
 
 
-def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problems):
+def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problems, build_target):
     """Add a worktree at `sha`, build it and prove there with this skill. Returns (attempt folder, None), or
     (None, why) when there is no base run to compare."""
     if os.path.isdir(worktree):   # left by a run that was killed: start clean
@@ -177,9 +186,10 @@ def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problem
     os.makedirs(os.path.dirname(worktree), exist_ok=True)
     if _step(["git", "-C", ROOT, "worktree", "add", "--detach", worktree, sha], ROOT, log)[0]:
         return None, "could not add the base worktree (see base-run.log)"
-    code = _step([sys.executable, VERIFY_IOS, "--device", devices[0], "build"], worktree, log)[0]
-    if code:
-        return None, f"the base build failed (exit {code}; see base-run.log)"
+    if build_target:
+        code = _step([sys.executable, VERIFY_IOS, "--device", build_target, "build"], worktree, log)[0]
+        if code:
+            return None, f"the base build failed (exit {code}; see base-run.log)"
     code, out = _step([sys.executable, VERIFY_IOS, "--json", "prove", proof, "--devices", ",".join(devices),
                        "--evidence-dir", evidence_dir, "--as-base"] + ([] if video else ["--no-video"]), worktree, log)
     try:
@@ -276,6 +286,7 @@ def report(mod, cmp, devices, attempt):
     for dev, o in devices.items():
         lines += [f"### {dev}: {o['verdict']}" + (f" ({o['reason']})" if o["reason"] else ""), "",
                   f"Base run: {_status(o['before'])}. This checkout: {_status(o['after'])}.", "",
+                  *([f"**Warning:** {o['reason']}", ""] if o["verdict"] == "SKIPPED" else []),
                   "| Check | Base build should | Before | After | Judged |", "|---|---|---|---|---|"]
         lines += [f"| {_cell(r['check'])} | {r['base']} | {r['before']} | {r['after']} | {r['judged']} |" for r in o["rows"]]
         problems = [f"{side}: {p}" for side in ("before", "after") for p in o[side].get("problems") or []]

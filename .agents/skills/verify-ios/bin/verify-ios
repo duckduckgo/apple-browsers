@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True   # keep __pycache__ out of the repo's skill dire
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 from verify_ios import env, harness, reap  # noqa: E402
 from verify_ios.device import Device, fixture, info  # noqa: E402
-from verify_ios.env import Busy, Failed, Unsupported  # noqa: E402
+from verify_ios.env import Busy, Failed, RuntimeUnavailable, Unsupported  # noqa: E402
 
 # Commands that drive or change one device: they hold its lock, so they're refused (exit 75) while a proof runs.
 DRIVING = {"setup", "launch", "reset", "terminate", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
@@ -34,14 +34,14 @@ def build_parser():
     sp = p.add_subparsers(dest="cmd", required=True)
     sp.add_parser("info", help="worktree key, state dir, sims, ports")
     a = sp.add_parser("selftest", help="check verify-ios works here: setup, build if needed, tests, trust checks, one proof")
-    a.add_argument("--devices", default=",".join(env.TARGETS), help="comma-separated targets (default: all)")
+    a.add_argument("--devices", default=",".join(env.DEFAULT_TARGETS), help="comma-separated targets, matrix, or all (default: iphone,ipad)")
     a.add_argument("--evidence-dir", help="a directory outside the checkout for the proofs' attempt folders")
     a = sp.add_parser("new-proof", help="create a fresh evidence folder with a proof template; prints its path")
     a.add_argument("name")
     add_evidence_options(a)
     a = sp.add_parser("prove", help="check, run on each device, write evidence, always clean up")
     a.add_argument("proofs", nargs="+")
-    a.add_argument("--devices", help="comma-separated targets (default: the proof's DEVICES, or all)")
+    a.add_argument("--devices", help="comma-separated targets, matrix, or all (default: the proof's DEVICES, or iphone,ipad)")
     a.add_argument("--keep", action="store_true", help="leave the simulator, runner and app running afterwards (to explore or debug a failure)")
     a.add_argument("--no-video", action="store_true", help="don't record each device's screen to <device>/recording.mp4")
     a.add_argument("--base", metavar="REF", help="also prove on REF (built in its own worktree) and judge each check against both runs")
@@ -108,6 +108,14 @@ def build_parser():
     return p
 
 
+def device_selection(value):
+    if value == "matrix":
+        return list(env.MATRIX_TARGETS)
+    if value == "all":
+        return list(env.TARGETS)
+    return value.split(",") if value is not None else None
+
+
 def dispatch(args):
     if args.cmd == "info":
         return info()
@@ -122,7 +130,7 @@ def dispatch(args):
                 raise Failed(f"cannot create --evidence-dir {args.evidence_dir}: {e.strerror}")
             if not os.access(evidence_dir, os.W_OK):
                 raise Failed(f"--evidence-dir is not writable: {args.evidence_dir}")
-        code, out = selftest.run(harness.check_devices(args.devices.split(",")), evidence_dir)
+        code, out = selftest.run(harness.check_devices(device_selection(args.devices)), evidence_dir)
         if code:
             raise ProveExit(code, out)
         return out
@@ -137,13 +145,13 @@ def dispatch(args):
         if len(args.proofs) != 1 or args.keep or args.as_base:
             raise ProveExit(2, dict(ok=False, code="BAD_ARGS", message="--base takes one proof, without --keep"))
         from verify_ios import compare
-        code, out = compare.prove_against_base(args.proofs[0], args.base, args.devices.split(",") if args.devices else None,
+        code, out = compare.prove_against_base(args.proofs[0], args.base, device_selection(args.devices),
                                                args.decision_log, args.evidence_dir, not args.no_video)
         if code:
             raise ProveExit(code, out)
         return out
     if args.cmd == "prove":
-        code, out = harness.run_proofs(args.proofs, args.devices.split(",") if args.devices else None, args.keep,
+        code, out = harness.run_proofs(args.proofs, device_selection(args.devices), args.keep,
                                        args.decision_log, args.evidence_dir, not args.no_video, args.as_base)
         if code:
             raise ProveExit(code, out)
@@ -264,6 +272,8 @@ def main():
         code, out = env.EXIT_BUSY, {"ok": False, "code": "BUSY", "message": str(e)}
     except Unsupported as e:
         code, out = 3, {"ok": False, "code": "UNSUPPORTED", "message": str(e)}
+    except RuntimeUnavailable as e:
+        code, out = 1, {"ok": False, "code": "RUNTIME_UNAVAILABLE", "message": str(e)}
     except Failed as e:
         code, out = 1, {"ok": False, "code": "FAILED", "message": str(e), **e.extra}
     except Exception as e:

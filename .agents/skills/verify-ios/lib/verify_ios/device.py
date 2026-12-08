@@ -7,7 +7,7 @@ from functools import cached_property
 
 from . import env
 from .driver import XCUITestRunner
-from .env import APP, APP_DD, BUNDLE, HOME, KEY, ROOT, RUNNER_DD, SKILL, Failed, Unsupported, run
+from .env import APP, APP_DD, BUNDLE, HOME, KEY, ROOT, RUNNER_DD, SKILL, Failed, RuntimeUnavailable, Unsupported, run
 from .web import SUMMARY_JS, Web
 
 
@@ -89,7 +89,8 @@ def select_runtime(profile, runtimes):
         supported = runtime.get("supportedDeviceTypes")
         if supported is None:
             # Older simctl versions omit the compatibility list. Duo needs explicit support.
-            return profile.ios_major is not None
+            return profile.ios_major is not None or (
+                profile.device_type != "iPhone-Duo" and version(runtime)[0] >= 26)
         return any(device["identifier"] == profile.type_id for device in supported)
 
     return max(filter(compatible, runtimes), key=version, default=None)
@@ -148,17 +149,21 @@ class Device:
             self._udid = found["udid"]
         return self._udid
 
+    def require_runtime(self):
+        if self.runtime is None:
+            requirement = f"iOS {self.profile.ios_major}" if self.profile.ios_major else "iOS"
+            raise RuntimeUnavailable(f"{self.device} needs an available {requirement} simulator runtime that supports "
+                                     f"{self.profile.type_name}. Install it in Xcode Settings > Components, then retry.")
+        return self.runtime
+
     def _ensure(self):
         """Find or create the simulator without booting it. True if it was created."""
         found = self._find()
         if found:
             self._udid = found["udid"]
             return False
-        if self.runtime is None:
-            requirement = f"iOS {self.profile.ios_major}" if self.profile.ios_major else "iOS"
-            raise Failed(f"{self.device} needs an available {requirement} simulator runtime that supports "
-                         f"{self.profile.type_name}. Install it in Xcode or select another target.")
-        p = run(["xcrun", "simctl", "create", self.name, self.profile.type_id, self.runtime["identifier"]])
+        runtime = self.require_runtime()
+        p = run(["xcrun", "simctl", "create", self.name, self.profile.type_id, runtime["identifier"]])
         if p.returncode:
             raise Failed(f"simctl create failed for {self.device} on {self.runtime['identifier']}: {p.stderr.strip()}")
         self._udid = p.stdout.strip()

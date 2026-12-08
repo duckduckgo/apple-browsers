@@ -150,16 +150,17 @@ def proof_page(mod, m, results, attempt):
     body.append("</div><h2>Checks</h2>")
     for r in results:
         body.append(f'<h3>{_e(r["device"])}: <span class="{_tone(label(r))}">{_e(label(r))}</span></h3>'
-                    + (f'<p>{_e(r["reason"])}</p>' if r.get("reason") else "")
+                    + (f'<p>{_e(r["reason"])}</p>' if r.get("reason") and r["status"] != "skipped" else "")
                     + _checks(r.get("checks") or [], lambda c: not c["ok"], ("Check", "Result"),
                               lambda c: ((c["check"], ""), ("pass", "pass") if c["ok"] else ("fail", "fail")))
                     + _items("Problems (cleanup or evidence)", r.get("problems"), "warn")
-                    + _items("Warnings: actions that changed nothing", r.get("warnings"))
+                    + _items("Warnings" if r["status"] == "skipped" else "Warnings: actions that changed nothing", r.get("warnings"))
                     + _items("Notes", r.get("notes")))
     body.append("<h2>Pixels and wide events</h2>")
     body += [f"<h3>{_e(r['device'])}</h3>{_telemetry(attempt, '', r['device']) or '<p>(none recorded)</p>'}"
              f"{_evidence_links(attempt, '', r['device'])}" for r in runs]
     unverified = [f"{r['device']}: {u['what']}: {u['why']}" for r in runs for u in r.get("unverified") or []]
+    unverified += [f"{r['device']}: skipped because its runtime is unavailable" for r in runs if r["status"] == "skipped"]
     body.append("<h2>Unverified</h2>" + (_items("", unverified) or "<p>(none)</p>"))
     built = m.get("appBuild") or {}
     details = [f"Revision <code>{_e(m['revision'][:12])}</code> on <code>{_e(m['branch'])}</code>"
@@ -211,6 +212,8 @@ def comparison_page(mod, cmp, devices, attempt):
     unverified = [f"{dev}: {u['what']}: {u['why']}" for dev, o in devices.items() for u in o["after"].get("unverified") or []]
     unverified += [f"{dev}: {r['check']}: not observed on both runs" for dev, o in devices.items()
                    for r in o["rows"] if r["judged"] == "not shown"]
+    unverified += [f"{dev}: skipped because its runtime is unavailable" for dev, o in devices.items()
+                   if o["verdict"] == "SKIPPED"]
     body.append("<h2>Unverified</h2>" + (_items("", unverified) or "<p>(none)</p>"))
     runs = [f"Base run: {_link('page', before, 'index.html')}, {_link('report.md', before, 'report.md')}"
             if before else "Base run: none", f"This checkout: {_link('page', after, 'index.html')}, "

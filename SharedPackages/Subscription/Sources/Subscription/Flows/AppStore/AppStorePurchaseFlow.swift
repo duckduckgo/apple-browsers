@@ -35,6 +35,7 @@ public enum AppStorePurchaseFlowError: DDGError {
     case cancelledByUser
     case missingEntitlements
     case internalError(Error?)
+    indirect case confirmationFailed(AppStorePurchaseFlowError)
 
     public var description: String {
         switch self {
@@ -47,6 +48,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .transactionPendingAuthentication: "Transaction is pending authentication (e.g., Ask to Buy)"
         case .missingEntitlements: "Subscription completed but entitlements are missing"
         case .internalError(let error): "An internal error occurred during purchase: \(String(describing: error))"
+        case .confirmationFailed(let error): "Purchase succeeded but confirming it with the backend failed: \(error.description)"
         }
     }
 
@@ -63,6 +65,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .missingEntitlements: 12906
         case .internalError: 12907
         case .transactionPendingAuthentication: 12908
+        case .confirmationFailed: 12909
         }
     }
 
@@ -71,6 +74,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .accountCreationFailed(let error): error
         case .purchaseFailed(let error): error
         case .internalError(let error): error
+        case .confirmationFailed(let error): error
         default: nil
         }
     }
@@ -89,6 +93,8 @@ public enum AppStorePurchaseFlowError: DDGError {
             return String(describing: lhsError) == String(describing: rhsError)
         case let (.purchaseFailed(lhsError), .purchaseFailed(rhsError)):
             return String(describing: lhsError) == String(describing: rhsError)
+        case let (.confirmationFailed(lhsError), .confirmationFailed(rhsError)):
+            return lhsError == rhsError
         default:
             return false
         }
@@ -128,7 +134,8 @@ public protocol AppStorePurchaseFlow {
     /// Turns renewal back on by re-purchasing `productID` for the signed-in account.
     /// Fails with `noProductsFound` if the launch product list is empty or does not hold `productID`,
     /// or if this device's Apple ID does not own `productID`.
-    /// On success, completes the purchase without its purchase side effects.
+    /// On success, completes the purchase without its purchase side effects,
+    /// and fails with `confirmationFailed` if the backend does not confirm it.
     @MainActor func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
 }
 
@@ -254,7 +261,9 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         let result = await purchaseWithExistingAccount(productID)
         switch result {
         case .success(let transactionJWS):
-            _ = await confirmPurchase(with: transactionJWS, experimentAttribution: nil)
+            if case .failure(let error) = await confirmPurchase(with: transactionJWS, experimentAttribution: nil) {
+                return .failure(.confirmationFailed(error))
+            }
         case .failure(.purchaseFailed(StorePurchaseManagerError.productNotFound)):
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not in the launch product list")
             return .failure(.noProductsFound)

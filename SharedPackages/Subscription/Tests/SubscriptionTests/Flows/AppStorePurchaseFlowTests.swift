@@ -347,6 +347,20 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         XCTAssertFalse(pendingTransactionHandlerMock.handleSubscriptionActivatedCalled)
     }
 
+    func test_keepSubscription_whenConfirmationFails_returnsConfirmationFailed() async {
+        subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        subscriptionManagerMock.confirmPurchaseResponse = .failure(OAuthServiceError.invalidResponseCode(HTTPStatusCode.badRequest))
+        storePurchaseManagerMock.areProductsAvailable = true
+        storePurchaseManagerMock.purchasedProductIDs = ["testSubscriptionID"]
+        storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
+
+        let result = await sut.keepSubscription(productID: "testSubscriptionID")
+
+        guard case .failure(.confirmationFailed(.purchaseFailed)) = result else {
+            return XCTFail("Expected confirmationFailed wrapping purchaseFailed, got \(result)")
+        }
+    }
+
     func test_keepSubscription_purchaseCancelledByUser_returnsCancelledError() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         storePurchaseManagerMock.areProductsAvailable = true

@@ -847,6 +847,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             subscriptionEventReporter.report(subscriptionActivationError: .missingEntitlements)
         case .internalError:
             assertionFailure("Internal error")
+        case .confirmationFailed(let confirmationError):
+            reportPurchaseFlowError(confirmationError)
         }
     }
 

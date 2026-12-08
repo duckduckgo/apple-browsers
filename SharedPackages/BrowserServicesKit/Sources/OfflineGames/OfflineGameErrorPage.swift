@@ -17,9 +17,8 @@
 //
 
 import Foundation
-import Network
 
-/// What a browser's own offline error page needs to offer the games: the card and the connection.
+/// What a browser's own offline error page needs to offer the games.
 extension OfflineGame {
 
     /// The game card for the offline error page, as an HTML fragment. Its Play button calls
@@ -43,38 +42,7 @@ extension OfflineGame {
         return manifest.games.count
     }
 
-    /// The script that tells the error page the connection came back or went away. WebKit does not
-    /// reliably send pages `online` and `offline` events, so the app watches the network itself.
-    public static func networkScript(isOnline: Bool) -> String {
-        "window.daxNetwork && daxNetwork(\(isOnline))"
-    }
-
     private struct Manifest: Decodable {
         let games: [String]
-    }
-}
-
-/// Calls `onChange` on the main queue each time the network goes from unavailable to available,
-/// or back. The first status is only recorded, so an error page shown while online (a simulated
-/// error) never reports a change.
-public final class OfflineGameNetworkWatcher {
-
-    private let monitor = NWPathMonitor()
-    // Read and written only on the monitor's queue.
-    private var wasOnline: Bool?
-
-    public init(onChange: @escaping (_ isOnline: Bool) -> Void) {
-        monitor.pathUpdateHandler = { [weak self] path in
-            guard let self else { return }
-            let isOnline = path.status == .satisfied
-            defer { self.wasOnline = isOnline }
-            guard let wasOnline = self.wasOnline, wasOnline != isOnline else { return }
-            DispatchQueue.main.async { onChange(isOnline) }
-        }
-        monitor.start(queue: DispatchQueue(label: "OfflineGameNetworkWatcher"))
-    }
-
-    deinit {
-        monitor.cancel()
     }
 }

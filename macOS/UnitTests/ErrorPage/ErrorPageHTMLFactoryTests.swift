@@ -122,7 +122,6 @@ class ErrorPageHTMLFactoryTests: XCTestCase {
 
         XCTAssertTrue(html.contains("id=\"dax-card\""))
         XCTAssertTrue(html.contains("window.daxPlay = function() { location.href = 'duck://games/"))
-        XCTAssertTrue(html.contains("location.replace(\"https:\\/\\/example.com\")"))
     }
 
     func testWhenGamesAreNotOfferedThenTheOfflinePageHasNoGamesCard() {

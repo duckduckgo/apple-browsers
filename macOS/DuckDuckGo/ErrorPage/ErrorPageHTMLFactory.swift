@@ -50,7 +50,7 @@ private extension ErrorPageHTMLFactory {
                                              header: header ?? UserText.errorPageHeader,
                                              configuration: configuration)
                 .makeHTMLFromTemplate()
-            return offersGames && OfflineGame.isOffline(error) ? html.addingOfflineGameCard(failingURL: error.failingUrl) : html
+            return offersGames && OfflineGame.isOffline(error) ? html.addingOfflineGameCard() : html
         }
     }
 }
@@ -66,21 +66,10 @@ private extension ErrorPageHTMLConfiguration {
 private extension String {
 
     /// Adds the game card under the error description. Play opens the games list in this tab.
-    /// `daxReload()` loads the failed site again (this page's own URL is duck://error);
-    /// `daxNetwork()` is how the tab reports the connection, and reloads once it is back.
-    func addingOfflineGameCard(failingURL: URL?) -> String {
+    func addingOfflineGameCard() -> String {
         guard let card = OfflineGame.cardHTML else { return self }
-        // JSONEncoder escapes "/" by default, so the URL cannot end this inline script.
-        func literal(_ value: String) -> String? {
-            (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) }
-        }
-        // Like Tab.reload(): only retry web URLs, never a javascript: one.
-        let reload = failingURL.flatMap { $0.isHttp || $0.isHttps || $0.isDebugURLScheme ? literal($0.absoluteString) : nil }
-            .map { "location.replace(\($0))" } ?? "location.reload()"
         let script = """
         <script>
-        window.daxReload = function() { \(reload); };
-        window.daxNetwork = function(online) { if (online) daxReload(); };
         window.daxPlay = function() { location.href = '\(OfflineGame.indexURL.absoluteString)'; };
         </script>
         """

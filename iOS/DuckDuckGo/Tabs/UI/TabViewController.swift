@@ -882,8 +882,13 @@ class TabViewController: UIViewController {
             let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
             return TimeInterval(milliseconds) / 1000
         })
+        // Only the user's swipe or the timeout: a banner closed by leaving the page leaves the next page its own offer.
         presenter.onOfferDismissed = { [weak self] in
-            self?.pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            guard let self else { return }
+            pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            if let pageTranslationOffer {
+                declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
+            }
         }
         return presenter
     }()
@@ -3328,17 +3333,14 @@ extension TabViewController: WKNavigationDelegate {
             await Self.waitBeforeTranslationBanner(milliseconds: delay)
             // Another page, or a translation started from the menu meanwhile, has its own banner.
             guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
-            if showTranslationBanner(pageOffer.offer) {
-                // Until the user translates, it counts as declined, whether the banner times out or is swiped away.
-                declinedTranslationSite = translationSite(for: pageOffer.url)
-            }
+            showTranslationBanner(pageOffer.offer)
         }
     }
 
-    /// One prompt at a time, and only on the tab the user is looking at. Returns whether it showed.
-    private func showTranslationBanner(_ offer: TranslationOffer) -> Bool {
+    /// One prompt at a time, and only on the tab the user is looking at.
+    private func showTranslationBanner(_ offer: TranslationOffer) {
         guard delegate?.tabIsShowingOtherPrompt(self) != true, let addressBar = translationBannerAddressBar() else {
-            return false
+            return
         }
         // The banner keeps the offer until translatePage knows whether a download is needed: it then shows the
         // progress, or closes for the download sheet without flashing a progress state first.
@@ -3349,7 +3351,6 @@ extension TabViewController: WKNavigationDelegate {
             self?.translatePage(offer, entry: .banner)
         }
         pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
-        return true
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over

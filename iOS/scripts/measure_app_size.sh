@@ -64,27 +64,23 @@ if ! jq -e --arg model "$device_model" 'any(.iphones[]; .model == $model)' <<< "
     exit 1
 fi
 
-build=$(jq -cn \
+report=$(jq -cn \
+    --arg sha "$sha" \
     --arg sdkBuild "$sdk_build" \
     --arg xcode "$xcode_version" \
     --arg deviceModel "$device_model" \
     --arg exportMethod "$export_method" \
-    '{
+    --argjson variants "$variants" \
+    '$variants + {sha: $sha, build: {
         configuration: "Release",
         sdk: "iphoneos",
         sdkBuild: $sdkBuild,
         xcode: $xcode,
         deviceModel: $deviceModel,
         exportMethod: $exportMethod
-    }')
-identity_input=$(jq -c '[.configuration, .sdk, .sdkBuild, .xcode, .deviceModel, .exportMethod]' <<< "$build")
+    }}')
+identity_input=$(jq -c '.build | [.configuration, .sdk, .sdkBuild, .xcode, .deviceModel, .exportMethod]' <<< "$report")
 cache_identity=$(printf '%s' "$identity_input" | shasum -a 256)
-
-report=$(jq -cn \
-    --arg sha "$sha" \
-    --argjson build "$build" \
-    --argjson variants "$variants" \
-    '{sha: $sha, build: $build} + $variants')
 
 jq -r '"Measured the universal variant and \(.iphones | length) iPhone model and iOS version pairs."' <<< "$variants"
 

@@ -18,6 +18,7 @@
 
 import DDGSync
 import Foundation
+import PixelKit
 import UserNotifications
 import os.log
 
@@ -28,26 +29,38 @@ final class SyncLoginNotificationService {
 
     private let settings: SyncNotificationSettingsReading
     private let notificationCenter: WebNotificationService
+    private let pixelFiring: (any PixelKitFiring)?
+    private let now: () -> Date
 
     init(settings: SyncNotificationSettingsReading,
-         notificationCenter: WebNotificationService = UNUserNotificationCenter.current()) {
+         notificationCenter: WebNotificationService = UNUserNotificationCenter.current(),
+         pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
+         now: @escaping () -> Date = Date.init) {
         self.settings = settings
         self.notificationCenter = notificationCenter
+        self.pixelFiring = pixelFiring
+        self.now = now
     }
 
     func deliver(_ notification: SyncLoginNotification, using syncService: DDGSyncing) async {
         guard !notification.events.isEmpty else { return }
         do {
-            guard try canDeliver(using: syncService, for: notification.accountID),
-                  await settings.authorizationStatus() == .authorized,
-                  !Task.isCancelled,
-                  try canDeliver(using: syncService, for: notification.accountID) else { return }
-
-            let reviewedThrough = try syncService.auditLogReviewState(for: notification.accountID)?.reviewedThrough
-            let events = notification.events.filter { event in
-                reviewedThrough.map { event.occurredAt > $0 } ?? true
+            guard try canDeliver(using: syncService, for: notification.accountID) else { return }
+            if !settings.isEnabled {
+                if try !unreviewedEvents(in: notification, using: syncService).isEmpty {
+                    pixelFiring?.fire(SyncAuditLogPixel.notificationDisabled, frequency: .daily)
+                }
+                return
             }
-            guard !events.isEmpty else { return }
+
+            let status = await settings.authorizationStatus()
+            guard try canDeliver(using: syncService, for: notification.accountID) else { return }
+            let events = try unreviewedEvents(in: notification, using: syncService)
+            guard let oldestLogin = events.map(\.occurredAt).min() else { return }
+            guard settings.isEnabled, status == .authorized else {
+                pixelFiring?.fire(SyncAuditLogPixel.notificationDisabled, frequency: .daily)
+                return
+            }
 
             let content = UNMutableNotificationContent()
             content.title = UserText.syncLoginNotificationTitle
@@ -57,13 +70,22 @@ final class SyncLoginNotificationService {
             content.sound = .default
 
             try await notificationCenter.add(UNNotificationRequest(identifier: notification.identifier, content: content, trigger: nil))
+            let delay = SyncAuditLogPixel.DelayBucket(delay: now().timeIntervalSince(oldestLogin))
+            pixelFiring?.fire(SyncAuditLogPixel.notificationShown(delay))
         } catch {
             Logger.sync.error("Failed to schedule Sync login notification: \(String(reflecting: error), privacy: .private)")
         }
     }
 
     private func canDeliver(using syncService: DDGSyncing, for accountID: String) throws -> Bool {
-        guard settings.isAvailable, settings.isEnabled else { return false }
+        guard settings.isAvailable, !Task.isCancelled else { return false }
         return try syncService.isAuditLogPollingAvailable(forAccountID: accountID)
+    }
+
+    private func unreviewedEvents(in notification: SyncLoginNotification, using syncService: DDGSyncing) throws -> [SyncLoginEvent] {
+        let reviewedThrough = try syncService.auditLogReviewState(for: notification.accountID)?.reviewedThrough
+        return notification.events.filter { event in
+            reviewedThrough.map { event.occurredAt > $0 } ?? true
+        }
     }
 }

@@ -1410,7 +1410,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dbpDataManagerProvider: { DataBrokerProtectionManager.shared.dataManager },
                 // App Store builds can't detect reinstalls, so rules using it fail there rather than treating everyone as new.
                 isReturningUser: { isSparkleBuild ? reinstallUserDetection.isReinstallingUser : nil },
-                aiChatBonusStateProvider: aiChatBonusService
+                aiChatBonusStateProvider: aiChatBonusService,
+                isWebExtensionsInstalled: { [webExtensionManagerHolder] in
+                    guard #available(macOS 15.4, *) else { return false }
+                    return webExtensionManagerHolder.manager?.hasUserInstalledExtensions ?? false
+                }
             )
             let subscriptionManagerForPIR = subscriptionManager
             activeRemoteMessageModel = ActiveRemoteMessageModel(remoteMessagingClient: remoteMessagingClient, openURLHandler: { url in

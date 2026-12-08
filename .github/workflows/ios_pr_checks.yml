@@ -441,10 +441,6 @@ jobs:
         working-directory: iOS
         cache-key-prefix: ios-ruby
 
-    - name: Temporarily increase the bundled size for the iOS warning test
-      if: github.event_name == 'pull_request' && github.event.pull_request.number == 8935
-      run: bash scripts/pad_app_size_test_fixture.sh
-
     - name: Build the app
       env:
         APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}

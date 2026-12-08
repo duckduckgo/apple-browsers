@@ -739,7 +739,7 @@
         "key": "extension_type",
         "type": "string",
         "description": "Web extension type whose reload failed.",
-        "enum": ["embedded", "darkMode", "adBlocking", "searchToken", "unknown"]
+        "enum": ["embedded", "darkMode", "adBlocking", "webScriptlets", "searchToken", "unknown"]
     },
     "web_extension_reload_trigger": {
         "key": "reload_trigger",

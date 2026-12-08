@@ -46,8 +46,19 @@ public final class ScriptletInstaller: ScriptletInstalling {
                 try fileManager.removeItem(at: targetFile)
             }
 
-            try fileManager.copyItem(at: sourceFile, to: targetFile)
+            if let rulesJSON = scriptlet.rulesJSON {
+                let contents = try String(contentsOf: sourceFile, encoding: .utf8)
+                try Data(Self.wrap(contents, rulesJSON: rulesJSON).utf8).write(to: targetFile)
+            } else {
+                try fileManager.copyItem(at: sourceFile, to: targetFile)
+            }
         }
+    }
+
+    /// Wraps a verified scriptlets file in a function that receives the rules, in the same format on every platform.
+    /// The file goes on lines of its own, so a trailing line comment in it can't swallow the call.
+    static func wrap(_ contents: String, rulesJSON: String) -> String {
+        "(function (rules) {\n\(contents)\n})(\(rulesJSON));\n"
     }
 
     private func prepareDirectory(_ directory: URL) throws {

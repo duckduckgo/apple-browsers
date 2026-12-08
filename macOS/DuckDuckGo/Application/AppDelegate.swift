@@ -2453,6 +2453,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .eraseToAnyPublisher()
 
+        let webScriptletsPublisher = featureFlagger.updatesPublisher
+            .compactMap { [weak featureFlagger] in
+                featureFlagger?.isFeatureOn(.webScriptlets)
+            }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+
         youTubeAdBlockingCancellable = NotificationCenter.default
             .publisher(for: YouTubeAdBlockingPreferences.youTubeAdBlockingEnabledDidChangeNotification)
             .sink { [weak self] _ in
@@ -2466,6 +2473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             embeddedExtensionFlagPublisher: embeddedExtensionPublisher,
             adBlockingExtensionFlagPublisher: adBlockingExtensionPublisher,
             adBlockingDefaultsFlagPublisher: adBlockingDefaultsPublisher,
+            webScriptletsFlagPublisher: webScriptletsPublisher,
             onEmbeddedExtensionFlagEnabled: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             },
@@ -2473,6 +2481,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.syncEmbeddedExtensions()
             },
             onAdBlockingDefaultsFlagChanged: { [weak self] in
+                await self?.syncEmbeddedExtensions()
+            },
+            onWebScriptletsFlagEnabled: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             }
         )
@@ -2553,6 +2564,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if adBlockingAvailability.isEnabled {
             enabledTypes.insert(.adBlockingExtension)
+        }
+        if featureFlagger.isFeatureOn(.webScriptlets) {
+            enabledTypes.insert(.webScriptlets)
         }
         return enabledTypes
     }

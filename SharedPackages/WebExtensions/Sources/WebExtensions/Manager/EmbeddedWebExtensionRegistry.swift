@@ -62,6 +62,7 @@ public enum EmbeddedWebExtensionRegistry {
                                        blankFrameOptimizedResourceFilename: "duckduckgo-embedded-web-extension-cpm-skip-blank-frames.zip"),
         EmbeddedWebExtensionDescriptor(type: .darkReader, resourceFilename: "darkreader.zip"),
         EmbeddedWebExtensionDescriptor(type: .adBlockingExtension, resourceFilename: "content-blocker-extension-apple.zip"),
+        EmbeddedWebExtensionDescriptor(type: .webScriptlets, resourceFilename: "web-scriptlets-extension-apple.zip"),
         // Retired: never enabled, listed so sync uninstalls existing copies. The zip is no longer bundled.
         EmbeddedWebExtensionDescriptor(type: .searchToken, resourceFilename: "search-token-extension.zip"),
     ]

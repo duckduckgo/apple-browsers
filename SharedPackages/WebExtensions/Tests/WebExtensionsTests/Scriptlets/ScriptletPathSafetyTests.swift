@@ -69,6 +69,19 @@ final class ScriptletPathSafetyTests: XCTestCase {
         XCTAssertNoThrow(try ScriptletPathSafety.validateName("foo..bar/script.js"))
     }
 
+    func testWhenNameIsReservedRootFileThenValidationThrows() {
+        for name in ["manifest.json", "background.js", "Manifest.JSON", "BACKGROUND.js", "manifest.json/"] {
+            XCTAssertThrowsError(try ScriptletPathSafety.validateName(name), name) { error in
+                XCTAssertEqual(error as? ScriptletError, .invalidName(name: name))
+            }
+        }
+    }
+
+    func testWhenReservedFileNameIsInSubdirectoryThenValidationSucceeds() {
+        XCTAssertNoThrow(try ScriptletPathSafety.validateName("scriptlets/manifest.json"))
+        XCTAssertNoThrow(try ScriptletPathSafety.validateName("scriptlets/background.js"))
+    }
+
     // MARK: - ensureContained
 
     func testWhenURLIsInsideBaseThenContainmentSucceeds() throws {

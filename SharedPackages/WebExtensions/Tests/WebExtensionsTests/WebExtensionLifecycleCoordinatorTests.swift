@@ -61,7 +61,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
     @MainActor
     func testLoadAndSyncPreparesOnlyCPMBeforeLoadAsOneUnit() async {
         let manager = RecordingWebExtensionManager()
-        let types: Set<DuckDuckGoWebExtensionType> = [.embedded, .darkReader, .adBlockingExtension, .searchToken]
+        let types: Set<DuckDuckGoWebExtensionType> = [.embedded, .darkReader, .adBlockingExtension, .webScriptlets, .searchToken]
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { types })
 
         await sut.loadAndSync().value
@@ -73,7 +73,7 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
     @MainActor
     func testDisabledCPMIsRemovedBeforeLoadWhileOtherTypesSyncAfterLoad() async {
         let manager = RecordingWebExtensionManager()
-        let types: Set<DuckDuckGoWebExtensionType> = [.darkReader, .adBlockingExtension, .searchToken]
+        let types: Set<DuckDuckGoWebExtensionType> = [.darkReader, .adBlockingExtension, .webScriptlets, .searchToken]
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { types })
 
         await sut.loadAndSync().value

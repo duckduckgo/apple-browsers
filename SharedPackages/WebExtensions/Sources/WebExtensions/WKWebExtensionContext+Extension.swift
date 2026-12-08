@@ -38,6 +38,8 @@ public enum DuckDuckGoWebExtensionType: String, Codable, CaseIterable, Sendable 
     case embedded = "com.duckduckgo.web-extension.embedded"
     case darkReader = "org.duckduckgo.web-extension.darkreader"
     case adBlockingExtension = "com.duckduckgo.content-blocker-extension"
+    /// Runs the signed web scriptlets bundle in top-level pages, with the rules from the `webScriptlets` config.
+    case webScriptlets = "com.duckduckgo.web-scriptlets"
     // shortcut: retired, kept so stored installs still decode and sync uninstalls them. Remove once most devices have synced.
     case searchToken = "com.duckduckgo.web-extension.search-token"
 
@@ -47,6 +49,7 @@ public enum DuckDuckGoWebExtensionType: String, Codable, CaseIterable, Sendable 
         case .embedded: return "embedded"
         case .darkReader: return "darkMode"
         case .adBlockingExtension: return "adBlocking"
+        case .webScriptlets: return "webScriptlets"
         case .searchToken: return "searchToken"
         }
     }

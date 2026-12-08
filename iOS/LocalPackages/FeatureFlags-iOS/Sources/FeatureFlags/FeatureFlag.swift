@@ -531,6 +531,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214534686173934
     case adBlockingExtensionEnabledByDefault
 
+    /// https://app.asana.com/1/137249556945/project/1208671677432066/task/1221278107796768
+    /// Installs the web scriptlets extension for the `webScriptlets` config's scriptlets and rules.
+    case webScriptlets
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220206657688026
     case segmentSkip
 
@@ -1199,6 +1203,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabled))
         case .adBlockingExtensionEnabledByDefault:
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault))
+        case .webScriptlets:
+            Config(source: .remoteReleasable(WebScriptletsSubfeature.featureEnabled))
         case .segmentSkip:
             Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true)
         case .supportsSyncChatsDeletion:

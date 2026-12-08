@@ -96,6 +96,58 @@ final class ScriptletInstallerTests: XCTestCase {
         XCTAssertEqual(content, "new content")
     }
 
+    // MARK: - Rules Wrapper
+
+    func testWhenScriptletHasRulesThenInstalledFileWrapsCachedFileWithRules() async throws {
+        let rulesJSON = #"[{"domains":["example.com"],"scriptlet":"exampleFix"}]"#
+        let scriptlets = [Scriptlet(path: "web-scriptlets/main/scriptlets.js",
+                                    relativeCachedPath: "ext/1.0/web-scriptlets/main/scriptlets.js",
+                                    rulesJSON: rulesJSON)]
+        try writeCacheFile(at: "ext/1.0/web-scriptlets/main/scriptlets.js", content: "run(rules); // trailing comment")
+
+        try await installer.installScriptlets(scriptlets, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+
+        let installed = try String(contentsOf: installationDirectory.appendingPathComponent("web-scriptlets/main/scriptlets.js"), encoding: .utf8)
+        XCTAssertEqual(installed, """
+        (function (rules) {
+        run(rules); // trailing comment
+        })([{"domains":["example.com"],"scriptlet":"exampleFix"}]);
+
+        """)
+    }
+
+    func testWhenScriptletHasRulesThenCachedFileIsUnchanged() async throws {
+        let scriptlets = [Scriptlet(path: "scriptlets.js", relativeCachedPath: "ext/1.0/scriptlets.js", rulesJSON: "[]")]
+        try writeCacheFile(at: "ext/1.0/scriptlets.js", content: "verified")
+
+        try await installer.installScriptlets(scriptlets, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+
+        let cached = try String(contentsOf: cacheRootDirectory.appendingPathComponent("ext/1.0/scriptlets.js"), encoding: .utf8)
+        XCTAssertEqual(cached, "verified")
+    }
+
+    func testWhenRulesChangeThenReinstallWrapsWithNewRules() async throws {
+        try writeCacheFile(at: "ext/1.0/scriptlets.js", content: "verified")
+        let first = [Scriptlet(path: "scriptlets.js", relativeCachedPath: "ext/1.0/scriptlets.js", rulesJSON: #"["old"]"#)]
+        let second = [Scriptlet(path: "scriptlets.js", relativeCachedPath: "ext/1.0/scriptlets.js", rulesJSON: #"["new"]"#)]
+
+        try await installer.installScriptlets(first, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+        try await installer.installScriptlets(second, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+
+        let installed = try String(contentsOf: installationDirectory.appendingPathComponent("scriptlets.js"), encoding: .utf8)
+        XCTAssertEqual(installed, ScriptletInstaller.wrap("verified", rulesJSON: #"["new"]"#))
+    }
+
+    func testWhenScriptletHasNoRulesThenInstalledFileIsTheCachedFile() async throws {
+        let scriptlets = [Scriptlet(path: "script.js", relativeCachedPath: "ext/1.0/script.js")]
+        try writeCacheFile(at: "ext/1.0/script.js", content: "content")
+
+        try await installer.installScriptlets(scriptlets, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+
+        let installed = try Data(contentsOf: installationDirectory.appendingPathComponent("script.js"))
+        XCTAssertEqual(installed, Data("content".utf8))
+    }
+
     // MARK: - Path Traversal Protection
 
     func testWhenScriptletPathIsAbsolutePathThenInstallThrows() async {

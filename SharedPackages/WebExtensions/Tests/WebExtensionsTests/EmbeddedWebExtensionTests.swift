@@ -127,6 +127,18 @@ final class EmbeddedWebExtensionTests: XCTestCase {
         XCTAssertEqual(descriptor?.resourceFilename, "darkreader.zip")
     }
 
+    func testBundledWebScriptletsExtensionLoadsTheScriptletsFileTheConfigInstalls() async throws {
+        let descriptor = try XCTUnwrap(EmbeddedWebExtensionRegistry.descriptor(for: .webScriptlets))
+        let bundledURL = try XCTUnwrap(descriptor.bundledURL)
+
+        let metadata = try await WebExtensionMetadata.fromZip(at: bundledURL)
+        XCTAssertEqual(metadata.type, .webScriptlets)
+        XCTAssertTrue(metadata.requiresExtraction, "Scriptlets are installed into the extracted extension's directory")
+
+        let archive = try Archive(url: bundledURL, accessMode: .read)
+        XCTAssertNotNil(archive[ScriptletConfigProvider.webScriptletsPath])
+    }
+
     func testRegistryAllContainsExpectedExtensions() {
         XCTAssertFalse(EmbeddedWebExtensionRegistry.all.isEmpty)
         XCTAssertTrue(EmbeddedWebExtensionRegistry.all.contains { $0.type == .embedded })

@@ -349,6 +349,69 @@ final class ScriptletManagerTests: XCTestCase {
         XCTAssertEqual(manager.availability(for: testExtensionType), .available(scriptlets))
     }
 
+    // MARK: - Rules
+
+    func testWhenManifestHasRulesThenCachedScriptletsArePublishedWithThem() async {
+        let cached = Scriptlet(path: "test.js", relativeCachedPath: "ext/1.0/test.js")
+        mockStore.cachedScriptlets = CachedScriptlets(version: "1.0", scriptlets: [cached])
+        mockConfigProvider.manifests[.webScriptlets] = ScriptletManifest(version: "1.0", scriptlets: [], rulesJSON: #"["a"]"#)
+
+        await manager.start(for: .webScriptlets)
+
+        XCTAssertEqual(manager.availability(for: .webScriptlets), .available([cached.withRulesJSON(#"["a"]"#)]))
+    }
+
+    func testWhenFetchedWithRulesThenSavedScriptletsArePublishedWithThem() async {
+        let descriptor = ScriptletDescriptor(name: "test.js", url: URL(string: "https://example.com/test.js")!, signature: "sig")
+        let saved = Scriptlet(path: "test.js", relativeCachedPath: "ext/1.0/test.js")
+        mockConfigProvider.manifests[.webScriptlets] = ScriptletManifest(version: "1.0", scriptlets: [descriptor], rulesJSON: #"["a"]"#)
+        mockFetcher.fetchedScriptlets = [FetchedScriptlet(descriptor: descriptor, data: Data("test".utf8))]
+        mockStore.scriptletsToReturn = [saved]
+
+        await manager.start(for: .webScriptlets)
+
+        XCTAssertEqual(manager.availability(for: .webScriptlets), .available([saved.withRulesJSON(#"["a"]"#)]))
+    }
+
+    func testWhenOnlyRulesChangeThenCachedScriptletsArePublishedWithNewRulesWithoutFetching() async {
+        let cached = Scriptlet(path: "test.js", relativeCachedPath: "ext/1.0/test.js")
+        mockStore.cachedScriptlets = CachedScriptlets(version: "1.0", scriptlets: [cached])
+        mockConfigProvider.manifests[.webScriptlets] = ScriptletManifest(version: "1.0", scriptlets: [], rulesJSON: #"["old"]"#)
+        await manager.start(for: .webScriptlets)
+
+        let republished = expectation(description: "Scriptlets republished with the new rules")
+        let cancellable = manager.availabilityPublisher(for: .webScriptlets)
+            .filter { $0 == .available([cached.withRulesJSON(#"["new"]"#)]) }
+            .first()
+            .sink { _ in republished.fulfill() }
+        defer { cancellable.cancel() }
+
+        mockConfigProvider.manifests[.webScriptlets] = ScriptletManifest(version: "1.0", scriptlets: [], rulesJSON: #"["new"]"#)
+        mockConfigProvider.configUpdateSubject.send()
+
+        await fulfillment(of: [republished], timeout: 2.0)
+        XCTAssertEqual(mockFetcher.fetchCallCount, 0)
+    }
+
+    func testWhenConfigUpdatesWithSameVersionAndRulesThenAvailabilityIsNotRepublished() async {
+        let cached = Scriptlet(path: "test.js", relativeCachedPath: "ext/1.0/test.js")
+        mockStore.cachedScriptlets = CachedScriptlets(version: "1.0", scriptlets: [cached])
+        mockConfigProvider.manifests[.webScriptlets] = ScriptletManifest(version: "1.0", scriptlets: [], rulesJSON: #"["a"]"#)
+        await manager.start(for: .webScriptlets)
+
+        let republished = expectation(description: "Availability should not change")
+        republished.isInverted = true
+        let cancellable = manager.availabilityPublisher(for: .webScriptlets)
+            .dropFirst()
+            .sink { _ in republished.fulfill() }
+        defer { cancellable.cancel() }
+
+        mockConfigProvider.configUpdateSubject.send()
+
+        await fulfillment(of: [republished], timeout: 1.0)
+        XCTAssertEqual(mockFetcher.fetchCallCount, 0)
+    }
+
     func testAvailabilityPublisherEmitsUpdates() async {
         let scriptlets = [Scriptlet(path: "test.js", relativeCachedPath: "ext/1.0/test.js")]
 

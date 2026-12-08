@@ -92,6 +92,8 @@ public enum PrivacyFeature: String {
     case forceDarkModeOnWebsites
     case promoQueue
     case adBlockingExtension
+    /// Signed scriptlets that run on the sites listed in its `rules` setting, regardless of the site's protections.
+    case webScriptlets
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
@@ -1113,6 +1115,12 @@ public enum AdBlockingExtensionSubfeature: String, PrivacySubfeature {
 
     case featureEnabled
     case featureEnabledByDefault
+}
+
+public enum WebScriptletsSubfeature: String, PrivacySubfeature {
+    public var parent: PrivacyFeature { .webScriptlets }
+
+    case featureEnabled
 }
 
 public enum ForceDarkModeOnWebsitesSubfeature: String, PrivacySubfeature {

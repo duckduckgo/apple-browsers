@@ -3173,6 +3173,32 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertNil(sut.selectedTool)
     }
 
+    func testWhenImageGenerationIsSelectedBeforeModelsLoadThenItIsSelectedOnceTheyArrive() {
+        mockPreferences.selectedModelId = "gpt-5"
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        sut.selectTool(.imageGeneration)
+        XCTAssertNil(sut.selectedTool)
+
+        sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        sut.handleModelsUpdated()
+
+        XCTAssertEqual(sut.selectedTool, .imageGeneration)
+        XCTAssertEqual(sut.viewController.selectedTool, .imageGeneration)
+    }
+
+    func testWhenANewChatStartsBeforeModelsLoadThenAnEarlierImageGenerationRequestIsDropped() {
+        mockPreferences.selectedModelId = "gpt-5"
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        sut.selectTool(.imageGeneration)
+
+        sut.startNewChat()
+        sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        sut.handleModelsUpdated()
+
+        XCTAssertNil(sut.selectedTool)
+    }
+
     /// Mirrors `handleNewImageGenerationChatStarted` on the host: the FE message must leave
     /// the UTI expanded with the image-generation tool selected so the user lands in an
     /// editing pose ready to type their prompt. `selectTool` sits between `startNewChat`
